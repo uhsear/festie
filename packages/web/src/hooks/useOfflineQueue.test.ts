@@ -495,3 +495,69 @@ describe('useOfflineQueue â€” IndexedDB path', () => {
     expect([...rows.values()]).toEqual([expect.objectContaining({ clientId: 'vote-1', url: '/crews/abc/polls/real-1/vote' })]);
   });
 });
+
+describe('useOfflineQueue — cross-tab drain lock', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'locks');
+  });
+
+  it('two tabs draining at once replay each queued write once under festie-queue-drain', async () => {
+    const state = { held: false };
+    const names: string[] = [];
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: async (name: string, _opts: unknown, cb: (lock: object | null) => Promise<void>) => {
+          names.push(name);
+          if (state.held) return cb(null);
+          state.held = true;
+          try {
+            return await cb({});
+          } finally {
+            state.held = false; // eslint-disable-line require-atomic-updates -- fake lock state, single-threaded test
+          }
+        },
+      },
+    });
+    localStorage.setItem(
+      LS_KEY,
+      JSON.stringify([{ clientId: 'tab-1', type: 'api', url: '/x', method: 'POST', body: {}, createdAt: Date.now(), status: 'pending' }]),
+    );
+    // A fresh module per tab: each has its own module-level _processing flag.
+    vi.resetModules();
+    const tabA = renderHook((await import('./useOfflineQueue')).useOfflineQueue);
+    vi.resetModules();
+    const tabB = renderHook((await import('./useOfflineQueue')).useOfflineQueue);
+    const apiFn = vi.fn().mockImplementation(() => new Promise((r) => setTimeout(() => r({ ok: true }), 20)));
+    await act(async () => {
+      await Promise.all([tabA.result.current.processQueue(apiFn), tabB.result.current.processQueue(apiFn)]);
+    });
+    expect(apiFn).toHaveBeenCalledTimes(1);
+    expect(new Set(names)).toEqual(new Set(['festie-queue-drain']));
+  });
+
+  it('drains without navigator.locks', async () => {
+    Reflect.deleteProperty(navigator, 'locks');
+    const { result } = renderHook(() => useOfflineQueue());
+    await act(async () => {
+      await result.current.queueMutation({ clientId: 'nolock-1', type: 'api', url: '/x', method: 'POST', body: {} });
+    });
+    const apiFn = vi.fn().mockResolvedValue({ ok: true });
+    await act(async () => {
+      await result.current.processQueue(apiFn);
+    });
+    expect(apiFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a corrupt fallback value is copied aside and the drain continues with an empty queue', async () => {
+    localStorage.setItem(LS_KEY, '{not json');
+    const { result } = renderHook(() => useOfflineQueue());
+    const apiFn = vi.fn();
+    await act(async () => {
+      await result.current.processQueue(apiFn);
+    });
+    expect(apiFn).not.toHaveBeenCalled();
+    expect(localStorage.getItem('festie-offline-queue-corrupt')).toBe('{not json');
+    localStorage.removeItem('festie-offline-queue-corrupt');
+  });
+});

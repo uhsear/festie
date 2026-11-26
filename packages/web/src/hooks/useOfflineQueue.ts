@@ -8,6 +8,7 @@ import {
   rewriteChildUrl,
   hydrateFailedSync,
   surfaceFailedSync,
+  readQueueRaw,
 } from '@festie/shared/services';
 import { describeMutation } from '@festie/shared/utils';
 
@@ -160,8 +161,8 @@ async function getPendingCount(): Promise<number> {
     }
   } catch {
     // Fallback to localStorage
-    const queue = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
-    return queue.filter((m: QueuedMutation) => m.status === 'pending').length;
+    const queue = (await readQueueRaw()) as QueuedMutation[];
+    return queue.filter((m) => m.status === 'pending').length;
   }
 }
 
@@ -183,7 +184,7 @@ async function getAll(): Promise<QueuedMutation[]> {
       throw err;
     }
   } catch {
-    const queue: QueuedMutation[] = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
+    const queue = (await readQueueRaw()) as QueuedMutation[];
     return queue.filter((m) => {
       if (!isQueueEntryExpired(m.createdAt)) return true;
       surfaceStaleDrop(m);
@@ -467,7 +468,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
     [updatePendingCount],
   );
 
-  const processQueue = useCallback(
+  const drainQueue = useCallback(
     async (
       apiFn: (url: string, opts: { method: string; body?: Record<string, unknown>; idempotencyKey?: string }) => Promise<unknown>,
       socketEmitFn?: (
@@ -640,6 +641,19 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
       }
     },
     [updatePendingCount],
+  );
+
+  // Cross-tab guard: tabs share one IndexedDB, so only the tab holding the lock drains.
+  // A tab that loses the race skips; the next trigger drains. Without Web Locks the
+  // per-tab _processing flag is the only guard.
+  const processQueue = useCallback<typeof drainQueue>(
+    async (...args) => {
+      if (typeof navigator === 'undefined' || !navigator.locks) return drainQueue(...args);
+      await navigator.locks.request('festie-queue-drain', { ifAvailable: true }, async (lock) => {
+        if (lock) await drainQueue(...args);
+      });
+    },
+    [drainQueue],
   );
 
   const clearQueue = useCallback(async (): Promise<void> => {
