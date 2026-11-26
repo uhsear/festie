@@ -42,7 +42,7 @@ export default function createCrewPackingRoutes(deps: RouteDeps) {
     async (req: Request, res: Response) => {
       try {
         const crewId = sanitizeIdentifier((req.validatedParams as Params).crewId);
-        const items = await stores.crewPacking.listByCrew(crewId);
+        const items = await stores.crewPacking.listByCrew(crewId, req.user.userId);
         return sendSuccess(res, { items });
       } catch (err) {
         log.error('get packing error', {
