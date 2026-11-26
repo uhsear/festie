@@ -29,10 +29,10 @@ describe('web and mobile posters share one structure', () => {
     });
   }
 
-  it('frames both draw the festival band, the baked mark and the layout y positions', () => {
+  it('frames both draw the festival band, the lockup and the layout y positions', () => {
     for (const src of [read(PAIRS[0][1]), read(PAIRS[0][2])]) {
       expect(src).toContain('posterBand(festivalName)');
-      expect(src).toMatch(/PosterMark|splash-icon\.png/);
+      expect(src).toMatch(/<PosterLockup height=\{(layout|L)\.markSize\} \/>/);
       for (const key of ['headerTop', 'headerHeight', 'bodyTop', 'footerHeight']) expect(src).toContain(key);
     }
   });
@@ -54,8 +54,20 @@ describe('web and mobile posters share one structure', () => {
     for (const p of ['web/src/components/features/ScheduleImagePoster.tsx', 'mobile/components/ScheduleImagePoster.tsx']) {
       const src = read(p);
       expect(src).toContain('posterBand(model.festivalName)');
-      expect(src).toContain('FESTIE');
+      expect(src).toContain('<PosterLockup height={M.footerLine} />');
       expect(src).not.toMatch(/radial-?gradient/i);
     }
+  });
+
+  it('both posters draw the lockup from the shared path data, with no image asset and no font', () => {
+    for (const p of ['web/src/components/wrap/PosterLockup.tsx', 'mobile/components/wrap/PosterLockup.tsx']) {
+      const src = read(p);
+      expect(src).toContain('festieLockupHorizontalLayers');
+      expect(src).not.toMatch(/require\(|<Image|<img|fontFamily/);
+    }
+  });
+
+  it('both frames place the lockup in the header box, from the same headerTop and padding', () => {
+    for (const src of [read(PAIRS[0][1]), read(PAIRS[0][2])]) expect(src).toMatch(/top: (layout|L)\.headerTop, left: padding/);
   });
 });
