@@ -322,7 +322,7 @@ async function pruneStaleEntries(): Promise<void> {
       throw err;
     }
   } catch {
-    const queue: QueuedMutation[] = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
+    const queue = (await readQueueRaw()) as QueuedMutation[];
     const now = Date.now();
     const fresh = queue.filter((m) => {
       if (!isQueueEntryExpired(m.createdAt, now)) return true;
@@ -427,7 +427,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
       } catch (err) {
         // Fallback to localStorage
         try {
-          const queue: QueuedMutation[] = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
+          const queue = (await readQueueRaw()) as QueuedMutation[];
           // Mirror the IDB path's upsert: drop any existing pending entry with
           // the same clientId before pushing, so repeated offline toggles
           // coalesce here too instead of accumulating duplicates.
