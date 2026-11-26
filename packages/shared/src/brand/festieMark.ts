@@ -59,6 +59,24 @@ export function festieMarkStepsSvgBody(fills: FestieMarkFills): string {
     .join('');
 }
 
+/** Under this size (px) the small master replaces the main mark. */
+export const FESTIE_MARK_SMALL_BELOW_PX = 24;
+
+export interface FestieMarkPart {
+  fill: string;
+  d: string;
+}
+
+/**
+ * The paths a renderer draws, in paint order, with fills taken from the given palette. Uses the small
+ * master under FESTIE_MARK_SMALL_BELOW_PX. Web and mobile both map this to <path> elements.
+ */
+export function festieMarkParts(palette: Parameters<typeof festieMarkFills>[0], sizePx: number): FestieMarkPart[] {
+  const fills = festieMarkFills(palette);
+  const set = sizePx < FESTIE_MARK_SMALL_BELOW_PX ? FESTIE_MARK_SMALL_PATHS : FESTIE_MARK_PATHS;
+  return (Object.keys(set) as (keyof FestieMarkFills)[]).map((step) => ({ fill: fills[step], d: set[step as never] }));
+}
+
 /**
  * Legacy two-colour names. Server pages (lib/design-css.ts) and the web poster mark still import them,
  * and DP-77 and DP-78 move those callers to festieMarkStepsSvgBody. The head is the old "pin"; the three

@@ -73,12 +73,8 @@ export default function Header() {
               /* dot is anchored to the brand row so it annotates FESTIE at
                  every breakpoint instead of floating between the two util rows */
               'flex items-center gap-2',
-              'text-base',
               /* logo link touch target */
               '[&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11 [&_a]:py-1.5',
-              /* size steps only; weight is fixed in BrandWordmark */
-              'max-md:text-sm max-md:leading-none',
-              'max-[380px]:text-[length:var(--font-size-12)]',
             )}
           >
             {user && !connected && (
@@ -92,7 +88,7 @@ export default function Header() {
               </>
             )}
             <Link to="/" aria-label="FESTIE home" className="text-[inherit] no-underline">
-              <BrandWordmark markSize={24} />
+              <BrandWordmark markSize={32} />
             </Link>
           </div>
           <div

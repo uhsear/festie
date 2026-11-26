@@ -9,8 +9,10 @@ describe('T10 large text: intro and auth (source-level guards)', () => {
     expect(src).toContain('maxFontSizeMultiplier={MAX_FONT_SCALE}');
   });
 
-  it('BrandWordmark caps its Dynamic Type growth', () => {
-    expect(read('components/BrandWordmark.tsx')).toContain("typeScaleCap('display-lg')");
+  it('BrandWordmark is a fixed-size drawing that names itself as a header', () => {
+    const src = read('components/BrandWordmark.tsx');
+    expect(src).toContain('accessibilityLabel={AUTH_COPY.wordmark}');
+    expect(src).toContain('accessibilityRole="header"');
   });
 
   it('BrandMark hides at large text', () => {

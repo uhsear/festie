@@ -31,7 +31,7 @@ export default function LineupFlyer({ model }: { model: LineupFlyerModel }) {
     >
       {!user && (
         <div className="mb-6 flex flex-col items-start gap-1">
-          <BrandWordmark markSize={24} className="text-[length:var(--font-size-20)]" />
+          <BrandWordmark markSize={32} />
           <p className="text-[length:var(--font-size-16)] text-text-secondary">{DISCOVER_COPY.flyer.guestLine}</p>
         </div>
       )}

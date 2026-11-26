@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useUIStore } from '@festie/shared/stores/uiStore';
+import BrandMark from '../brand/BrandMark';
 import Button from '../ui/Button';
 
 interface ErrorStateProps {
@@ -17,7 +17,6 @@ interface ErrorStateProps {
  * button. Boundaries differ only in the copy and the action they pass in.
  */
 export default function ErrorState({ heading, description, action, headingLevel = 2, 'aria-label': ariaLabel }: ErrorStateProps) {
-  const theme = useUIStore((s) => s.theme);
   const Heading = `h${headingLevel}` as const;
   return (
     <div
@@ -25,7 +24,7 @@ export default function ErrorState({ heading, description, action, headingLevel 
       role="alert"
       aria-label={ariaLabel}
     >
-      <img src={theme === 'daylight' ? '/favicon-daylight.svg' : '/favicon.svg'} width={48} height={48} alt="" />
+      <BrandMark size={48} />
       <Heading className="m-0 type-title font-semibold text-text-primary">{heading}</Heading>
       <p className="m-0 text-sm text-text-secondary max-w-[400px]">{description}</p>
       <Button variant="primary" size="md" type="button" onClick={action.onClick} className="mt-2">
