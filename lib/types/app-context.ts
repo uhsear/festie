@@ -106,6 +106,7 @@ export interface Stores {
     getByCrew(
       crewId: string,
       opts?: { cursor?: unknown; limit?: number },
+      viewerId?: string,
     ): Promise<{ items: unknown[]; nextCursor: string | null }>;
   };
   moderation: {

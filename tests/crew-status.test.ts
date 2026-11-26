@@ -102,12 +102,14 @@ async function buildApp(overrides: any = {}) {
 describe('routes/crew-status.js -- GET /:crewId/status', () => {
   test('returns the crew statuses for a member', async () => {
     const rows = [{ crew_id: 'crew-1', user_id: 'user-1', status: 'here', latitude: 41.85, longitude: -87.65 }];
-    const { app } = await buildApp({ stores: { crewStatus: { listByCrew: mock.fn(async () => rows) } } });
+    const listByCrew = mock.fn(async (_crewId: string, _viewerId?: string) => rows);
+    const { app } = await buildApp({ stores: { crewStatus: { listByCrew } } });
 
     const res = await request(app).get('/crew-1/status');
 
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.data.statuses, rows);
+    assert.deepEqual((listByCrew.mock.calls[0] as any).arguments, ['crew-1', 'user-1']);
   });
 
   test('returns 403 when not a crew member', async () => {

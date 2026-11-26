@@ -740,10 +740,13 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
 
         // Serve last-known positions from the ephemeral Redis cache, excluding
         // the requester (they render their own marker locally).
-        const peers = await readLiveSnapshot(redis, crewId, {
-          now: Date.now(),
-          selfUserId: session.userId,
-        });
+        const blocked = new Set(await stores.moderation.blockedIds(session.userId));
+        const peers = (
+          await readLiveSnapshot(redis, crewId, {
+            now: Date.now(),
+            selfUserId: session.userId,
+          })
+        ).filter((peer) => !blocked.has(peer.userId));
         log.debug('location:sync', { userId: session.userId, crewId, peerCount: peers.length });
         respond({ ok: true, peers });
       } catch (error) {
