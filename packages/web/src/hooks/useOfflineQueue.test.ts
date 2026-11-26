@@ -496,7 +496,7 @@ describe('useOfflineQueue â€” IndexedDB path', () => {
   });
 });
 
-describe('useOfflineQueue — cross-tab drain lock', () => {
+describe('useOfflineQueue â€” cross-tab drain lock', () => {
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'locks');
   });
@@ -558,6 +558,18 @@ describe('useOfflineQueue — cross-tab drain lock', () => {
     });
     expect(apiFn).not.toHaveBeenCalled();
     expect(localStorage.getItem('festie-offline-queue-corrupt')).toBe('{not json');
+    await act(async () => {
+      await result.current.queueMutation({
+        clientId: 'after-corrupt',
+        type: 'api',
+        url: '/api/crews/abc/polls',
+        method: 'POST',
+        body: { question: 'Pizza?' },
+      });
+    });
+    const queue = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+    expect(queue).toHaveLength(1);
+    expect(queue[0].clientId).toBe('after-corrupt');
     localStorage.removeItem('festie-offline-queue-corrupt');
   });
 });
