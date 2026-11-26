@@ -514,7 +514,7 @@ describe('useOfflineQueue — cross-tab drain lock', () => {
           try {
             return await cb({});
           } finally {
-            state.held = false;
+            state.held = false; // eslint-disable-line require-atomic-updates -- fake lock state, single-threaded test
           }
         },
       },
