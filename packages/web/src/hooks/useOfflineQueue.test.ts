@@ -33,6 +33,7 @@ const ui = vi.hoisted(() => {
 vi.mock('@festie/shared/stores/uiStore', () => {
   const useUIStore = (selector: (s: typeof ui) => unknown) => selector(ui);
   useUIStore.getState = () => ui;
+  useUIStore.subscribe = () => () => {};
   return { useUIStore };
 });
 
