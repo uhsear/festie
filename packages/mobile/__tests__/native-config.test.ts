@@ -72,4 +72,13 @@ describe('t41 native config source guards', () => {
     const png = readFileSync(join(__dirname, '..', entry[1].icon));
     expect(png.readUInt8(25)).toBe(6); // colour type 6 = RGBA, so the system can tint it by alpha
   });
+
+  it('ios icon declares light, dark and tinted files that exist and are 1024 px', () => {
+    expect(Object.keys(expo.ios.icon).sort()).toEqual(['dark', 'light', 'tinted']);
+    expect(expo.icon).toBe(expo.ios.icon.light);
+    for (const rel of Object.values(expo.ios.icon) as string[]) {
+      const png = readFileSync(join(__dirname, '..', rel));
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1024, 1024]);
+    }
+  });
 });
