@@ -118,8 +118,9 @@ export async function sendEmail({ to, subject, html, text, headers, idempotencyK
   }
 }
 
-// Hosted 2x of the 32 px high header lockup (public/icons/email-lockup.png, from docs/brand/festie-lockup.svg).
-const EMAIL_LOCKUP_URL = 'https://festie.us/icons/email-lockup.png';
+// Hosted 2x header band (public/icons/email-header.png, 1200 px wide, F2 kit). PNG only: email clients drop SVG.
+// The band carries its own ground colour so the lockup reads in light and dark clients.
+const EMAIL_HEADER_URL = 'https://festie.us/icons/email-header.png';
 
 // `footer` is overridable because a security alert must not close with "you can
 // safely ignore this email" directly under "change your password immediately".
@@ -132,8 +133,10 @@ function _wrapTemplate(title: any, bodyHtml: any, footer = "If you didn't reques
 <table width="100%" cellpadding="0" cellspacing="0" bgcolor="${c.ground}" style="background:${c.ground};padding:40px 20px">
 <tr><td align="center">
 <table width="100%" cellpadding="0" cellspacing="0" bgcolor="${c.card}" style="max-width:480px;background:${c.card};border-radius:16px;overflow:hidden">
-  <tr><td style="padding:32px 32px 8px;text-align:left">
-    <img src="${EMAIL_LOCKUP_URL}" width="110" height="32" alt="Festie" style="display:block;border:0;margin:0 0 16px">
+  <tr><td bgcolor="${c.ground}" style="background:${c.ground};padding:0;line-height:0">
+    <img src="${EMAIL_HEADER_URL}" width="400" height="59" alt="Festie" style="display:block;border:0;width:100%;max-width:480px;height:auto">
+  </td></tr>
+  <tr><td style="padding:24px 32px 8px;text-align:left">
     <h1 style="margin:0;color:${c.text};font-size:22px;font-weight:700;line-height:1.2">${title}</h1>
   </td></tr>
   <tr><td style="padding:16px 32px 24px;text-align:left">${bodyHtml}</td></tr>
