@@ -1,0 +1,97 @@
+// Copyright (c) 2026 Asir Khan. All rights reserved.
+// All Rights Reserved. See the LICENSE file.
+import { randomUUID } from 'node:crypto';
+import { Router } from 'express';
+import { sendReportNoticeEmail } from '../lib/moderation-email';
+import type { RouteDeps } from '../lib/types';
+
+/**
+ * Report and block another member. Mounted at /api/v1/moderation.
+ *   POST   /reports        { reportedUserId, crewId, reason, details? }  both users must be in the crew
+ *   POST   /blocks         { userId }   idempotent
+ *   DELETE /blocks/:userId              idempotent
+ *   GET    /blocks
+ * Online only: none of these paths is in the offline queue. A mail failure never fails a report, and
+ * `details` is never logged.
+ */
+export default function createModerationRoutes(deps: RouteDeps) {
+  const { log, config, userAuth, sanitizeIdentifier, sendSuccess, sendError, ErrorCodes, rateLimit, stores, schemas, validate, validateParams, getUserById } = deps as any;
+  const sendNotice = (deps as any).sendReportNoticeEmail ?? sendReportNoticeEmail;
+  const router = Router();
+
+  router.post('/reports', userAuth, rateLimit(10, 'moderation-report'), validate(schemas.reportCreate), async (req: any, res: any) => {
+    try {
+      const reporterId = req.user.userId;
+      const { reason, details } = req.validatedBody;
+      const reportedUserId = sanitizeIdentifier(req.validatedBody.reportedUserId);
+      const crewId = sanitizeIdentifier(req.validatedBody.crewId);
+      if (reportedUserId === reporterId) return sendError(res, 400, 'You cannot report yourself.', ErrorCodes.INVALID_INPUT);
+
+      const [callerMember, targetMember] = await Promise.all([stores.crews.getMember(crewId, reporterId), stores.crews.getMember(crewId, reportedUserId)]);
+      if (!callerMember || !targetMember) return sendError(res, 403, 'You can only report a member of a crew you are in.', ErrorCodes.FORBIDDEN);
+
+      const [crew, reporter, reported] = await Promise.all([stores.crews.getById(crewId), getUserById(reporterId), getUserById(reportedUserId)]);
+      if (!reported) return sendError(res, 404, 'That member was not found.', ErrorCodes.NOT_FOUND);
+
+      const report = {
+        id: `rep-${randomUUID()}`,
+        reporterId,
+        reportedUserId,
+        reporterUsername: reporter?.username ?? req.user.username ?? '',
+        reportedUsername: reported.username,
+        crewId,
+        crewName: crew?.name ?? '',
+        reason,
+        details,
+      };
+      const { id, created } = await stores.moderation.createReport(report);
+      if (created) {
+        try {
+          await sendNotice({ report: { ...report, id }, config, log });
+        } catch (error: any) {
+          log.warn('moderation:report-email-failed', { reportId: id, error: error?.message });
+        }
+      }
+      log.info('moderation:report', { reportId: id, crewId });
+      res.status(created ? 201 : 200);
+      return sendSuccess(res, { id });
+    } catch (error: any) {
+      log.error('moderation report error', { error: error.message });
+      return sendError(res, 500, 'Failed to send the report', ErrorCodes.INTERNAL_ERROR);
+    }
+  });
+
+  router.post('/blocks', userAuth, rateLimit(30, 'moderation-block'), validate(schemas.blockCreate), async (req: any, res: any) => {
+    try {
+      const blockedId = sanitizeIdentifier(req.validatedBody.userId);
+      if (blockedId === req.user.userId) return sendError(res, 400, 'You cannot block yourself.', ErrorCodes.INVALID_INPUT);
+      if (!(await getUserById(blockedId))) return sendError(res, 404, 'That member was not found.', ErrorCodes.NOT_FOUND);
+      await stores.moderation.block(req.user.userId, blockedId);
+      return sendSuccess(res, { blocked: true });
+    } catch (error: any) {
+      log.error('moderation block error', { error: error.message });
+      return sendError(res, 500, 'Failed to block the member', ErrorCodes.INTERNAL_ERROR);
+    }
+  });
+
+  router.delete('/blocks/:userId', userAuth, rateLimit(30, 'moderation-unblock'), validateParams(schemas.blockUserParams), async (req: any, res: any) => {
+    try {
+      await stores.moderation.unblock(req.user.userId, sanitizeIdentifier(req.validatedParams.userId));
+      return sendSuccess(res, { blocked: false });
+    } catch (error: any) {
+      log.error('moderation unblock error', { error: error.message });
+      return sendError(res, 500, 'Failed to unblock the member', ErrorCodes.INTERNAL_ERROR);
+    }
+  });
+
+  router.get('/blocks', userAuth, rateLimit(60, 'moderation-block-list'), async (req: any, res: any) => {
+    try {
+      return sendSuccess(res, { blocks: await stores.moderation.listBlocks(req.user.userId, 200) });
+    } catch (error: any) {
+      log.error('moderation block list error', { error: error.message });
+      return sendError(res, 500, 'Failed to list blocked members', ErrorCodes.INTERNAL_ERROR);
+    }
+  });
+
+  return router;
+}

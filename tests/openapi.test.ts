@@ -8,6 +8,7 @@ import { buildFestivalMounts } from '../lib/festival-mounts';
 import { generateOpenAPISpec } from '../lib/openapi.js';
 import createAccountRoutes from '../routes/account';
 import createActivityRoutes from '../routes/activity';
+import createModerationRoutes from '../routes/moderation';
 import createAdminRoutes from '../routes/admin';
 import createAnalyticsInstallRoutes from '../routes/analytics-install';
 import createArtistsRoutes from '../routes/artists';
@@ -236,6 +237,7 @@ function collectRoutes(): string[] {
     ['/api/v1/weather', createWeatherRoutes(deps)],
     ['/api/v1', createExpenseRoutes(deps)],
     ['/api/v1', createActivityRoutes(deps)],
+    ['/api/v1/moderation', createModerationRoutes(deps)],
     ['/api/v1', createCalendarSyncRoutes(deps)],
     ['/api/v1/analytics', createAnalyticsInstallRoutes(deps)],
     ['/api/v1/metrics', createClientMetricsRoutes(deps)],
@@ -309,6 +311,7 @@ const ALLOWLIST: Record<string, string> = {
   'GET /api/v1/admin/organizations/review-queue': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/organizations/{id}': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/health': 'admin: out of the public spec on purpose',
+  'GET /api/v1/admin/reports': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/ref-counts': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/status': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/users': 'admin: out of the public spec on purpose',
@@ -336,6 +339,8 @@ const ALLOWLIST: Record<string, string> = {
   'GET /api/v1/info': 'health: out of the public spec on purpose',
   'GET /api/v1/internal/metrics-json': 'internal: out of the public spec on purpose',
   'GET /api/v1/metrics': 'internal: out of the public spec on purpose',
+  'DELETE /api/v1/moderation/blocks/{userId}': 'undocumented: public route not yet in the spec',
+  'GET /api/v1/moderation/blocks': 'undocumented: public route not yet in the spec',
   'GET /api/v1/notifications/history': 'undocumented: public route not yet in the spec',
   'GET /api/v1/notifications/prefs': 'undocumented: public route not yet in the spec',
   'GET /api/v1/notifications/topics/{festivalId}': 'undocumented: public route not yet in the spec',
@@ -384,6 +389,7 @@ const ALLOWLIST: Record<string, string> = {
   'POST /api/v1/admin/organizations/{id}/festivals': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/organizations/{id}/members': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/policy-notice': 'admin: out of the public spec on purpose',
+  'POST /api/v1/admin/reports/{id}/resolve': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/users/{id}/reset-link': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/users/{id}/roles': 'admin: out of the public spec on purpose',
   'POST /api/v1/analytics/install': 'internal: out of the public spec on purpose',
@@ -430,6 +436,8 @@ const ALLOWLIST: Record<string, string> = {
   'POST /api/v1/notifications/read': 'undocumented: public route not yet in the spec',
   'POST /api/v1/notifications/token': 'undocumented: public route not yet in the spec',
   'POST /api/v1/profiles': 'undocumented: public route not yet in the spec',
+  'POST /api/v1/moderation/blocks': 'undocumented: public route not yet in the spec',
+  'POST /api/v1/moderation/reports': 'undocumented: public route not yet in the spec',
   'POST /api/v1/ratings/{setId}': 'undocumented: public route not yet in the spec',
   'PUT /api/v1/account/display-name': 'undocumented: public route not yet in the spec',
   'PUT /api/v1/account/payment-handles': 'undocumented: public route not yet in the spec',

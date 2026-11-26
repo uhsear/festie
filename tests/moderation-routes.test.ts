@@ -1,0 +1,141 @@
+/**
+ * Mock-based route tests for routes/moderation.ts (report and block). No database and no mail.
+ */
+import assert from 'node:assert/strict';
+import { describe, mock, test } from 'node:test';
+import express from 'express';
+import request from 'supertest';
+import { blockCreateSchema, blockUserParams, reportCreateSchema } from '../lib/schemas/moderation.js';
+import { buildReportNoticeText } from '../lib/moderation-email.js';
+import createModerationRoutes from '../routes/moderation.js';
+
+const noop = () => {};
+const REPORT = { reportedUserId: 'user-2', crewId: 'crew-1', reason: 'harassment', details: 'rude messages' };
+
+function build(opts: { members?: string[]; mailThrows?: boolean; created?: boolean; users?: Record<string, any> } = {}) {
+  const members = new Set(opts.members ?? ['user-1', 'user-2']);
+  const users: Record<string, any> = opts.users ?? { 'user-1': { username: 'ann' }, 'user-2': { username: 'bob' } };
+  const sendNotice = mock.fn(async (_arg: any) => {
+    if (opts.mailThrows) throw new Error('resend down');
+    return true;
+  });
+  const createReport = mock.fn(async (input: any) => ({ id: opts.created === false ? 'rep-existing' : input.id, created: opts.created !== false }));
+  const block = mock.fn(async () => {});
+  const unblock = mock.fn(async () => {});
+  const listBlocks = mock.fn(async () => [{ userId: 'user-2', username: 'bob', name: null, createdAt: '2026-11-26T00:00:00.000Z' }]);
+  const logs = { info: mock.fn(noop), warn: mock.fn(noop), error: mock.fn(noop), debug: noop };
+  const parse = (schema: any, source: string) => (req: any, res: any, next: any) => {
+    const parsed = schema.safeParse(source === 'body' ? req.body : req.params);
+    if (!parsed.success) return res.status(400).json({ data: null, error: { code: 'VALIDATION_ERROR' } });
+    if (source === 'body') req.validatedBody = parsed.data;
+    else req.validatedParams = parsed.data;
+    next();
+  };
+  const deps: any = {
+    log: logs,
+    config: {},
+    userAuth: (req: any, _res: any, next: any) => {
+      req.user = { userId: 'user-1', username: 'ann' };
+      next();
+    },
+    sanitizeIdentifier: (s: any) => String(s).trim(),
+    sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
+    sendError: (res: any, status: number, message: string, code: string) => res.status(status).json({ data: null, error: { message, code } }),
+    ErrorCodes: { INVALID_INPUT: 'INVALID_INPUT', FORBIDDEN: 'FORBIDDEN', NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    rateLimit: () => (_req: any, _res: any, next: any) => next(),
+    validate: (schema: any) => parse(schema, 'body'),
+    validateParams: (schema: any) => parse(schema, 'params'),
+    schemas: { reportCreate: reportCreateSchema, blockCreate: blockCreateSchema, blockUserParams },
+    getUserById: async (id: string) => users[id] ?? null,
+    stores: {
+      crews: { getMember: async (_crew: string, user: string) => (members.has(user) ? { role: 'member' } : null), getById: async () => ({ name: 'Tent 9' }) },
+      moderation: { createReport, block, unblock, listBlocks },
+    },
+    sendReportNoticeEmail: sendNotice,
+  };
+  const app = express();
+  app.use(express.json());
+  app.use('/api/v1/moderation', createModerationRoutes(deps));
+  return { app, sendNotice, createReport, block, unblock, logs };
+}
+
+describe('POST /moderation/reports', () => {
+  test('201, stores the report with username snapshots and sends one notice', async () => {
+    const { app, sendNotice, createReport } = build();
+    const res = await request(app).post('/api/v1/moderation/reports').send(REPORT);
+    assert.equal(res.status, 201);
+    assert.match(res.body.data.id, /^rep-/);
+    assert.equal(sendNotice.mock.callCount(), 1);
+    const stored = createReport.mock.calls[0]!.arguments[0];
+    assert.equal(stored.reporterUsername, 'ann');
+    assert.equal(stored.reportedUsername, 'bob');
+    assert.equal(stored.crewName, 'Tent 9');
+  });
+
+  test('a throwing mail stub still returns 201', async () => {
+    const { app, logs } = build({ mailThrows: true });
+    const res = await request(app).post('/api/v1/moderation/reports').send(REPORT);
+    assert.equal(res.status, 201);
+    assert.equal(logs.warn.mock.callCount(), 1);
+  });
+
+  test('a repeat open report returns the same id and sends no second mail', async () => {
+    const { app, sendNotice } = build({ created: false });
+    const res = await request(app).post('/api/v1/moderation/reports').send(REPORT);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.id, 'rep-existing');
+    assert.equal(sendNotice.mock.callCount(), 0);
+  });
+
+  test('403 when the target is not in the crew, and when the caller is not', async () => {
+    const noTarget = await request(build({ members: ['user-1'] }).app).post('/api/v1/moderation/reports').send(REPORT);
+    assert.equal(noTarget.status, 403);
+    const noCaller = await request(build({ members: ['user-2'] }).app).post('/api/v1/moderation/reports').send(REPORT);
+    assert.equal(noCaller.status, 403);
+  });
+
+  test('400 when reporting yourself or sending a bad reason', async () => {
+    const { app, createReport } = build();
+    const self = await request(app).post('/api/v1/moderation/reports').send({ ...REPORT, reportedUserId: 'user-1' });
+    assert.equal(self.status, 400);
+    const bad = await request(app).post('/api/v1/moderation/reports').send({ ...REPORT, reason: 'because' });
+    assert.equal(bad.status, 400);
+    assert.equal(createReport.mock.callCount(), 0);
+  });
+
+  test('never logs the report details', async () => {
+    const { app, logs } = build();
+    await request(app).post('/api/v1/moderation/reports').send(REPORT);
+    assert.ok(!JSON.stringify(logs.info.mock.calls.map((c) => c.arguments)).includes('rude messages'));
+  });
+});
+
+describe('blocks', () => {
+  test('block, list and unblock round trip', async () => {
+    const { app, block, unblock } = build();
+    const blocked = await request(app).post('/api/v1/moderation/blocks').send({ userId: 'user-2' });
+    assert.deepEqual(blocked.body.data, { blocked: true });
+    assert.deepEqual(block.mock.calls[0]!.arguments, ['user-1', 'user-2']);
+    const list = await request(app).get('/api/v1/moderation/blocks');
+    assert.equal(list.body.data.blocks[0].userId, 'user-2');
+    const unblocked = await request(app).delete('/api/v1/moderation/blocks/user-2');
+    assert.deepEqual(unblocked.body.data, { blocked: false });
+    assert.deepEqual(unblock.mock.calls[0]!.arguments, ['user-1', 'user-2']);
+  });
+
+  test('400 when blocking yourself, 404 when the user is missing', async () => {
+    const { app, block } = build();
+    assert.equal((await request(app).post('/api/v1/moderation/blocks').send({ userId: 'user-1' })).status, 400);
+    assert.equal((await request(app).post('/api/v1/moderation/blocks').send({ userId: 'ghost' })).status, 404);
+    assert.equal(block.mock.callCount(), 0);
+  });
+});
+
+describe('report notice mail', () => {
+  test('lists the case and holds no email address', () => {
+    const text = buildReportNoticeText({ id: 'rep-1', reason: 'spam', reporterUsername: 'ann', reportedUsername: 'bob', crewName: 'Tent 9', details: '' });
+    assert.match(text, /rep-1/);
+    assert.match(text, /Details: \(none\)/);
+    assert.ok(!text.includes('@'));
+  });
+});
