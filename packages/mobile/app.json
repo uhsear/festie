@@ -14,6 +14,11 @@
       "url": "https://u.expo.dev/ed47ea14-6364-4646-871d-99edbf17613b"
     },
     "ios": {
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-dark.png",
+        "tinted": "./assets/icon-tinted.png"
+      },
       "supportsTablet": true,
       "bundleIdentifier": "us.festie.app",
       "associatedDomains": [

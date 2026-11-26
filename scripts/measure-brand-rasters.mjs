@@ -6,8 +6,7 @@
  *   - an opaque raster's corners are not the token ground (bg.primary; Daylight rasters use the Daylight ground),
  *   - an adaptive foreground or monochrome mark leaves the circular safe zone (centre 66 of 108 dp),
  *   - the favicon masters leave under 2 px between pin and tent in a 16 px render (a full ground pixel).
- * It also warns, without failing, when the splash icon mark leaves the Android 12 circular mask (centre 2/3 of the
- * canvas): the mask size is only confirmed by an emulator capture.
+ *   - a splash icon mark leaves the Android 12 circular mask (centre 2/3 of the canvas; an emulator capture confirms the mask size).
  * The mark is every pixel with alpha above 16 on transparent art, or every pixel that differs from the
  * top-left corner colour by more than 24 in any channel on opaque art.
  */
@@ -24,7 +23,7 @@ const daylight = hexToRgb(ground('colorsDaylight.ts'));
 const SAFE_ADAPTIVE = 66 / 108; // diameter of the guaranteed-visible circle, as a share of the 108 dp canvas
 const SAFE_SPLASH = 2 / 3; // Android 12 splash icon mask, as a share of the icon canvas
 
-// advisory: warn only. kind: ground = opaque raster that must sit on the stage ground; daylight = opaque on the Daylight ground;
+// kind: ground = opaque raster that must sit on the stage ground; daylight = opaque on the Daylight ground;
 // layer = transparent art, no ground check.
 const FILES = [
   { rel: 'packages/web/public/apple-touch-icon.png', kind: 'ground' },
@@ -32,16 +31,17 @@ const FILES = [
   { rel: 'packages/web/public/icons/icon-512.png', kind: 'ground' },
   { rel: 'packages/web/public/icons/icon-maskable-512.png', kind: 'ground' },
   { rel: 'packages/mobile/assets/icon.png', kind: 'ground' },
+  { rel: 'packages/mobile/assets/icon-tinted.png', kind: 'ground' },
   { rel: 'packages/mobile/assets/favicon.png', kind: 'layer' },
   { rel: 'packages/mobile/assets/android-icon-background.png', kind: 'ground' },
   { rel: 'packages/mobile/assets/android-icon-foreground.png', kind: 'layer', safe: SAFE_ADAPTIVE },
   { rel: 'packages/mobile/assets/android-icon-monochrome.png', kind: 'layer', safe: SAFE_ADAPTIVE },
   { rel: 'packages/mobile/assets/notification-icon.png', kind: 'layer' },
-  { rel: 'packages/mobile/assets/splash-icon.png', kind: 'layer', safe: SAFE_SPLASH, advisory: true },
-  { rel: 'packages/mobile/assets/splash-icon-daylight.png', kind: 'layer', safe: SAFE_SPLASH, advisory: true },
+  { rel: 'packages/mobile/assets/splash-icon.png', kind: 'layer', safe: SAFE_SPLASH },
+  { rel: 'packages/mobile/assets/splash-icon-daylight.png', kind: 'layer', safe: SAFE_SPLASH },
 ];
 
-async function measure({ rel, kind, safe, advisory }) {
+async function measure({ rel, kind, safe }) {
   const { data, info } = await sharp(root(rel)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width: w, height: h } = info;
   const px = (x, y) => Array.from(data.subarray((y * w + x) * 4, (y * w + x) * 4 + 4));
@@ -57,7 +57,7 @@ async function measure({ rel, kind, safe, advisory }) {
       farthest = Math.max(farthest, Math.hypot(x + 0.5 - w / 2, y + 0.5 - h / 2));
     }
   }
-  return { rel, kind, safe, advisory, w, h, corners, bbox: [x0, y0, x1 + 1, y1 + 1], farthestPct: (200 * farthest) / w };
+  return { rel, kind, safe, w, h, corners, bbox: [x0, y0, x1 + 1, y1 + 1], farthestPct: (200 * farthest) / w };
 }
 
 // Gap between the pin and the tent in a favicon master, in pixels of a 16 px render.
@@ -111,7 +111,7 @@ for (const file of FILES) {
     const want = m.rel.includes('daylight') ? daylight : stage;
     for (const c of m.corners) if (c[3] !== 255 || want.some((v, i) => v !== c[i])) errors.push(`${m.rel}: corner (${c.join(',')}) is not ground rgb(${want.join(',')})`);
   }
-  if (m.safe && m.farthestPct > 100 * m.safe) (m.advisory ? console.warn : errors.push.bind(errors))(`${m.rel}: ${m.advisory ? 'WARN (advisory until the Android 12 emulator check) ' : ''}mark reaches ${m.farthestPct.toFixed(1)}% of the canvas diameter, limit ${(100 * m.safe).toFixed(1)}%`);
+  if (m.safe && m.farthestPct > 100 * m.safe) errors.push(`${m.rel}: mark reaches ${m.farthestPct.toFixed(1)}% of the canvas diameter, limit ${(100 * m.safe).toFixed(1)}%`);
 }
 if (check) errors.push(...(await notificationIconProblems('packages/mobile/assets/notification-icon.png')));
 for (const rel of ['docs/brand/festie-favicon.svg', 'docs/brand/festie-favicon-daylight.svg', 'packages/web/public/favicon.svg', 'packages/web/public/favicon-daylight.svg']) {
