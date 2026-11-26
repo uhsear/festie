@@ -1,65 +1,103 @@
 # Festie brand kit
 
-This page is the first brand guide. It records what exists and the rules for using it. It does not
-redesign the logo. Later work (DP-08 in the master design plan) adds the Daylight and
-one-colour files and the stacked lockup.
+The name is **FESTIE**, in capitals, on every surface. The mark is the "Trail F" (OD-15, F2).
+This page holds the masters, the rules for using them, and the owner's decisions.
+
+## The mark
+
+The F is two crew members' paths seen from above, as in a long-exposure photo. Each path is cut
+into time steps that dim with age. Your path (the middle bar) ends in one aqua head, one gap short
+of your friend's path. The steps follow the product: a crew member is live under 30 seconds
+(`FRESH_MS`), dims after that, and disappears at 2 minutes (`STALE_MS`).
 
 ## Master files
 
+Every master is plain path data. None uses a font, `<mask>`, filter, gradient, transform or CSS
+variable. Masters have a transparent ground.
+
 | File | Use |
 |------|-----|
-| `festie-mark.svg` | Master mark. The viewBox is 512 × 512. Every other file is derived from it. |
-| `festie-lockup.svg` | Master horizontal lockup: mark plus wordmark, viewBox 853 × 199. |
-| `festie-lockup.png` | Raster of the lockup, 1706 × 398, for email and other places that cannot use SVG. |
+| `mark.svg`, `mark-daylight.svg` | Master mark for the Stage and Daylight grounds. The viewBox is 512 × 512. |
+| `mark-mono-black.svg`, `mark-mono-white.svg` | One-colour mark. |
+| `mark-small.svg`, `mark-small-daylight.svg` | Small master for under 24 px. It has two age steps. |
+| `wordmark.svg`, `wordmark-daylight.svg` | The word FESTIE, drawn on the mark's grid. The viewBox is 465 × 140. |
+| `lockup-horizontal.svg`, `lockup-horizontal-daylight.svg` | Mark as the F, then "ESTIE". The viewBox is 480 × 140. |
+| `lockup-stacked.svg`, `lockup-stacked-daylight.svg` | Mark above the full word. The viewBox is 465 × 430. |
+| `clear-space.svg`, `clear-space.png` | Diagram of the clear-space rule. |
 
-`packages/web/public/favicon.svg` is a cropped copy of `festie-mark.svg`. Change the master first,
-then recrop the favicon.
+The code copy of the geometry is `packages/shared/src/brand/festieMark.ts`. Change the master and the
+shared file together. `festieMark.test.ts` fails when they drift.
+
+The `festie-*.svg` files and `festie-lockup.png` belong to the previous pin mark. Scripts and the
+server pages still read some of them. Delete them once DP-82 confirms that nothing reads them.
 
 ## Colour values
 
-| Part | Stage (dark ground) | Daylight |
-|------|---------------------|----------|
-| Pin | Spotlight Aqua `#00e8d0` | Not built yet. The Daylight token is `#00594f`. |
-| Tent legs | Flare Coral `#ff3366` | Not built yet. The Daylight token is `#a8002a`. |
-| Wordmark | House Light `#eaeaf2` | Not built yet. |
+Every colour is an existing token. The oldest step sits nearest the ground, so the trail fades toward
+the ground in both themes.
 
-The mark has no Daylight file yet. Until DP-08 adds one, do not place the Stage mark on a light
-ground, because the aqua pin fails contrast there.
+| Part | Token | Stage | Daylight |
+|------|-------|-------|----------|
+| Oldest step | `text.muted` | `#8787a8` | `#45455c` |
+| Middle step | `text.secondary` | `#9999bb` | `#2e2e44` |
+| Newest step and wordmark | `text.primary` | `#eaeaf2` | `#0b0b12` |
+| Head | `accent.aqua` | `#00e8d0` | `#00594f` |
 
-### The coral exception
-
-Coral in the product means danger, SOS and a `must` pick. The mark's coral is the one deliberate
-exception. It applies to identity assets only: the mark, the lockup and the poster footer. Never
-use it for a control or a status.
+Every fill clears 3:1 on its ground. Use `festieMarkFills(palette)` from `@festie/shared/brand` to
+read these values in code. The Stage mark must not sit on a light ground: use the Daylight file.
 
 ## Clear space
 
-Keep clear space around the mark equal to the pin-hole diameter. The hole is a circle of radius 20
-in the 512 unit viewBox, so the diameter is 40 units, about 8% of the mark's width.
+Keep clear space equal to x on every side. The value x is the stroke width: 64 of the mark's 512 units,
+one fifth of its height. The lockup files already include x as padding, so their viewBox edge is the
+clear-space line. `clear-space.svg` shows it.
 
-## Minimum size
+## Minimum sizes
 
-- Mark alone: 16 px wide.
-- Horizontal lockup: 80 px wide. The email header shows it 110 px wide.
+- Mark: 32 px tall.
+- Horizontal lockup: 80 px wide.
+- Stacked lockup: 64 px wide.
+- **Small-master rule:** under 24 px, use `mark-small.svg`. Never scale the main mark down.
+  `npm run check:brand-gaps` rasterises the masters at 16, 32 and 512 px. It checks that the gaps
+  between parts stay pure ground pixels.
 
-Below those sizes the pin gap closes. Use the mark alone when the space is narrower than 80 px.
+## One-colour rule
+
+Use `mark-mono-black.svg` on light grounds and `mark-mono-white.svg` on dark grounds when a surface
+allows one colour only, such as a stamp, a fax or a single-ink print. The gaps stay open. Do not
+recolour the steps in any other way.
+
+## The danger colour is not in the logo
+
+The mark carries no exception to the product rule that the danger colour means danger, SOS and a
+`must` pick. The head is aqua. It is one small shape inside the letter, never a button-shaped field,
+so it does not read as the aqua press colour.
 
 ## Approved lockups
 
-1. **Mark alone**, 24 to 28 px, in app chrome on web and mobile. In product chrome the word
-   "FESTIE" sits beside it in Clash Display 700 caps, in House Light (`text.primary`).
-2. **Mixed-case "Festie" lockup** (`festie-lockup.svg` or `.png`) on OG images, email and server
-   pages, such as the festival, invite and share pages. The email header uses `public/icons/email-lockup.png`.
-   `lib/helpers/share-og-image.ts` bakes the lockup paths for the per-festival and per-plan
-   previews. If you change `festie-lockup.svg`, copy the new paths there and re-export
-   `packages/web/public/og-image.png`.
-3. **Tracked caps "FESTIE"** only in the header of the Wrap poster.
+1. **Horizontal lockup** in product chrome, with a cap height of 14 to 16 px, and on OG images, email
+   and server pages.
+2. **Stacked lockup** where the space is square, such as the poster footer and store art.
+3. **Mark alone** where the app already shows the name beside it, or in a square slot.
 
-A stacked lockup is planned and is not approved yet.
+`lib/helpers/share-og-image.ts` and `public/icons/email-lockup.png` still carry the previous
+lockup. Items DP-76, DP-77 and DP-78 replace them.
 
 ## Misuse
 
 - Do not recolour the mark outside the values above.
-- Do not set the wordmark in another face.
-- Do not use the coral wordmark in product chrome. The coral stays in the mark.
-- Do not add effects such as a shadow, glow or outline.
+- Do not set the word in another face, or in mixed case.
+- Do not add effects such as a shadow, glow, outline or gradient.
+- Do not crop the mark or place it inside a tile.
+- Do not stretch the mark or change the gaps between the steps.
+
+## Decisions on record
+
+OD-15, 2026-11-26: the owner chose finalist F2 "Trail F", unchanged, from rounds 1 to 3.
+
+1. The F2 wordmark, "FESTIE" in capitals, replaces the OD-2 lockup everywhere. Clash Display stays
+   the display face of the UI.
+2. The danger colour leaves the logo. It means danger and SOS only.
+3. Aqua stays as the mark's accent.
+4. The owner runs a name and visual trademark search before DP-71 merges to main. A build branch may
+   start before it.

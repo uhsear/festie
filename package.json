@@ -26,6 +26,7 @@
     "check:docs": "node scripts/ci/check-docs.mjs",
     "check:ground": "node scripts/check-ground.mjs",
     "check:brand-rasters": "node scripts/measure-brand-rasters.mjs --check",
+    "check:brand-gaps": "node scripts/check-brand-gaps.mjs",
     "build:static-pages": "node --import tsx/esm scripts/build-legal-css.ts",
     "check:legal": "node scripts/ci/check-legal-placeholders.mjs",
     "check:migrations": "node scripts/ci/check-migrations.mjs",
