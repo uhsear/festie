@@ -13,6 +13,7 @@ import request from 'supertest';
 import sharp from 'sharp';
 import { buildShareOgSvg, buildFestivalOgSvg, pickOgArtists } from '../lib/helpers/share-og-image.js';
 import { colors } from '../packages/shared/src/tokens/colors';
+import { FESTIE_MARK_PATHS, FESTIE_WORDMARK_PATH } from '../packages/shared/src/brand/festieMark';
 import { posterBand } from '../packages/shared/src/utils/festivalTint';
 
 const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
@@ -261,13 +262,19 @@ describe('OG card brand and layout', () => {
   const fest = { festivalName: 'EDC Orlando 2026', dateRange: 'Nov 6 – 8, 2026', location: 'Here', setCount: 3, stageCount: 2 };
   const fontSizeOf = (svg: string, label: string) => Number(new RegExp(`font-size="(\\d+)"[^>]*>${label}<`).exec(svg)![1]);
 
-  test('both cards bake the mark and wordmark paths and need no brand font', () => {
-    for (const svg of [buildShareOgSvg(plan), buildFestivalOgSvg(fest)]) {
-      assert.ok(svg.includes(`fill="${colors.accent.coral}" d="M132 372`));
-      assert.ok(svg.includes(`fill="${colors.accent.aqua}" fill-rule="evenodd"`));
-      assert.ok(svg.includes(`fill="${colors.text.primary}" transform="translate(227 147.5)"`));
-      assert.ok(svg.includes(`fill="${colors.bg.primary}"`));
-      assert.ok(!svg.includes('080810'));
+  test('both cards draw the Trail F lockup from the shared paths, flat on the stage ground, with no brand font', () => {
+    const lockupAt = { plan: 'translate(64 52) scale(0.4)', festival: 'translate(64 76) scale(0.4)' };
+    const cards = { plan: buildShareOgSvg(plan), festival: buildFestivalOgSvg(fest) } as const;
+    for (const [card, svg] of Object.entries(cards)) {
+      assert.ok(svg.includes(`<g transform="${lockupAt[card as keyof typeof lockupAt]}">`), `${card} lockup position`);
+      for (const [step, d] of Object.entries(FESTIE_MARK_PATHS)) {
+        const fill = { old: colors.text.muted, mid: colors.text.secondary, new: colors.text.primary, head: colors.accent.aqua }[step];
+        assert.ok(svg.includes(`<path fill="${fill}" fill-rule="evenodd" d="${d}"/>`), `${card} mark step ${step}`);
+      }
+      assert.ok(svg.includes(`<path fill="${colors.text.primary}" fill-rule="evenodd" d="${FESTIE_WORDMARK_PATH.slice(FESTIE_WORDMARK_PATH.indexOf('Z') + 1)}"/>`));
+      assert.ok(svg.includes(`<rect width="1200" height="630" fill="${colors.bg.primary}"/>`));
+      // Coral stays on the Must dots (danger and must mean coral); the brand paths carry none.
+      assert.ok(!svg.includes(`<path fill="${colors.accent.coral}"`) && !svg.includes('Gradient') && !svg.includes('080810'));
     }
   });
 

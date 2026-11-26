@@ -81,7 +81,9 @@ so it does not read as the aqua press colour.
 2. **Stacked lockup** where the space is square, such as the poster footer and store art.
 3. **Mark alone** where the app already shows the name beside it, or in a square slot.
 
-`lib/helpers/share-og-image.ts` still carries the previous lockup. Items DP-77 and DP-78 replace it.
+The server OG cards (`lib/helpers/share-og-image.ts`) and the share posters draw the horizontal lockup from
+`festieLockupHorizontalLayers()` in `packages/shared/src/brand/festieLockup.ts`, so they need no font. The
+static `packages/web/public/og-image.png` is the kit's 1200 by 630 graphic as a 24-bit PNG on `#0a0a0a`.
 The email header is `public/icons/email-header.png`, the kit's 1200 px band on `#0a0a0a`.
 
 ## Misuse
