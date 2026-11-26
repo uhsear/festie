@@ -93,7 +93,7 @@ const queryClient = new QueryClient({
   },
 });
 
-import { useAuthStore } from '@festie/shared';
+import { useAuthStore, isTransientAuthError } from '@festie/shared';
 import { setOnUnauthorized, noticeSignedOut } from '@festie/shared/services';
 import { clearOfflineQueue } from './hooks/useOfflineQueue';
 
@@ -103,7 +103,9 @@ setOnUnauthorized(async () => {
   try {
     await useAuthStore.getState().refreshToken();
     return true;
-  } catch {
+  } catch (err) {
+    // A network error, 429 or 5xx is not a sign-out: keep the user and the offline queue.
+    if (isTransientAuthError(err)) return false;
     useAuthStore.getState().setUser(null);
     noticeSignedOut(wasSignedIn);
     return false;
