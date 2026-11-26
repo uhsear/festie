@@ -68,6 +68,15 @@ export interface AuthActions {
 
 export type AuthStore = AuthState & AuthActions;
 
+/** True for a network error, 429 or 5xx: not an auth verdict, so keep the session. */
+export function isTransientAuthError(err: unknown): boolean {
+  const e = err as { isNetworkError?: boolean; status?: number } | null;
+  return (
+    e != null &&
+    (e.isNetworkError === true || (typeof e.status === 'number' && e.status !== 401 && e.status !== 403))
+  );
+}
+
 export const PASSWORD_CHANGED_MESSAGE = 'Password changed. Other devices were signed out.';
 export const ACCOUNT_REACTIVATED_MESSAGE = 'Welcome back. Your account deletion was cancelled.';
 export const ACCOUNT_DELETION_EXPLAINER =
@@ -329,8 +338,12 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
         set({ userToken: token });
       }
     } catch (err) {
-      clearAuthToken();
-      set({ user: null, userToken: null });
+      // Only 401/403 end the session. A network error, 429 or 5xx must not sign
+      // the user out (the web handler would also wipe the offline queue).
+      if (!isTransientAuthError(err)) {
+        clearAuthToken();
+        set({ user: null, userToken: null });
+      }
       throw err;
     }
   },
@@ -370,10 +383,7 @@ const authStore: StateCreator<AuthStore> = (set, get) => ({
       // ApiClientError shape so it survives module mocks / realm boundaries.
       // A rate limit (429) or server error (5xx, e.g. a deploy restart) is not
       // an auth verdict either: only 401/403 mean the session is gone.
-      const e = err as { isNetworkError?: boolean; status?: number } | null;
-      const transient =
-        e != null &&
-        (e.isNetworkError === true || (typeof e.status === 'number' && e.status !== 401 && e.status !== 403));
+      const transient = isTransientAuthError(err);
       if (transient) {
         set({ sessionChecked: true });
         return false;
