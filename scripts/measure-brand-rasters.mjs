@@ -77,21 +77,23 @@ async function faviconGapAt16(rel) {
   return (Math.sqrt(min) * 16) / 256;
 }
 
-// The notification icon is tinted by alpha, so the pin must stay apart from the tent: with the mark centred at
-// 80% of the canvas, a pixel in the gap under the pin is clear while the pin body and a tent leg are solid.
+// The notification icon is tinted by alpha: every visible pixel must be white, and the mark's edges must sit on
+// a 2 dp grid (8 px of the 96 px canvas) so they land on whole pixels at mdpi, hdpi, xhdpi, xxhdpi and xxxhdpi.
 async function notificationIconProblems(rel) {
   const { data, info } = await sharp(root(rel)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const alphaAt = (u, v) => {
-    const s = (info.width * 0.8) / 248;
-    const x = Math.round(info.width / 2 + (u - 256) * s);
-    const y = Math.round(info.height / 2 + (v - 252) * s);
-    return data[(y * info.width + x) * 4 + 3];
-  };
   const problems = [];
-  if (alphaAt(256, 291) > 16) problems.push(`${rel}: the pin touches the tent (no gap under the pin)`);
-  if (alphaAt(256, 215) < 240) problems.push(`${rel}: the pin body is not solid`);
-  if (alphaAt(170, 350) < 240) problems.push(`${rel}: the tent leg is not solid`);
-  return problems;
+  let [x0, y0, x1, y1] = [info.width, info.height, -1, -1];
+  for (let i = 0; i < info.width * info.height; i++) {
+    if (data[i * 4 + 3] <= 16) continue;
+    if (data[i * 4] < 255 || data[i * 4 + 1] < 255 || data[i * 4 + 2] < 255) problems.push(`${rel}: pixel ${i} is not white`);
+    const [x, y] = [i % info.width, Math.floor(i / info.width)];
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1);
+  }
+  const step = info.width / 12;
+  for (const [name, v] of Object.entries({ left: x0, top: y0, right: x1, bottom: y1 })) {
+    if (v % step) problems.push(`${rel}: ${name} edge at ${v} px is off the ${step} px (2 dp) grid`);
+  }
+  return problems.slice(0, 5);
 }
 
 const check = process.argv.includes('--check');
