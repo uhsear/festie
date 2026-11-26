@@ -13,6 +13,15 @@ describe('notBlockedBy', () => {
   });
 });
 
+describe('createReport race', () => {
+  test('inserts again when the open report closes between the skipped insert and the select', async () => {
+    const results = [{ rows: [] }, { rows: [] }, { rows: [{ id: 'r9' }] }];
+    const pool = { query: async () => results.shift() } as unknown as Pool;
+    const input = { id: 'r9', reporterId: 'a', reportedUserId: 'c', reporterUsername: 'a', reportedUsername: 'c', crewId: 'k', crewName: 'Crew', reason: 'spam' as const, details: '' };
+    assert.deepEqual(await createModerationStore(pool).createReport(input), { id: 'r9', created: true });
+  });
+});
+
 describe('moderation store', { skip }, () => {
   let pool: Pool;
   let store: ReturnType<typeof createModerationStore>;

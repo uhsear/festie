@@ -9,8 +9,9 @@
 import type { Pool } from 'pg';
 import { isoOrNull } from '../connection';
 import { decodeTimeIdCursor, encodeTimeIdCursor, takePage } from '../../pagination';
+import { REPORT_REASONS } from '../../schemas/moderation';
 
-export type ReportReason = 'harassment' | 'inappropriate' | 'spam' | 'impersonation' | 'safety' | 'other';
+type ReportReason = (typeof REPORT_REASONS)[number];
 export type ReportStatus = 'open' | 'actioned' | 'dismissed';
 
 export interface ReportInput {
@@ -107,19 +108,23 @@ export function createModerationStore(pool: Pool) {
 
     /** A repeat open report (same reporter, target and crew) returns the existing id with `created: false`. */
     async createReport(input: ReportInput): Promise<{ id: string; created: boolean }> {
-      const inserted = await pool.query(
-        `INSERT INTO user_reports (id, reporter_id, reported_user_id, reporter_username, reported_username, crew_id, crew_name, reason, details)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         ON CONFLICT (reporter_id, reported_user_id, crew_id) WHERE status = 'open' DO NOTHING
-         RETURNING id`,
-        [input.id, input.reporterId, input.reportedUserId, input.reporterUsername, input.reportedUsername, input.crewId, input.crewName, input.reason, input.details],
-      );
-      if (inserted.rows[0]) return { id: inserted.rows[0].id, created: true };
-      const existing = await pool.query(
-        `SELECT id FROM user_reports WHERE reporter_id = $1 AND reported_user_id = $2 AND crew_id = $3 AND status = 'open'`,
-        [input.reporterId, input.reportedUserId, input.crewId],
-      );
-      return { id: existing.rows[0].id, created: false };
+      // A second pass covers an admin closing the open report between the skipped insert and the select.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const inserted = await pool.query(
+          `INSERT INTO user_reports (id, reporter_id, reported_user_id, reporter_username, reported_username, crew_id, crew_name, reason, details)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           ON CONFLICT (reporter_id, reported_user_id, crew_id) WHERE status = 'open' DO NOTHING
+           RETURNING id`,
+          [input.id, input.reporterId, input.reportedUserId, input.reporterUsername, input.reportedUsername, input.crewId, input.crewName, input.reason, input.details],
+        );
+        if (inserted.rows[0]) return { id: inserted.rows[0].id, created: true };
+        const existing = await pool.query(
+          `SELECT id FROM user_reports WHERE reporter_id = $1 AND reported_user_id = $2 AND crew_id = $3 AND status = 'open'`,
+          [input.reporterId, input.reportedUserId, input.crewId],
+        );
+        if (existing.rows[0]) return { id: existing.rows[0].id, created: false };
+      }
+      throw new Error('createReport: open report vanished twice while reading it back');
     },
 
     async listReports({ status = 'open', cursor, limit = 50 }: { status?: ReportStatus | 'all'; cursor?: unknown; limit?: number } = {}) {
