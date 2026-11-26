@@ -5,7 +5,7 @@ import Button from './Button';
 import GhostRow from './GhostRow';
 import type { GhostRowKind } from '@festie/shared/constants/ghostRows';
 import { SvgXml } from 'react-native-svg';
-import { illustrationSvg, illustrationSlot, type IllustrationName } from '@festie/shared/illustrations';
+import { illustrationAccent, illustrationSvg, illustrationSlot, type IllustrationName } from '@festie/shared/illustrations';
 import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 
 // Drawn at the 48px icon size instead of the illustration at large text.
@@ -14,6 +14,11 @@ const FALLBACK_ICON: Record<IllustrationName, keyof typeof Ionicons.glyphMap> = 
   noCrew: 'people-outline',
   emptyList: 'file-tray-outline',
   offline: 'cloud-offline-outline',
+  loadError: 'alert-circle-outline',
+  notFound: 'compass-outline',
+  emptyInbox: 'mail-outline',
+  emptyPicks: 'heart-outline',
+  emptyCrew: 'people-outline',
 };
 
 export interface EmptyStateProps {
@@ -54,6 +59,7 @@ export default function EmptyState({ icon, title, message, action, secondaryActi
   const insets = useSafeAreaInsets();
   const largeText = useLargeText();
   const glyph = icon ?? (illustration && largeText ? FALLBACK_ICON[illustration] : undefined);
+  const accentRole = illustration ? illustrationAccent[illustration] : null;
   const insetStyle = headerless ? { paddingTop: insets.top, paddingBottom: insets.bottom } : null;
   return (
     <View style={[styles.container, insetStyle]}>
@@ -62,7 +68,7 @@ export default function EmptyState({ icon, title, message, action, secondaryActi
         <GhostRow kind={ghostRow} />
       ) : illustration && !largeText ? (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <SvgXml xml={illustrationSvg(illustration, t.colors.text.secondary)} width={illustrationSlot.width} height={illustrationSlot.height} />
+          <SvgXml xml={illustrationSvg(illustration, t.colors.text.secondary, accentRole ? t.colors.accent[accentRole] : undefined)} width={illustrationSlot.width} height={illustrationSlot.height} />
         </View>
       ) : glyph ? (
         <Ionicons

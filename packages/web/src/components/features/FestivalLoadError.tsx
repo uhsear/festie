@@ -22,7 +22,7 @@ export default function FestivalLoadError() {
 
   return (
     <EmptyState
-      illustration="offline"
+      illustration="loadError"
       title={COPY.festivalLoad.errorTitle}
       description={error ?? COPY.festivalLoad.errorBody}
       cta={{ label: COPY.festivalLoad.retry, onClick: retry }}

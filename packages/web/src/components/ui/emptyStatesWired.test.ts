@@ -7,12 +7,14 @@ const read = (rel: string) => readFileSync(join(src, rel), 'utf8');
 
 describe('empty and error states are wired to EmptyState with an illustration', () => {
   it.each([
-    ['components/features/FestivalLoadError.tsx', 'illustration="offline"'],
-    ['routes/inbox.tsx', 'illustration="offline"'],
+    ['components/features/FestivalLoadError.tsx', 'illustration="loadError"'],
+    ['routes/inbox.tsx', 'illustration="loadError"'],
+    ['routes/crew.tsx', 'illustration="offline"'],
+    ['routes/crew.tsx', 'illustration="loadError"'],
     ['routes/inbox.tsx', 'ghostRow="inbox"'],
     ['routes/picks.tsx', 'ghostRow="picks"'],
     ['routes/crew.tsx', 'ghostRow="crew"'],
-    ['routes/not-found.tsx', 'illustration="emptyList"'],
+    ['routes/not-found.tsx', 'illustration="notFound"'],
     ['routes/plan-snapshot.tsx', 'illustration="emptyList"'],
   ])('%s has %s', (file, illustration) => {
     const text = read(file);
@@ -23,5 +25,12 @@ describe('empty and error states are wired to EmptyState with an illustration', 
   it('every error boundary renders through ErrorState', () => {
     expect(read('components/layout/RouteErrorBoundary.tsx')).toContain('<ErrorState');
     expect(read('components/layout/GlobalErrorBoundary.tsx')).toContain('<ErrorState');
+  });
+
+  it('EmptyState draws a fallback icon for every trail illustration', () => {
+    const text = read('components/ui/EmptyState.tsx');
+    for (const name of ['offline', 'loadError', 'notFound', 'emptyInbox', 'emptyPicks', 'emptyCrew']) {
+      expect(text).toContain(`  ${name}:`);
+    }
   });
 });
