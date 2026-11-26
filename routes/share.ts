@@ -21,7 +21,8 @@ import type { RouteDeps } from '../lib/types';
 
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
-import { designCss, festieLockupHtml, headSnippet } from '../lib/design-css.js';
+import { brandCss, brandLinkHtml } from '../lib/brand-html.js';
+import { designCss, headSnippet } from '../lib/design-css.js';
 import { dayHeadingDate } from '../lib/festival-page.js';
 import { escapeHtml } from '../lib/helpers/sanitize.js';
 import {
@@ -393,12 +394,13 @@ export function renderShareErrorPage(title: string, message: string, origin: str
   <meta name="robots" content="noindex">
   ${HEAD_SNIPPET}
   <style>${designCss}
+${brandCss}
 ${SHARE_STYLE}
   </style>
 </head>
 <body>
   <main class="error-box">
-    ${festieLockupHtml(origin)}
+    ${brandLinkHtml('horizontal', origin)}
     <h1>${escapeHtml(title)}</h1>
     <p class="error-msg">${escapeHtml(message)}</p>
     <a class="ds-cta error-btn" href="${escapeHtml(origin)}">Open Festie</a>
@@ -447,13 +449,14 @@ export function renderSharePage({ username, avatarUrl, festivalName, festivalLoc
   <meta name="twitter:image" content="${ogUrl}">
   <script type="application/ld+json">${jsonLd}</script>
   <style>${designCss}
+${brandCss}
 ${sharePriorityCss}
 ${SHARE_STYLE}
   </style>
 </head>
 <body>
   <main class="share-container">
-    ${festieLockupHtml(origin)}
+    ${brandLinkHtml('horizontal', origin)}
     <header class="share-header">
       ${avatarUrl ? `<div class="share-avatar"><img src="${avatarUrl}" alt="" loading="lazy"></div>` : ''}
       <h1 class="share-username">${username}</h1>

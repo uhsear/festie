@@ -25,7 +25,8 @@ import type { Router } from 'express';
 import { createEmailWindowLimit, createPasswordResetRateLimit } from '../lib/rate-limiting';
 import { sendEmailChangedEmail, sendPasswordResetEmail, sendVerificationEmail, unsubscribeSecret, verifyEmailUrl, verifyUnsubscribeToken } from '../lib/email';
 import { escapeHtml } from '../lib/helpers/sanitize';
-import { designCss, festieLockupHtml, headSnippet } from '../lib/design-css';
+import { brandCss, brandLinkHtml } from '../lib/brand-html';
+import { designCss, headSnippet } from '../lib/design-css';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import type { RouteDeps } from '../lib/types';
@@ -473,6 +474,7 @@ function _verifyEmailPage(
 ${headSnippet}
 <style>
 ${designCss}
+${brandCss}
   :root { --ok: ${colors.live.text}; }
   @media (prefers-color-scheme: light) { :root { --ok: ${colorsDaylight.live.text}; } }
   body { padding: 16px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
@@ -486,7 +488,7 @@ ${designCss}
 </style></head>
 <body>
 <main class="card">
-  ${festieLockupHtml()}
+  ${brandLinkHtml('horizontal')}
   <div class="icon" aria-hidden="true">${icon}</div>
   <h1>${title}</h1>
   <p>${escapeHtml(message)}</p>

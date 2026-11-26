@@ -3,6 +3,7 @@
 
 import { colors } from '../../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../../packages/shared/src/tokens/colorsDaylight';
+import { brandCss, brandLinkHtml } from '../brand-html.js';
 import { designCss, headSnippet } from '../design-css.js';
 
 // design-css has no status variables, so the page maps ok and warning to the status tokens itself.
@@ -28,6 +29,7 @@ export function renderStatusPage(data: any) {
   ${headSnippet}
   <style${nonceAttr}>
     ${designCss}
+    ${brandCss}
     ${statusVarsCss}
     * { margin: 0; padding: 0; }
     body { line-height: 1.6; }
@@ -41,6 +43,7 @@ export function renderStatusPage(data: any) {
       padding-bottom: 20px;
       margin-bottom: 30px;
     }
+    header .ds-lockup { margin-bottom: 16px; }
     h1 {
       font-size: 28px;
       line-height: 1.15;
@@ -106,6 +109,7 @@ export function renderStatusPage(data: any) {
 <body>
   <div class="container">
     <header>
+      ${brandLinkHtml('horizontal')}
       <h1>Festie Admin Status</h1>
       <div class="timestamp">${new Date().toISOString()}</div>
     </header>

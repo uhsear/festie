@@ -16,6 +16,7 @@ import { bootServer } from './_boot-server';
 import { registerUser as registerSharedUser } from './_integration-helpers';
 import { requireTestDatabaseUrl } from './_test-schema';
 import { unsubscribeToken } from '../lib/email';
+import { FESTIE_MARK_PATHS } from '../packages/shared/src/brand/festieMark';
 
 const DEFAULT_PASSWORD = 'Str0ngTest!Pw';
 const TRUSTED_MUTATION_HEADER = 'x-festie-request';
@@ -186,6 +187,7 @@ describe('email-auth: verify-email', { concurrency: 1 }, () => {
     // The result page is built from lib/design-css.ts: tokens, the lockup, the pill CTA and a danger icon.
     assert.match(res.text, /--ds-bg:/);
     assert.match(res.text, /class="ds-lockup"/);
+    assert.ok(res.text.includes(`d="${FESTIE_MARK_PATHS.head}"`), 'inline mark from the shared path');
     assert.match(res.text, /class="ds-cta"/);
     assert.match(res.text, /\.icon \{[^}]*color: var\(--ds-danger\)/);
     assert.doesNotMatch(res.text, /#22c55e|#ef4444|\.btn/i);

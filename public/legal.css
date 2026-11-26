@@ -16,6 +16,11 @@ time, .ds-time { font-variant-numeric: tabular-nums; }
 .ds-lockup { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ds-text); text-decoration: none; }
 .ds-lockup svg { width: 2rem; height: 2rem; }
 .ds-wordmark { font-family: 'Clash Display', 'Clash Display Fallback', sans-serif; font-weight: 700; font-size: 1.5rem; letter-spacing: -0.02em; }
+.ds-lockup { display: inline-flex; align-items: center; color: var(--ds-text); text-decoration: none; }
+.ds-lockup:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }
+.ds-lockup svg.ds-brand-mark, svg.ds-brand-mark { width: 2rem; height: 2rem; }
+.ds-lockup svg.ds-brand-horizontal { width: 9.6rem; height: auto; aspect-ratio: 480 / 140; }
+.ds-lockup svg.ds-brand-stacked { width: 7.5rem; height: auto; aspect-ratio: 465 / 430; }
 
 /* Legal pages. The values above come from the shared tokens; the rules below only place them. */
 body { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1.5rem 4rem; font-size: 1rem; line-height: 1.6; overflow-wrap: break-word; }
@@ -29,7 +34,6 @@ a { color: var(--ds-accent); text-underline-offset: 3px; }
 a:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
 strong { color: var(--ds-text); }
 .legal-nav { display: flex; align-items: center; min-height: 44px; margin-bottom: 1.5rem; }
-.legal-nav .ds-lockup img { width: 2rem; height: 2rem; display: block; }
 .effective-date, .document-meta { color: var(--ds-text-muted); font-size: 0.9rem; margin: 0 0 2rem; }
 .document-meta { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
 .document-meta span { display: flex; align-items: center; gap: 0.5rem; }
