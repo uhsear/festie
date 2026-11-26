@@ -95,4 +95,12 @@ describe('blocked users are hidden from the blocker only', { skip }, () => {
     for (const list of Object.values(seen)) assert.deepEqual(list, [a, b, c]);
     await moderation.block(a, b);
   });
+
+  // Runs last: it adds activity rows that the earlier list assertions do not expect.
+  test("a blocked member's SOS rows stay visible in the activity feed", async () => {
+    await activity.log({ crewId, userId: b, type: 'sos_raised', detail: 'help' });
+    await activity.log({ crewId, userId: b, type: 'sos_cleared', detail: 'ok' });
+    const types = (await activity.getByCrew(crewId, {}, a)).items.filter((r: any) => r.user_id === b).map((r: any) => r.type).sort();
+    assert.deepEqual(types, ['sos_cleared', 'sos_raised']);
+  });
 });

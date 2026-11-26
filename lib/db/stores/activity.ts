@@ -43,7 +43,7 @@ export function createActivityStore(pool: Pool) {
       let blockClause = '';
       if (viewerId) {
         params.push(viewerId);
-        blockClause = `AND ${notBlockedBy('a.user_id', `$${params.length}`)}`;
+        blockClause = `AND (a.type IN ('sos_raised', 'sos_cleared') OR ${notBlockedBy('a.user_id', `$${params.length}`)})`;
       }
       const { rows } = await pool.query(
         `SELECT a.id, a.crew_id, a.user_id, a.type, a.detail, a.created_at, u.username
