@@ -1,5 +1,4 @@
 import { api } from './api';
-import { useCrewStore } from '../stores/crewStore';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { useModerationStore } from '../stores/moderationStore';
 import type { ReportReason } from '../types/moderation';
@@ -23,7 +22,9 @@ export const reportUser = (input: ReportUserInput) =>
   });
 
 /** Re-read the lists the server now filters (or stops filtering) for this viewer. */
-function reloadCrewLists(crewId: string): void {
+// crewStore loads lazily: importing it here would pull festivalDataStore into every services barrel consumer.
+async function reloadCrewLists(crewId: string): Promise<void> {
+  const { useCrewStore } = await import('../stores/crewStore');
   const crew = useCrewStore.getState();
   for (const load of [crew.loadStatuses, crew.loadActivity, crew.loadPolls, crew.loadRides, crew.loadPacking]) {
     load(crewId).catch(() => {});
@@ -33,10 +34,10 @@ function reloadCrewLists(crewId: string): void {
 export async function blockUser(userId: string, crewId: string): Promise<void> {
   await useModerationStore.getState().block(userId);
   useLiveLocationStore.getState().removePeer(userId);
-  reloadCrewLists(crewId);
+  await reloadCrewLists(crewId);
 }
 
 export async function unblockUser(userId: string, crewId: string): Promise<void> {
   await useModerationStore.getState().unblock(userId);
-  reloadCrewLists(crewId);
+  await reloadCrewLists(crewId);
 }
