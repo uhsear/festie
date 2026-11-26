@@ -28,8 +28,9 @@ variable. Masters have a transparent ground.
 The code copy of the geometry is `packages/shared/src/brand/festieMark.ts`. Change the master and the
 shared file together. `festieMark.test.ts` fails when they drift.
 
-The `festie-*.svg` files and `festie-lockup.png` belong to the previous pin mark. Scripts and the
-server pages still read some of them. Delete them once DP-82 confirms that nothing reads them.
+The `festie-*.svg` files and `festie-lockup.png` belong to the previous pin mark. Scripts still read some
+of them. The server pages no longer do: `lib/brand-html.ts` draws the mark and both lockups inline from
+the shared paths, so no server page makes an image request for the logo. Delete them once DP-82 confirms that nothing reads them.
 
 ## Colour values
 

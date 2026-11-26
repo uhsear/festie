@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import createPageRoutes from '../routes/pages';
 import { buildFestivalPageDays, buildFestivalPageLineup, festivalTimeZoneLine, renderFestivalPage } from '../lib/festival-page';
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image';
+import { FESTIE_MARK_PATHS } from '../packages/shared/src/brand/festieMark';
 
 // Public festival page /f/:slug and its preview image (T50). No DB: the routes are
 // built with mock deps, as in tests/pages.test.ts.
@@ -158,6 +159,7 @@ describe('festival page: GET /f/:slug', () => {
   it('uses the brand shell: token CTA, inline mark, folded lineup, no legacy crimson or coral', async () => {
     const html = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent as string;
     assert.ok(html.includes('class="ds-cta"') && html.includes('class="ds-lockup"'));
+    assert.ok(html.includes('ds-brand-horizontal') && html.includes(`d="${FESTIE_MARK_PATHS.head}"`), 'inline horizontal lockup from the shared path');
     assert.ok(html.includes('<details class="fp-full"><summary>Full lineup</summary>'));
     assert.ok(html.includes('rel="apple-touch-icon"'));
     assert.ok(!/d6154f|ff5c85|border-top: 4px/i.test(html), 'no legacy colours');

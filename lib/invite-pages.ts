@@ -7,7 +7,8 @@
 // is escaped here, inside the renderer, so no caller can forget.
 
 import { fontFamily } from '../packages/shared/src/tokens/typography';
-import { baseCss, ctaCss, daylightCss, designCss, fontFaceCss, festieLockupHtml, headSnippet, stageRootCss } from './design-css.js';
+import { brandCss, brandLinkHtml } from './brand-html.js';
+import { baseCss, ctaCss, daylightCss, designCss, fontFaceCss, headSnippet, stageRootCss } from './design-css.js';
 import { addDaysCompact, buildVCalendar } from './helpers/ics-builder.js';
 import { escapeHtml } from './helpers/sanitize.js';
 import { formatInviteDateRange, inviteCountdown, type InvitePreview } from './invite-preview.js';
@@ -29,7 +30,7 @@ const THEME_COLOR_META = headSnippet
   .filter((line) => line.startsWith('<meta name="theme-color"'))
   .join('\n  ');
 
-const SHARED_CSS = [stageRootCss, daylightCss, ...CLASH_FACE, baseCss, ctaCss].join('\n');
+const SHARED_CSS = [stageRootCss, daylightCss, ...CLASH_FACE, baseCss, ctaCss, brandCss].join('\n');
 
 const PAGE_STYLE = `
 main { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
@@ -121,6 +122,7 @@ export function renderInviteJoinPage({
 <body>
   <main>
     <div class="iv">
+      ${brandLinkHtml('stacked', `${origin}/`)}
       <div class="iv-crew">${faces}<span class="iv-state">${escapeHtml(stateLine)}</span></div>
       <h1>${escapeHtml(festivalName || crewName)}</h1>
 ${lines}      <a href="${joinUrl}" class="ds-cta">Join ${escapeHtml(crewName)}</a>
@@ -166,13 +168,13 @@ export function renderInviteErrorPage(origin: string, message: string) {
   <title>This invite doesn't work</title>
   <meta name="robots" content="noindex">
   ${headSnippet}
-  <style>${designCss}${PAGE_STYLE}
+  <style>${designCss}${brandCss}${PAGE_STYLE}
   </style>
 </head>
 <body>
   <main>
     <div class="iv">
-      ${festieLockupHtml(`${origin}/`)}
+      ${brandLinkHtml('stacked', `${origin}/`)}
       <h1>This invite doesn't work</h1>
       <p>${escapeHtml(message)}</p>
       <a href="${escapeHtml(`${origin}/`)}" class="ds-cta">Open Festie</a>
