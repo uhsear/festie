@@ -23,7 +23,7 @@ function mark(size, widthPct, { bg = null, mono = null } = {}) {
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${ART.cx - side / 2} ${ART.cy - side / 2} ${side} ${side}">${rect}${paint(tent)}${paint(pin)}</svg>`);
 }
 
-// The email lockup is 64 px tall, 2x of its 32 px display height. Foreground and monochrome marks sit at 43.6% so the farthest tent corner stays inside the 66 of 108 dp safe circle.
+// public/icons/email-header.png is copied from the F2 kit, not generated here. Foreground and monochrome marks sit at 43.6% so the farthest tent corner stays inside the 66 of 108 dp safe circle.
 // The notification icon is the mark in white on transparent: Android tints it by alpha, and the gap between pin and tent is part of the mark's tent path.
 const jobs = [
   [mark(180, 0.7, { bg: ground }), 'packages/web/public/apple-touch-icon.png'],
@@ -36,7 +36,6 @@ const jobs = [
   [Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="${ground}"/></svg>`), 'packages/mobile/assets/android-icon-background.png'],
   [mark(96, 0.8, { mono: '#ffffff' }), 'packages/mobile/assets/notification-icon.png'],
   [readFileSync(root('docs/brand/festie-favicon.svg')), 'packages/mobile/assets/favicon.png', 48],
-  [readFileSync(root('docs/brand/festie-lockup.svg')), 'public/icons/email-lockup.png', null, 64 / 199],
 ];
 for (const [svg, rel, size, scale] of jobs) {
   let img = sharp(svg, { density: size ? 384 : 72 });

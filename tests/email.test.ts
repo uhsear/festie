@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { describe, it, mock } from 'node:test';
@@ -816,7 +817,7 @@ describe('email: brand shell', () => {
       assert.ok(html.includes(`bgcolor="${emailColors.ground}"`), 'bgcolor attribute for clients that drop CSS');
       assert.ok(html.includes('<meta name="color-scheme" content="dark">'));
       assert.ok(html.includes('<meta name="supported-color-schemes" content="dark">'));
-      assert.ok(/<img src="https:\/\/festie\.us\/icons\/email-lockup\.png" width="110" height="32" alt="Festie"/.test(html));
+      assert.ok(/<img src="https:\/\/festie\.us\/icons\/email-header\.png" width="400" height="59" alt="Festie"/.test(html));
       if (html.includes('<a href')) assert.ok(html.includes('border-radius:999px'), 'pill button');
       assert.ok(!/0a0a0f|e4e4e7|d4d4d8|a1a1aa|rgba\(/i.test(html), 'no legacy hex or rgba');
       assert.ok(!html.includes('text-align:center'), 'left-aligned');
@@ -828,9 +829,10 @@ describe('email: brand shell', () => {
     for (const label of ['Reset password', 'Verify email', 'Confirm new email', "This wasn't me"]) assert.ok(html.includes(`>${label}</a>`), label);
   });
 
-  it('ships the hosted lockup at 2x', async () => {
+  it('ships the hosted header at 1200 px wide and under 40 KB', async () => {
     const { default: sharp } = await import('sharp');
-    const meta = await sharp(fileURLToPath(new URL('../public/icons/email-lockup.png', import.meta.url))).metadata();
-    assert.deepEqual([meta.width, meta.height], [220, 64]);
+    const meta = await sharp(fileURLToPath(new URL('../public/icons/email-header.png', import.meta.url))).metadata();
+    assert.equal(meta.width, 1200);
+    assert.ok(statSync(fileURLToPath(new URL('../public/icons/email-header.png', import.meta.url))).size < 40 * 1024);
   });
 });

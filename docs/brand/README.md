@@ -80,8 +80,8 @@ so it does not read as the aqua press colour.
 2. **Stacked lockup** where the space is square, such as the poster footer and store art.
 3. **Mark alone** where the app already shows the name beside it, or in a square slot.
 
-`lib/helpers/share-og-image.ts` and `public/icons/email-lockup.png` still carry the previous
-lockup. Items DP-76, DP-77 and DP-78 replace them.
+`lib/helpers/share-og-image.ts` still carries the previous lockup. Items DP-77 and DP-78 replace it.
+The email header is `public/icons/email-header.png`, the kit's 1200 px band on `#0a0a0a`.
 
 ## Misuse
 
