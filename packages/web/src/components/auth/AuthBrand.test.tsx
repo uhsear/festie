@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { festieMarkFills } from '@festie/shared/brand';
+import { colors, colorsDaylight } from '@festie/shared/tokens';
 import AuthBrand from './AuthBrand';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -11,11 +13,12 @@ describe('AuthBrand mark', () => {
   afterEach(() => useUIStore.setState({ theme: 'stage' }));
 
   it.each([
-    ['stage', '/favicon.svg'],
-    ['daylight', '/favicon-daylight.svg'],
-  ] as const)('loads the %s mark file', (theme, file) => {
+    ['stage', colors],
+    ['daylight', colorsDaylight],
+  ] as const)('draws the %s mark in token fills', (theme, palette) => {
     useUIStore.setState({ theme });
-    const { container } = render(<AuthBrand />);
-    expect(container.querySelector('img')?.getAttribute('src')).toBe(file);
+    const { getByTestId } = render(<AuthBrand />);
+    const fills = [...getByTestId('brand-mark').querySelectorAll('path')].map((p) => p.getAttribute('fill'));
+    expect(fills).toEqual(Object.values(festieMarkFills(palette)));
   });
 });

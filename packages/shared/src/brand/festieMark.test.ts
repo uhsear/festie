@@ -11,6 +11,7 @@ import {
   FESTIE_MARK_TENT_PATH,
   FESTIE_WORDMARK_PATH,
   festieMarkFills,
+  festieMarkParts,
   festieMarkStepsSvgBody,
 } from './festieMark';
 
@@ -99,5 +100,25 @@ describe('contrast on the ground', () => {
 
   it('the Daylight ground is #f4f4f7', () => {
     expect(colorsDaylight.bg.primary).toBe('#f4f4f7');
+  });
+});
+
+describe('festieMarkParts', () => {
+  it.each([
+    ['Stage', colors],
+    ['Daylight', colorsDaylight],
+  ])('%s fills equal the token values', (_name, palette) => {
+    const fills = festieMarkFills(palette);
+    expect(festieMarkParts(palette, 64)).toEqual([
+      { fill: fills.old, d: FESTIE_MARK_PATHS.old },
+      { fill: fills.mid, d: FESTIE_MARK_PATHS.mid },
+      { fill: fills.new, d: FESTIE_MARK_PATHS.new },
+      { fill: fills.head, d: FESTIE_MARK_PATHS.head },
+    ]);
+  });
+
+  it('uses the small master under 24 px and the main mark from 24 px', () => {
+    expect(festieMarkParts(colors, 23).map((p) => p.d)).toEqual(Object.values(FESTIE_MARK_SMALL_PATHS));
+    expect(festieMarkParts(colors, 24).map((p) => p.d)).toEqual(Object.values(FESTIE_MARK_PATHS));
   });
 });
