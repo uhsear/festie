@@ -10,6 +10,7 @@ export default function CrewJoiningState() {
   <View style={styles.screen} testID="crew-screen">
     <ScreenHeader title="Crew" icon="people" />
     <LoadErrorState
+      illustration="offline"
       title="Joining when you're back online"
       message="Your join is saved on this device. The crew opens once you reconnect."
     />

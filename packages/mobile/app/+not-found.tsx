@@ -7,7 +7,7 @@ export default function NotFoundScreen() {
   return (
     <EmptyState
       headerless
-      illustration="emptyList"
+      illustration="notFound"
       title="Page not found"
       message="That link does not match anything in Festie. It may have moved, or the address has a typo."
       action={{ label: 'Back to the schedule', onPress: () => router.replace('/(tabs)') }}
