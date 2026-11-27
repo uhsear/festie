@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFestivalStore } from '@festie/shared/stores';
+import { MODERATION_COPY } from '@festie/shared/constants';
 import {
   formatInviteExpiry,
   crewCopy,
@@ -26,8 +27,9 @@ import SectionLabel from '../SectionLabel';
 import CrewMyDays from '../CrewMyDays';
 import CrewLockRow from '../CrewLockRow';
 import MemberDayChips from '../MemberDayChips';
-import type { Dispatch, ReactElement, ReactNode, SetStateAction } from 'react';
+import { useState, type Dispatch, type ReactElement, type ReactNode, type SetStateAction } from 'react';
 import CrewFacesRow from './CrewFacesRow';
+import MemberSafetySheet from './MemberSafetySheet';
 import { useStyles } from './styles';
 
 interface CrewMembersTabProps {
@@ -128,7 +130,9 @@ export default function CrewMembersTab({
   const styles = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
+  const [safetyMember, setSafetyMember] = useState<{ userId: string; name: string } | null>(null);
   return (
+    <>
     <FlatList
       style={tabBodyStyle}
       data={members}
@@ -160,6 +164,18 @@ export default function CrewMembersTab({
                 {rowIsOwner ? <Text style={styles.memberRole}>Owner</Text> : null}
                 {crewFestival ? <MemberDayChips userId={item.userId} name={displayName} days={festivalDays} /> : null}
               </View>
+              {!isSelf ? (
+                <TouchableOpacity
+                  testID={`crew-member-safety-${item.userId}`}
+                  onPress={() => setSafetyMember({ userId: item.userId, name: displayName })}
+                  style={styles.manageButton}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${MODERATION_COPY.menuLabel} ${displayName}`}
+                >
+                  <Ionicons name="ellipsis-horizontal" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+                </TouchableOpacity>
+              ) : null}
               {canManage ? (
                 <TouchableOpacity
                   onPress={() => setManagingMemberId(managing ? null : item.userId)}
@@ -503,5 +519,9 @@ export default function CrewMembersTab({
         </View>
       }
     />
+    {safetyMember ? (
+      <MemberSafetySheet visible crewId={crew.id} member={safetyMember} onClose={() => setSafetyMember(null)} />
+    ) : null}
+    </>
   );
 }
