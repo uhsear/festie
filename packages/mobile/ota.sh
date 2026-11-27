@@ -7,9 +7,10 @@ set -euo pipefail
 # app.config.js bakes extra.appleSignIn and extra.googleSignIn into the update
 # manifest from FESTIE_APPLE_SIGNIN and GOOGLE_IOS_URL_SCHEME. If either is unset
 # in the shell that runs `eas update`, the OTA turns Apple or Google sign-in off on
-# builds that have it. The shell values are the ones that count. --environment
-# also loads the EAS variables of that environment; verify the precedence before
-# relying on them.
+# builds that have it. --check verifies the shell values. --environment also loads
+# the EAS variables of that environment. The Expo docs do not say which side wins
+# when both set the same name, so keep these two flags out of the EAS environment
+# or confirm the winner with a staging publish before relying on either.
 #
 # Usage:
 #   bash ota.sh --check                                  check the flags only (dry run)

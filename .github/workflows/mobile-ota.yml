@@ -112,9 +112,17 @@ jobs:
           EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
         run: |
           bash ota.sh --check
+          # Same branch-to-environment map as ota.sh and eas.json.
+          case "$BRANCH" in
+            production) ENVIRONMENT=production ;;
+            staging|preview) ENVIRONMENT=preview ;;
+            *) echo "::error::No EAS environment for branch '$BRANCH'. Use production, staging or preview."; exit 1 ;;
+          esac
           eas update \
             --branch "$BRANCH" \
             --message "$MSG" \
+            --platform "$PLATFORM" \
+            --environment "$ENVIRONMENT" \
             --non-interactive --json | tee ../../eas-update.json
 
       # Surface the published update's runtimeVersion so you can confirm it matches
