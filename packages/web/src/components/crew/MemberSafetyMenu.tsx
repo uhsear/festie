@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MoreVertical } from 'lucide-react';
 import { MODERATION_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -26,21 +27,38 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
   const [reporting, setReporting] = useState(false);
   const [confirmingBlock, setConfirmingBlock] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
 
   useEffect(() => {
     if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    const close = () => setMenuOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setMenuOpen(false);
+      const target = e.target as Node;
+      if (!wrapRef.current?.contains(target) && !panelRef.current?.contains(target)) close();
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onDown);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
     };
   }, [menuOpen]);
+
+  const toggleMenu = () => {
+    if (!menuOpen && wrapRef.current) {
+      const rect = wrapRef.current.getBoundingClientRect();
+      setAnchor({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
+    }
+    setMenuOpen((o) => !o);
+  };
 
   const setBlocked = async (block: boolean) => {
     setBusy(true);
@@ -63,14 +81,19 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
         label={label}
         icon={<MoreVertical className="w-5 h-5" aria-hidden="true" />}
         aria-expanded={menuOpen}
-        aria-haspopup="true"
-        onClick={() => setMenuOpen((o) => !o)}
+        aria-controls={menuOpen ? panelId : undefined}
+        onClick={toggleMenu}
       />
-      {menuOpen && (
+      {menuOpen && anchor && createPortal(
+        // Portal to <body>: member rows keep a transform from the stagger animation, so each row is its own
+        // stacking context and an in-row menu would paint under the next row.
         <div
+          ref={panelRef}
+          id={panelId}
           role="group"
           aria-label={label}
-          className="absolute right-0 top-full z-10 mt-1 min-w-36 rounded-md border border-border-light bg-bg-secondary shadow-2xl py-1"
+          style={{ top: anchor.top, right: anchor.right }}
+          className="fixed z-(--z-dropdown) min-w-36 rounded-md border border-border-light bg-bg-secondary shadow-2xl py-1"
         >
           <button
             type="button"
@@ -93,7 +116,8 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
           >
             {blocked ? MODERATION_COPY.unblockAction : MODERATION_COPY.blockAction}
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
       <ReportMemberDialog
         open={reporting}

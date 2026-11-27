@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Flag } from 'lucide-react';
 import { MODERATION_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { fetchAdminReports, resolveAdminReport } from '@festie/shared/services/adminReports';
 import type { UserReport } from '@festie/shared/types';
 import { useToast } from '../../lib/toastContext';
+import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import { INPUT_CLASS } from './adminStyles';
 import { useAdminSearch } from './useAdminSearch';
@@ -80,17 +81,24 @@ export default function AdminReports() {
   const { toast, toastError } = useToast();
   const [, setAdminSearch] = useAdminSearch();
   const [busy, setBusy] = useState(false);
-  const reports = useQuery({ queryKey: REPORTS_KEY, queryFn: () => fetchAdminReports('open') });
+  const reports = useInfiniteQuery({
+    queryKey: REPORTS_KEY,
+    queryFn: ({ pageParam }) => fetchAdminReports('open', pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  const items = reports.data?.pages.flatMap((p) => p.items) ?? [];
 
   const resolve = async (report: UserReport, status: 'actioned' | 'dismissed', note: string) => {
     setBusy(true);
     try {
       await resolveAdminReport(report.id, status, note.trim() || undefined);
       toast(status === 'actioned' ? 'Report marked actioned.' : 'Report dismissed.', 'success');
-      await queryClient.invalidateQueries({ queryKey: REPORTS_KEY });
     } catch (err) {
       toastError(err, mapErrorToUserMessage(err, "Couldn't resolve the report. Try again."));
     } finally {
+      // Refetch on failure too: a 409 means another admin closed the report, so the row is stale.
+      await queryClient.invalidateQueries({ queryKey: REPORTS_KEY });
       setBusy(false);
     }
   };
@@ -106,12 +114,12 @@ export default function AdminReports() {
         description={mapErrorToUserMessage(reports.error, 'Check your connection and try again.')}
       />
     );
-  } else if (reports.data.items.length === 0) {
+  } else if (items.length === 0) {
     body = <EmptyState icon={<Flag className="h-9 w-9" aria-hidden="true" />} title="No open reports." />;
   } else {
     body = (
       <ul className="list-none p-0 space-y-3">
-        {reports.data.items.map((report) => (
+        {items.map((report) => (
           <ReportRow
             key={report.id}
             report={report}
@@ -128,6 +136,16 @@ export default function AdminReports() {
     <section className="space-y-4">
       <h2 className="type-heading text-text-primary">Member reports</h2>
       {body}
+      {reports.hasNextPage && (
+        <Button
+          variant="secondary"
+          className="min-h-11"
+          isLoading={reports.isFetchingNextPage}
+          onClick={() => void reports.fetchNextPage()}
+        >
+          Load more
+        </Button>
+      )}
     </section>
   );
 }

@@ -20,7 +20,7 @@ describe('ReportMemberDialog', () => {
   it('blocks submit until a reason is chosen and shows the support address', async () => {
     renderDialog();
     expect(screen.getByRole('button', { name: 'Send report' })).toBeDisabled();
-    expect(screen.getByText('Or email support@festie.us')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Or email support@festie.us' })).toHaveAttribute('href', 'mailto:support@festie.us');
     await userEvent.click(screen.getByRole('radio', { name: 'Spam' }));
     expect(screen.getByRole('button', { name: 'Send report' })).toBeEnabled();
   });
