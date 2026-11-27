@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useFestivalStore } from '../stores/festivalStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useAuthStore } from '../stores/authStore';
+import { useUIStore } from '../stores/uiStore';
 
 const createSocket = vi.fn();
 vi.mock('../services/socket', () => ({
@@ -79,5 +80,32 @@ describe('useSocket', () => {
     rerender();
     expect(result.current.socket).toBeNull();
     useAuthStore.setState({ user: null } as never);
+  });
+
+  it('clears connected on unmount after a connect', () => {
+    const { unmount } = renderHook(() => useSocket('fest-1'));
+    act(() => createSocket.mock.results[0]!.value.handlers.connect!());
+    expect(useUIStore.getState().connected).toBe(true);
+    unmount();
+    expect(useUIStore.getState().connected).toBe(false);
+  });
+
+  it('clears connected when the hook falls back to the no-room early return', () => {
+    const { rerender } = renderHook(() => useSocket('fest-1'));
+    act(() => createSocket.mock.results[0]!.value.handlers.connect!());
+    expect(useUIStore.getState().connected).toBe(true);
+    act(() => {
+      useFestivalDataStore.setState({ currentProfile: null } as never);
+      useAuthStore.setState({ user: { id: 'u1' } } as never);
+    });
+    rerender();
+    expect(useUIStore.getState().connected).toBe(false);
+    useAuthStore.setState({ user: null } as never);
+  });
+
+  it('clears a stale connected flag when no room is available', () => {
+    useUIStore.setState({ connected: true } as never);
+    renderHook(() => useSocket());
+    expect(useUIStore.getState().connected).toBe(false);
   });
 });
