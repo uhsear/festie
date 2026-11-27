@@ -29,6 +29,14 @@ describe('MemberSafetyMenu', () => {
     expect(screen.queryByText('Blocked')).not.toBeInTheDocument();
   });
 
+  it('renders the panel outside the member row so later rows cannot cover it', async () => {
+    const { container } = renderMenu();
+    await openMenu();
+    const panel = screen.getByRole('group', { name: 'Report or block: Bob' });
+    expect(container.contains(panel)).toBe(false);
+    expect(screen.getByRole('button', { name: 'Report or block: Bob' })).toHaveAttribute('aria-controls', panel.id);
+  });
+
   it('asks for confirmation, then blocks and shows a toast', async () => {
     svc.blockUser.mockResolvedValue(undefined);
     renderMenu();

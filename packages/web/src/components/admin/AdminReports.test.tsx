@@ -61,6 +61,26 @@ describe('AdminReports', () => {
     expect(toast).toHaveBeenCalledWith('Report marked actioned.', 'success');
   });
 
+  it('refetches the list when a resolve fails', async () => {
+    svc.fetchAdminReports.mockResolvedValue({ items: [report()], nextCursor: null });
+    svc.resolveAdminReport.mockRejectedValue(new Error('already resolved'));
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: /as actioned/ }));
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    await waitFor(() => expect(svc.fetchAdminReports).toHaveBeenCalledTimes(2));
+  });
+
+  it('loads older reports with the next cursor', async () => {
+    svc.fetchAdminReports
+      .mockResolvedValueOnce({ items: [report()], nextCursor: 'c2' })
+      .mockResolvedValueOnce({ items: [report({ id: 'r2', reportedUsername: 'carol' })], nextCursor: null });
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText(/Reported: carol/)).toBeInTheDocument();
+    expect(svc.fetchAdminReports).toHaveBeenLastCalledWith('open', 'c2');
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+
   it('links to the Crews tab', async () => {
     svc.fetchAdminReports.mockResolvedValue({ items: [report()], nextCursor: null });
     render();

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MODERATION_COPY } from '@festie/shared/constants';
+import { MODERATION_COPY, SUPPORT_EMAIL } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { reportUser } from '@festie/shared/services/moderation';
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from '@festie/shared/types';
@@ -79,7 +79,12 @@ export default function ReportMemberDialog({ open, onOpenChange, crewId, userId,
             className={inputBase}
           />
         </div>
-        <p className="text-sm text-text-secondary">{MODERATION_COPY.contactLine}</p>
+        <a
+          href={`mailto:${SUPPORT_EMAIL}`}
+          className="block text-sm text-text-secondary underline focus-visible:outline-2 focus-visible:outline-accent-aqua"
+        >
+          {MODERATION_COPY.contactLine}
+        </a>
         <Button type="submit" className="w-full min-h-11" disabled={!reason || busy} isLoading={busy}>
           {MODERATION_COPY.submitReport}
         </Button>
