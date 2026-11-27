@@ -371,6 +371,8 @@ describe('sign-in methods routes (database)', { skip, concurrency: 1 }, () => {
     await reauthWith(s, user.token, 'apple', user.subject);
     const res = await del(s, '/api/v1/account/', user.token, {});
     assert.equal(res.status, 200, JSON.stringify(res.body));
+    // The revoke runs after the response is sent.
+    for (let i = 0; i < 50 && s.revokeCalls.length === 0; i++) await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(s.revokeCalls, [{ refreshToken: 'rt-1', clientId: APPLE_AUD }]);
     // The identity stays, so an Apple sign-in inside the 30 days restores the account.
     assert.equal(await identityCount(user.userId), 1);
@@ -525,5 +527,15 @@ describe('Apple revoke helper (no database)', () => {
     assert.equal(audits[0]?.action, 'user.apple_revoke.failed');
     assert.equal(audits[0]?.targetId, 'u1');
     assert.ok(!JSON.stringify(audits[0]).includes('rt-1'));
+  });
+
+  test('revokeAppleForUser returns within its budget when Apple hangs', async () => {
+    const hang = deps({ rows: [{ id: '1', appleRefreshTokenEnc: seal('rt-1', key) }] });
+    (hang.deps as any).oauth.apple.revoke = () => new Promise<boolean>(() => {});
+    Object.assign(hang.deps, { appleRevokeBudgetMs: 30 });
+    const started = Date.now();
+    await revokeAppleForUser('u1', hang.deps);
+    assert.ok(Date.now() - started < 1000);
+    assert.ok(hang.warnings.includes('oauth:apple-revoke-user-budget'));
   });
 });
