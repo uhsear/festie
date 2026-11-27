@@ -28,6 +28,11 @@ const CASES = {
     ['hex', 'routes/email-auth.ts', 'const c = "#ff00aa";'],
     ['rgb', 'lib/email.ts', 'const c = "rgba(1,2,3,.5)";'],
   ],
+  brand: [
+    ['old-mark', 'docs/a.md', 'The pin over tent mark.'],
+    ['old-mark', 'docs/a.md', 'see docs/brand/festie-mark.svg'],
+    ['old-mark', 'lib/a.ts', 'const g = "#080810";'],
+  ],
   mobile: [
     ['hex', 'components/A.tsx', 'const c = "#ff00aa";'],
     ['fontSize', 'components/A.tsx', 'const s = { fontSize: 14 };'],

@@ -5,7 +5,6 @@
  * four corner pixel colours. With --check it also fails when:
  *   - an opaque raster's corners are not the token ground (bg.primary; Daylight rasters use the Daylight ground),
  *   - an adaptive foreground or monochrome mark leaves the circular safe zone (centre 66 of 108 dp),
- *   - the favicon masters leave under 2 px between pin and tent in a 16 px render (a full ground pixel).
  *   - a splash icon mark leaves the Android 12 circular mask (centre 2/3 of the canvas; an emulator capture confirms the mask size).
  * The mark is every pixel with alpha above 16 on transparent art, or every pixel that differs from the
  * top-left corner colour by more than 24 in any channel on opaque art.
@@ -59,23 +58,6 @@ async function measure({ rel, kind, safe }) {
   return { rel, kind, safe, w, h, corners, bbox: [x0, y0, x1 + 1, y1 + 1], farthestPct: (200 * farthest) / w };
 }
 
-// Gap between the pin and the tent in a favicon master, in pixels of a 16 px render.
-async function faviconGapAt16(rel) {
-  const svg = readFileSync(root(rel), 'utf8');
-  const [tent, pin] = svg.match(/<path[^>]*\/>/g);
-  const open = svg.slice(0, svg.indexOf('>') + 1);
-  const shape = async (path) => {
-    const { data, info } = await sharp(Buffer.from(`${open.replace('<svg', '<svg width="256" height="256"')}${path}</svg>`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    const hits = [];
-    for (let i = 0; i < info.width * info.height; i++) if (data[i * 4 + 3] > 127) hits.push([i % info.width, Math.floor(i / info.width)]);
-    return hits;
-  };
-  const [tentPx, pinPx] = [await shape(tent), await shape(pin)];
-  let min = Infinity;
-  for (const [tx, ty] of tentPx) for (const [px, py] of pinPx) min = Math.min(min, (tx - px) ** 2 + (ty - py) ** 2);
-  return (Math.sqrt(min) * 16) / 256;
-}
-
 // The notification icon is tinted by alpha: every visible pixel must be white, and the mark's edges must sit on
 // a 2 dp grid (8 px of the 96 px canvas) so they land on whole pixels at mdpi, hdpi, xhdpi, xxhdpi and xxxhdpi.
 async function notificationIconProblems(rel) {
@@ -113,12 +95,6 @@ for (const file of FILES) {
   if (m.safe && m.farthestPct > 100 * m.safe) errors.push(`${m.rel}: mark reaches ${m.farthestPct.toFixed(1)}% of the canvas diameter, limit ${(100 * m.safe).toFixed(1)}%`);
 }
 if (check) errors.push(...(await notificationIconProblems('packages/mobile/assets/notification-icon.png')));
-for (const rel of ['docs/brand/festie-favicon.svg', 'docs/brand/festie-favicon-daylight.svg', 'packages/web/public/favicon.svg', 'packages/web/public/favicon-daylight.svg']) {
-  const gap = await faviconGapAt16(rel);
-  console.log(`${rel}
-  pin to tent gap in a 16 px render: ${gap.toFixed(2)} px`);
-  if (check && gap < 2) errors.push(`${rel}: pin to tent gap is ${gap.toFixed(2)} px at 16 px, need at least 2`);
-}
 if (check) {
   if (errors.length) {
     console.error(`measure-brand-rasters: ${errors.length} problem(s)\n  - ${errors.join('\n  - ')}`);
