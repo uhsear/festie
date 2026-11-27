@@ -842,9 +842,6 @@ export default function createAccountRoutes(deps: RouteDeps) {
             await stores.profiles.deleteByUserId(req.user.userId, { reason: 'account-deleted', keepPicks: true });
           }
           await disconnectUserSockets(req.user.userId, io);
-          // Apple requires the revoke on delete. Best effort, never throws. The identity
-          // rows stay, so a sign-in with Apple inside the 30 days restores the account.
-          await revokeAppleForUser(req.user.userId, deps);
         };
         try {
           await performSoftDelete();
@@ -866,12 +863,18 @@ export default function createAccountRoutes(deps: RouteDeps) {
         const deletionDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
         // Same text as accountDeletionNotice() in @festie/shared authStore.
         const deletionDay = deletionDate.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
-        return sendSuccess(res, {
+        const sent = sendSuccess(res, {
           success: true,
           message: `Your account will be deleted on ${deletionDay}. Sign in before then to keep it.`,
           deletionDate: deletionDate.toISOString(),
           handedOver,
         });
+        // Apple requires the revoke on delete. It runs after the response: two Apple
+        // client ids with a retry can outlast the request timeout, and the identity
+        // rows stay, so a sign-in with Apple inside the 30 days restores the account.
+        // Best effort, never throws.
+        void revokeAppleForUser(req.user.userId, deps);
+        return sent;
       } catch (error) {
         log.error('account soft-delete failed', { error: (error as Error).message, userId: req.user.userId });
         return sendError(res, 500, 'Failed to delete account', ErrorCodes.INTERNAL_ERROR);
