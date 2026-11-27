@@ -9,7 +9,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFestivalStore } from '@festie/shared/stores';
+import { useFestivalStore, useModerationStore } from '@festie/shared/stores';
 import { MODERATION_COPY } from '@festie/shared/constants';
 import {
   formatInviteExpiry,
@@ -130,6 +130,7 @@ export default function CrewMembersTab({
   const styles = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
+  const blockedUserIds = useModerationStore((s) => s.blockedUserIds);
   const [safetyMember, setSafetyMember] = useState<{ userId: string; name: string } | null>(null);
   return (
     <>
@@ -162,6 +163,7 @@ export default function CrewMembersTab({
                   {isSelf ? ' (you)' : ''}
                 </Text>
                 {rowIsOwner ? <Text style={styles.memberRole}>Owner</Text> : null}
+                {blockedUserIds.includes(item.userId) ? <Text style={styles.memberRole}>{MODERATION_COPY.blockedBadge}</Text> : null}
                 {crewFestival ? <MemberDayChips userId={item.userId} name={displayName} days={festivalDays} /> : null}
               </View>
               {!isSelf ? (
