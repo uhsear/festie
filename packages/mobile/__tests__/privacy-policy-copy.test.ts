@@ -39,6 +39,13 @@ describe('T33 privacy policy copy (source-level guards)', () => {
     expect(src).toContain('Your username cannot be changed.');
   });
 
+  it.each([
+    ['public/privacy.html', WEB],
+    ['app/privacy.tsx', MOBILE],
+  ])('%s states the 90-day install-prompt count retention', (_name, src) => {
+    expect(src).toContain('We delete the install-prompt counts after 90 days.');
+  });
+
   it('the mobile text matches the web text word for word', () => {
     const strings = mobilePolicyStrings();
     expect(strings.length).toBeGreaterThan(100);
