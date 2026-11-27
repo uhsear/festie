@@ -38,7 +38,7 @@
 
 import { colors, colorsDaylight, durationSpatial } from '@festie/shared/tokens';
 import type { ThemePreference } from '@festie/shared/stores';
-import { OPENFREEMAP_HOST } from '@festie/shared/utils';
+import { AMENITY_MIN_ZOOM, OPENFREEMAP_HOST } from '@festie/shared/utils';
 import { safeJsonForScript } from './webviewBridge';
 import {
   MAPLIBRE_CSS_SRC,
@@ -289,6 +289,7 @@ export function buildMapHtml(
       border: 2px solid var(--festie-ink); box-shadow: 0 0 6px rgba(0,0,0,0.5);
       font-size: 13px; line-height: 1;
     }
+    .festie-amenity.festie-amenity-hidden { display: none; }
     /* Zone label (Phase 4A): small uppercase chip at the zone centroid, tinted
        with the zone color. The polygon fill itself is a GL layer beneath every
        marker. Non-interactive. */
@@ -522,6 +523,15 @@ export function buildMapHtml(
     // color arrive resolved from the RN side (shared amenityGlyph) — no category
     // logic here. All text via textContent — never parsed as HTML.
     var MAPDATA_MARKERS = [];
+    // Amenity markers hide below this zoom (shared AMENITY_MIN_ZOOM); stages never do.
+    var AMENITY_MIN_ZOOM = ${AMENITY_MIN_ZOOM};
+    function applyAmenityZoom(map) {
+      var hidden = map.getZoom() < AMENITY_MIN_ZOOM;
+      MAPDATA_MARKERS.forEach(function (m) {
+        var el = m.getElement();
+        if (el.classList.contains('festie-amenity')) el.classList.toggle('festie-amenity-hidden', hidden);
+      });
+    }
     function renderMapData(map, markers) {
       MAPDATA_MARKERS.forEach(function (m) { try { m.remove(); } catch (e) {} });
       MAPDATA_MARKERS = [];
@@ -556,6 +566,7 @@ export function buildMapHtml(
           .addTo(map);
         MAPDATA_MARKERS.push(marker);
       });
+      applyAmenityZoom(map);
     }
 
     // Zone polygons (Phase 4A). A single GeoJSON source + a fill + outline layer
@@ -676,6 +687,7 @@ export function buildMapHtml(
         // Also kill two-finger touch rotation (not covered by dragRotate).
         try { map.touchZoomRotate && map.touchZoomRotate.disableRotation(); } catch (e) {}
         try { map.keyboard && map.keyboard.disableRotation && map.keyboard.disableRotation(); } catch (e) {}
+        map.on('zoom', function () { applyAmenityZoom(map); });
         map.on('load', function () {
           // MapLibre opens the compact credit until the first drag, wrapping over the map. The OSMF
           // guidelines and OpenFreeMap allow it collapsed behind the (i) button, so start collapsed.
