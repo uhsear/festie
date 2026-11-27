@@ -28,9 +28,8 @@ variable. Masters have a transparent ground.
 The code copy of the geometry is `packages/shared/src/brand/festieMark.ts`. Change the master and the
 shared file together. `festieMark.test.ts` fails when they drift.
 
-The `festie-*.svg` files and `festie-lockup.png` belong to the previous pin mark. Scripts still read some
-of them. The server pages no longer do: `lib/brand-html.ts` draws the mark and both lockups inline from
-the shared paths, so no server page makes an image request for the logo. Delete them once DP-82 confirms that nothing reads them.
+The server pages draw the mark and both lockups inline from the shared paths in `lib/brand-html.ts`, so no server page makes an image request for the logo.
+The previous pin mark and its `festie-*` master files are deleted. `node scripts/ci/design-ratchet.mjs brand` fails when a file names them again.
 
 ## Colour values
 

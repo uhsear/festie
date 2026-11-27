@@ -3,8 +3,8 @@
 // entry, or when an entry has no reason. Later items lower the counts, then delete entries.
 // Hex and rgb entries are the exception: they end as a named exception list, not at zero.
 //
-//   node scripts/ci/design-ratchet.mjs <web|mobile|server|all>           check
-//   node scripts/ci/design-ratchet.mjs <web|mobile|server|all> --write   set every max to today's count
+//   node scripts/ci/design-ratchet.mjs <web|mobile|server|brand|all>           check
+//   node scripts/ci/design-ratchet.mjs <web|mobile|server|brand|all> --write   set every max to today's count
 //
 // ESLint (packages/*/eslint.config.js) gives instant feedback on files outside the allowlist.
 // This check is the count guard, so it also covers CSS and the allowlisted files.
@@ -40,6 +40,21 @@ export const TARGETS = {
     rules: {
       hex: { re: HEX, seed: 'Offender today. Take the value from lib/design-css.ts instead.' },
       rgb: { re: /\brgba?\(/g, seed: 'Offender today. Take the value from lib/design-css.ts instead.' },
+    },
+  },
+  // DP-82: nothing may name the retired pin-over-tent mark, its master files or its #080810 ground.
+  brand: {
+    dir: '.',
+    allowlist: 'scripts/ci/design-ratchet.brand.allowlist.json',
+    exts: ['.ts', '.tsx', '.js', '.mjs', '.cjs', '.md', '.json', '.css', '.html', '.svg'],
+    skipDirs: ['node_modules', 'dist', '.expo', 'android', 'ios', 'coverage'],
+    skipFile: (name) => /^design-ratchet(\..+)?\.(mjs|json)$/.test(name),
+    roots: ['docs', 'packages', 'lib', 'routes', 'scripts', 'tests'],
+    rules: {
+      'old-mark': {
+        re: /pin.?over.?tent|festie-mark(-daylight)?\.svg|festie-favicon(-daylight)?\.svg|festie-lockup\.(svg|png)|080810/gi,
+        seed: 'Offender today. Use the Trail F mark from docs/brand and packages/shared/src/brand instead.',
+      },
     },
   },
   mobile: {
@@ -86,7 +101,7 @@ export function scan(name, repo = REPO) {
   const counts = new Map();
   const paths = target.files
     ? [target.files.map((f) => join(pkg, f)).filter(existsSync)]
-    : (target.roots ?? ['']).map((root) => walk(join(pkg, root), target));
+    : (target.roots ?? ['']).filter((root) => existsSync(join(pkg, root))).map((root) => walk(join(pkg, root), target));
   for (const group of paths) {
     for (const abs of group) {
       const file = relative(pkg, abs).split('\\').join('/');
@@ -143,7 +158,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const [which, flag] = process.argv.slice(2);
   const names = which === 'all' ? Object.keys(TARGETS) : [which];
   if (!names.every((n) => TARGETS[n])) {
-    console.error('Usage: node scripts/ci/design-ratchet.mjs <web|mobile|server|all> [--write]');
+    console.error('Usage: node scripts/ci/design-ratchet.mjs <web|mobile|server|brand|all> [--write]');
     process.exit(2);
   }
   let failed = false;
