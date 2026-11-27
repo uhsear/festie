@@ -6,9 +6,7 @@ import { colors } from '../tokens/colors';
 import { colorsDaylight } from '../tokens/colorsDaylight';
 import {
   FESTIE_MARK_PATHS,
-  FESTIE_MARK_PIN_PATH,
   FESTIE_MARK_SMALL_PATHS,
-  FESTIE_MARK_TENT_PATH,
   FESTIE_WORDMARK_PATH,
   festieMarkFills,
   festieMarkParts,
@@ -43,11 +41,6 @@ describe('festie mark path data', () => {
     const markup = festieMarkStepsSvgBody(festieMarkFills(colors));
     expect(markup).not.toMatch(/mask|filter|transform|<text|font|<use|<defs|gradient/i);
     expect(markup).toContain(FESTIE_MARK_PATHS.head);
-  });
-
-  it('keeps the legacy pin and tent names on the new geometry', () => {
-    expect(FESTIE_MARK_PIN_PATH).toBe(FESTIE_MARK_PATHS.head);
-    for (const step of ['old', 'mid', 'new'] as const) expect(FESTIE_MARK_TENT_PATH).toContain(FESTIE_MARK_PATHS[step]);
   });
 });
 

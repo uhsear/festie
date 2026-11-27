@@ -6,7 +6,7 @@
  * wordmark*.svg; festieMark.test.ts fails when they drift. Rules for use: docs/brand/README.md.
  */
 
-/** Mark art box. The F fills 128..384 x 96..480 of it. */
+/** Mark art box. The F fills 128..384 x 96..416 of it (the small master fills 96..416 x 32..480). */
 export const FESTIE_MARK_VIEWBOX = '0 0 512 512';
 
 /**
@@ -75,16 +75,4 @@ export function festieMarkParts(palette: Parameters<typeof festieMarkFills>[0], 
   const fills = festieMarkFills(palette);
   const set = sizePx < FESTIE_MARK_SMALL_BELOW_PX ? FESTIE_MARK_SMALL_PATHS : FESTIE_MARK_PATHS;
   return (Object.keys(set) as (keyof FestieMarkFills)[]).map((step) => ({ fill: fills[step], d: set[step as never] }));
-}
-
-/**
- * Legacy two-colour names. Server pages (lib/design-css.ts) and the web poster mark still import them,
- * and DP-77 and DP-78 move those callers to festieMarkStepsSvgBody. The head is the old "pin"; the three
- * age steps together are the old "tent", drawn in one flat colour.
- */
-export const FESTIE_MARK_PIN_PATH = FESTIE_MARK_PATHS.head;
-export const FESTIE_MARK_TENT_PATH = `${FESTIE_MARK_PATHS.old} ${FESTIE_MARK_PATHS.mid} ${FESTIE_MARK_PATHS.new}`;
-
-export function festieMarkSvgBody(pin: string, tent: string): string {
-  return `${path(tent, FESTIE_MARK_TENT_PATH)}${path(pin, FESTIE_MARK_PIN_PATH)}`;
 }
