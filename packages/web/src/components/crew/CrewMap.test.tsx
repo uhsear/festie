@@ -121,6 +121,8 @@ vi.mock('lucide-react', () => ({
   Inbox: () => <span />,
   Users: () => <span />,
   WifiOff: () => <span />,
+  AlertCircle: () => <span />,
+  Compass: () => <span />,
   MapPin: () => <span data-testid="map-pin-icon" />,
   AlertTriangle: () => <span data-testid="alert-icon" />,
   Navigation: () => <span />,
