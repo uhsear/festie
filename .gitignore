@@ -85,6 +85,7 @@ mobile-loop-capture.js
 # and the social share image (og:image / twitter:image) and the brand kit
 !packages/web/public/og-image.png
 !docs/brand/*.png
+!docs/brand/social/*.png
 # and the hosted email header band (lib/email.ts links it)
 !public/icons/email-header.png
 
