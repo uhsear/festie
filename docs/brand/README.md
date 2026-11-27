@@ -75,10 +75,10 @@ so it does not read as the aqua press colour.
 
 ## Approved lockups
 
-1. **Horizontal lockup** in product chrome, with a cap height of 14 to 16 px, and on OG images, email
-   and server pages.
-2. **Stacked lockup** where the space is square, such as the poster footer and store art.
-3. **Mark alone** where the app already shows the name beside it, or in a square slot.
+1. **Horizontal lockup** on OG images, email, server pages and the poster footers (`PosterLockup`).
+2. **Stacked lockup** where the space is square, such as store art.
+3. **Mark with wordmark** in product chrome: the web header draws `BrandMark` beside `BrandWordmark`, with a cap height of 14 to 16 px.
+4. **Mark alone** where the app already shows the name beside it, or in a square slot.
 
 The server OG cards (`lib/helpers/share-og-image.ts`) and the share posters draw the horizontal lockup from
 `festieLockupHorizontalLayers()` in `packages/shared/src/brand/festieLockup.ts`, so they need no font. The

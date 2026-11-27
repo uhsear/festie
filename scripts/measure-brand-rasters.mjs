@@ -36,7 +36,7 @@ const FILES = [
   { rel: 'packages/mobile/assets/android-icon-foreground.png', kind: 'layer', safe: SAFE_ADAPTIVE },
   { rel: 'packages/mobile/assets/android-icon-monochrome.png', kind: 'layer', safe: SAFE_ADAPTIVE },
   { rel: 'packages/mobile/assets/notification-icon.png', kind: 'layer' },
-  { rel: 'packages/mobile/assets/splash-icon.png', kind: 'layer', safe: SAFE_SPLASH, advisory: true },
+  { rel: 'packages/mobile/assets/splash-icon.png', kind: 'layer', safe: SAFE_SPLASH },
 ];
 
 async function measure({ rel, kind, safe }) {
