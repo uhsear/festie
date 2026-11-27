@@ -247,7 +247,10 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     // this effect runs, in which case 'connect' won't fire again).
     const joinId = getActiveCrewId();
     // The blocked ids must be known before the first peer event. A no-op for guests.
-    if (joinId) useModerationStore.getState().load().catch(() => {});
+    // A failed load is retried on every reconnect until it succeeds, and logged, never swallowed.
+    const loadBlocks = () =>
+      useModerationStore.getState().load().catch((err) => console.warn('[moderation] block list load failed', err));
+    if (joinId) void loadBlocks();
     // A 'connect' on a socket that was connected before is a reconnect: crew
     // events sent during the drop are lost, so the sink re-reads the lists.
     let connectedBefore = socket.connected;
@@ -255,6 +258,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       if (!joinRoom) return;
       const id = getActiveCrewId();
       if (id) {
+        if (!useModerationStore.getState().loaded) void loadBlocks();
         socket.emit('join:crew', { _v: 1, crewId: id }, () => {});
         sink.onSosResync?.(id);
         if (connectedBefore) sink.onReconnectResync?.(id);

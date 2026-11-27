@@ -65,4 +65,19 @@ describe('moderationStore', () => {
     expect(useModerationStore.getState().isBlocked(undefined)).toBe(false);
     expect(useModerationStore.getState().isBlocked(null)).toBe(false);
   });
+  it('a load that started before a block cannot undo it, and reads again', async () => {
+    useAuthStore.setState({ user: { id: 'u1' } as never });
+    let resolveFirst!: (v: unknown) => void;
+    mockApi.get
+      .mockReturnValueOnce(new Promise((r) => (resolveFirst = r)))
+      .mockResolvedValueOnce({ blocks: [{ userId: 'u2' }] });
+    mockApi.post.mockResolvedValue({});
+    const pending = useModerationStore.getState().load();
+    await useModerationStore.getState().block('u2');
+    resolveFirst({ blocks: [] });
+    await pending;
+    expect(useModerationStore.getState().isBlocked('u2')).toBe(true);
+    await vi.waitFor(() => expect(mockApi.get).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(useModerationStore.getState().isBlocked('u2')).toBe(true));
+  });
 });
