@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Text, TextInput } from 'react-native';
-import { MODERATION_COPY, SUPPORT_EMAIL } from '@festie/shared/constants';
+import { ACCOUNT_COPY, MODERATION_COPY, SUPPORT_EMAIL } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { blockUser, reportUser, unblockUser } from '@festie/shared/services/moderation';
 import { useModerationStore, useUIStore } from '@festie/shared/stores';
@@ -73,7 +73,7 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose }: 
 
   // The parent mounts the sheet per open, so state starts fresh. Read the block list once on open.
   useEffect(() => {
-    useModerationStore.getState().load().catch(() => {});
+    useModerationStore.getState().load().catch((err) => console.warn('[moderation] block list load failed', err));
   }, []);
 
   if (!member) return null;
@@ -153,7 +153,10 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose }: 
               accessibilityLabel={MODERATION_COPY.detailsLabel}
             />
             <Pressable
-              onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => {})}
+              onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() =>
+                // No mail account set up: show the address instead of a dead tap (same fallback as Account).
+                Alert.alert(ACCOUNT_COPY.contactSupport, ACCOUNT_COPY.contactSupportNoMail(SUPPORT_EMAIL)),
+              )}
               accessibilityRole="link"
               accessibilityLabel={MODERATION_COPY.contactLine}
               style={styles.linkHit}
