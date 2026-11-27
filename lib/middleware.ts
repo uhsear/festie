@@ -161,7 +161,7 @@ function createIdempotencyMiddleware({
             } catch {
               // A corrupt stored value is a cache miss: run the handler.
             }
-            if (!stored) return next();
+            if (!stored || typeof stored.status !== 'number') return next();
             cache.set(cacheKey, stored);
             release(stored);
             res.setHeader('X-Idempotency-Replayed', 'true');

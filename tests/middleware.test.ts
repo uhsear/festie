@@ -627,7 +627,8 @@ describe('middleware: idempotency key logic', () => {
     assert.deepEqual(res2.body, { id: 'e1' });
   });
 
-  it('a corrupt Redis replay is a cache miss: the handler runs and nothing is rejected', async () => {
+  for (const corrupt of ['{not json', '1', '"x"', '{}']) {
+  it(`a corrupt Redis replay (${corrupt}) is a cache miss: the handler runs and nothing is rejected`, async () => {
     const redis = makeFakeRedis();
     const req = { method: 'POST', path: '/expenses', headers: { 'idempotency-key': 'k-corrupt' }, ip: '1.2.3.4' };
     const first = createIdempotencyMiddleware({ ttl: 5 * 60 * 1000, maxEntries: 5000, redis });
@@ -635,7 +636,7 @@ describe('middleware: idempotency key logic', () => {
     first.middleware(req, res1, () => res1.json({ id: 'e1' }));
     await new Promise((r) => setImmediate(r));
     const [key] = [...redis.strings.keys()];
-    redis.strings.set(key, '{not json');
+    redis.strings.set(key, corrupt);
     const rejections: unknown[] = [];
     const onRejection = (e: unknown) => rejections.push(e);
     process.on('unhandledRejection', onRejection);
@@ -652,6 +653,7 @@ describe('middleware: idempotency key logic', () => {
       process.off('unhandledRejection', onRejection);
     }
   });
+  }
 
   it('a 500 is not cached', () => {
     const { middleware } = makeIdem();
