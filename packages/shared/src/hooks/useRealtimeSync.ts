@@ -4,6 +4,7 @@ import { useUIStore } from '../stores/uiStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useCrewStore } from '../stores/crewStore';
 import { useNotificationPrefsStore } from '../stores/notificationPrefsStore';
+import { useModerationStore } from '../stores/moderationStore';
 import type {
   ProfileUpdatedPayload,
   ProfileDeletedPayload,
@@ -159,6 +160,8 @@ export function useRealtimeStoreSync({
     const handleCrewStatusUpdated = (data: CrewStatusUpdatedPayload) => {
       const row = data?.status;
       if (!row) return;
+      // The room broadcast reaches the blocker too, so the client drops a blocked user's status.
+      if (useModerationStore.getState().isBlocked(row.user_id)) return;
       const activeId = useCrewStore.getState().activeCrew?.id ?? null;
       if (!activeId || row.crew_id !== activeId) return;
       useCrewStore.getState().applyStatusUpdate(row);
