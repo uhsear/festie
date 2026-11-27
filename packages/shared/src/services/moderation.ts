@@ -26,7 +26,7 @@ export const reportUser = (input: ReportUserInput) =>
 function reloadCrewLists(crewId: string): void {
   const crew = useCrewStore.getState();
   for (const load of [crew.loadStatuses, crew.loadActivity, crew.loadPolls, crew.loadRides, crew.loadPacking]) {
-    load(crewId).catch(() => {});
+    load(crewId).catch((err) => console.warn('[moderation] crew list reload failed', err));
   }
 }
 
