@@ -4,6 +4,9 @@
  * a failure is logged and never blocks the unlink or the delete.
  */
 import { open } from './secretbox';
+import { AUDIT_ACTIONS } from '../audit-actions';
+
+const RETRY_WAIT_MS = 2000;
 
 /** Revoke one sealed Apple refresh token. Returns true when Apple accepted it. */
 export async function revokeAppleToken(sealed: string, deps: any): Promise<boolean> {
@@ -21,16 +24,41 @@ export async function revokeAppleToken(sealed: string, deps: any): Promise<boole
   }
 }
 
-/** Revoke every stored Apple refresh token of a user. Never throws. */
+/**
+ * Revoke every stored Apple refresh token of a user. Never throws.
+ * A failed revoke is retried once after a short wait. A second failure writes an
+ * audit row with the user id and no token, so support can revoke by hand.
+ */
 export async function revokeAppleForUser(userId: string, deps: any): Promise<void> {
   try {
     const rows = await deps.stores.identities.appleTokensForUser(userId);
     for (const row of rows) {
-      if (!(await revokeAppleToken(row.appleRefreshTokenEnc, deps))) {
-        deps.log.warn('oauth:apple-revoke-user-failed', { userId, identityId: row.id });
+      let revoked = await revokeAppleToken(row.appleRefreshTokenEnc, deps);
+      if (!revoked) {
+        await new Promise((resolve) => setTimeout(resolve, deps.appleRevokeRetryMs ?? RETRY_WAIT_MS));
+        revoked = await revokeAppleToken(row.appleRefreshTokenEnc, deps);
       }
+      if (revoked) continue;
+      deps.log.warn('oauth:apple-revoke-user-failed', { userId, identityId: row.id });
+      await recordFailedRevoke(userId, row.id, deps);
     }
   } catch (err) {
     deps.log.warn('oauth:apple-revoke-user-failed', { userId, error: (err as Error)?.message });
+  }
+}
+
+async function recordFailedRevoke(userId: string, identityId: string, deps: any): Promise<void> {
+  try {
+    await deps.stores.auditLog?.insert({
+      actorType: 'system',
+      actorId: userId,
+      action: AUDIT_ACTIONS.USER_APPLE_REVOKE_FAILED,
+      targetType: 'user',
+      targetId: userId,
+      detailsJson: JSON.stringify({ identityId }),
+      status: 'failure',
+    });
+  } catch (err) {
+    deps.log.warn('oauth:apple-revoke-audit-failed', { userId, error: (err as Error)?.message });
   }
 }
