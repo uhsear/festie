@@ -1,0 +1,203 @@
+import { useEffect, useState } from 'react';
+import { Alert, Linking, Pressable, ScrollView, Text, TextInput } from 'react-native';
+import { MODERATION_COPY, SUPPORT_EMAIL } from '@festie/shared/constants';
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { blockUser, reportUser, unblockUser } from '@festie/shared/services/moderation';
+import { useModerationStore, useUIStore } from '@festie/shared/stores';
+import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from '@festie/shared/types';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import Button from '../Button';
+import SheetShell from '../SheetShell';
+
+interface MemberSafetySheetProps {
+  visible: boolean;
+  crewId: string;
+  member: { userId: string; name: string } | null;
+  onClose: () => void;
+}
+
+const toast = (message: string, kind: 'success' | 'error') => useUIStore.getState().showToast(message, { kind });
+
+/** Sends a report. Online only: on failure it toasts and returns false so the form stays for a retry. */
+export async function submitReport(input: { userId: string; crewId: string; reason: ReportReason; details: string }) {
+  try {
+    await reportUser({ reportedUserId: input.userId, crewId: input.crewId, reason: input.reason, details: input.details });
+    toast(MODERATION_COPY.reportSent, 'success');
+    return true;
+  } catch (err) {
+    toast(mapErrorToUserMessage(err, MODERATION_COPY.reportFailed), 'error');
+    return false;
+  }
+}
+
+/** Blocking needs a confirmation. The block runs only from the destructive button. */
+export function confirmBlock(displayName: string, userId: string, crewId: string, onDone: () => void) {
+  Alert.alert(MODERATION_COPY.blockTitle, `${displayName}\n\n${MODERATION_COPY.blockBody}`, [
+    { text: 'Cancel', style: 'cancel' },
+    {
+      text: MODERATION_COPY.blockConfirm,
+      style: 'destructive',
+      onPress: () => {
+        blockUser(userId, crewId).then(
+          () => {
+            toast(MODERATION_COPY.blockDone, 'success');
+            onDone();
+          },
+          (err) => toast(mapErrorToUserMessage(err, MODERATION_COPY.blockFailed), 'error'),
+        );
+      },
+    },
+  ], { cancelable: true });
+}
+
+export async function submitUnblock(userId: string, crewId: string) {
+  try {
+    await unblockUser(userId, crewId);
+    toast(MODERATION_COPY.unblockDone, 'success');
+    return true;
+  } catch (err) {
+    toast(mapErrorToUserMessage(err, MODERATION_COPY.unblockFailed), 'error');
+    return false;
+  }
+}
+
+/** Report or block another crew member. Report and block state lives here, so no screen prop is needed. */
+export default function MemberSafetySheet({ visible, crewId, member, onClose }: MemberSafetySheetProps) {
+  const styles = useStyles();
+  const t = useTokens();
+  const [step, setStep] = useState<'menu' | 'report'>('menu');
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [details, setDetails] = useState('');
+  const [busy, setBusy] = useState(false);
+  const blocked = useModerationStore((s) => s.isBlocked(member?.userId));
+
+  // The parent mounts the sheet per open, so state starts fresh. Read the block list once on open.
+  useEffect(() => {
+    useModerationStore.getState().load().catch(() => {});
+  }, []);
+
+  if (!member) return null;
+  const displayName = member.name || 'Member';
+
+  const send = async () => {
+    if (!reason || busy) return;
+    setBusy(true);
+    const ok = await submitReport({ userId: member.userId, crewId, reason, details });
+    setBusy(false);
+    if (ok) onClose();
+  };
+
+  const unblock = async () => {
+    setBusy(true);
+    const ok = await submitUnblock(member.userId, crewId);
+    setBusy(false);
+    if (ok) onClose();
+  };
+
+  return (
+    <SheetShell visible={visible} onClose={onClose} backdropLabel="Cancel" maxHeight="90%" keyboardAvoiding>
+      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {step === 'report' ? MODERATION_COPY.reportTitle : MODERATION_COPY.menuLabel}
+      </Text>
+      <Text style={styles.message} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {displayName}
+      </Text>
+      {step === 'menu' ? (
+        <>
+          <Pressable
+            style={styles.row}
+            onPress={() => setStep('report')}
+            accessibilityRole="button"
+            accessibilityLabel={`${MODERATION_COPY.reportAction} ${displayName}`}
+          >
+            <Text style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.reportAction}</Text>
+          </Pressable>
+          <Pressable
+            style={styles.row}
+            disabled={busy}
+            onPress={() => (blocked ? void unblock() : confirmBlock(displayName, member.userId, crewId, onClose))}
+            accessibilityRole="button"
+            accessibilityLabel={`${blocked ? MODERATION_COPY.unblockAction : MODERATION_COPY.blockAction} ${displayName}`}
+          >
+            <Text style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {blocked ? MODERATION_COPY.unblockAction : MODERATION_COPY.blockAction}
+            </Text>
+          </Pressable>
+          <Button label="Cancel" variant="ghost" onPress={onClose} />
+        </>
+      ) : (
+        <>
+          <ScrollView style={styles.list} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled">
+            <Text style={styles.legend} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.reasonLegend}</Text>
+            {REPORT_REASONS.map((r) => (
+              <Pressable
+                key={r}
+                style={[styles.row, reason === r && styles.rowSelected]}
+                onPress={() => setReason(r)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: reason === r }}
+                accessibilityLabel={MODERATION_COPY.reasonLabels[r]}
+              >
+                <Text style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.reasonLabels[r]}</Text>
+              </Pressable>
+            ))}
+            <Text style={styles.legend} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.detailsLabel}</Text>
+            <TextInput
+              style={styles.input}
+              value={details}
+              onChangeText={setDetails}
+              placeholder={MODERATION_COPY.detailsPlaceholder}
+              placeholderTextColor={t.colors.text.placeholder}
+              maxLength={REPORT_DETAILS_MAX}
+              multiline
+              accessibilityLabel={MODERATION_COPY.detailsLabel}
+            />
+            <Pressable
+              onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => {})}
+              accessibilityRole="link"
+              accessibilityLabel={MODERATION_COPY.contactLine}
+              style={styles.linkHit}
+            >
+              <Text style={styles.link} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.contactLine}</Text>
+            </Pressable>
+          </ScrollView>
+          <Button label={MODERATION_COPY.submitReport} onPress={() => void send()} disabled={!reason || busy} loading={busy} />
+          <Button label="Cancel" variant="ghost" onPress={onClose} />
+        </>
+      )}
+    </SheetShell>
+  );
+}
+
+const useStyles = makeStyles((t) => ({
+  title: { ...typeStyle('title'), color: t.colors.text.primary },
+  message: { ...typeStyle('caption'), color: t.colors.text.secondary },
+  legend: { ...typeStyle('label'), color: t.colors.text.secondary },
+  list: { flexGrow: 0 },
+  listContent: { gap: t.spacing[2] },
+  row: {
+    justifyContent: 'center',
+    minHeight: 56,
+    paddingHorizontal: t.spacing[3],
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.input,
+  },
+  rowSelected: { borderColor: t.colors.accent.aqua },
+  rowText: { ...typeStyle('body'), color: t.colors.text.primary },
+  input: {
+    minHeight: 96,
+    textAlignVertical: 'top',
+    paddingHorizontal: t.spacing[3],
+    paddingVertical: t.spacing[3],
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.input,
+    ...typeStyle('body'),
+    color: t.colors.text.primary,
+  },
+  linkHit: { minHeight: 44, justifyContent: 'center' },
+  link: { ...typeStyle('caption'), color: t.colors.accent.aqua },
+}));
