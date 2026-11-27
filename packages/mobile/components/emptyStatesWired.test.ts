@@ -38,7 +38,7 @@ describe('empty states are wired to EmptyState with an illustration', () => {
 describe('trail illustrations', () => {
   it('EmptyState draws a fallback icon for every trail illustration', () => {
     const src = read('components/EmptyState.tsx');
-    for (const name of ['offline', 'loadError', 'notFound', 'emptyInbox', 'emptyPicks', 'emptyCrew']) {
+    for (const name of ['offline', 'loadError', 'notFound']) {
       expect(src).toContain(`  ${name}:`);
     }
   });

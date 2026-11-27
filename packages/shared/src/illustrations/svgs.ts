@@ -29,12 +29,3 @@ export const loadError =
 
 export const notFound =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 112" fill="currentColor"><path fill-opacity=".4" d="M8 24h24v16h-24zM80 80h24v16h-24z"/><path fill-opacity=".7" d="M40 24h40v16h-40zM112 16h32v10h-32zM112 38h32v10h-32zM112 26h10v12h-10zM134 26h10v12h-10zM32 80h40v16h-40z"/><path d="M88 24h16v16h-16z"/><path fill="currentAccent" d="M8 80h16v16h-16z"/></svg>';
-
-export const emptyInbox =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 112" fill="currentColor"><path fill-opacity=".4" d="M8 24h32v16h-32zM8 64h24v16h-24z"/><path fill-opacity=".7" d="M48 24h32v16h-32z"/><path d="M88 24h16v16h-16zM40 56h32v10h-32zM40 78h32v10h-32zM40 66h10v12h-10zM62 66h10v12h-10z"/></svg>';
-
-export const emptyPicks =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 112" fill="currentColor"><path fill-opacity=".4" d="M8 16h24v16h-24zM48 72h24v16h-24z"/><path fill-opacity=".7" d="M40 16h40v16h-40z"/><path d="M88 16h32v16h-32z"/><path fill="currentAccent" d="M8 64h32v10h-32zM8 86h32v10h-32zM8 74h10v12h-10zM30 74h10v12h-10z"/></svg>';
-
-export const emptyCrew =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 112" fill="currentColor"><path fill-opacity=".4" d="M8 48h24v16h-24z"/><path fill-opacity=".7" d="M40 48h40v16h-40zM112 40h32v10h-32zM112 62h32v10h-32zM112 50h10v12h-10zM134 50h10v12h-10z"/><path fill="currentAccent" d="M88 48h16v16h-16z"/></svg>';

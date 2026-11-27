@@ -16,9 +16,6 @@ const FALLBACK_ICON: Record<IllustrationName, LucideIcon> = {
   offline: WifiOff,
   loadError: AlertCircle,
   notFound: Compass,
-  emptyInbox: Inbox,
-  emptyPicks: Heart,
-  emptyCrew: Users,
 };
 
 interface EmptyStateProps {

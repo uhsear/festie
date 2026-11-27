@@ -16,9 +16,6 @@ const FALLBACK_ICON: Record<IllustrationName, keyof typeof Ionicons.glyphMap> = 
   offline: 'cloud-offline-outline',
   loadError: 'alert-circle-outline',
   notFound: 'compass-outline',
-  emptyInbox: 'mail-outline',
-  emptyPicks: 'heart-outline',
-  emptyCrew: 'people-outline',
 };
 
 export interface EmptyStateProps {

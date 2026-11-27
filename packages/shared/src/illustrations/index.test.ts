@@ -3,7 +3,7 @@ import { illustrationAccent, illustrationDataUri, illustrationSlot, illustration
 import * as svgs from './svgs';
 
 const PEEPS: IllustrationName[] = ['noPicks', 'noCrew', 'emptyList'];
-const TRAILS: IllustrationName[] = ['offline', 'loadError', 'notFound', 'emptyInbox', 'emptyPicks', 'emptyCrew'];
+const TRAILS: IllustrationName[] = ['offline', 'loadError', 'notFound'];
 const NAMES: IllustrationName[] = [...PEEPS, ...TRAILS];
 // The SVG namespace is required for an <img> data URI to render; it is not a fetch.
 const withoutNamespace = (s: string) => s.replace(' xmlns="http://www.w3.org/2000/svg"', '');

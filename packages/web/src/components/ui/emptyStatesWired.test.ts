@@ -29,7 +29,7 @@ describe('empty and error states are wired to EmptyState with an illustration', 
 
   it('EmptyState draws a fallback icon for every trail illustration', () => {
     const text = read('components/ui/EmptyState.tsx');
-    for (const name of ['offline', 'loadError', 'notFound', 'emptyInbox', 'emptyPicks', 'emptyCrew']) {
+    for (const name of ['offline', 'loadError', 'notFound']) {
       expect(text).toContain(`  ${name}:`);
     }
   });

@@ -10,10 +10,7 @@ export type IllustrationName =
   | 'emptyList'
   | 'offline'
   | 'loadError'
-  | 'notFound'
-  | 'emptyInbox'
-  | 'emptyPicks'
-  | 'emptyCrew';
+  | 'notFound';
 
 /**
  * The accent token each art uses for its one coloured part: amber for held or offline, aqua only where
@@ -26,9 +23,6 @@ export const illustrationAccent: Record<IllustrationName, 'amber' | 'aqua' | nul
   offline: 'amber',
   loadError: 'aqua',
   notFound: 'aqua',
-  emptyInbox: null,
-  emptyPicks: 'aqua',
-  emptyCrew: 'aqua',
 };
 
 /** The one illustration slot, in px. Web and mobile both draw into it. */
