@@ -49,7 +49,7 @@ export const TARGETS = {
     exts: ['.ts', '.tsx', '.js', '.mjs', '.cjs', '.md', '.json', '.css', '.html', '.svg'],
     skipDirs: ['node_modules', 'dist', '.expo', 'android', 'ios', 'coverage'],
     skipFile: (name) => /^design-ratchet(\..+)?\.(mjs|json)$/.test(name),
-    roots: ['docs', 'packages', 'lib', 'routes', 'scripts', 'tests'],
+    roots: ['docs', 'packages', 'lib', 'public', 'routes', 'scripts', 'tests'],
     rules: {
       'old-mark': {
         re: /pin.?over.?tent|festie-mark(-daylight)?\.svg|festie-favicon(-daylight)?\.svg|festie-lockup\.(svg|png)|080810/gi,
