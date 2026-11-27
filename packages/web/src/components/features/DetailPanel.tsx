@@ -340,7 +340,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                 onPriorityClick={handlePriorityClick}
               />
             )}
-            {user ? (
+            {user && currentProfile ? (
               <DetailReminderNotePanel
                 myReminder={myReminder}
                 reminderIsDefault={reminderIsDefault}
@@ -353,6 +353,10 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                 onRetryPersonal={personal.retry}
                 onExpand={() => setSnap(1)}
               />
+            ) : user ? (
+              <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal">
+                Join this festival to save notes and reminders.
+              </p>
             ) : (
               <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">
                 <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal mb-3">
