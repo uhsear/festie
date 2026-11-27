@@ -155,7 +155,12 @@ function createIdempotencyMiddleware({
           .get(`idem:${cacheKey}`)
           .catch(() => null)
           .then((raw) => {
-            const stored: IdempotencyRecord | null = raw ? JSON.parse(raw) : null;
+            let stored: IdempotencyRecord | null = null;
+            try {
+              stored = raw ? JSON.parse(raw) : null;
+            } catch {
+              // A corrupt stored value is a cache miss: run the handler.
+            }
             if (!stored) return next();
             cache.set(cacheKey, stored);
             release(stored);
