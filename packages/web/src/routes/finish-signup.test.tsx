@@ -62,6 +62,17 @@ describe('FinishSignupPage', () => {
     expect(screen.getByDisplayValue('Hidden by Apple')).toBeInTheDocument();
   });
 
+  it('caps the date-of-birth picker at the local date, not the UTC date', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 5, 15, 23, 30));
+    try {
+      render(<FinishSignupPage />);
+      expect(screen.getByLabelText('Date of birth')).toHaveAttribute('max', '2026-06-15');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('blocks under-18 on the client', async () => {
     const user = userEvent.setup();
     render(<FinishSignupPage />);
