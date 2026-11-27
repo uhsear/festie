@@ -12,7 +12,9 @@ import type { GlMarker, GlRefObject, MapRefObject, MapStatus } from './mapDom';
  * A tap or Enter/Space calls `onSelectPlace`; without it (authoring) the marker
  * adds no listener, so a tap still reaches the map click. Below AMENITY_MIN_ZOOM
  * the markers get `festie-amenity-hidden` (a class toggle, so DOM order and
- * listeners survive); stage and meeting-point markers are never gated.
+ * listeners survive); stage and meeting-point markers are never gated, and
+ * neither are amenities while authoring (no `onSelectPlace`), so an organiser
+ * always sees the amenity they drop or move.
  */
 export function useAmenityMarkers(
   mapRef: MapRefObject,
@@ -63,8 +65,9 @@ export function useAmenityMarkers(
       markersRef.current.push(marker);
     }
 
+    const gated = !!selectRef.current;
     const applyZoomGate = () => {
-      const hidden = !amenitiesVisibleAt(map.getZoom());
+      const hidden = gated && !amenitiesVisibleAt(map.getZoom());
       for (const el of els) el.classList.toggle('festie-amenity-hidden', hidden);
     };
     applyZoomGate();

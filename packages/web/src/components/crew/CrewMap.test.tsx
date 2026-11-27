@@ -762,10 +762,33 @@ describe('useAmenityMarkers keyboard order', () => {
     const mapRef = { current: map } as unknown as MapRefObject;
     const glRef = { current: { Marker: FakeMarker } } as unknown as GlRefObject;
     const markersRef = { current: [] as GlMarker[] };
-    renderHook(() => useAmenityMarkers(mapRef, glRef, 'ready', [amenity('a1', 'water', 'Water')] as never, 'a1', markersRef));
+    renderHook(() =>
+      useAmenityMarkers(mapRef, glRef, 'ready', [amenity('a1', 'water', 'Water')] as never, 'a1', markersRef, vi.fn() as never),
+    );
     expect(made[0]!.classList.contains('festie-amenity-hidden')).toBe(true);
     zoom = AMENITY_MIN_ZOOM;
     onZoom();
+    expect(made[0]!.classList.contains('festie-amenity-hidden')).toBe(false);
+  });
+
+  it('never hides amenity markers while authoring (no onSelectPlace)', () => {
+    const made: HTMLElement[] = [];
+    class FakeMarker {
+      constructor(opts: { element: HTMLElement }) {
+        made.push(opts.element);
+      }
+      setLngLat() {
+        return this;
+      }
+      addTo() {
+        return this;
+      }
+    }
+    const map = { getZoom: () => AMENITY_MIN_ZOOM - 1, on: vi.fn(), off: vi.fn() };
+    const mapRef = { current: map } as unknown as MapRefObject;
+    const glRef = { current: { Marker: FakeMarker } } as unknown as GlRefObject;
+    const markersRef = { current: [] as GlMarker[] };
+    renderHook(() => useAmenityMarkers(mapRef, glRef, 'ready', [amenity('a1', 'water', 'Water')] as never, 'a1', markersRef));
     expect(made[0]!.classList.contains('festie-amenity-hidden')).toBe(false);
   });
 });
