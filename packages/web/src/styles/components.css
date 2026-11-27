@@ -571,6 +571,9 @@ button[aria-label='Back to app'] {
   border: 1px solid var(--stage-color, var(--color-border-light));
   pointer-events: none;
 }
+.festie-amenity-marker.festie-amenity-hidden {
+  display: none;
+}
 .festie-amenity-marker {
   display: flex;
   align-items: center;

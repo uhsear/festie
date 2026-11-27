@@ -2,7 +2,7 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useEffect, useRef, type MutableRefObject } from 'react';
-import { amenityGlyph, humanizeAmenityType, type MapPin as Pin } from '@festie/shared/utils';
+import { amenitiesVisibleAt, amenityGlyph, humanizeAmenityType, type MapPin as Pin } from '@festie/shared/utils';
 import type { GlMarker, GlRefObject, MapRefObject, MapStatus } from './mapDom';
 
 /**
@@ -10,7 +10,9 @@ import type { GlMarker, GlRefObject, MapRefObject, MapStatus } from './mapDom';
  * VISIBLE set so toggling a filter chip re-runs this effect (hide/show); the pin
  * array is read through a ref so the deps stay honest (`[status, amenitiesKey]`).
  * A tap or Enter/Space calls `onSelectPlace`; without it (authoring) the marker
- * adds no listener, so a tap still reaches the map click.
+ * adds no listener, so a tap still reaches the map click. Below AMENITY_MIN_ZOOM
+ * the markers get `festie-amenity-hidden` (a class toggle, so DOM order and
+ * listeners survive); stage and meeting-point markers are never gated.
  */
 export function useAmenityMarkers(
   mapRef: MapRefObject,
@@ -33,6 +35,7 @@ export function useAmenityMarkers(
 
     for (const m of markersRef.current) m.remove();
     markersRef.current = [];
+    const els: HTMLElement[] = [];
 
     for (const p of pinsRef.current) {
       const { glyph, color } = amenityGlyph(p.amenityType);
@@ -56,7 +59,18 @@ export function useAmenityMarkers(
           }
         });
       }
+      els.push(el);
       markersRef.current.push(marker);
     }
+
+    const applyZoomGate = () => {
+      const hidden = !amenitiesVisibleAt(map.getZoom());
+      for (const el of els) el.classList.toggle('festie-amenity-hidden', hidden);
+    };
+    applyZoomGate();
+    map.on('zoom', applyZoomGate);
+    return () => {
+      map.off('zoom', applyZoomGate);
+    };
   }, [status, amenitiesKey, mapRef, glRef, markersRef]);
 }

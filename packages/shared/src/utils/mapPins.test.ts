@@ -8,6 +8,8 @@ import {
   extractAmenityPins,
   pinsCentroid,
   pickFestivalCamera,
+  amenitiesVisibleAt,
+  AMENITY_MIN_ZOOM,
   type MapPin,
 } from './mapPins';
 import type { CrewMeetingPoint, Stage, Festival, FestivalMapConfig } from '../types/domain';
@@ -255,5 +257,36 @@ describe('pickFestivalCamera', () => {
   it('returns center: null, bounds: null when there is nothing to show', () => {
     expect(pickFestivalCamera(null)).toEqual({ center: null, bounds: null });
     expect(pickFestivalCamera(festival({}), [])).toEqual({ center: null, bounds: null });
+  });
+});
+
+describe('EDC-shaped camera fit and amenity zoom gate', () => {
+  // Stage pins spanning an EDC-sized site (~1.4 km wide), no mapConfig.
+  const edcPins: MapPin[] = [
+    { id: 'kinetic', kind: 'stage', label: 'Kinetic Field', latitude: 28.3395, longitude: -81.4535 },
+    { id: 'circuit', kind: 'stage', label: 'Circuit Grounds', latitude: 28.3462, longitude: -81.4402 },
+    { id: 'neon', kind: 'stage', label: 'Neon Garden', latitude: 28.3431, longitude: -81.4471 },
+  ];
+
+  it('fits the pin bounding box when mapConfig is absent', () => {
+    const cam = pickFestivalCamera(festival({}), edcPins);
+    expect(cam.bounds).toEqual([
+      [-81.4535, 28.3395],
+      [-81.4402, 28.3462],
+    ]);
+  });
+
+  it('keeps amenities visible at the zoom the fit lands on for a narrow phone', () => {
+    const [[west], [east]] = pickFestivalCamera(festival({}), edcPins).bounds!;
+    const usablePx = 360 - 56 * 2; // web fit padding on each side
+    const fitZoom = Math.log2((usablePx * 360) / ((east - west) * 256));
+    expect(fitZoom).toBeGreaterThan(AMENITY_MIN_ZOOM);
+    expect(amenitiesVisibleAt(Math.min(fitZoom, 17))).toBe(true);
+  });
+
+  it('hides amenities below the threshold and shows them at or above it', () => {
+    expect(amenitiesVisibleAt(AMENITY_MIN_ZOOM - 0.01)).toBe(false);
+    expect(amenitiesVisibleAt(AMENITY_MIN_ZOOM)).toBe(true);
+    expect(amenitiesVisibleAt(Number.NaN)).toBe(true);
   });
 });
