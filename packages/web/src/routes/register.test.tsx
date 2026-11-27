@@ -159,6 +159,17 @@ describe('RegisterPage', () => {
     expect(document.getElementById(confirm.getAttribute('aria-describedby')!)).toHaveTextContent('Passwords do not match');
   });
 
+  it('caps the date-of-birth picker at the local date, not the UTC date', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 5, 15, 23, 30));
+    try {
+      render(<RegisterPage />);
+      expect(screen.getByLabelText('Date of birth')).toHaveAttribute('max', '2026-06-15');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rejects an under-18 date of birth', async () => {
     const user = userEvent.setup();
     render(<RegisterPage />);
