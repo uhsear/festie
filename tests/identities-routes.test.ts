@@ -506,4 +506,24 @@ describe('Apple revoke helper (no database)', () => {
     await revokeAppleForUser('u1', broken.deps);
     assert.deepEqual(broken.warnings, ['oauth:apple-revoke-user-failed']);
   });
+
+  test('revokeAppleForUser retries once, then audits a final failure without the token', async () => {
+    const audits: Array<Record<string, unknown>> = [];
+    const d = deps({ results: [false, false, true], rows: [{ id: '1', appleRefreshTokenEnc: seal('rt-1', key) }] });
+    Object.assign(d.deps, { appleRevokeRetryMs: 1 });
+    (d.deps.stores as any).auditLog = { insert: async (e: Record<string, unknown>) => audits.push(e) };
+    await revokeAppleForUser('u1', d.deps);
+    assert.equal(d.calls.length, 3); // both client ids fail, then the retry succeeds
+    assert.equal(audits.length, 0);
+
+    const f = deps({ results: [], rows: [{ id: '1', appleRefreshTokenEnc: seal('rt-1', key) }] });
+    Object.assign(f.deps, { appleRevokeRetryMs: 1 });
+    (f.deps.stores as any).auditLog = { insert: async (e: Record<string, unknown>) => audits.push(e) };
+    await revokeAppleForUser('u1', f.deps);
+    assert.equal(f.calls.length, 4);
+    assert.equal(audits.length, 1);
+    assert.equal(audits[0]?.action, 'user.apple_revoke.failed');
+    assert.equal(audits[0]?.targetId, 'u1');
+    assert.ok(!JSON.stringify(audits[0]).includes('rt-1'));
+  });
 });

@@ -49,6 +49,7 @@ export const AUDIT_ACTIONS = {
   USER_RESET_LINK_CREATED: 'user.password_reset_link.created',
   USER_PASSWORD_RESET: 'user.password.reset',
   USER_DELETED: 'user.deleted',
+  USER_APPLE_REVOKE_FAILED: 'user.apple_revoke.failed',
   USER_SESSIONS_REVOKED: 'user.sessions.revoked',
   USER_PRIVATE_DATA_VIEWED: 'user.private_data.viewed',
   CREW_MEMBER_ADDED: 'crew.member.added',
