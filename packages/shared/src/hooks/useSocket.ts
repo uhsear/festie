@@ -44,6 +44,7 @@ export function useSocket(festivalId?: string): UseSocketReturn {
     // (socket:auth-timeout), so do not connect until there is a room to join.
     if (!joinedFestivalId) {
       joinedFestivalIdRef.current = null;
+      setConnected(false);
       return;
     }
     const socket = createSocket(userToken || undefined, undefined, createAuthErrorHandler(() => socketRef.current, useAuthStore.getState));
@@ -101,6 +102,8 @@ export function useSocket(festivalId?: string): UseSocketReturn {
       socket.disconnect();
       socketRef.current = null;
       setLiveSocket(null);
+      // The disconnect handler is already off, so clear the flag here or it stays true.
+      setConnected(false);
     };
   }, [userToken, festivalId, currentFestivalId, canJoin, setConnected, addOnlineUser, removeOnlineUser]);
 
