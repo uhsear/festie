@@ -26,7 +26,7 @@ export const MODERATION_COPY = {
   contactLine: `Or email ${SUPPORT_EMAIL}`,
   blockTitle: 'Block this member?',
   blockBody:
-    'You will stop seeing their status, location, activity, polls, rides and packing items. They can still see yours. Leave the crew to stop sharing with them. SOS alerts and meeting points stay visible.',
+    'You will stop seeing their picks, status, location, activity, polls, rides and packing items, and stop getting notifications they cause. They stop getting your location, status and SOS alerts. They can still see your picks and crew posts. You still see their SOS alerts and meeting points.',
   blockConfirm: 'Block',
   blockDone: 'Member blocked',
   blockFailed: 'Could not block this member. Check your connection and try again.',
