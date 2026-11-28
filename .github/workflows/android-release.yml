@@ -179,7 +179,20 @@ jobs:
           # Inlined into the JS bundle by Metro; unset, the release ships with Sentry off.
           EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
           SENTRY_DISABLE_AUTO_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && 'true' || 'false' }}
-        run: ./gradlew bundleRelease --no-daemon --stacktrace
+        # The 2026-11-26 run died here: sentry-cli got a 401 "Token string should not
+        # contain spaces", so the secret carries whitespace. Strip it, then probe the
+        # token; if Sentry still rejects it, build without the upload instead of failing.
+        run: |
+          if [ "$SENTRY_DISABLE_AUTO_UPLOAD" != "true" ]; then
+            SENTRY_AUTH_TOKEN=$(printf '%s' "$SENTRY_AUTH_TOKEN" | tr -d '[:space:]')
+            echo "::add-mask::$SENTRY_AUTH_TOKEN"
+            export SENTRY_AUTH_TOKEN
+            if ! ../node_modules/.bin/sentry-cli info >/dev/null 2>&1; then
+              echo "::warning::Sentry rejected SENTRY_AUTH_TOKEN; building without the source-map upload. Reset the secret to fix."
+              export SENTRY_DISABLE_AUTO_UPLOAD=true
+            fi
+          fi
+          ./gradlew bundleRelease --no-daemon --stacktrace
 
       - name: Verify AAB exists
         working-directory: packages/mobile/android
