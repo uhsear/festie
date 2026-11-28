@@ -15,19 +15,12 @@ import { useNow } from '../../hooks/useSetStatus';
 import { cn } from '../../lib/utils';
 import ArtistName, { RowOpenButton } from './ArtistName';
 
-/**
- * Compact "Now / Up next" strip for the schedule views (Cards, Timeline, Grid).
- * Reads the picked set playing now (a "+N more live" count covers concurrent
- * picks), else the soonest upcoming pick, and opens Now & Next. Renders nothing for guests, users without picks, or when nothing
- * is playing or upcoming. Uses the same selector as festival-mode.
- */
-export default function NowNextStrip() {
-  const navigate = useNavigate();
+/** What the strip announces, or null when it renders nothing. The festival-day banner reads it to step aside. */
+export function useNowNextFocus() {
   const user = useAuthStore((s) => s.user);
   const sets = useFestivalStore((s) => s.sets);
   const days = useFestivalStore((s) => s.days);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
-  const { getStageName } = useFestival();
   const picks = useFestivalStore((s) => s.currentProfile?.picks);
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const nowMs = useNow();
@@ -44,6 +37,21 @@ export default function NowNextStrip() {
   // While the festival is running, the strip belongs to today: a Tomorrow tab must not announce a set playing now.
   const todayIndex = logicalDayIndexAt(days, nowMs, timeZone);
   if (todayIndex !== null && typeof selectedDay === 'number' && selectedDay !== todayIndex) return null;
+  return { selection: selection!, current, focus, selectedDay, nowMs, timeZone, currentFestival };
+}
+
+/**
+ * Compact "Now / Up next" strip for the schedule views (Cards, Timeline, Grid).
+ * Reads the picked set playing now (a "+N more live" count covers concurrent
+ * picks), else the soonest upcoming pick, and opens Now & Next. Renders nothing for guests, users without picks, or when nothing
+ * is playing or upcoming. Uses the same selector as festival-mode.
+ */
+export default function NowNextStrip() {
+  const navigate = useNavigate();
+  const { getStageName } = useFestival();
+  const found = useNowNextFocus();
+  if (!found) return null;
+  const { selection, current, focus, selectedDay, nowMs, timeZone, currentFestival } = found;
 
   const isNow = !!current;
   // The strip is about the clock, not the list: on another day's tab it says so rather than seem to describe that list.

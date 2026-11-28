@@ -28,19 +28,16 @@
   overflow-anchor: none;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  min-height: calc(100dvh - 180px);
 }
 /* The SOS dock floats over the bottom-right corner, so the page area ends above it instead of letting rows
    scroll under it (the dock hid the trailing time or status of the last visible row). The margin goes on the
    shell wrapper, not on #main-content: on the lineup cards the wrapper is the scroller and #main-content
    is a plain child, so a margin there would only add room at the very end. SosDock publishes the band it
-   needs; it is 0 while the dock is hidden. */
+   needs; it is 0 while the dock is hidden. #main-content must stay free to shrink to what the wrapper
+   leaves: a min-height floor there once pushed its bottom edge below the wrapper's, which clips it, so
+   the last row on Picks and Festival mode could not scroll above the dock. */
 .main-content {
   margin-bottom: var(--sos-band-h, 0px);
-}
-/* The map fills the space the shell gives it; a floor taller than that clips the bottom of the page. */
-#main-content:has(.map-page) {
-  min-height: 0;
 }
 /* The map runs under the dock; its overlays offset themselves by --sos-dock-h and --sos-dock-w. */
 .main-content:has(.map-page) {

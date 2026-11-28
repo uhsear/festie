@@ -211,9 +211,13 @@ describe('PickConflicts', () => {
     times.forEach((line, i) => {
       expect(line.className).toContain('flex-nowrap');
       expect(line.className).not.toContain('flex-wrap');
-      // The stage chip shrinks and ellipsises (min-w-0 on a flex child); the time and duration never shrink.
+      // The stage chip shrinks and ellipsises (min-w-0 on a flex child); the time never shrinks.
       expect(line.querySelector('[data-testid="stage-badge"]')!.className).toContain('min-w-0');
       expect(line.querySelector('.whitespace-nowrap')!.className).toContain('shrink-0');
+      // The duration is not on this line, so a long one cannot squeeze the stage name at 390.
+      expect(line).not.toHaveTextContent('60 min');
+      // It sits on the badge line instead.
+      expect(badges[i]).toHaveTextContent('60 min');
       // Order: the time line comes before the badge line, inside the same row.
       expect(line.nextElementSibling).toBe(badges[i]);
     });
