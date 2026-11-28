@@ -105,22 +105,17 @@ export function createRatingsStore(pool: Pool) {
       return takePage(result.rows, limit, (r) => r.setId);
     },
 
-    async getCrewRatings(
-      crewId: string,
-      festivalId: string,
-      { cursor, limit = 50, requesterId = null }: any = {},
-    ) {
-      // A rating note is private: only its author gets it back, never a crewmate.
-      const params: any[] = [crewId, festivalId, limit + 1, requesterId];
+    async getCrewRatings(crewId: string, festivalId: string, { cursor, limit = 50 }: any = {}) {
+      // No note: a rating note is private to its author, so crewmates never get it.
+      const params: any[] = [crewId, festivalId, limit + 1];
       let cursorClause = '';
       if (cursor) {
-        cursorClause = 'AND r.id > $5';
+        cursorClause = 'AND r.id > $4';
         params.push(cursor);
       }
       const result = await pool.query(
         `
         SELECT r.id, r.set_id AS "setId", r.user_id AS "userId", r.rating,
-               CASE WHEN r.user_id = $4 THEN r.note END AS note,
                u.username, s.artist
         FROM set_ratings r
         JOIN festival_sets s ON s.id = r.set_id

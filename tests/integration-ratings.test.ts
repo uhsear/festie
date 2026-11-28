@@ -658,7 +658,7 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
       .expect(403);
   });
 
-  test('crew ratings hide a crewmate note and keep the caller own note', async () => {
+  test('crew ratings never send a rating note, not even the caller\'s own', async () => {
     const server = await startServer();
     servers.push(server);
 
@@ -685,13 +685,12 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
         .expect(200);
       return res.body.data.ratings as any[];
     };
-    const asAlice = await read(alice.token);
-    assert.equal(asAlice.length, 2);
-    assert.equal(asAlice.find((r) => r.userId === alice.user.id)?.note, 'alice secret');
-    const bobRow = asAlice.find((r) => r.userId !== alice.user.id);
-    assert.ok(!bobRow.note, 'crewmate note must not be returned');
-    assert.ok(!JSON.stringify(asAlice).includes('bob secret'));
-    assert.ok(!JSON.stringify(await read(bob.token)).includes('alice secret'));
+    for (const token of [alice.token, bob.token]) {
+      const rows = await read(token);
+      assert.equal(rows.length, 2);
+      for (const row of rows) assert.ok(!('note' in row), 'crew ratings must not carry a note field');
+      assert.ok(!JSON.stringify(rows).includes('secret'));
+    }
   });
 
   test('rating and marking caught need a profile for the festival, and a published festival (SEC-RATINGS-OPEN)', async () => {
