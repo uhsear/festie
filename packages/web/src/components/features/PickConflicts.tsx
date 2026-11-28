@@ -188,7 +188,8 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
                     )}
                   >
                     {/* Fixed layout, the same for every row at every width: the title (may wrap) with the details
-                        chevron, one time-and-stage line (the stage truncates, never wraps), then one badge line. */}
+                        chevron, one time-and-stage line (the stage truncates, never wraps), then one badge line.
+                        The duration rides the badge line, so the stage keeps the room a long duration would take. */}
                     <div className="flex items-start gap-2">
                       <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-left text-sm font-bold text-text-primary">
                         <ArtistName set={pick.set} separator={b2bSeparator} />
@@ -209,8 +210,6 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
                     <div data-testid="clash-row-time" className="-mt-1 flex flex-nowrap items-center gap-x-2 text-xs text-text-muted">
                       <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span className="shrink-0 tabular-nums whitespace-nowrap">{timeRange}</span>
-                      <span aria-hidden="true" className="shrink-0">·</span>
-                      <span className="shrink-0 tabular-nums whitespace-nowrap">{fmtDurationMinutes(pick.durationMin)}</span>
                       <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} className="min-w-0" />
                     </div>
 
@@ -230,6 +229,7 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
                           {COPY.clash.suggested}
                         </span>
                       )}
+                      <span className="whitespace-nowrap text-xs text-text-muted tabular-nums">{fmtDurationMinutes(pick.durationMin)}</span>
                     </div>
 
                     {typeof pick.crewCount === 'number' && pick.crewCount > 0 && (
