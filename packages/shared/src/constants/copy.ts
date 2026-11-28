@@ -17,6 +17,14 @@ export const COPY = {
     tab: 'Wrap', name: 'Festival Wrap', crewName: 'Crew Wrap', open: 'See your Festival Wrap',
     hint: 'Your stats & top sets after the festival',
     ready: 'Festival Wrap ready', readyHint: 'Your Festival Wrap is ready to view', icon: 'wrap',
+    pending: {
+      title: 'Festival Wrap coming soon',
+      description: "We'll put together your highlights the day after the festival ends.",
+    },
+    empty: {
+      title: 'Nothing to wrap yet',
+      description: 'Wraps are built from the sets you pick and rate. Rate any set you saw from its detail page.',
+    },
   },
   find: { name: 'Find', action: 'Find your crew', icon: 'find' },
   homeBase: {
@@ -100,6 +108,7 @@ export const COPY = {
   },
   status: { playing: 'Playing', playingA11y: 'Playing now', liveLocation: 'Live' },
   session: { signedOut: 'You were signed out on this device. Sign in again to continue.' },
+  boot: { offline: 'Opening your saved plan', restoring: 'Restoring your saved data', waiting: 'Getting Festie ready' },
 } as const;
 
 export const FESTIVAL_STATUS_LABEL: Record<FestivalStatus, string> = {
@@ -152,7 +161,7 @@ export function meetingPointKind(type: string) {
 
 /** The calendar subscription link is a bearer link: web and mobile show the same warning. */
 export const CALENDAR_LINK_COPY = {
-  privacy: 'Anyone with this calendar link can see your picks. If it leaks, reset your links in Account.',
+  privacy: 'Anyone with this calendar link can see your picks. If it leaks, reset your links in More.',
 } as const;
 
 /** Share a festival's public page (T50), shared by the web picker and the mobile festival card. */
@@ -199,6 +208,10 @@ export const DISCOVER_COPY = {
     daysTitle: 'Days and set times are not out yet',
     joined: "We'll tell you when they are.",
     guest: 'Follow to hear when they are.',
+  },
+  /** The lineup flyer shown while no set has a time. The sentence is for signed-out visitors only. */
+  flyer: {
+    guestLine: 'Festie lets you plan your sets and sync with your crew.',
   },
   /** The festival picker badge: how far the schedule has come. A festival with no acts has none. */
   scheduleProgress: {

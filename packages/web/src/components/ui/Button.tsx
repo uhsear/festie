@@ -27,7 +27,7 @@ export default function Button({
   ...props
 }: ButtonProps) {
   const baseStyles =
-    'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[color,background-color,border-color,box-shadow,scale,outline-color] duration-200 ease-out cursor-pointer press-scale active:brightness-95 disabled:opacity-50 disabled:cursor-not-allowed aria-busy:opacity-50 aria-busy:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2';
+    'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[color,background-color,border-color,box-shadow,scale,outline-color] duration-(--duration-med) ease-out cursor-pointer press-scale active:brightness-95 disabled:opacity-50 disabled:cursor-not-allowed aria-busy:opacity-50 aria-busy:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2';
 
   const variantStyles: Record<ButtonVariant, string> = {
     primary:
@@ -54,13 +54,16 @@ export default function Button({
     lg: 'px-5 py-2.5 text-lg min-h-11',
   };
 
+  // Optical alignment: the icon side gets 2px less padding than the text side.
+  const iconPadStyles: Record<string, string> = { sm: 'pl-2.5', md: 'pl-3.5', lg: 'pl-4.5' };
+
   // utility and delete variants have their own sizing — skip the size map
   const appliedSize =
     variant === 'utility'
       ? 'px-2.5 py-1.5 min-h-11 min-w-11'
       : variant === 'delete'
         ? '' // sizing baked into variant
-        : sizeStyles[size];
+        : cn(sizeStyles[size], icon && !isLoading && iconPadStyles[size]);
 
   // A busy button stays focusable (aria-disabled, not native disabled) so keyboard
   // focus is not dropped mid-request; activation is blocked here instead.

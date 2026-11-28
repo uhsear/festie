@@ -24,7 +24,7 @@ const options: Array<[number, string]> = [
 ];
 
 const baseButtonClass =
-  'flex-1 py-2.5 min-h-[44px] rounded-full text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,scale] duration-200 ease-[var(--ease-standard)] text-text-primary touch-manipulation appearance-none hover:border-text-muted hover:bg-bg-card-hover press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
+  'flex-1 py-2.5 min-h-[44px] rounded-full text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,scale] duration-(--duration-med) ease-(--ease-standard) text-text-primary touch-manipulation appearance-none hover:border-text-muted hover:bg-bg-card-hover press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
 
 const problemLinkClass =
   'min-h-[44px] px-2 underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua';
@@ -104,7 +104,7 @@ export default function DetailReminderPicker({
         <div className={cn('text-xs text-text-secondary', problem ? 'mb-2' : 'mb-6')}>
           Default for must-see picks. Pick another time to change it, or{' '}
           <button type="button" className={problemLinkClass} onClick={() => void navigate({ to: '/account' })}>
-            turn it off in Account
+            turn it off in More
           </button>
           .
         </div>
@@ -128,9 +128,9 @@ export default function DetailReminderPicker({
               : "This browser can't show reminders. Use the Festie app or another browser.")}
           {problem === 'pref-off' && (
             <>
-              Set reminders are turned off in Account.{' '}
+              Set reminders are turned off in More.{' '}
               <button type="button" className={problemLinkClass} onClick={() => void navigate({ to: '/account' })}>
-                Turn on in Account
+                Turn on in More
               </button>
             </>
           )}

@@ -34,6 +34,17 @@
 #main-content:has(.map-page) {
   min-height: 0;
 }
+/* The SOS dock floats over the bottom corner, so every page ends with room to scroll its last row clear.
+   The route wrapper is h-full and content overflows it, so padding on #main-content would not count;
+   a last flex item does. The map overlays already offset themselves by --sos-dock-h. */
+#main-content > :first-child::after {
+  content: '';
+  flex: none;
+  height: var(--sos-dock-h, 0px);
+}
+#main-content:has(.map-page) > :first-child::after {
+  display: none;
+}
 /* Phones: the map runs edge to edge. The shell's px-6 comes off here, and the map box cancels the page's px-4. */
 @media (max-width: 639px) {
   #main-content:has(.map-page) {
@@ -62,7 +73,7 @@
 /* ── /cards: interaction overrides ───────────────────────────────────── */
 .card-grid .set-card:has(.set-card-click-target:active) {
   scale: var(--press-scale);
-  transition: scale 90ms var(--ease-standard);
+  transition: scale var(--duration-fast) var(--ease-standard);
 }
 @media (prefers-reduced-motion: reduce) {
   .card-grid .set-card:has(.set-card-click-target:active) {
@@ -93,7 +104,7 @@
   }
 }
 .card-grid .card-overlap {
-  animation: card-crew-in 240ms var(--ease-out) both;
+  animation: card-crew-in var(--duration-med) var(--ease-out) both;
 }
 .card-grid .card-priority-btn {
   position: relative;
@@ -300,7 +311,7 @@
 
 /* ── Set card enter + card grid base ─────────────────────────────────── */
 .set-card.card-enter {
-  animation: stagger-fade-in 0.3s var(--ease-out) both;
+  animation: stagger-fade-in var(--duration-slow) var(--ease-out) both;
 }
 .card-grid {
   padding-bottom: 20px;

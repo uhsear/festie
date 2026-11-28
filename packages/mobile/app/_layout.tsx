@@ -2,7 +2,7 @@
 // (and thus before zustand-persist hydrates). See bootstrap.ts.
 import '../bootstrap';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, View, ActivityIndicator, StyleSheet, Appearance, useColorScheme } from 'react-native';
+import { AppState, View, StyleSheet, Appearance, useColorScheme } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments, usePathname, type Href, useRootNavigationState, router as globalRouter } from 'expo-router';
@@ -29,16 +29,17 @@ import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UIProvider } from '../contexts/UIContext';
+import { TopBannerProvider, useSetTopBannerHeight } from '../contexts/TopBannerContext';
 import OfflineBanner from '../components/OfflineBanner';
 import Toaster from '../components/Toaster';
 import SosBanner from '../components/SosBanner';
 import LiveSharePublisher from '../components/LiveSharePublisher';
 import AnnouncementBanner from '../components/AnnouncementBanner';
+import BootOverlay from '../components/BootOverlay';
 import FirstRunIntro from '../components/FirstRunIntro';
 import { shouldSkipIntro } from '../lib/pendingInvite';
 import ErrorBoundary from '../components/ErrorBoundary';
 import HeaderTitle from '../components/HeaderTitle';
-import { TopBannerContext } from '../components/ScreenHeader';
 import { snoozeReminder, useLocalReminders } from '../hooks/useLocalReminders';
 import { useOngoingNotification } from '../hooks/useOngoingNotification';
 import { useOtaUpdatePrompt } from '../hooks/useOtaUpdatePrompt';
@@ -52,7 +53,7 @@ import ArtistSheetHost from '../components/ArtistSheetHost';
 
 // Hold the native splash until fonts + hydration complete (NOT the session
 // check — that reconciles behind an interactive UI; see `loading` below).
-// hideAsync is called when `loading` flips false inside AuthGate; the existing
+// hideAsync is called by BootOverlay once it has painted, and when `loading` flips false; the existing
 // 4-second bootTimedOut ceiling is the forced-hide backstop so the app never
 // wedges. preventAutoHideAsync must run at module scope (before any render).
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -339,16 +340,15 @@ function AuthGate() {
     return () => clearTimeout(id);
   }, []);
 
-  // When the OfflineBanner renders a bar IN FLOW above the navigator, it paints
-  // behind the status bar and so already owns the top safe-area inset. Track
-  // that so ScreenHeader (via TopBannerContext) drops its own insets.top and
-  // doesn't leave a double-applied notch gap below the banner.
+  // The top banners float over the screen (see the root overlay below), so none of them moves
+  // content. Each one tracks whether it paints behind the status bar, so only the first
+  // visible bar in the stack takes the top safe-area inset.
   const [bannerActive, setBannerActive] = useState(false);
   // The app-wide SOS banner sits under the OfflineBanner and takes the inset
   // only when the OfflineBanner is not showing.
   const [sosActive, setSosActive] = useState(false);
-  // The announcement banner sits under the SOS banner and takes the inset last.
-  const [announceActive, setAnnounceActive] = useState(false);
+  // Screen headers pad by the overlay's height, so no strip covers a header.
+  const setTopBannerHeight = useSetTopBannerHeight();
 
   // Ensure Android notification channels exist BEFORE any notification is
   // scheduled. useLocalReminders targets channelId 'updates' which must exist
@@ -523,10 +523,9 @@ function AuthGate() {
   useQueueDrain(!loading);
   useOtaUpdatePrompt();
 
-  // Dismiss the native splash as soon as loading resolves. The overlay below
-  // stays as a fallback (same #0a0a0a bg) so any frame gap is invisible. The
-  // 4s bootTimedOut ceiling already triggers `loading = false`, so hideAsync
-  // is always called eventually even if fonts or rehydration hang.
+  // Backstop: BootOverlay lifts the native splash once it has painted.
+  // This covers an overlay that never lays out. The 4s bootTimedOut ceiling already triggers
+  // `loading = false`, so hideAsync is always called even if fonts or rehydration hang.
   useEffect(() => {
     if (!loading) {
       SplashScreen.hideAsync().catch(() => {});
@@ -557,12 +556,8 @@ function AuthGate() {
           offline banner paints behind the status bar with ink of the opposite polarity
           (bg.primary on an accent fill), so the icons flip while it shows. */}
       <StatusBar style={(theme === 'daylight') !== bannerActive ? 'dark' : 'light'} />
-      {!loading && <OfflineBanner onActiveChange={setBannerActive} />}
-      {!loading && <SosBanner padTop={!bannerActive} onActiveChange={setSosActive} />}
       {!loading && <LiveSharePublisher />}
-      {!loading && <AnnouncementBanner padTop={!bannerActive && !sosActive} onActiveChange={setAnnounceActive} />}
-      <TopBannerContext.Provider value={bannerActive || sosActive || announceActive}>
-        <View
+      <View
           style={styles.appShell}
           // Keep TalkBack inside the overlay (splash or intro) that visually covers the app.
           importantForAccessibility={loading || introShowing ? 'no-hide-descendants' : 'auto'}
@@ -660,27 +655,38 @@ function AuthGate() {
           </Stack>
           </ErrorBoundary>
         </View>
-      </TopBannerContext.Provider>
-      {!loading && <Toaster />}
-      <ArtistSheetHost />
-      {loading && (
-        <View style={[StyleSheet.absoluteFill, styles.splash, { backgroundColor: colors.bg.primary }]} pointerEvents="auto">
-          <ActivityIndicator size="large" color={colors.accent.aqua} />
+      {!loading && (
+        <View
+          style={styles.topOverlay}
+          pointerEvents="box-none"
+          onLayout={(e) => setTopBannerHeight(Math.ceil(e.nativeEvent.layout.height))}
+        >
+          <OfflineBanner onActiveChange={setBannerActive} />
+          <SosBanner padTop={!bannerActive} onActiveChange={setSosActive} />
+          <AnnouncementBanner padTop={!bannerActive && !sosActive} />
         </View>
       )}
+      {!loading && <Toaster />}
+      <ArtistSheetHost />
+      {loading && <BootOverlay hydrated={hydrated && uiHydrated} />}
       {introShowing && <FirstRunIntro onDone={dismissIntro} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  splash: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   appShell: {
     flex: 1,
+  },
+  // Out of flow, painted after the navigator: banners cover the top of the screen
+  // instead of pushing it down. pointerEvents box-none lets touches through the gaps.
+  topOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    elevation: 10,
   },
 });
 
@@ -688,7 +694,9 @@ function RootLayout() {
   return (
     <SafeAreaProvider>
       <UIProvider>
-        <AuthGate />
+        <TopBannerProvider>
+          <AuthGate />
+        </TopBannerProvider>
       </UIProvider>
     </SafeAreaProvider>
   );
