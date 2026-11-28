@@ -140,6 +140,11 @@ describe('CardsView order and earlier row', () => {
     expect(region.className).toContain('xl:[grid-template-columns:repeat(var(--cols-xl),minmax(0,1fr))]');
     // The fixture has one stage, so one column at every width.
     expect(region.style.getPropertyValue('--cols-md')).toBe('1');
+    // Each stage section lays its cards on rows shared with its neighbours, so card tops line up across columns.
+    const section = region.querySelector('section')!;
+    expect(section.className).toContain('md:[grid-template-rows:subgrid]');
+    expect(section.className).toContain('xl:[grid-row:span_var(--span-xl)]');
+    expect(section.style.getPropertyValue('--span-xl')).toBe(String(1 + region.querySelectorAll('section > div').length));
     const wrapper = screen.getAllByTestId('set-card')[0]!.parentElement!;
     expect(wrapper.className).not.toContain('min-h');
     delete festivalState.scheduleGroupBy;

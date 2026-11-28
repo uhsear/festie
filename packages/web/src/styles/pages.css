@@ -371,26 +371,6 @@
   color: var(--color-text-secondary) !important;
 }
 
-/* ── Responsive card grid columns ────────────────────────────────────── */
-@media (min-width: 768px) and (max-width: 1024px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  }
-}
-@media (min-width: 1025px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    /* Gap is token-driven via --cards-gap on the grid element (space-3 → space-4
-       past md). The old `gap: var(--space-8)` here jumped to 32px at desktop,
-       fighting the token rhythm; removed so the grid gap stays predictable. */
-  }
-}
-@media (min-width: 1441px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  }
-}
-
 /* ── Accessibility media queries ─────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .set-card,

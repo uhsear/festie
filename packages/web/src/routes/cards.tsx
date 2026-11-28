@@ -36,7 +36,7 @@ import CardsSkeleton from '../components/ui/skeletons/CardsSkeleton';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { stageColumnCounts } from '../lib/stageColumns';
+import { stageColumnCounts, stageRowSpans } from '../lib/stageColumns';
 
 export default function CardsView() {
   return (
@@ -119,6 +119,7 @@ function CardsViewInner() {
     [visibleSets, groupBy, stages, currentFestival?.b2bSeparator],
   );
   const columnCounts = stageColumnCounts(groups.length);
+  const rowSpans = stageRowSpans(groups.map((group) => group.sets.length));
   // Position in render order, for the stagger entrance.
   const renderIndex = useMemo(() => new Map(groups.flatMap((g) => g.sets).map((set, i) => [set.id, i])), [groups]);
 
@@ -266,10 +267,28 @@ function CardsViewInner() {
               )}
             </button>
           )}
-          {groups.map((group) => (
+          {groups.map((group, groupIndex) => (
             <section
               key={group.key || 'other'}
-              className={cn('min-w-0 flex flex-col gap-[var(--cards-gap,var(--space-3))]', !stageColumns && 'md:mb-4 md:break-inside-avoid')}
+              className={cn(
+                'min-w-0 flex flex-col gap-[var(--cards-gap,var(--space-3))]',
+                stageColumns
+                  ? [
+                      // From md the section lays its heading and cards on rows it shares with its neighbours (see stageRowSpans).
+                      'md:grid md:items-start md:[grid-template-rows:subgrid]',
+                      'md:[grid-row:span_var(--span-md)] lg:[grid-row:span_var(--span-lg)] xl:[grid-row:span_var(--span-xl)]',
+                    ]
+                  : 'md:mb-4 md:break-inside-avoid',
+              )}
+              style={
+                stageColumns
+                  ? ({
+                      '--span-md': rowSpans[groupIndex]?.md,
+                      '--span-lg': rowSpans[groupIndex]?.lg,
+                      '--span-xl': rowSpans[groupIndex]?.xl,
+                    } as React.CSSProperties)
+                  : undefined
+              }
             >
               <h2 className="mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary">
                 {group.label}
