@@ -57,7 +57,7 @@ interface CrewWrapMemberSummary {
 }
 
 /** Award kinds in assignment order, each with the least count that earns it. */
-export const CREW_AWARD_KINDS = [
+const CREW_AWARD_KINDS = [
   { kind: 'most_must_sees', min: 3 },
   { kind: 'most_picks', min: 5 },
   { kind: 'most_loved', min: 3 },
@@ -67,7 +67,7 @@ export const CREW_AWARD_KINDS = [
   { kind: 'rides', min: 1 },
 ] as const;
 
-export type CrewAwardKind = (typeof CREW_AWARD_KINDS)[number]['kind'];
+type CrewAwardKind = (typeof CREW_AWARD_KINDS)[number]['kind'];
 
 /** One per-member count behind an award. `most_loved` is not sent: it comes from the ratings. */
 export interface CrewMemberCount {
@@ -76,7 +76,7 @@ export interface CrewMemberCount {
   count: number;
 }
 
-export interface CrewWrapAward {
+interface CrewWrapAward {
   userId: string;
   name: string;
   kind: CrewAwardKind;
