@@ -170,8 +170,23 @@ export function createModerationStore(pool: Pool) {
     /** Reports this user sent, for Download my data. Reports about the user are never listed, so a reporter stays hidden. */
     async listReportsSent(reporterId: string) {
       const { rows } = await pool.query(
-        `SELECT id, reported_username, crew_name, reason, details, status, created_at FROM user_reports
-         WHERE reporter_id = $1 ORDER BY created_at DESC, id DESC`,
+        `
+  SELECT
+    id,
+    reported_username,
+    crew_name,
+    reason,
+    details,
+    status,
+    created_at
+  FROM
+    user_reports
+  WHERE
+    reporter_id = $1
+  ORDER BY
+    created_at DESC,
+    id DESC
+`,
         [reporterId],
       );
       return rows.map((r) => ({
