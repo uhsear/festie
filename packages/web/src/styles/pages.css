@@ -163,6 +163,13 @@
 .timeline-view [data-scroll-sentinel] {
   padding-bottom: var(--sos-band-h, 0px);
 }
+/* Below lg the Jump to now button and the zoom and share pill float over the grid (fixed, bottom corners). The grid scroller
+   ends 3.25rem further down than the SOS band alone, so the last blocks and the right column scroll up clear of them. */
+@media (max-width: 1023px) {
+  .timeline-view .timeline-scroll {
+    padding-bottom: calc(var(--sos-band-h, 0px) + 3.25rem);
+  }
+}
 
 /* ── Viewport-fill routes (mobile) ───────────────────────────────────── */
 @media (max-width: 768px) {
