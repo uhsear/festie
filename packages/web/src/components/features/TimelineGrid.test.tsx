@@ -114,4 +114,14 @@ describe('TimelineGrid', () => {
     expect(getByTestId('now-track').querySelector('.timeline-now-label')).not.toBeNull();
     expect(line.classList.contains('timeline-now-label')).toBe(false);
   });
+
+  it('puts a now-line segment inside the one block that is live, at the height of the line track', () => {
+    // 56.25% of 16 slots is slot 9 = 12:15, inside gamma (12:00 to 13:00, slots 8 to 12) and in no other block.
+    const { container } = renderGrid(1024, 56.25);
+    const segments = container.querySelectorAll<HTMLElement>('[data-testid="now-line-in-block"]');
+    expect(segments).toHaveLength(1);
+    expect(segments[0]!.closest('[data-set-id]')!.getAttribute('data-set-id')).toBe('gamma');
+    // One row (36px) below gamma's top, less the 1px the block sits below its row.
+    expect(segments[0]!.style.top).toBe('35px');
+  });
 });

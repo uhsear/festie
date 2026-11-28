@@ -311,6 +311,7 @@ export default function TimelineGrid({
 
       {/* Set blocks */}
       {visibleStages.map((st, ci) => {
+        const nowSlot = nowIndicator === null ? null : (nowIndicator / 100) * timeBounds.totalSlots;
         const color = getStageColor(st.id);
         const stageSets = setsByStage.get(st.id) || [];
         return stageSets.map((s) => {
@@ -319,6 +320,9 @@ export default function TimelineGrid({
           const { start: startMin, end: endMin } = range;
           const topSlot = (startMin - timeBounds.minMin) / SLOT_MINUTES;
           const spanSlots = (endMin - startMin) / SLOT_MINUTES;
+          // The block's own top edge sits 1px below its row (top-px), so the segment lines up with the line track.
+          const nowOffsetPx =
+            nowSlot !== null && nowSlot >= topSlot && nowSlot < topSlot + spanSlots ? (nowSlot - topSlot) * rowHeight - 1 : undefined;
 
           return (
             <TimelineGridCell
@@ -333,6 +337,7 @@ export default function TimelineGrid({
               myPick={getMyPick(s.id)}
               crew={crewBySet.get(s.id)}
               clash={clashMarks.get(s.id)}
+              nowOffsetPx={nowOffsetPx}
               compact={compact}
               tabbable={s.id === tabStopId}
               onNavKey={onNavKey}

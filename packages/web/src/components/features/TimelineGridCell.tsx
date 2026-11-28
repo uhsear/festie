@@ -36,6 +36,8 @@ export interface TimelineGridCellProps {
   /** Crew-scoped members who picked this set (undefined when none). */
   crew: GridCrewAvatars | undefined;
   clash?: ClashMark;
+  /** Pixels from the block's top edge to the now line, set only while now falls inside this set. */
+  nowOffsetPx?: number;
   compact: boolean;
   tabbable: boolean;
   /** Arrow/Home/End key pressed on one of this cell's buttons. */
@@ -59,6 +61,7 @@ function TimelineGridCell({
   myPick,
   crew,
   clash,
+  nowOffsetPx,
   compact,
   tabbable,
   onNavKey,
@@ -134,6 +137,16 @@ function TimelineGridCell({
       onFocus={() => onActivate(set.id)}
       data-short={isShort ? '1' : '0'}
     >
+      {/* The now line behind the blocks is hidden by the block's opaque ground, so a live block carries its own segment. It is a
+          thin positioned element that comes before the text wrapper, so the title and badges paint over it instead of being cut. */}
+      {nowOffsetPx !== undefined && (
+        <div
+          aria-hidden="true"
+          data-testid="now-line-in-block"
+          className="pointer-events-none absolute left-0 right-0 h-px opacity-70 bg-[var(--color-live-fill)]"
+          style={{ top: `${nowOffsetPx}px` }}
+        />
+      )}
       {/* One clash shape: a hatch bar over each overlapping part, plus one minutes numeral */}
       {clash?.segments.map((seg) => (
         <ClashHatch
