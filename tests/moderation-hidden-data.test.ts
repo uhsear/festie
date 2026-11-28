@@ -1,0 +1,106 @@
+import 'dotenv/config';
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { Pool } from 'pg';
+import { createModerationStore } from '../lib/db/stores/moderation';
+import { createCrewStatusStore } from '../lib/db/stores/crews-status';
+import { createActivityStore } from '../lib/db/stores/activity';
+import createPollsStore from '../lib/db/stores/polls';
+import { createCrewRidesStore } from '../lib/db/stores/crews-rides';
+import { createCrewPackingStore } from '../lib/db/stores/crews-packing';
+import { ensureTestSchema, TEST_DATABASE_URL, skip } from './_test-schema';
+
+describe('blocked users are hidden from the blocker only', { skip }, () => {
+  let pool: Pool;
+  const run = `hd${Date.now()}`;
+  const [a, b, c] = [`${run}a`, `${run}b`, `${run}c`];
+  const crewId = `${run}crew`;
+  const festId = `${run}f`;
+  let moderation: ReturnType<typeof createModerationStore>;
+  let status: ReturnType<typeof createCrewStatusStore>;
+  let activity: ReturnType<typeof createActivityStore>;
+  let polls: ReturnType<typeof createPollsStore>;
+  let rides: ReturnType<typeof createCrewRidesStore>;
+  let packing: ReturnType<typeof createCrewPackingStore>;
+
+  before(async () => {
+    await ensureTestSchema(TEST_DATABASE_URL!);
+    pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    moderation = createModerationStore(pool);
+    status = createCrewStatusStore(pool);
+    activity = createActivityStore(pool);
+    polls = createPollsStore(pool, {});
+    rides = createCrewRidesStore(pool);
+    packing = createCrewPackingStore(pool);
+    for (const id of [a, b, c]) {
+      await pool.query(`INSERT INTO users (id, username, password_hash, created_at) VALUES ($1::text, $1::text, 'x', NOW())`, [id]);
+    }
+    await pool.query(`INSERT INTO festivals (id, name) VALUES ($1, 'Hidden Fest')`, [festId]);
+    await pool.query(`INSERT INTO crews (id, festival_id, name, created_by) VALUES ($1, $2, 'Crew', $3)`, [crewId, festId, a]);
+    await pool.query(`INSERT INTO crew_members (crew_id, user_id, role) VALUES ($1, $2, 'owner'), ($1, $3, 'member'), ($1, $4, 'member')`, [crewId, a, b, c]);
+    for (const id of [a, b, c]) {
+      await status.upsert({ crewId, userId: id, status: 'here' });
+      await activity.log({ crewId, userId: id, type: 'note', detail: id });
+      await polls.create({ crewId, createdBy: id, question: `q-${id}`, options: ['x', 'y'], closesAt: null });
+      await rides.create({ id: `${id}-ride`, crewId, createdBy: id, driver: id });
+      await packing.create({ id: `${id}-item`, crewId, createdBy: id, label: id });
+    }
+    await moderation.block(a, b);
+  });
+
+  after(async () => {
+    for (const table of ['crew_activity', 'crew_member_status', 'crew_polls', 'crew_ride_offers', 'crew_packing_items', 'crew_members']) {
+      await pool.query(`DELETE FROM ${table} WHERE crew_id = $1`, [crewId]);
+    }
+    await pool.query('DELETE FROM user_blocks WHERE blocker_id = ANY($1)', [[a, b, c]]);
+    await pool.query('DELETE FROM crews WHERE id = $1', [crewId]);
+    await pool.query('DELETE FROM festivals WHERE id = $1', [festId]);
+    await pool.query('DELETE FROM users WHERE id = ANY($1)', [[a, b, c]]);
+    await pool.end();
+  });
+
+  async function authorsFor(viewer?: string) {
+    return {
+      status: (await status.listByCrew(crewId, viewer)).map((r: any) => r.user_id).sort(),
+      activity: (await activity.getByCrew(crewId, {}, viewer)).items.map((r: any) => r.user_id).sort(),
+      polls: (await polls.listByCrew(crewId, viewer)).map((r: any) => r.created_by).sort(),
+      rides: (await rides.listByCrew(crewId, viewer)).map((r: any) => r.created_by).sort(),
+      packing: (await packing.listByCrew(crewId, viewer)).map((r: any) => r.created_by).sort(),
+    };
+  }
+
+  test('the blocker no longer sees the blocked user in any of the five lists', async () => {
+    const seen = await authorsFor(a);
+    for (const list of Object.values(seen)) assert.deepEqual(list, [a, c]);
+  });
+
+  test('a third member still sees the blocked user', async () => {
+    const seen = await authorsFor(c);
+    for (const list of Object.values(seen)) assert.deepEqual(list, [a, b, c]);
+  });
+
+  test('the block is one-way: the blocked user still sees the blocker', async () => {
+    const seen = await authorsFor(b);
+    for (const list of Object.values(seen)) assert.deepEqual(list, [a, b, c]);
+  });
+
+  test('no viewer means no filter', async () => {
+    const seen = await authorsFor();
+    for (const list of Object.values(seen)) assert.deepEqual(list, [a, b, c]);
+  });
+
+  test('unblock restores the rows', async () => {
+    await moderation.unblock(a, b);
+    const seen = await authorsFor(a);
+    for (const list of Object.values(seen)) assert.deepEqual(list, [a, b, c]);
+    await moderation.block(a, b);
+  });
+
+  // Runs last: it adds activity rows that the earlier list assertions do not expect.
+  test("a blocked member's SOS rows stay visible in the activity feed", async () => {
+    await activity.log({ crewId, userId: b, type: 'sos_raised', detail: 'help' });
+    await activity.log({ crewId, userId: b, type: 'sos_cleared', detail: 'ok' });
+    const types = (await activity.getByCrew(crewId, {}, a)).items.filter((r: any) => r.user_id === b).map((r: any) => r.type).sort();
+    assert.deepEqual(types, ['sos_cleared', 'sos_raised']);
+  });
+});

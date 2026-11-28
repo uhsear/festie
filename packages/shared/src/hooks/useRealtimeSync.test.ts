@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useUIStore } from '../stores/uiStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useCrewStore } from '../stores/crewStore';
+import { useModerationStore } from '../stores/moderationStore';
 import { useNotificationPrefsStore, DEFAULT_NOTIFICATION_PREFS } from '../stores/notificationPrefsStore';
 import type { Socket } from '../services/socket';
 import { useRealtimeStoreSync } from './useRealtimeSync';
@@ -190,6 +191,17 @@ describe('useRealtimeStoreSync: event handlers', () => {
     const row = { crew_id: 'c1' };
     socket.fire('crew:status-updated', { status: row });
     expect(applyStatusUpdate).toHaveBeenCalledWith(row);
+  });
+
+  it('drops a blocked user status and still applies another crewmate', () => {
+    useModerationStore.setState({ blockedUserIds: ['bad'] });
+    mount();
+    socket.fire('crew:status-updated', { status: { crew_id: 'c1', user_id: 'bad' } });
+    expect(applyStatusUpdate).not.toHaveBeenCalled();
+    const row = { crew_id: 'c1', user_id: 'ok' };
+    socket.fire('crew:status-updated', { status: row });
+    expect(applyStatusUpdate).toHaveBeenCalledWith(row);
+    useModerationStore.setState({ blockedUserIds: [] });
   });
 
   it('maps the server presence payload (online) to online users and ignores one without it', () => {

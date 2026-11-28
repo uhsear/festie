@@ -106,7 +106,39 @@ export interface Stores {
     getByCrew(
       crewId: string,
       opts?: { cursor?: unknown; limit?: number },
+      viewerId?: string,
     ): Promise<{ items: unknown[]; nextCursor: string | null }>;
+  };
+  moderation: {
+    blockedIds(blockerId: string): Promise<string[]>;
+    block(blockerId: string, blockedId: string): Promise<void>;
+    unblock(blockerId: string, blockedId: string): Promise<void>;
+    listBlocks(
+      blockerId: string,
+      limit?: number,
+    ): Promise<Array<{ userId: string; username: string; name: string | null; createdAt: string }>>;
+    createReport(input: {
+      id: string;
+      reporterId: string;
+      reportedUserId: string;
+      reporterUsername: string;
+      reportedUsername: string;
+      crewId: string;
+      crewName: string;
+      reason: string;
+      details: string;
+    }): Promise<{ id: string; created: boolean }>;
+    listReports(opts?: {
+      status?: 'open' | 'actioned' | 'dismissed' | 'all';
+      cursor?: unknown;
+      limit?: number;
+    }): Promise<{ items: unknown[]; nextCursor: string | null }>;
+    resolveReport(input: {
+      id: string;
+      status: 'actioned' | 'dismissed';
+      note?: string | null;
+      adminId: string;
+    }): Promise<unknown | null>;
   };
   // Other stores (profiles, sessions, deviceTokens, notificationPrefs, …) are
   // accessed dynamically by not-yet-typed call sites. `any` (not `unknown`)
