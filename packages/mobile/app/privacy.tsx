@@ -14,13 +14,13 @@ import { openPage } from '../components/GuestLegalFooter';
  * on November 3, 2026. No attorney has reviewed it.
  *
  * The web policy remains the single source of truth; this screen reproduces
- * its text word for word (effective December 29, 2026) as a typed data array so it
+ * its text word for word (effective January 10, 2027) as a typed data array so it
  * renders like the rest of the app and works offline. Emails open the mail
  * client and the Terms reference opens the web Terms of Service in an in-app
  * browser sheet.
  */
 
-const EFFECTIVE_DATE = 'December 29, 2026';
+const EFFECTIVE_DATE = 'January 10, 2027';
 const PREVIOUS_POLICY_NOTE = `The previous policy applies until ${EFFECTIVE_DATE}.`;
 const OPERATOR_NAME = 'Asir Khan';
 const CONTACT_EMAIL = 'privacy@festie.us';
@@ -358,7 +358,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Right of access',
         paragraphs: [
-          'In More › Your data, choose Download my data. You get a JSON file with your account, linked sign-ins, picks and notes, caught sets, followed festivals, crews, crew days, ratings, expenses and payment reminders, polls and votes, packing items, rides, meeting points, crew activity, crew statuses (with any status location), calendar links, devices, sessions and notification settings. You can download it once a day.',
+          'In More › Offline and data, choose Download my data. You get a JSON file with your account, linked sign-ins, picks and notes, caught sets, followed festivals, crews, crew days, ratings, expenses and payment reminders, polls and votes, packing items, rides, meeting points, crew activity, crew statuses (with any status location), calendar links, devices, sessions and notification settings. You can download it once a day.',
         ],
       },
       {
@@ -497,7 +497,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Version history',
         paragraphs: [
-          'December 29, 2026: added festival organizers and what they can see; corrected how long we keep notification history and backups; Spotify cookies; how to confirm deletion if you use Apple or Google. No new use of the data we already had.',
+          'January 10, 2027: added festival organizers and what they can see; corrected how long we keep notification history and backups; Spotify cookies; how to confirm deletion if you use Apple or Google. No new use of the data we already had.',
           'November 18, 2026: clarified the examples of sign-up source tags. No change in how we collect, use or share data.',
           'November 3, 2026: full rewrite of this policy.',
         ],
