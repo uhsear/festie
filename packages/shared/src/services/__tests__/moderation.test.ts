@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, expectTypeOf, beforeEach, vi } from 'vitest';
 
 vi.mock('../api', () => ({ api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
@@ -8,6 +8,8 @@ import { useLiveLocationStore } from '../../stores/liveLocationStore';
 import { useModerationStore } from '../../stores/moderationStore';
 import { blockUser, reportUser, unblockUser } from '../moderation';
 import { fetchAdminReports, resolveAdminReport } from '../adminReports';
+import type { BlockedUser, ReportReason } from '../../types/moderation';
+import { REPORT_REASONS } from '../../types/moderation';
 
 const mockApi = api as unknown as Record<'get' | 'post' | 'delete', ReturnType<typeof vi.fn>>;
 
@@ -65,6 +67,21 @@ describe('moderation service', () => {
     expect(mockApi.delete).toHaveBeenCalledWith('/moderation/blocks/u2');
     expect(useModerationStore.getState().blockedUserIds).toEqual(['u3']);
     expect(loaders.loadPolls).toHaveBeenCalledWith('c1');
+  });
+
+  it('the request and response types come from the generated OpenAPI types', () => {
+    expectTypeOf(reportUser).returns.resolves.toEqualTypeOf<{ id: string }>();
+    expectTypeOf<BlockedUser>().toEqualTypeOf<{ userId: string; username: string; name: string | null; createdAt: string }>();
+    expectTypeOf<ReportReason>().toEqualTypeOf<(typeof REPORT_REASONS)[number]>();
+    expect(REPORT_REASONS).toContain('safety');
+  });
+
+  it('the block list load reads the generated response shape', async () => {
+    mockApi.get.mockResolvedValue({ blocks: [{ userId: 'u9', username: 'z', name: null, createdAt: '2026-11-28T00:00:00.000Z' }] });
+    const { useAuthStore } = await import('../../stores/authStore');
+    useAuthStore.setState({ user: { id: 'me' } } as never);
+    await useModerationStore.getState().load();
+    expect(useModerationStore.getState().blockedUserIds).toEqual(['u9']);
   });
 
   it('admin report calls build the right paths', async () => {

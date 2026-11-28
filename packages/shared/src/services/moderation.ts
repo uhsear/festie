@@ -2,20 +2,15 @@ import { api } from './api';
 import { useCrewStore } from '../stores/crewStore';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { useModerationStore } from '../stores/moderationStore';
-import type { ReportReason } from '../types/moderation';
+import type { ReportCreated, ReportUserBody } from '../types/moderation';
 
 // Report and block are online only. They match no offline-queue pattern in api.ts, so a failed
 // request throws instead of queueing.
 
-export interface ReportUserInput {
-  reportedUserId: string;
-  crewId: string;
-  reason: ReportReason;
-  details?: string;
-}
+export type ReportUserInput = ReportUserBody;
 
 export const reportUser = (input: ReportUserInput) =>
-  api.post<{ id: string }>('/moderation/reports', {
+  api.post<ReportCreated>('/moderation/reports', {
     reportedUserId: input.reportedUserId,
     crewId: input.crewId,
     reason: input.reason,

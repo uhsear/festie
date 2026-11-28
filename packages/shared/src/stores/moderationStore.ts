@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { api } from '../services/api';
 import { useAuthStore } from './authStore';
+import type { BlockedFlag, BlockListResponse } from '../types/moderation';
 
 /**
  * Users the signed-in user has blocked, backed by /moderation/blocks.
@@ -31,7 +32,7 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
     if (inflight?.userId === userId) return inflight.promise;
     const writesAtStart = writes;
     const promise = api
-      .get<{ blocks: { userId: string }[] }>('/moderation/blocks')
+      .get<BlockListResponse>('/moderation/blocks')
       .then((res) => {
         // A sign-out or account switch while the request ran makes this snapshot someone else's.
         if (useAuthStore.getState().user?.id !== userId) return;
@@ -53,13 +54,13 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
   },
 
   block: async (userId) => {
-    await api.post('/moderation/blocks', { userId });
+    await api.post<BlockedFlag>('/moderation/blocks', { userId });
     writes++;
     set((s) => ({ blockedUserIds: s.blockedUserIds.includes(userId) ? s.blockedUserIds : [userId, ...s.blockedUserIds] }));
   },
 
   unblock: async (userId) => {
-    await api.delete(`/moderation/blocks/${encodeURIComponent(userId)}`);
+    await api.delete<BlockedFlag>(`/moderation/blocks/${encodeURIComponent(userId)}`);
     writes++;
     set((s) => ({ blockedUserIds: s.blockedUserIds.filter((id) => id !== userId) }));
   },
