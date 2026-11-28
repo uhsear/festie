@@ -1296,7 +1296,7 @@ describe('createRatingsStore', () => {
 
     assert.strictEqual(result.items.length, 1);
     assert.strictEqual(result.nextCursor, null);
-    assert.deepStrictEqual(pool.queries[0].params, ['c1', 'f1', 51]); // default limit+1
+    assert.deepStrictEqual(pool.queries[0].params, ['c1', 'f1', 51, null]); // default limit+1, no requester
   });
 
   it('getCrewRatings uses cursor when provided', async () => {
@@ -1305,8 +1305,18 @@ describe('createRatingsStore', () => {
 
     await store.getCrewRatings('c1', 'f1', { cursor: 'r5', limit: 10 });
 
-    assert.strictEqual(pool.queries[0].params.length, 4);
-    assert.strictEqual(pool.queries[0].params[3], 'r5');
+    assert.strictEqual(pool.queries[0].params.length, 5);
+    assert.strictEqual(pool.queries[0].params[4], 'r5');
+  });
+
+  it('getCrewRatings only returns the requester their own note', async () => {
+    const pool = mockPool([{ rows: [] }]);
+    const store = createRatingsStore(pool);
+
+    await store.getCrewRatings('c1', 'f1', { requesterId: 'u1' });
+
+    assert.strictEqual(pool.queries[0].params[3], 'u1');
+    assert.match(pool.queries[0].sql, /CASE WHEN r\.user_id = \$4 THEN r\.note END AS note/);
   });
 
   it('getCrewRatings detects hasMore', async () => {

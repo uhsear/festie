@@ -166,6 +166,7 @@ export function createRatingsRoutes(deps: RouteDeps) {
         const result = await stores.ratings.getCrewRatings(crewId, req.validatedParams.festivalId, {
           cursor,
           limit,
+          requesterId: req.user.userId,
         });
         return sendSuccess(res, { ratings: result.items, nextCursor: result.nextCursor });
       } catch (err: any) {

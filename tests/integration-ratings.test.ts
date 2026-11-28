@@ -658,6 +658,42 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
       .expect(403);
   });
 
+  test('crew ratings hide a crewmate note and keep the caller own note', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const stamp = Date.now();
+    const alice = await registerUser(server, 'ratings-note-a-' + stamp);
+    const bob = await registerUser(server, 'ratings-note-b-' + stamp);
+    await joinFestivalProfile(server, alice.token);
+    await joinFestivalProfile(server, bob.token);
+    const crew = await createCrew(server, alice.token);
+    await joinCrew(server, bob.token, crew.inviteCode);
+
+    for (const [user, note] of [[alice, 'alice secret'], [bob, 'bob secret']] as const) {
+      await server.request
+        .post('/api/v1/ratings/set-a')
+        .set('x-user-token', user.token)
+        .send({ rating: 4, note })
+        .expect(200);
+    }
+
+    const read = async (token: string) => {
+      const res = await server.request
+        .get(`/api/v1/ratings/crew/${crew.id}/festival/fest-1`)
+        .set('x-user-token', token)
+        .expect(200);
+      return res.body.data.ratings as any[];
+    };
+    const asAlice = await read(alice.token);
+    assert.equal(asAlice.length, 2);
+    assert.equal(asAlice.find((r) => r.userId === alice.user.id)?.note, 'alice secret');
+    const bobRow = asAlice.find((r) => r.userId !== alice.user.id);
+    assert.ok(!bobRow.note, 'crewmate note must not be returned');
+    assert.ok(!JSON.stringify(asAlice).includes('bob secret'));
+    assert.ok(!JSON.stringify(await read(bob.token)).includes('alice secret'));
+  });
+
   test('rating and marking caught need a profile for the festival, and a published festival (SEC-RATINGS-OPEN)', async () => {
     const server = await startServer();
     servers.push(server);
