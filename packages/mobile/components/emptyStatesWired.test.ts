@@ -19,6 +19,20 @@ describe('empty states are wired to EmptyState with an illustration', () => {
     expect(src).toContain(title);
   });
 
+  it.each([
+    'components/picks/PicksNoFestivalState.tsx',
+    'app/wrap.tsx',
+    'app/caught.tsx',
+    'app/rate.tsx',
+    'app/festival-mode.tsx',
+    'app/grid.tsx',
+    'app/(tabs)/map.tsx',
+  ])('%s offers the shared Choose a festival action', (file) => {
+    const src = read(file);
+    expect(src).toContain('COPY.festivalLoad.noneCta');
+    expect(src).toContain('router.navigate(SCHEDULE_HREF)');
+  });
+
   it('inbox load failure goes through LoadErrorState', () => {
     expect(read('app/inbox.tsx')).toContain('<LoadErrorState');
   });

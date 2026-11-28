@@ -512,7 +512,10 @@ export const GUEST_PROMPT_COPY = {
     message: 'Create a free account to hear when the lineup and set times are out.',
   },
   guestPicks: {
-    title: 'Your picks are saved on this device',
+    title: (count: number): string =>
+      count === 0
+        ? 'Your picks are saved on this device'
+        : `Your ${count} ${count === 1 ? 'pick is' : 'picks are'} saved on this device only`,
     body: 'Create a free account to keep them on every device and plan with your crew.',
     cta: 'Create free account',
     signIn: 'I have an account',
