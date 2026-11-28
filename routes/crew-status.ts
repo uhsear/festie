@@ -96,7 +96,8 @@ export default function createCrewStatusRoutes(deps: RouteDeps) {
         // Broadcast to the crew room so any open client patches in place. The
         // payload IS the upserted row (snake_case) so the client can render it
         // with honest staleness from `updated_at`.
-        emitter.toCrew(crewId, 'crew:status-updated', { crewId, status: row });
+        // A status can carry a position, so members this user blocked do not get it.
+        emitter.toCrew(crewId, 'crew:status-updated', { crewId, status: row }, await stores.moderation.blockedIds(userId));
         return sendSuccess(res, { status: row });
       } catch (err: any) {
         log.error('update crew status error', { error: err.message });

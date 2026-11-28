@@ -2,7 +2,7 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { Pool } from 'pg';
-import { createModerationStore, notBlockedBy } from '../lib/db/stores/moderation';
+import { createModerationStore, notBlockedBy, notBlockerOf } from '../lib/db/stores/moderation';
 import { ensureTestSchema, TEST_DATABASE_URL, skip } from './_test-schema';
 
 describe('notBlockedBy', () => {
@@ -10,6 +10,8 @@ describe('notBlockedBy', () => {
     assert.match(notBlockedBy('a.user_id', '$2'), /ub\.blocker_id = \$2 AND ub\.blocked_id = a\.user_id/);
     assert.throws(() => notBlockedBy('a.user_id; DROP TABLE users', '$2'));
     assert.throws(() => notBlockedBy('a.user_id', "'x'"));
+    assert.match(notBlockerOf('s.user_id', '$2'), /ub\.blocker_id = s\.user_id AND ub\.blocked_id = \$2/);
+    assert.throws(() => notBlockerOf('s.user_id', '$2 OR 1=1'));
   });
 });
 
@@ -86,5 +88,37 @@ describe('moderation store', { skip }, () => {
     assert.equal(done?.status, 'actioned');
     assert.equal(await store.resolveReport({ id: `${run}r1`, status: 'dismissed', adminId: a }), null);
     assert.ok(!(await store.listReports({ status: 'open' })).items.some((r) => r.id === `${run}r1`));
+  });
+
+  test('hasBlocked and blockerIds read one direction each', async () => {
+    await store.block(a, c);
+    try {
+      assert.equal(await store.hasBlocked(a, c), true);
+      assert.equal(await store.hasBlocked(c, a), false);
+      assert.ok((await store.blockerIds(c)).includes(a));
+      assert.ok(!(await store.blockerIds(a)).includes(c));
+    } finally {
+      await store.unblock(a, c);
+    }
+  });
+
+  test('listReportsSent lists only the reporter, and the purge deletes only reports past the window', async () => {
+    const base = { reportedUserId: c, reporterUsername: a, reportedUsername: c, crewId, crewName: 'Crew', reason: 'harassment' as const, details: 'd' };
+    await store.createReport({ ...base, id: `${run}p-new`, reporterId: b });
+    await store.createReport({ ...base, id: `${run}p-old-open`, reporterId: b, crewId: null as unknown as string });
+    await pool.query(`UPDATE user_reports SET created_at = NOW() - INTERVAL '366 days' WHERE id = $1`, [`${run}p-old-open`]);
+    await pool.query(
+      `INSERT INTO user_reports (id, reporter_id, reported_user_id, reporter_username, reported_username, crew_id, crew_name, reason, details, status, resolved_at, created_at)
+       VALUES ($1, $2, $3, 'b', 'c', NULL, 'Crew', 'spam', '', 'dismissed', NOW() - INTERVAL '300 days', NOW() - INTERVAL '400 days')`,
+      [`${run}p-old-closed`, b, c],
+    );
+    const sentByB = (await store.listReportsSent(b)).map((r) => r.id).sort();
+    assert.deepEqual(sentByB, [`${run}p-new`, `${run}p-old-closed`, `${run}p-old-open`].sort());
+    assert.ok(!(await store.listReportsSent(c)).some((r) => r.id.startsWith(`${run}p-`)), 'the reported user sees no report');
+
+    const purged = await store.purgeExpiredReports(365);
+    assert.ok(purged.open >= 1 && purged.closed >= 1);
+    const left = await pool.query('SELECT id FROM user_reports WHERE id LIKE $1', [`${run}p-%`]);
+    assert.deepEqual(left.rows.map((r) => r.id), [`${run}p-new`]);
   });
 });

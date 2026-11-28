@@ -79,9 +79,11 @@ describe('blocked users are hidden from the blocker only', { skip }, () => {
     for (const list of Object.values(seen)) assert.deepEqual(list, [a, b, c]);
   });
 
-  test('the block is one-way: the blocked user still sees the blocker', async () => {
-    const seen = await authorsFor(b);
-    for (const list of Object.values(seen)) assert.deepEqual(list, [a, b, c]);
+  test("posts are one-way: the blocked user still sees the blocker's posts, but not the blocker's status", async () => {
+    const { status: statuses, ...posts } = await authorsFor(b);
+    for (const list of Object.values(posts)) assert.deepEqual(list, [a, b, c]);
+    // A status can carry a position, so it is hidden both ways.
+    assert.deepEqual(statuses, [b, c]);
   });
 
   test('no viewer means no filter', async () => {
@@ -102,5 +104,13 @@ describe('blocked users are hidden from the blocker only', { skip }, () => {
     await activity.log({ crewId, userId: b, type: 'sos_cleared', detail: 'ok' });
     const types = (await activity.getByCrew(crewId, {}, a)).items.filter((r: any) => r.user_id === b).map((r: any) => r.type).sort();
     assert.deepEqual(types, ['sos_cleared', 'sos_raised']);
+  });
+
+  test('an SOS from the blocker stays hidden from the member they blocked (owner decision 3)', async () => {
+    await activity.log({ crewId, userId: a, type: 'sos_raised', detail: 'help' });
+    const sosFrom = async (viewer: string) =>
+      (await activity.getByCrew(crewId, {}, viewer)).items.filter((r: any) => r.user_id === a && r.type === 'sos_raised').length;
+    assert.equal(await sosFrom(b), 0);
+    assert.equal(await sosFrom(c), 1);
   });
 });

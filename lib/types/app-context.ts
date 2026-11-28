@@ -111,6 +111,10 @@ export interface Stores {
   };
   moderation: {
     blockedIds(blockerId: string): Promise<string[]>;
+    hasBlocked(blockerId: string, blockedId: string): Promise<boolean>;
+    blockerIds(blockedId: string): Promise<string[]>;
+    listReportsSent(reporterId: string): Promise<unknown[]>;
+    purgeExpiredReports(days?: number): Promise<{ closed: number; open: number }>;
     block(blockerId: string, blockedId: string): Promise<void>;
     unblock(blockerId: string, blockedId: string): Promise<void>;
     listBlocks(
@@ -267,6 +271,7 @@ interface CrewNotify {
     text: string;
     kind: 'member' | 'poll';
     type?: 'crew_update' | 'crew_nudge';
+    actorId?: string | null;
   }): Promise<void>;
   flushAll(): Promise<void>;
 }

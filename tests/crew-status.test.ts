@@ -43,7 +43,7 @@ function makeDeps(overrides: any = {}) {
     },
   };
 
-  const stores: any = { ...storesBase };
+  const stores: any = { ...storesBase, moderation: { blockedIds: mock.fn(async () => overrides.blockedIds ?? []) } };
   if (overrides.stores) {
     stores.crews = { ...storesBase.crews, ...(overrides.stores.crews || {}) };
     stores.crewStatus = { ...storesBase.crewStatus, ...(overrides.stores.crewStatus || {}) };
@@ -180,6 +180,14 @@ describe('routes/crew-status.js -- PUT /:crewId/status', () => {
     assert.equal(payload.crewId, 'crew-1');
     assert.ok(payload.status);
     assert.equal(payload.status.location_captured_at !== undefined, true);
+  });
+
+  test('the broadcast leaves out the members the author blocked', async () => {
+    const ioObj = makeIo();
+    const { app } = await buildApp({ io: ioObj, blockedIds: ['user-9'] });
+    await request(app).put('/crew-1/status').send({ status: 'here', position: { lat: 1, lng: 2 } });
+    assert.deepEqual((ioObj._except.mock.calls as any[])[0].arguments[0], ['user:user-9']);
+    assert.equal((ioObj._emit.mock.calls as any[])[0].arguments[0], 'crew:status-updated');
   });
 
   test('returns 403 when not a crew member', async () => {

@@ -44,7 +44,10 @@ function buildDeps() {
     validateUserSession: mock.fn(async () => ({ userId: 'user-1', username: 'alice' })),
     stores: {
       crews: { getMember: mock.fn(async () => ({ role: 'member' })) },
-      moderation: { blockedIds: mock.fn(async (_userId: string): Promise<string[]> => []) },
+      moderation: {
+        blockedIds: mock.fn(async (_userId: string): Promise<string[]> => []),
+        blockerIds: mock.fn(async (_userId: string): Promise<string[]> => []),
+      },
     },
     disconnectSocket: noop,
     consumeSocketRateLimit,
@@ -52,7 +55,7 @@ function buildDeps() {
   };
 }
 
-async function connectSocket(deps: any, errors: any[] = []) {
+async function connectSocket(deps: any, errors: any[] = [], broadcasts: any[] = []) {
   const { default: setupSocketHandlers } = await import('../routes/socket.js');
   let onConnection: any;
   deps.io.on = (event: string, handler: any) => {
@@ -65,7 +68,10 @@ async function connectSocket(deps: any, errors: any[] = []) {
     data: { crewId: 'crew-1', userId: 'user-1' } as any,
     handshake: { headers: {} },
     on: (event: string, handler: any) => { handlers[event] = handler; },
-    to: () => ({ emit: noop }),
+    to: (room: string) => ({
+      emit: noop,
+      except: (rooms: string[]) => ({ emit: (event: string) => broadcasts.push({ room, except: rooms, event }) }),
+    }),
     emit: (event: string, payload: any) => { if (event === 'error') errors.push(payload); },
   };
   onConnection(socket);
@@ -103,6 +109,27 @@ describe('socket event limits', () => {
     assert.equal(ack.ok, true);
     assert.deepEqual(ack.peers.map((peer: any) => peer.userId), ['friend']);
     assert.deepEqual((deps.stores.moderation.blockedIds.mock.calls[0] as any).arguments, ['user-1']);
+  });
+
+  test('the location:sync snapshot also omits peers who blocked the requester', async () => {
+    const deps = buildDeps();
+    const fix = (userId: string) => JSON.stringify({ crewId: 'crew-1', userId, username: userId, lat: 1, lng: 2, serverAt: new Date().toISOString() });
+    (deps as any).redis = { hgetall: async () => ({ blocker: fix('blocker'), friend: fix('friend') }) };
+    deps.stores.moderation.blockerIds = mock.fn(async () => ['blocker']);
+    const handlers = await connectSocket(deps);
+    const ack = await emit(handlers['location:sync'], { crewId: 'crew-1' });
+    assert.deepEqual(ack.peers.map((peer: any) => peer.userId), ['friend']);
+    assert.deepEqual((deps.stores.moderation.blockerIds.mock.calls[0] as any).arguments, ['user-1']);
+  });
+
+  test('a first fix on location:share leaves out the members the sharer blocked', async () => {
+    const deps = buildDeps();
+    deps.stores.moderation.blockedIds = mock.fn(async () => ['blocked']);
+    const broadcasts: any[] = [];
+    const handlers = await connectSocket(deps, [], broadcasts);
+    const ack = await emit(handlers['location:share'], { crewId: 'crew-1', position: { lat: 1, lng: 2, capturedAt: new Date().toISOString() } });
+    assert.deepEqual(ack, { ok: true });
+    assert.deepEqual(broadcasts, [{ room: 'crew:crew-1', except: ['user:blocked'], event: 'location:peer-update' }]);
   });
 
   test('the 6th location:share in one window answers RATE_LIMITED before any store call', async () => {

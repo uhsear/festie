@@ -99,7 +99,8 @@ export default function createCrewLiveLocationRoutes(deps: RouteDeps) {
           nowMs,
         );
         const { serverAt } = payload;
-        if (emitter) emitter.toCrew(crewId, 'location:peer-update', payload);
+        // Members this sharer blocked get none of their positions. The route is rate limited, so one indexed read per fix is cheap.
+        if (emitter) emitter.toCrew(crewId, 'location:peer-update', payload, await stores.moderation.blockedIds(userId));
         void writeLivePosition(redis, crewId, payload);
         void noteBatteryLevel({ redis, stores, emitter, log }, payload);
         return sendSuccess(res, { serverAt });

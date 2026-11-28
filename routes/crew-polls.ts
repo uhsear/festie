@@ -223,6 +223,7 @@ export default function createCrewPollRoutes(deps: RouteDeps) {
           crewId,
           userIds,
           kind: 'poll',
+          actorId: userId,
           text: `${req.user.username} is waiting for your vote: ${poll.question.slice(0, 80)}`,
         });
         return sendSuccess(res, { nudged: userIds.length });

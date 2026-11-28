@@ -19,6 +19,15 @@ export default function createModerationRoutes(deps: RouteDeps) {
   const sendNotice = (deps as any).sendReportNoticeEmail ?? sendReportNoticeEmail;
   const router = Router();
 
+  /** A live share caches who to leave out; a block change must reach it. Never fails the request. */
+  async function clearBlockCache(userId: string) {
+    try {
+      await deps.emitter?.clearBlockCache(userId);
+    } catch (error: any) {
+      log.warn('moderation:block-cache-clear-failed', { error: error?.message });
+    }
+  }
+
   router.post('/reports', userAuth, rateLimit(10, 'moderation-report'), validate(schemas.reportCreate), async (req: any, res: any) => {
     try {
       const reporterId = req.user.userId;
@@ -47,7 +56,7 @@ export default function createModerationRoutes(deps: RouteDeps) {
       const { id, created } = await stores.moderation.createReport(report);
       if (created) {
         try {
-          await sendNotice({ report: { ...report, id }, config, log });
+          await sendNotice({ report: { id, reason }, config, log });
         } catch (error: any) {
           log.warn('moderation:report-email-failed', { reportId: id, error: error?.message });
         }
@@ -67,6 +76,7 @@ export default function createModerationRoutes(deps: RouteDeps) {
       if (blockedId === req.user.userId) return sendError(res, 400, 'You cannot block yourself.', ErrorCodes.INVALID_INPUT);
       if (!(await getUserById(blockedId))) return sendError(res, 404, 'That member was not found.', ErrorCodes.NOT_FOUND);
       await stores.moderation.block(req.user.userId, blockedId);
+      await clearBlockCache(req.user.userId);
       return sendSuccess(res, { blocked: true });
     } catch (error: any) {
       log.error('moderation block error', { error: error.message });
@@ -77,6 +87,7 @@ export default function createModerationRoutes(deps: RouteDeps) {
   router.delete('/blocks/:userId', userAuth, rateLimit(30, 'moderation-unblock'), validateParams(schemas.blockUserParams), async (req: any, res: any) => {
     try {
       await stores.moderation.unblock(req.user.userId, sanitizeIdentifier(req.validatedParams.userId));
+      await clearBlockCache(req.user.userId);
       return sendSuccess(res, { blocked: false });
     } catch (error: any) {
       log.error('moderation unblock error', { error: error.message });

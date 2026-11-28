@@ -34,10 +34,20 @@ const PLACEHOLDER = /^\$\d+$/;
  * Both arguments are literals from the calling store, never user input; a mismatch throws.
  */
 export function notBlockedBy(authorColumn: string, viewerParam: string): string {
+  checkArgs(authorColumn, viewerParam);
+  return `NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE ub.blocker_id = ${viewerParam} AND ub.blocked_id = ${authorColumn})`;
+}
+
+/** The reverse: hides rows whose author blocked the viewer, for location-class data such as a status or an SOS. */
+export function notBlockerOf(authorColumn: string, viewerParam: string): string {
+  checkArgs(authorColumn, viewerParam);
+  return `NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE ub.blocker_id = ${authorColumn} AND ub.blocked_id = ${viewerParam})`;
+}
+
+function checkArgs(authorColumn: string, viewerParam: string) {
   if (!COLUMN_NAME.test(authorColumn) || !PLACEHOLDER.test(viewerParam)) {
     throw new Error('notBlockedBy needs a column name and a $n placeholder');
   }
-  return `NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE ub.blocker_id = ${viewerParam} AND ub.blocked_id = ${authorColumn})`;
 }
 
 const REPORT_COLUMNS = `id, reporter_id, reported_user_id, reporter_username, reported_username, crew_id, crew_name,
@@ -66,6 +76,17 @@ export function createModerationStore(pool: Pool) {
     async blockedIds(blockerId: string): Promise<string[]> {
       const { rows } = await pool.query('SELECT blocked_id FROM user_blocks WHERE blocker_id = $1', [blockerId]);
       return rows.map((r) => r.blocked_id);
+    },
+
+    async hasBlocked(blockerId: string, blockedId: string): Promise<boolean> {
+      const { rowCount } = await pool.query('SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [blockerId, blockedId]);
+      return (rowCount ?? 0) > 0;
+    },
+
+    /** Users who blocked `blockedId`. Their location, status and SOS must not reach `blockedId`. */
+    async blockerIds(blockedId: string): Promise<string[]> {
+      const { rows } = await pool.query('SELECT blocker_id FROM user_blocks WHERE blocked_id = $1', [blockedId]);
+      return rows.map((r) => r.blocker_id);
     },
 
     async block(blockerId: string, blockedId: string): Promise<void> {
@@ -144,6 +165,37 @@ export function createModerationStore(pool: Pool) {
       );
       const page = takePage(rows, limit, (r) => encodeTimeIdCursor(r.created_at, r.id));
       return { items: page.items.map(mapReport), nextCursor: page.nextCursor };
+    },
+
+    /** Reports this user sent, for Download my data. Reports about the user are never listed, so a reporter stays hidden. */
+    async listReportsSent(reporterId: string) {
+      const { rows } = await pool.query(
+        `SELECT id, reported_username, crew_name, reason, details, status, created_at FROM user_reports
+         WHERE reporter_id = $1 ORDER BY created_at DESC, id DESC`,
+        [reporterId],
+      );
+      return rows.map((r) => ({
+        id: r.id as string,
+        reportedUsername: r.reported_username as string,
+        crewName: r.crew_name as string,
+        reason: r.reason as ReportReason,
+        details: r.details as string,
+        status: r.status as ReportStatus,
+        createdAt: isoOrNull(r.created_at) as string,
+      }));
+    },
+
+    /**
+     * The policy keeps a report for 12 months, also after either account is deleted. Deletes every report older
+     * than `days`, open or closed. Returns both counts, so the caller can warn about open reports nobody read.
+     */
+    async purgeExpiredReports(days = 365): Promise<{ closed: number; open: number }> {
+      const { rows } = await pool.query(
+        `DELETE FROM user_reports WHERE created_at < NOW() - make_interval(days => $1::int) RETURNING status`,
+        [days],
+      );
+      const open = rows.filter((r) => r.status === 'open').length;
+      return { closed: rows.length - open, open };
     },
 
     /** Closes an open report. Returns null when the report is missing or already closed. */

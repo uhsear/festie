@@ -60,6 +60,10 @@ function makeDeps(overrides: any = {}) {
     activity: {
       log: mock.fn(async () => 'activity-1'),
     },
+    moderation: {
+      blockedIds: mock.fn(async () => overrides.blockedIds ?? []),
+      blockerIds: mock.fn(async () => overrides.blockerIds ?? []),
+    },
   };
 
   const stores: any = { ...storesBase };
@@ -674,6 +678,20 @@ describe('routes/crew-sos.ts — clear by raiserId', () => {
 //  GET /:crewId/sos — late-joiner read
 // =====================================================================
 describe('routes/crew-sos.ts — GET /:crewId/sos', () => {
+  test('hides an SOS raised by a member who blocked the viewer', async () => {
+    const redis = makeFakeRedis();
+    await request((await buildApp({ redis })).app).post('/crew-1/sos').send({ message: 'help' });
+    const asViewer = (req: any, _res: any, next: any) => {
+      req.user = { userId: 'user-2', username: 'viewer' };
+      next();
+    };
+    const { app, deps } = await buildApp({ redis, blockerIds: ['user-1'], userAuth: asViewer });
+    const res = await request(app).get('/crew-1/sos');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data.sos, []);
+    assert.deepEqual(deps.stores.moderation.blockerIds.mock.calls[0].arguments, ['user-2']);
+  });
+
   test('returns the stored entry with no-store caching', async () => {
     const redis = makeFakeRedis();
     const { app } = await buildApp({ redis });

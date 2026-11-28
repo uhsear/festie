@@ -275,7 +275,10 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
         const crewId = sanitizeIdentifier(params.crewId);
 
 
-        const entries = await listActiveSos(redis, crewId, Date.now());
+        // An SOS from a member who blocked the viewer stays hidden from the viewer (owner decision 3).
+        const [active, blockerIds] = await Promise.all([listActiveSos(redis, crewId, Date.now()), stores.moderation.blockerIds(req.user.userId)]);
+        const hidden = new Set(blockerIds);
+        const entries = active.filter((entry: any) => !hidden.has(entry.userId));
         const sos = await Promise.all(
           entries.map(async (entry: any) => ({ ...entry, seenBy: await listSosSeen(redis, crewId, entry.userId) })),
         );

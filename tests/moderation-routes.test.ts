@@ -22,6 +22,7 @@ function build(opts: { members?: string[]; mailThrows?: boolean; created?: boole
   const createReport = mock.fn(async (input: any) => ({ id: opts.created === false ? 'rep-existing' : input.id, created: opts.created !== false }));
   const block = mock.fn(async () => {});
   const unblock = mock.fn(async () => {});
+  const clearBlockCache = mock.fn(async (_userId: string) => {});
   const listBlocks = mock.fn(async () => [{ userId: 'user-2', username: 'bob', name: null, createdAt: '2026-11-26T00:00:00.000Z' }]);
   const logs = { info: mock.fn(noop), warn: mock.fn(noop), error: mock.fn(noop), debug: noop };
   const parse = (schema: any, source: string) => (req: any, res: any, next: any) => {
@@ -51,12 +52,13 @@ function build(opts: { members?: string[]; mailThrows?: boolean; created?: boole
       crews: { getMember: async (_crew: string, user: string) => (members.has(user) ? { role: 'member' } : null), getById: async () => ({ name: 'Tent 9' }) },
       moderation: { createReport, block, unblock, listBlocks },
     },
+    emitter: { clearBlockCache },
     sendReportNoticeEmail: sendNotice,
   };
   const app = express();
   app.use(express.json());
   app.use('/api/v1/moderation', createModerationRoutes(deps));
-  return { app, sendNotice, createReport, block, unblock, logs };
+  return { app, sendNotice, createReport, block, unblock, logs, clearBlockCache };
 }
 
 describe('POST /moderation/reports', () => {
@@ -70,6 +72,8 @@ describe('POST /moderation/reports', () => {
     assert.equal(stored.reporterUsername, 'ann');
     assert.equal(stored.reportedUsername, 'bob');
     assert.equal(stored.crewName, 'Tent 9');
+    // The mail gets the id and reason only; what the reporter wrote stays in the admin queue.
+    assert.deepEqual(Object.keys(sendNotice.mock.calls[0]!.arguments[0].report).sort(), ['id', 'reason']);
   });
 
   test('a throwing mail stub still returns 201', async () => {
@@ -112,7 +116,7 @@ describe('POST /moderation/reports', () => {
 
 describe('blocks', () => {
   test('block, list and unblock round trip', async () => {
-    const { app, block, unblock } = build();
+    const { app, block, unblock, clearBlockCache } = build();
     const blocked = await request(app).post('/api/v1/moderation/blocks').send({ userId: 'user-2' });
     assert.deepEqual(blocked.body.data, { blocked: true });
     assert.deepEqual(block.mock.calls[0]!.arguments, ['user-1', 'user-2']);
@@ -121,6 +125,8 @@ describe('blocks', () => {
     const unblocked = await request(app).delete('/api/v1/moderation/blocks/user-2');
     assert.deepEqual(unblocked.body.data, { blocked: false });
     assert.deepEqual(unblock.mock.calls[0]!.arguments, ['user-1', 'user-2']);
+    // Both changes drop the blocker's cached live-location skip list.
+    assert.deepEqual(clearBlockCache.mock.calls.map((c) => c.arguments[0]), ['user-1', 'user-1']);
   });
 
   test('400 when blocking yourself, 404 when the user is missing', async () => {
@@ -132,10 +138,11 @@ describe('blocks', () => {
 });
 
 describe('report notice mail', () => {
-  test('lists the case and holds no email address', () => {
-    const text = buildReportNoticeText({ id: 'rep-1', reason: 'spam', reporterUsername: 'ann', reportedUsername: 'bob', crewName: 'Tent 9', details: '' });
-    assert.match(text, /rep-1/);
-    assert.match(text, /Details: \(none\)/);
+  test('carries only the report id and reason', () => {
+    const report = { id: 'rep-1', reason: 'spam', reporterUsername: 'ann', reportedUsername: 'bob', crewName: 'Tent 9', details: 'he keeps texting me' };
+    const text = buildReportNoticeText(report);
+    assert.match(text, /^Report rep-1: spam\./);
+    for (const kept of ['ann', 'bob', 'Tent 9', 'texting']) assert.ok(!text.includes(kept), kept);
     assert.ok(!text.includes('@'));
   });
 });

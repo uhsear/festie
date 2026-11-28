@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import type { Pool } from 'pg';
-import { notBlockedBy } from './moderation';
+import { notBlockedBy, notBlockerOf } from './moderation';
 import { decodeTimeIdCursor, encodeTimeIdCursor, takePage } from '../../pagination';
 
 /** Write a feed row, then push it to the crew room. Never throws: a feed failure is logged and must not fail the request. */
@@ -43,7 +43,9 @@ export function createActivityStore(pool: Pool) {
       let blockClause = '';
       if (viewerId) {
         params.push(viewerId);
-        blockClause = `AND (a.type IN ('sos_raised', 'sos_cleared') OR ${notBlockedBy('a.user_id', `$${params.length}`)})`;
+        const viewer = `$${params.length}`;
+        // A blocked member's SOS stays visible to the blocker. An SOS from a member who blocked the viewer does not (owner decision 3).
+        blockClause = `AND CASE WHEN a.type IN ('sos_raised', 'sos_cleared') THEN ${notBlockerOf('a.user_id', viewer)} ELSE ${notBlockedBy('a.user_id', viewer)} END`;
       }
       const { rows } = await pool.query(
         `SELECT a.id, a.crew_id, a.user_id, a.type, a.detail, a.created_at, u.username
