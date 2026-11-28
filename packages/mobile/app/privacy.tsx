@@ -53,7 +53,7 @@ const SUMMARY: string[] = [
   'Your crews see your name, photo, picks, status and payment handles. People outside your crews see nothing, unless you turn on your public schedule page or send a picks link.',
   'Live location is off until you turn it on for one crew. We do not save it.',
   'We do not use tracking or advertising cookies.',
-  'You can download your data or delete your account in More at any time. More › Privacy shows who can see what.',
+  'You can download your data or delete your account in More at any time. More › Privacy and sharing shows who can see what.',
 ];
 
 const SECTIONS: PolicySection[] = [
@@ -176,7 +176,7 @@ const SECTIONS: PolicySection[] = [
         heading: 'People and companies',
         bullets: [
           'Your crews: Members of a crew see your name, photo, picks, status, payment handles and what you post to that crew. Live location and status location go only to the crew you share them with.',
-          'Anyone with a link: If you turn on your public schedule page, anyone with its link can see your picks. It is off by default. A picks link you send works the same way for one festival, until you reset your links in More › Privacy. These pages tell search engines not to list them.',
+          'Anyone with a link: If you turn on your public schedule page, anyone with its link can see your picks. It is off by default. A picks link you send works the same way for one festival, until you reset your links in More › Privacy and sharing. These pages tell search engines not to list them.',
           'Festival organizers: A verified organizer sees counts for its own festival, such as how many people picked a set or set a reminder. It never sees names or who picked what. We show counts only when at least 20 people joined the festival, and we hide any count below 5. Announcements from an organizer reach people who follow or joined its festival, under the "Schedule changes" notification switch.',
           'Our service providers: the companies in the next section, only to run Festie for us.',
           'Police and courts: only when the law requires it.',
@@ -382,7 +382,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Control what you share',
         paragraphs: [
-          'Turn off notification types, set quiet hours, stop live location, turn off your public schedule page, or use Stop all sharing in More › Privacy. You can also turn off location, notifications and photo access for Festie in your device settings.',
+          'Turn off notification types, set quiet hours, stop live location, turn off your public schedule page, or use Stop all sharing in More › Privacy and sharing. You can also turn off location, notifications and photo access for Festie in your device settings.',
         ],
       },
       {
