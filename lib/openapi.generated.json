@@ -4417,7 +4417,22 @@
         },
         "responses": {
           "200": {
-            "description": "An open report of this member in this crew already exists; its id"
+            "description": "An open report of this member in this crew already exists; its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           },
           "201": {
             "description": "Report stored",
