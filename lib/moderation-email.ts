@@ -8,7 +8,7 @@
 import { sendEmail } from './email';
 
 // shortcut: the support address is a constant here; move it to config when a second inbox exists.
-const SUPPORT_INBOX = 'support@festie.us';
+export const SUPPORT_INBOX = 'support@festie.us';
 
 export interface ReportNotice {
   id: string;
