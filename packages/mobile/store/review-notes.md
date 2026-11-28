@@ -25,6 +25,13 @@ Festie is a festival crew-coordination app. These notes explain the features App
 - The SOS button sends one rough position, rounded to about 11 m, to the user's crew only.
 - Server code: `routes/crew-sos.ts`.
 
+## Report and block
+
+- Open Crew, then Members, then tap Report or block next to a member.
+- A report goes to an admin queue, and the support inbox gets a notice with the report id and reason.
+- A blocked member's posts, status, location and picks are hidden from the user who blocked them.
+- There is no word filter: content is visible only to members of a crew the user joined by invite.
+
 ## Camera
 
 - The camera is used only to scan a plan QR code.
