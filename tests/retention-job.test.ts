@@ -54,6 +54,20 @@ describe('retention_cleanup job', () => {
     assert.equal(retentionCalls(), 1);
   });
 
+  it('purges member reports older than 12 months and warns when open ones go unread', async () => {
+    mock.timers.enable({ apis: ['setInterval'] });
+    ctx = makeCtx(async () => ({ rows: [], rowCount: 0 }));
+    ctx.stores.organizations = { purgeExpiredPending: mock.fn(async () => 0) };
+    ctx.stores.moderation = { purgeExpiredReports: mock.fn(async () => ({ closed: 3, open: 2 })) };
+    createBackgroundTasks(ctx, { io });
+    mock.timers.tick(24 * 60 * 60 * 1000);
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(ctx.stores.moderation.purgeExpiredReports.mock.calls[0].arguments, [365]);
+    const warn = ctx.log.warn.mock.calls.find((c: any) => c.arguments[0] === 'retention: open member reports deleted unread after 12 months');
+    assert.deepEqual(warn?.arguments[1], { count: 2 });
+    assert.ok(!ctx.log.warn.mock.calls.some((c: any) => c.arguments[0] === 'retention cleanup failed'));
+  });
+
   it('logs a failure instead of throwing', async () => {
     mock.timers.enable({ apis: ['setInterval'] });
     ctx = makeCtx(async (sql) => {

@@ -216,6 +216,23 @@ async function collectGdprData(
     exportData.identities = [];
   }
 
+  // Members this user blocked and reports this user sent. Reports about the user are never exported,
+  // so the export cannot reveal who reported them.
+  if (stores?.moderation?.listBlocks) {
+    try {
+      exportData.blocks = await stores.moderation.listBlocks(userId, 1000);
+    } catch (error) {
+      log.warn('gdpr-export:partial-failure', { section: 'blocks', userId, error: (error as Error).message });
+      exportData.blocks = [];
+    }
+    try {
+      exportData.reportsSent = await stores.moderation.listReportsSent(userId);
+    } catch (error) {
+      log.warn('gdpr-export:partial-failure', { section: 'reportsSent', userId, error: (error as Error).message });
+      exportData.reportsSent = [];
+    }
+  }
+
   // Get crew status snapshots the user has authored (M5 offline-sync snapshots),
   // with the stored status location: it persists and crewmates can see it.
   if (stores?.crewStatus?.listByUser) {

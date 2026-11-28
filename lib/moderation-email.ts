@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 /**
- * Notice to the support inbox when a member reports another member. Plain text only, and no member email
- * address: the admin screen holds the case, this mail only says that one exists.
+ * Notice to the support inbox when a member reports another member. Plain text, and only the report id and reason:
+ * usernames, the crew and what the reporter wrote stay in the admin queue, so the mailbox never outlives the
+ * 12-month report retention (runRetention purges the row).
  */
 import { sendEmail } from './email';
 
@@ -12,24 +13,10 @@ const SUPPORT_INBOX = 'support@festie.us';
 export interface ReportNotice {
   id: string;
   reason: string;
-  reporterUsername: string;
-  reportedUsername: string;
-  crewName: string;
-  details: string;
 }
 
 export function buildReportNoticeText(report: ReportNotice): string {
-  return [
-    `A member reported another member (report ${report.id}).`,
-    '',
-    `Reason: ${report.reason}`,
-    `Reporter: ${report.reporterUsername}`,
-    `Reported: ${report.reportedUsername}`,
-    `Crew: ${report.crewName}`,
-    `Details: ${report.details || '(none)'}`,
-    '',
-    'Review it in the admin screen, on the Reports tab.',
-  ].join('\n');
+  return [`Report ${report.id}: ${report.reason}.`, '', 'Review it in the admin screen, on the Reports tab.'].join('\n');
 }
 
 export async function sendReportNoticeEmail({ report, config, log }: { report: ReportNotice; config: any; log: any }): Promise<boolean> {

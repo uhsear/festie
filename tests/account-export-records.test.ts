@@ -318,6 +318,26 @@ describe('account export 1.2 records (stub pool, no database)', () => {
     }
   });
 
+  test('exports the members the user blocked and the reports the user sent, read for the user only', async () => {
+    const asked: string[] = [];
+    const app = stubExportApp(() => [], [], {
+      moderation: {
+        listBlocks: async (id: string) => {
+          asked.push(id);
+          return [{ userId: 'u2', username: 'bob', name: null, createdAt: '2026-11-20T00:00:00.000Z' }];
+        },
+        listReportsSent: async (id: string) => {
+          asked.push(id);
+          return [{ id: 'rep-1', reportedUsername: 'bob', crewName: 'Tent 9', reason: 'spam', details: 'x', status: 'open', createdAt: '2026-11-21T00:00:00.000Z' }];
+        },
+      },
+    });
+    const data = (await request(app).get('/export')).body.data;
+    assert.deepEqual(asked, ['u1', 'u1']);
+    assert.deepEqual(data.blocks.map((b: any) => b.userId), ['u2']);
+    assert.deepEqual(data.reportsSent.map((r: any) => [r.id, r.reason]), [['rep-1', 'spam']]);
+  });
+
   test('a failing sharing lookup exports the safe default and logs the section', async () => {
     const warnings: any[] = [];
     const app = stubExportApp(() => [], warnings, {
