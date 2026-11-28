@@ -56,6 +56,33 @@ interface CrewWrapMemberSummary {
   topSets: CrewWrapTopSet[];
 }
 
+/** Award kinds in assignment order, each with the least count that earns it. */
+export const CREW_AWARD_KINDS = [
+  { kind: 'most_must_sees', min: 3 },
+  { kind: 'most_picks', min: 5 },
+  { kind: 'most_loved', min: 3 },
+  { kind: 'meeting_points', min: 2 },
+  { kind: 'polls', min: 2 },
+  { kind: 'packing', min: 3 },
+  { kind: 'rides', min: 1 },
+] as const;
+
+export type CrewAwardKind = (typeof CREW_AWARD_KINDS)[number]['kind'];
+
+/** One per-member count behind an award. `most_loved` is not sent: it comes from the ratings. */
+export interface CrewMemberCount {
+  userId: string;
+  kind: Exclude<CrewAwardKind, 'most_loved'>;
+  count: number;
+}
+
+export interface CrewWrapAward {
+  userId: string;
+  name: string;
+  kind: CrewAwardKind;
+  count: number;
+}
+
 export interface CrewWrap {
   crewId: string;
   festivalId: string;
@@ -73,6 +100,34 @@ export interface CrewWrap {
   biggestSpender: { userId: string; name: string; amount: number } | null;
   /** Per-member top-3 high-rated sets. */
   perMember: CrewWrapMemberSummary[];
+  /** At most one award per member and one member per kind. Empty when nobody qualifies. */
+  awards: CrewWrapAward[];
+}
+
+/**
+ * Hand out the crew awards from counts of things the crew already sees. Kinds
+ * run in CREW_AWARD_KINDS order; each goes to the unawarded member with the
+ * highest count at or above the kind's minimum, a tie to the name that sorts first.
+ */
+function assignAwards(members: CrewWrapMember[], counts: Map<string, Map<CrewAwardKind, number>>): CrewWrapAward[] {
+  const awards: CrewWrapAward[] = [];
+  const awarded = new Set<string>();
+  for (const { kind, min } of CREW_AWARD_KINDS) {
+    let best: CrewWrapAward | null = null;
+    for (const m of members) {
+      if (awarded.has(m.userId)) continue;
+      const count = counts.get(m.userId)?.get(kind) ?? 0;
+      if (count < min) continue;
+      if (!best || count > best.count || (count === best.count && m.name.localeCompare(best.name) < 0)) {
+        best = { userId: m.userId, name: m.name, kind, count };
+      }
+    }
+    if (best) {
+      awarded.add(best.userId);
+      awards.push(best);
+    }
+  }
+  return awards;
 }
 
 /**
@@ -90,6 +145,7 @@ export function aggregateCrewWrap(
   members: CrewWrapMember[],
   highRatings: CrewHighRating[],
   expenses: CrewWrapExpense[],
+  memberCounts: CrewMemberCount[] = [],
 ): CrewWrap {
   const nameOf = new Map(members.map((m) => [m.userId, m.name]));
 
@@ -195,6 +251,14 @@ export function aggregateCrewWrap(
     return { userId: m.userId, name: m.name, topSets: sets };
   });
 
+  // Award counts: the SQL counts plus the high ratings already folded above.
+  const counts = new Map<string, Map<CrewAwardKind, number>>();
+  const countFor = (userId: string) => counts.get(userId) ?? counts.set(userId, new Map()).get(userId)!;
+  for (const c of memberCounts) {
+    if (nameOf.has(c.userId)) countFor(c.userId).set(c.kind, c.count);
+  }
+  for (const [userId, sets] of setsByMember) countFor(userId).set('most_loved', sets.size);
+
   return {
     crewId,
     festivalId,
@@ -206,5 +270,6 @@ export function aggregateCrewWrap(
     totalSplit,
     biggestSpender,
     perMember,
+    awards: assignAwards(members, counts),
   };
 }

@@ -658,6 +658,72 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
       .expect(403);
   });
 
+  test('crew wrap awards count only live crew members for this crew and festival', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const stamp = Date.now();
+    const alice = await registerUser(server, 'awards-a-' + stamp);
+    const bob = await registerUser(server, 'awards-b-' + stamp);
+    const dan = await registerUser(server, 'awards-d-' + stamp);
+    const gone = await registerUser(server, 'awards-g-' + stamp);
+    const outsider = await registerUser(server, 'awards-o-' + stamp);
+    const aliceProfile = await joinFestivalProfile(server, alice.token);
+    await joinFestivalProfile(server, bob.token);
+    await joinFestivalProfile(server, dan.token);
+    const outsiderProfile = await joinFestivalProfile(server, outsider.token);
+    const crew = await createCrew(server, alice.token);
+    for (const u of [bob, dan, gone]) await joinCrew(server, u.token, crew.inviteCode);
+    const otherCrew = await createCrew(server, outsider.token);
+
+    await savePicks(server, alice.token, aliceProfile.id, { 'set-a': 'must', 'set-b': 'must', 'set-c': 'must' });
+    await savePicks(server, outsider.token, outsiderProfile.id, { 'set-a': 'must', 'set-b': 'must', 'set-c': 'must', 'set-d': 'must' });
+
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      const idOf = async (name: string) =>
+        (await pool.query('SELECT id FROM users WHERE username = $1', [name + stamp])).rows[0].id as string;
+      const bobId = await idOf('awards-b-');
+      const danId = await idOf('awards-d-');
+      const goneId = await idOf('awards-g-');
+      const outsiderId = await idOf('awards-o-');
+      const ride = (id: string, crewId: string, by: string) =>
+        pool.query('INSERT INTO crew_ride_offers (id, crew_id, created_by) VALUES ($1, $2, $3)', [id, crewId, by]);
+      const packing = (id: string, by: string, claimed: boolean) =>
+        pool.query(
+          'INSERT INTO crew_packing_items (id, crew_id, created_by, label, brought_by, claimed) VALUES ($1, $2, $3, $4, $5, $6)',
+          [id, crew.id, by, 'Tent', by, claimed],
+        );
+      await ride(`ride-b-${stamp}`, crew.id, bobId);
+      await ride(`ride-g-${stamp}`, crew.id, goneId);
+      await ride(`ride-o-${stamp}`, otherCrew.id, outsiderId);
+      for (const n of [1, 2, 3]) await packing(`pack-d-${stamp}-${n}`, danId, true);
+      for (const n of [1, 2, 3]) await packing(`pack-b-${stamp}-${n}`, bobId, false);
+
+      const getWrapAwards = async (festivalId = 'fest-1') => {
+        const res = await server.request
+          .get(`/api/v1/ratings/crew-wrap/${crew.id}/${festivalId}`)
+          .set('x-user-token', alice.token)
+          .expect(200);
+        return res.body.data.wrap.awards.map((a: any) => [a.name, a.kind, a.count]);
+      };
+      const [aliceName, bobName, danName] = [`awards-a-${stamp}`, `awards-b-${stamp}`, `awards-d-${stamp}`];
+
+      // Alice has 3 must picks; Bob's unclaimed packing does not count, so his ride wins him "rides";
+      // Dan holds 3 claims. The ride of a deleted member and the outsider's picks and ride never count.
+      await pool.query('UPDATE users SET deleted_at = NOW() WHERE id = $1', [goneId]);
+      assert.deepEqual(await getWrapAwards(), [
+        [aliceName, 'most_must_sees', 3],
+        [danName, 'packing', 3],
+        [bobName, 'rides', 1],
+      ]);
+
+      // A festival that is not the crew's gives no awards.
+      assert.deepEqual(await getWrapAwards('fest-2'), []);
+    } finally {
+      await pool.end();
+    }
+  });
+
   test('rating and marking caught need a profile for the festival, and a published festival (SEC-RATINGS-OPEN)', async () => {
     const server = await startServer();
     servers.push(server);

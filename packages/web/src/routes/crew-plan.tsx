@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { useToast } from '../lib/toastContext';
 import { useActiveCrew, useCrewFestival, useCrewHub, usePicks } from '@festie/shared/hooks';
 import {
   artistDisplayName,
@@ -10,6 +11,7 @@ import {
   formatSetTimeRange,
   memberSummary,
   meetingTimeDisplay,
+  crewPickAddedMessage,
   resolveFestivalTimeZone,
 } from '@festie/shared/utils';
 import { useNow } from '../hooks/useSetStatus';
@@ -140,7 +142,9 @@ function Gate({ children }: { children: React.ReactNode }) {
 function CrewPlanContent() {
   const navigate = useNavigate();
   const hub = useCrewHub(useNow());
-  const { savePick } = usePicks();
+  const { savePick, removePick } = usePicks();
+  const { toastUndo, toastError } = useToast();
+  const sets = useFestivalStore((s) => s.sets);
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const stages = useFestivalStore((s) => s.stages);
   const festivalDays = useFestivalStore((s) => s.days);
@@ -328,7 +332,21 @@ function CrewPlanContent() {
                               size="sm"
                               aria-label={`Add ${artistDisplayName(g.set)} to my picks`}
                               onClick={() => {
-                                savePick(currentFestival.id, g.set.id, g.priority).catch(() => {});
+                                const festivalId = currentFestival.id;
+                                const message = crewPickAddedMessage({
+                                  set: g.set,
+                                  priority: g.priority,
+                                  sets: sets ?? [],
+                                  myPicks,
+                                  days: festivalDays ?? [],
+                                  timeZone: resolveFestivalTimeZone(currentFestival),
+                                  stages,
+                                  b2bSeparator: currentFestival.b2bSeparator,
+                                });
+                                toastUndo(message, () => {
+                                  removePick(festivalId, g.set.id).catch((err: unknown) => toastError(err, COPY.crewPickAdded.undoFailed));
+                                });
+                                savePick(festivalId, g.set.id, g.priority).catch((err: unknown) => toastError(err, COPY.crewPickAdded.failed));
                               }}
                             >
                               Add

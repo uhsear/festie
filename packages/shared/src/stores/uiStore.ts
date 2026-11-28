@@ -128,7 +128,8 @@ const uiStore: StateCreator<UIStore> = (set, get) => ({
   theme: 'stage',
   followSystemTheme: true,
   hapticsEnabled: true,
-  wrapShowHandle: true,
+  // Default off. A saved record keeps its value: partialize always writes the key, so an explicit "true" cannot be told from the old default.
+  wrapShowHandle: false,
   crewBadgeSeen: {},
   introReplay: false,
 
