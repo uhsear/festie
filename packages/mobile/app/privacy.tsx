@@ -336,6 +336,7 @@ const SECTIONS: PolicySection[] = [
       'Security log: up to one year.',
       'Sign-in sessions: A website session ends 24 hours after you sign in. The app renews its session with a refresh token that lasts up to 90 days.',
       'Notification history: 90 days. The inbox shows the newest 50. We keep a record that a news alert was sent for up to a year, so you do not get it twice.',
+      'Install-prompt counts: 90 days.',
       'Backups: up to 13 weeks. Data you delete leaves the backups when the last backup that holds it is deleted, within 13 weeks. Copies that leave our server are encrypted first.',
     ],
     subsections: [
