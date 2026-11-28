@@ -6,11 +6,12 @@ import userEvent from '@testing-library/user-event';
 
 const festivalState: Record<string, unknown> = {};
 const ready = { visible: false };
+const authState: { user: unknown } = { user: null };
 const nowMs = Date.UTC(2026, 10, 7, 21, 0);
 
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (sel: (s: Record<string, unknown>) => unknown) => sel(festivalState),
-  useAuthStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ user: null }),
+  useAuthStore: (sel: (s: Record<string, unknown>) => unknown) => sel(authState),
   useCrewStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ crews: [] }),
   selectMyPicks: () => null,
 }));
@@ -42,10 +43,12 @@ vi.mock('../components/ui/Avatar', () => ({ default: () => null }));
 vi.mock('../components/features/SetCard', () => ({
   default: ({ set }: { set: { id: string } }) => <div data-testid="set-card" data-id={set.id} />,
 }));
-vi.mock('../components/features/PhaseHomeActions', () => ({ default: () => <div data-testid="band" /> }));
+vi.mock('../components/features/PhaseHomeActions', () => ({
+  default: ({ trailing }: { trailing?: React.ReactNode }) => <div data-testid="band">{trailing}</div>,
+}));
 vi.mock('../components/features/OtherDayMatches', () => ({ default: () => null }));
 vi.mock('../hooks/useOfflineDownload', () => ({ useOfflineDownload: () => ({ mapStatus: null }) }));
-vi.mock('../components/features/OfflineStatusChip', () => ({ default: () => null }));
+vi.mock('../components/features/OfflineStatusChip', () => ({ default: () => <div data-testid="offline-chip" /> }));
 vi.mock('../components/features/ScheduleEmptyState', () => ({ default: () => <div data-testid="empty-state" /> }));
 vi.mock('../components/features/SetTimesBanner', () => ({ default: () => null }));
 vi.mock('../components/features/DiscoverRow', () => ({ default: () => null }));
@@ -96,6 +99,25 @@ describe('CardsView order and earlier row', () => {
     expect(screen.getByText('Network down')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByTestId('cards-skeleton')).not.toBeInTheDocument();
+  });
+
+  it('puts the offline chip in the shortcut band row when the band shows, so the lineup starts sooner', () => {
+    authState.user = { id: 'u1' };
+    render(<CardsView />);
+    authState.user = null;
+    const band = screen.getByTestId('band');
+    expect(band).toContainElement(screen.getByTestId('offline-chip'));
+    expect(screen.getAllByTestId('offline-chip')).toHaveLength(1);
+  });
+
+  it('keeps the offline chip on its own line when the band is replaced by the checklist', () => {
+    authState.user = { id: 'u1' };
+    ready.visible = true;
+    render(<CardsView />);
+    ready.visible = false;
+    authState.user = null;
+    expect(screen.queryByTestId('band')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('offline-chip')).toHaveLength(1);
   });
 
   it('folds ended sets into one collapsed row and keeps time order', () => {

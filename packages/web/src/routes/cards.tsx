@@ -172,6 +172,8 @@ function CardsViewInner() {
     hasCrew,
   });
 
+  const shortcutsShown = !ready.visible && actions.length > 0 && !!phase && dismissedPhase !== phase;
+
   return (
     <>
       {/* A flyer says why there are no sets (times are not out) and offers Follow, so it leads the checklist. */}
@@ -182,7 +184,11 @@ function CardsViewInner() {
       {ready.visible ? (
         <FestivalReadyCard ready={ready} />
       ) : actions.length > 0 && phase && dismissedPhase !== phase ? (
-        <PhaseHomeActions actions={actions} onDismiss={() => dismissPhaseBand(phase)} />
+        <PhaseHomeActions
+          actions={actions}
+          onDismiss={() => dismissPhaseBand(phase)}
+          trailing={user ? <OfflineStatusChip remind /> : null}
+        />
       ) : null}
 
       {flyer ? null : <SetTimesBanner />}
@@ -190,7 +196,8 @@ function CardsViewInner() {
       {/* A search lists the matching announced acts under the set results instead (below). */}
       {q || flyer ? null : <AnnouncedLineup model={announced} />}
 
-      {user ? <OfflineStatusChip className="mb-[var(--space-4)]" remind /> : null}
+      {/* With the shortcut band showing, the chip rides its row instead (above), so the lineup starts sooner. */}
+      {user && !shortcutsShown ? <OfflineStatusChip className="mb-[var(--space-4)]" remind /> : null}
 
       {/* Card grid */}
       {flyer ? null : filteredSets.length === 0 ? (

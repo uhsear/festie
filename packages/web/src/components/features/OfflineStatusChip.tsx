@@ -79,8 +79,10 @@ function Chip({ festivalId, className, remind }: { festivalId: string; className
   return (
     <div className={cn('flex flex-wrap items-center gap-2 text-xs tabular-nums', className)}>
       {showReminder ? (
-        <div className="flex basis-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border bg-bg-secondary px-3 py-1">
-          <p className="min-w-0 flex-1 text-sm text-text-secondary">{offlineReminderText(hasMap)}</p>
+        // Below sm the box and its sentence give way to the button alone, so it can share a row with the
+        // shortcuts above the lineup. The sentence stays for screen readers.
+        <div className="flex items-center gap-x-3 gap-y-1 sm:basis-full sm:flex-wrap sm:justify-between sm:rounded-lg sm:border sm:border-border sm:bg-bg-secondary sm:px-3 sm:py-1">
+          <p className="max-sm:sr-only min-w-0 flex-1 text-sm text-text-secondary">{offlineReminderText(hasMap)}</p>
           {button}
         </div>
       ) : (
