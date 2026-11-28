@@ -241,12 +241,13 @@ function GridViewInner() {
     return (
       <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
         <div
-          className="relative overflow-auto h-full [-webkit-overflow-scrolling:touch] overscroll-contain"
+          className="relative flex flex-col overflow-auto h-full [-webkit-overflow-scrolling:touch] overscroll-contain"
           role="region"
           aria-label={COPY.grid.regionLabel}
           data-scroll-sentinel
         >
           <TBASection
+            className="flex-1 mb-5"
             allTba={timesNotOut}
             sets={timelessSets}
             stages={stages}

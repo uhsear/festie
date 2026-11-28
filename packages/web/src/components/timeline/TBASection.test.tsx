@@ -47,6 +47,15 @@ describe('TBASection', () => {
     expect(grid.className).not.toContain('560px');
   });
 
+  it('stretches each stage column into a tinted lane the full height of the card', () => {
+    const { container } = renderTba([mk('a', 's1'), mk('b', 's2')], true);
+    const column = container.querySelector('[data-stage-header]')!.parentElement!;
+    const grid = column.parentElement!;
+    expect(grid.className).toContain('flex-1');
+    expect(grid.parentElement!.className).toContain('flex-col');
+    expect(column.className).toContain('bg-[var(--color-overlay-2)]');
+  });
+
   it('labels each pick button with its word and keeps the card inside the page gutter', () => {
     const { container } = render(
       <TBASection

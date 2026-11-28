@@ -20,6 +20,8 @@ export interface TBASectionProps {
   onOpenDetail: (set: FestivalSet) => void;
   /** True when no set on the day has a time: swaps the heading for the "times aren't out yet" copy. */
   allTba?: boolean;
+  /** Extra classes for the card: the days-only page passes `flex-1` so the card fills the scroller instead of ending mid-page. */
+  className?: string;
 }
 
 export default function TBASection({
@@ -34,6 +36,7 @@ export default function TBASection({
   onSavePick,
   onOpenDetail,
   allTba,
+  className,
 }: TBASectionProps) {
   const groups = useMemo(
     () => groupUntimedByStage(sets, stages, currentFestival?.b2bSeparator),
@@ -43,12 +46,13 @@ export default function TBASection({
     <div
       className={cn(
         // Below md the grid shell drops its side padding (pages.css), so the card brings the 24px gutter itself.
-        'mt-5 max-md:mx-6 p-[var(--space-6)]',
+        'mt-5 max-md:mx-6 p-[var(--space-6)] flex flex-col',
         'bg-[var(--color-bg-card)] rounded-lg',
         'border border-[var(--color-border)]',
         // fade-in animation kept via keyframe reference
         'animate-[timeline-legend-fade_var(--duration-med)_var(--ease-out)_both]',
         'motion-reduce:!animate-none',
+        className,
       )}
     >
       {allTba ? (
@@ -63,19 +67,20 @@ export default function TBASection({
           TBA — Times Not Yet Announced
         </div>
       )}
-      {/* Columns flex from 220px and share the card width, so they start at the heading's edge instead of being centred in from it. */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[var(--space-4)]">
+      {/* Columns flex from 220px and share the card width, so they start at the heading's edge instead of being centred in from it.
+          Each column is a tinted lane that stretches to the card's bottom, like the stage columns of the grid it will become. */}
+      <div className="grid flex-1 grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[var(--space-4)]">
         {groups.map((g) => (
-          <div key={g.stage?.id ?? 'unknown-stage'}>
+          <div key={g.stage?.id ?? 'unknown-stage'} className="rounded-b-sm bg-[var(--color-overlay-2)]">
             <div
               data-stage-header
-              className="mb-2 border-t-[3px] pt-1.5 text-[length:var(--font-size-14)] font-bold text-[var(--color-text-primary)]"
+              className="mb-2 border-t-[3px] px-2 pt-1.5 text-[length:var(--font-size-14)] font-bold text-[var(--color-text-primary)]"
               style={{ borderTopColor: g.stage ? getStageColor(g.stage.id) : 'var(--color-border)' }}
             >
               {g.stage?.name ?? COPY.grid.stageUnknown}{' '}
               <span className="font-normal text-[var(--color-text-muted)]">· {g.sets.length}</span>
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 px-2 pb-2">
         {g.sets.map((s, idx) => {
           const myPick = getMyPick(s.id);
           const others = getOtherPicks(s.id);

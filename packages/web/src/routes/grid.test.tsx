@@ -259,6 +259,17 @@ describe('GridView', () => {
     expect(screen.getByRole('region', { name: 'Schedule grid' })).toBeInTheDocument();
   });
 
+  it('fills the scroller on a days-only page so the card does not end mid-page', () => {
+    setFilters({
+      timedSets: [],
+      timelessSets: [{ id: 's1', artist: 'TBA Artist', stageId: 'st1', dayIndex: 0 }],
+    });
+    render(<GridView />);
+    const scroller = screen.getByRole('region', { name: 'Schedule grid' });
+    expect(scroller.className).toContain('flex-col');
+    expect(screen.getByRole('heading', { name: "Set times aren't out yet" }).closest('div.flex-1')).not.toBeNull();
+  });
+
   it('does not say set times are not out once the festival is over', () => {
     storeState.days = [{ index: 0, label: 'Friday', date: '2020-06-12' }];
     setFilters({
