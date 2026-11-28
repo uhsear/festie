@@ -14,13 +14,14 @@ import { openPage } from '../components/GuestLegalFooter';
  * on November 3, 2026. No attorney has reviewed it.
  *
  * The web policy remains the single source of truth; this screen reproduces
- * its text word for word (effective December 23, 2026) as a typed data array so it
+ * its text word for word (effective December 29, 2026) as a typed data array so it
  * renders like the rest of the app and works offline. Emails open the mail
  * client and the Terms reference opens the web Terms of Service in an in-app
  * browser sheet.
  */
 
-const EFFECTIVE_DATE = 'December 23, 2026';
+const EFFECTIVE_DATE = 'December 29, 2026';
+const PREVIOUS_POLICY_NOTE = `The previous policy applies until ${EFFECTIVE_DATE}.`;
 const OPERATOR_NAME = 'Asir Khan';
 const CONTACT_EMAIL = 'privacy@festie.us';
 const SERVICE_URL = 'https://festie.us';
@@ -52,7 +53,7 @@ const SUMMARY: string[] = [
   'Your crews see your name, photo, picks, status and payment handles. People outside your crews see nothing, unless you turn on your public schedule page or send a picks link.',
   'Live location is off until you turn it on for one crew. We do not save it.',
   'We do not use tracking or advertising cookies.',
-  'You can download your data or delete your account in Account at any time. Account › Privacy shows who can see what.',
+  'You can download your data or delete your account in More at any time. More › Privacy shows who can see what.',
 ];
 
 const SECTIONS: PolicySection[] = [
@@ -98,7 +99,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Location',
         bullets: [
-          'Location (optional): (1) Status location: when you use your location for the ETA in a crew status, the status keeps where you were. Your crew sees it until a later status replaces it with a newer position, or until you use Stop all sharing in Account. (2) Meeting points: the place of a meeting point you create. (3) Live location: when you turn it on for a crew, that crew sees where you are until the time you pick. With each position the app sends its accuracy, direction and speed, and your battery level if you turn on Show my battery level. If your battery runs low while you share, your crew feed notes it once. We do not save live location. The server holds your latest position for about two minutes so crewmates who open the app can see you.',
+          'Location (optional): (1) Status location: when you use your location for the ETA in a crew status, the status keeps where you were. Your crew sees it until a later status replaces it with a newer position, or until you use Stop all sharing in More. (2) Meeting points: the place of a meeting point you create. (3) Live location: when you turn it on for a crew, that crew sees where you are until the time you pick. With each position the app sends its accuracy, direction and speed, and your battery level if you turn on Show my battery level. If your battery runs low while you share, your crew feed notes it once. We do not save live location. The server holds your latest position for about two minutes so crewmates who open the app can see you.',
           'SOS: When you send an SOS, it can include one rough position, rounded to about 11 metres. Your crew sees it in the SOS alert and in the crew activity. We keep it with the crew activity until the crew or your account is deleted.',
           'Check-in timer: If you set a check-in timer for your crew, our server runs the timer and can keep one rough position, rounded to about 11 metres. If you do not check in by then, your crew gets an alert. We delete the timer and the position one hour after the timer ends.',
           'When we ask: The app asks for your location while it is open, and only when you use one of these features. If you choose to keep sharing live location while your phone is locked, the app asks for background location and sends your position to that crew until the time you picked. Then it stops on its own. The app never tracks you in the background in any other case.',
@@ -150,7 +151,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'With your permission (consent)',
         paragraphs: [
-          'We send push notifications, use your location and turn on your public schedule page only after you choose to. You can take back your consent at any time in Account or in your device settings. This does not affect what we did before.',
+          'We send push notifications, use your location and turn on your public schedule page only after you choose to. You can take back your consent at any time in More or in your device settings. This does not affect what we did before.',
         ],
       },
       {
@@ -175,7 +176,7 @@ const SECTIONS: PolicySection[] = [
         heading: 'People and companies',
         bullets: [
           'Your crews: Members of a crew see your name, photo, picks, status, payment handles and what you post to that crew. Live location and status location go only to the crew you share them with.',
-          'Anyone with a link: If you turn on your public schedule page, anyone with its link can see your picks. It is off by default. A picks link you send works the same way for one festival, until you reset your links in Account › Privacy. These pages tell search engines not to list them.',
+          'Anyone with a link: If you turn on your public schedule page, anyone with its link can see your picks. It is off by default. A picks link you send works the same way for one festival, until you reset your links in More › Privacy. These pages tell search engines not to list them.',
           'Festival organizers: A verified organizer sees counts for its own festival, such as how many people picked a set or set a reminder. It never sees names or who picked what. We show counts only when at least 20 people joined the festival, and we hide any count below 5. Announcements from an organizer reach people who follow or joined its festival, under the "Schedule changes" notification switch.',
           'Our service providers: the companies in the next section, only to run Festie for us.',
           'Police and courts: only when the law requires it.',
@@ -342,7 +343,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'When you delete your account',
         paragraphs: [
-          'In Account, choose Delete account and confirm with your password, or by signing in again if you use Apple or Google. You are signed out everywhere, your devices stop getting notifications and your festival plans are hidden from others at once.',
+          'In More, choose Delete account and confirm with your password, or by signing in again if you use Apple or Google. You are signed out everywhere, your devices stop getting notifications and your festival plans are hidden from others at once.',
           "If you sign in again within 30 days, your account comes back. After 30 days we delete your account and its data for good. A crew you created passes to its longest-standing member, or is deleted if you were the only member. An expense another member paid and split with you stays in that crew's records.",
         ],
       },
@@ -357,13 +358,13 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Right of access',
         paragraphs: [
-          'In Account › Your data, choose Download my data. You get a JSON file with your account, linked sign-ins, picks and notes, caught sets, followed festivals, crews, crew days, ratings, expenses and payment reminders, polls and votes, packing items, rides, meeting points, crew activity, crew statuses (with any status location), calendar links, devices, sessions and notification settings. You can download it once a day.',
+          'In More › Your data, choose Download my data. You get a JSON file with your account, linked sign-ins, picks and notes, caught sets, followed festivals, crews, crew days, ratings, expenses and payment reminders, polls and votes, packing items, rides, meeting points, crew activity, crew statuses (with any status location), calendar links, devices, sessions and notification settings. You can download it once a day.',
         ],
       },
       {
         heading: 'Right of rectification',
         paragraphs: [
-          'You can change your display name, photo, email and payment handles in Account at any time. Your username cannot be changed.',
+          'You can change your display name, photo, email and payment handles in More at any time. Your username cannot be changed.',
         ],
       },
       {
@@ -381,7 +382,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Control what you share',
         paragraphs: [
-          'Turn off notification types, set quiet hours, stop live location, turn off your public schedule page, or use Stop all sharing in Account › Privacy. You can also turn off location, notifications and photo access for Festie in your device settings.',
+          'Turn off notification types, set quiet hours, stop live location, turn off your public schedule page, or use Stop all sharing in More › Privacy. You can also turn off location, notifications and photo access for Festie in your device settings.',
         ],
       },
       {
@@ -484,7 +485,7 @@ const SECTIONS: PolicySection[] = [
   {
     title: 'App stores',
     body: [
-      "Festie's App Store and Google Play listings link to this policy. You can delete your account inside the app (Account, then Delete account) or on the web at https://festie.us/account.",
+      "Festie's App Store and Google Play listings link to this policy. You can delete your account inside the app (More, then Delete account) or on the web at https://festie.us/account.",
     ],
   },
   {
@@ -496,7 +497,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Version history',
         paragraphs: [
-          'December 23, 2026: added festival organizers and what they can see; corrected how long we keep notification history and backups; Spotify cookies; how to confirm deletion if you use Apple or Google. No new use of the data we already had.',
+          'December 29, 2026: added festival organizers and what they can see; corrected how long we keep notification history and backups; Spotify cookies; how to confirm deletion if you use Apple or Google. No new use of the data we already had.',
           'November 18, 2026: clarified the examples of sign-up source tags. No change in how we collect, use or share data.',
           'November 3, 2026: full rewrite of this policy.',
         ],
@@ -580,7 +581,7 @@ export default function PrivacyScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.effective}>Effective {EFFECTIVE_DATE}</Text>
+        <Text style={styles.effective}>Effective {EFFECTIVE_DATE}. {PREVIOUS_POLICY_NOTE}</Text>
         <View style={styles.contactCard}>
           <Text style={styles.sectionTitle} accessibilityRole="header">
             In short

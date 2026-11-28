@@ -54,7 +54,7 @@ Backups: up to 13 weeks, encrypted. Security log (IP address with sign-ins): up 
 | Question | Answer | Source |
 |---|---|---|
 | Data encrypted in transit | Yes, HTTPS | policy section 13 |
-| Way to request deletion | Yes. In the app (Account, Delete account) and at `https://festie.us/delete-account` | `public/delete-account.html`, policy sections 8 and 14 |
+| Way to request deletion | Yes. In the app (More, Delete account) and at `https://festie.us/delete-account` | `public/delete-account.html`, policy sections 8 and 14 |
 | Data deleted on request | Yes. Account returns for 30 days, then deletion; backups age out within 13 weeks | policy section 8 |
 | Ads | None | policy section 3 |
 | Data sold | No | policy section 4 |

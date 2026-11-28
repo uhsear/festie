@@ -18,7 +18,7 @@ Festie is a festival crew-coordination app. These notes explain the features App
 - The user turns it on for one crew at a time and picks when it stops.
 - Sharing stops at the chosen time.
 - Background location is used only when the user keeps sharing with the phone locked.
-- To stop everything at once, open Account, then Privacy, then Stop all sharing.
+- To stop everything at once, open More, then Privacy, then Stop all sharing.
 
 ## SOS
 
@@ -36,7 +36,7 @@ Festie is a festival crew-coordination app. These notes explain the features App
 
 ## Account deletion
 
-- Open Account, then Delete account.
+- Open More, then Delete account.
 
 ## Push notifications
 
