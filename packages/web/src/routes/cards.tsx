@@ -188,7 +188,7 @@ function CardsViewInner() {
         <PhaseHomeActions
           actions={actions}
           onDismiss={() => dismissPhaseBand(phase)}
-          trailing={user ? <OfflineStatusChip remind /> : null}
+          trailing={user ? <OfflineStatusChip remind compact /> : null}
         />
       ) : null}
 

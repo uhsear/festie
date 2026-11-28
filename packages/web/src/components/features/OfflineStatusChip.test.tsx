@@ -67,15 +67,26 @@ describe('OfflineStatusChip', () => {
     vi.useRealTimers();
   });
 
-  it('keeps the reminder sentence for screen readers but shows only the button on a phone', () => {
+  it('compact: keeps the reminder sentence for screen readers but shows only the button on a phone', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    h.days = [{ date: '2026-11-10' }];
+    vi.setSystemTime(Date.UTC(2026, 10, 9, 18, 0));
+    const { getByText } = render(<OfflineStatusChip remind compact />);
+    const sentence = getByText('Download the lineup on wifi so it works without signal.');
+    expect(sentence.className).toContain('max-sm:sr-only');
+    // The box styling starts at sm, so a phone gets a bare button that fits beside other chips.
+    expect(sentence.parentElement!.className).not.toMatch(/(^|\s)(border|bg-bg-secondary|px-3)(\s|$)/);
+    vi.useRealTimers();
+  });
+
+  it('standing alone, the reminder sentence stays visible on a phone', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     h.days = [{ date: '2026-11-10' }];
     vi.setSystemTime(Date.UTC(2026, 10, 9, 18, 0));
     const { getByText } = render(<OfflineStatusChip remind />);
     const sentence = getByText('Download the lineup on wifi so it works without signal.');
-    expect(sentence.className).toContain('max-sm:sr-only');
-    // The box styling starts at sm, so a phone gets a bare button that fits beside other chips.
-    expect(sentence.parentElement!.className).not.toMatch(/(^|\s)(border|bg-bg-secondary|px-3)(\s|$)/);
+    expect(sentence.className).not.toContain('sr-only');
+    expect(sentence.parentElement!.className).toMatch(/(^|\s)border(\s|$)/);
     vi.useRealTimers();
   });
 
