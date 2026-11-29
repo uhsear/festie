@@ -30,7 +30,7 @@ Festie is a festival crew-coordination app. These notes explain the features App
 - Open Crew, then Members, then tap Report or block next to a member.
 - A report goes to an admin queue, and the support inbox gets a notice with the report id and reason.
 - A blocked member's picks, notes, status, location, polls, rides and packing items are hidden from the user who blocked them.
-- There is no word filter: content is visible only to members of a crew the user joined by invite.
+- Usernames, display names and crew names are checked against a word filter when they are set, and a name with a blocked word is rejected with a message. Other content is visible only to members of a crew the user joined by invite, and members can report or block each other as above.
 
 ## Camera
 

@@ -18,7 +18,7 @@ export const COPY = {
     hint: 'Your stats & top sets after the festival',
     ready: 'Festival Wrap ready', readyHint: 'Your Festival Wrap is ready to view', icon: 'wrap',
     pending: {
-      title: 'Festival Wrap coming soon',
+      title: 'Your Festival Wrap unlocks after the festival',
       description: "We'll put together your highlights the day after the festival ends.",
     },
     empty: {

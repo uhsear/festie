@@ -135,7 +135,7 @@ describe('a11y names start with the visible text (WCAG 2.5.3)', () => {
 
 describe('COPY.wrap pending states', () => {
   it('name the festival Wrap and give both states a title and a description', () => {
-    expect(COPY.wrap.pending.title).toBe(`${COPY.wrap.name} coming soon`);
+    expect(COPY.wrap.pending.title).toBe(`Your ${COPY.wrap.name} unlocks after the festival`);
     for (const s of [COPY.wrap.pending, COPY.wrap.empty]) {
       expect(s.title.length).toBeGreaterThan(0);
       expect(s.description.length).toBeGreaterThan(0);
