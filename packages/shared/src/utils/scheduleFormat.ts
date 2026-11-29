@@ -72,6 +72,8 @@ export function setLabel(set: FestivalSet | undefined, fallbackId: string): stri
 
 export interface DayChip {
   label: string;
+  /** Compact chip text: a weekday label shortened to 'Sat'; any other label kept whole. */
+  short: string;
   date: string | null;
   a11y: string;
 }
@@ -100,14 +102,15 @@ function reconcileWeekdayLabel(label: string, d: Date | null): string {
 /** Day chip text: label (or weekday), short date, and a screen-reader string. */
 export function formatDayChip(day: Pick<FestivalDay, 'date' | 'label'>): DayChip {
   const d = dayKeyDate(day.date);
-  const short = d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
+  const shortDate = d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
   const long = d ? d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : null;
   const label = reconcileWeekdayLabel(
     day.label?.trim() || (d ? d.toLocaleDateString('en-US', { weekday: 'long' }) : '') || day.date || 'Day',
     d,
   );
-  const date = short && !label.includes(short) ? short : null;
-  return { label, date, a11y: date && long ? `${label}, ${long}` : label };
+  const date = shortDate && !label.includes(shortDate) ? shortDate : null;
+  const short = d && BARE_WEEKDAY.test(label) ? d.toLocaleDateString('en-US', { weekday: 'short' }) : label;
+  return { label, short, date, a11y: date && long ? `${label}, ${long}` : label };
 }
 
 /** 'Saturday, Nov 7', or the label alone when the day has no date. */

@@ -166,6 +166,7 @@ describe('formatDayChip', () => {
   it('adds the date beside a weekday label', () => {
     expect(formatDayChip({ date: '2026-11-07', label: 'Saturday' })).toEqual({
       label: 'Saturday',
+      short: 'Sat',
       date: 'Nov 7',
       a11y: 'Saturday, November 7',
     });
@@ -177,6 +178,7 @@ describe('formatDayChip', () => {
   it('corrects a weekday label that contradicts the date (Dec 27 2026 is a Sunday)', () => {
     expect(formatDayChip({ date: '2026-12-27', label: 'Saturday' })).toEqual({
       label: 'Sunday',
+      short: 'Sun',
       date: 'Dec 27',
       a11y: 'Sunday, December 27',
     });
@@ -186,11 +188,21 @@ describe('formatDayChip', () => {
   it('omits the date when the label has it or the date is invalid', () => {
     expect(formatDayChip({ date: '2026-11-07', label: 'Sat Nov 7' })).toEqual({
       label: 'Sat Nov 7',
+      short: 'Sat Nov 7',
       date: null,
       a11y: 'Sat Nov 7',
     });
-    expect(formatDayChip({ date: 'soon' })).toEqual({ label: 'soon', date: null, a11y: 'soon' });
+    expect(formatDayChip({ date: 'soon' })).toEqual({ label: 'soon', short: 'soon', date: null, a11y: 'soon' });
     expect(formatDayChip({ date: '' }).label).toBe('Day');
+  });
+  it('shortens only a weekday label for the compact chip', () => {
+    expect(formatDayChip({ date: '2026-11-07', label: 'Saturday' }).short).toBe('Sat');
+    expect(formatDayChip({ date: '2026-11-07', label: 'Sat' }).short).toBe('Sat');
+    expect(formatDayChip({ date: '2026-11-07' }).short).toBe('Sat');
+    expect(formatDayChip({ date: '2026-12-27', label: 'Saturday' }).short).toBe('Sun');
+    expect(formatDayChip({ date: '2026-11-07', label: 'Day 1' }).short).toBe('Day 1');
+    expect(formatDayChip({ date: '2026-11-07', label: 'Opening Night' }).short).toBe('Opening Night');
+    expect(formatDayChip({ date: 'soon', label: 'Saturday' }).short).toBe('Saturday');
   });
 });
 
