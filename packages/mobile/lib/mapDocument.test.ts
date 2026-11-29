@@ -145,6 +145,15 @@ describe('map document place taps and camera padding', () => {
     expect(body('applyAmenityZoom')).toContain("classList.contains('festie-amenity')");
   });
 
+  it('keeps amenities visible at every zoom while authoring is armed', () => {
+    expect(html).toContain('var AUTHORING_ON = false;');
+    expect(body('applyAmenityZoom')).toContain('!AUTHORING_ON && isFinite(zoom) && zoom < AMENITY_MIN_ZOOM');
+    const setter = html.slice(html.indexOf('window.__festieSetAuthoring'));
+    const setterBody = setter.slice(0, setter.indexOf('map.on('));
+    expect(setterBody).toContain("AUTHORING_ON = AUTHORING !== 'off';");
+    expect(setterBody).toContain('applyAmenityZoom(map);');
+  });
+
   it('keeps pursue-select and the popup on live markers', () => {
     expect(body('renderLive')).toContain("type: 'pursue-select'");
     expect(body('renderLive')).toContain('setPopup');

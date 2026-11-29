@@ -414,7 +414,7 @@ describe('DetailPanel', () => {
       currentProfile: null,
     });
     render(<DetailPanel {...defaultProps} />);
-    expect(screen.getByText('Join this festival to save notes and reminders.')).toBeInTheDocument();
+    expect(screen.getByText(GUEST_PROMPT_COPY.joinForNotes)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /note/i })).not.toBeInTheDocument();
   });
 

@@ -403,7 +403,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
               />
             ) : user ? (
               <p className="text-[length:var(--font-size-14)] text-text-secondary leading-normal">
-                Join this festival to save notes and reminders.
+                {GUEST_PROMPT_COPY.joinForNotes}
               </p>
             ) : (
               <div className="p-4 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-glass-border">

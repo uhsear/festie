@@ -352,6 +352,9 @@ export function buildMapHtml(
     // authoring is armed. PLACEMENT and AUTHORING live inside init(), so their
     // setters keep this top-level copy in step for renderPins/renderMapData.
     var PLACE_TAPS = true;
+    // Mirrors the web rule: while any authoring mode is armed, amenities stay visible
+    // at every zoom so an organiser sees what they just dropped.
+    var AUTHORING_ON = false;
 
     // The saved archive is read by byte range over the bridge. RN owns the file
     // and answers each request with that slice as base64, so no message or string
@@ -526,7 +529,8 @@ export function buildMapHtml(
     // Amenity markers hide below this zoom (shared AMENITY_MIN_ZOOM); stages never do.
     var AMENITY_MIN_ZOOM = ${AMENITY_MIN_ZOOM};
     function applyAmenityZoom(map) {
-      var hidden = map.getZoom() < AMENITY_MIN_ZOOM;
+      var zoom = map.getZoom();
+      var hidden = !AUTHORING_ON && isFinite(zoom) && zoom < AMENITY_MIN_ZOOM;
       MAPDATA_MARKERS.forEach(function (m) {
         var el = m.getElement();
         if (el.classList.contains('festie-amenity')) el.classList.toggle('festie-amenity-hidden', hidden);
@@ -733,6 +737,8 @@ export function buildMapHtml(
             ? mode : 'off';
           post({ type: 'authoring', mode: AUTHORING });
           PLACE_TAPS = !PLACEMENT && AUTHORING === 'off';
+          AUTHORING_ON = AUTHORING !== 'off';
+          applyAmenityZoom(map);
         };
         map.on('click', function (e) {
           if (!PLACEMENT || !e || !e.lngLat) return;
