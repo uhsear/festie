@@ -106,6 +106,7 @@ export function createRatingsStore(pool: Pool) {
     },
 
     async getCrewRatings(crewId: string, festivalId: string, { cursor, limit = 50 }: any = {}) {
+      // No note: a rating note is private to its author, so crewmates never get it.
       const params: any[] = [crewId, festivalId, limit + 1];
       let cursorClause = '';
       if (cursor) {
@@ -114,7 +115,7 @@ export function createRatingsStore(pool: Pool) {
       }
       const result = await pool.query(
         `
-        SELECT r.id, r.set_id AS "setId", r.user_id AS "userId", r.rating, r.note,
+        SELECT r.id, r.set_id AS "setId", r.user_id AS "userId", r.rating,
                u.username, s.artist
         FROM set_ratings r
         JOIN festival_sets s ON s.id = r.set_id

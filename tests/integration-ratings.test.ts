@@ -658,6 +658,41 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
       .expect(403);
   });
 
+  test('crew ratings never send a rating note, not even the caller\'s own', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const stamp = Date.now();
+    const alice = await registerUser(server, 'ratings-note-a-' + stamp);
+    const bob = await registerUser(server, 'ratings-note-b-' + stamp);
+    await joinFestivalProfile(server, alice.token);
+    await joinFestivalProfile(server, bob.token);
+    const crew = await createCrew(server, alice.token);
+    await joinCrew(server, bob.token, crew.inviteCode);
+
+    for (const [user, note] of [[alice, 'alice secret'], [bob, 'bob secret']] as const) {
+      await server.request
+        .post('/api/v1/ratings/set-a')
+        .set('x-user-token', user.token)
+        .send({ rating: 4, note })
+        .expect(200);
+    }
+
+    const read = async (token: string) => {
+      const res = await server.request
+        .get(`/api/v1/ratings/crew/${crew.id}/festival/fest-1`)
+        .set('x-user-token', token)
+        .expect(200);
+      return res.body.data.ratings as any[];
+    };
+    for (const token of [alice.token, bob.token]) {
+      const rows = await read(token);
+      assert.equal(rows.length, 2);
+      for (const row of rows) assert.ok(!('note' in row), 'crew ratings must not carry a note field');
+      assert.ok(!JSON.stringify(rows).includes('secret'));
+    }
+  });
+
   test('rating and marking caught need a profile for the festival, and a published festival (SEC-RATINGS-OPEN)', async () => {
     const server = await startServer();
     servers.push(server);
