@@ -61,7 +61,7 @@ export interface QueuedMutation {
   maybeSent?: boolean;
 }
 
-async function readQueueRaw(): Promise<QueuedMutation[]> {
+export async function readQueueRaw(): Promise<QueuedMutation[]> {
   try {
     const raw = await Promise.resolve(getStorage().getItem(QUEUE_KEY));
     if (!raw) return [];
