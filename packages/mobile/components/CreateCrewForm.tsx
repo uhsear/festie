@@ -46,7 +46,8 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
     () => crewFestivalChoices(festivals, currentFestival?.id),
     [festivals, currentFestival?.id],
   );
-  const chosen = choices.find((f) => f.id === pickedId) ?? choices.find((f) => f.id === currentFestival?.id) ?? choices[0];
+  // choices puts the current festival first unless it is past, as on web.
+  const chosen = choices.find((f) => f.id === pickedId) ?? choices[0];
   const cap = crewCapState(crews, chosen?.id);
   const trimmed = name.trim();
   const canSubmit = !!chosen && !cap.atCap && !!trimmed && !busy;

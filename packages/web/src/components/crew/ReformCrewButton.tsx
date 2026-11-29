@@ -4,7 +4,7 @@ import { CalendarPlus } from 'lucide-react';
 import { useCrewStore } from '@festie/shared/stores';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import type { ReformCrewResponse } from '@festie/shared/types';
-import { sortFestivalsForPicker } from '@festie/shared/utils';
+import { crewFestivalChoices } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 import { inputBase } from '../../lib/styles';
@@ -46,9 +46,9 @@ export default function ReformCrewButton({ crewId, sourceFestivalId, crewName }:
     if (open) selectRef.current?.focus();
   }, [open]);
 
-  // Offer every festival except the source crew's own, upcoming first and past last.
+  // Offer every festival except the source crew's own and past ones, in picker order.
   const options = useMemo(
-    () => sortFestivalsForPicker(festivals.filter((f) => f.id !== sourceFestivalId)),
+    () => crewFestivalChoices(festivals.filter((f) => f.id !== sourceFestivalId), null),
     [festivals, sourceFestivalId],
   );
 

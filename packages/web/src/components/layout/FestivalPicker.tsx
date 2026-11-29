@@ -3,8 +3,8 @@ import { Check, ChevronDown, Share2 } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import {
   buildFestivalPageUrl,
+  festivalPickerSections,
   formatFestivalDateRange,
-  groupFestivalsByStatus,
 } from '@festie/shared/utils';
 import { DISCOVER_COPY, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
@@ -39,14 +39,11 @@ export default function FestivalPicker() {
     const matches = q
       ? festivals.filter((f) => f.name.toLowerCase().includes(q) || (f.location ?? '').toLowerCase().includes(q))
       : festivals;
-    // Past goes last so a finished edition never sits above one that has not happened yet.
-    const g = groupFestivalsByStatus(matches);
-    return [
-      { key: 'live', heading: 'Live now', items: g.live, followable: false },
-      { key: 'upcoming', heading: 'Upcoming', items: g.upcoming, followable: true },
-      { key: 'undated', heading: 'Dates to come', items: g.undated, followable: true },
-      { key: 'past', heading: 'Past', items: g.past, followable: false },
-    ].filter((group) => group.items.length > 0);
+    // Live and past festivals have nothing left to follow.
+    return festivalPickerSections(matches).map((group) => ({
+      ...group,
+      followable: group.key === 'upcoming' || group.key === 'undated',
+    }));
   }, [festivals, q]);
 
   const handleOpenChange = (next: boolean) => {

@@ -3,7 +3,6 @@ import type { FestivalDay, FestivalSet, LineupEntry, Stage } from '@festie/share
 import {
   LINEUP_VIEW_KEY,
   interestedRows,
-  groupFestivalsByStatus,
   markedWithoutSet,
   type LineupCover,
 } from '@festie/shared/utils';
@@ -79,25 +78,10 @@ describe('one lineup view key and hook', () => {
 });
 
 describe('festival picker order', () => {
-  it('FK 2026 (over) sits under past while FK 2027 stays upcoming', () => {
-    const fest = (id: string, name: string, startDate: string, endDate: string) =>
-      ({ id, name, startDate, endDate, createdAt: '', updatedAt: '' });
-    const g = groupFestivalsByStatus(
-      [
-        fest('fk-2026', 'Forbidden Kingdom 2026', '2026-03-06', '2026-03-08'),
-        fest('nc-2026', 'Night Circus 2026', '2026-12-04', '2026-12-05'),
-        fest('fk-2027', 'Forbidden Kingdom 2027', '2027-03-05', '2027-03-07'),
-      ],
-      new Date('2026-11-29T12:00:00'),
-    );
-    expect(g.upcoming.map((f) => f.id)).toEqual(['nc-2026', 'fk-2027']);
-    expect(g.past.map((f) => f.id)).toEqual(['fk-2026']);
-  });
-
-  it('the mobile list puts past festivals last under a Past heading', () => {
+  // The order itself is tested once, in shared festivalTime.test.ts (festivalPickerSections).
+  it('the mobile list renders the shared picker sections', () => {
     const list = read('components/FestivalList.tsx');
-    expect(list).toContain('groupFestivalsByStatus(');
-    expect(list).toContain("key: 'heading-past', label: 'Past'");
+    expect(list).toContain('festivalPickerSections(festivals)');
     expect(list).not.toContain('splitBySeries(');
   });
 });

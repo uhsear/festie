@@ -5,7 +5,7 @@ import * as Sentry from '@sentry/react-native';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import { COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
-import { buildFestivalPageUrl, formatFestivalDateRange, festivalStatus, groupFestivalsByStatus, type FestivalStatus } from '@festie/shared/utils';
+import { buildFestivalPageUrl, formatFestivalDateRange, festivalPickerSections, festivalStatus, type FestivalStatus } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
@@ -320,21 +320,15 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
   const haptics = useHaptics();
 
-  // Order: live first, then upcoming (soonest first), then festivals with dates to come, then past
-  // (most recently ended first) under a "Past" heading, so a finished edition never sits above one
-  // that has not happened yet.
-  const listRows = useMemo<ListRow[]>(() => {
-    const g = groupFestivalsByStatus(festivals);
-    const festivalRow = (festival: Festival): ListRow => ({ kind: 'festival', key: festival.id, festival });
-    const current = [...g.live, ...g.upcoming, ...g.undated].map(festivalRow);
-    return [
-      ...current,
-      ...(current.length > 0 && g.past.length > 0
-        ? [{ kind: 'heading' as const, key: 'heading-past', label: 'Past' }]
-        : []),
-      ...g.past.map(festivalRow),
-    ];
-  }, [festivals]);
+  // The shared picker sections, each under its heading, as on web: Live now, Upcoming, Dates to come, Past.
+  const listRows = useMemo<ListRow[]>(
+    () =>
+      festivalPickerSections(festivals).flatMap((section): ListRow[] => [
+        { kind: 'heading', key: `heading-${section.key}`, label: section.heading },
+        ...section.items.map((festival): ListRow => ({ kind: 'festival', key: festival.id, festival })),
+      ]),
+    [festivals],
+  );
 
   const handleRefresh = useCallback(() => {
     loadFestivals().catch(() => {});
