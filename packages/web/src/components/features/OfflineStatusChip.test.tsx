@@ -71,6 +71,7 @@ describe('OfflineStatusChip', () => {
   it('compact: keeps the reminder sentence for screen readers but shows only the button on a phone', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     h.days = [{ date: '2026-11-10' }];
+    h.hook.hasMap = false;
     vi.setSystemTime(Date.UTC(2026, 10, 9, 18, 0));
     const { getByText } = render(<OfflineStatusChip remind compact />);
     const sentence = getByText('Download the lineup on wifi so it works without signal.');
@@ -83,6 +84,7 @@ describe('OfflineStatusChip', () => {
   it('standing alone, the reminder sentence stays visible on a phone', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     h.days = [{ date: '2026-11-10' }];
+    h.hook.hasMap = false;
     vi.setSystemTime(Date.UTC(2026, 10, 9, 18, 0));
     const { getByText } = render(<OfflineStatusChip remind />);
     const sentence = getByText('Download the lineup on wifi so it works without signal.');
