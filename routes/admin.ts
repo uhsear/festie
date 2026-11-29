@@ -31,6 +31,7 @@ import mountAdminUserRoutes from './admin-users.js';
 import mountAdminAuditRoutes from './admin-audit.js';
 import mountAdminBulkRoutes from './admin-bulk.js';
 import mountAdminPolicyNoticeRoutes from './admin-policy-notice.js';
+import mountAdminReportRoutes from './admin-reports.js';
 import * as spotify from '../lib/spotify.js';
 import { z } from 'zod';
 import { sanitizeLinkRecord, spotifyBackfillSchema } from '../lib/schemas.js';
@@ -227,6 +228,7 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
   mountAdminAuditRoutes({ router, deps, ctx }); // /audit
   mountAdminBulkRoutes({ router, deps, ctx }); // /bulk/*, /crews*
   mountAdminPolicyNoticeRoutes({ router, deps, ctx }); // /policy-notice
+  mountAdminReportRoutes({ router, deps, ctx }); // /reports
 
   // ── GET /ref-counts — anonymous sign-ups per ?ref= source (migration 070) ──
   router.get('/ref-counts', adminAuth, validateQuery(schemas.adminRefCountsQuery), async (req: Request, res: Response) => {

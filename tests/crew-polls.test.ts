@@ -1172,6 +1172,7 @@ describe('routes/crew-polls.js — POST /:crewId/polls/:pollId/nudge', () => {
       crewId: 'crew-1',
       userIds: ['user-2', 'user-3'],
       kind: 'poll',
+      actorId: 'user-1',
       text: 'testuser is waiting for your vote: Where should we camp?',
     });
   });

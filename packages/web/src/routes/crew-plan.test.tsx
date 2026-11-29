@@ -12,7 +12,10 @@ const uiState: Record<string, unknown> = { offlineMode: false, pendingSync: 0, s
 const activeCrew = { status: 'ready', crew: null as unknown, crews: [] as unknown[], retry: vi.fn() };
 const crewFestival = { state: 'match', festivalName: 'Forbidden Kingdom', retry: vi.fn() };
 const hubState: Record<string, unknown> = {};
-const savePick = vi.fn(() => Promise.resolve());
+const savePick = vi.fn((..._a: unknown[]) => Promise.resolve());
+const removePick = vi.fn((..._a: unknown[]) => Promise.resolve());
+const toastUndo = vi.fn();
+const toastError = vi.fn();
 const navigate = vi.fn(() => Promise.resolve());
 
 vi.mock('@festie/shared/stores', () => ({
@@ -25,8 +28,10 @@ vi.mock('@festie/shared/hooks', () => ({
   useActiveCrew: () => activeCrew,
   useCrewFestival: () => crewFestival,
   useCrewHub: () => hubState,
-  usePicks: () => ({ savePick }),
+  usePicks: () => ({ savePick, removePick }),
 }));
+
+vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toastUndo, toastError }) }));
 
 // The faces row has its own test; here it only has to lead the page.
 vi.mock('../components/crew/CrewFacesRow', () => ({ default: () => <div data-testid="crew-faces" /> }));
@@ -144,6 +149,9 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(FIXED_NOW);
   savePick.mockClear();
+  removePick.mockClear();
+  toastUndo.mockClear();
+  toastError.mockClear();
   navigate.mockClear();
   activeCrew.status = 'ready';
   activeCrew.retry = vi.fn();
@@ -281,6 +289,24 @@ describe('CrewPlanView', () => {
     hubState.myPicks = { s1: 'maybe' };
     render(<CrewPlanView />);
     expect(screen.queryByRole('button', { name: 'Add Disclosure to my picks' })).not.toBeInTheDocument();
+  });
+
+  it('Add shows an Added toast whose Undo removes the pick', () => {
+    render(<CrewPlanView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Disclosure to my picks' }));
+    expect(toastUndo).toHaveBeenCalledWith('Added Disclosure.', expect.any(Function));
+    (toastUndo.mock.calls[0] as unknown as [string, () => void])[1]();
+    expect(removePick).toHaveBeenCalledWith('f1', 's1');
+  });
+
+  it('a rejected Add shows the error toast instead of failing silently', async () => {
+    const err = new Error('nope');
+    savePick.mockImplementationOnce(() => Promise.reject(err));
+    render(<CrewPlanView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Disclosure to my picks' }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(toastError).toHaveBeenCalledWith(err, "Couldn't add the pick. Try again.");
   });
 
   it('a member sees who to ask and no Set Home Base button', () => {

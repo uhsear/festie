@@ -41,6 +41,8 @@ interface Props {
   onWrap?: () => void;
   /** Walk to the next set's stage, when a recent fix exists. */
   walk?: StageWalk | null;
+  /** Which crewmates picked a set; null or absent hides the line. */
+  getCrewLine?: (setId: string) => string | null;
 }
 
 const DAY_MS = 86_400_000;
@@ -115,6 +117,7 @@ export default function NowHero({
   onBrowse,
   onWrap,
   walk,
+  getCrewLine,
 }: Props) {
   const { phase, current, upcoming, todayCount, startsAt, startsAtTimed } = selection;
   const live = current.length > 0;
@@ -127,6 +130,7 @@ export default function NowHero({
       <div className="flex flex-col gap-2">
         {current.map(({ set, end }: DayOfSet) => {
           const stage = getStageName(set.stageId) || '';
+          const crewLine = getCrewLine?.(set.id);
           return (
             <div
               key={set.id}
@@ -135,12 +139,13 @@ export default function NowHero({
             >
               <RowOpenButton
                 onClick={() => onOpenSet(set)}
-                label={`${name(set)} playing now${stage ? ` at ${stage}` : ''}, ${fmtTimeLeft(end, nowMs)}. Open details`}
+                label={`${name(set)} playing now${stage ? ` at ${stage}` : ''}, ${fmtTimeLeft(end, nowMs)}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
               />
               <span className={LEAD_NAME} style={{ color: getStageColor?.(set.stageId) }}>
                 <ArtistName set={set} separator={b2bSeparator} />
               </span>
               {stage && <span className="block type-label text-text-secondary mt-1">{stage}</span>}
+              {crewLine && <span className="block type-caption text-text-secondary mt-1" data-testid="fm-crew-line">{crewLine}</span>}
               <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-2">
                 <span className="type-display-xl tabular-nums text-text-primary" data-testid="fm-lead-countdown">
                   {fmtTimeLeft(end, nowMs)}
@@ -200,18 +205,20 @@ export default function NowHero({
     const mins = Math.floor((next.start - nowMs) / 60_000);
     const imminent = mins <= IMMINENT_MIN;
     const startsIn = fmtStartsIn(next.start, nowMs, timeZone);
+    const crewLine = getCrewLine?.(next.set.id);
     // Past 12 hours the countdown is already a weekday and clock, so a second clock would repeat it.
     const relative = startsInIsRelative(next.start, nowMs);
     body = (
       <div key={next.set.id} data-testid="fm-next-hero" className={cn(card, 'border-border')}>
         <RowOpenButton
           onClick={() => onOpenSet(next.set)}
-          label={`Next: ${name(next.set)}${stage ? ` at ${stage}` : ''}, ${startsIn}${walk ? `, ${walk.minutes} minute walk${walk.late ? ', leave now' : ''}` : ''}. Open details`}
+          label={`Next: ${name(next.set)}${stage ? ` at ${stage}` : ''}, ${startsIn}${walk ? `, ${walk.minutes} minute walk${walk.late ? ', leave now' : ''}` : ''}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
         />
         <span className="block type-micro text-text-secondary">Next</span>
         <span className={cn(LEAD_NAME, 'mt-1')} style={{ color: getStageColor?.(next.set.stageId) }}>
           <ArtistName set={next.set} separator={b2bSeparator} />
         </span>
+        {crewLine && <span className="block type-caption text-text-secondary mt-1" data-testid="fm-crew-line">{crewLine}</span>}
         <span className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-3">
           {stage && (
             <span className="flex items-center gap-1.5 type-label text-text-primary min-w-0">

@@ -26,6 +26,7 @@ interface PicksHeaderProps {
   listenSection: ReactElement | null;
   noPicks: boolean;
   orderRow: ReactElement | null;
+  pickCount: number;
   searchField: ReactElement | null;
   setClashY: Dispatch<SetStateAction<number | null>>;
   summaryRow: ReactElement | null;
@@ -43,6 +44,7 @@ export default function PicksHeader({
   listenSection,
   noPicks,
   orderRow,
+  pickCount,
   searchField,
   setClashY,
   summaryRow,
@@ -54,7 +56,7 @@ export default function PicksHeader({
   const largeText = useLargeText();
   return (
 <View>
-  {!user ? <GuestPicksBanner /> : null}
+  {!user ? <GuestPicksBanner pickCount={pickCount} /> : null}
   <View style={[styles.headerActions, largeText && styles.headerActionsLarge]}>
     {calendarButton}
     <TouchableOpacity

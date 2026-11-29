@@ -10,10 +10,12 @@ interface Props {
   b2bSeparator?: string;
   getStageName: (stageId: string) => string | undefined;
   onOpenSet: (set: FestivalSet) => void;
+  /** Which crewmates picked a set; null or absent hides the line. */
+  getCrewLine?: (setId: string) => string | null;
 }
 
 /** Compact rows for the sets after the one in the hero. */
-export default function UpNextList({ items, nowMs, timeZone, b2bSeparator, getStageName, onOpenSet }: Props) {
+export default function UpNextList({ items, nowMs, timeZone, b2bSeparator, getStageName, onOpenSet, getCrewLine }: Props) {
   if (items.length === 0) return null;
   return (
     <section aria-labelledby="fm-next-title" className="flex flex-col gap-2">
@@ -26,6 +28,7 @@ export default function UpNextList({ items, nowMs, timeZone, b2bSeparator, getSt
           const name = artistDisplayName(set, b2bSeparator);
           const stage = getStageName(set.stageId) || '';
           const startsIn = fmtStartsIn(start, nowMs, timeZone);
+          const crewLine = getCrewLine?.(set.id);
           return (
             <li key={set.id}>
               <div
@@ -34,7 +37,7 @@ export default function UpNextList({ items, nowMs, timeZone, b2bSeparator, getSt
               >
                 <RowOpenButton
                   onClick={() => onOpenSet(set)}
-                  label={`${name}${stage ? ` at ${stage}` : ''}, ${startsIn}. Open details`}
+                  label={`${name}${stage ? ` at ${stage}` : ''}, ${startsIn}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
                 />
                 <span className="type-numeral text-text-primary w-18 shrink-0">{fmtZonedClock(start, timeZone)}</span>
                 <span className="min-w-0 flex-1">
@@ -42,6 +45,7 @@ export default function UpNextList({ items, nowMs, timeZone, b2bSeparator, getSt
                     <ArtistName set={set} separator={b2bSeparator} />
                   </span>
                   {stage && <span className="block type-caption text-text-secondary truncate">{stage}</span>}
+                  {crewLine && <span className="block type-caption text-text-secondary break-words" data-testid="fm-crew-line">{crewLine}</span>}
                 </span>
                 <span className="type-caption text-accent-aqua tabular-nums shrink-0">{startsIn}</span>
               </div>

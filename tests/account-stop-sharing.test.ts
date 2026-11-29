@@ -19,7 +19,7 @@ const helpers = skip ? null : await import('./_integration-helpers');
 
 function stubApp(stores: Record<string, unknown>) {
   const passThrough = (_req: any, _res: any, next: any) => next();
-  const emits: Array<{ room: string; event: string; payload: any }> = [];
+  const emits: Array<{ room: string; event: string; payload: any; except?: string[] }> = [];
   const warnings: unknown[][] = [];
   const deps: any = {
     express,
@@ -41,7 +41,9 @@ function stubApp(stores: Record<string, unknown>) {
       res.status(status).json({ data: null, error: { message, code } }),
     ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
     io: { to: (room: string) => ({ emit: (event: string, payload: any) => emits.push({ room, event, payload }) }) },
-    emitter: { toCrew: (crewId: string, event: string, payload: any) => emits.push({ room: 'crew:' + crewId, event, payload }) },
+    emitter: {
+      toCrew: (crewId: string, event: string, payload: any, except: string[] = []) => emits.push({ room: 'crew:' + crewId, event, payload, except }),
+    },
     stores,
   };
   const app = express();
@@ -60,6 +62,7 @@ describe('account stop-sharing (stub deps, no database)', () => {
     const { app, emits } = stubApp({
       users: { update: async (_id: string, patch: any) => (patches.push(patch), { id: 'u1', publicSchedule: false }) },
       crewStatus: { clearLocationsForUser: async () => rows },
+      moderation: { blockedIds: async (id: string) => (id === 'u1' ? ['blocked-1'] : []) },
     });
 
     const res = await request(app).post('/stop-sharing');
@@ -81,6 +84,8 @@ describe('account stop-sharing (stub deps, no database)', () => {
     );
     assert.ok(emits.every((e) => !('still_member' in e.payload.status)), 'membership flag stays server-side');
     assert.deepEqual(emits.map((e) => e.payload.crewId), ['c1', 'c2']);
+    // A member the user blocked gets none of the re-broadcasts.
+    assert.ok(emits.every((e) => e.except?.join() === 'blocked-1'));
   });
 
   test('404 when the user is gone, 500 with the contract message on a store error', async () => {

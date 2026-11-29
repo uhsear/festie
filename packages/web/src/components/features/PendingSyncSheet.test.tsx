@@ -32,6 +32,7 @@ vi.mock('@festie/shared/stores/uiStore', () => {
     dismissFailedSync,
     clearFailedSync,
   });
+  (mockStore as unknown as { subscribe: () => () => void }).subscribe = () => () => {};
   return { useUIStore: mockStore };
 });
 
