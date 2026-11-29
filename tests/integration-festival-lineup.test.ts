@@ -168,6 +168,7 @@ describe('Integration: announced lineup', { concurrency: 1 }, () => {
       (await server.request.get('/api/v1/festivals').expect(200)).body.data.find((festival: any) => festival.id === id);
     const before = await listed();
     assert.equal(before.lineupCount, 2, 'cancelled acts are not counted');
+    assert.equal(before.timeZone, 'America/New_York', 'the list carries the zone so clients decide past in festival time');
 
     const page = await server.request.get(`/f/${before.slug}`).expect(200);
     assert.ok(page.text.includes('INFEKT') && page.text.includes('Kai'));

@@ -40,6 +40,7 @@ import {
   openPollCount,
   hasUnsettledBalance,
   balanceCents,
+  crewFestivalChoices,
 } from '@festie/shared/utils';
 import type { Crew, CrewMember, CrewOverlap, FestivalSet } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -477,7 +478,8 @@ export default function CrewScreen() {
   const handleReform = useCallback(
     (sourceCrewId: string, sourceFestivalId: string | undefined) => {
       const open = () => {
-        const options = festivals.filter((f) => f.id !== sourceFestivalId);
+        // Past festivals are no reform target; the rest come in picker order.
+        const options = crewFestivalChoices(festivals.filter((f) => f.id !== sourceFestivalId), null);
         if (options.length === 0) {
           Alert.alert('No other festivals', 'There are no other festivals to reform this crew for yet.');
           return;

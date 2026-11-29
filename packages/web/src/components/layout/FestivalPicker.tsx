@@ -3,11 +3,8 @@ import { Check, ChevronDown, Share2 } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import {
   buildFestivalPageUrl,
-  festivalStatus,
+  festivalPickerSections,
   formatFestivalDateRange,
-  groupFestivalsByStatus,
-  partitionSeriesBlocks,
-  splitBySeries,
 } from '@festie/shared/utils';
 import { DISCOVER_COPY, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
@@ -22,7 +19,7 @@ const SEARCH_THRESHOLD = 8;
 
 /**
  * Festival switcher: a pill trigger that opens a dialog grouped Live now /
- * Upcoming / Past, with dates and place. Replaces the native select, which showed
+ * Upcoming / Dates to come / Past, with dates and place. Replaces the native select, which showed
  * only names and read "Select Festival" until the list loaded.
  */
 export default function FestivalPicker() {
@@ -42,26 +39,11 @@ export default function FestivalPicker() {
     const matches = q
       ? festivals.filter((f) => f.name.toLowerCase().includes(q) || (f.location ?? '').toLowerCase().includes(q))
       : festivals;
-    // Editions of one recurring festival sit together under the series name. A series with an edition that has not
-    // ended goes ahead of the status groups, a series whose editions are all over goes after them.
-    const ordered = groupFestivalsByStatus(matches);
-    const { series, standalone } = splitBySeries([...ordered.live, ...ordered.upcoming, ...ordered.past, ...ordered.undated]);
-    const { current, ended } = partitionSeriesBlocks(series);
-    const g = groupFestivalsByStatus(standalone);
-    const seriesGroup = (block: (typeof series)[number]) => ({
-      key: `series-${block.key}`,
-      heading: block.label,
-      items: block.editions,
-      followable: null,
-    });
-    return [
-      ...current.map(seriesGroup),
-      { key: 'live', heading: 'Live now', items: g.live, followable: false },
-      { key: 'upcoming', heading: 'Upcoming', items: g.upcoming, followable: true },
-      { key: 'past', heading: 'Past', items: g.past, followable: false },
-      { key: 'undated', heading: 'Dates to come', items: g.undated, followable: true },
-      ...ended.map(seriesGroup),
-    ].filter((group) => group.items.length > 0);
+    // Live and past festivals have nothing left to follow.
+    return festivalPickerSections(matches).map((group) => ({
+      ...group,
+      followable: group.key === 'upcoming' || group.key === 'undated',
+    }));
   }, [festivals, q]);
 
   const handleOpenChange = (next: boolean) => {
@@ -98,10 +80,7 @@ export default function FestivalPicker() {
     }
   };
 
-  const renderRow = (f: Festival, groupFollowable: boolean | null) => {
-    // A series mixes statuses, so each edition decides: a festival that has not ended can be followed.
-    const status = festivalStatus(f);
-    const followable = groupFollowable ?? (status === 'upcoming' || status === null);
+  const renderRow = (f: Festival, followable: boolean) => {
     const dates = formatFestivalDateRange(f.startDate, f.endDate);
     const isCurrent = f.id === currentFestival?.id;
     const button = (

@@ -81,6 +81,14 @@ describe('groupCrewsByFestival', () => {
     expect(groups.map((g) => g.festivalId)).toEqual(['up', 'later', 'past', 'old']);
   });
 
+  it('puts undated festivals after dated upcoming ones and sorts a past current festival with past', () => {
+    const tba = fest('tba', 'Cyclops Cove', '');
+    const crews = [crew('a', 'tba'), crew('b', 'old'), crew('c', 'up'), crew('d', 'past')];
+    const groups = groupCrewsByFestival(crews, [...festivals, tba], 'past', NOW);
+    expect(groups.map((g) => g.festivalId)).toEqual(['up', 'tba', 'past', 'old']);
+    expect(groups[2]!.isCurrent).toBe(true);
+  });
+
   it('keeps server order inside a group and puts optimistic crews with unknown festivals last', () => {
     const crews = [crew('x', 'cur'), crew('opt', undefined, { _optimistic: true }), crew('y', 'cur')];
     const groups = groupCrewsByFestival(crews, festivals, 'cur', NOW);
@@ -105,9 +113,14 @@ describe('crewFestivalChoices', () => {
     const out = crewFestivalChoices([later, past, upcoming, current], 'cur', NOW);
     expect(out.map((f) => f.id)).toEqual(['cur', 'up', 'later']);
   });
-  it('keeps the current festival when it is past', () => {
-    const out = crewFestivalChoices([upcoming, past], 'past', NOW);
-    expect(out.map((f) => f.id)).toEqual(['past', 'up']);
+  it('keeps a past current festival but lists it last', () => {
+    const out = crewFestivalChoices([past, upcoming], 'past', NOW);
+    expect(out.map((f) => f.id)).toEqual(['up', 'past']);
+  });
+  it('puts undated festivals after dated upcoming ones', () => {
+    const tba = fest('tba', 'Cyclops Cove', '');
+    const out = crewFestivalChoices([tba, later, upcoming], null, NOW);
+    expect(out.map((f) => f.id)).toEqual(['up', 'later', 'tba']);
   });
   it('returns an empty list for no festivals', () => {
     expect(crewFestivalChoices([], 'cur', NOW)).toEqual([]);
