@@ -180,7 +180,7 @@ const SECTIONS: PolicySection[] = [
           'Festival organizers: A verified organizer sees counts for its own festival, such as how many people picked a set or set a reminder. It never sees names or who picked what. We show counts only when at least 20 people joined the festival, and we hide any count below 5. Announcements from an organizer reach people who follow or joined its festival, under the "Schedule changes" notification switch.',
           'Our service providers: the companies in the next section, only to run Festie for us.',
           'Festie support: If you report a member, we read the report, the reason, what you wrote and both usernames. The member you report is not told who reported them.',
-          'Members you block: You stop seeing their picks, status, location and crew posts, and stop getting notifications they cause. They stop getting your live location, your status and your SOS alerts. They can still see your picks and your crew posts.',
+          'Members you block: You stop seeing their picks, notes, status, location, polls, rides, packing items and crew activity, and stop getting notifications they cause. You still see their SOS alerts, meeting points and shared expenses. They stop getting your live location, your status and your SOS alerts. They can still see your picks and your other crew posts.',
           'Police and courts: only when the law requires it.',
           'A new owner: If Festie is sold or merged, your data passes to the new owner under this policy, and we tell you first.',
         ],
