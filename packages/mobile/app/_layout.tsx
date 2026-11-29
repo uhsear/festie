@@ -2,7 +2,7 @@
 // (and thus before zustand-persist hydrates). See bootstrap.ts.
 import '../bootstrap';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, View, StyleSheet, Appearance, useColorScheme } from 'react-native';
+import { AppState, View, StyleSheet, Appearance, Platform, useColorScheme } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments, usePathname, type Href, useRootNavigationState, router as globalRouter } from 'expo-router';
@@ -276,6 +276,9 @@ function useQueueDrain(enabled: boolean) {
   }, [enabled, offlineMode, pendingSync]);
 }
 
+// expo-notifications throws on web; picked once per platform so the hook order never changes.
+const useLastNotificationResponse = Platform.OS === 'web' ? () => null : Notifications.useLastNotificationResponse;
+
 function AuthGate() {
   const { colors } = useTokens();
   const theme = useUIStore((s) => s.theme);
@@ -386,7 +389,7 @@ function AuthGate() {
   // listener above mounts after launch and never sees it. Route it once the
   // navigator is ready (navState.key + rAF, same gating as the AuthGate redirect
   // effect), guarding against handling the same response twice.
-  const lastNotificationResponse = Notifications.useLastNotificationResponse();
+  const lastNotificationResponse = useLastNotificationResponse();
   useEffect(() => {
     if (!navState?.key) return;
     if (!lastNotificationResponse) return;
@@ -543,7 +546,8 @@ function AuthGate() {
   // mode the override is cleared ('unspecified') so useColorScheme reports the real OS scheme, which
   // is then applied to the theme. Needs app.json userInterfaceStyle 'automatic'.
   useEffect(() => {
-    Appearance.setColorScheme(followSystemTheme ? 'unspecified' : theme === 'daylight' ? 'light' : 'dark');
+    // react-native-web's Appearance has no setColorScheme.
+    if (Platform.OS !== 'web') Appearance.setColorScheme(followSystemTheme ? 'unspecified' : theme === 'daylight' ? 'light' : 'dark');
   }, [theme, followSystemTheme]);
   useEffect(() => {
     if (uiHydrated) applySystemScheme(systemScheme);
