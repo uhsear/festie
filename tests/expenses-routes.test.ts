@@ -183,6 +183,25 @@ describe('POST /crews/:crewId/expenses — paid by and uneven shares', () => {
     assert.equal(res.body.error.message, 'The person who paid must be in the crew.');
   });
 
+  test('an amount with more than two decimals is refused, not rounded', async () => {
+    const deps = buildDeps();
+    const app = await mount(deps);
+
+    for (const amount of [1.005, 8.325, 10.005, 0.015]) {
+      const res = await request(app)
+        .post('/crews/crew-1/expenses')
+        .send({ description: 'Gas', amount, splitWith: ['user-a'] })
+        .expect(400);
+      assert.match(JSON.stringify(res.body.error), /at most 2 decimal places/);
+    }
+    assert.equal(deps.stores.expenses.create.mock.callCount(), 0);
+
+    await request(app)
+      .post('/crews/crew-1/expenses')
+      .send({ description: 'Gas', amount: 1.07, splitWith: ['user-a'] })
+      .expect(201);
+  });
+
   test('paidBy defaults to the caller and the activity uses the crew currency', async () => {
     const deps = buildDeps({ currency: 'EUR' });
     const app = await mount(deps);
@@ -404,6 +423,7 @@ describe('POST /crews/:crewId/expenses/settle — payee push', () => {
     assert.equal(push.body, 'cara marked $20.00 paid to you. Open Festie to confirm you got it.');
     assert.equal(push.data.crewId, 'crew-1');
     assert.equal(push.data.expenseId, 'exp-new');
+    assert.equal(push.actorId, 'user-c');
     assert.equal(push.data.deepLink, 'https://festie.us/crew?tab=money');
     assert.equal(push.threadId, 'crew-money-crew-1');
   });
@@ -445,6 +465,7 @@ describe('POST /crews/:crewId/expenses/:expenseId/confirm', () => {
     assert.equal(pushes[0][0].userId, 'user-c');
     assert.equal(pushes[0][0].title, 'Payment not received');
     assert.equal(pushes[0][0].body, "sam99 says your $20.00 payment hasn't arrived. Check with them.");
+    assert.equal(pushes[0][0].actorId, 'user-b');
   });
 
   test('"received" logs a confirmation and sends no push', async () => {
@@ -509,6 +530,8 @@ describe('POST /crews/:crewId/expenses/remind', () => {
     assert.equal(pushes[0][0].userId, 'user-b');
     assert.equal(pushes[0][0].title, 'Settle-up reminder');
     assert.equal(pushes[0][0].body, 'alex sent a reminder: you owe them $12.40.');
+    // send() drops it when the debtor blocked the creditor.
+    assert.equal(pushes[0][0].actorId, 'user-a');
     assert.equal(deps.stores.activity.log.mock.callCount(), 0, 'a nudge is private');
 
     deps.stores.expenses.recordReminder = mock.fn(async () => false);

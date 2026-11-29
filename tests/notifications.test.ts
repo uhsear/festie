@@ -304,11 +304,11 @@ describe('Notification routes — web push', () => {
     assert.equal(registered[0].platform, 'web');
   });
 
-  test('GET /vapid-key returns 404 without keys', async () => {
+  test('GET /vapid-key returns a null key without keys, not an error status', async () => {
     const { app } = buildApp();
-    const res = await request(app).get('/vapid-key').expect(404);
-    assert.equal(res.body.error.code, 'NOT_FOUND');
-    assert.equal(res.body.error.message, 'Web push is not set up on this server.');
+    const res = await request(app).get('/vapid-key').expect(200);
+    assert.equal(res.body.data.publicKey, null);
+    assert.equal(res.headers['cache-control'], undefined);
   });
 
   test('GET /vapid-key returns the public key when both keys are set', async () => {
@@ -344,7 +344,7 @@ describe('Device token purge', () => {
     const deleteExpired = mock.fn(async () => 2);
     const log = { info: mock.fn(), warn: mock.fn(), error: mock.fn(), debug: mock.fn() };
     const ctx: any = {
-      config: { SESSION_TTL: 86400000, AUDIT_LOG_RETENTION_DAYS: 90 },
+      config: { SESSION_TTL: 86400000, AUDIT_LOG_RETENTION_DAYS: 90, LOGIN_LOCKOUT_MS: 900000 },
       state: {
         timers: [],
         rateLimits: new Map(),
@@ -359,6 +359,7 @@ describe('Device token purge', () => {
         auditLog: { cleanup: mock.fn(async () => 0) },
         crews: { meetingPoints: { expireStale: mock.fn(async () => ({ rowCount: 0 })) } },
         deviceTokens: { deleteExpired },
+        loginFailures: { purgeStaleIps: mock.fn(async () => 0) },
       },
       log,
       pool: {},

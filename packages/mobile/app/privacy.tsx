@@ -1,9 +1,10 @@
 import { View, Text, ScrollView, TouchableOpacity, Linking } from 'react-native';
 import { Stack } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
+import { GUEST_LEGAL_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
+import { openPage } from '../components/GuestLegalFooter';
 
 /**
  * Privacy Policy screen — a self-contained native mirror of the canonical
@@ -13,17 +14,18 @@ import { useListBottomInset } from '../hooks/useListBottomInset';
  * on November 3, 2026. No attorney has reviewed it.
  *
  * The web policy remains the single source of truth; this screen reproduces
- * its text word for word (effective November 18, 2026) as a typed data array so it
+ * its text word for word (effective January 10, 2027) as a typed data array so it
  * renders like the rest of the app and works offline. Emails open the mail
  * client and the Terms reference opens the web Terms of Service in an in-app
  * browser sheet.
  */
 
-const EFFECTIVE_DATE = 'November 18, 2026';
+const EFFECTIVE_DATE = 'January 10, 2027';
+const PREVIOUS_POLICY_NOTE = `The previous policy applies until ${EFFECTIVE_DATE}.`;
 const OPERATOR_NAME = 'Asir Khan';
 const CONTACT_EMAIL = 'privacy@festie.us';
 const SERVICE_URL = 'https://festie.us';
-const TERMS_URL = 'https://festie.us/terms.html';
+const DELETE_ACCOUNT_URL = 'https://festie.us/delete-account';
 
 const openEmail = () => {
   void Linking.openURL(`mailto:${CONTACT_EMAIL}`);
@@ -31,16 +33,6 @@ const openEmail = () => {
 
 const openService = () => {
   void Linking.openURL(SERVICE_URL);
-};
-
-// An in-app sheet, with the system browser as fallback.
-const openTerms = async () => {
-  try {
-    await WebBrowser.openBrowserAsync(TERMS_URL);
-  } catch (err) {
-    console.warn('terms: in-app browser failed', err);
-    void Linking.openURL(TERMS_URL);
-  }
 };
 
 interface Subsection {
@@ -61,14 +53,14 @@ const SUMMARY: string[] = [
   'Your crews see your name, photo, picks, status and payment handles. People outside your crews see nothing, unless you turn on your public schedule page or send a picks link.',
   'Live location is off until you turn it on for one crew. We do not save it.',
   'We do not use tracking or advertising cookies.',
-  'You can download your data or delete your account in Account at any time. Account › Privacy shows who can see what.',
+  'You can download your data or delete your account in More at any time. More › Privacy and sharing shows who can see what.',
 ];
 
 const SECTIONS: PolicySection[] = [
   {
     title: 'Who runs Festie',
     body: [
-      'Festie is run by an individual developer, Asir Khan, in Florida, United States. In this policy, "we" and "us" mean Asir Khan. Under EU and UK data protection law, Asir Khan is the controller of your personal data.',
+      'Festie is run by an individual developer, Asir Khan, in Florida, United States. In this policy, “we” and “us” mean Asir Khan. Under EU and UK data protection law, Asir Khan is the controller of your personal data.',
       'Email privacy@festie.us with any privacy question or request. Send security reports to security@festie.us. We answer privacy requests within 30 days.',
     ],
   },
@@ -100,6 +92,7 @@ const SECTIONS: PolicySection[] = [
           'Crews: the crews you create or join, and your role in each.',
           'Crew plans: which days you are coming, the meeting points you say you will be at, and the rides you join.',
           'What you post to a crew: statuses, expenses and payment reminders, polls and votes, packing items, rides and meeting points. Your crew sees them, and the crew activity feed records them.',
+          'Blocks and reports: the members you block, and each report you send about a member: the member, the crew, the reason and what you wrote.',
           'Sharing settings: whether your public schedule page is on, and the picks links you create.',
           'Calendar links: if you add a festival to your calendar, the private feed link for it.',
         ],
@@ -107,7 +100,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Location',
         bullets: [
-          'Location (optional): (1) Status location: when you use your location for the ETA in a crew status, the status keeps where you were. Your crew sees it until a later status replaces it with a newer position, or until you use Stop all sharing in Account. (2) Meeting points: the place of a meeting point you create. (3) Live location: when you turn it on for a crew, that crew sees where you are until the time you pick. With each position the app sends its accuracy, direction and speed, and your battery level if you turn on Show my battery level. If your battery runs low while you share, your crew feed notes it once. We do not save live location. The server holds your latest position for about two minutes so crewmates who open the app can see you.',
+          'Location (optional): (1) Status location: when you use your location for the ETA in a crew status, the status keeps where you were. Your crew sees it until a later status replaces it with a newer position, or until you use Stop all sharing in More. (2) Meeting points: the place of a meeting point you create. (3) Live location: when you turn it on for a crew, that crew sees where you are until the time you pick. With each position the app sends its accuracy, direction and speed, and your battery level if you turn on Show my battery level. If your battery runs low while you share, your crew feed notes it once. We do not save live location. The server holds your latest position for about two minutes so crewmates who open the app can see you.',
           'SOS: When you send an SOS, it can include one rough position, rounded to about 11 metres. Your crew sees it in the SOS alert and in the crew activity. We keep it with the crew activity until the crew or your account is deleted.',
           'Check-in timer: If you set a check-in timer for your crew, our server runs the timer and can keep one rough position, rounded to about 11 metres. If you do not check in by then, your crew gets an alert. We delete the timer and the position one hour after the timer ends.',
           'When we ask: The app asks for your location while it is open, and only when you use one of these features. If you choose to keep sharing live location while your phone is locked, the app asks for background location and sends your position to that crew until the time you picked. Then it stops on its own. The app never tracks you in the background in any other case.',
@@ -129,8 +122,17 @@ const SECTIONS: PolicySection[] = [
           'IP address: We also use it to limit how fast requests can arrive and to block abuse. These counters are short-lived.',
           'Sign-in sessions: a session token, when the session started and when it was last used, and a device name worked out from your browser or app, so you can tell your sessions apart. We store only a hash of each token.',
           'Error reports: When Festie hits an error, Sentry receives the error details, timings of a small sample of screens and requests, and the app or browser version. Reports from our server also carry your user ID, but never your cookies or sign-in token.',
-          'Usage counts: The website reports page-speed measurements. It also counts when the install prompt is shown, accepted or dismissed, with the user-agent text that your browser sends. None of this is linked to your account.',
+          'Usage counts: The website reports page-speed measurements. It also counts when the install prompt is shown, accepted or dismissed, with the user-agent text that your browser sends. None of this is linked to your account. We delete the install-prompt counts after 90 days.',
           'Sign-up source: Links that Festie\'s share buttons create carry a source tag in the address, such as share-festival, share-wrap, share-picks or crew-invite. If you sign up from a link with a source tag, we add one to a daily count for that tag. The count holds nothing about you.',
+        ],
+      },
+      {
+        heading: 'If you work with a festival organizer account',
+        bullets: [
+          'Organization details: the organization\'s name, contact email and the festivals it runs.',
+          'Team members: which Festie accounts belong to the organization, their role, and a log of what each member changed. Other members of the same organization see your display name in that log.',
+          'Invitations: the email address of someone invited to join the organization, even if they do not have a Festie account yet. The invitation expires after 90 days, and we delete it 120 days after we sent it. We also delete it when the invitation is accepted or cancelled.',
+          'Uploads: files the organization uploads, such as site maps.',
         ],
       },
     ],
@@ -150,7 +152,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'With your permission (consent)',
         paragraphs: [
-          'We send push notifications, use your location and turn on your public schedule page only after you choose to. You can take back your consent at any time in Account or in your device settings. This does not affect what we did before.',
+          'We send push notifications, use your location and turn on your public schedule page only after you choose to. You can take back your consent at any time in More or in your device settings. This does not affect what we did before.',
         ],
       },
       {
@@ -175,8 +177,11 @@ const SECTIONS: PolicySection[] = [
         heading: 'People and companies',
         bullets: [
           'Your crews: Members of a crew see your name, photo, picks, status, payment handles and what you post to that crew. Live location and status location go only to the crew you share them with.',
-          'Anyone with a link: If you turn on your public schedule page, anyone with its link can see your picks. It is off by default. A picks link you send works the same way for one festival, until you reset your links in Account › Privacy. These pages tell search engines not to list them.',
+          'Anyone with a link: If you turn on your public schedule page, anyone with its link can see your picks. It is off by default. A picks link you send works the same way for one festival, until you reset your links in More › Privacy and sharing. These pages tell search engines not to list them.',
+          'Festival organizers: A verified organizer sees counts for its own festival, such as how many people picked a set or set a reminder. It never sees names or who picked what. We show counts only when at least 20 people joined the festival, and we hide any count below 5. Announcements from an organizer reach people who follow or joined its festival, under the "Schedule changes" notification switch.',
           'Our service providers: the companies in the next section, only to run Festie for us.',
+          'Festie support: If you report a member, we read the report, the reason, what you wrote and both usernames. The member you report is not told who reported them.',
+          'Members you block: You stop seeing their picks, notes, status, location, polls, rides, packing items and crew activity, and stop getting notifications they cause. You still see their SOS alerts, meeting points and shared expenses. They stop getting your live location, your status and your SOS alerts. They can still see your picks and your other crew posts.',
           'Police and courts: only when the law requires it.',
           'A new owner: If Festie is sold or merged, your data passes to the new owner under this policy, and we tell you first.',
         ],
@@ -275,8 +280,7 @@ const SECTIONS: PolicySection[] = [
         bullets: [
           'OpenFreeMap: the map tiles on festival and crew maps.',
           'Expo: the app downloads its updates from Expo.',
-          'Google Fonts: the fonts on the website.',
-          "Spotify: artist photos, and the Spotify player when you open it on a set. Spotify's own privacy policy applies to the player.",
+          "Spotify: artist photos, and the Spotify player when you open it on a set. The player is Spotify's own page and may set Spotify cookies. Spotify's own privacy policy applies to the player.",
         ],
       },
       {
@@ -333,16 +337,19 @@ const SECTIONS: PolicySection[] = [
       'Your account and what you post: until you delete your account, plus the 30-day grace period below.',
       'Live location: about two minutes on the server, and never in our database.',
       'SOS position: with the crew activity, until the crew or your account is deleted.',
+      'Reports: 12 months after you send them, even if either account is deleted.',
+      'Blocks: until you unblock the member or delete your account.',
       'Security log: up to one year.',
       'Sign-in sessions: A website session ends 24 hours after you sign in. The app renews its session with a refresh token that lasts up to 90 days.',
-      'Notification history: while your account exists. The inbox shows the newest 50.',
-      'Backups: Encrypted backups rotate on a fixed schedule. Data you delete leaves the backups when the last backup that holds it is deleted.',
+      'Notification history: 90 days. The inbox shows the newest 50. We keep a record that a news alert was sent for up to a year, so you do not get it twice.',
+      'Install-prompt counts: 90 days.',
+      'Backups: up to 13 weeks. Data you delete leaves the backups when the last backup that holds it is deleted, within 13 weeks. Copies that leave our server are encrypted first.',
     ],
     subsections: [
       {
         heading: 'When you delete your account',
         paragraphs: [
-          'In Account, choose Delete account and confirm with your password. You are signed out everywhere, your devices stop getting notifications and your festival plans are hidden from others at once.',
+          'In More, choose Delete account and confirm with your password, or by signing in again if you use Apple or Google. You are signed out everywhere, your devices stop getting notifications and your festival plans are hidden from others at once.',
           "If you sign in again within 30 days, your account comes back. After 30 days we delete your account and its data for good. A crew you created passes to its longest-standing member, or is deleted if you were the only member. An expense another member paid and split with you stays in that crew's records.",
         ],
       },
@@ -357,13 +364,13 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Right of access',
         paragraphs: [
-          'In Account › Your data, choose Download my data. You get a JSON file with your account, linked sign-ins, picks and notes, caught sets, followed festivals, crews, crew days, ratings, expenses and payment reminders, polls and votes, packing items, rides, meeting points, crew activity, crew statuses (with any status location), calendar links, devices, sessions and notification settings. You can download it once a day.',
+          'In More › Offline and data, choose Download my data. You get a JSON file with your account, linked sign-ins, picks and notes, caught sets, followed festivals, crews, crew days, ratings, expenses and payment reminders, polls and votes, packing items, rides, meeting points, crew activity, crew statuses (with any status location), calendar links, devices, sessions and notification settings. You can download it once a day.',
         ],
       },
       {
         heading: 'Right of rectification',
         paragraphs: [
-          'You can change your display name, photo, email and payment handles in Account at any time. Your username cannot be changed.',
+          'You can change your display name, photo, email and payment handles in More at any time. Your username cannot be changed.',
         ],
       },
       {
@@ -375,13 +382,13 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Right to data portability',
         paragraphs: [
-          'The file from Download my data is JSON, a common machine-readable format, so you can keep it or move it to another service.',
+          'The file from Download my data is JSON, a common machine-readable format, so you can keep it or move it to another service. The file also lists the members you blocked and the reports you sent.',
         ],
       },
       {
         heading: 'Control what you share',
         paragraphs: [
-          'Turn off notification types, set quiet hours, stop live location, turn off your public schedule page, or use Stop all sharing in Account › Privacy. You can also turn off location, notifications and photo access for Festie in your device settings.',
+          'Turn off notification types, set quiet hours, stop live location, turn off your public schedule page, or use Stop all sharing in More › Privacy and sharing. You can also turn off location, notifications and photo access for Festie in your device settings.',
         ],
       },
       {
@@ -484,7 +491,7 @@ const SECTIONS: PolicySection[] = [
   {
     title: 'App stores',
     body: [
-      "Festie's App Store and Google Play listings link to this policy. You can delete your account inside the app (Account, then Delete account) or on the web at https://festie.us/account.",
+      "Festie's App Store and Google Play listings link to this policy. You can delete your account inside the app (More, then Delete account) or on the web at https://festie.us/account.",
     ],
   },
   {
@@ -496,6 +503,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Version history',
         paragraphs: [
+          'January 10, 2027: added festival organizers and what they can see; corrected how long we keep notification history and backups; Spotify cookies; how to confirm deletion if you use Apple or Google. No new use of the data we already had.',
           'November 18, 2026: clarified the examples of sign-up source tags. No change in how we collect, use or share data.',
           'November 3, 2026: full rewrite of this policy.',
         ],
@@ -506,6 +514,7 @@ const SECTIONS: PolicySection[] = [
     title: 'Other documents',
     body: [
       'Our Terms of Service set the rules for using Festie.',
+      'To delete your account, use our account deletion page.',
     ],
   },
   {
@@ -544,7 +553,7 @@ function ContactCard() {
       >
         <Text style={styles.contactLabel}>Email</Text>
         <View style={styles.contactLinkRow}>
-          <Ionicons name="mail-outline" size={16} color={t.colors.accent.aqua} />
+          <Ionicons name="mail-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.contactLink}>{CONTACT_EMAIL}</Text>
         </View>
       </TouchableOpacity>
@@ -557,7 +566,7 @@ function ContactCard() {
       >
         <Text style={styles.contactLabel}>Service</Text>
         <View style={styles.contactLinkRow}>
-          <Ionicons name="globe-outline" size={16} color={t.colors.accent.aqua} />
+          <Ionicons name="globe-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.contactLink}>{SERVICE_URL}</Text>
         </View>
       </TouchableOpacity>
@@ -578,7 +587,7 @@ export default function PrivacyScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.effective}>Effective {EFFECTIVE_DATE}</Text>
+        <Text style={styles.effective}>Effective {EFFECTIVE_DATE}. {PREVIOUS_POLICY_NOTE}</Text>
         <View style={styles.contactCard}>
           <Text style={styles.sectionTitle} accessibilityRole="header">
             In short
@@ -624,14 +633,27 @@ export default function PrivacyScreen() {
             {section.title === 'Other documents' ? (
               <TouchableOpacity
                 style={styles.linkRow}
-                onPress={() => void openTerms()}
+                onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
                 activeOpacity={0.7}
                 accessibilityRole="link"
                 accessibilityLabel="Read the Terms of Service"
               >
-                <Ionicons name="document-text-outline" size={18} color={t.colors.accent.aqua} />
+                <Ionicons name="document-text-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
                 <Text style={styles.linkText}>Terms of Service</Text>
-                <Ionicons name="open-outline" size={16} color={t.colors.accent.aqua} />
+                <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+              </TouchableOpacity>
+            ) : null}
+            {section.title === 'Other documents' ? (
+              <TouchableOpacity
+                style={styles.linkRow}
+                onPress={() => void Linking.openURL(DELETE_ACCOUNT_URL)}
+                activeOpacity={0.7}
+                accessibilityRole="link"
+                accessibilityLabel="Open the account deletion page"
+              >
+                <Ionicons name="trash-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
+                <Text style={styles.linkText}>Delete your account</Text>
+                <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
               </TouchableOpacity>
             ) : null}
 

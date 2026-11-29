@@ -4,7 +4,6 @@ import {
   LINEUP_VIEW_KEY,
   interestedRows,
   markedWithoutSet,
-  splitBySeries,
   type LineupCover,
 } from '@festie/shared/utils';
 import { read } from './read-source';
@@ -78,25 +77,12 @@ describe('one lineup view key and hook', () => {
   });
 });
 
-describe('festival picker series', () => {
-  it('FK 2026 and FK 2027 land in one series block, newest first', () => {
-    const { series, standalone } = splitBySeries([
-      { id: 'fk-2026', name: 'Forbidden Kingdom 2026', startDate: '2026-08-01' },
-      { id: 'nc-2026', name: 'North Coast 2026', startDate: '2026-09-01' },
-      { id: 'fk-2027', name: 'Forbidden Kingdom 2027', startDate: '2027-08-01' },
-    ]);
-    expect(series.map((s) => [s.label, s.editions.map((f) => f.id)])).toEqual([
-      ['Forbidden Kingdom', ['fk-2027', 'fk-2026']],
-    ]);
-    expect(standalone.map((f) => f.id)).toEqual(['nc-2026']);
-  });
-
-  it('the mobile list renders the series block', () => {
+describe('festival picker order', () => {
+  // The order itself is tested once, in shared festivalTime.test.ts (festivalPickerSections).
+  it('the mobile list renders the shared picker sections', () => {
     const list = read('components/FestivalList.tsx');
-    expect(list).toContain('splitBySeries(');
-    expect(list).toContain("kind: 'series'");
-    expect(list).toContain('partitionSeriesBlocks(');
-    expect(list).toContain('Other festivals');
+    expect(list).toContain('festivalPickerSections(festivals)');
+    expect(list).not.toContain('splitBySeries(');
   });
 });
 
@@ -108,7 +94,8 @@ describe('stale comments', () => {
 
   it('the privacy screen header names the same effective date as EFFECTIVE_DATE', () => {
     const privacy = read('app/privacy.tsx');
-    expect(privacy).toContain("const EFFECTIVE_DATE = 'November 18, 2026';");
-    expect(privacy).toContain('(effective November 18, 2026)');
+    const date = /const EFFECTIVE_DATE = '([^']+)';/.exec(privacy)?.[1];
+    expect(date).toBeTruthy();
+    expect(privacy).toContain(`(effective ${date})`);
   });
 });

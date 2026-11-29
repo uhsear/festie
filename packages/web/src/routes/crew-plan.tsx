@@ -2,7 +2,8 @@ import React, { useEffect } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { useActiveCrew, useCrewFestival, useCrewHub, usePicks } from '@festie/shared/hooks';
+import { useToast } from '../lib/toastContext';
+import { useFestivalCrew, useCrewHub, usePicks } from '@festie/shared/hooks';
 import {
   artistDisplayName,
   formatTime,
@@ -10,12 +11,14 @@ import {
   formatSetTimeRange,
   memberSummary,
   meetingTimeDisplay,
+  noFestivalCrewCopy,
+  crewPickAddedMessage,
   resolveFestivalTimeZone,
-  timeAgo,
 } from '@festie/shared/utils';
 import { useNow } from '../hooks/useSetStatus';
 import { COPY, PRIORITY_LABEL } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
+import CrewFacesRow from '../components/crew/CrewFacesRow';
 import FreshnessChip from '../components/features/FreshnessChip';
 import EmptyState from '../components/ui/EmptyState';
 import Button from '../components/ui/Button';
@@ -23,21 +26,26 @@ import PriorityIcon from '../components/ui/PriorityIcon';
 import CrewPlanSkeleton from '../components/ui/skeletons/CrewPlanSkeleton';
 import { Card } from '../components/ui/Card';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import { MapPin, Home, CalendarClock, Users, ArrowLeft, Trophy, Sparkles, Radio, Vote } from 'lucide-react';
+import { MapPin, Home, CalendarClock, Users, ArrowLeft, Trophy, Sparkles, Vote } from 'lucide-react';
+import ArtistName from '../components/features/ArtistName';
 
 // The plan renders from the persisted cache first (useCrewHub reads the stores),
-// then refreshes statuses, meeting points and polls. A crew on another festival
-// switches the festival store first (useCrewFestival).
+// then refreshes statuses, meeting points and polls. It shows the user's crew of the
+// selected festival and never switches the festival to fit a crew (useFestivalCrew).
 // Per-priority badge tint using the priority tokens (must=coral, want=aqua,
 // maybe=amber). Static literal class strings so Tailwind detects them.
 const PRIORITY_BADGE: Record<Priority, string> = {
-  must: 'bg-priority-must/15 text-priority-must',
+  must: 'bg-priority-must/10 text-priority-must',
   'want-to-see': 'bg-priority-want/15 text-priority-want',
   maybe: 'bg-priority-maybe/15 text-priority-maybe',
 };
 
-const EMPTY_LINK =
-  'inline-flex items-center min-h-11 text-sm font-medium text-accent-aqua underline underline-offset-2';
+// Same outlined pill as the secondary Button, so a link and a button on this page read alike.
+const PILL_LINK =
+  'inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-accent-aqua/70 text-sm font-semibold text-accent-aqua hover:border-accent-aqua hover:text-text-primary transition-colors duration-(--duration-med) ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+// One title style for every card: no rule under it, one icon tint.
+const CARD_HEADER = 'border-b-0 pb-0 mb-2';
+const CARD_ICON = 'w-5 h-5 text-text-secondary flex-shrink-0';
 
 export default function CrewPlanView() {
   return (
@@ -50,8 +58,7 @@ export default function CrewPlanView() {
 function CrewPlanInner() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
-  const { status, crew, retry: retryCrew } = useActiveCrew();
-  const festival = useCrewFestival(crew);
+  const { status, crew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
 
   useEffect(() => {
     if (!user) navigate({ to: '/login' }).catch(() => {});
@@ -87,37 +94,14 @@ function CrewPlanInner() {
   }
 
   if (status === 'none' || !crew) {
+    const forFestival = hasCrews ? noFestivalCrewCopy(festivalName) : null;
     return (
       <Gate>
         <EmptyState
           icon={<Users className="w-12 h-12" aria-hidden="true" />}
-          title="No crew yet"
-          description="Make a crew or join one with a code to plan together."
+          title={forFestival?.title ?? 'No crew yet'}
+          description={forFestival?.description ?? 'Make a crew or join one with a code to plan together.'}
           cta={{ label: 'Create or join a crew', onClick: () => navigate({ to: '/crew' }) }}
-        />
-      </Gate>
-    );
-  }
-
-  if (festival.state === 'switching') {
-    return (
-      <div>
-        <p className="text-sm text-text-secondary text-center pt-4" role="status">
-          Opening {festival.festivalName}…
-        </p>
-        <CrewPlanSkeleton />
-      </div>
-    );
-  }
-
-  if (festival.state === 'failed') {
-    return (
-      <Gate>
-        <EmptyState
-          icon={<Users className="w-12 h-12" aria-hidden="true" />}
-          title={`Couldn't open ${festival.festivalName}`}
-          description={`${crew.name} is planning ${festival.festivalName}. Connect to the internet, then try again.`}
-          cta={{ label: 'Try again', onClick: festival.retry }}
         />
       </Gate>
     );
@@ -139,12 +123,14 @@ function Gate({ children }: { children: React.ReactNode }) {
 function CrewPlanContent() {
   const navigate = useNavigate();
   const hub = useCrewHub(useNow());
-  const { savePick } = usePicks();
+  const { savePick, removePick } = usePicks();
+  const { toastUndo, toastError } = useToast();
+  const sets = useFestivalStore((s) => s.sets);
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const stages = useFestivalStore((s) => s.stages);
   const festivalDays = useFestivalStore((s) => s.days);
   const setDetailSet = useUIStore((s) => s.setDetailSet);
-  const { crew, isOwner, ownerName, meetingPoint, isPast, upNext, howWeDid, mix, whereabouts, openPolls, myPicks } =
+  const { crew, isOwner, ownerName, meetingPoint, isPast, upNext, howWeDid, mix, openPolls, myPicks } =
     hub;
 
   if (!crew) return null;
@@ -153,7 +139,7 @@ function CrewPlanContent() {
   const memberLabel = `${hub.memberCount} ${hub.memberCount === 1 ? 'member' : 'members'}`;
 
   return (
-    <div className="space-y-4 pb-6 max-w-2xl mx-auto px-3 w-full">
+    <div className="space-y-4 pb-6 max-w-[600px] mx-auto w-full min-w-0">
       <BackLink />
 
       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -167,12 +153,15 @@ function CrewPlanContent() {
         <FreshnessChip surface="crew" />
       </div>
 
-      {/* Active meeting point */}
-      <Card padding="md">
-        <Card.Header>
-          <MapPin className="w-5 h-5 text-text-secondary flex-shrink-0" aria-hidden="true" />
-          <span className="font-semibold text-text-primary">Meet up</span>
-        </Card.Header>
+      <CrewFacesRow />
+
+      {/* Where the crew meets: the next meeting point, and the standing Home Base. */}
+      <Card padding="md" className="divide-y divide-border-light">
+        <section className="pb-4" aria-labelledby="plan-meetup-heading">
+          <Card.Header className={CARD_HEADER}>
+            <MapPin className={CARD_ICON} aria-hidden="true" />
+            <h2 id="plan-meetup-heading" className="font-semibold text-text-primary">Meet up</h2>
+          </Card.Header>
         <Card.Body>
           {meetingPoint ? (
             <div className="space-y-1">
@@ -201,14 +190,12 @@ function CrewPlanContent() {
             </div>
           )}
         </Card.Body>
-      </Card>
-
-      {/* Crew home base */}
-      <Card padding="md">
-        <Card.Header>
-          <Home className="w-5 h-5 text-accent-aqua flex-shrink-0" aria-hidden="true" />
-          <span className="font-semibold text-text-primary">{COPY.homeBase.name}</span>
-        </Card.Header>
+        </section>
+        <section className="pt-4" aria-labelledby="plan-homebase-heading">
+          <Card.Header className={CARD_HEADER}>
+            <Home className={CARD_ICON} aria-hidden="true" />
+            <h2 id="plan-homebase-heading" className="font-semibold text-text-primary">{COPY.homeBase.name}</h2>
+          </Card.Header>
         <Card.Body>
           {crew.homeBaseLocation || crew.homeBaseTime ? (
             <div className="space-y-1">
@@ -232,12 +219,14 @@ function CrewPlanContent() {
             </p>
           )}
         </Card.Body>
+        </section>
       </Card>
 
-      {isPast ? (
+      {/* A crew of one has nobody to compare with. */}
+      {isPast && hub.memberCount > 1 && (
         <Card padding="md">
-          <Card.Header>
-            <Trophy className="w-5 h-5 text-text-secondary flex-shrink-0" aria-hidden="true" />
+          <Card.Header className={CARD_HEADER}>
+            <Trophy className={CARD_ICON} aria-hidden="true" />
             <span className="font-semibold text-text-primary">How the crew did</span>
           </Card.Header>
           <Card.Body className="space-y-2">
@@ -246,27 +235,30 @@ function CrewPlanContent() {
             ) : (
               <ul className="list-none m-0 p-0 space-y-1">
                 {howWeDid.map((e) => (
-                  <li key={e.set.id}>
+                  <li key={e.set.id} className="flex flex-wrap items-center gap-x-1 min-h-11 text-sm">
+                    <ArtistName set={e.set} />
                     <Link
                       to="/set/$setId"
                       params={{ setId: e.set.id }}
-                      className="inline-flex items-center min-h-11 text-sm hover:underline"
+                      className="inline-flex items-center min-h-11 hover:underline"
                     >
-                      {artistDisplayName(e.set)} · {e.count} of {e.total} picked it
+                      · {e.count} of {e.total} picked it
+                      <span className="sr-only">, open {artistDisplayName(e.set)} set</span>
                     </Link>
                   </li>
                 ))}
               </ul>
             )}
-            <Link to="/wrap" className={EMPTY_LINK}>
+            <Link to="/wrap" className={PILL_LINK}>
               {COPY.wrap.open}
             </Link>
           </Card.Body>
         </Card>
-      ) : (
+      )}
+      {!isPast && (
         <Card padding="md">
-          <Card.Header>
-            <CalendarClock className="w-5 h-5 text-text-secondary flex-shrink-0" aria-hidden="true" />
+          <Card.Header className={CARD_HEADER}>
+            <CalendarClock className={CARD_ICON} aria-hidden="true" />
             <span className="font-semibold text-text-primary">Up next</span>
           </Card.Header>
           <Card.Body className="space-y-4">
@@ -274,10 +266,10 @@ function CrewPlanContent() {
               <div className="space-y-2">
                 <p className="text-sm text-text-secondary">No crew picks coming up.</p>
                 <div className="flex flex-wrap gap-x-4">
-                  <Link to="/cards" className={EMPTY_LINK}>
+                  <Link to="/cards" className={PILL_LINK}>
                     Browse the lineup
                   </Link>
-                  <Link to="/crew" search={{ tab: 'members' }} className={EMPTY_LINK}>
+                  <Link to="/crew" search={{ tab: 'members' }} className={PILL_LINK}>
                     Invite your crew
                   </Link>
                 </div>
@@ -304,10 +296,10 @@ function CrewPlanContent() {
                             className="flex flex-1 min-w-0 items-start gap-2 min-h-11 text-sm hover:underline"
                           >
                             <span
-                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold flex-shrink-0 ${PRIORITY_BADGE[g.priority]}`}
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[length:var(--font-size-10)] font-bold flex-shrink-0 ${PRIORITY_BADGE[g.priority]}`}
                               aria-label={PRIORITY_LABEL[g.priority]}
                             >
-                              <PriorityIcon priority={g.priority} className="w-3 h-3" filled />
+                              <PriorityIcon priority={g.priority} className="w-4 h-4" filled />
                               {PRIORITY_LABEL[g.priority]}
                             </span>
                             <span className="min-w-0 break-words">
@@ -323,7 +315,21 @@ function CrewPlanContent() {
                               size="sm"
                               aria-label={`Add ${artistDisplayName(g.set)} to my picks`}
                               onClick={() => {
-                                savePick(currentFestival.id, g.set.id, g.priority).catch(() => {});
+                                const festivalId = currentFestival.id;
+                                const message = crewPickAddedMessage({
+                                  set: g.set,
+                                  priority: g.priority,
+                                  sets: sets ?? [],
+                                  myPicks,
+                                  days: festivalDays ?? [],
+                                  timeZone: resolveFestivalTimeZone(currentFestival),
+                                  stages,
+                                  b2bSeparator: currentFestival.b2bSeparator,
+                                });
+                                toastUndo(message, () => {
+                                  removePick(festivalId, g.set.id).catch((err: unknown) => toastError(err, COPY.crewPickAdded.undoFailed));
+                                });
+                                savePick(festivalId, g.set.id, g.priority).catch((err: unknown) => toastError(err, COPY.crewPickAdded.failed));
                               }}
                             >
                               Add
@@ -342,23 +348,24 @@ function CrewPlanContent() {
 
       {!isPast && mix.length > 0 && (
         <Card padding="md">
-          <Card.Header>
-            <Sparkles className="w-5 h-5 text-text-secondary flex-shrink-0" aria-hidden="true" />
+          <Card.Header className={CARD_HEADER}>
+            <Sparkles className={CARD_ICON} aria-hidden="true" />
             <span className="font-semibold text-text-primary">Crew mix</span>
           </Card.Header>
           <Card.Body>
             <ul className="list-none m-0 p-0 space-y-1">
               {mix.map((e) => (
-                <li key={e.set.id}>
+                <li key={e.set.id} className="flex flex-col justify-center min-h-11 text-sm">
+                  <span className="text-text-primary font-medium">
+                    <ArtistName set={e.set} />
+                  </span>
                   <Link
                     to="/set/$setId"
                     params={{ setId: e.set.id }}
-                    className="flex flex-col justify-center min-h-11 text-sm hover:underline"
+                    className="text-text-secondary hover:underline"
                   >
-                    <span className="text-text-primary font-medium">{artistDisplayName(e.set)}</span>
-                    <span className="text-text-secondary">
-                      {e.count} of {e.total} want this
-                    </span>
+                    {e.count} of {e.total} want this
+                    <span className="sr-only">, open {artistDisplayName(e.set)} set</span>
                   </Link>
                 </li>
               ))}
@@ -367,35 +374,10 @@ function CrewPlanContent() {
         </Card>
       )}
 
-      {whereabouts.length > 0 && (
-        <Card padding="md">
-          <Card.Header>
-            <Radio className="w-5 h-5 text-text-secondary flex-shrink-0" aria-hidden="true" />
-            <span className="font-semibold text-text-primary">Where everyone is</span>
-          </Card.Header>
-          <Card.Body className="space-y-1">
-            <ul className="list-none m-0 p-0 space-y-1">
-              {whereabouts.map((w) => {
-                const detail = w.sos ? 'Sent an SOS' : w.live === 'live' ? 'Sharing live location' : (w.statusLabel ?? 'Location shared');
-                const at = w.liveAt ?? w.statusAt;
-                return (
-                  <li key={w.userId} className="text-sm text-text-secondary">
-                    {`${w.name} · ${detail}${at != null ? ` · ${timeAgo(at)}` : ''}`}
-                  </li>
-                );
-              })}
-            </ul>
-            <Link to="/crew" search={{ tab: 'find' }} className={EMPTY_LINK}>
-              Open crew
-            </Link>
-          </Card.Body>
-        </Card>
-      )}
-
       {openPolls.length > 0 && (
         <Card padding="md">
-          <Card.Header>
-            <Vote className="w-5 h-5 text-text-secondary flex-shrink-0" aria-hidden="true" />
+          <Card.Header className={CARD_HEADER}>
+            <Vote className={CARD_ICON} aria-hidden="true" />
             <span className="font-semibold text-text-primary">Open polls</span>
           </Card.Header>
           <Card.Body className="space-y-2">
@@ -422,7 +404,7 @@ function BackLink() {
     <Link
       to="/crew"
       aria-label="Back to crew"
-      className="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary transition-colors"
+      className="inline-flex items-center gap-1.5 min-h-11 min-w-11 text-sm font-medium text-text-primary hover:text-accent-aqua transition-colors"
     >
       <ArrowLeft className="w-4 h-4" aria-hidden="true" />
       <span>Back to crew</span>

@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Pressable, Alert, Linking, AccessibilityInfo } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
+import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useCrewDaysIndex } from '@festie/shared/hooks';
@@ -35,7 +36,7 @@ import {
   writeOutcomeMessage,
   sanitizeAmountInput,
   canAddExpense,
-  isAmountInvalid,
+  expenseAmountError,
   actualExpenses as selectActualExpenses,
   plannedExpenses as selectPlannedExpenses,
   sumExpenseAmounts,
@@ -45,6 +46,7 @@ import {
   myPayments as selectMyPayments,
   myReceipts as selectMyReceipts,
 } from '@festie/shared/utils';
+import { remindedUserIdsToday } from '@festie/shared/utils/crewManage';
 import { EXPENSE_CATEGORIES, CREW_CURRENCIES, expenseCategoryFor } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -83,6 +85,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   const updateExpense = useCrewStore((s) => s.updateExpense);
   const confirmPayment = useCrewStore((s) => s.confirmPayment);
   const remindPayment = useCrewStore((s) => s.remindPayment);
+  const remindedOn = useCrewStore((s) => s.remindedOn);
   const setExpenseCurrency = useCrewStore((s) => s.setExpenseCurrency);
   const currency = useCrewStore((s) => s.expenseCurrency);
   const isOwner = useCrewStore((s) => s.activeCrew?.owner === currentUserId);
@@ -107,6 +110,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   const [busy, setBusy] = useState(false);
   const [settling, setSettling] = useState(false);
   const settlingRef = useRef(false);
+  const remindingRef = useRef(false);
+  const [reminding, setReminding] = useState(false);
+  // The store marks a sent reminder, or a 409 saying one already went out today.
+  const remindedUserIds = useMemo(() => remindedUserIdsToday(remindedOn, crewId), [remindedOn, crewId]);
   const scrollOnLayout = useRef(false);
   const formY = useRef(0);
   // Planned-vs-actual filter. 'actual' = the real ledger (feeds settle-up);
@@ -194,11 +201,11 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   const shares = splitWith.map((userId) => ({ userId, cents: toCents(shareText[userId] ?? '') }));
   const shareProblem = uneven && amt > 0 ? sharesError(toCents(amt), shares, currency) : null;
   const sharesSum = shares.reduce((sum, sh) => sum + sh.cents, 0);
-  const canAdd = canAddExpense(description, amt, splitWith.length) && !shareProblem;
-  const toConfirm = paymentsToConfirm(expenses, currentUserId);
-  // Inline-validation flag: amount typed but not a usable positive number.
+  // Inline-validation message: amount typed but not one the server accepts.
   // (decimal-pad can still surface '-', '..', or trailing dots on some devices.)
-  const amountInvalid = isAmountInvalid(amount, amt);
+  const amountError = expenseAmountError(amount, currency);
+  const canAdd = canAddExpense(description, amt, splitWith.length) && !shareProblem && !amountError;
+  const toConfirm = paymentsToConfirm(expenses, currentUserId);
 
   const handleAmountChange = (next: string) => {
     setAmount(sanitizeAmountInput(next));
@@ -245,6 +252,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           },
         },
       ],
+      { cancelable: true },
     );
   };
 
@@ -269,6 +277,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           },
         },
       ],
+      { cancelable: true },
     );
   };
 
@@ -279,8 +288,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     // The ref (not state) blocks a second Alert: state is stale inside the Alert callback.
     if (s.amount <= 0 || settlingRef.current) return;
     settlingRef.current = true;
+    const unlock = () => { settlingRef.current = false; };
     Alert.alert('Record payment', confirmPaidMessage(s, formatAmount(s.amount, currency)), [
-      { text: 'Cancel', style: 'cancel', onPress: () => { settlingRef.current = false; } },
+      { text: 'Cancel', style: 'cancel', onPress: unlock },
       {
         text: 'Yes, I paid',
         onPress: () => {
@@ -301,7 +311,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             });
         },
       },
-    ]);
+    ], { cancelable: true, onDismiss: unlock });
   };
 
   const handleConfirmReceived = (p: CrewExpense, received: boolean) => {
@@ -320,6 +330,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   };
 
   const handleRemind = (s: CrewSettlement) => {
+    if (remindingRef.current || remindedUserIds.has(s.fromUserId)) return;
+    remindingRef.current = true;
+    setReminding(true);
     remindPayment(crewId, s.fromUserId)
       .then((outcome) => {
         const queued = outcome === 'queued';
@@ -328,7 +341,11 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
         });
         if (!queued) haptics.success();
       })
-      .catch((err) => Alert.alert('Reminder not sent', mapErrorToUserMessage(err, 'Try again.')));
+      .catch((err) => Alert.alert('Reminder not sent', mapErrorToUserMessage(err, 'Try again.')))
+      .finally(() => {
+        remindingRef.current = false;
+        setReminding(false);
+      });
   };
 
   // Open a payment app deep link (falls back to the https URL if the app isn't
@@ -577,7 +594,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                         accessibilityState={{ disabled: settling, busy: settling }}
                         accessibilityLabel={`I've paid ${s.toName}. Record the payment`}
                       >
-                        <Ionicons name="cash-outline" size={14} color={t.colors.accent.aqua} />
+                        <Ionicons name="cash-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
                         <Text style={styles.settleButtonText}>I've paid {s.toName}</Text>
                       </TouchableOpacity>
                     </View>
@@ -590,14 +607,22 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                       {settlementSentence(s, currentUserId, currency)}
                     </Text>
                     <TouchableOpacity
-                      style={styles.settleButton}
+                      style={[styles.settleButton, (reminding || remindedUserIds.has(s.fromUserId)) && { opacity: 0.5 }]}
                       onPress={() => handleRemind(s)}
+                      disabled={reminding || remindedUserIds.has(s.fromUserId)}
                       activeOpacity={0.8}
                       accessibilityRole="button"
-                      accessibilityLabel={`Remind ${s.fromName} to pay you`}
+                      accessibilityState={{ disabled: reminding || remindedUserIds.has(s.fromUserId), busy: reminding }}
+                      accessibilityLabel={
+                        remindedUserIds.has(s.fromUserId)
+                          ? `Reminded ${s.fromName} today`
+                          : `Remind ${s.fromName} to pay you`
+                      }
                     >
-                      <Ionicons name="notifications-outline" size={14} color={t.colors.accent.aqua} />
-                      <Text style={styles.settleButtonText}>Remind {s.fromName}</Text>
+                      <Ionicons name="notifications-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
+                      <Text style={styles.settleButtonText}>
+                        {remindedUserIds.has(s.fromUserId) ? 'Reminded today' : `Remind ${s.fromName}`}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -663,9 +688,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             keyboardType="decimal-pad"
             accessibilityLabel="Expense amount"
           />
-          {amountInvalid ? (
+          {amountError ? (
             <Text style={styles.errorText} accessibilityLiveRegion="polite">
-              {`Enter an amount greater than ${formatAmount(0, currency)}`}
+              {amountError}
             </Text>
           ) : null}
           <View style={styles.chipGrid}>
@@ -814,7 +839,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           >
             <Ionicons
               name={planned ? 'checkbox' : 'square-outline'}
-              size={20}
+              size={t.iconSize.md}
               color={planned ? t.colors.accent.aqua : t.colors.text.secondary}
             />
             <Text style={styles.plannedToggleText}>
@@ -842,9 +867,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           accessibilityRole="button"
           accessibilityLabel="Add an expense"
         >
-          <Ionicons name="cash-outline" size={16} color={t.colors.accent.aqua} />
+          <Ionicons name="cash-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.toggleText}>Add expense</Text>
-          <Ionicons name="add" size={16} color={t.colors.accent.aqua} />
+          <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
         </TouchableOpacity>
       )}
 
@@ -902,8 +927,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                 style: ({ pressed }: { pressed: boolean }) => [styles.expenseRow, pressed && styles.expenseRowPressed],
               }
             : { style: styles.expenseRow };
-          // R22: staggered entrance — cap at index 9 (400ms max), reduce-motion safe.
-          const rowEntering = reduceMotion ? undefined : FadeInDown.delay(Math.min(idx, 9) * 40).duration(250);
+          // R22: staggered entrance — shared stagger step and cap, reduce-motion safe.
+          const rowEntering = reduceMotion ? undefined : FadeInDown.delay(staggerDelay(idx)).duration(motionDuration.med);
           return (
             <Animated.View key={e.id} entering={rowEntering}>
               <RowContainer {...rowProps}>
@@ -1093,13 +1118,18 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.muted,
     textTransform: 'uppercase',
   },
+  // Wraps so the toggle drops under the label when large text makes the two
+  // options too wide for one line; the toggle then fills the row.
   ledgerHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: t.spacing[2],
   },
   settleToggle: {
+    flexGrow: 1,
+    flexShrink: 1,
     flexDirection: 'row',
     gap: t.spacing[1],
     padding: 2,
@@ -1108,7 +1138,11 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.input,
   },
+  // flexShrink lets a long option wrap onto two lines instead of running off the card.
   settleToggleTab: {
+    flexGrow: 1,
+    flexShrink: 1,
+    alignItems: 'center',
     paddingHorizontal: t.spacing[2],
     paddingVertical: t.spacing[1],
     borderRadius: t.radii.default,
@@ -1118,6 +1152,7 @@ const useStyles = makeStyles((t) => ({
   },
   settleToggleText: {
     ...typeStyle('micro'),
+    textAlign: 'center',
     color: t.colors.text.secondary,
   },
   settleToggleTextActive: {

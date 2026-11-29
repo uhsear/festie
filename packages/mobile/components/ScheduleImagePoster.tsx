@@ -1,14 +1,17 @@
-import { View, Text, StyleSheet } from 'react-native';
-import { colors } from '@festie/shared/tokens';
+import { View, Text, Image, StyleSheet } from 'react-native';
+import { colors, POSTER as POSTER_TOKENS } from '@festie/shared/tokens';
 import { PRIORITY_LABEL } from '@festie/shared/constants';
-import { SCHEDULE_IMAGE_LAYOUT, SCHEDULE_POSTER_METRICS as M } from '@festie/shared/utils';
+import { SCHEDULE_IMAGE_LAYOUT, SCHEDULE_POSTER_METRICS as M, fitScheduleRowHeight, posterBand } from '@festie/shared/utils';
+import { posterFont } from '../hooks/useTokens';
 import type { ScheduleImageFormat, ScheduleImageModel } from '@festie/shared/utils';
 
+const SHARED = POSTER_TOKENS.colors;
+const MARK = require('../assets/splash-icon.png');
 const POSTER = {
-  bg: colors.bg.primary, // #080810
-  text: colors.text.primary, // #eaeaf2
-  muted: colors.text.secondary, // #9999bb
-  priority: { must: '#ff3366', 'want-to-see': '#ffaa00', maybe: '#9999bb' },
+  bg: SHARED.ground,
+  text: SHARED.text,
+  muted: SHARED.secondary,
+  priority: { must: SHARED.priority.must, 'want-to-see': SHARED.priority.want, maybe: SHARED.priority.maybe },
 } as const;
 
 interface Props {
@@ -19,12 +22,13 @@ interface Props {
 /**
  * Fixed-size picks poster (story, lock screen or A4 print), rendered off-screen and
  * captured to a PNG with react-native-view-shot. The native twin of the web
- * ScheduleImagePoster: both read SCHEDULE_POSTER_METRICS, flat background instead of radial glows.
+ * ScheduleImagePoster: both read SCHEDULE_POSTER_METRICS, one festival-hue band instead of radial glows.
  * Fixed-pixel image: text ignores the OS font size (documented exception to the typeStyle() rule).
  */
 export default function ScheduleImagePoster({ model, format }: Props) {
   const layout = SCHEDULE_IMAGE_LAYOUT[format];
-  const k = layout.rowHeight / M.row.base;
+  const rowHeight = fitScheduleRowHeight(format, model.rows.length);
+  const k = rowHeight / M.row.base;
   const r = (n: number) => Math.round(n * k);
   return (
     <View
@@ -38,6 +42,7 @@ export default function ScheduleImagePoster({ model, format }: Props) {
         },
       ]}
     >
+      <View style={[s.band, { width: layout.width, backgroundColor: posterBand(model.festivalName).colour }]} />
       <Text allowFontScaling={false} style={s.festival} numberOfLines={1}>
         {model.festivalName}
       </Text>
@@ -46,7 +51,7 @@ export default function ScheduleImagePoster({ model, format }: Props) {
       </Text>
       <View style={s.rows}>
         {model.rows.map((row) => (
-          <View key={row.setId} style={[s.row, { height: layout.rowHeight, gap: r(M.row.gap) }]}>
+          <View key={row.setId} style={[s.row, { height: rowHeight, gap: r(M.row.gap) }]}>
             <View
               style={{
                 width: r(M.row.barWidth),
@@ -88,9 +93,13 @@ export default function ScheduleImagePoster({ model, format }: Props) {
           </View>
         ))}
       </View>
-      <Text allowFontScaling={false} style={s.footer} numberOfLines={1}>
-        {model.footer}
-      </Text>
+      <View style={s.footerRow}>
+        <Text allowFontScaling={false} style={s.footer} numberOfLines={1}>
+          {model.footer}
+        </Text>
+        <Image source={MARK} style={s.footerMark} accessible={false} />
+        <Text allowFontScaling={false} style={s.footerLockup}>FESTIE</Text>
+      </View>
     </View>
   );
 }
@@ -100,7 +109,8 @@ const s = StyleSheet.create({
     backgroundColor: POSTER.bg,
     paddingHorizontal: M.padX,
   },
-  festival: { color: POSTER.text, fontSize: M.titleSize, lineHeight: M.titleLine, fontWeight: '700' },
+  band: { position: 'absolute', top: 0, left: 0, height: POSTER_TOKENS.band.height },
+  festival: { ...posterFont(POSTER_TOKENS.weight, true), color: POSTER.text, fontSize: M.titleSize, lineHeight: M.titleLine },
   day: {
     color: POSTER.muted,
     fontSize: M.daySize,
@@ -115,5 +125,8 @@ const s = StyleSheet.create({
   artist: { color: POSTER.text, fontWeight: '700' },
   stage: { color: POSTER.muted },
   priority: { fontWeight: '700' },
-  footer: { color: POSTER.muted, fontSize: M.footerSize, lineHeight: M.footerLine, marginTop: M.footerGapTop },
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: M.footerGapTop },
+  footer: { flex: 1, color: POSTER.muted, fontSize: M.footerSize, lineHeight: M.footerLine },
+  footerMark: { width: M.footerLine, height: M.footerLine },
+  footerLockup: { ...posterFont(POSTER_TOKENS.weight, true), color: POSTER.text, fontSize: M.footerSize },
 });

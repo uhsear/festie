@@ -561,6 +561,7 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
       const user = await registerUser(server, 'seen-most-' + stamp);
       const other = await registerUser(server, 'seen-most-other-' + stamp);
       const profile = await joinFestivalProfile(server, user.token);
+      await joinFestivalProfile(server, user.token, fest2);
       const rate = (setId: string, rating: number) =>
         server.request
           .post(`/api/v1/ratings/${setId}`)
@@ -592,6 +593,7 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
       await rate(id('x2'), 2);
 
       // Another user's marks never count for this user.
+      await joinFestivalProfile(server, other.token);
       await markCaught(server, other.token, 'set-b', true);
       await markCaught(server, other.token, 'set-d', true);
 
@@ -654,5 +656,183 @@ describe('Integration — Ratings', { concurrency: 1 }, () => {
       .get(`/api/v1/ratings/crew-wrap/${crew.id}/fest-1`)
       .set('x-user-token', outsider.token)
       .expect(403);
+  });
+
+  test('crew wrap awards count only live crew members for this crew and festival', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const stamp = Date.now();
+    const alice = await registerUser(server, 'awards-a-' + stamp);
+    const bob = await registerUser(server, 'awards-b-' + stamp);
+    const dan = await registerUser(server, 'awards-d-' + stamp);
+    const eve = await registerUser(server, 'awards-e-' + stamp);
+    const gone = await registerUser(server, 'awards-g-' + stamp);
+    const outsider = await registerUser(server, 'awards-o-' + stamp);
+    const aliceProfile = await joinFestivalProfile(server, alice.token);
+    await joinFestivalProfile(server, bob.token);
+    await joinFestivalProfile(server, dan.token);
+    const outsiderProfile = await joinFestivalProfile(server, outsider.token);
+    const crew = await createCrew(server, alice.token);
+    for (const u of [bob, dan, eve, gone]) await joinCrew(server, u.token, crew.inviteCode);
+    const otherCrew = await createCrew(server, outsider.token);
+
+    await savePicks(server, alice.token, aliceProfile.id, { 'set-a': 'must', 'set-b': 'must', 'set-c': 'must' });
+    await savePicks(server, outsider.token, outsiderProfile.id, { 'set-a': 'must', 'set-b': 'must', 'set-c': 'must', 'set-d': 'must' });
+
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      const idOf = async (name: string) =>
+        (await pool.query('SELECT id FROM users WHERE username = $1', [name + stamp])).rows[0].id as string;
+      const bobId = await idOf('awards-b-');
+      const danId = await idOf('awards-d-');
+      const goneId = await idOf('awards-g-');
+      const outsiderId = await idOf('awards-o-');
+      const eveId = await idOf('awards-e-');
+      const aliceId = await idOf('awards-a-');
+      const rate = (userId: string, setId: string, rating: number) =>
+        pool.query('INSERT INTO set_ratings (user_id, set_id, rating) VALUES ($1, $2, $3)', [userId, setId, rating]);
+      // Eve loved three sets of this festival; her 3-star rating does not count.
+      for (const setId of ['set-a', 'set-b', 'set-c']) await rate(eveId, setId, 5);
+      await rate(eveId, 'set-d', 3);
+      // Alice loved three sets of another festival: they must not count for this crew.
+      const otherFest = `awards-fest-${stamp}`;
+      await pool.query('INSERT INTO festivals (id, name, location) VALUES ($1, $2, $3)', [otherFest, 'Other Fest', 'Elsewhere']);
+      await pool.query('INSERT INTO festival_stages (festival_id, id, name, color, sort_order) VALUES ($1, $2, $3, $4, 0)', [otherFest, 'main', 'Main', '#ff3366']);
+      await pool.query('INSERT INTO festival_days (festival_id, day_index, label, date) VALUES ($1, 0, $2, $3)', [otherFest, 'Friday', '2026-06-05']);
+      for (const n of [1, 2, 3]) {
+        const setId = `awards-set-${stamp}-${n}`;
+        await pool.query(
+          "INSERT INTO festival_sets (id, festival_id, day_index, artist, stage_id, start_time, end_time, sort_order) VALUES ($1, $2, 0, $3, 'main', '10:00', '11:00', $4)",
+          [setId, otherFest, `Other ${n}`, n],
+        );
+        await rate(aliceId, setId, 5);
+      }
+      const ride = (id: string, crewId: string, by: string) =>
+        pool.query('INSERT INTO crew_ride_offers (id, crew_id, created_by) VALUES ($1, $2, $3)', [id, crewId, by]);
+      const packing = (id: string, by: string, claimed: boolean) =>
+        pool.query(
+          'INSERT INTO crew_packing_items (id, crew_id, created_by, label, brought_by, claimed) VALUES ($1, $2, $3, $4, $5, $6)',
+          [id, crew.id, by, 'Tent', by, claimed],
+        );
+      await ride(`ride-b-${stamp}`, crew.id, bobId);
+      await ride(`ride-g-${stamp}`, crew.id, goneId);
+      await ride(`ride-o-${stamp}`, otherCrew.id, outsiderId);
+      for (const n of [1, 2, 3]) await packing(`pack-d-${stamp}-${n}`, danId, true);
+      for (const n of [1, 2, 3]) await packing(`pack-b-${stamp}-${n}`, bobId, false);
+
+      const getWrapAwards = async (festivalId = 'fest-1') => {
+        const res = await server.request
+          .get(`/api/v1/ratings/crew-wrap/${crew.id}/${festivalId}`)
+          .set('x-user-token', alice.token)
+          .expect(200);
+        return res.body.data.wrap.awards.map((a: any) => [a.name, a.kind, a.count]);
+      };
+      const [aliceName, bobName, danName, eveName] = [`awards-a-${stamp}`, `awards-b-${stamp}`, `awards-d-${stamp}`, `awards-e-${stamp}`];
+
+      // Alice has 3 must picks; Bob's unclaimed packing does not count, so his ride wins him "rides";
+      // Dan holds 3 claims. The ride of a deleted member and the outsider's picks and ride never count.
+      await pool.query('UPDATE users SET deleted_at = NOW() WHERE id = $1', [goneId]);
+      assert.deepEqual(await getWrapAwards(), [
+        [aliceName, 'most_must_sees', 3],
+        [eveName, 'most_loved', 3],
+        [danName, 'packing', 3],
+        [bobName, 'rides', 1],
+      ]);
+
+      // A festival that is not the crew's gives no awards, even where a member loved its sets.
+      assert.deepEqual(await getWrapAwards('fest-2'), []);
+      assert.deepEqual(await getWrapAwards(otherFest), []);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  test('crew ratings never send a rating note, not even the caller\'s own', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const stamp = Date.now();
+    const alice = await registerUser(server, 'ratings-note-a-' + stamp);
+    const bob = await registerUser(server, 'ratings-note-b-' + stamp);
+    await joinFestivalProfile(server, alice.token);
+    await joinFestivalProfile(server, bob.token);
+    const crew = await createCrew(server, alice.token);
+    await joinCrew(server, bob.token, crew.inviteCode);
+
+    for (const [user, note] of [[alice, 'alice secret'], [bob, 'bob secret']] as const) {
+      await server.request
+        .post('/api/v1/ratings/set-a')
+        .set('x-user-token', user.token)
+        .send({ rating: 4, note })
+        .expect(200);
+    }
+
+    const read = async (token: string) => {
+      const res = await server.request
+        .get(`/api/v1/ratings/crew/${crew.id}/festival/fest-1`)
+        .set('x-user-token', token)
+        .expect(200);
+      return res.body.data.ratings as any[];
+    };
+    for (const token of [alice.token, bob.token]) {
+      const rows = await read(token);
+      assert.equal(rows.length, 2);
+      for (const row of rows) assert.ok(!('note' in row), 'crew ratings must not carry a note field');
+      assert.ok(!JSON.stringify(rows).includes('secret'));
+    }
+  });
+
+  test('rating and marking caught need a profile for the festival, and a published festival (SEC-RATINGS-OPEN)', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const stamp = Date.now();
+    const draftId = `draft-${stamp}`;
+    const draftSet = `draft-set-${stamp}`;
+    const outsider = await registerUser(server, 'ratings-open-o-' + stamp);
+    const member = await registerUser(server, 'ratings-open-m-' + stamp);
+    await joinFestivalProfile(server, member.token);
+
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      await pool.query(
+        'INSERT INTO festivals (id, name, location, published_at) VALUES ($1, $2, $3, NULL)',
+        [draftId, 'Draft Fest', 'Nowhere'],
+      );
+      await pool.query('INSERT INTO festival_stages (festival_id, id, name, color, sort_order) VALUES ($1, $2, $3, $4, 0)', [draftId, 'main', 'Main', '#ff3366']);
+      await pool.query('INSERT INTO festival_days (festival_id, day_index, label, date) VALUES ($1, 0, $2, $3)', [draftId, 'Friday', '2026-06-05']);
+      await pool.query(
+        "INSERT INTO festival_sets (id, festival_id, day_index, artist, stage_id, start_time, end_time, sort_order) VALUES ($1, $2, 0, $3, 'main', $4, $5, 0)",
+        [draftSet, draftId, 'Hidden', '10:00', '11:00'],
+      );
+      const memberId = (await pool.query('SELECT id FROM users WHERE username = $1', ['ratings-open-m-' + stamp])).rows[0].id;
+      await pool.query(
+        'INSERT INTO festival_profiles (id, user_id, festival_id, name) VALUES ($1, $2, $3, $4)',
+        [`draft-profile-${stamp}`, memberId, draftId, 'Member'],
+      );
+
+      // No profile for fest-1: refused with the same body as a missing set.
+      const noProfile = await server.request.post('/api/v1/ratings/set-a').set('x-user-token', outsider.token).send({ rating: 1 }).expect(404);
+      assert.equal(noProfile.body.error.message, 'Set not found');
+      await server.request.put('/api/v1/ratings/set-a/caught').set('x-user-token', outsider.token).send({ caught: true }).expect(404);
+
+      // A profile row on a draft festival still cannot rate it.
+      await server.request.post(`/api/v1/ratings/${draftSet}`).set('x-user-token', member.token).send({ rating: 5 }).expect(404);
+      await server.request.put(`/api/v1/ratings/${draftSet}/caught`).set('x-user-token', member.token).send({ caught: true }).expect(404);
+
+      // A joined member of a published festival still can.
+      await server.request.post('/api/v1/ratings/set-a').set('x-user-token', member.token).send({ rating: 4 }).expect(200);
+      await server.request.put('/api/v1/ratings/set-a/caught').set('x-user-token', member.token).send({ caught: true }).expect(200);
+
+      // The public aggregate never lists a draft festival's sets, even for rows already stored.
+      await pool.query('INSERT INTO set_ratings (user_id, set_id, rating) VALUES ($1, $2, 5)', [memberId, draftSet]);
+      const draftAgg = await server.request.get(`/api/v1/ratings/festival/${draftId}/all`).expect(200);
+      assert.deepEqual(draftAgg.body.data.ratings, []);
+      const missingAgg = await server.request.get('/api/v1/ratings/festival/no-such-festival/all').expect(200);
+      assert.deepEqual(missingAgg.body.data.ratings, []);
+      const liveAgg = await server.request.get('/api/v1/ratings/festival/fest-1/all').expect(200);
+      assert.equal(liveAgg.body.data.ratings.length, 1);
+    } finally {
+      await pool.end();
+    }
   });
 });

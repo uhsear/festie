@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,9 +8,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
+  type ScrollViewInstance,
   type TextInputInstance,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,12 +18,14 @@ import { useAuthStore, useUIStore, ACCOUNT_REACTIVATED_MESSAGE } from '@festie/s
 import { AUTH_COPY, COPY } from '@festie/shared/constants';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
+import BrandWordmark from '../../components/BrandWordmark';
 import InviteCard from '../../components/InviteCard';
+import GuestLegalFooter from '../../components/GuestLegalFooter';
 import ProviderButtons from '../../components/ProviderButtons';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
-import { makeStyles, typeScaleCap, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 
 const useStyles = makeStyles((t) => ({
   container: {
@@ -34,13 +36,6 @@ const useStyles = makeStyles((t) => ({
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: t.spacing[6],
-  },
-  title: {
-    // display-lg = Clash Display 700 — brand wordmark, first impression screen.
-    ...typeStyle('display-lg'),
-    color: t.colors.accent.coral,
-    textAlign: 'center',
-    marginBottom: t.spacing[1],
   },
   subtitle: {
     ...typeStyle('body'),
@@ -144,8 +139,6 @@ export default function LoginScreen() {
   const t = useTokens();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  // R25: gate hero reveal on reduce-motion preference
-  const reduceMotion = useReduceMotion();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
@@ -162,6 +155,17 @@ export default function LoginScreen() {
   );
 
   const passwordRef = useRef<TextInputInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const reduceMotion = useReduceMotion();
+
+  // The keyboard scrolls the focused field into view. Once it closes the offset stays, and the
+  // form (taller by the error line) can leave the logo under the status bar, so return to the top.
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidHide', () =>
+      scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion }),
+    );
+    return () => sub.remove();
+  }, [reduceMotion]);
 
   // iOS lacks Android's input ripple, so give TextInputs an explicit focus
   // affordance: accent border + subtle aqua ring (paired per token note).
@@ -195,6 +199,7 @@ export default function LoginScreen() {
           there's room. Insets ride on the content so nothing hides under the
           status bar / home indicator. */}
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[
           styles.inner,
           { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[6] },
@@ -202,29 +207,15 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* R25: hero staggered reveal — brand word (300ms) then subtitle (360ms).
-            FadeInDown gives translateY+fade per spec. Gated on reduceMotion. */}
+        {/* Only the wordmark fades in (medium duration, no delay); BrandWordmark gates it on Reduce Motion. */}
         <BrandMark />
-        <Animated.Text
-          style={styles.title}
-          maxFontSizeMultiplier={typeScaleCap('display-lg')}
-          entering={reduceMotion ? undefined : FadeInDown.delay(300).duration(350)}>
-          {AUTH_COPY.wordmark}
-        </Animated.Text>
-        <Animated.Text
-          style={styles.subtitle}
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-          entering={reduceMotion ? undefined : FadeInDown.delay(360).duration(350)}
-        >
+        <BrandWordmark reveal />
+        <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {AUTH_COPY.tagline}
-        </Animated.Text>
-        <Animated.Text
-          style={styles.screenLine}
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-          entering={reduceMotion ? undefined : FadeInDown.delay(360).duration(350)}
-        >
+        </Text>
+        <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           Sign in to your account
-        </Animated.Text>
+        </Text>
 
         <InviteCard code={getPendingInvite()} />
 
@@ -285,7 +276,7 @@ export default function LoginScreen() {
             accessibilityRole="button"
             accessibilityLabel={showPw ? 'Hide password' : 'Show password'}
           >
-            <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={t.colors.text.secondary} />
+            <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.md} color={t.colors.text.secondary} />
           </TouchableOpacity>
         </View>
 
@@ -325,6 +316,7 @@ export default function LoginScreen() {
         >
           <Text style={styles.linkText}>Browse without an account</Text>
         </TouchableOpacity>
+        <GuestLegalFooter />
       </ScrollView>
     </KeyboardAvoidingView>
   );

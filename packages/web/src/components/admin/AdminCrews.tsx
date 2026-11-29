@@ -130,7 +130,7 @@ export default function AdminCrews() {
       const done = await withReauth(async () => {
         await api.delete<void>(`/admin/crews/${id}`);
         return true;
-      }, askPassword);
+      }, askPassword, { retryWrongPassword: true });
       if (done === null) return;
       setCrews(crews.filter((c) => c.id !== id));
       toast(`Deleted ${name}`, 'success');
@@ -221,7 +221,7 @@ export default function AdminCrews() {
         placeholder="Search by crew name, creator or invite code…"
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
-        className="w-full px-4 py-2 rounded-lg bg-bg-card border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+        className="w-full px-4 py-2 rounded-xl bg-bg-card border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
       />
 
       {filteredCrews.length === 0 ? (
@@ -237,7 +237,7 @@ export default function AdminCrews() {
             const members = membersByCrew[crew.id];
             const isLoadingMembers = !!membersLoading[crew.id];
             return (
-              <div key={crew.id} className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-lg p-4">
+              <div key={crew.id} className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
                     <h2 className="text-base font-semibold text-text-primary">{crew.name}</h2>
@@ -250,13 +250,15 @@ export default function AdminCrews() {
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleToggleExpand(crew.id)}
-                      className="text-xs px-3 py-1.5 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors"
+                      aria-label={`${isExpanded ? 'Hide' : 'View'} ${crew.name}`}
+                      className="text-xs px-3 py-1.5 min-h-11 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors"
                     >
                       {isExpanded ? 'Hide' : 'View'}
                     </button>
                     <button
                       onClick={() => handleDelete(crew.id)}
-                      className="text-xs px-3 py-1.5 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors"
+                      aria-label={`Delete ${crew.name}`}
+                      className="text-xs px-3 py-1.5 min-h-11 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors"
                     >
                       Delete
                     </button>
@@ -272,7 +274,8 @@ export default function AdminCrews() {
                           <span>Invite code {crew.inviteCode}</span>
                           <button
                             onClick={() => copyInviteCode(crew.inviteCode!)}
-                            className="px-2 py-0.5 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors"
+                            aria-label={`Copy invite code for ${crew.name}`}
+                            className="inline-flex items-center min-h-11 px-3 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors"
                           >
                             Copy
                           </button>
@@ -295,7 +298,7 @@ export default function AdminCrews() {
                       ) : !members || members.length === 0 ? (
                         <p className="text-xs text-text-muted italic">No members.</p>
                       ) : (
-                        <ul className="space-y-1.5">
+                        <ul className="list-none p-0 space-y-1.5">
                           {members.map((m) => (
                             <li key={m.userId} className="flex items-center gap-2 text-xs text-text-secondary">
                               {memberAvatarUrl(m) ? (
@@ -306,11 +309,11 @@ export default function AdminCrews() {
                                   height={24}
                                   loading="lazy"
                                   decoding="async"
-                                  className="w-6 h-6 rounded-full object-cover bg-bg-primary"
+                                  className="w-6 h-6 rounded-full object-cover img-outline bg-bg-primary"
                                 />
                               ) : (
                                 <div
-                                  className="w-6 h-6 rounded-full bg-bg-primary border border-glass-border flex items-center justify-center text-[10px] text-text-muted"
+                                  className="w-6 h-6 rounded-full bg-bg-primary border border-glass-border flex items-center justify-center text-[length:var(--font-size-10)] text-text-muted"
                                   aria-hidden="true"
                                 >
                                   {(m.username || m.userId || '?').slice(0, 1).toUpperCase()}
@@ -323,7 +326,8 @@ export default function AdminCrews() {
                               ) : (
                                 <button
                                   onClick={() => setRemoveTarget({ crewId: crew.id, member: m })}
-                                  className="ml-auto px-2 py-0.5 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors"
+                                  aria-label={`Remove ${m.username || m.userId} from ${crew.name}`}
+                                  className="ml-auto inline-flex items-center min-h-11 px-3 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors"
                                 >
                                   Remove
                                 </button>

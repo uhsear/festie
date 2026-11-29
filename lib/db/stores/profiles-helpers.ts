@@ -125,15 +125,22 @@ export async function keepConvertedPicks(
 
 // One expression, one statement: a mark is added only when absent, so a converted mark stays converted,
 // and a removed id leaves the map whatever its state. Two devices cannot erase each other's marks.
-export const interestDeltaSql = (addParam: number, removeParam: number) => `(
+// A priority merges into the mark it names (keeping its state) or adds an open mark; a remove still wins.
+export const interestDeltaSql = (addParam: number, removeParam: number, priorityParam: number) => `(
   SELECT COALESCE(jsonb_object_agg(m.k, m.v), '{}'::jsonb)
   FROM (
-    SELECT e.key AS k, e.value AS v
+    SELECT e.key AS k,
+      CASE WHEN $${priorityParam}::jsonb ? e.key
+        THEN e.value || jsonb_build_object('priority', $${priorityParam}::jsonb -> e.key)
+        ELSE e.value END AS v
     FROM jsonb_each(COALESCE(interests_json, '{}'::jsonb)) e
     WHERE e.key <> ALL($${removeParam}::text[])
     UNION ALL
-    SELECT a AS k, '{"state":"open"}'::jsonb AS v
-    FROM unnest($${addParam}::text[]) AS a
-    WHERE a <> ALL($${removeParam}::text[]) AND NOT (COALESCE(interests_json, '{}'::jsonb) ? a)
+    SELECT n.a AS k,
+      CASE WHEN $${priorityParam}::jsonb ? n.a
+        THEN jsonb_build_object('state', 'open', 'priority', $${priorityParam}::jsonb -> n.a)
+        ELSE '{"state":"open"}'::jsonb END AS v
+    FROM (SELECT unnest($${addParam}::text[]) UNION SELECT jsonb_object_keys($${priorityParam}::jsonb)) AS n(a)
+    WHERE n.a <> ALL($${removeParam}::text[]) AND NOT (COALESCE(interests_json, '{}'::jsonb) ? n.a)
   ) m
 )`;

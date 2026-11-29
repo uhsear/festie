@@ -1,7 +1,8 @@
-import { Share2, TriangleAlert, ZoomIn, ZoomOut } from 'lucide-react';
+import { Share2, ZoomIn, ZoomOut } from 'lucide-react';
 import { COPY, clashChip, clashChipA11y } from '@festie/shared/constants';
 import { GRID_ZOOM_LEVELS } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
+import ClashHatch from '../ui/ClashHatch';
 
 interface GridToolbarProps {
   clashCount: number;
@@ -46,7 +47,7 @@ export default function GridToolbar({
             'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
           )}
         >
-          <TriangleAlert aria-hidden="true" className="w-3.5 h-3.5 text-[var(--color-clash)]" />
+          <ClashHatch className="h-4 w-1.5" />
           <span>{clashChip(clashCount)}</span>
         </button>
       )}
@@ -88,9 +89,9 @@ export default function GridToolbar({
           className={cn(
             'inline-flex items-center justify-center w-11 h-11 rounded-md cursor-pointer',
             'text-accent-aqua',
-            'transition-[background-color,transform]',
+            'transition-[background-color,scale]',
             'hover:bg-[color-mix(in_srgb,var(--color-accent-aqua)_24%,transparent)]',
-            'active:scale-[0.93]',
+            'press-scale',
             'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
             'aria-busy:opacity-70 aria-busy:cursor-progress',
           )}
@@ -100,12 +101,12 @@ export default function GridToolbar({
           }}
           onClick={onExport}
           title="Share grid"
-          aria-label="Share grid as image"
+          aria-label={COPY.grid.shareImageA11y}
           aria-busy={exporting ? 'true' : 'false'}
           disabled={exporting}
           type="button"
         >
-          <Share2 size={14} aria-hidden="true" />
+          <Share2 size={16} aria-hidden="true" />
         </button>
       </div>
     </div>

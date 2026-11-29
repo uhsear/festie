@@ -7,8 +7,9 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { Ionicons } from '@expo/vector-icons';
 import { fetchCrewWrap, fetchWrap } from '@festie/shared/services';
 import { useFestivalDataStore, useCrewStore, useAuthStore, useUIStore } from '@festie/shared/stores';
-import { artistOf, buildWrapCards, formatAmount, isWrapUnlocked, selectSetsToRate, sortRatingsForWrap, wrapByline, wrapCardShareText } from '@festie/shared/utils';
+import { artistOf, buildWrapCards, crewAwardRows, formatAmount, isWrapUnlocked, selectSetsToRate, sortRatingsForWrap, wrapByline, wrapCardShareText } from '@festie/shared/utils';
 import type { WrapRatedSet, WrapResponse } from '@festie/shared/types';
+import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import AppSwitch from '../components/AppSwitch';
@@ -17,9 +18,12 @@ import { RATING_IONICON } from '../lib/ratingIcon';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { useSharedValue, withTiming, Easing, useDerivedValue, runOnJS } from 'react-native-reanimated';
 import EmptyState from '../components/EmptyState';
+import Button from '../components/Button';
+import LoadErrorState from '../components/LoadErrorState';
 import SectionLabel from '../components/SectionLabel';
 import { Skeleton } from '../components/Skeleton';
 import CrewPhotoLink from '../components/CrewPhotoLink';
+import { ArtistNameButton, ArtistNameInline } from '../components/ArtistName';
 import CrewWrapPoster, { type CrewWrapData } from '../components/CrewWrapPoster';
 import WrapCardPoster from '../components/wrap/WrapCardPoster';
 import ConfettiBurst from '../components/wrap/ConfettiBurst';
@@ -55,6 +59,8 @@ export default function WrapScreen() {
   // Bumped by the error-state "Try again" action and after a crew album save.
   const [reloadKey, setReloadKey] = useState(0);
   const posterRef = useRef<HostInstance>(null);
+  const cardListRef = useRef<FlatList>(null);
+  const reduceMotion = useReduceMotion();
 
   // Refetch on every focus: Rate and Caught change what the wrap shows, and Back returns to this mounted screen.
   useFocusEffect(
@@ -76,13 +82,25 @@ export default function WrapScreen() {
     }, [festivalId, user, crewParam, reloadKey]),
   );
 
-  const cards = useMemo(() => (data ? buildWrapCards(data) : []), [data]);
+  // Stage colours come from the loaded festival; another festival's wrap gets neutral rails.
+  const stages = useFestivalDataStore((s) => (s.currentFestival?.id === festivalId ? s.stages : undefined));
+  const cards = useMemo(() => (data ? buildWrapCards(data, stages) : []), [data, stages]);
   const toRate = useMemo(() => (data ? selectSetsToRate(data.planned, data.festival).length : 0), [data]);
   const allSorted = useMemo(() => sortRatingsForWrap(data?.allRatings ?? []), [data?.allRatings]);
   const unlocked = !!data && isWrapUnlocked(data.festival);
   const festivalName = data?.festival.name ?? '';
   const byline = data ? wrapByline(data.festival, username, showHandle) : null;
   const current = cards[Math.min(cardIndex, Math.max(cards.length - 1, 0))];
+
+  // The dots are the non-swipe way to move between cards (screen readers, switch control).
+  const goToCard = useCallback(
+    (i: number) => {
+      cardListRef.current?.scrollToIndex({ index: i, animated: !reduceMotion });
+      setCardIndex(i);
+      if (i === cards.length - 1) setReachedEnd(true);
+    },
+    [cards.length, reduceMotion],
+  );
 
   const stageLabel = (s: WrapRatedSet): string => s.stageName || 'Stage';
 
@@ -125,6 +143,35 @@ export default function WrapScreen() {
     }
   };
 
+  // One fixed position above both views, so a switch keeps the tab (and screen-reader focus) where it is.
+  const tabBarEl = (
+    <View style={styles.tabBar}>
+      <TouchableOpacity
+        style={[styles.tab, tab === 'me' && styles.tabActive]}
+        onPress={() => setTab('me')}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: tab === 'me' }}
+      >
+        <Text style={[styles.tabText, tab === 'me' && styles.tabTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          You
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.tab, tab === 'crew' && styles.tabActive]}
+        onPress={() => setTab('crew')}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: tab === 'crew' }}
+      >
+        <Text
+          style={[styles.tabText, tab === 'crew' && styles.tabTextActive]}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+        >
+          {COPY.wrap.crewName}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   const body = () => {
     if (!festivalId) {
       return (
@@ -132,6 +179,7 @@ export default function WrapScreen() {
           icon={CONCEPT_IONICON.wrap}
           title="Select a festival first"
           message="Your wrap appears here once a festival ends."
+          action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
         />
       );
     }
@@ -147,8 +195,7 @@ export default function WrapScreen() {
     }
     if (error && !data) {
       return (
-        <EmptyState
-          icon="cloud-offline-outline"
+        <LoadErrorState
           title={`Couldn't load your ${COPY.wrap.name}`}
           message={`Something went wrong loading your ${COPY.wrap.name}.`}
           action={{ label: 'Try again', onPress: () => setReloadKey((k) => k + 1) }}
@@ -158,19 +205,14 @@ export default function WrapScreen() {
     if (!data) return <WrapSkeleton />;
     if (!unlocked) {
       return (
-        <EmptyState
-          icon={CONCEPT_IONICON.wrap}
-          title={`${COPY.wrap.name} coming soon`}
-          message="We'll put together your highlights the day after the festival ends."
-        />
+        <WrapPending title={COPY.wrap.pending.title} message={COPY.wrap.pending.description} />
       );
     }
     if (cards.length === 0) {
       return (
-        <EmptyState
-          icon="trophy-outline"
-          title="Nothing to wrap yet"
-          message="Wraps are built from the sets you pick and rate. Rate any set you saw from its detail page."
+        <WrapPending
+          title={COPY.wrap.empty.title}
+          message={COPY.wrap.empty.description}
           action={{ label: 'Open the lineup', onPress: () => router.push('/(tabs)') }}
         />
       );
@@ -178,8 +220,8 @@ export default function WrapScreen() {
 
     const { stats, planned } = data;
     const heroValue = planned.length > 0 ? planned.length : stats.totalRated;
-    const heroLabel = planned.length > 0 ? 'sets planned' : 'sets rated';
-    const pageW = screenW - t.spacing[4] * 2;
+    const heroLabel = `${heroValue === 1 ? 'set' : 'sets'} ${planned.length > 0 ? 'planned' : 'rated'}`;
+    const pageW = screenW;
     const handleText = `Show @${username ?? 'you'} on cards`;
 
     return (
@@ -189,6 +231,60 @@ export default function WrapScreen() {
           { paddingBottom: Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
         ]}
       >
+        <View style={styles.posterBlock}>
+          <FlatList
+            ref={cardListRef}
+            data={cards}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(c) => c.kind}
+            onMomentumScrollEnd={(e) => {
+              const i = Math.round(e.nativeEvent.contentOffset.x / pageW);
+              setCardIndex(i);
+              if (i === cards.length - 1) setReachedEnd(true);
+            }}
+            getItemLayout={(_, i) => ({ length: pageW, offset: pageW * i, index: i })}
+            renderItem={({ item, index }) => (
+              <View style={{ width: pageW }} accessibilityLabel={`Card ${index + 1} of ${cards.length}`}>
+                <PosterPreview>
+                  <WrapCardPoster card={item} festivalName={festivalName} byline={byline} />
+                </PosterPreview>
+              </View>
+            )}
+          />
+          <View style={[styles.dots, styles.posterInset]}>
+            {cards.map((c, i) => (
+              <TouchableOpacity
+                key={c.kind}
+                onPress={() => goToCard(i)}
+                style={styles.dotTarget}
+                accessibilityRole="button"
+                accessibilityLabel={`Card ${i + 1} of ${cards.length}`}
+                accessibilityState={{ selected: i === cardIndex }}
+              >
+                <View style={[styles.dot, i === cardIndex && styles.dotActive]} />
+              </TouchableOpacity>
+            ))}
+          </View>
+          {reachedEnd ? <ConfettiBurst /> : null}
+          <TouchableOpacity
+            style={[styles.shareButton, styles.posterInset, sharing && styles.shareButtonBusy]}
+            onPress={() => void handleShare()}
+            disabled={sharing}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Share this card"
+          >
+            {sharing ? (
+              <ActivityIndicator size="small" color={t.colors.text.onLightAccent} />
+            ) : (
+              <Ionicons name="share-social-outline" size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
+            )}
+            <Text style={styles.shareButtonText}>{sharing ? 'Preparing…' : 'Share this card'}</Text>
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.handleRow}>
           <Text style={styles.handleLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {handleText}
@@ -221,63 +317,15 @@ export default function WrapScreen() {
 
         <Hero value={heroValue} label={heroLabel} />
 
-        <View style={styles.shareBlock}>
-          <FlatList
-            data={cards}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            keyExtractor={(c) => c.kind}
-            onMomentumScrollEnd={(e) => {
-              const i = Math.round(e.nativeEvent.contentOffset.x / pageW);
-              setCardIndex(i);
-              if (i === cards.length - 1) setReachedEnd(true);
-            }}
-            getItemLayout={(_, i) => ({ length: pageW, offset: pageW * i, index: i })}
-            renderItem={({ item, index }) => (
-              <View style={{ width: pageW }} accessibilityLabel={`Card ${index + 1} of ${cards.length}`}>
-                <PosterPreview>
-                  <WrapCardPoster card={item} festivalName={festivalName} byline={byline} />
-                </PosterPreview>
-              </View>
-            )}
-          />
-          <View style={styles.dots}>
-            {cards.map((c, i) => (
-              <View
-                key={c.kind}
-                accessibilityLabel={`Card ${i + 1} of ${cards.length}`}
-                style={[styles.dot, i === cardIndex && styles.dotActive]}
-              />
-            ))}
-          </View>
-          {reachedEnd ? <ConfettiBurst /> : null}
-          <TouchableOpacity
-            style={[styles.shareButton, sharing && styles.shareButtonBusy]}
-            onPress={() => void handleShare()}
-            disabled={sharing}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel="Share this card"
-          >
-            {sharing ? (
-              <ActivityIndicator size="small" color={t.colors.text.onLightAccent} />
-            ) : (
-              <Ionicons name="share-social-outline" size={16} color={t.colors.text.onLightAccent} />
-            )}
-            <Text style={styles.shareButtonText}>{sharing ? 'Preparing…' : 'Share this card'}</Text>
-          </TouchableOpacity>
-        </View>
-
         {allSorted.length > 0 ? (
           <View>
             <SectionLabel>Everything you rated</SectionLabel>
             {allSorted.map((s) => (
               <View key={s.setId} style={styles.allRow}>
                 <RatingTag rating={s.rating} compact />
-                <Text style={styles.allArtist} numberOfLines={2}>
-                  {artistOf(s)}
-                </Text>
+                <View style={styles.allArtistCell}>
+                  <ArtistNameButton name={artistOf(s)} textStyle={styles.allArtistText} numberOfLines={2} />
+                </View>
                 <Text style={styles.allStage} numberOfLines={1}>
                   {stageLabel(s)}
                 </Text>
@@ -297,33 +345,7 @@ export default function WrapScreen() {
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: 'Festival Wrap', headerShown: true }} />
-      {showTabs ? (
-        <View style={styles.tabBar}>
-          <TouchableOpacity
-            style={[styles.tab, tab === 'me' && styles.tabActive]}
-            onPress={() => setTab('me')}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === 'me' }}
-          >
-            <Text style={[styles.tabText, tab === 'me' && styles.tabTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              You
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.tab, tab === 'crew' && styles.tabActive]}
-            onPress={() => setTab('crew')}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === 'crew' }}
-          >
-            <Text
-              style={[styles.tabText, tab === 'crew' && styles.tabTextActive]}
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-            >
-              {COPY.wrap.crewName}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
+      {showTabs ? tabBarEl : null}
 
       {showTabs && tab === 'crew' ? (
         <CrewWrapTab
@@ -360,6 +382,26 @@ export default function WrapScreen() {
  * Cold-load placeholder for the wrap — a header line, the hero number, and a
  * couple of list rows, matching the real layout so it doesn't jump on arrival.
  */
+/** Pending Wrap states: the Wrap concept icon at the 64px hero size, same copy as web. */
+function WrapPending({ title, message, action }: { title: string; message: string; action?: { label: string; onPress: () => void } }) {
+  const t = useTokens();
+  const styles = useStyles();
+  return (
+    <View style={styles.pending}>
+      <Ionicons
+        name={CONCEPT_IONICON.wrap}
+        size={t.iconSize.hero}
+        color={t.colors.accent.aqua}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      />
+      <Text style={styles.pendingTitle}>{title}</Text>
+      <Text style={styles.pendingMessage}>{message}</Text>
+      {action ? <Button label={action.label} onPress={action.onPress} style={styles.pendingAction} /> : null}
+    </View>
+  );
+}
+
 function WrapSkeleton() {
   const t = useTokens();
   const styles = useStyles();
@@ -466,10 +508,9 @@ const POSTER_H = 1920;
  * the capture source stays the off-screen full-size view. Keeps its dark artwork in both themes.
  */
 function PosterPreview({ children }: { children: React.ReactNode }) {
-  const t = useTokens();
   const styles = useStyles();
   const { width } = useWindowDimensions();
-  const previewW = Math.min(260, width - t.spacing[4] * 2);
+  const previewW = width;
   const scale = previewW / POSTER_W;
   const previewH = POSTER_H * scale;
   return (
@@ -552,10 +593,12 @@ function CrewWrapTab({
     };
   }, [crewId, festivalId, reloadKey]);
 
+  const myUserId = useAuthStore((s) => s.user?.id);
+  const awardRows = crewAwardRows(wrap?.awards, myUserId);
   const hasData =
     !!wrap &&
     wrap.memberCount > 0 &&
-    (wrap.topOverlap !== null || wrap.setsSeenTogether.length > 0 || wrap.totalSplit > 0);
+    (wrap.topOverlap !== null || wrap.setsSeenTogether.length > 0 || wrap.totalSplit > 0 || awardRows.length > 0);
 
   const shareText = async () => {
     if (!wrap) return;
@@ -610,8 +653,7 @@ function CrewWrapTab({
   }
   if (error || !wrap) {
     return (
-      <EmptyState
-        icon="cloud-offline-outline"
+      <LoadErrorState
         title="Couldn't load your Crew Wrap"
         message={`Something went wrong loading the ${COPY.wrap.crewName}.`}
         action={{ label: 'Try again', onPress: () => setReloadKey((k) => k + 1) }}
@@ -666,6 +708,19 @@ function CrewWrapTab({
           ) : null}
         </View>
 
+        {awardRows.length > 0 ? (
+          <View>
+            <SectionLabel>Crew awards</SectionLabel>
+            <View accessibilityRole="list" accessibilityLabel="Crew awards" style={styles.superlative}>
+              {awardRows.map((row) => (
+                <Text key={row.userId} style={styles.superSub} accessibilityLabel={`${row.name}, ${row.label}`}>
+                  <Text style={styles.superValue}>{row.name}</Text> {row.label}
+                </Text>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         <CrewPhotoLink crewId={crewId} photoAlbumUrl={photoAlbumUrl} onSaved={onSaved} />
 
         {wrap.setsSeenTogether.length > 0 ? (
@@ -673,9 +728,9 @@ function CrewWrapTab({
             <SectionLabel>Sets you saw together</SectionLabel>
             {wrap.setsSeenTogether.slice(0, 10).map((set) => (
               <View key={set.setId} style={styles.allRow}>
-                <Text style={styles.allArtist} numberOfLines={2}>
-                  {artistOf(set)}
-                </Text>
+                <View style={styles.allArtistCell}>
+                  <ArtistNameButton name={artistOf(set)} textStyle={styles.allArtistText} numberOfLines={2} />
+                </View>
                 <Text style={styles.seenCount}>{set.count} loved it</Text>
               </View>
             ))}
@@ -690,7 +745,12 @@ function CrewWrapTab({
                 <Text style={styles.memberName}>{m.name}</Text>
                 {m.topSets.length > 0 ? (
                   <Text style={styles.memberPicks} numberOfLines={2}>
-                    {m.topSets.map((set) => artistOf(set)).join(' · ')}
+                    {m.topSets.map((set, i) => (
+                      <Text key={set.setId}>
+                        {i > 0 ? ' · ' : ''}
+                        <ArtistNameInline name={artistOf(set)}>{artistOf(set)}</ArtistNameInline>
+                      </Text>
+                    ))}
                   </Text>
                 ) : (
                   <Text style={styles.memberEmpty}>No sets rated 4 or higher yet</Text>
@@ -730,7 +790,7 @@ function CrewWrapTab({
               {sharing ? (
                 <ActivityIndicator size="small" color={t.colors.text.onLightAccent} />
               ) : (
-                <Ionicons name="share-social-outline" size={16} color={t.colors.text.onLightAccent} />
+                <Ionicons name="share-social-outline" size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
               )}
               <Text style={styles.shareButtonText}>{sharing ? 'Preparing…' : 'Share Crew Wrap'}</Text>
             </TouchableOpacity>
@@ -756,6 +816,29 @@ function CrewWrapTab({
 }
 
 const useStyles = makeStyles((t) => ({
+  pending: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: t.spacing[4],
+    paddingHorizontal: t.spacing[6],
+  },
+  pendingTitle: {
+    ...typeStyle('title', 600),
+    color: t.colors.text.primary,
+    textAlign: 'center',
+  },
+  pendingMessage: {
+    ...typeStyle('body'),
+    color: t.colors.text.secondary,
+    textAlign: 'center',
+    alignSelf: 'stretch',
+  },
+  pendingAction: {
+    paddingHorizontal: t.spacing[6],
+    marginTop: t.spacing[2],
+    alignSelf: 'center',
+  },
   screen: {
     flex: 1,
     backgroundColor: t.colors.bg.primary,
@@ -799,8 +882,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
   },
   heroValue: {
-    fontFamily: 'ClashDisplay-Bold',
-    fontSize: 48,
+    ...typeStyle('display-xl'),
     lineHeight: 56,
     color: t.colors.accent.aqua,
     // No negative tracking on iOS: UIKit clips the trailing glyph.
@@ -927,10 +1009,10 @@ const useStyles = makeStyles((t) => ({
     borderBottomWidth: 1,
     borderBottomColor: t.colors.border.default,
   },
-  allArtist: {
+  allArtistCell: { flex: 1 },
+  allArtistText: {
     ...typeStyle('caption'),
     color: t.colors.text.primary,
-    flex: 1,
   },
   allStage: {
     ...typeStyle('micro'),
@@ -967,8 +1049,14 @@ const useStyles = makeStyles((t) => ({
   },
   dots: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: t.spacing[1],
+  },
+  dotTarget: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dot: {
     width: 8,
@@ -985,6 +1073,11 @@ const useStyles = makeStyles((t) => ({
     textAlign: 'center',
     paddingTop: t.spacing[2],
   },
+  posterBlock: {
+    gap: t.spacing[3],
+    marginHorizontal: -t.spacing[4],
+  },
+  posterInset: { marginHorizontal: t.spacing[4] },
   tabBar: {
     flexDirection: 'row',
     gap: t.spacing[1],

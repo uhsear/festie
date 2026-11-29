@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import crypto from 'crypto';
+import { readFileSync } from 'node:fs';
 
 import createPageRoutes from '../routes/pages';
 
@@ -115,6 +116,8 @@ describe('pages: route registration', () => {
     assert.ok(paths.includes('/reset-password'));
     assert.ok(paths.includes('/privacy'));
     assert.ok(paths.includes('/terms'));
+    assert.ok(paths.includes('/dmca'));
+    assert.ok(paths.includes('/delete-account'));
     assert.ok(paths.includes('/security-whitepaper'));
     assert.ok(paths.includes('/{*splat}'));
   });
@@ -163,12 +166,19 @@ describe('pages: /join/:code', () => {
     assert.equal(res._status, 200);
     assert.ok(res._sent.includes('og:title" content="Join Bass Gang on Festie"'));
     assert.ok(res._sent.includes('EDC Orlando'));
-    assert.ok(res._sent.includes('href="https://festie.us/?joinCrew=ABC123&amp;ref=crew-invite"'));
+    assert.ok(res._sent.includes('href="/?joinCrew=ABC123&amp;ref=crew-invite"'));
     assert.ok(res._sent.includes('og:url" content="https://festie.us/join/ABC123"'));
     assert.equal(res._redirectUrl, null);
     assert.equal(res._headers['Content-Type'], 'text/html; charset=utf-8');
     assert.equal(res._headers['Cache-Control'], 'public, max-age=60');
-    assert.equal(res._headers['Content-Security-Policy'], "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    assert.equal(res._headers['Content-Security-Policy'], "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    assert.equal(res._headers['X-Robots-Tag'], 'noindex');
+    assert.ok(res._sent.includes('<meta name="robots" content="noindex">'));
+  });
+
+  it('does not block /join/ in robots.txt, so crawlers can read the preview and the noindex', () => {
+    const robots = readFileSync(new URL('../public/robots.txt', import.meta.url), 'utf8');
+    assert.ok(!/^Disallow:\s*\/join/m.test(robots));
   });
 
   it('returns 404 with the error page for an unknown code', async () => {
@@ -226,7 +236,7 @@ describe('pages: /join/:code', () => {
 
   it('links Save for later on a dated invite page', async () => {
     const res = await get(inviteDeps({ crew: CREW }), 'abc123');
-    assert.ok(res._sent.includes('href="https://festie.us/join/ABC123/save.ics"'));
+    assert.ok(res._sent.includes('href="/join/ABC123/save.ics"'));
   });
 });
 
@@ -434,6 +444,15 @@ describe('pages: static routes', () => {
     const res = mockRes();
     handler(mockReq(), res);
     assert.ok(res._sentFile.includes('terms.html'));
+  });
+
+  it('/delete-account serves delete-account.html, with no sign-in check on the route', () => {
+    const router = createPageRoutes(buildDeps());
+    const route = router._routes.find((r: any) => r.path === '/delete-account');
+    assert.equal(route.handlers.length, 1, 'no auth middleware before the handler');
+    const res = mockRes();
+    getHandler(router, '/delete-account')(mockReq(), res);
+    assert.ok(res._sentFile.includes('delete-account.html'));
   });
 
   it('/security-whitepaper serves security-whitepaper.html', () => {

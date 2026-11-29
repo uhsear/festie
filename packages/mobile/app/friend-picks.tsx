@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
+import { selectMyPicks, useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { fetchSharedPicks, mapErrorToUserMessage, type SharedPicksPayload } from '@festie/shared/services';
 import {
   compareSharedPicks,
@@ -18,7 +18,9 @@ import { safeStageColor } from '../lib/stageColor';
 import { priorityIconName } from '../lib/prioritySymbol';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
+import LoadErrorState from '../components/LoadErrorState';
 import LoadingState from '../components/LoadingState';
+import { ArtistNameButton } from '../components/ArtistName';
 
 const BAD_LINK = "This link can't be read. Ask your friend to send it again.";
 const NOT_FOUND = 'This link no longer works. Ask your friend for a new one.';
@@ -51,6 +53,7 @@ export default function FriendPicksScreen() {
   const user = useAuthStore((s) => s.user);
   const currentFestivalId = useFestivalDataStore((s) => s.currentFestivalId);
   const currentProfile = useFestivalDataStore((s) => s.currentProfile);
+  const myPicks = useFestivalDataStore(selectMyPicks);
 
   const [payload, setPayload] = useState<SharedPicksPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +86,7 @@ export default function FriendPicksScreen() {
   }, [ref, reload]);
 
   const sameFestival = !!payload && currentFestivalId === payload.festivalId;
-  const mine = sameFestival ? currentProfile?.picks : undefined;
+  const mine = sameFestival ? myPicks ?? undefined : undefined;
   const comparison = useMemo(() => (payload ? compareSharedPicks(payload, mine) : null), [payload, mine]);
 
   const items = useMemo<Item[]>(
@@ -112,7 +115,7 @@ export default function FriendPicksScreen() {
     [ticked],
   );
 
-  const canAdd = !!user && !!mine;
+  const canAdd = !!user && !!currentProfile && !!mine;
   const addableCount = items.filter((i) => i.kind === 'row' && i.row.addable).length;
   const plan = useMemo(() => (comparison ? planSharedPicksAdd(comparison, ticked) : null), [comparison, ticked]);
 
@@ -173,8 +176,7 @@ export default function FriendPicksScreen() {
     return (
       <>
         {screen}
-        <EmptyState
-          icon="cloud-offline-outline"
+        <LoadErrorState
           title={error ?? BAD_LINK}
           action={
             error && retryable
@@ -307,15 +309,13 @@ export default function FriendPicksScreen() {
           >
             <Ionicons
               name={checked ? 'checkbox' : 'square-outline'}
-              size={24}
+              size={t.iconSize.lg}
               color={checked ? t.colors.accent.aqua : t.colors.text.secondary}
             />
           </TouchableOpacity>
         ) : null}
         <View style={styles.rowBody}>
-          <Text style={styles.artist} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={2}>
-            {row.artist}
-          </Text>
+          <ArtistNameButton name={row.artist} textStyle={styles.artist} numberOfLines={2} />
           <View style={styles.meta}>
             <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {row.time}
@@ -332,9 +332,9 @@ export default function FriendPicksScreen() {
             </Text>
           </View>
           <View style={styles.meta}>
-            {row.theirs ? <Ionicons name={priorityIconName(row.theirs)} size={14} color={t.colors.text.secondary} /> : null}
+            {row.theirs ? <Ionicons name={priorityIconName(row.theirs)} size={t.iconSize.compact} color={t.colors.text.secondary} /> : null}
             {row.mine && !row.theirs ? (
-              <Ionicons name={priorityIconName(row.mine)} size={14} color={t.colors.text.secondary} />
+              <Ionicons name={priorityIconName(row.mine)} size={t.iconSize.compact} color={t.colors.text.secondary} />
             ) : null}
             <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {marks.join(' · ')}

@@ -7,11 +7,10 @@ import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalStore } from '@festie/shared/stores';
 import CrewSelector from '../components/features/CrewSelector';
 import FreshnessChip from '../components/features/FreshnessChip';
+import CrewFacesRow from '../components/crew/CrewFacesRow';
 import CrewHeader from '../components/crew/CrewHeader';
 import CrewSkeleton from '../components/ui/skeletons/CrewSkeleton';
 import OfflineStatusChip from '../components/features/OfflineStatusChip';
-import LastSyncedBadge from '../components/features/LastSyncedBadge';
-import SosRaiseButton from '../components/crew/SosRaiseButton';
 import EmptyState from '../components/ui/EmptyState';
 import { Card } from '../components/ui/Card';
 import HomeBaseCard from '../components/crew/HomeBaseCard';
@@ -28,18 +27,23 @@ import IconButton from '../components/ui/IconButton';
 import GuestTeaser from '../components/features/GuestTeaser';
 import { useCrewAdmin } from '../components/crew/useCrewAdmin';
 import { useToast } from '../lib/toastContext';
+import { sectionHeading } from '../lib/styles';
 import PromptDialog from '../components/ui/PromptDialog';
 import UserPickerDialog from '../components/admin/UserPickerDialog';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useActiveCrew } from '@festie/shared/hooks';
+import { fetchCrewSettlementPlan } from '@festie/shared/services';
 import { balancesQueryOptions, pollsQueryOptions } from '../hooks/useCrewAttention';
 import {
   DEFAULT_CREW_TAB,
   balanceCents,
+  hasUnsettledBalance as isUnsettled,
+  openPollCount as countOpenPolls,
   openPollIds,
   crewCopy,
   deleteCrewConfirmMessage,
+  exitBalanceNotice,
   handOverCandidates,
   leaveCrewConfirmMessage,
   parseInviteCode,
@@ -118,11 +122,11 @@ function CrewViewInner() {
   const activeCrewId = activeCrew?.id;
   const { data: openPollCount = 0 } = useQuery({
     ...pollsQueryOptions(activeCrewId),
-    select: (list) => list.filter((p) => !p.closed).length,
+    select: countOpenPolls,
   });
   const { data: hasUnsettledBalance = false } = useQuery({
     ...balancesQueryOptions(activeCrewId),
-    select: (balances) => Math.abs(balances.find((b) => b.userId === userId)?.balance ?? 0) > 0.01,
+    select: (balances) => isUnsettled(balances.find((b) => b.userId === userId)?.balance),
   });
   // Raw lists (same cache entries, no extra request) feed the Crew tab badge's "seen" marks.
   const { data: rawPolls } = useQuery(pollsQueryOptions(activeCrewId));
@@ -144,6 +148,26 @@ function CrewViewInner() {
     else setJoinOpen(true);
     navigate({ from: '/crew', to: '/crew', search: (prev) => ({ ...prev, start: undefined }), replace: true });
   }, [userId, start, navigate]);
+
+  // Same cache entry as the Money tab: net balances and currency, fetched only while an exit dialog is open.
+  const exitingUserId = kickTarget?.userId ?? userId;
+  const exitDialogOpen = kickTarget !== null || confirmKind !== null || handOverOpen;
+  const { data: exitPlan } = useQuery({
+    queryKey: ['settlement-plan', activeCrewId],
+    queryFn: () => fetchCrewSettlementPlan(activeCrewId!),
+    enabled: exitDialogOpen && !!activeCrewId,
+  });
+  const exitNotice = (name: string | null, action: 'leave' | 'remove' | 'delete') =>
+    exitPlan && exitingUserId
+      ? exitBalanceNotice({
+          balances: exitPlan.balances,
+          userId: exitingUserId,
+          name,
+          action,
+          currency: exitPlan.currency ?? 'USD',
+        })
+      : '';
+  const withNotice = (message: string, notice: string) => (notice ? `${message} ${notice}` : message);
 
   if (!user)
     return (
@@ -265,31 +289,37 @@ function CrewViewInner() {
   const members = crew?.members || [];
   const isOwner = isCrewOwner(crew, members, user.id);
 
+  const selector =
+    crews.length > 0 ? (
+      <CrewSelector
+        crews={crews}
+        selectedCrewId={activeCrew?.id}
+        onSelectCrew={handleSelectCrew}
+        onCreateCrew={handleCreateCrew}
+        onJoinCrew={handleJoinCrew}
+        festivals={festivals}
+        currentFestivalId={currentFestival?.id}
+        memberCount={activeCrew ? members.length : undefined}
+      />
+    ) : null;
+
   return (
     <div className="crew-page space-y-4 pb-6 max-w-[600px] mx-auto min-w-0 w-full">
       {activeCrew ? (
-        <CrewHeader crew={activeCrew} members={members} onOpenMembers={() => handleTabChange('members')} />
+        <CrewHeader
+          crew={activeCrew}
+          selector={selector}
+          action={
+            isOwner && (
+              <IconButton label="Rename crew" icon={<Pencil className="w-4 h-4" />} onClick={() => setRenameOpen(true)} />
+            )
+          }
+        />
       ) : (
-        <h1 className="sr-only">Crew</h1>
-      )}
-
-      {crews.length > 0 && (
-        <div className="flex items-center gap-2">
-          <div className="flex-1 min-w-0">
-            <CrewSelector
-              crews={crews}
-              selectedCrewId={activeCrew?.id}
-              onSelectCrew={handleSelectCrew}
-              onCreateCrew={handleCreateCrew}
-              onJoinCrew={handleJoinCrew}
-              festivals={festivals}
-              currentFestivalId={currentFestival?.id}
-            />
-          </div>
-          {activeCrew && isOwner && (
-            <IconButton label="Rename crew" icon={<Pencil className="w-4 h-4" />} onClick={() => setRenameOpen(true)} />
-          )}
-        </div>
+        <>
+          <h1 className="sr-only">Crew</h1>
+          {selector}
+        </>
       )}
 
       {!activeCrew ? (
@@ -315,7 +345,7 @@ function CrewViewInner() {
         ) : (
           <Card padding="lg" className="space-y-4">
             <EmptyState
-              illustration="noCrew"
+              ghostRow="crew"
               title="No crew yet"
               description="Plan with your friends. Make a crew, or join one with a code."
               cta={{ label: 'Create crew', onClick: handleCreateCrew }}
@@ -325,40 +355,16 @@ function CrewViewInner() {
         )
       ) : (
         <div className="crew-content space-y-4 min-w-0">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <FreshnessChip surface="crew" />
-            <OfflineStatusChip />
-            <LastSyncedBadge surface="crew" />
-            <SosRaiseButton crewId={activeCrew.id} compact />
-          </div>
-
-          {members.length <= 1 && activeCrew.inviteCode && (
-            <Card padding="md" className="space-y-2">
-              <h2 className="text-base font-bold text-text-primary">{crewCopy.inviteCardTitle}</h2>
-              <p className="text-sm text-text-secondary">{crewCopy.inviteCardBody(activeCrew.name)}</p>
-              <CrewInviteBar
-                inviteCode={activeCrew.inviteCode}
-                crewId={activeCrew.id}
-                crewName={activeCrew.name}
-                isOwner={isOwner}
-                expiresAt={activeCrew.inviteExpiresAt}
-              />
-            </Card>
-          )}
-
-          <HomeBaseCard
-            crewId={activeCrew.id}
-            currentLocation={crew?.homeBaseLocation ?? null}
-            currentTime={crew?.homeBaseTime ?? null}
-            isOwner={isOwner}
-            onSaved={() => selectCrew(activeCrew.id)}
-          />
-
           <CrewTabBar
             activeTab={tab}
             onTabChange={handleTabChange}
             badges={{ plan: openPollCount, money: hasUnsettledBalance }}
           />
+
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <FreshnessChip surface="crew" />
+            <OfflineStatusChip />
+          </div>
 
           <CrewTabContent
             tab={tab}
@@ -376,11 +382,38 @@ function CrewViewInner() {
             onDeleteCrew={() => setConfirmKind('delete')}
             maxMembers={crew?.maxMembers}
             focusSosUserId={focusSosUserId}
+            findLead={
+              <>
+                <CrewFacesRow />
+                {members.length <= 1 && activeCrew.inviteCode && (
+                  <Card padding="md" className="space-y-2">
+                    <h2 className="text-base font-bold text-text-primary">{crewCopy.inviteCardTitle}</h2>
+                    <p className="text-sm text-text-secondary">{crewCopy.inviteCardBody(activeCrew.name)}</p>
+                    <CrewInviteBar
+                      inviteCode={activeCrew.inviteCode}
+                      crewId={activeCrew.id}
+                      crewName={activeCrew.name}
+                      isOwner={isOwner}
+                      expiresAt={activeCrew.inviteExpiresAt}
+                      memberCount={members.length}
+                      maxMembers={activeCrew.maxMembers}
+                    />
+                  </Card>
+                )}
+                <HomeBaseCard
+                  crewId={activeCrew.id}
+                  currentLocation={crew?.homeBaseLocation ?? null}
+                  currentTime={crew?.homeBaseTime ?? null}
+                  isOwner={isOwner}
+                  onSaved={() => selectCrew(activeCrew.id)}
+                />
+              </>
+            }
           />
 
           {/* Setup rows sit after the day-of content. */}
           <section aria-labelledby="crew-setup-heading" className="space-y-4 pt-2">
-            <h2 id="crew-setup-heading" className="px-1 text-xs font-semibold uppercase tracking-wide text-text-muted">
+            <h2 id="crew-setup-heading" className={sectionHeading}>
               Plan and setup
             </h2>
             {activeCrew.inviteCode && members.length > 1 && (
@@ -390,6 +423,8 @@ function CrewViewInner() {
                 crewName={activeCrew.name}
                 isOwner={isOwner}
                 expiresAt={activeCrew.inviteExpiresAt}
+                memberCount={members.length}
+                maxMembers={activeCrew.maxMembers}
               />
             )}
 
@@ -451,6 +486,7 @@ function CrewViewInner() {
         onOpenChange={setHandOverOpen}
         crewName={activeCrew?.name ?? ''}
         candidates={handOverCandidates(members, user.id)}
+        notice={exitNotice(null, 'leave')}
         busy={handOverBusy}
         onConfirm={submitHandOver}
       />
@@ -463,8 +499,8 @@ function CrewViewInner() {
         description={
           activeCrew
             ? confirmKind === 'delete'
-              ? deleteCrewConfirmMessage(activeCrew.name, members.length)
-              : leaveCrewConfirmMessage(activeCrew.name)
+              ? withNotice(deleteCrewConfirmMessage(activeCrew.name, members.length), exitNotice(null, 'delete'))
+              : withNotice(leaveCrewConfirmMessage(activeCrew.name), exitNotice(null, 'leave'))
             : undefined
         }
         confirmLabel={confirmKind === 'delete' ? 'Delete crew' : 'Leave crew'}
@@ -478,9 +514,12 @@ function CrewViewInner() {
           if (!open) setKickTarget(null);
         }}
         title="Remove member"
-        description={removeMemberConfirmMessage(
-          kickTarget?.name || kickTarget?.username || 'this member',
-          activeCrew?.name ?? 'this crew',
+        description={withNotice(
+          removeMemberConfirmMessage(
+            kickTarget?.name || kickTarget?.username || 'this member',
+            activeCrew?.name ?? 'this crew',
+          ),
+          exitNotice(kickTarget?.name || kickTarget?.username || 'This member', 'remove'),
         )}
         confirmLabel="Remove"
         destructive

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Alert, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Alert, Linking, useWindowDimensions } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +21,7 @@ import type {
 } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import {
+  sortFestivalsForPicker,
   timeAgoFromIso,
   auditActionLabel,
   dashboardStatRows,
@@ -34,6 +35,7 @@ import {
 } from '@festie/shared/utils';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
+import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import { ConfirmDialog, LabeledTextInput, SelectionBar, useReauthPrompt } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
@@ -74,6 +76,7 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  */
 
 const RECENT_ACTIVITY_ROWS = 5;
+const WEB_ADMIN_URL = 'https://festie.us/admin';
 const LARGE_FONT_SCALE = 1.3;
 const HEALTH_DETAILS_HEADING = 'This server process. A restart resets these numbers.';
 const HEALTH_ICONS = {
@@ -128,7 +131,8 @@ export default function AdminScreen() {
       setStats(dashboard?.stats ?? null);
       setHealth(dashboard?.health ?? null);
       setActivity(Array.isArray(dashboard?.recentActivity) ? dashboard.recentActivity : []);
-      setFestivals(Array.isArray(festivalList) ? festivalList : []);
+      // Upcoming first and past last, the order every festival picker uses.
+      setFestivals(Array.isArray(festivalList) ? sortFestivalsForPicker(festivalList) : []);
     } catch {
       setError(true);
     }
@@ -301,8 +305,7 @@ export default function AdminScreen() {
       {loading ? (
         <LoadingState label="Loading admin data" />
       ) : error ? (
-        <EmptyState
-          icon="cloud-offline-outline"
+        <LoadErrorState
           title="Couldn't load admin data"
           message="Something went wrong reaching the server."
           action={{ label: 'Try again', onPress: () => void onRefresh() }}
@@ -548,6 +551,19 @@ export default function AdminScreen() {
               </TouchableOpacity>
             ))}
           </View>
+          <Text style={styles.webNote}>
+            Organizations, artist backfill and the artist review queue are on the web admin.
+          </Text>
+          <TouchableOpacity
+            style={styles.webNoteLink}
+            activeOpacity={0.7}
+            onPress={() => void Linking.openURL(WEB_ADMIN_URL)}
+            accessibilityRole="link"
+            accessibilityLabel="Open the web admin at festie.us/admin"
+          >
+            <Text style={styles.webNoteLinkText}>festie.us/admin</Text>
+            <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+          </TouchableOpacity>
 
           {/* Recent admin activity — five rows, the rest on the audit screen */}
           <SectionLabel>Recent admin activity</SectionLabel>
@@ -558,7 +574,7 @@ export default function AdminScreen() {
                   key={a.id ?? i}
                   style={[styles.row, styles.rowDivider]}
                   accessibilityRole="text"
-                  accessibilityLabel={`${auditActionLabel(a.action)} by ${a.actorUsername ?? 'System'}, ${timeAgoFromIso(a.createdAt)}`}
+                  accessibilityLabel={`${auditActionLabel(a.action)}${a.status === 'failure' ? ' (failed)' : ''} by ${a.actorUsername ?? 'System'}, ${timeAgoFromIso(a.createdAt)}`}
                 >
                   <View style={styles.rowBody}>
                     <Text style={styles.rowTitle} numberOfLines={1}>
@@ -566,6 +582,7 @@ export default function AdminScreen() {
                     </Text>
                     <Text style={styles.rowHint} numberOfLines={1}>
                       {a.actorUsername ?? 'System'} · {timeAgoFromIso(a.createdAt)}
+                      {a.status === 'failure' ? ' · Failed' : ''}
                     </Text>
                   </View>
                 </View>
@@ -734,6 +751,23 @@ export default function AdminScreen() {
 }
 
 const useStyles = makeStyles((t) => ({
+  webNote: {
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
+    paddingHorizontal: t.spacing[1],
+  },
+  webNoteLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: t.spacing[1],
+    minHeight: 44,
+    paddingHorizontal: t.spacing[1],
+  },
+  webNoteLinkText: {
+    ...typeStyle('label', 600),
+    color: t.colors.accent.aqua,
+  },
   screen: {
     flex: 1,
     backgroundColor: t.colors.bg.primary,
@@ -853,7 +887,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.accent.amber,
   },
   restoreBtn: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: t.spacing[3],
     borderRadius: t.radii.default,
     alignItems: 'center',

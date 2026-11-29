@@ -41,16 +41,34 @@ describe('RouteErrorBoundary', () => {
     mockNavigate.mockClear();
   });
 
-  it('Retry reloads the page when a route chunk failed to load', async () => {
+  it('Reload reloads the page when a route chunk failed to load', async () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
     const reset = vi.fn();
     const error = new TypeError('Failed to fetch dynamically imported module: /assets/map-abc.js');
     render(<RouteErrorBoundary error={error} reset={reset} />);
-    await userEvent.setup().click(screen.getByRole('button', { name: /retry/i }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Reload' }));
     expect(reload).toHaveBeenCalled();
     expect(reset).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+
+  it('says a new version is available, not offline, when a route chunk failed to load', () => {
+    const error = new TypeError('Failed to fetch dynamically imported module: /assets/map-abc.js');
+    render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
+    expect(screen.getByText('Festie was updated')).toBeInTheDocument();
+    expect(screen.queryByText('You appear to be offline')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+  });
+
+  it('says offline, not updated, when a route chunk fails to load while the device is offline', () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const error = new TypeError('Failed to fetch dynamically imported module: /assets/map-abc.js');
+    render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
+    expect(screen.getByText('You appear to be offline')).toBeInTheDocument();
+    expect(screen.queryByText('Festie was updated')).not.toBeInTheDocument();
+    onLine.mockRestore();
   });
 
   // ── Generic / unknown errors ─────────────────────────────────────────
@@ -67,11 +85,14 @@ describe('RouteErrorBoundary', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 
-  it('renders Retry and Reload buttons for generic errors', () => {
+  it('renders the mark, one heading, one sentence and one Retry button for generic errors', () => {
     const error = new Error('Crash');
-    render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
+    const { container } = render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
+    expect(container.querySelector('img[src$="favicon.svg"]')).not.toBeNull();
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
+    expect(container.querySelectorAll('p')).toHaveLength(1);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /reload page/i })).toBeInTheDocument();
   });
 
   it('calls reset when Retry is clicked', async () => {
@@ -81,19 +102,6 @@ describe('RouteErrorBoundary', () => {
     render(<RouteErrorBoundary error={error} reset={resetFn} />);
     await user.click(screen.getByRole('button', { name: /retry/i }));
     expect(resetFn).toHaveBeenCalledOnce();
-  });
-
-  it('calls window.location.reload when Reload page is clicked', async () => {
-    const user = userEvent.setup();
-    const reloadMock = vi.fn();
-    Object.defineProperty(window, 'location', {
-      writable: true,
-      value: { ...window.location, reload: reloadMock },
-    });
-    const error = new Error('Crash');
-    render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: /reload page/i }));
-    expect(reloadMock).toHaveBeenCalledOnce();
   });
 
   it('logs the error to console on mount', () => {
@@ -177,11 +185,10 @@ describe('RouteErrorBoundary', () => {
     expect(screen.getByText('Could not load your crew.')).toBeInTheDocument();
   });
 
-  it('does not render contextMessage paragraph when not provided', () => {
+  it('keeps contextMessage inside the one sentence block', () => {
     const error = new Error('Crash');
-    const { container } = render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    const italicParagraphs = container.querySelectorAll('p.italic');
-    expect(italicParagraphs).toHaveLength(0);
+    const { container } = render(<RouteErrorBoundary error={error} reset={vi.fn()} contextMessage="Could not load your crew." />);
+    expect(container.querySelectorAll('p')).toHaveLength(1);
   });
 });
 

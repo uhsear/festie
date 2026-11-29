@@ -1255,7 +1255,7 @@ export type paths = {
             requestBody?: {
                 content: {
                     "application/json": {
-                        confirmPassword: string;
+                        confirmPassword?: string;
                         dateOfBirth: string;
                         /** Format: email */
                         email: string;
@@ -2291,6 +2291,213 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/moderation/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the members you blocked (newest 200) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Blocked members */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            blocks?: {
+                                /** Format: date-time */
+                                createdAt: string;
+                                name: string | null;
+                                userId: string;
+                                username: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Block a member (idempotent, online only) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        userId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Blocked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            blocked: boolean;
+                        };
+                    };
+                };
+                /** @description Blocking yourself */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Member not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moderation/blocks/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unblock a member (idempotent, online only) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Unblocked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            blocked: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moderation/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a member of a crew you are in (online only) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        crewId: string;
+                        /** @default  */
+                        details?: string;
+                        /** @enum {string} */
+                        reason: "harassment" | "inappropriate" | "spam" | "impersonation" | "safety" | "other";
+                        reportedUserId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description An open report of this member in this crew already exists; its id */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Report stored */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Invalid body, or reporting yourself */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description You or the member are not in the crew */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Member not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/preferences": {
         parameters: {
             query?: never;
@@ -2388,7 +2595,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** List profiles for festival (picks of other users only for crew mates; meta.pickCounts holds anonymous per-set counts of other attendees) */
+        /** List the caller and their crew mates for a festival (picks of crew mates only; meta.pickCounts holds anonymous per-set counts of all other attendees) */
         get: {
             parameters: {
                 query?: never;
@@ -2932,7 +3139,6 @@ export type components = {
                 center?: (number)[];
                 offlineBasemap?: {
                     attribution?: string;
-                    /** Format: starts_with */
                     pmtilesUrl: string;
                 };
                 siteplan?: {
@@ -3049,7 +3255,6 @@ export type components = {
                 center?: (number)[];
                 offlineBasemap?: {
                     attribution?: string;
-                    /** Format: starts_with */
                     pmtilesUrl: string;
                 };
                 siteplan?: {
@@ -3101,6 +3306,7 @@ export type components = {
             slug?: string | null;
             stageCount: number;
             startDate: string | null;
+            timeZone?: string | null;
         };
         FestivalSet: {
             artist: string | null;
@@ -3180,6 +3386,8 @@ export type components = {
             interests?: {
                 [key: string]: {
                     at?: string;
+                    /** @enum {string} */
+                    priority?: "must" | "want-to-see" | "maybe";
                     sets?: string[];
                     /** @enum {string} */
                     state: "open" | "converted";

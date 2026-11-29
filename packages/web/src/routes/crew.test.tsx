@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, within, act } from '@testing-library/react';
+import { screen, fireEvent, within, act, waitFor } from '@testing-library/react';
 import { createTestQueryClient, renderWithQueryClient } from '../test-utils';
+import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 
 // CrewView reads tab badge counts via react-query, so renders need a client.
 const render = (ui: React.ReactElement) => renderWithQueryClient(ui);
@@ -27,8 +28,9 @@ const h = vi.hoisted(() => ({
   search: {} as Record<string, unknown>,
   status: undefined as string | undefined,
   retry: vi.fn(),
-  confirms: {} as Record<string, { open: boolean; onConfirm: () => void }>,
-  handOver: null as null | { open: boolean; candidates: { userId: string }[]; onConfirm: (id: string) => void },
+  confirms: {} as Record<string, { open: boolean; description?: string; onConfirm: () => void }>,
+  plan: { balances: [] as { userId: string; balance: number }[], settlements: [], currency: 'USD' },
+  handOver: null as null | { open: boolean; notice?: string; candidates: { userId: string }[]; onConfirm: (id: string) => void },
   members: null as null | { onLeaveCrew?: () => void; onDeleteCrew?: () => void; onKick?: (m: unknown) => void },
 }));
 
@@ -40,7 +42,6 @@ vi.mock('@festie/shared/stores', () => ({
   useUIStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) => sel(storeState)),
 }));
 
-vi.mock('../components/crew/SosRaiseButton', () => ({ default: () => <div data-testid="sos-raise" /> }));
 
 vi.mock('../components/features/CrewSelector', () => ({
   default: () => <div data-testid="crew-selector" />,
@@ -111,6 +112,8 @@ vi.mock('@festie/shared/hooks', () => ({
   }),
 }));
 
+vi.mock('../components/crew/CrewFacesRow', () => ({ default: () => <div data-testid="crew-faces" /> }));
+
 vi.mock('../components/crew/CrewInviteBar', () => ({
   default: ({ inviteCode }: { inviteCode: string }) => <div data-testid="crew-invite-bar">{inviteCode}</div>,
 }));
@@ -138,6 +141,10 @@ vi.mock('../components/crew/HandOverDialog', () => ({
     h.handOver = props;
     return props.open ? <div data-testid="handover-dialog" /> : null;
   },
+}));
+vi.mock('@festie/shared/services', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@festie/shared/services')>()),
+  fetchCrewSettlementPlan: vi.fn(async () => h.plan),
 }));
 vi.mock('../components/crew/MeetingPointsTab', () => ({ default: () => <div data-testid="MeetingPointsTab" /> }));
 vi.mock('../components/crew/PollsTab', () => ({ default: () => <div data-testid="PollsTab" /> }));
@@ -182,7 +189,7 @@ vi.mock('../components/crew/JoinCrewSheet', () => ({
 }));
 
 vi.mock('../components/ui/ConfirmDialog', () => ({
-  default: (props: { open: boolean; title: string; onConfirm: () => void }) => {
+  default: (props: { open: boolean; title: string; description?: string; onConfirm: () => void }) => {
     h.confirms[props.title] = props;
     return null;
   },
@@ -234,10 +241,12 @@ describe('CrewView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.search = {};
+    h.plan = { balances: [], settlements: [], currency: 'USD' };
     h.status = undefined;
     h.confirms = {};
     h.handOver = null;
     h.members = null;
+    useLiveLocationStore.setState({ activeSosList: [] });
     setStoreState();
   });
 
@@ -377,6 +386,16 @@ describe('CrewView', () => {
     expect(screen.queryByText('Crew plan')).not.toBeInTheDocument();
   });
 
+  it('has no in-page SOS control: the app shell owns the one SOS control', () => {
+    crewWithActive();
+    for (const tab of [undefined, 'money']) {
+      h.search = tab ? { tab } : {};
+      const { unmount } = render(<CrewView />);
+      expect(screen.queryByTestId('sos-raise')).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it('marks open polls seen when the Plan tab shows loaded polls', () => {
     h.search = { tab: 'plan' };
     crewWithActive();
@@ -400,11 +419,21 @@ describe('CrewView', () => {
     expect(within(footer).queryByText('Compare schedules')).not.toBeInTheDocument();
   });
 
-  it('opens Members from the header faces', () => {
+  it('prints the crew once: the switcher is the title and there is no second avatar stack', () => {
     crewWithActive();
     render(<CrewView />);
-    fireEvent.click(screen.getByRole('button', { name: /See all \d+ members/ }));
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'members' }, replace: true });
+    expect(screen.getAllByTestId('crew-selector')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /See all \d+ members/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('sr-only');
+  });
+
+  it('puts the tab bar directly under the header, before the faces, chips and invite rows', () => {
+    ownerCrew([me, bob]);
+    render(<CrewView />);
+    const tabs = screen.getByTestId('crew-tab-bar');
+    const faces = screen.getByTestId('crew-faces');
+    expect(tabs.compareDocumentPosition(faces) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('.crew-content')!.firstElementChild).toBe(tabs);
   });
 
   it('puts the tab in the URL when a tab is clicked', () => {
@@ -469,6 +498,75 @@ describe('CrewView', () => {
     expect(h.toast).toHaveBeenCalledWith('You left Squad. Bob owns it now.', 'success');
   });
 
+  it('kick confirm spells out the net amount removing forgives', async () => {
+    h.search = { tab: 'members' };
+    h.plan.balances = [{ userId: 'u2', balance: -12.4 }];
+    ownerCrew([me, bob]);
+    render(<CrewView />);
+    act(() => h.members!.onKick!(bob));
+    await waitFor(() =>
+      expect(h.confirms['Remove member']!.description).toContain(
+        "Bob still owes $12.40. Removing forgives this, and the crew's balances change.",
+      ),
+    );
+  });
+
+  it('kick confirm adds nothing when the net balance is zero', async () => {
+    h.search = { tab: 'members' };
+    h.plan.balances = [{ userId: 'u2', balance: 0 }];
+    ownerCrew([me, bob]);
+    render(<CrewView />);
+    act(() => h.members!.onKick!(bob));
+    await waitFor(() => expect(h.confirms['Remove member']!.open).toBe(true));
+    expect(h.confirms['Remove member']!.description).not.toContain('forgives');
+  });
+
+  it('member leave confirm says what leaving forgives', async () => {
+    h.search = { tab: 'members' };
+    h.plan.balances = [{ userId: 'u2', balance: -5 }];
+    setStoreState({
+      user: { id: 'u2', username: 'bob' },
+      crews: [{ id: 'c1', name: 'Squad', owner: 'u1' }],
+      activeCrew: { id: 'c1', name: 'Squad', owner: 'u1', members: [me, bob] },
+    });
+    render(<CrewView />);
+    act(() => h.members!.onLeaveCrew!());
+    await waitFor(() =>
+      expect(h.confirms['Leave crew']!.description).toContain(
+        "You still owe $5.00. Leaving forgives this, and the crew's balances change.",
+      ),
+    );
+  });
+
+  it('hand-over sheet carries the leaving owner net notice', async () => {
+    h.search = { tab: 'members' };
+    h.plan.balances = [{ userId: 'u1', balance: 7.5 }];
+    ownerCrew([me, bob]);
+    render(<CrewView />);
+    act(() => h.members!.onLeaveCrew!());
+    await waitFor(() =>
+      expect(h.handOver!.notice).toBe(
+        "You are still owed $7.50. Leaving forgives this, and the crew's balances change.",
+      ),
+    );
+  });
+
+  it('delete confirm states the crew-wide total and that every balance is cleared', async () => {
+    h.search = { tab: 'members' };
+    h.plan.balances = [
+      { userId: 'u1', balance: 20 },
+      { userId: 'u2', balance: -20 },
+    ];
+    ownerCrew([me]);
+    render(<CrewView />);
+    act(() => h.members!.onLeaveCrew!());
+    await waitFor(() =>
+      expect(h.confirms['Delete crew']!.description).toContain(
+        "The crew has $20.00 unsettled. Deleting the crew clears every member's balance.",
+      ),
+    );
+  });
+
   it('kick success shows the Removed toast', async () => {
     h.search = { tab: 'members' };
     ownerCrew([me, bob]);
@@ -489,5 +587,22 @@ describe('CrewView', () => {
     render(<CrewView />);
     expect(screen.queryByText('Invite your crew')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('crew-invite-bar')).toHaveLength(1);
+  });
+
+  it('leads the Find tab of a multi-member crew with the faces row, above the invite bar', () => {
+    ownerCrew([me, bob]);
+    render(<CrewView />);
+    const faces = screen.getByTestId('crew-faces');
+    const invite = screen.getByTestId('crew-invite-bar');
+    expect(faces.compareDocumentPosition(invite) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('tabpanel').querySelector(':scope > div')!.firstElementChild).toBe(faces);
+  });
+
+  it('keeps the faces row and invite card off the other tabs', () => {
+    h.search = { tab: 'money' };
+    ownerCrew([me]);
+    render(<CrewView />);
+    expect(screen.queryByTestId('crew-faces')).not.toBeInTheDocument();
+    expect(screen.queryByText('Invite your crew')).not.toBeInTheDocument();
   });
 });

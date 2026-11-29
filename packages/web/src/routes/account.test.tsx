@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ACCOUNT_SECTIONS } from '@festie/shared/constants';
+import { ACCOUNT_COPY, ACCOUNT_SECTIONS } from '@festie/shared/constants';
 
 // Mock the router — account.tsx redirects to /login via useNavigate when no user.
 const mockNavigate = vi.fn().mockResolvedValue(undefined);
@@ -109,7 +109,76 @@ describe('AccountPage', () => {
   it('renders the identity card and the page title', () => {
     render(<AccountPage />);
     expect(screen.getByTestId('identity-card')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Account' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: ACCOUNT_COPY.title })).toBeInTheDocument();
+  });
+
+  it('scrolls the Danger zone into view for the /account#danger link on the public delete-account page', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.location.hash = '#danger';
+    try {
+      render(<AccountPage />);
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView.mock.instances[0]).toBe(screen.getByTestId('danger-zone').parentElement);
+    } finally {
+      window.location.hash = '';
+    }
+  });
+
+  it('keeps re-pinning #danger after mount, because the route scroll reset and late layout shifts undo a single scroll', () => {
+    vi.useFakeTimers();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.location.hash = '#danger';
+    try {
+      render(<AccountPage />);
+      scrollIntoView.mockClear();
+      vi.advanceTimersByTime(500);
+      expect(scrollIntoView.mock.calls.length).toBeGreaterThan(1);
+      window.dispatchEvent(new Event('wheel'));
+      scrollIntoView.mockClear();
+      vi.advanceTimersByTime(500);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      window.location.hash = '';
+    }
+  });
+
+  it('moves focus to the Danger zone and stops re-pinning when focus moves (assistive tech)', () => {
+    vi.useFakeTimers();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.location.hash = '#danger';
+    try {
+      render(<AccountPage />);
+      expect(screen.getByTestId('danger-zone').parentElement).toHaveFocus();
+      window.dispatchEvent(new Event('focusin'));
+      scrollIntoView.mockClear();
+      vi.advanceTimersByTime(500);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      window.location.hash = '';
+    }
+  });
+
+  it('offers a rail of the six sections, each linking to a section on the page', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    render(<AccountPage />);
+    const rail = screen.getByRole('navigation', { name: 'Account sections' });
+    const links = Array.from(rail.querySelectorAll('a'));
+    expect(links.map((l) => l.textContent)).toEqual(['Profile', 'Sign-in', 'Notifications', 'Privacy', 'Data', 'Danger']);
+    for (const l of links) expect(document.getElementById(l.getAttribute('href')!.slice(1))).not.toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Privacy' }));
+    expect(document.getElementById('privacy')).toHaveFocus();
+  });
+
+  it('does not scroll without the #danger hash', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<AccountPage />);
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
   it('redirects to /login when there is no user', () => {
@@ -163,6 +232,14 @@ describe('AccountPage', () => {
     const privacy = screen.getByTestId('privacy-section');
     const pub = screen.getByTestId('public-schedule-section');
     expect(privacy.compareDocumentPosition(pub) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('links organization members to /manage and shows nobody else the card', () => {
+    render(<AccountPage />);
+    expect(screen.queryByRole('link', { name: /Manage your festivals/ })).not.toBeInTheDocument();
+    setStoreState({ user: { id: 'u1', name: 'Test User', username: 'testuser', email: 'test@festie.us', organizations: [{ id: 'o1', name: 'Venue', role: 'owner', status: 'active', verified: false }] } });
+    render(<AccountPage />);
+    expect(screen.getByRole('link', { name: /Manage your festivals/ })).toHaveAttribute('href', '/manage');
   });
 
   it('links Festival Wrap to /wrap', () => {

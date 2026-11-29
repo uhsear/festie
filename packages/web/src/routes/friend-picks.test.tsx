@@ -3,9 +3,11 @@ import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithQueryClient } from '../test-utils';
 
 const search = { from: 'tok123' as string | undefined };
+const navigate = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
   useSearch: () => search,
+  useLocation: () => ({ href: '/friend-picks?from=tok123' }),
 }));
 
 const fetchSharedPicks = vi.fn();
@@ -85,6 +87,17 @@ describe('FriendPicksView', () => {
     expect(await screen.findByText('1 in common · 2 only alice · 0 only you')).toBeTruthy();
   });
 
+  it('draws a stage with no colour in the defined fallback token', async () => {
+    fetchSharedPicks.mockResolvedValue({
+      ...payload,
+      festival: { ...payload.festival, stages: [{ id: 'st', name: 'Main', color: null }] },
+    });
+    const { container } = renderView();
+    await screen.findByText('1 in common · 2 only alice · 0 only you');
+    expect(container.innerHTML).toContain('var(--color-stage-fallback)');
+    expect(container.innerHTML).not.toContain('var(--text-muted)');
+  });
+
   it('shows no checkboxes for a guest', async () => {
     authUser.value = null;
     renderView();
@@ -94,10 +107,20 @@ describe('FriendPicksView', () => {
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
   });
 
+  it('sends a guest to sign in or register and back to these picks', async () => {
+    authUser.value = null;
+    renderView();
+    await screen.findByText('Sign in to compare these picks with yours.');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/login', search: { next: '/friend-picks?from=tok123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/register', search: { next: '/friend-picks?from=tok123' } });
+  });
+
   it('adds ticked sets once per priority and undo restores previous picks', async () => {
     renderView();
     const addBtn = await screen.findByRole('button', { name: 'Add 1 to my plan' });
-    fireEvent.click(screen.getByLabelText(/Three/));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Three/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add 2 to my plan' }));
     await waitFor(() => expect(bulkSavePicks).toHaveBeenCalledTimes(2));
     expect(bulkSavePicks).toHaveBeenCalledWith(['s1'], 'must');
@@ -164,5 +187,17 @@ describe('FriendPicksView', () => {
     renderView();
     expect(screen.getByText("This link can't be read. Ask your friend to send it again.")).toBeTruthy();
     expect(fetchSharedPicks).not.toHaveBeenCalled();
+  });
+
+  it('gives a dead link a way out, with Create account only for guests', () => {
+    search.from = '../x';
+    const { unmount } = renderView();
+    expect(screen.getByRole('button', { name: 'Open Festie' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull();
+    unmount();
+    authUser.value = null;
+    renderView();
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeTruthy();
+    authUser.value = { id: 'u1' };
   });
 });

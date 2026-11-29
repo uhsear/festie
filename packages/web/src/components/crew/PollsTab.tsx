@@ -223,14 +223,14 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
 
   if (isLoading)
     return (
-      <SkeletonGroup className="px-4 space-y-2">
+      <SkeletonGroup className="space-y-2">
         <Skeleton variant="card" />
         <Skeleton variant="card" />
       </SkeletonGroup>
     );
   if (isError && polls.length === 0)
     return (
-      <div className="px-4">
+      <div>
         <EmptyState
           icon={<BarChart3 className="w-12 h-12" aria-hidden="true" />}
           title="Couldn't load polls"
@@ -241,7 +241,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
     );
 
   return (
-    <div className="space-y-3 px-4">
+    <div className="space-y-3">
       <StaleNote show={isError} onRetry={() => void refetch()} />
       {showSchedule ? (
         <SchedulePollComposer
@@ -263,7 +263,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
             aria-describedby={pollState.atCap ? 'poll-cap-note' : undefined}
             className="w-full min-h-11"
           >
-            <Plus className="w-4 h-4" aria-hidden="true" /> Create Poll
+            <Plus className="w-4 h-4" aria-hidden="true" /> Create poll
           </Button>
           <Button
             variant="secondary"
@@ -290,9 +290,9 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
           )}
         </div>
       ) : (
-        <form onSubmit={submit} className="p-3 rounded-lg bg-bg-card border border-border space-y-3">
+        <form onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-text-primary">New Poll</h3>
+            <h3 className="font-semibold text-text-primary">New poll</h3>
             <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={reset} />
           </div>
           <Input
@@ -361,9 +361,9 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
       {polls.length === 0 ? (
         <EmptyState
           illustration="emptyList"
+          compact
           title="No polls yet"
           description="Ask the crew something."
-          cta={{ label: 'Create poll', onClick: () => setShowForm(true) }}
         />
       ) : (
         <div className="space-y-3">

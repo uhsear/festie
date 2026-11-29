@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, BackHandler, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, BackHandler } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, Stack } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { useAuthStore, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
-import { useCrewDayOf, useFestival } from '@festie/shared/hooks';
+import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
+import { useCrewDayOf, useCrewPickLine, useFestival } from '@festie/shared/hooks';
 import { COPY } from '@festie/shared/constants';
 import type { FestivalSet } from '@festie/shared/types';
 import {
@@ -14,20 +13,24 @@ import {
   isFixRecent,
   resolveFestivalTimeZone,
   selectNowNext,
+  showsFestivalWeather,
   stageCoord,
   walkToStage,
 } from '@festie/shared/utils';
-import { makeStyles, typeScaleCap, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeScaleCap, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 import { useNow } from '../hooks/useNow';
 import { useLastKnownFix } from '../hooks/useLastKnownFix';
-import { useSosRaise } from '../hooks/useSosRaise';
+import { setReturnTo } from '../lib/returnTo';
+import { safeStageColor } from '../lib/stageColor';
+import SosControl, { SOS_CONTROL_CLEARANCE } from '../components/SosControl';
 import EmptyState from '../components/EmptyState';
+import LoadErrorState from '../components/LoadErrorState';
 import LoadingState from '../components/LoadingState';
 import FreshnessChip from '../components/FreshnessChip';
 import OfflineStatusChip from '../components/OfflineStatusChip';
 import WeatherStrip from '../components/WeatherStrip';
 import CaughtNowCard from '../components/CaughtNowCard';
-import { DaylightToggle, LowPowerToggle, LowPowerIndicator } from '../components/LowPowerControls';
+import { DaylightToggle, LowPowerIndicator } from '../components/LowPowerControls';
 import { CrewNow, CrewPrompt, CrewWrapUp, MeetNow, NowHero, UpNext } from '../components/NowSurface';
 import { CREW_MEET_HREF, SCHEDULE_HREF, meetHref } from '../lib/dayOfRoutes';
 
@@ -62,13 +65,15 @@ export default function FestivalModeScreen() {
   const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError });
   const sets = useFestivalDataStore((s) => s.sets) as FestivalSet[];
   const days = useFestivalDataStore((s) => s.days);
-  const picks = useFestivalDataStore((s) => s.currentProfile?.picks);
+  const picks = useFestivalDataStore(selectMyPicks) ?? undefined;
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
   const expenseBalances = useCrewStore((s) => s.expenseBalances);
-  const { getStageName } = useFestival();
+  const { getStageName, getStageColor } = useFestival();
+  const getCrewLine = useCrewPickLine();
   const nowMs = useNow(60_000);
 
   const timeZone = resolveFestivalTimeZone(currentFestival);
+  const timeLabel = festivalTimeLabel(timeZone, nowMs);
   const lineupMode = !user;
   const selection = useMemo(
     () => selectNowNext({ sets, days, picks: lineupMode ? undefined : (picks ?? {}), nowMs, timeZone }),
@@ -83,8 +88,11 @@ export default function FestivalModeScreen() {
       : null;
   const { crew, whereabouts, meet } = useCrewDayOf(nowMs, days, timeZone);
   const after = selection.phase === 'after';
+  // A festival with no dates, or dates but no set times yet, has no schedule to download.
+  const hasScheduleToSave = selection.phase !== 'none' && (selection.phase !== 'before' || selection.startsAtTimed);
+  // While sets are live the hero cards are compact, so the next set follows them straight away instead of sitting below the crew.
+  const liveNow = selection.current.length > 0;
   const crewId = crew?.id;
-  const { confirmRaise, raising } = useSosRaise(crewId ?? null);
   const balance = expenseBalances.find((b) => b.userId === user?.id)?.balance ?? 0;
 
   // The wrap-up card shows my balance, so refresh it once the festival is over.
@@ -108,13 +116,23 @@ export default function FestivalModeScreen() {
   const openSet = (set: FestivalSet) => router.push(`/set/${set.id}`);
   const heroShowsNext =
     selection.current.length === 0 && selection.phase === 'during' && (lineupMode || selection.todayCount > 0);
+  const upNext = (
+    <UpNext
+      items={heroShowsNext ? selection.upcoming.slice(1) : selection.upcoming}
+      nowMs={nowMs}
+      timeZone={timeZone}
+      b2bSeparator={currentFestival?.b2bSeparator}
+      getStageName={getStageName}
+      onOpenSet={openSet}
+      getCrewLine={getCrewLine}
+    />
+  );
 
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: 'Now & Next', headerShown: true }} />
       {!currentFestival && loadState === 'error' ? (
-        <EmptyState
-          icon="cloud-offline-outline"
+        <LoadErrorState
           title={COPY.festivalLoad.errorTitle}
           message={festivalsError ?? COPY.festivalLoad.errorBody}
           action={{ label: COPY.festivalLoad.retry, onPress: () => void loadFestivals().catch(() => {}) }}
@@ -126,13 +144,13 @@ export default function FestivalModeScreen() {
           icon="calendar-outline"
           title="No festival selected"
           message="Pick a festival to see what's on now, where your crew is, and where you meet."
-          action={{ label: 'Choose a festival', onPress: () => router.navigate(SCHEDULE_HREF) }}
+          action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
         />
       ) : (
         <ScrollView
           contentContainerStyle={[
             styles.content,
-            { paddingBottom: Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
+            { paddingBottom: crewId && !after ? insets.bottom + SOS_CONTROL_CLEARANCE : Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
           ]}
         >
           <View style={[styles.headerRow, largeText && { flexDirection: 'column', alignItems: 'flex-start' }]}>
@@ -140,34 +158,17 @@ export default function FestivalModeScreen() {
               {currentFestival.name}
             </Text>
             <View style={styles.headerEnd}>
-              {user && crew && !after ? (
-                <TouchableOpacity
-                  testID="festival-mode-sos"
-                  style={[styles.sosButton, raising && styles.sosButtonBusy]}
-                  onPress={confirmRaise}
-                  disabled={raising}
-                  accessibilityRole="button"
-                  accessibilityLabel="Send an SOS to your crew"
-                  accessibilityHint="Asks for confirmation before sending"
-                  accessibilityState={{ disabled: raising }}
-                >
-                  <Ionicons name="alert-circle" size={18} color={t.colors.text.onAccent} />
-                  <Text style={styles.sosButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                    SOS
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
               <View style={[styles.clockWrap, largeText && { alignItems: 'flex-start' }]}>
                 <Text style={styles.clock} accessibilityLabel={`Festival time ${fmtZonedClock(nowMs, timeZone)}`}>
                   {fmtZonedClock(nowMs, timeZone)}
                 </Text>
-                {festivalTimeLabel(timeZone, nowMs) ? <Text style={styles.clockCaption}>Festival time</Text> : null}
+                {timeLabel ? <Text style={styles.clockCaption}>{timeLabel}</Text> : null}
               </View>
             </View>
           </View>
           <View style={styles.metaRow}>
             <FreshnessChip surface="schedule" />
-            {user ? <OfflineStatusChip /> : null}
+            {user && hasScheduleToSave ? <OfflineStatusChip /> : null}
             <LowPowerIndicator />
           </View>
 
@@ -178,13 +179,18 @@ export default function FestivalModeScreen() {
             b2bSeparator={currentFestival.b2bSeparator}
             lineupMode={lineupMode}
             getStageName={getStageName}
+            getStageColor={(stageId) => safeStageColor(getStageColor(stageId), t.colors.text.primary)}
+            festivalName={currentFestival.name}
             onOpenSet={openSet}
             onBrowse={() => router.navigate(SCHEDULE_HREF)}
             onWrap={user ? () => router.push('/wrap') : undefined}
             walk={walk}
+            getCrewLine={getCrewLine}
           />
 
-          <WeatherStrip festivalId={currentFestival.id} nowMs={nowMs} />
+          {liveNow ? upNext : null}
+
+          {showsFestivalWeather(selection, nowMs) ? <WeatherStrip festivalId={currentFestival.id} nowMs={nowMs} /> : null}
 
           {user ? (
             <CaughtNowCard
@@ -202,7 +208,10 @@ export default function FestivalModeScreen() {
               title="Find your crew here"
               body="Sign in to see where your friends are and where you're meeting."
               cta="Sign in"
-              onPress={() => router.push('/(auth)/login')}
+              onPress={() => {
+                setReturnTo('/festival-mode');
+                router.push('/(auth)/login');
+              }}
             />
           ) : after && crew ? (
             <CrewWrapUp
@@ -223,29 +232,22 @@ export default function FestivalModeScreen() {
             </>
           ) : (
             <CrewPrompt
-              title="No crew yet"
-              body="Start a crew or join one with an invite code to see each other here."
+              title={currentFestival ? `Start a crew for ${currentFestival.name}` : 'No crew yet'}
+              body="Start one or join with an invite code to see each other here. Crews of other festivals stay on the Crew tab."
               cta="Start or join a crew"
               onPress={() => router.push(CREW_MEET_HREF)}
             />
           )}
 
-          <UpNext
-            items={heroShowsNext ? selection.upcoming.slice(1) : selection.upcoming}
-            nowMs={nowMs}
-            timeZone={timeZone}
-            b2bSeparator={currentFestival.b2bSeparator}
-            getStageName={getStageName}
-            onOpenSet={openSet}
-          />
+          {liveNow ? null : upNext}
 
           {/* Settings sit below the content: NOW comes first on this screen. */}
           <View style={styles.settings}>
-            <LowPowerToggle />
             <DaylightToggle />
           </View>
         </ScrollView>
       )}
+      {currentFestival && !after ? <SosControl crewId={crewId} bottomInset={insets.bottom} /> : null}
     </View>
   );
 }
@@ -280,20 +282,6 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
   },
   headerEnd: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[3] },
-  sosButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[1],
-    minHeight: 44,
-    paddingHorizontal: t.spacing[3],
-    borderRadius: t.radii.pill,
-    backgroundColor: t.colors.accent.coralStrong,
-  },
-  sosButtonBusy: { opacity: 0.5 },
-  sosButtonText: {
-    ...typeStyle('label', 700),
-    color: t.colors.text.onAccent,
-  },
   clockWrap: { alignItems: 'flex-end' },
   clockCaption: {
     ...typeStyle('caption'),

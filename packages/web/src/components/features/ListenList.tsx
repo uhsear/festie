@@ -3,6 +3,7 @@ import type { FestivalDay, FestivalSet } from '@festie/shared/types';
 import { buildListenList, listenListText } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import { useToast } from '../../lib/toastContext';
+import { ArtistNameButton } from './ArtistName';
 
 interface Props {
   /** The sets to list, for example every set the viewer picked. */
@@ -28,7 +29,7 @@ export default function ListenList({ sets, days, festivalName, separator }: Prop
   };
 
   return (
-    <details className="mb-4 rounded-xl border border-border bg-bg-card px-4">
+    <details className="mb-4 rounded-lg border border-border bg-bg-card px-4">
       <summary className="min-h-11 flex items-center text-sm font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua">
         Listen before you go
       </summary>
@@ -41,7 +42,9 @@ export default function ListenList({ sets, days, festivalName, separator }: Prop
             <ul>
               {day.rows.map((row) => (
                 <li key={row.setId} className="flex items-center gap-2 min-h-11 text-sm">
-                  <span className="flex-1 min-w-0 break-words [overflow-wrap:anywhere] line-clamp-2">{row.name}</span>
+                  <span className="flex-1 min-w-0 break-words [overflow-wrap:anywhere] line-clamp-2">
+                    <ArtistNameButton name={row.name} />
+                  </span>
                   {row.spotifyUrl && (
                     <a
                       href={row.spotifyUrl}

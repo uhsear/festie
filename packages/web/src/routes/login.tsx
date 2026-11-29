@@ -9,7 +9,7 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import AuthTabs from '../components/ui/AuthTabs';
-import AuthBrand from '../components/auth/AuthBrand';
+import AuthLayout from '../components/auth/AuthLayout';
 import ProviderButtons from '../components/auth/ProviderButtons';
 import InviteBanner from '../components/auth/InviteBanner';
 import { cn } from '../lib/utils';
@@ -49,7 +49,10 @@ function LoginPageInner() {
 
     if (!username) setUsernameErr(AUTH_COPY.loginIdentifierRequired);
     if (!password) setPasswordErr('Password is required');
-    if (!username || !password) return;
+    if (!username || !password) {
+      document.getElementById(username ? 'login-password' : 'login-identifier')?.focus();
+      return;
+    }
 
     try {
       const result = await login({ username, password });
@@ -63,17 +66,15 @@ function LoginPageInner() {
   };
 
   return (
-    <>
-      <AuthBrand />
-
+    <AuthLayout phoneSample>
       <InviteBanner />
 
-      <AuthTabs active="login" variant="pill" />
+      <AuthTabs active="login" />
 
       {reset && (
         <div
           role="status"
-          className="w-full max-w-[360px] mb-4 p-3 rounded-lg border border-accent-green/30 bg-accent-green/10 text-sm text-text-primary relative z-[1]"
+          className="w-full max-w-[360px] mb-4 p-3 rounded-xl border border-accent-green/30 bg-accent-green/10 text-sm text-text-primary relative z-[1]"
         >
           {AUTH_COPY.passwordChanged}
         </div>
@@ -87,7 +88,7 @@ function LoginPageInner() {
       >
         {formError && (
           <div
-            className="text-[var(--color-text-danger)] text-[length:var(--font-size-14)] mb-3 text-center"
+            className="text-[var(--color-text-danger)] text-[length:var(--font-size-14)] mb-3"
             role="alert"
             aria-live="assertive"
           >
@@ -97,6 +98,7 @@ function LoginPageInner() {
 
         <div className="mb-3">
           <Input
+            id="login-identifier"
             label={AUTH_COPY.loginIdentifierLabel}
             autoComplete="username"
             maxLength={254}
@@ -109,6 +111,7 @@ function LoginPageInner() {
 
         <div className="mb-3">
           <Input
+            id="login-password"
             label="Password"
             isPassword
             autoComplete="current-password"
@@ -134,6 +137,6 @@ function LoginPageInner() {
           </Link>
         </div>
       </form>
-    </>
+    </AuthLayout>
   );
 }

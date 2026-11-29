@@ -1,15 +1,16 @@
-import { useState, type ReactNode } from 'react';
+import { isValidElement, useState, type ReactNode } from 'react';
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet } from '@festie/shared/types';
 import {
   artistDisplayName,
   fmtStartsIn,
-  fmtZonedWeekday,
   fmtTimeLeft,
   fmtZonedClock,
-  fmtZonedDayClock,
+  festivalStartCopy,
   settleUpLine,
+  festivalTint,
+  startsInIsRelative,
   formatBatteryLabel,
   lostContactLabel,
   timeAgo,
@@ -19,14 +20,14 @@ import {
   type StageWalk,
 } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
-import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { makeStyles, typeStyle, useTokens, iconSize } from '../hooks/useTokens';
 import AppPressable from './AppPressable';
 import Avatar from './Avatar';
 import Button from './Button';
 import LiveDot from './LiveDot';
 import SectionLabel from './SectionLabel';
-import DisplayWords from './DisplayWords';
+import { ArtistNameRuns, artistOpenActions } from './ArtistName';
+import SetChangeEnter from './SetChangeEnter';
 
 /**
  * Building blocks of the day-of Now & Next screen (app/festival-mode.tsx):
@@ -36,18 +37,50 @@ import DisplayWords from './DisplayWords';
 
 // Countdown turns coral when a set is this close.
 const IMMINENT_MIN = 5;
-const DAY_MS = 86_400_000;
+// A live set this close to its end gets amber, so the one to leave for stands out among concurrent cards.
+const ENDING_SOON_MIN = 10;
 const MAX_CREW_ROWS = 5;
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-function Quiet({ icon, title, body, action }: { icon: IconName; title: string; body?: string; action?: ReactNode }) {
+/** Small stand-in for the Wrap poster (9:16, festival tint). Decorative; the Wrap button carries the action. */
+function WrapThumb({ festivalName }: { festivalName?: string }) {
+  const s = useStyles();
+  const tint = festivalTint(festivalName);
+  return (
+    <View
+      testID="fm-wrap-thumb"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[s.wrapThumb, { backgroundColor: tint.bg, borderTopColor: tint.active }]}
+    />
+  );
+}
+
+function Quiet({
+  icon,
+  title,
+  body,
+  action,
+  lead,
+}: {
+  icon: IconName | ReactNode;
+  title: string;
+  body?: string;
+  action?: ReactNode;
+  lead?: string;
+}) {
   const t = useTokens();
   const s = useStyles();
   return (
     <View style={s.card}>
+      {lead ? (
+        <Text style={s.leadCountdownLg} testID="fm-lead-countdown">
+          {lead}
+        </Text>
+      ) : null}
       <View style={s.quietRow}>
-        <Ionicons name={icon} size={iconSize.md} color={t.colors.text.muted} />
+        {isValidElement(icon) ? icon : <Ionicons name={icon as IconName} size={iconSize.md} color={t.colors.text.muted} />}
         <View style={s.flex}>
           <Text style={s.quietTitle}>{title}</Text>
           {body ? <Text style={s.secondary}>{body}</Text> : null}
@@ -65,10 +98,16 @@ interface HeroProps {
   b2bSeparator?: string;
   lineupMode: boolean;
   getStageName: (stageId: string) => string | undefined;
+  /** Resolved colour for a stage; drawn as the card's leading rail, never as text (raw stage hues fail contrast). */
+  getStageColor?: (stageId: string) => string;
+  /** Tints the Wrap thumbnail once the festival is over. Never rendered as text. */
+  festivalName?: string;
   onOpenSet: (set: FestivalSet) => void;
   onBrowse: () => void;
   onWrap?: () => void;
   walk?: StageWalk | null;
+  /** Which crewmates picked a set; null or absent hides the line. */
+  getCrewLine?: (setId: string) => string | null;
 }
 
 export function NowHero({
@@ -78,10 +117,13 @@ export function NowHero({
   b2bSeparator,
   lineupMode,
   getStageName,
+  getStageColor,
+  festivalName,
   onOpenSet,
   onBrowse,
   onWrap,
   walk,
+  getCrewLine,
 }: HeroProps) {
   const t = useTokens();
   const s = useStyles();
@@ -89,29 +131,40 @@ export function NowHero({
   const live = current.length > 0;
   const next = upcoming[0];
   const name = (set: FestivalSet) => artistDisplayName(set, b2bSeparator);
-  const heading = lineupMode ? 'Now on the lineup' : 'Now';
+  const heading = phase === 'before' ? COPY.nowNext.comingUp : lineupMode ? 'Now on the lineup' : 'Now';
+  const stageRail = (stageId: string) => {
+    const color = getStageColor?.(stageId);
+    return color ? <View pointerEvents="none" style={[s.rail, { backgroundColor: color }]} /> : null;
+  };
 
   let body: ReactNode;
   if (live) {
     body = current.map(({ set, end }) => {
       const stage = getStageName(set.stageId) || '';
+      const endingSoon = end - nowMs <= ENDING_SOON_MIN * 60_000;
+      const crewLine = getCrewLine?.(set.id);
       return (
+        <SetChangeEnter key={set.id}>
         <AppPressable
-          key={set.id}
           style={[s.card, s.liveCard]}
           onPress={() => onOpenSet(set)}
           accessibilityRole="button"
-          accessibilityLabel={`${name(set)} playing now${stage ? ` at ${stage}` : ''}, ${fmtTimeLeft(end, nowMs)}. Open details`}
+          accessibilityLabel={`${name(set)} playing now${stage ? ` at ${stage}` : ''}, ${fmtTimeLeft(end, nowMs)}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
+          {...artistOpenActions(set, b2bSeparator)}
         >
+          {stageRail(set.stageId)}
           <Text style={s.artist}>
-            <DisplayWords text={name(set)} fontSize={s.artist.fontSize} />
+            <ArtistNameRuns set={set} separator={b2bSeparator} displayFontSize={s.artist.fontSize} />
           </Text>
-          {stage ? <Text style={s.secondary}>{stage}</Text> : null}
-          <View style={s.metaRow}>
-            <Text style={s.figure}>until {fmtZonedClock(end, timeZone)}</Text>
-            <Text style={s.figureMuted}>{fmtTimeLeft(end, nowMs)}</Text>
+          {crewLine ? <Text style={s.secondary} testID="fm-crew-line">{crewLine}</Text> : null}
+          <View style={s.liveRow}>
+            <Text style={[s.secondary, s.flex]}>{`${stage ? `${stage} · ` : ''}until ${fmtZonedClock(end, timeZone)}`}</Text>
+            <Text style={[s.leadCountdown, endingSoon && s.countdownImminent]} testID="fm-lead-countdown">
+              {fmtTimeLeft(end, nowMs)}
+            </Text>
           </View>
         </AppPressable>
+        </SetChangeEnter>
       );
     });
   } else if (phase === 'none') {
@@ -119,33 +172,11 @@ export function NowHero({
       <Quiet icon="calendar-outline" title="Set times aren't out yet" body="Now and next appear once the schedule is published." />
     );
   } else if (phase === 'before') {
-    const far = startsAt !== null && startsAt - nowMs >= DAY_MS / 2;
-    const days = startsAt !== null ? Math.ceil((startsAt - nowMs) / DAY_MS) : 0;
-    body = (
-      <Quiet
-        icon="calendar-outline"
-        title={
-          startsAt === null
-            ? 'Not started yet'
-            : startsAtTimed
-              ? `Starts ${fmtZonedDayClock(startsAt, timeZone)}`
-              : `Starts ${fmtZonedWeekday(startsAt, timeZone)}`
-        }
-        body={
-          startsAt === null
-            ? undefined
-            : far
-              ? `In ${days} day${days === 1 ? '' : 's'}.`
-              : !startsAtTimed
-                ? undefined
-                : `First set ${fmtStartsIn(startsAt, nowMs, timeZone)}.`
-        }
-      />
-    );
+    body = <Quiet icon="calendar-outline" {...festivalStartCopy(startsAt, startsAtTimed, nowMs, timeZone)} />;
   } else if (phase === 'after') {
     body = (
       <Quiet
-        icon={CONCEPT_IONICON.wrap}
+        icon={<WrapThumb festivalName={festivalName} />}
         title="That's a wrap"
         body="The festival is over."
         action={onWrap ? <Button label={COPY.wrap.open} variant="secondary" onPress={onWrap} /> : undefined}
@@ -168,18 +199,25 @@ export function NowHero({
     const stage = getStageName(next.set.stageId) || '';
     const imminent = Math.floor((next.start - nowMs) / 60_000) <= IMMINENT_MIN;
     const startsIn = fmtStartsIn(next.start, nowMs, timeZone);
+    // Past 12 hours the countdown is already a weekday and clock, so a second clock would repeat it.
+    const relative = startsInIsRelative(next.start, nowMs);
+    const crewLine = getCrewLine?.(next.set.id);
     const walkA11y = walk ? `, ${walk.minutes} minute walk${walk.late ? ', leave now' : ''}` : '';
     body = (
+      <SetChangeEnter key={next.set.id}>
       <AppPressable
-        style={s.card}
+        style={[s.card, s.railCard]}
         onPress={() => onOpenSet(next.set)}
         accessibilityRole="button"
-        accessibilityLabel={`Next: ${name(next.set)}${stage ? ` at ${stage}` : ''}, ${startsIn}${walkA11y}. Open details`}
+        accessibilityLabel={`Next: ${name(next.set)}${stage ? ` at ${stage}` : ''}, ${startsIn}${walkA11y}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
+        {...artistOpenActions(next.set, b2bSeparator)}
       >
+        {stageRail(next.set.stageId)}
         <SectionLabel style={s.flushLabel}>Next</SectionLabel>
         <Text style={s.artist}>
-          <DisplayWords text={name(next.set)} fontSize={s.artist.fontSize} />
+          <ArtistNameRuns set={next.set} separator={b2bSeparator} displayFontSize={s.artist.fontSize} />
         </Text>
+        {crewLine ? <Text style={s.secondary} testID="fm-crew-line">{crewLine}</Text> : null}
         <View style={s.nextRow}>
           {stage ? (
             <View style={s.walk}>
@@ -188,11 +226,12 @@ export function NowHero({
             </View>
           ) : null}
           <View style={s.countdownRow}>
-            <Text style={[s.countdown, (imminent || walk?.late) && s.countdownImminent]}>{startsIn}</Text>
-            <Text style={s.figureMuted}>{fmtZonedClock(next.start, timeZone)}</Text>
+            <Text testID="fm-lead-countdown" style={[s.countdown, (imminent || walk?.late) && s.countdownImminent]}>{startsIn}</Text>
+            {relative && <Text style={s.figureMuted}>{fmtZonedClock(next.start, timeZone)}</Text>}
           </View>
         </View>
       </AppPressable>
+      </SetChangeEnter>
     );
   } else {
     body = (
@@ -289,7 +328,7 @@ export function CrewNow({ crewName, rows, onOpenCrew }: { crewName: string; rows
           </AppPressable>
         ) : null}
       </View>
-      <Button label="Find your crew" icon="people" onPress={onOpenCrew} />
+      <Button label="Find your crew" icon="people" variant="secondary" onPress={onOpenCrew} />
     </View>
   );
 }
@@ -403,6 +442,7 @@ export function UpNext({
   b2bSeparator,
   getStageName,
   onOpenSet,
+  getCrewLine,
 }: {
   items: NowNextSelection['upcoming'];
   nowMs: number;
@@ -410,6 +450,7 @@ export function UpNext({
   b2bSeparator?: string;
   getStageName: (stageId: string) => string | undefined;
   onOpenSet: (set: FestivalSet) => void;
+  getCrewLine?: (setId: string) => string | null;
 }) {
   const t = useTokens();
   const s = useStyles();
@@ -425,22 +466,27 @@ export function UpNext({
           const name = artistDisplayName(set, b2bSeparator);
           const stage = getStageName(set.stageId) || '';
           const startsIn = fmtStartsIn(start, nowMs, timeZone);
+          const crewLine = getCrewLine?.(set.id);
           return (
             <AppPressable
               key={set.id}
               style={[s.nextItem, i > 0 && s.divider]}
               onPress={() => onOpenSet(set)}
               accessibilityRole="button"
-              accessibilityLabel={`${name}${stage ? ` at ${stage}` : ''}, ${startsIn}. Open details`}
+              accessibilityLabel={`${name}${stage ? ` at ${stage}` : ''}, ${startsIn}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
+              {...artistOpenActions(set, b2bSeparator)}
             >
               <Text style={[s.figure, s.timeCol]}>{fmtZonedClock(start, timeZone)}</Text>
               <View style={s.flex}>
-                <Text style={s.rowTitle}>{name}</Text>
+                <Text style={s.rowTitle}>
+                  <ArtistNameRuns set={set} separator={b2bSeparator} />
+                </Text>
                 {stage ? (
                   <Text style={s.rowMeta} numberOfLines={1}>
                     {stage}
                   </Text>
                 ) : null}
+                {crewLine ? <Text style={s.rowMeta} testID="fm-crew-line">{crewLine}</Text> : null}
               </View>
               <Text style={s.startsIn}>{startsIn}</Text>
             </AppPressable>
@@ -466,12 +512,19 @@ const useStyles = makeStyles((t) => ({
   },
   // Live is the one glowing state on this screen (Glow Means State).
   liveCard: {
-    borderColor: t.colors.accent.coral,
-    backgroundColor: t.colors.ring.coral,
+    borderColor: t.colors.live.fill,
+    paddingLeft: t.spacing[5],
+    overflow: 'hidden',
   },
+  railCard: { paddingLeft: t.spacing[5], overflow: 'hidden' },
+  rail: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6 },
+  liveRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: t.spacing[3] },
   artist: { ...typeStyle('heading'), color: t.colors.text.primary },
   secondary: { ...typeStyle('label'), color: t.colors.text.secondary },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: t.spacing[3], rowGap: t.spacing[1] },
+  leadCountdown: { ...typeStyle('heading', undefined, { tabular: true }), color: t.colors.text.primary },
+  leadCountdownLg: { ...typeStyle('display-lg', undefined, { tabular: true }), color: t.colors.text.primary },
+  wrapThumb: { width: 54, height: 96, borderRadius: t.radii.default, borderWidth: 1, borderColor: t.colors.border.default, borderTopWidth: 3 },
   figure: { ...typeStyle('numeral', 600), color: t.colors.text.primary },
   figureMuted: { ...typeStyle('numeral'), color: t.colors.text.secondary },
   nextRow: {
@@ -486,8 +539,8 @@ const useStyles = makeStyles((t) => ({
   walk: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1], flexShrink: 1 },
   walkText: { ...typeStyle('label'), color: t.colors.text.primary, flexShrink: 1 },
   countdownRow: { flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[2] },
-  countdown: { ...typeStyle('heading'), fontVariant: ['tabular-nums'], color: t.colors.accent.aqua },
-  countdownImminent: { color: t.colors.accent.coral },
+  countdown: { ...typeStyle('display-xl', undefined, { tabular: true }), color: t.colors.accent.aqua },
+  countdownImminent: { color: t.colors.accent.amber },
   quietRow: { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing[3] },
   quietTitle: { ...typeStyle('title'), color: t.colors.text.primary },
   list: {

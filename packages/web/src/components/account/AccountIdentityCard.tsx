@@ -59,7 +59,7 @@ export default function AccountIdentityCard() {
   const status = busy === 'upload' ? AVATAR_COPY.uploading : busy === 'remove' ? AVATAR_COPY.removing : AVATAR_COPY.rules;
 
   return (
-    <section className="flex items-center gap-4 p-4 rounded-xl bg-bg-card border border-border">
+    <section className="flex items-center gap-4 border-b border-border-light pb-4">
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
@@ -72,7 +72,7 @@ export default function AccountIdentityCard() {
           className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full bg-accent-aqua text-text-on-accent"
           aria-hidden="true"
         >
-          <Camera className="w-3.5 h-3.5" />
+          <Camera className="w-4 h-4" />
         </span>
       </button>
       <input
@@ -111,7 +111,7 @@ export default function AccountIdentityCard() {
               type="button"
               onClick={() => setConfirmRemove(true)}
               disabled={offlineMode || busy !== null}
-              className="text-accent-aqua hover:underline disabled:opacity-60 min-h-6"
+              className="text-accent-aqua hover:underline disabled:opacity-60 min-h-11"
             >
               {AVATAR_COPY.remove}
             </button>

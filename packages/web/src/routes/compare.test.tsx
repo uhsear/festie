@@ -4,16 +4,20 @@ import CompareView from './compare';
 
 const mocks = vi.hoisted(() => ({
   user: { id: 'u1' } as { id: string } | null,
-  crewState: { status: 'ready', crew: { id: 'c1', name: 'Sam Crew' }, crews: [], retry: vi.fn() },
-  festState: { state: 'match', festivalName: 'Forbidden Kingdom', retry: vi.fn() },
+  crewState: { status: 'ready', crew: { id: 'c1', name: 'Sam Crew' }, festivalName: 'Forbidden Kingdom', hasCrews: true, retry: vi.fn() },
+  festival: { id: 'f1' } as Record<string, unknown>,
+  festivals: [] as unknown[],
+  selectFestival: vi.fn(() => Promise.resolve()),
   compare: vi.fn(),
   strip: vi.fn(),
   navigate: vi.fn(() => Promise.resolve()),
   savePick: vi.fn(() => Promise.resolve()),
   toastError: vi.fn(),
+  toast: vi.fn(),
+  refresh: vi.fn(),
   days: [
-    { id: 'd0', date: '2026-11-06', label: 'Friday' },
-    { id: 'd1', date: '2026-11-07', label: 'Saturday' },
+    { id: 'd0', date: '2999-11-08', label: 'Friday' },
+    { id: 'd1', date: '2999-11-09', label: 'Saturday' },
   ] as unknown[],
 }));
 
@@ -21,12 +25,18 @@ const SET = { id: 's1', stageId: 'st', artist: 'Daft Punk', startTime: '14:00', 
 
 vi.mock('@festie/shared/stores', () => ({
   useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: mocks.user }),
-  useFestivalStore: (sel: (s: unknown) => unknown) => sel({ currentFestival: { id: 'f1' }, days: mocks.days, selectedDay: 1 }),
+  useFestivalStore: (sel: (s: unknown) => unknown) =>
+    sel({
+      currentFestival: mocks.festival,
+      days: mocks.days,
+      selectedDay: 1,
+      festivals: mocks.festivals,
+      selectFestival: mocks.selectFestival,
+    }),
 }));
 vi.mock('@festie/shared/hooks', () => ({
-  useActiveCrew: () => mocks.crewState,
-  useCrewFestival: () => mocks.festState,
-  useCrewCompare: (sort: string) => mocks.compare(sort),
+  useFestivalCrew: () => mocks.crewState,
+  useCrewCompare: (sort: string, ready: boolean) => mocks.compare(sort, ready),
   useFestival: () => ({ getStageColor: () => '#fff', getStageName: () => 'Main' }),
   usePicks: () => ({ savePick: mocks.savePick }),
 }));
@@ -34,7 +44,7 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a href="#test">{children}</a>,
   useNavigate: () => mocks.navigate,
 }));
-vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toastError: mocks.toastError }) }));
+vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: mocks.toast, toastError: mocks.toastError }) }));
 vi.mock('../components/features/GuestTeaser', () => ({ default: () => <div>guest-teaser</div> }));
 vi.mock('../components/features/CrewSuggestionStrip', () => ({
   default: (p: { title?: string }) => {
@@ -51,8 +61,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.user = { id: 'u1' };
   mocks.savePick.mockImplementation(() => Promise.resolve());
-  mocks.crewState = { status: 'ready', crew: { id: 'c1', name: 'Sam Crew' }, crews: [], retry: vi.fn() };
-  mocks.festState = { state: 'match', festivalName: 'Forbidden Kingdom', retry: vi.fn() };
+  mocks.crewState = { status: 'ready', crew: { id: 'c1', name: 'Sam Crew' }, festivalName: 'Forbidden Kingdom', hasCrews: true, retry: vi.fn() };
+  mocks.festival = { id: 'f1' };
+  mocks.festivals = [];
+  mocks.days = [
+    { id: 'd0', date: '2999-11-08', label: 'Friday' },
+    { id: 'd1', date: '2999-11-09', label: 'Saturday' },
+  ];
   mocks.compare.mockReturnValue({
     columns: [
       { profileId: 'p1', userId: 'u1', name: 'Alice', isMe: true, color: 'rgb(1, 2, 3)' },
@@ -64,10 +79,53 @@ beforeEach(() => {
     together: [],
     notThere: [],
     timeZone: 'UTC',
+    alone: false,
+    loading: false,
+    refreshing: false,
+    error: null,
+    refresh: mocks.refresh,
   });
 });
 
 describe('CompareView', () => {
+  it('tells a solo crew to wait for crewmates instead of showing an empty grid', () => {
+    mocks.compare.mockReturnValue({ ...mocks.compare(), rows: [], alone: true });
+    render(<CompareView />);
+    expect(screen.getByText('Invite a crewmate to compare')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Invite a crewmate' })).toBeInTheDocument();
+    expect(screen.queryByText('No picks on this day yet')).not.toBeInTheDocument();
+  });
+
+  it('shows a loading state, not the solo copy, while the first crew picks load', () => {
+    mocks.compare.mockReturnValue({ ...mocks.compare(), rows: [], loading: true, refreshing: true });
+    render(<CompareView />);
+    expect(screen.getByText('Loading crew picks…')).toBeInTheDocument();
+    expect(screen.queryByText('Invite a crewmate to compare')).not.toBeInTheDocument();
+  });
+
+  it('shows the load error with Try again when the load failed and nothing is cached', () => {
+    mocks.compare.mockReturnValue({ ...mocks.compare(), rows: [], error: 'Offline' });
+    render(<CompareView />);
+    expect(screen.getByText("Couldn't load crew picks")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the loaded grid and toasts once when a refresh fails', () => {
+    mocks.compare.mockReturnValue({ ...mocks.compare(), error: 'Offline' });
+    render(<CompareView />);
+    expect(screen.getByText('Daft Punk')).toBeInTheDocument();
+    expect(mocks.toast).toHaveBeenCalledWith('Offline', 'error');
+  });
+
+  it('opens the compare only once the crew of the selected festival is ready', () => {
+    render(<CompareView />);
+    expect(mocks.compare).toHaveBeenCalledWith('time', true);
+    mocks.crewState = { ...mocks.crewState, status: 'loading', crew: null as never };
+    render(<CompareView />);
+    expect(mocks.compare).toHaveBeenLastCalledWith('time', false);
+  });
+
   it('names members who are not there on the selected day', () => {
     mocks.compare.mockReturnValue({
       ...mocks.compare(),
@@ -101,29 +159,37 @@ describe('CompareView', () => {
     mocks.crewState = { ...mocks.crewState, status: 'error', crew: null as never };
     render(<CompareView />);
     expect(screen.getByText("Couldn't load your crew")).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: "Couldn't load your crew" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.crewState.retry).toHaveBeenCalled();
   });
 
   it('shows "No crew yet" with no crews', () => {
-    mocks.crewState = { ...mocks.crewState, status: 'none', crew: null as never };
+    mocks.crewState = { ...mocks.crewState, status: 'none', crew: null as never, hasCrews: false };
     render(<CompareView />);
-    expect(screen.getByText('No crew yet')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'No crew yet' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create or join a crew' })).toBeInTheDocument();
   });
 
-  it('says which festival it is opening while switching', () => {
-    mocks.festState = { ...mocks.festState, state: 'switching' };
+  it('names the selected festival when the user has crews but none for it', () => {
+    mocks.crewState = { ...mocks.crewState, status: 'none', crew: null as never };
     render(<CompareView />);
-    expect(screen.getByText('Opening Forbidden Kingdom…')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'No crew for Forbidden Kingdom' })).toBeInTheDocument();
+    expect(mocks.selectFestival).not.toHaveBeenCalled();
   });
 
-  it('offers retry when the festival switch fails', () => {
-    mocks.festState = { ...mocks.festState, state: 'failed' };
+  it('says nothing was compared at a finished festival and offers the live one', () => {
+    mocks.festival = { id: 'f1', name: 'Forbidden Kingdom', startDate: '2020-01-01', endDate: '2020-01-02' };
+    mocks.festivals = [
+      mocks.festival,
+      { id: 'f2', name: 'Moonlit Orchard Fest', startDate: '2999-01-01', endDate: '2999-01-02' },
+    ];
+    mocks.days = [{ id: 'd0', date: '2020-01-01', label: 'Friday' }];
+    mocks.compare.mockReturnValue({ ...mocks.compare(), rows: [], alone: true });
     render(<CompareView />);
-    expect(screen.getByText("Couldn't open Forbidden Kingdom")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(mocks.festState.retry).toHaveBeenCalled();
+    expect(screen.getByText('Nothing was compared at Forbidden Kingdom')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Moonlit Orchard Fest' }));
+    expect(mocks.selectFestival).toHaveBeenCalledWith('f2');
   });
 
   it('names crew, festival and members in the header and renders artists', () => {
@@ -146,9 +212,9 @@ describe('CompareView', () => {
 
   it('sorts by Most picked', () => {
     render(<CompareView />);
-    expect(mocks.compare).toHaveBeenLastCalledWith('time');
+    expect(mocks.compare).toHaveBeenLastCalledWith('time', true);
     fireEvent.click(screen.getByRole('button', { name: 'Most picked' }));
-    expect(mocks.compare).toHaveBeenLastCalledWith('mix');
+    expect(mocks.compare).toHaveBeenLastCalledWith('mix', true);
     expect(screen.getByRole('button', { name: 'Most picked' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

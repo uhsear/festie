@@ -51,9 +51,11 @@ vi.mock('@festie/shared/services/festivalAdmin', () => ({
     { id: 'f9', name: 'Platform Fest', stageCount: 1, dayCount: 1, startDate: '', endDate: '', published: true, updatedAt: '' },
   ]),
 }));
+const updateManageOrganization = vi.fn();
 vi.mock('@festie/shared/services/organizer', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   fetchManageFestivals: vi.fn(),
+  updateManageOrganization: (...a: unknown[]) => updateManageOrganization(...a),
 }));
 
 const org = (over: Record<string, unknown> = {}) => ({
@@ -74,7 +76,7 @@ const org = (over: Record<string, unknown> = {}) => ({
 const detail = (over: Record<string, unknown> = {}) => ({
   ...org(),
   members: [{ userId: 'u1', username: 'sam', email: 'sam@venue.example', active: true, role: 'owner', addedBy: null, createdAt: '2026-11-01T00:00:00.000Z' }],
-  pending: [{ email: 'kim@venue.example', role: 'editor', addedBy: null, createdAt: '2026-11-01T00:00:00.000Z' }],
+  pending: [{ email: 'kim@venue.example', role: 'editor', addedBy: null, createdAt: '2026-11-01T00:00:00.000Z', expiresAt: '2027-01-30T00:00:00.000Z', expired: false }],
   usage: { festivals: 1, drafts: 1, announcementsThisMonth: 2, uploadedBytes: 3 * 1024 * 1024 },
   festivals: [{ id: 'f1', name: 'Venue Fest', location: '', organizationId: 'o1', slug: null, published: false, deleted: false, publishRequestedAt: null, publishReviewNote: null, updatedAt: '2026-11-01T00:00:00.000Z' }],
   ...over,
@@ -82,7 +84,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
 
 const queue = (over: Record<string, unknown> = {}) => ({
   requests: [{ festivalId: 'f1', name: 'Venue Fest', organizationId: 'o1', organizationName: 'Venue A', verified: false, requestedAt: '2026-11-02T12:00:00.000Z' }],
-  held: [{ festivalId: 'f2', name: 'Live Fest', organizationId: 'o1', organizationName: 'Venue A', changes: 3, people: 41, updatedAt: '2026-11-02T12:00:00.000Z' }],
+  held: [{ festivalId: 'f2', name: 'Live Fest', organizationId: 'o1', organizationName: 'Venue A', changes: 3, people: 41, items: [{ kind: 'moved', artist: 'Kai Wave', before: { dayLabel: 'Saturday', startTime: '20:00', stageName: 'Main' }, after: { dayLabel: 'Saturday', startTime: '21:00', stageName: 'Main' } }], updatedAt: '2026-11-02T12:00:00.000Z' }],
   recentEdits: [{ id: 'a1', createdAt: '2026-11-03T12:00:00.000Z', action: 'festival.updated', festivalId: 'f2', name: 'Live Fest', organizationId: 'o1', organizationName: 'Venue A', details: null }],
   ...over,
 });
@@ -112,6 +114,21 @@ describe('AdminOrganizations', () => {
     expect(screen.queryByText('Promoter B')).not.toBeInTheDocument();
   });
 
+  it('shows an active organization in green and a waiting one in amber', async () => {
+    render();
+    await screen.findByText('Venue A');
+    const chip = (text: string) => screen.getAllByText(text).find((el) => el.tagName === 'SPAN')!;
+    expect(chip('Active').className).toContain('text-accent-green');
+    expect(chip('Waiting for activation').className).toContain('text-accent-amber');
+  });
+
+  it('uses singular forms in the summary line', async () => {
+    svc.fetchOrganizations.mockResolvedValue([org({ memberCount: 1, pendingCount: 1, festivalCount: 1 })]);
+    render();
+    await screen.findByText('Venue A');
+    expect(document.body).toHaveTextContent('1 member, 1 waiting to join, 1 festival. No owner yet.');
+  });
+
   it('creates an organization and opens it', async () => {
     svc.createOrganization.mockResolvedValue(org({ id: 'o9', name: 'New Venue' }));
     render();
@@ -126,7 +143,7 @@ describe('AdminOrganizations', () => {
   it('shows what the organization used', async () => {
     render();
     await userEvent.click(await screen.findByRole('button', { name: 'Venue A' }));
-    expect(await screen.findByText(/1 festivals \(1 drafts\)\. 2 announcements this month\. 3 MB of site-plan images stored\./)).toBeInTheDocument();
+    expect(await screen.findByText(/1 festival \(1 draft\)\. 2 announcements this month\. 3 MB of site-plan images stored\./)).toBeInTheDocument();
   });
 
   it('adds a member by email, lower-cased, with the chosen role', async () => {
@@ -139,6 +156,20 @@ describe('AdminOrganizations', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add member' }));
     await waitFor(() => expect(svc.addOrganizationMember).toHaveBeenCalledWith('o1', { email: 'owner@venue.example', role: 'editor' }));
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('Member added'), 'success');
+  });
+
+  it('renames a verified organization, which an owner cannot', async () => {
+    svc.fetchOrganization.mockResolvedValue(detail({ verifiedAt: '2026-11-01' }));
+    updateManageOrganization.mockResolvedValue({});
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Venue A' }));
+    await screen.findByRole('heading', { name: 'Venue A' });
+    expect(screen.getByText('Owners cannot rename a verified organization. Only you can.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rename' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/^New name/), ' Venue A Official ');
+    await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    await waitFor(() => expect(updateManageOrganization).toHaveBeenCalledWith('o1', { name: 'Venue A Official' }));
+    expect(toast).toHaveBeenCalledWith('Organization renamed.', 'success');
   });
 
   it('removes a member and a pending member after confirmation', async () => {
@@ -238,6 +269,7 @@ describe('AdminOrganizations', () => {
     render();
     await userEvent.click(await screen.findByRole('button', { name: 'Held alerts (1)' }));
     expect(screen.getByText(/3 held changes, 41 people would be told/)).toBeInTheDocument();
+    expect(screen.getByText('Kai Wave: Saturday, 8:00 PM, Main to Saturday, 9:00 PM, Main')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Send the alerts for Live Fest' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send alert' }));
     await waitFor(() => expect(svc.releaseHeldAlerts).toHaveBeenCalledWith('f2'));

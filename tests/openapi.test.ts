@@ -8,6 +8,7 @@ import { buildFestivalMounts } from '../lib/festival-mounts';
 import { generateOpenAPISpec } from '../lib/openapi.js';
 import createAccountRoutes from '../routes/account';
 import createActivityRoutes from '../routes/activity';
+import createModerationRoutes from '../routes/moderation';
 import createAdminRoutes from '../routes/admin';
 import createAnalyticsInstallRoutes from '../routes/analytics-install';
 import createArtistsRoutes from '../routes/artists';
@@ -236,6 +237,7 @@ function collectRoutes(): string[] {
     ['/api/v1/weather', createWeatherRoutes(deps)],
     ['/api/v1', createExpenseRoutes(deps)],
     ['/api/v1', createActivityRoutes(deps)],
+    ['/api/v1/moderation', createModerationRoutes(deps)],
     ['/api/v1', createCalendarSyncRoutes(deps)],
     ['/api/v1/analytics', createAnalyticsInstallRoutes(deps)],
     ['/api/v1/metrics', createClientMetricsRoutes(deps)],
@@ -293,6 +295,7 @@ const ALLOWLIST: Record<string, string> = {
   'GET /api/v1/admin/analytics/festivals/{festivalId}/picks': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/artists': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/artists/{id}/impact': 'admin: out of the public spec on purpose',
+  'GET /api/v1/admin/artists/review': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/artists/suggestions': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/audit': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/crews': 'admin: out of the public spec on purpose',
@@ -308,6 +311,7 @@ const ALLOWLIST: Record<string, string> = {
   'GET /api/v1/admin/organizations/review-queue': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/organizations/{id}': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/health': 'admin: out of the public spec on purpose',
+  'GET /api/v1/admin/reports': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/ref-counts': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/status': 'admin: out of the public spec on purpose',
   'GET /api/v1/admin/users': 'admin: out of the public spec on purpose',
@@ -315,6 +319,7 @@ const ALLOWLIST: Record<string, string> = {
   'GET /api/v1/auth/identities': 'undocumented: public route not yet in the spec',
   'GET /api/v1/auth/providers': 'undocumented: public route not yet in the spec',
   'GET /api/v1/auth/sessions': 'undocumented: public route not yet in the spec',
+  'GET /api/v1/auth/unsubscribe': 'undocumented: public route not yet in the spec',
   'GET /api/v1/auth/verify-email': 'undocumented: public route not yet in the spec',
   'GET /api/v1/crews/join-preview/{inviteCode}': 'undocumented: public route not yet in the spec',
   'GET /api/v1/crews/join/{inviteCode}': 'undocumented: public route not yet in the spec',
@@ -363,9 +368,13 @@ const ALLOWLIST: Record<string, string> = {
   'POST /api/v1/admin/artists': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/artists/backfill': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/artists/match': 'admin: out of the public spec on purpose',
+  'POST /api/v1/admin/artists/review/import': 'admin: out of the public spec on purpose',
+  'POST /api/v1/admin/artists/review/{id}/approve': 'admin: out of the public spec on purpose',
+  'POST /api/v1/admin/artists/review/{id}/reject': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/artists/spotify-candidates': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/artists/spotify-picks': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/artists/spotify-refresh': 'admin: out of the public spec on purpose',
+  'POST /api/v1/admin/artists/spotify-refresh-stale': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/artists/{id}/merge': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/artists/{id}/verify': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/artists/suggestions/{id}/decision': 'admin: out of the public spec on purpose',
@@ -378,6 +387,7 @@ const ALLOWLIST: Record<string, string> = {
   'POST /api/v1/admin/organizations/{id}/festivals': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/organizations/{id}/members': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/policy-notice': 'admin: out of the public spec on purpose',
+  'POST /api/v1/admin/reports/{id}/resolve': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/users/{id}/reset-link': 'admin: out of the public spec on purpose',
   'POST /api/v1/admin/users/{id}/roles': 'admin: out of the public spec on purpose',
   'POST /api/v1/analytics/install': 'internal: out of the public spec on purpose',
@@ -390,7 +400,9 @@ const ALLOWLIST: Record<string, string> = {
   'POST /api/v1/auth/reauth': 'undocumented: public route not yet in the spec',
   'POST /api/v1/auth/resend-verification': 'undocumented: public route not yet in the spec',
   'POST /api/v1/auth/reset-password': 'undocumented: public route not yet in the spec',
+  'POST /api/v1/auth/verify-email': 'undocumented: public route not yet in the spec',
   'POST /api/v1/auth/set-password': 'undocumented: public route not yet in the spec',
+  'POST /api/v1/auth/unsubscribe': 'undocumented: public route not yet in the spec',
   'POST /api/v1/auth/verify': 'undocumented: public route not yet in the spec',
   'POST /api/v1/calendar-sync/{festivalId}': 'undocumented: public route not yet in the spec',
   'POST /api/v1/crews/join': 'undocumented: public route not yet in the spec',

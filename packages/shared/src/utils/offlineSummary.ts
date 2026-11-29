@@ -9,6 +9,12 @@ export interface OfflineSummary {
   /** Any step ready, the map step included. */
   hasDownloaded: boolean;
   lastSyncedAt: number | null;
+  /** Any step failed. Only this makes a partial download a fault; otherwise steps are just not saved yet. */
+  hasError: boolean;
+  savedCount: number;
+  totalCount: number;
+  /** Labels of the steps not saved yet. */
+  pending: string[];
   /** Past festival and nothing saved. */
   hidden: boolean;
 }
@@ -38,16 +44,21 @@ export function summarizeOffline(steps: OfflineStep[], phase: FestivalPhase | nu
   const statuses = steps.map((s) => s.section.status);
   const ready = steps.filter((s) => s.section.status === 'ready');
   const hasDownloaded = ready.length > 0;
+  const hasError = statuses.includes('error');
   let overall: OfflineOverall;
   if (statuses.includes('syncing')) overall = 'syncing';
   else if (steps.length > 0 && ready.length === steps.length) overall = 'ready';
-  else if (!hasDownloaded && !statuses.includes('error')) overall = 'none';
+  else if (!hasDownloaded && !hasError) overall = 'none';
   else overall = 'partial';
   const synced = ready.map((s) => s.section.syncedAt).filter((t): t is number => t != null);
   return {
     overall,
     hasDownloaded,
     lastSyncedAt: synced.length ? Math.max(...synced) : null,
+    hasError,
+    savedCount: ready.length,
+    totalCount: steps.length,
+    pending: steps.filter((s) => s.section.status !== 'ready').map((s) => s.label),
     hidden: phase === 'post' && !hasDownloaded && overall !== 'syncing',
   };
 }
@@ -57,23 +68,33 @@ function agoFrom(ms: number, nowMs?: number): string {
   return timeAgo(nowMs == null ? ms : ms + (Date.now() - nowMs));
 }
 
-export function offlineStatusLabel(summary: OfflineSummary, nowMs?: number): string {
+/**
+ * `hasMap` false: the download saves schedule, picks and crew but no map, so an offer to
+ * "download for offline" on an unmapped festival's Map screen would read as a map download.
+ */
+export function offlineStatusLabel(summary: OfflineSummary, nowMs?: number, hasMap = true): string {
+  const offer = hasMap ? 'Download for offline' : 'Save schedule offline';
   switch (summary.overall) {
     case 'syncing': return 'Downloading for offline…';
     case 'ready': {
       const ago = summary.lastSyncedAt == null ? 'just now' : agoFrom(summary.lastSyncedAt, nowMs);
       return `Available offline · synced ${ago}`;
     }
-    case 'partial': return 'Offline download incomplete';
-    default: return 'Download for offline';
+    case 'partial':
+      return summary.hasError
+        ? 'Offline download incomplete'
+        : `${offer} · ${summary.savedCount} of ${summary.totalCount} saved`;
+    default: return offer;
   }
 }
 
-export function offlineActionLabel(summary: OfflineSummary): string {
+/** Downloading needs signal, so offline the action says so instead of failing every step. */
+export function offlineActionLabel(summary: OfflineSummary, offline = false): string {
+  if (offline && summary.overall !== 'syncing') return 'Connect to download';
   switch (summary.overall) {
     case 'syncing': return 'Downloading…';
     case 'ready': return 'Update';
-    case 'partial': return 'Retry';
+    case 'partial': return summary.hasError ? 'Retry' : 'Download';
     default: return 'Download';
   }
 }

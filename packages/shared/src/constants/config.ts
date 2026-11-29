@@ -178,24 +178,24 @@ export function expenseCategoryFor(id: string): (typeof EXPENSE_CATEGORIES)[numb
  * 5-tier set-rating scale data. Icon refs are intentionally absent —
  * web uses Lucide (Flame, Smile, ThumbsUp, Meh, ThumbsDown) and mobile uses
  * Ionicons (flame, happy, thumbs-up, remove, thumbs-down); keep those per-
- * platform. `order` is highest-first so [0] is the best rating.
+ * platform. `order` is lowest-first so the row reads as a level meter that fills left to right.
  *
  * Single source for web ratingIcon + mobile RatingButtons.
  */
 export const RATING_SCALE_DATA: readonly {
   value: number;
   label: string;
-  /** Display order, 0-indexed highest-first (value 5 → order 0). */
+  /** Display order, 0-indexed lowest-first (value 1 is order 0). */
   order: number;
 }[] = [
-  { value: 5, label: 'Fire', order: 0 },
-  { value: 4, label: 'Good', order: 1 },
+  { value: 1, label: 'Nope', order: 0 },
+  { value: 2, label: 'Meh', order: 1 },
   { value: 3, label: 'Okay', order: 2 },
-  { value: 2, label: 'Meh', order: 3 },
-  { value: 1, label: 'Skip', order: 4 },
+  { value: 4, label: 'Good', order: 3 },
+  { value: 5, label: 'Fire', order: 4 },
 ] as const;
 
-/** High → low numeric rating values, for rendering order. */
+/** Low to high numeric rating values, for rendering order. */
 export const RATING_SCALE = RATING_SCALE_DATA.map((r) => r.value) as readonly number[];
 
 /** Quick label lookup by numeric rating value. */
@@ -318,6 +318,7 @@ export const LIVE_SHARE_COPY = {
   stoppedNoticeTitle: 'Sharing stopped',
   ruleWeb: 'Only this crew sees it. It stops at the time you pick, or when you close this tab.',
   chooserTitle: 'Share your location for…',
+  recommended: 'Recommended',
   restOfToday: (clock: string) => `Rest of today (until ${clock})`,
   battery: 'Show my battery level',
   batteryHint: 'Helps your crew see why your dot went quiet. At 10% or less, your crew feed says so once.',
@@ -383,6 +384,17 @@ export const BEACON_COPY = {
   a11y: 'Beacon is on. Your screen is flashing so friends can spot you. Tap Done to stop.',
 } as const;
 
+/**
+ * The one SOS control, on web and mobile. A pointer press must last `holdMs` before the confirm
+ * opens. Keyboard and screen-reader activation skip the hold and open the same confirm at once.
+ */
+export const SOS_CONTROL = {
+  holdMs: 1000,
+  name: 'Send SOS',
+  hint: 'Opens a confirmation first. Press and hold for one second, or activate it with a screen reader or keyboard.',
+  tapHint: 'Hold to send SOS',
+} as const;
+
 /** T52 find-your-friends copy: the compass "Point to" row, "Looking for you", near-stage and the battery line. */
 export const FIND_FRIEND_COPY = {
   pointTo: 'Point to',
@@ -431,6 +443,15 @@ export const ONBOARDING_SLIDES_SHARED = [
   },
 ] as const;
 
+/** The scripted mini lineup on the plan slide and the guest picks teaser, shared by web and mobile (DP-56). */
+export const INTRO_LINEUP_COPY = {
+  day: 'Friday',
+  hint: 'Tap a set to change its priority.',
+  unpicked: 'Not picked',
+  picks: (n: number): string => `${n} ${n === 1 ? 'pick' : 'picks'}`,
+  clash: (a: string, b: string): string => `Clash: ${a} and ${b} overlap`,
+} as const;
+
 export const ONBOARDING_COPY = {
   dialogLabel: 'Welcome to Festie',
   next: 'Next',
@@ -451,6 +472,15 @@ export const ONBOARDING_COPY = {
   signIn: 'Sign in',
 } as const;
 
+/** Rate and What you caught: a festival id the server does not know, and a festival that has not started. */
+export const WRAP_STATE_COPY = {
+  notFound: { title: 'Festival not found', description: 'This link points to a festival that no longer exists.' },
+  notStarted: {
+    title: "The festival hasn't started",
+    description: 'Come back once the festival starts to rate sets and mark what you caught.',
+  },
+} as const;
+
 export const INTRO_REPLAY_COPY = {
   title: 'How Festie works',
   hint: 'Replay the intro',
@@ -469,7 +499,7 @@ export const FESTIVAL_READY_COPY = {
   },
   /** The picks item when the festival has an announced lineup: a mark counts too. */
   markOrPickLabel: 'Mark acts or pick sets',
-  markOrPickHint: 'Tap Interested on an announced act, or Must See, Want to See or Maybe on a set.',
+  markOrPickHint: 'Tap Pick, then Must See, Want to See or Maybe, on any act or set below.',
 } as const;
 
 /** Guest sign-in prompts, single-sourced so web and mobile teasers match. */
@@ -482,7 +512,10 @@ export const GUEST_PROMPT_COPY = {
     message: 'Create a free account to hear when the lineup and set times are out.',
   },
   guestPicks: {
-    title: 'Your picks are saved on this device',
+    title: (count: number): string =>
+      count === 0
+        ? 'Your picks are saved on this device'
+        : `Your ${count} ${count === 1 ? 'pick is' : 'picks are'} saved on this device only`,
     body: 'Create a free account to keep them on every device and plan with your crew.',
     cta: 'Create free account',
     signIn: 'I have an account',
@@ -510,6 +543,9 @@ export const SOCKET_RECONNECTION_CONFIG = {
   reconnectionDelayMax: 5000,
   reconnectionAttempts: Infinity,
 };
+
+// Artists in one B2B set. Mirrors lib/constants.ts; tests/constants-parity.test.ts guards it.
+export const MAX_ARTISTS_PER_SET = 8;
 
 // ── Crew limits ────────────────────────────────────────────────────────────
 // `lib/constants.ts` is the source. `tests/constants-parity.test.ts` guards this copy.

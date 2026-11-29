@@ -16,7 +16,9 @@ import {
   QUEUED_WRITE_MESSAGE,
   splitMeetingPoints,
   meetingPointDirectionsUrl,
+  MEETING_POINT_PAST_ERROR,
   MEETING_POINT_PAST_HINT,
+  meetAtIsPast,
 } from '@festie/shared/utils';
 import { fetchPastMeetingPoints } from '@festie/shared/services';
 import type { CrewMeetingPoint, Festival, FestivalDay } from '@festie/shared/types';
@@ -83,6 +85,7 @@ export default function CrewMeetingPoints({
   onDone,
 }: CrewMeetingPointsProps) {
   const t = useTokens();
+  const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
   const router = useRouter();
   const haptics = useHaptics();
   const styles = useStyles();
@@ -323,7 +326,9 @@ export default function CrewMeetingPoints({
   const visiblePoints = meetingPoints.filter((p) => !hiddenIds.has(p.id));
   const { current, past } = splitMeetingPoints(visiblePoints, pastPoints, nowMs);
   // A picked day with no time would save an untimed point, so wait for the time.
-  const canCreate = !!label.trim() && !!location.trim() && (dayIndex === null || !!time);
+  // An edit that leaves the time alone may keep a time that has since passed.
+  const pastTime = (!editingId || timeTouched) && meetAtIsPast(meetAt, recursDaily, nowMs);
+  const canCreate = !!label.trim() && !!location.trim() && (dayIndex === null || !!time) && !pastTime;
 
   const renderRow = (point: CrewMeetingPoint, isPast: boolean) => {
     // A queued create has no server id yet, so it cannot be edited or removed.
@@ -364,7 +369,7 @@ export default function CrewMeetingPoints({
           ) : null}
           {timeDisplay.label ? (
             <View style={styles.pointTimeRow}>
-              <Ionicons name="time-outline" size={12} color={t.colors.accent.aqua} />
+              <Ionicons name="time-outline" size={t.iconSize.xs} color={t.colors.accent.aqua} />
               <Text style={styles.pointTime} numberOfLines={1}>
                 {timeDisplay.label}
               </Text>
@@ -573,7 +578,11 @@ export default function CrewMeetingPoints({
                   <Text style={styles.timeFieldText}>{timeLabel ?? 'Pick a time (or choose No time)'}</Text>
                 </TouchableOpacity>
               ) : null}
-              {dayIndex !== null && time && !recursDaily ? (
+              {pastTime ? (
+                <Text style={styles.pastError} accessibilityRole="alert">
+                  {MEETING_POINT_PAST_ERROR}
+                </Text>
+              ) : dayIndex !== null && time && !recursDaily ? (
                 <Text style={styles.pastHint}>{MEETING_POINT_PAST_HINT}</Text>
               ) : null}
               {dayIndex !== null && Platform.OS === 'ios' && showIosTimePicker ? (
@@ -587,7 +596,7 @@ export default function CrewMeetingPoints({
                       setTimeTouched(true);
                     }
                   }}
-                  themeVariant="dark"
+                  themeVariant={pickerTheme}
                   textColor={t.colors.text.primary}
                 />
               ) : null}
@@ -607,7 +616,7 @@ export default function CrewMeetingPoints({
             />
             {coords ? (
               <View style={styles.coordChip} accessibilityLabel="Captured location">
-                <Ionicons name="checkmark" size={12} color={t.colors.accent.aqua} />
+                <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
                 <Text style={styles.coordChipText}>
                   {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}
                 </Text>
@@ -617,7 +626,7 @@ export default function CrewMeetingPoints({
                   accessibilityRole="button"
                   accessibilityLabel="Clear captured location"
                 >
-                  <Ionicons name="close" size={12} color={t.colors.accent.aqua} />
+                  <Ionicons name="close" size={t.iconSize.xs} color={t.colors.accent.aqua} />
                 </TouchableOpacity>
               </View>
             ) : null}
@@ -661,9 +670,9 @@ export default function CrewMeetingPoints({
           accessibilityRole="button"
           accessibilityLabel="Add a meeting point"
         >
-          <Ionicons name="location-outline" size={16} color={t.colors.accent.aqua} />
+          <Ionicons name="location-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.toggleText}>Add meeting point</Text>
-          <Ionicons name="add" size={16} color={t.colors.accent.aqua} />
+          <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
         </TouchableOpacity>
       )}
 
@@ -840,6 +849,10 @@ const useStyles = makeStyles((t) => ({
   pastHint: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
+  },
+  pastError: {
+    ...typeStyle('caption'),
+    color: t.colors.text.danger,
   },
   pastHeading: {
     ...typeStyle('label'),

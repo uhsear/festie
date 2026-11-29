@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 
@@ -28,6 +28,7 @@ vi.mock('vaul', () => ({
     }: {
       children: React.ReactNode;
       'aria-label'?: string;
+      'data-focus-sink'?: boolean;
       onOpenAutoFocus?: (e: Event) => void;
       onCloseAutoFocus?: (e: Event) => void;
     }) => {
@@ -40,7 +41,7 @@ vi.mock('vaul', () => ({
         return () => close.current?.(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
       }, []);
       return (
-        <div data-testid="drawer-content" aria-label={props['aria-label']}>
+        <div data-testid="drawer-content" aria-label={props['aria-label']} tabIndex={-1} data-focus-sink={props['data-focus-sink']}>
           {children}
         </div>
       );
@@ -280,6 +281,13 @@ describe('DetailPanel', () => {
       expect(opener).toHaveFocus();
     });
 
+    it('focuses the panel, not the close button, when opened from a deep link with no opener', () => {
+      render(<DetailPanel {...defaultProps} />);
+      const panel = screen.getByTestId('drawer-content');
+      expect(panel).toHaveAttribute('data-focus-sink');
+      expect(panel).toHaveFocus();
+    });
+
     it('falls back to the grid cell open button when the opener is gone', () => {
       const cell = document.createElement('div');
       cell.setAttribute('data-set-id', 'set-1');
@@ -314,6 +322,29 @@ describe('DetailPanel', () => {
     } finally {
       window.matchMedia = original;
     }
+  });
+
+  describe('phone sheet at the peek position', () => {
+    const body = () => screen.getByTestId('drawer-content').querySelector('.overflow-hidden, .overflow-y-auto') as HTMLElement;
+
+    it('opens with a body that does not scroll, because the sheet peeks', () => {
+      render(<DetailPanel {...defaultProps} />);
+      expect(body().className).toContain('overflow-hidden');
+    });
+
+    it('expands when focus moves into the body, so a keyboard user can reach the controls below the fold', () => {
+      render(<DetailPanel {...defaultProps} />);
+      act(() => screen.getByText('Clash Clear').focus());
+      expect(body().className).toContain('overflow-y-auto');
+    });
+
+    it('has a handle button that toggles between peek and full', async () => {
+      render(<DetailPanel {...defaultProps} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Expand set details' }));
+      expect(body().className).toContain('overflow-y-auto');
+      await userEvent.click(screen.getByRole('button', { name: 'Collapse set details' }));
+      expect(body().className).toContain('overflow-hidden');
+    });
   });
 
   it('renders the stage name badge', () => {
@@ -352,6 +383,14 @@ describe('DetailPanel', () => {
     render(<DetailPanel {...defaultProps} onClose={onClose} />);
     await user.click(screen.getByLabelText('Close detail panel'));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('spaces the pick controls and clash cards by the section token and hides an empty action column', () => {
+    render(<DetailPanel {...defaultProps} />);
+    const actions = screen.getByTestId('set-actions');
+    expect(actions.className).toContain('gap-[var(--space-4)]');
+    expect(actions.className).toContain('mb-[var(--space-4)]');
+    expect(actions.className).toContain('empty:hidden');
   });
 
   it('renders the priority picker when user has a profile', () => {
@@ -461,6 +500,36 @@ describe('DetailPanel', () => {
     expect(screen.getByTestId('spotify-section')).toHaveTextContent(status);
   });
 
+  it('attributes Spotify photos and genres with the Spotify logo and a link back to the artist page', () => {
+    const page = 'https://open.spotify.com/artist/abc123';
+    render(
+      <DetailPanel
+        {...defaultProps}
+        set={makeSet({
+          artist: 'Daft Punk',
+          artists: [{ name: 'Daft Punk', photo: 'https://i.scdn.co/image/abc', genres: ['house'], links: { spotify: page } }],
+        } as Partial<FestivalSet>)}
+      />,
+    );
+    const link = screen.getByTestId('spotify-attribution');
+    expect(link).toHaveAttribute('href', page);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAccessibleName('Listen on Spotify');
+    const logos = Array.from(link.querySelectorAll('img'));
+    expect(logos.map((img) => img.getAttribute('src'))).toEqual(['/spotify/Full_Logo_White_RGB.svg', '/spotify/Full_Logo_Black_RGB.svg']);
+    for (const img of logos) expect(Number(img.getAttribute('width'))).toBeGreaterThanOrEqual(70);
+  });
+
+  it('shows no Spotify attribution when no photo or genre came from Spotify', () => {
+    render(
+      <DetailPanel
+        {...defaultProps}
+        set={makeSet({ artist: 'Local Act', artists: [{ name: 'Local Act', photo: 'https://art.festie.us/a.jpg' }] } as Partial<FestivalSet>)}
+      />,
+    );
+    expect(screen.queryByTestId('spotify-attribution')).not.toBeInTheDocument();
+  });
+
   it('hides the Listen section without a Spotify artist link', () => {
     render(<DetailPanel {...defaultProps} />);
     expect(screen.queryByTestId('spotify-section')).not.toBeInTheDocument();
@@ -537,13 +606,20 @@ describe('DetailPanel', () => {
     expect(screen.getByRole('button', { name: 'Remind me 5m before' })).not.toBeDisabled();
   });
 
-  it('renders Also plays between the time line and the priority picker', () => {
+  it('puts the pick control right under the time line, ahead of Also plays and the stage context', () => {
     render(<DetailPanel {...defaultProps} />);
     const when = screen.getByTestId('set-when');
-    const also = screen.getByTestId('also-plays');
     const picker = screen.getByTestId('priority-picker');
-    expect(when.compareDocumentPosition(also) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(also.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const also = screen.getByTestId('also-plays');
+    expect(when.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(picker.compareDocumentPosition(also) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('only reserves the tall top inset on the side panel, where the share and close buttons sit above the content', () => {
+    render(<DetailPanel {...defaultProps} />);
+    const scroller = screen.getByTestId('set-when').closest('div.overflow-hidden, div.overflow-y-auto')!;
+    expect(scroller.className).toContain('pt-3');
+    expect(scroller.className).toContain('lg:pt-[72px]');
   });
 
   it('View as starts the filter, closes the sheet and stays put on a schedule path', async () => {

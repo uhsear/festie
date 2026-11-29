@@ -4,8 +4,9 @@ import { useNavigate } from '@tanstack/react-router';
 import AdminLayout from '../components/admin/AdminLayout';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import AdminCommandPalette, { openAdminPalette } from '../components/admin/AdminCommandPalette';
+import { useReviewQueue } from '../components/admin/adminQueries';
 import { ADMIN_TABS, useAdminSearch, type AdminTab } from '../components/admin/useAdminSearch';
-import { LayoutDashboard, Tent, Users, UsersRound, ClipboardList, TrendingUp, Search, DatabaseZap, Building2 } from 'lucide-react';
+import { LayoutDashboard, Tent, Users, UsersRound, ClipboardList, TrendingUp, Search, DatabaseZap, Building2, ListChecks, Flag } from 'lucide-react';
 
 const AdminDashboard = lazy(() => import('../components/admin/AdminDashboard'));
 const AdminFestivals = lazy(() => import('../components/admin/AdminFestivals'));
@@ -14,7 +15,9 @@ const AdminCrews = lazy(() => import('../components/admin/AdminCrews'));
 const AdminAudit = lazy(() => import('../components/admin/AdminAudit'));
 const AdminAnalytics = lazy(() => import('../components/admin/AdminAnalytics'));
 const AdminArtistBackfill = lazy(() => import('../components/admin/AdminArtistBackfill'));
+const AdminArtistReview = lazy(() => import('../components/admin/AdminArtistReview'));
 const AdminOrganizations = lazy(() => import('../components/admin/AdminOrganizations'));
+const AdminReports = lazy(() => import('../components/admin/AdminReports'));
 
 const IS_MAC = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
 
@@ -31,15 +34,18 @@ function AdminPanelInner() {
   const navigate = useNavigate();
   const [{ tab }, setAdminSearch] = useAdminSearch();
   const activeTab: AdminTab = ADMIN_TABS.find((t) => t === tab) ?? ADMIN_TABS[0];
+  // The owner of a festival waiting for review is promised a reply, so the admin sees the count without opening Organizations.
+  const reviewQueue = useReviewQueue(!!user?.isAdmin && user.organizerPlatform !== false);
+  const waiting = reviewQueue.data?.requests.length ?? 0;
 
   if (!user?.isAdmin) {
     return (
       <div className="flex-center min-h-dvh flex-col gap-4">
-        <div className="text-lg text-accent-coral">Access Denied</div>
+        <div className="text-lg text-text-danger">Access Denied</div>
         <button
           type="button"
           onClick={() => navigate({ to: '/cards' })}
-          className="px-4 py-2 min-h-11 rounded-lg bg-accent-aqua text-bg-primary hover:opacity-80 transition-opacity"
+          className="px-4 py-2 min-h-11 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-80 transition-opacity"
         >
           Go Back
         </button>
@@ -54,8 +60,10 @@ function AdminPanelInner() {
     { id: 'crews', label: 'Crews', icon: <UsersRound /> },
     { id: 'audit', label: 'Audit Log', icon: <ClipboardList /> },
     { id: 'analytics', label: 'Analytics', icon: <TrendingUp /> },
-    { id: 'organizations', label: 'Organizations', icon: <Building2 /> },
+    { id: 'organizations', label: waiting ? `Organizations (${waiting})` : 'Organizations', icon: <Building2 /> },
     { id: 'backfill', label: 'Artist backfill', icon: <DatabaseZap /> },
+    { id: 'review', label: 'Artist review', icon: <ListChecks /> },
+    { id: 'reports', label: 'Reports', icon: <Flag /> },
   ].filter((t) => t.id !== 'organizations' || user.organizerPlatform !== false) as Array<{
     id: AdminTab;
     label: string;
@@ -78,6 +86,10 @@ function AdminPanelInner() {
         return <AdminOrganizations />;
       case 'backfill':
         return <AdminArtistBackfill />;
+      case 'review':
+        return <AdminArtistReview />;
+      case 'reports':
+        return <AdminReports />;
       case 'analytics':
         return <AdminAnalytics />;
       default:

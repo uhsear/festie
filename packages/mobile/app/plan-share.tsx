@@ -54,6 +54,7 @@ export default function PlanShareScreen() {
         showsHorizontalScrollIndicator={false}
         style={styles.tabScroll}
         contentContainerStyle={styles.tabBar}
+        accessibilityRole="tablist"
       >
         {TABS.map((item) => {
           const active = tab === item.key;
@@ -70,7 +71,7 @@ export default function PlanShareScreen() {
             >
               <Ionicons
                 name={item.icon}
-                size={16}
+                size={t.iconSize.sm}
                 color={active ? t.colors.text.onLightAccent : t.colors.text.secondary}
               />
               <Text

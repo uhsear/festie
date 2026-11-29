@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { offlineReminderAt, offlineReminderId } from './offlineReminder';
+import { offlineReminderAt, offlineReminderId, offlineReminderText } from './offlineReminder';
 
 const NY = 'America/New_York';
 const hourIn = (ms: number, timeZone: string) =>
@@ -66,5 +66,12 @@ describe('offlineReminderAt', () => {
 describe('offlineReminderId', () => {
   it('is stable per festival', () => {
     expect(offlineReminderId('f1')).toBe('festie-offline-pack-f1');
+  });
+});
+
+describe('offlineReminderText', () => {
+  it('names the map only when the festival has one', () => {
+    expect(offlineReminderText(true)).toBe('Download the map and lineup on wifi so it works without signal.');
+    expect(offlineReminderText(false)).toBe('Download the lineup on wifi so it works without signal.');
   });
 });

@@ -11,6 +11,7 @@ import { deliverScheduleAlert } from '../lib/alert-hold.js';
 import { normalizeArtistLink } from '../lib/artist-links.js';
 import { sendPublishDecisionEmail } from '../lib/email.js';
 import { appOrigin } from '../lib/notifications/links.js';
+import { absolutizeTilesUrl } from '../lib/tiles.js';
 import { firstRuleMessage, organizerFestivalRules } from '../lib/schemas/organizer-rules.js';
 import { coverLineup, scheduleProgress } from '../lib/lineup.js';
 import { resolveArtistRefs, type RefsResult } from '../lib/artist-refs.js';
@@ -117,7 +118,9 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
       ...day,
       sets: (day.sets || []).map((set: any) => (own.has(set.id) ? set : { ...set, id: `set-${crypto.randomUUID()}` })),
     }));
-    return { ...sent, ...(days ? { days } : {}) };
+    // The organizer editor has no series control: a series is a Festie-wide id, so a member's body never moves it.
+    const { seriesId: _seriesId, ...rest } = sent as T & { seriesId?: unknown };
+    return { ...rest, ...(days ? { days } : {}) } as T;
   }
 
   // 400 with one issue per problem; `message` stays one sentence for old clients.
@@ -364,6 +367,8 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
             scheduleProgress: scheduleProgress(festival),
             startDate: dates[0] || null,
             endDate: dates[dates.length - 1] || null,
+            // Lets clients decide upcoming/past in the festival's own zone, not the device's.
+            timeZone: festival.timeZone ?? null,
             slug: festival.slug ?? null,
             seriesId: festival.seriesId ?? null,
             published: !!festival.publishedAt,
@@ -550,6 +555,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
     validate(schemas.festivalCreate),
     async (req: Request, res: Response) => {
       try {
+        absolutizeTilesUrl((req.validatedBody as z.infer<typeof schemas.festivalCreate>).mapConfig, config.PUBLIC_ORIGIN);
         const issues = validateFestivalIssues(config, req.validatedBody);
         if (issues.length > 0) return sendIssues(res, issues);
         const festival = sanitizeFestivalPayload(req.validatedBody);
@@ -598,6 +604,8 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
           const rules = organizerFestivalRules(appOrigin(config)).safeParse(body);
           if (!rules.success) return sendRuleIssues(res, rules.error);
         }
+        // A member's save with a /tiles/ path already failed the rules above, so this only affects an admin.
+        absolutizeTilesUrl(body.mapConfig, config.PUBLIC_ORIGIN);
         // The body is partial, so check the festival that results from the save.
         // A stored lineup is not re-checked: only a body that carries one can fail on duplicates.
         const issues = validateFestivalIssues(config, { ...existingFestival, lineup: undefined, ...body });

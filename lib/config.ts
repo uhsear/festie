@@ -9,6 +9,8 @@ const require = createRequire(import.meta.url);
 
 // Injected by scripts/build.mjs (esbuild define); undefined when running from source under tsx.
 declare const __APP_VERSION__: string | undefined;
+// Same mechanism: the git sha the bundle was built from, so Sentry events match the deploy marker.
+declare const __GIT_SHA__: string | undefined;
 
 /**
  * SHA-256 certificates allowed to open festie.us links in the Android app (us.festie.app).
@@ -43,6 +45,9 @@ export const DEFAULTS = {
   MAX_RATE_LIMIT_ENTRIES: 10_000,
   AUTH_RATE_LIMIT_WINDOW: 300_000,
   AUTH_RATE_LIMIT_MAX: 10,
+  // Per-IP cap on POST /auth/login attempts per AUTH_RATE_LIMIT_WINDOW. Looser than AUTH_RATE_LIMIT_MAX because
+  // the per-(IP, username) route bucket already holds one account to 10 tries; this only bounds one IP across accounts.
+  AUTH_LOGIN_IP_RATE_LIMIT_MAX: 30,
   SESSION_CLEANUP_INTERVAL_MS: 60_000,
   SESSION_TTL: 24 * 60 * 60 * 1000,
   SOCKET_CONNECT_WINDOW: 60_000,
@@ -126,6 +131,7 @@ export const DEFAULTS = {
   API_VERSION: '1',
   REFRESH_TOKEN_TTL: 90 * 24 * 60 * 60 * 1000,
   MAX_LOGIN_FAILURES: 10,
+  LOGIN_GLOBAL_LOCK_FAILURES: 50,
   LOGIN_LOCKOUT_MS: 15 * 60 * 1000,
   PROFILE_RATE_LIMIT_MAX: 60,
   OVERLAP_RATE_LIMIT_MAX: 30,
@@ -185,6 +191,7 @@ export const DEFAULTS = {
   METRICS_TOKEN: '',
   SENTRY_TRACES_RATE: 0.05,
   SENTRY_PROFILES_RATE: 0,
+  SENTRY_RELEASE: '', // env, else the build-time git sha; Sentry falls back to APP_VERSION
   FESTIE_ENV_LABEL: '',
   APP_VERSION: '', // loaded from package.json at boot
 } as const;
@@ -317,6 +324,7 @@ export function loadConfig(overrides: Record<string, any> = {}): {
   DATA_DIR: string;
   DATABASE_URL: string;
   PUBLIC_DIR: string;
+  TILES_DIR: string;
   WEB_DIST: string;
   PUBLIC_ORIGIN: string;
   ALLOWED_ORIGINS: string[];
@@ -329,6 +337,7 @@ export function loadConfig(overrides: Record<string, any> = {}): {
   MAX_RATE_LIMIT_ENTRIES: number;
   AUTH_RATE_LIMIT_WINDOW: number;
   AUTH_RATE_LIMIT_MAX: number;
+  AUTH_LOGIN_IP_RATE_LIMIT_MAX: number;
   SESSION_CLEANUP_INTERVAL_MS: number;
   SESSION_TTL: number;
   SOCKET_CONNECT_WINDOW: number;
@@ -407,8 +416,10 @@ export function loadConfig(overrides: Record<string, any> = {}): {
   RESEND_API_KEY: string;
   EMAIL_FROM: string;
   EMAIL_POSTAL_ADDRESS: string;
+  EMAIL_UNSUBSCRIBE_SECRET: string;
   REFRESH_TOKEN_TTL: number;
   MAX_LOGIN_FAILURES: number;
+  LOGIN_GLOBAL_LOCK_FAILURES: number;
   LOGIN_LOCKOUT_MS: number;
   PROFILE_RATE_LIMIT_MAX: number;
   OVERLAP_RATE_LIMIT_MAX: number;
@@ -455,6 +466,7 @@ export function loadConfig(overrides: Record<string, any> = {}): {
   METRICS_TOKEN: string;
   SENTRY_TRACES_RATE: number;
   SENTRY_PROFILES_RATE: number;
+  SENTRY_RELEASE: string;
   FESTIE_ENV_LABEL: string;
   APP_VERSION: string;
   SESSION_SECRET: string;
@@ -462,10 +474,17 @@ export function loadConfig(overrides: Record<string, any> = {}): {
   const APP_VERSION: string =
     typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : require('../package.json').version;
 
+  const maxLoginFailures = readInt(
+    overrides.MAX_LOGIN_FAILURES || process.env.MAX_LOGIN_FAILURES,
+    DEFAULTS.MAX_LOGIN_FAILURES,
+    1,
+  );
   const nodeEnv = overrides.NODE_ENV || process.env.NODE_ENV || 'development';
   const publicDir = path.resolve(
     overrides.PUBLIC_DIR || process.env.PUBLIC_DIR || path.join(import.meta.dirname, '..', 'public'),
   );
+  const rawTilesDir = overrides.TILES_DIR ?? process.env.TILES_DIR ?? '';
+  const tilesDir = rawTilesDir ? path.resolve(rawTilesDir) : '';
   const webDist = path.resolve(
     overrides.WEB_DIST || process.env.WEB_DIST || path.join(publicDir, '..', 'packages', 'web', 'dist'),
   );
@@ -523,6 +542,8 @@ export function loadConfig(overrides: Record<string, any> = {}): {
     DATA_DIR: dataDir,
     DATABASE_URL: databaseUrl,
     PUBLIC_DIR: publicDir,
+    // Directory of self-hosted .pmtiles files served at /tiles/<name>.pmtiles. Empty = feature off (404).
+    TILES_DIR: tilesDir,
     WEB_DIST: webDist,
     PUBLIC_ORIGIN: publicOrigin,
     ALLOWED_ORIGINS: [...allowedOrigins],
@@ -548,6 +569,10 @@ export function loadConfig(overrides: Record<string, any> = {}): {
     AUTH_RATE_LIMIT_MAX: readInt(
       overrides.AUTH_RATE_LIMIT_MAX || process.env.AUTH_RATE_LIMIT_MAX,
       DEFAULTS.AUTH_RATE_LIMIT_MAX,
+    ),
+    AUTH_LOGIN_IP_RATE_LIMIT_MAX: readInt(
+      overrides.AUTH_LOGIN_IP_RATE_LIMIT_MAX || process.env.AUTH_LOGIN_IP_RATE_LIMIT_MAX,
+      DEFAULTS.AUTH_LOGIN_IP_RATE_LIMIT_MAX,
     ),
     SESSION_CLEANUP_INTERVAL_MS: readInt(
       overrides.SESSION_CLEANUP_INTERVAL_MS || process.env.SESSION_CLEANUP_INTERVAL_MS,
@@ -800,16 +825,23 @@ export function loadConfig(overrides: Record<string, any> = {}): {
     EMAIL_FROM: overrides.EMAIL_FROM || process.env.EMAIL_FROM || 'Festie <no-reply@festie.us>',
     // CAN-SPAM postal address for the re-engagement footer. Kept out of the public repo; unset omits the line.
     EMAIL_POSTAL_ADDRESS: (overrides.EMAIL_POSTAL_ADDRESS ?? process.env.EMAIL_POSTAL_ADDRESS ?? '').trim(),
+    // Signs the unsubscribe links in marketing email. Separate from SESSION_SECRET so rotating that does not break links already sent; unset falls back to it.
+    EMAIL_UNSUBSCRIBE_SECRET: overrides.EMAIL_UNSUBSCRIBE_SECRET || process.env.EMAIL_UNSUBSCRIBE_SECRET || '',
 
     REFRESH_TOKEN_TTL: readInt(
       overrides.REFRESH_TOKEN_TTL || process.env.REFRESH_TOKEN_TTL,
       DEFAULTS.REFRESH_TOKEN_TTL,
       60000,
     ),
-    MAX_LOGIN_FAILURES: readInt(
-      overrides.MAX_LOGIN_FAILURES || process.env.MAX_LOGIN_FAILURES,
-      DEFAULTS.MAX_LOGIN_FAILURES,
-      1,
+    MAX_LOGIN_FAILURES: maxLoginFailures,
+    // Account-wide lock across all IPs. Kept above MAX_LOGIN_FAILURES so it never pre-empts the per-IP lock.
+    LOGIN_GLOBAL_LOCK_FAILURES: Math.max(
+      readInt(
+        overrides.LOGIN_GLOBAL_LOCK_FAILURES || process.env.LOGIN_GLOBAL_LOCK_FAILURES,
+        DEFAULTS.LOGIN_GLOBAL_LOCK_FAILURES,
+        1,
+      ),
+      maxLoginFailures + 1,
     ),
     LOGIN_LOCKOUT_MS: readInt(
       overrides.LOGIN_LOCKOUT_MS || process.env.LOGIN_LOCKOUT_MS,
@@ -938,16 +970,18 @@ export function loadConfig(overrides: Record<string, any> = {}): {
     SENTRY_PROFILES_RATE: Number(
       overrides.SENTRY_PROFILES_RATE ?? process.env.SENTRY_PROFILES_RATE ?? DEFAULTS.SENTRY_PROFILES_RATE,
     ),
+    SENTRY_RELEASE: String(
+      overrides.SENTRY_RELEASE || process.env.SENTRY_RELEASE
+        || (typeof __GIT_SHA__ === 'string' ? __GIT_SHA__ : '') || DEFAULTS.SENTRY_RELEASE,
+    ).trim(),
     FESTIE_ENV_LABEL: String(
       overrides.FESTIE_ENV_LABEL ?? process.env.FESTIE_ENV_LABEL ?? DEFAULTS.FESTIE_ENV_LABEL,
     ).trim().toUpperCase().slice(0, 20),
     APP_VERSION: overrides.APP_VERSION || process.env.APP_VERSION || APP_VERSION || DEFAULTS.APP_VERSION,
 
-    // SESSION_SECRET: reserved for future HMAC-signed session tokens.
-    // Currently NOT used cryptographically — session tokens are random opaque
-    // strings stored server-side (SHA-256 hashed). The production startup
-    // check in server.ts ensures this is set to a strong value so the key is
-    // available when session signing is introduced without a redeployment.
+    // SESSION_SECRET keys the HMAC that hashes client IPs for the per-IP login lockout (lib/helpers/ip-key.ts).
+    // Rotating it resets every per-IP lockout counter. Session tokens themselves are random opaque
+    // strings stored server-side (SHA-256 hashed), not signed with it.
     // See ADR-004 for the CSRF/session security design rationale.
     SESSION_SECRET: overrides.SESSION_SECRET || process.env.SESSION_SECRET || '',
   };

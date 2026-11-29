@@ -1,3 +1,5 @@
+import { staggerDelay } from '@festie/shared/tokens';
+
 /**
  * Layout-matched skeleton for /cards. Renders 8 placeholder tiles inside the
  * same `.card-grid` container used by CardsView so the page doesn't jolt when
@@ -8,6 +10,9 @@
  * desktop (3-col x 3 rows partial) without over-reserving on mobile where
  * only the first 2 are visible above the fold.
  *
+ * min-h-dvh keeps the guest footer below the fold while the skeleton shows, so it does not jump
+ * down when the cards render (it was a layout-shift culprit on desktop).
+ *
  * Inner placeholder uses a non-animated frame + animated bars to avoid the
  * full-tile shimmer flashing the whole card — cheaper on mobile and reads
  * more like "loading content" than "loading tile".
@@ -15,14 +20,14 @@
 export default function CardsSkeleton() {
   return (
     <div
-      className="card-grid grid w-full [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 mx-auto pb-5 px-3 sm:px-4 md:gap-5 max-w-[1440px]"
+      className="card-grid grid w-full min-h-dvh content-start [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 mx-auto pb-5 px-3 sm:px-4 md:gap-5 max-w-[1440px]"
       aria-busy="true"
       aria-label="Loading sets" role="status" aria-live="polite"
     >
       <span className="sr-only">Loading sets…</span>
       {Array.from({ length: 8 }).map((_, i) => (
-        <div key={i} className="card-enter" style={{ animationDelay: `${Math.min(i * 30, 240)}ms` }}>
-          <div className="flex h-[190px] flex-col gap-2.5 rounded-xl border border-[var(--color-aqua-a08)] bg-[var(--color-bg-card,rgba(20,20,38,0.65))] p-[18px] backdrop-blur-sm">
+        <div key={i} className="card-enter" style={{ animationDelay: `${staggerDelay(i)}ms` }}>
+          <div className="flex h-[190px] flex-col gap-2.5 rounded-lg border border-[var(--color-aqua-a08)] bg-[var(--color-bg-card)] p-[18px]">
             {/* Stage pill */}
             <div className="skeleton-shimmer h-[18px] w-[72px] rounded-md" />
             {/* Artist name */}

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createArtist, matchArtists } from '@festie/shared/services';
+import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
 import { useCanMatchArtists } from './festivalModeContext';
 import type { ArtistCandidate } from '@festie/shared/services';
 import {
@@ -62,9 +63,9 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 const FIELD =
-  'px-2 py-1.5 rounded-lg bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
+  'px-2 py-1.5 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
 const SMALL_BUTTON =
-  'px-3 py-1.5 rounded-lg bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium';
+  'px-3 py-1.5 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium';
 
 const nameKey = (name: string) => name.trim().toLowerCase();
 /** The match route takes at most this many names per call. */
@@ -115,7 +116,7 @@ function EditableText({
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         className={`${FIELD} w-full`}
       />
-      {error && <p role="alert" className="mt-1 text-xs text-accent-coral">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-xs text-text-danger">{error}</p>}
     </div>
   );
 }
@@ -398,7 +399,7 @@ export default function AnnouncedNames<D extends FormDay>({
     const entry = lineup[index]!;
     const names = value.split(new RegExp(`\\s+(?:${sep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|b2b)\\s+`, 'i')).map((n) => n.trim()).filter(Boolean);
     if (names.length === 0) return 'Enter at least one artist name.';
-    if (names.length > 4) return 'A line holds at most 4 artists. Put the full text in the poster name instead.';
+    if (names.length > MAX_ARTISTS_PER_SET) return `A line holds at most ${MAX_ARTISTS_PER_SET} artists. Put the full text in the poster name instead.`;
     // A name that survives the rename keeps its links.
     const links = new Map(entry.artists.map((a) => [a.name.toLowerCase(), a.links ?? {}]));
     patch(index, { artists: names.map((name) => ({ name, links: links.get(name.toLowerCase()) ?? {} })) });
@@ -463,7 +464,7 @@ export default function AnnouncedNames<D extends FormDay>({
             <button
               type="button"
               onClick={() => requestRemoval(lineup.map((_, i) => i))}
-              className="px-3 py-1.5 rounded-lg bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-sm"
+              className="px-3 py-1.5 rounded-xl bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-sm"
             >
               Remove all
             </button>
@@ -472,13 +473,13 @@ export default function AnnouncedNames<D extends FormDay>({
       </div>
 
       {saveNotices.length > 0 && (
-        <ul className="mb-3 rounded-lg border border-accent-amber/40 p-3 text-xs text-accent-amber list-disc list-inside" aria-label="Lineup notices">
+        <ul className="mb-3 rounded-xl border border-accent-amber/40 p-3 text-xs text-accent-amber list-disc list-inside" aria-label="Lineup notices">
           {saveNotices.map((n) => <li key={n}>{n}</li>)}
         </ul>
       )}
 
       {matched.length > 0 && (
-        <div className="mb-3 rounded-lg border border-glass-border p-3 text-xs text-text-primary space-y-2" data-testid="artist-matches">
+        <div className="mb-3 rounded-xl border border-glass-border p-3 text-xs text-text-primary space-y-2" data-testid="artist-matches">
           <p className="flex flex-wrap items-center gap-2">
             <span>
               {matched.length} {matched.length === 1 ? 'name matches an artist' : 'names match artists'} already in Festie.
@@ -516,7 +517,7 @@ export default function AnnouncedNames<D extends FormDay>({
                 type="button"
                 aria-pressed={filter === f.key}
                 onClick={() => setFilter(f.key)}
-                className={`px-3 py-1 rounded-lg text-xs ${filter === f.key ? 'bg-accent-aqua/20 text-accent-aqua' : 'bg-bg-primary text-text-muted'}`}
+                className={`px-3 py-1 rounded-xl text-xs ${filter === f.key ? 'bg-accent-aqua/20 text-accent-aqua' : 'bg-bg-primary text-text-muted'}`}
               >
                 {f.label}
               </button>
@@ -527,7 +528,7 @@ export default function AnnouncedNames<D extends FormDay>({
               const dayGone = !!entry.dayDate && !datedDays.some((d) => d.date === entry.dayDate);
               const label = joinNames(entry, sep);
               return (
-                <div key={rowKey(entry, index)} className="grid grid-cols-1 md:grid-cols-[2fr_2fr_5rem_9rem_auto_auto] gap-2 items-center rounded-lg border border-glass-border p-2">
+                <div key={rowKey(entry, index)} className="grid grid-cols-1 md:grid-cols-[2fr_2fr_5rem_9rem_auto_auto] gap-2 items-center rounded-xl border border-glass-border p-2">
                   <EditableText label={`Artists for ${label}`} value={label} onCommit={(v) => rename(index, v)} />
                   <EditableText
                     label={`Poster name for ${label}`}
@@ -569,7 +570,7 @@ export default function AnnouncedNames<D extends FormDay>({
                       type="button"
                       aria-label={`Remove ${label}`}
                       onClick={() => requestRemoval([index])}
-                      className="px-2 py-1 rounded-lg bg-accent-coral/20 text-accent-coral text-xs"
+                      className="px-2 py-1 rounded-xl bg-accent-coral/20 text-accent-coral text-xs"
                     >
                       Remove
                     </button>
@@ -595,7 +596,7 @@ export default function AnnouncedNames<D extends FormDay>({
                     <p role="status" className="md:col-span-6 text-xs text-accent-amber">{cancelNotes[rowKey(entry, index)]}</p>
                   )}
                   {duplicates.has(index) && (
-                    <p className="md:col-span-6 text-xs text-accent-coral">This act is listed twice. Remove one line before you save.</p>
+                    <p className="md:col-span-6 text-xs text-text-danger">This act is listed twice. Remove one line before you save.</p>
                   )}
                 </div>
               );
@@ -650,16 +651,16 @@ export default function AnnouncedNames<D extends FormDay>({
             </>
           )}
 
-          {parsed?.error && <p role="alert" className="text-xs text-accent-coral">{parsed.error}</p>}
+          {parsed?.error && <p role="alert" className="text-xs text-text-danger">{parsed.error}</p>}
           {parsed && !parsed.error && (
             <div className="text-xs space-y-1" aria-live="polite">
               <p className="text-text-primary">{describeParse(parsed)}</p>
               {parsed.skipped > 0 && <p className="text-text-muted">{parsed.skipped} empty {parsed.skipped === 1 ? 'line' : 'lines'} skipped.</p>}
               {merge && lineup.length > 0 && <p className="text-text-primary">{describeMerge(merge.summary, mode)}</p>}
               {parsed.flags.map((f, i) => (
-                <p key={i} className={f.blocking ? 'text-accent-coral' : 'text-accent-amber'}>{f.message}</p>
+                <p key={i} className={f.blocking ? 'text-text-danger' : 'text-accent-amber'}>{f.message}</p>
               ))}
-              {tooMany && <p className="text-accent-coral">A lineup holds at most {MAX_LINEUP_LINES} names.</p>}
+              {tooMany && <p className="text-text-danger">A lineup holds at most {MAX_LINEUP_LINES} names.</p>}
               {nearMatches.length > 0 && (
                 <div className="space-y-1">
                   <p className="text-text-muted">New entries that look like an existing one:</p>
@@ -688,7 +689,7 @@ export default function AnnouncedNames<D extends FormDay>({
             </div>
           )}
           {confirmRemoval && merge && (
-            <p role="alert" className="text-xs text-accent-coral">
+            <p role="alert" className="text-xs text-text-danger">
               {merge.summary.removed} {merge.summary.removed === 1 ? 'entry is' : 'entries are'} not in this paste.{marksPhrase(droppedByMerge)} Click again to remove {merge.summary.removed === 1 ? 'it' : 'them'}.
             </p>
           )}

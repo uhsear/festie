@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
+import { displayNameError } from '@festie/shared/utils';
 import Button from './Button';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -68,6 +70,8 @@ export default function AccountDisplayNameSection() {
     if (!trimmed) return 'Enter a display name.';
     if (trimmed.length > MAX_LEN) return `Display name must be ${MAX_LEN} characters or fewer.`;
     if (trimmed === currentName) return 'That is already your display name.';
+    const markup = displayNameError(trimmed);
+    if (markup) return markup;
     return null;
   };
 
@@ -109,7 +113,7 @@ export default function AccountDisplayNameSection() {
         accessibilityState={{ expanded: open }}
       >
         <View style={styles.rowIcon}>
-          <Ionicons name="person-outline" size={20} color={t.colors.text.secondary} />
+          <Ionicons name="person-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>Display name</Text>
@@ -117,7 +121,7 @@ export default function AccountDisplayNameSection() {
             {currentName || (username ? `@${username}` : 'Set a display name')}
           </Text>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={18} color={t.colors.text.placeholder} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
       </TouchableOpacity>
 
       {open ? (
@@ -130,7 +134,7 @@ export default function AccountDisplayNameSection() {
                 setValue(v);
                 setError(null);
               }}
-              placeholder="How your name appears to your crew"
+              placeholder={ACCOUNT_COPY.displayNamePlaceholder}
               placeholderTextColor={t.colors.text.placeholder}
               autoCapitalize="words"
               autoCorrect={false}
@@ -150,7 +154,7 @@ export default function AccountDisplayNameSection() {
                 accessibilityLabel="Clear display name"
                 style={styles.clear}
               >
-                <Ionicons name="close-circle" size={18} color={t.colors.text.placeholder} />
+                <Ionicons name="close-circle" size={t.iconSize.action} color={t.colors.text.placeholder} />
               </TouchableOpacity>
             ) : null}
           </View>
@@ -179,7 +183,7 @@ export default function AccountDisplayNameSection() {
 
           {saved ? (
             <View style={styles.savedRow} accessibilityLiveRegion="polite">
-              <Ionicons name="checkmark-circle" size={14} color={t.colors.status.verified} style={styles.savedIcon} />
+              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
               <Text style={styles.savedText}>Saved</Text>
             </View>
           ) : null}

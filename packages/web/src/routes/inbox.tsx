@@ -1,9 +1,13 @@
 import React, { useEffect, useRef } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
+import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import { useInboxStore, isInboxItemUnread, type InboxItem } from '@festie/shared/stores/inboxStore';
-import { INBOX_COPY } from '@festie/shared/constants/inboxCopy';
+import { INBOX_COPY, inboxRowLabel } from '@festie/shared/constants/inboxCopy';
 import { timeAgo } from '@festie/shared/utils';
 import { openInboxItem } from '../lib/pushTargetPath';
+import ArtistName from '../components/features/ArtistName';
+import EmptyState from '../components/ui/EmptyState';
 
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
@@ -18,6 +22,18 @@ function ErrorLine({ onRetry }: { onRetry: () => void }) {
       >
         {INBOX_COPY.retry}
       </button>
+    </div>
+  );
+}
+
+/** The artist a notification is about, as its own button under the row. Hidden when the set is not loaded. */
+function InboxArtist({ setId }: { setId?: string }) {
+  const set = useFestivalStore((s) => (setId ? s.sets.find((x) => x.id === setId) : undefined));
+  const separator = useFestivalStore((s) => s.currentFestival?.b2bSeparator);
+  if (!set) return null;
+  return (
+    <div className="pb-2 pl-5 text-sm text-text-secondary">
+      Artist: <ArtistName set={set} separator={separator} className="font-medium text-text-primary" />
     </div>
   );
 }
@@ -38,7 +54,7 @@ export default function InboxView() {
   const open = (item: InboxItem) => openInboxItem(item, navigate as unknown as Parameters<typeof openInboxItem>[1]);
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-4">
+    <div className="max-w-2xl mx-auto py-4">
       <h1 className="text-xl font-display font-bold text-text-primary mb-2">{INBOX_COPY.title}</h1>
 
       {!loaded && loading && (
@@ -47,12 +63,26 @@ export default function InboxView() {
         </div>
       )}
 
-      {error && <ErrorLine onRetry={() => void load()} />}
+      {error && items.length > 0 && <ErrorLine onRetry={() => void load()} />}
 
-      {loaded && items.length === 0 && !error && <p className="py-6 text-text-secondary">{INBOX_COPY.empty}</p>}
+      {error && items.length === 0 && (
+        <EmptyState
+          illustration="offline"
+          title={INBOX_COPY.error}
+          cta={{ label: INBOX_COPY.retry, onClick: () => void load() }}
+        />
+      )}
+
+      {loaded && items.length === 0 && !error && (
+        <EmptyState
+          ghostRow="inbox"
+          title={INBOX_COPY.emptyTitle}
+          description={INBOX_COPY.emptyBody}
+        />
+      )}
 
       {items.length > 0 && (
-        <ul className="divide-y divide-border-subtle">
+        <ul className="m-0 list-none divide-y divide-border-subtle p-0">
           {items.map((item) => {
             const unread = isInboxItemUnread(item, seenAtOnOpen.current);
             const ago = timeAgo(Date.parse(item.createdAt));
@@ -61,8 +91,8 @@ export default function InboxView() {
                 <button
                   type="button"
                   onClick={() => open(item)}
-                  aria-label={`${item.title}. ${item.body}. ${ago}.${unread ? ` ${INBOX_COPY.unreadA11y}.` : ''}`}
-                  className={`flex w-full min-h-11 items-start gap-3 py-3 text-left ${FOCUS_RING}`}
+                  aria-label={inboxRowLabel(item, ago, unread)}
+                  className={`flex w-full min-h-11 items-start gap-3 rounded-lg py-3 text-left hover:bg-bg-card-hover ${FOCUS_RING}`}
                 >
                   <span
                     aria-hidden="true"
@@ -70,17 +100,22 @@ export default function InboxView() {
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold text-text-primary">{item.title}</span>
-                    <span className="block text-text-secondary [overflow-wrap:anywhere]">{item.body}</span>
-                    <span className="block text-xs text-text-muted">{ago}</span>
+                    <span className="block text-sm text-text-secondary [overflow-wrap:anywhere]">{item.body}</span>
+                    {/* One meta line, the same shape on every row. */}
+                    <span className="block text-xs text-text-secondary">
+                      {[ago, item.festivalName].filter(Boolean).join(' · ')}
+                    </span>
                   </span>
+                  <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
                 </button>
+                <InboxArtist setId={item.data.setId} />
               </li>
             );
           })}
         </ul>
       )}
 
-      {loaded && <p className="mt-4 text-xs text-text-muted">{INBOX_COPY.footnote}</p>}
+      {loaded && <p className="mt-4 text-xs text-text-secondary">{INBOX_COPY.footnote}</p>}
     </div>
   );
 }

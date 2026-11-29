@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   useCrewStore,
   formatStaleness,
@@ -10,6 +10,7 @@ import {
 } from '@festie/shared';
 import { useCurrentPosition, useAutoArrive, useFestival } from '@festie/shared/hooks';
 import { useFestivalStore } from '@festie/shared/stores';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import {
   CREW_STATUS_PRESETS,
   arrivedMessage,
@@ -87,6 +88,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
   const loadStatuses = useCrewStore((s) => s.loadStatuses);
   const updateMyStatus = useCrewStore((s) => s.updateMyStatus);
   const crewMembers = useCrewStore((s) => s.crewMembers);
+  const offlineMode = useUIStore((s) => s.offlineMode);
 
   const sets = useFestivalStore((s) => s.sets);
   const days = useFestivalStore((s) => s.days);
@@ -137,6 +139,13 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
       cancelled = true;
     };
   }, [crewId, loadStatuses, reloadKey]);
+
+  // Offline, the load fails by design; reload on the offline-to-online edge instead of leaving the failure up.
+  const wasOffline = useRef(offlineMode);
+  useEffect(() => {
+    if (wasOffline.current && !offlineMode && loadError) setReloadKey((k) => k + 1);
+    wasOffline.current = offlineMode;
+  }, [offlineMode, loadError]);
 
   // Realtime crew:status-updated patching is wired centrally in
   // useRealtimeSync (it owns the single shared socket), so this component just
@@ -283,6 +292,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
   }
 
   const freshStatuses = statuses.filter((s) => isStatusFresh(s, nowMs));
+  const showCachedOffline = !!loadError && offlineMode && freshStatuses.length > 0;
   const mine = freshStatuses.find((s) => s.user_id === currentUserId);
   const labelFor = (id: string | null) => (id ? (meetingPoints.find((m) => m.id === id)?.label ?? null) : null);
 
@@ -305,14 +315,14 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
       </p>
 
       {showPresets && (
-        <div className="p-3 rounded-lg bg-bg-card border border-border space-y-3">
+        <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-sm text-text-primary">Share my status</span>
             <button
               type="button"
               aria-label="Cancel"
               onClick={() => setShowPresets(false)}
-              className="text-text-muted hover:text-text-primary"
+              className="inline-flex items-center justify-center min-h-11 min-w-11 text-text-muted hover:text-text-primary"
             >
               <X className="w-5 h-5" />
             </button>
@@ -326,7 +336,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
                   type="button"
                   disabled={busy}
                   onClick={() => sendPreset(p.key)}
-                  className="px-2 py-2 rounded-lg border border-border bg-bg-card text-text-secondary hover:border-border-light text-xs font-medium min-h-11 flex items-center gap-2 text-left transition-colors"
+                  className="px-2 py-2 rounded-xl border border-border bg-bg-card text-text-secondary hover:border-border-light text-xs font-medium min-h-11 flex items-center gap-2 text-left transition-colors"
                 >
                   <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
                   <span>{p.key === 'at-stage' ? `At ${stageName}` : p.label}</span>
@@ -338,14 +348,14 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
       )}
 
       {showForm && (
-        <form onSubmit={submit} className="p-3 rounded-lg bg-bg-card border border-border space-y-3">
+        <form onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-sm text-text-primary">On my way</span>
             <button
               type="button"
               aria-label="Cancel"
               onClick={reset}
-              className="text-text-muted hover:text-text-primary"
+              className="inline-flex items-center justify-center min-h-11 min-w-11 text-text-muted hover:text-text-primary"
             >
               <X className="w-5 h-5" />
             </button>
@@ -381,7 +391,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
               <LocateFixed className="w-4 h-4" aria-hidden="true" /> Use my location
             </Button>
             {computedEta != null ? (
-              <span className="text-xs text-accent-aqua font-medium">ETA ~{computedEta} min</span>
+              <span className="text-xs text-accent-aqua font-medium tabular-nums">ETA ~{computedEta} min</span>
             ) : (
               <input
                 type="number"
@@ -414,13 +424,19 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
         </form>
       )}
 
+      {/* Offline the failed load is expected: keep the cached list and say so in one line, as the crew sections do. */}
+      {showCachedOffline && (
+        <p role="status" className="text-xs text-text-muted">
+          You're offline. Showing the last saved status.
+        </p>
+      )}
       {/* Crew status list with HONEST staleness. */}
       {loading ? (
         <SkeletonGroup className="space-y-2">
           <Skeleton variant="card" />
           <Skeleton variant="card" />
         </SkeletonGroup>
-      ) : loadError ? (
+      ) : loadError && !showCachedOffline ? (
         <EmptyState
           icon={<Navigation className="w-12 h-12" aria-hidden="true" />}
           title="Couldn't load crew status"
@@ -450,7 +466,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
               const isMe = s.user_id === currentUserId;
               const targetLabel = labelFor(s.target_meeting_point_id);
               return (
-                <li key={s.user_id} className="p-2.5 rounded-lg bg-bg-card border border-border">
+                <li key={s.user_id} className="p-2.5 rounded-xl bg-bg-card border border-border">
                   <div className="flex items-start gap-2">
                     {meta ? (
                       <meta.Icon className="w-5 h-5 text-text-secondary shrink-0" aria-hidden="true" />
@@ -465,14 +481,14 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
                         <span className="text-xs text-text-secondary">{crewStatusLabel(s) ?? ''}</span>
                       </div>
                       {targetLabel && (
-                        <div className="text-xs text-accent-aqua mt-0.5 flex items-center gap-1">
-                          <MapPin className="w-3 h-3" aria-hidden="true" />
+                        <div className="text-xs text-accent-aqua mt-0.5 flex items-center gap-1 tabular-nums">
+                          <MapPin className="w-4 h-4" aria-hidden="true" />
                           {targetLabel}
                           {typeof s.eta_minutes === 'number' ? ` · ETA ~${s.eta_minutes} min` : ''}
                         </div>
                       )}
                       {!targetLabel && typeof s.eta_minutes === 'number' && (
-                        <div className="text-xs text-accent-aqua mt-0.5">ETA ~{s.eta_minutes} min</div>
+                        <div className="text-xs text-accent-aqua mt-0.5 tabular-nums">ETA ~{s.eta_minutes} min</div>
                       )}
                       {statusNoteLine(s) && (
                         <div className="text-xs text-text-secondary mt-0.5">{statusNoteLine(s)}</div>
@@ -487,7 +503,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
                           rel="noopener noreferrer"
                           className="text-[length:var(--font-size-12)] text-text-secondary hover:text-accent-aqua mt-0.5 inline-flex items-center gap-1"
                         >
-                          <MapPin className="w-3 h-3" aria-hidden="true" />
+                          <MapPin className="w-4 h-4" aria-hidden="true" />
                           last seen {formatStaleness(s.location_captured_at)}
                         </a>
                       )}

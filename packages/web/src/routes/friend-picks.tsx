@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { fetchSharedPicks, mapErrorToUserMessage, isApiClientError } from '@festie/shared/services';
@@ -13,9 +13,11 @@ import {
 import { COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
+import Button from '../components/ui/Button';
 import StageBadge from '../components/ui/StageBadge';
 import PriorityIcon from '../components/ui/PriorityIcon';
 import { useToast } from '../lib/toastContext';
+import { ArtistNameButton } from '../components/features/ArtistName';
 
 const BAD_LINK = "This link can't be read. Ask your friend to send it again.";
 const NOT_FOUND = 'This link no longer works. Ask your friend for a new one.';
@@ -49,7 +51,7 @@ function PriorityMark({ label, priority }: { label: string; priority?: Priority 
   if (!priority) return null;
   return (
     <span className="inline-flex items-center gap-1 type-meta text-text-secondary">
-      <PriorityIcon priority={priority} className="w-3 h-3" filled />
+      <PriorityIcon priority={priority} className="w-4 h-4" filled />
       {label}: {PRIORITY_LABEL[priority]}
     </span>
   );
@@ -78,11 +80,13 @@ function Row({
           />
         )}
         <span className="type-meta text-text-muted tabular-nums">{row.time}</span>
-        <span className="font-semibold">{row.artist}</span>
+        <span className="font-semibold">
+          <ArtistNameButton name={row.artist} />
+        </span>
         {row.stage && (
           <StageBadge
             stageName={row.stage}
-            stageColor={resolveStageColor(row.stageColor ?? undefined, 'var(--text-muted)')}
+            stageColor={resolveStageColor(row.stageColor ?? undefined, 'var(--color-stage-fallback)')}
           />
         )}
         <span className="type-meta font-semibold ml-auto">{mark}</span>
@@ -96,16 +100,30 @@ function Row({
 }
 
 function Message({ text, onRetry }: { text: string; onRetry?: () => void }) {
+  const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
   return (
     <>
-      <h1 className="sr-only">Friend picks</h1>
-      <div className="max-w-2xl mx-auto py-8 px-4 text-center flex flex-col items-center gap-3" role="alert">
-        {text}
-        {onRetry && (
-          <button type="button" className="btn-secondary min-h-11 px-4" onClick={onRetry}>
-            Try again
-          </button>
-        )}
+      <div className="max-w-2xl mx-auto py-12 px-6 text-center flex flex-col items-center gap-4">
+        <h1 className="type-heading text-text-primary">Friend picks</h1>
+        <p role="alert" className="text-[length:var(--font-size-14)] text-text-secondary">
+          {text}
+        </p>
+        <div className="flex gap-2 flex-wrap justify-center">
+          {onRetry && (
+            <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
+              Try again
+            </Button>
+          )}
+          <Button type="button" variant="primary" size="sm" onClick={() => navigate({ to: '/' })}>
+            Open Festie
+          </Button>
+          {!user && (
+            <Button type="button" variant="secondary" size="sm" onClick={() => navigate({ to: '/register' })}>
+              Create account
+            </Button>
+          )}
+        </div>
       </div>
     </>
   );
@@ -113,7 +131,7 @@ function Message({ text, onRetry }: { text: string; onRetry?: () => void }) {
 
 function Banner({ text, children }: { text: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-border-subtle p-3 flex flex-col gap-2">
+    <div className="rounded-lg border border-border-subtle p-3 flex flex-col gap-2">
       <p className="text-sm">{text}</p>
       <div className="flex gap-2 flex-wrap">{children}</div>
     </div>
@@ -123,6 +141,7 @@ function Banner({ text, children }: { text: string; children: React.ReactNode })
 function FriendPicksInner() {
   const search = useSearch({ strict: false }) as { from?: string };
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast, toastUndo, toastError } = useToast();
   const user = useAuthStore((s) => s.user);
   const currentFestivalId = useFestivalStore((s) => s.currentFestivalId);
@@ -234,28 +253,28 @@ function FriendPicksInner() {
 
       {!user ? (
         <Banner text={signInTo('compare these picks with yours')}>
-          <button type="button" className="btn-primary min-h-11 px-4" onClick={() => navigate({ to: '/login' })}>
+          <Button type="button" variant="primary" size="sm" onClick={() => navigate({ to: '/login', search: { next: location.href } })}>
             {COPY.auth.signIn}
-          </button>
-          <button type="button" className="btn-secondary min-h-11 px-4" onClick={() => navigate({ to: '/register' })}>
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => navigate({ to: '/register', search: { next: location.href } })}>
             {COPY.auth.createAccount}
-          </button>
+          </Button>
         </Banner>
       ) : otherFestival ? (
         <Banner text={`These picks are for ${festivalName}.`}>
-          <button
+          <Button
             type="button"
-            className="btn-primary min-h-11 px-4"
+            variant="primary" size="sm"
             onClick={() => void useFestivalStore.getState().selectFestival(payload.festivalId)}
           >
             {`Switch to ${festivalName}`}
-          </button>
+          </Button>
         </Banner>
       ) : notJoined ? (
         <Banner text={`You haven't joined ${festivalName} yet. Join it to compare and add picks.`}>
-          <button type="button" className="btn-primary min-h-11 px-4" onClick={() => navigate({ to: '/cards' })}>
+          <Button type="button" variant="primary" size="sm" onClick={() => navigate({ to: '/cards' })}>
             {`Open ${festivalName}`}
-          </button>
+          </Button>
         </Banner>
       ) : null}
 
@@ -292,14 +311,14 @@ function FriendPicksInner() {
               {plan.total === 0 ? (
                 <p className="text-sm">Tick the sets you want to add.</p>
               ) : (
-                <button
+                <Button
                   type="button"
-                  className="btn-primary min-h-11 px-4 self-start"
+                  variant="primary" size="sm" className="self-start"
                   disabled={busy}
                   onClick={handleAdd}
                 >
                   {`Add ${plan.total} to my plan`}
-                </button>
+                </Button>
               )}
             </>
           )}

@@ -44,6 +44,12 @@ export function resolveFestivalTimeZone(festival: { timeZone?: string | null } |
   return isValidTimeZone(tz) ? tz : undefined;
 }
 
+/** The fields festivalStatus reads; admin summaries carry these but not a full Festival. */
+type DatedFestival = { startDate?: string | null; endDate?: string | null; timeZone?: string | null };
+
+/** What the picker order needs: a name for the undated tie-break, plus the dated fields. */
+export type PickerFestival = DatedFestival & { name: string };
+
 /** Festival-like object that may carry inline days (e.g. from the list endpoint). */
 interface FestivalWithDays extends Festival {
   days?: ReadonlyArray<DayLike>;
@@ -84,7 +90,7 @@ export type FestivalStatus = 'upcoming' | 'ongoing' | 'past';
  * callers can simply hide the status. `now` is injectable for testing.
  */
 export function festivalStatus(
-  festival: (Festival & { startDate?: string | null; endDate?: string | null }) | null | undefined,
+  festival: DatedFestival | null | undefined,
   days?: ReadonlyArray<DayLike> | null,
   now: Date = new Date(),
 ): FestivalStatus | null {
@@ -118,23 +124,16 @@ export function festivalStatus(
   return 'upcoming';
 }
 
+/** A festival's last date for past ordering: endDate, else startDate, else ''. */
+const lastDate = (f: { startDate?: string | null; endDate?: string | null }) => f.endDate || f.startDate || '';
+
 /**
  * Order festivals for a picker: live first, then upcoming (soonest first), then
- * past (most recent first). A festival with no usable dates sorts with upcoming.
+ * undated (name order), then past (most recently ended first). The flat form of
+ * {@link festivalPickerSections}.
  */
-export function sortFestivalsForPicker<T extends Festival>(festivals: readonly T[], now: Date = new Date()): T[] {
-  // Rank each festival once instead of re-deriving its status per comparison.
-  const ranked = festivals.map((f) => {
-    const s = festivalStatus(f, null, now);
-    const r = s === 'ongoing' ? 0 : s === 'past' ? 2 : 1;
-    return { f, r, start: f.startDate || '' };
-  });
-  ranked.sort((a, b) => {
-    if (a.r !== b.r) return a.r - b.r;
-    // ISO date strings sort lexicographically. Past = most recent first.
-    return a.r === 2 ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start);
-  });
-  return ranked.map(({ f }) => f);
+export function sortFestivalsForPicker<T extends PickerFestival>(festivals: readonly T[], now: Date = new Date()): T[] {
+  return festivalPickerSections(festivals, now).flatMap((section) => section.items);
 }
 
 /** The festival a new visitor should open on, or undefined for an empty list. */
@@ -211,15 +210,17 @@ export function hasSetStarted(
 }
 
 /**
- * `'Festival time'` when the festival zone's UTC offset at `nowMs` differs from
- * the device's, else null. Compares offsets, not names, because two zone ids
+ * `'Festival time (Los Angeles)'` when the festival zone's UTC offset at `nowMs`
+ * differs from the device's, else null. Compares offsets, not names, because two zone ids
  * can share one clock (`America/Detroit` and `America/New_York`). Set times are
  * stored as festival wall-clock, so this only labels what is already shown.
  */
-export function festivalTimeLabel(timeZone: string | undefined, nowMs: number = Date.now()): 'Festival time' | null {
+export function festivalTimeLabel(timeZone: string | undefined, nowMs: number = Date.now()): string | null {
   if (!isValidTimeZone(timeZone)) return null;
   const deviceOffsetMs = -new Date(nowMs).getTimezoneOffset() * 60_000;
-  return zoneOffsetMsAt(nowMs, timeZone) !== deviceOffsetMs ? 'Festival time' : null;
+  return zoneOffsetMsAt(nowMs, timeZone) !== deviceOffsetMs
+    ? `Festival time (${timeZoneCity(timeZone)})`
+    : null;
 }
 
 /** The city part of an IANA zone id: `America/Los_Angeles` gives `Los Angeles`, `UTC` gives `UTC`. */
@@ -290,10 +291,10 @@ export function timeZoneChoices(current?: string | null): { main: Array<{ value:
 
 /**
  * Group festivals for a picker. Live and upcoming: soonest start first. Past:
- * most recent start first. Undated (no usable dates): name order.
+ * most recently ended first. Undated (no usable dates): name order.
  */
-export function groupFestivalsByStatus<F extends Festival & { startDate?: string | null; endDate?: string | null }>(
-  festivals: F[],
+export function groupFestivalsByStatus<F extends PickerFestival>(
+  festivals: readonly F[],
   now: Date = new Date(),
 ): { live: F[]; upcoming: F[]; past: F[]; undated: F[] } {
   const groups = { live: [] as F[], upcoming: [] as F[], past: [] as F[], undated: [] as F[] };
@@ -304,7 +305,32 @@ export function groupFestivalsByStatus<F extends Festival & { startDate?: string
   const start = (f: F) => f.startDate ?? '';
   groups.live.sort((a, b) => start(a).localeCompare(start(b)));
   groups.upcoming.sort((a, b) => start(a).localeCompare(start(b)));
-  groups.past.sort((a, b) => start(b).localeCompare(start(a)));
+  groups.past.sort((a, b) => lastDate(b).localeCompare(lastDate(a)));
   groups.undated.sort((a, b) => a.name.localeCompare(b.name));
   return groups;
+}
+
+export interface FestivalPickerSection<F> {
+  key: 'live' | 'upcoming' | 'undated' | 'past';
+  heading: string;
+  items: F[];
+}
+
+/**
+ * The festival picker's sections in display order, empty ones left out: Live now, Upcoming,
+ * Dates to come, then Past. Past sits last so a finished edition never sits above one that
+ * has not happened yet. Every festival list on web and mobile renders this order.
+ */
+export function festivalPickerSections<F extends PickerFestival>(
+  festivals: readonly F[],
+  now: Date = new Date(),
+): FestivalPickerSection<F>[] {
+  const g = groupFestivalsByStatus(festivals, now);
+  const sections: FestivalPickerSection<F>[] = [
+    { key: 'live', heading: 'Live now', items: g.live },
+    { key: 'upcoming', heading: 'Upcoming', items: g.upcoming },
+    { key: 'undated', heading: 'Dates to come', items: g.undated },
+    { key: 'past', heading: 'Past', items: g.past },
+  ];
+  return sections.filter((section) => section.items.length > 0);
 }

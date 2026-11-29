@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, RefreshControl, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
-import { useActiveCrew, useCrewCompare, useCrewFestival, useFestival, usePicks } from '@festie/shared/hooks';
+import { useFestivalCrew, useCrewCompare, useFestival, usePicks } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { artistDisplayName, formatTime, memberSummary } from '@festie/shared/utils';
+import { artistDisplayName, formatTime, memberSummary, noFestivalCrewCopy } from '@festie/shared/utils';
 import { COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { safeStageColor } from '../lib/stageColor';
 import { priorityIconName } from '../lib/prioritySymbol';
 import Avatar from '../components/Avatar';
 import EmptyState from '../components/EmptyState';
+import LoadErrorState from '../components/LoadErrorState';
 import LoadingState from '../components/LoadingState';
 import CrewSuggestionStrip from '../components/CrewSuggestionStrip';
 import CrewCompareSummary from '../components/CrewCompareSummary';
+import { ArtistNameRuns, artistOpenActions } from '../components/ArtistName';
 
 const ROW_HEADER_W = 168;
 const CELL_W = 76;
@@ -32,43 +34,20 @@ export default function CrewCompareScreen() {
   const insets = useSafeAreaInsets();
 
   const user = useAuthStore((s) => s.user);
-  const { status, crew: activeCrew, retry: retryCrew } = useActiveCrew();
-  const festivalSwitch = useCrewFestival(activeCrew);
+  const { status, crew: activeCrew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
 
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
   const setSelectedDay = useFestivalStore((s) => s.setSelectedDay);
 
+  const festivalId = currentFestival?.id;
+  const ready = status === 'ready';
   const [sort, setSort] = useState<'time' | 'mix'>('time');
-  const { columns, rows, freeTogether, split, together, notThere, timeZone } = useCrewCompare(sort);
+  // The hook reloads the profiles the grid reads once the crew and festival have settled.
+  const { columns, rows, freeTogether, split, together, notThere, timeZone, alone, loading, refreshing, error, refresh } =
+    useCrewCompare(sort, ready);
   const { savePick } = usePicks();
   const { getDays, getStageColor } = useFestival();
-
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // The grid reads the festival store's `allProfiles`, so refresh reloads those
-  // (loadOverlap only fed the crew store). It waits until the festival store
-  // follows the crew's festival.
-  const festivalId = currentFestival?.id;
-  const ready = festivalSwitch.state === 'match' && status === 'ready';
-  const refresh = useCallback(async () => {
-    if (!festivalId) return;
-    setRefreshing(true);
-    setError(null);
-    try {
-      await useFestivalStore.getState().loadProfiles(festivalId);
-    } catch (err) {
-      setError(mapErrorToUserMessage(err, "Couldn't load crew picks."));
-    } finally {
-      setRefreshing(false);
-    }
-  }, [festivalId]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- genuine data-fetch side effect: refresh() flips the refreshing flag before its async profiles GET; not derivable from render inputs
-    if (ready) void refresh();
-  }, [refresh, ready]);
 
   const days = useMemo(() => getDays(), [getDays]);
 
@@ -113,8 +92,7 @@ export default function CrewCompareScreen() {
   if (status === 'error') {
     return (
       <Wrapper>
-        <EmptyState
-          icon="cloud-offline-outline"
+        <LoadErrorState
           title="Couldn't load your crew"
           message="Check your connection, then try again."
           action={{ label: 'Try again', onPress: retryCrew }}
@@ -125,8 +103,7 @@ export default function CrewCompareScreen() {
   if (status === 'joining') {
     return (
       <Wrapper>
-        <EmptyState
-          icon="cloud-offline-outline"
+        <LoadErrorState
           title="Joining when you're back online"
           message="Your join is saved on this device. The crew opens once you reconnect."
         />
@@ -138,34 +115,24 @@ export default function CrewCompareScreen() {
       <Wrapper>
         <EmptyState
           icon="people-outline"
-          title="No crew yet"
-          message="Make a crew or join one with a code to plan together."
+          title={hasCrews ? noFestivalCrewCopy(festivalName).title : 'No crew yet'}
+          message={
+            hasCrews ? noFestivalCrewCopy(festivalName).description : 'Make a crew or join one with a code to plan together.'
+          }
           action={{ label: 'Create or join a crew', onPress: () => router.navigate('/(tabs)/crew') }}
         />
       </Wrapper>
     );
   }
-  if (festivalSwitch.state === 'switching') {
+  if (loading) {
     return (
       <Wrapper>
-        <LoadingState label={`Opening ${festivalSwitch.festivalName}…`} />
-      </Wrapper>
-    );
-  }
-  if (festivalSwitch.state === 'failed') {
-    return (
-      <Wrapper>
-        <EmptyState
-          icon="cloud-offline-outline"
-          title={`Couldn't open ${festivalSwitch.festivalName}`}
-          message={`${activeCrew.name} is planning ${festivalSwitch.festivalName}. Connect to the internet, then try again.`}
-          action={{ label: 'Try again', onPress: festivalSwitch.retry }}
-        />
+        <LoadingState label="Loading crew picks…" />
       </Wrapper>
     );
   }
   // With everyone else Not going, keep the screen so the day selector can reach another day.
-  if (columns.length <= 1 && notThere.length === 0) {
+  if (alone) {
     return (
       <Wrapper>
         <EmptyState
@@ -180,8 +147,7 @@ export default function CrewCompareScreen() {
   if (error && rows.length === 0) {
     return (
       <Wrapper>
-        <EmptyState
-          icon="cloud-offline-outline"
+        <LoadErrorState
           title="Couldn't load crew picks"
           message={error}
           action={{ label: 'Try again', onPress: () => void refresh() }}
@@ -322,6 +288,7 @@ export default function CrewCompareScreen() {
                     activeOpacity={0.7}
                     accessibilityRole="button"
                     accessibilityLabel={`Open ${name}. ${pickedBy} of ${columns.length} picked`}
+                    {...artistOpenActions(set, currentFestival?.b2bSeparator)}
                   >
                     <View style={styles.rowHeaderInner}>
                       <View
@@ -332,7 +299,7 @@ export default function CrewCompareScreen() {
                       />
                       <View style={styles.rowHeaderText}>
                         <Text style={styles.setArtist} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                          {name}
+                          <ArtistNameRuns set={set} separator={currentFestival?.b2bSeparator} />
                         </Text>
                         <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                           {set.startTime ? `${formatTime(set.startTime)} · ` : ''}
@@ -486,7 +453,6 @@ const useStyles = makeStyles((t) => ({
   },
   dayText: {
     ...typeStyle('label'),
-    fontFamily: Platform.OS === 'android' ? undefined : typeStyle('label').fontFamily,
     color: t.colors.text.secondary,
   },
   dayTextActive: {

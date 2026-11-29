@@ -1,11 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import { INBOX_COPY, inboxBadgeLabel } from './inboxCopy';
+import { INBOX_COPY, inboxBadgeLabel, inboxRowLabel } from './inboxCopy';
 
 describe('inboxCopy', () => {
   it('inboxBadgeLabel caps at 9+', () => {
     expect(inboxBadgeLabel(0)).toBeNull();
     expect(inboxBadgeLabel(3)).toBe('3');
     expect(inboxBadgeLabel(10)).toBe('9+');
+  });
+
+  it('inboxRowLabel does not double the period of a body that ends in one', () => {
+    expect(inboxRowLabel({ title: 'Third', body: 'Bloom.' }, '7m ago', false)).toBe('Third. Bloom. 7m ago.');
+  });
+
+  it('inboxRowLabel adds no period after a part that ends in ? or !', () => {
+    expect(inboxRowLabel({ title: 'Doors', body: 'Gates open?' }, '7m ago', false)).toBe('Doors. Gates open? 7m ago.');
+    expect(inboxRowLabel({ title: 'Set change!', body: 'Moved' }, '1h ago', true)).toBe('Set change! Moved. 1h ago. Unread.');
+  });
+
+  it('inboxRowLabel names the festival and the unread state', () => {
+    expect(inboxRowLabel({ title: 'Shuttle update', body: 'Runs late', festivalName: 'EDC Orlando' }, '1h ago', true)).toBe(
+      'Shuttle update. Runs late. 1h ago. EDC Orlando. Unread.',
+    );
   });
 
   it('footnote names the push budget', () => {
@@ -17,7 +32,7 @@ describe('inboxCopy', () => {
   });
 
   it('never says "Log in"', () => {
-    const all = [INBOX_COPY.title, INBOX_COPY.empty, INBOX_COPY.error, INBOX_COPY.retry, INBOX_COPY.footnote, INBOX_COPY.bellLabel, INBOX_COPY.unreadA11y];
+    const all = [INBOX_COPY.title, INBOX_COPY.emptyTitle, INBOX_COPY.emptyBody, INBOX_COPY.error, INBOX_COPY.retry, INBOX_COPY.footnote, INBOX_COPY.bellLabel, INBOX_COPY.unreadA11y];
     for (const s of all) expect(s).not.toMatch(/log in/i);
   });
 });

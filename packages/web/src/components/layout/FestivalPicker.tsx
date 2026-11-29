@@ -3,11 +3,8 @@ import { Check, ChevronDown, Share2 } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import {
   buildFestivalPageUrl,
-  festivalStatus,
+  festivalPickerSections,
   formatFestivalDateRange,
-  groupFestivalsByStatus,
-  partitionSeriesBlocks,
-  splitBySeries,
 } from '@festie/shared/utils';
 import { DISCOVER_COPY, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
@@ -22,7 +19,7 @@ const SEARCH_THRESHOLD = 8;
 
 /**
  * Festival switcher: a pill trigger that opens a dialog grouped Live now /
- * Upcoming / Past, with dates and place. Replaces the native select, which showed
+ * Upcoming / Dates to come / Past, with dates and place. Replaces the native select, which showed
  * only names and read "Select Festival" until the list loaded.
  */
 export default function FestivalPicker() {
@@ -42,26 +39,11 @@ export default function FestivalPicker() {
     const matches = q
       ? festivals.filter((f) => f.name.toLowerCase().includes(q) || (f.location ?? '').toLowerCase().includes(q))
       : festivals;
-    // Editions of one recurring festival sit together under the series name. A series with an edition that has not
-    // ended goes ahead of the status groups, a series whose editions are all over goes after them.
-    const ordered = groupFestivalsByStatus(matches);
-    const { series, standalone } = splitBySeries([...ordered.live, ...ordered.upcoming, ...ordered.past, ...ordered.undated]);
-    const { current, ended } = partitionSeriesBlocks(series);
-    const g = groupFestivalsByStatus(standalone);
-    const seriesGroup = (block: (typeof series)[number]) => ({
-      key: `series-${block.key}`,
-      heading: block.label,
-      items: block.editions,
-      followable: null,
-    });
-    return [
-      ...current.map(seriesGroup),
-      { key: 'live', heading: 'Live now', items: g.live, followable: false },
-      { key: 'upcoming', heading: 'Upcoming', items: g.upcoming, followable: true },
-      { key: 'past', heading: 'Past', items: g.past, followable: false },
-      { key: 'undated', heading: 'Dates to come', items: g.undated, followable: true },
-      ...ended.map(seriesGroup),
-    ].filter((group) => group.items.length > 0);
+    // Live and past festivals have nothing left to follow.
+    return festivalPickerSections(matches).map((group) => ({
+      ...group,
+      followable: group.key === 'upcoming' || group.key === 'undated',
+    }));
   }, [festivals, q]);
 
   const handleOpenChange = (next: boolean) => {
@@ -98,11 +80,8 @@ export default function FestivalPicker() {
     }
   };
 
-  const renderRow = (f: Festival, groupFollowable: boolean | null) => {
-    // A series mixes statuses, so each edition decides: a festival that has not ended can be followed.
-    const status = festivalStatus(f);
-    const followable = groupFollowable ?? (status === 'upcoming' || status === null);
-    const detail = [formatFestivalDateRange(f.startDate, f.endDate), f.location].filter(Boolean).join(' · ');
+  const renderRow = (f: Festival, followable: boolean) => {
+    const dates = formatFestivalDateRange(f.startDate, f.endDate);
     const isCurrent = f.id === currentFestival?.id;
     const button = (
       <button
@@ -111,29 +90,37 @@ export default function FestivalPicker() {
         aria-current={isCurrent ? 'true' : undefined}
         onClick={() => void handleChoose(f.id)}
         className={cn(
-          'flex w-full min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2 min-h-[52px] text-left cursor-pointer',
+          'flex w-full min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 min-h-[52px] text-left cursor-pointer',
           'hover:bg-bg-input focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
         )}
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-text-primary">{f.name}</span>
-          {detail && <span className="block truncate text-xs text-text-muted">{detail}</span>}
-          {f.scheduleProgress && (
+          {dates && <span className="block truncate text-xs text-text-muted">{dates}</span>}
+          {f.location && <span className="block truncate text-xs text-text-muted">{f.location}</span>}
+          {/* 'Set times' is the normal case and says nothing: only the exceptions get a chip. */}
+          {f.scheduleProgress && f.scheduleProgress !== 'times' && (
             <span
               data-testid={`festival-progress-${f.id}`}
-              className="mt-1 inline-block rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+              className="mt-1 inline-block rounded-full border border-border px-2 py-0.5 text-xs font-medium text-text-secondary"
             >
               {DISCOVER_COPY.scheduleProgress[f.scheduleProgress]}
             </span>
           )}
         </span>
-        {isCurrent && <Check className="w-4 h-4 shrink-0 text-accent-aqua" aria-hidden="true" />}
+        {isCurrent && (
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-aqua text-[var(--text-on-light-accent)]">
+            <Check className="w-4 h-4" strokeWidth={3} aria-hidden="true" />
+          </span>
+        )}
       </button>
     );
     const slug = f.slug;
     return (
       <div key={f.id} className="flex items-center gap-2">
         {button}
+        {/* Follow comes before share so the share icons line up in one right-hand column. */}
+        {followable && <FollowButton festivalId={f.id} festivalName={f.name} size="sm" quiet />}
         {slug && (
           <button
             type="button"
@@ -148,7 +135,6 @@ export default function FestivalPicker() {
             <Share2 className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
-        {followable && <FollowButton festivalId={f.id} festivalName={f.name} size="sm" />}
       </div>
     );
   };
@@ -196,7 +182,7 @@ export default function FestivalPicker() {
           isLoading ? (
             <div className="space-y-2" aria-hidden="true">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="skeleton-shimmer h-[52px] rounded-xl" />
+                <div key={i} className="skeleton-shimmer h-[52px] rounded-lg" />
               ))}
             </div>
           ) : loadError ? (

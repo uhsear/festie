@@ -28,10 +28,6 @@ vi.mock('@festie/shared/stores/festivalModeStore', () => ({
   useFestivalModeStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) => sel({ lowPowerMode: false })),
 }));
 
-vi.mock('../components/features/LastSyncedBadge', () => ({
-  default: () => <div data-testid="last-synced-badge" />,
-}));
-
 vi.mock('../components/features/LowPowerIndicator', () => ({
   default: () => null,
 }));
@@ -197,7 +193,8 @@ describe('GridView', () => {
     storeState.allProfiles = [];
     Object.assign(storeState, {
       stages: [{ id: 'st1', name: 'Main Stage' }],
-      days: [{ index: 0, label: 'Friday', date: '2026-06-12' }],
+      // Far future so the festival never reads as over, whatever the clock says.
+      days: [{ index: 0, label: 'Friday', date: '2099-06-12' }],
       activeStages: [],
       festivals: [],
       error: null,
@@ -262,6 +259,40 @@ describe('GridView', () => {
     expect(screen.getByRole('region', { name: 'Schedule grid' })).toBeInTheDocument();
   });
 
+  it('fills the scroller on a days-only page so the card does not end mid-page', () => {
+    setFilters({
+      timedSets: [],
+      timelessSets: [{ id: 's1', artist: 'TBA Artist', stageId: 'st1', dayIndex: 0 }],
+    });
+    render(<GridView />);
+    const scroller = screen.getByRole('region', { name: 'Schedule grid' });
+    expect(scroller.className).toContain('flex-col');
+    expect(screen.getByRole('heading', { name: "Set times aren't out yet" }).closest('div.flex-1')).not.toBeNull();
+  });
+
+  it('does not say set times are not out once the festival is over', () => {
+    storeState.days = [{ index: 0, label: 'Friday', date: '2020-06-12' }];
+    setFilters({
+      timedSets: [],
+      timelessSets: [{ id: 's1', artist: 'TBA Artist', stageId: 'st1', dayIndex: 0 }],
+    });
+    render(<GridView />);
+    expect(screen.getByText('TBA Artist')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: "Set times aren't out yet" })).not.toBeInTheDocument();
+  });
+
+  it('says the act has no time yet, not that no times are out, when a filter leaves only an untimed set', () => {
+    storeState.sets = [timedSet];
+    setFilters({
+      timedSets: [],
+      timelessSets: [{ id: 's1', artist: 'TBA Artist', stageId: 'st1', dayIndex: 0 }],
+    });
+    render(<GridView />);
+    expect(screen.getByText('TBA Artist')).toBeInTheDocument();
+    expect(screen.getByText('TBA — Times Not Yet Announced')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: "Set times aren't out yet" })).not.toBeInTheDocument();
+  });
+
   it('shows "No sets scheduled" when allDaySets is empty and no timeless sets', () => {
     setFilters({
       allDaySets: [],
@@ -297,7 +328,7 @@ describe('GridView', () => {
     setFilters({ allDaySets: [], timedSets: [], timelessSets: [], timeBounds: null });
     render(<GridView />);
     expect(screen.getByText('Also on Saturday')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Daft Punk/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Show Daft Punk/ }));
     expect(setSelectedDay).toHaveBeenCalledWith(1);
   });
 
@@ -377,7 +408,7 @@ describe('GridView', () => {
       scrollToNow: vi.fn(),
     });
     render(<GridView />);
-    expect(screen.getByLabelText('Scroll to the current time')).toBeInTheDocument();
+    expect(screen.getByLabelText('Jump to now, scroll to the current time')).toBeInTheDocument();
     expect(screen.getByText('Jump to now')).toBeInTheDocument();
   });
 
@@ -530,7 +561,7 @@ describe('GridView', () => {
     it('opens Picks at the clash cards', () => {
       setFilters({ ...timedDay, allDaySets: [alpha, beta], timedSets: [alpha, beta] });
       render(<GridView />);
-      fireEvent.click(screen.getByRole('button', { name: 'You have 1 schedule clash. Open it in Picks.' }));
+      fireEvent.click(screen.getByRole('button', { name: '1 clash. Open it in Picks.' }));
       expect(mockNavigate).toHaveBeenCalledWith({ to: '/picks', hash: 'clashes' });
     });
   });

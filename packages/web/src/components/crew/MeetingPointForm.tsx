@@ -1,4 +1,4 @@
-import type { Dispatch, RefObject, SetStateAction, FormEvent } from 'react';
+import { useId, type Dispatch, RefObject, SetStateAction, FormEvent } from 'react';
 import { COPY, MEETING_POINT_KINDS } from '@festie/shared/constants';
 import { MEETING_POINT_PAST_HINT, type resolveFestivalTimeZone } from '@festie/shared';
 import { Check, LocateFixed, Repeat, X } from 'lucide-react';
@@ -16,6 +16,8 @@ interface MeetingPointFormProps {
   location: string;
   stageRef: string;
   meetAt: string;
+  /** Why the time cannot be saved; blocks Add and Save. */
+  meetAtError?: string;
   recursDaily: boolean;
   coords: { lat: number; lng: number } | null;
   festivalTimeZone: ReturnType<typeof resolveFestivalTimeZone>;
@@ -42,6 +44,7 @@ export default function MeetingPointForm({
   location,
   stageRef,
   meetAt,
+  meetAtError,
   recursDaily,
   coords,
   festivalTimeZone,
@@ -58,8 +61,9 @@ export default function MeetingPointForm({
   onReset,
   onCapture,
 }: MeetingPointFormProps) {
+  const festivalTimeId = useId();
   return (
-  <form ref={formRef} onSubmit={onSubmit} className="p-3 rounded-lg bg-bg-card border border-border space-y-3">
+  <form ref={formRef} onSubmit={onSubmit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
     <div className="flex items-center justify-between">
       <h3 className="font-semibold text-text-primary">
         {editing ? COPY.meetingPoint.edit : COPY.meetingPoint.add}
@@ -77,7 +81,7 @@ export default function MeetingPointForm({
             role="radio"
             aria-checked={type === k.type}
             onClick={() => onTypeChange(k.type)}
-            className={`px-2 py-2 rounded-lg border text-xs font-medium min-h-11 flex flex-col items-center gap-1 transition-colors ${
+            className={`px-2 py-2 rounded-xl border text-xs font-medium min-h-11 flex flex-col items-center gap-1 transition-colors ${
               type === k.type
                 ? 'bg-accent-aqua/15 border-accent-aqua text-accent-aqua'
                 : 'bg-bg-card border-border text-text-secondary hover:border-border-light'
@@ -117,16 +121,28 @@ export default function MeetingPointForm({
       onChange={(e) => onStageRefChange(e.target.value)}
       maxLength={100}
     />
-    <input
-      type="datetime-local"
-      className={`${inputBase} min-h-11`}
-      placeholder="Meet at (optional)"
-      aria-label={festivalTimeZone ? 'Meet at time, festival time' : 'Meet at time'}
-      value={meetAt}
-      onChange={(e) => onMeetAtChange(e.target.value)}
-    />
-    {festivalTimeZone && <p className="text-xs text-text-muted -mt-1">Festival time</p>}
-    {meetAt && !recursDaily && <p className="text-xs text-text-muted">{MEETING_POINT_PAST_HINT}</p>}
+    <label className="block text-xs text-text-muted">
+      Meet at (optional)
+      <input
+        type="datetime-local"
+        className={`${inputBase} min-h-11 mt-1`}
+        aria-describedby={festivalTimeZone ? festivalTimeId : undefined}
+        value={meetAt}
+        onChange={(e) => onMeetAtChange(e.target.value)}
+      />
+    </label>
+    {festivalTimeZone && (
+      <p id={festivalTimeId} className="text-xs text-text-muted -mt-1">
+        Festival time
+      </p>
+    )}
+    {meetAtError ? (
+      <p role="alert" className="text-xs text-[var(--color-text-danger)]">
+        {meetAtError}
+      </p>
+    ) : (
+      meetAt && !recursDaily && <p className="text-xs text-text-muted">{MEETING_POINT_PAST_HINT}</p>
+    )}
 
     {/* 055: daily-recurrence toggle — only meaningful for a timed point.
         Aqua = selected (accent discipline); 44px target. */}
@@ -136,7 +152,7 @@ export default function MeetingPointForm({
         role="switch"
         aria-checked={recursDaily}
         onClick={() => onRecursDailyChange((v) => !v)}
-        className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium min-h-11 transition-colors ${
+        className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium min-h-11 transition-colors ${
           recursDaily
             ? 'bg-accent-aqua/15 border-accent-aqua text-accent-aqua'
             : 'bg-bg-card border-border text-text-secondary hover:border-border-light'
@@ -164,7 +180,7 @@ export default function MeetingPointForm({
           className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-accent-aqua/15 text-accent-aqua text-xs font-medium"
           title={`${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`}
         >
-          <Check className="w-3 h-3" aria-hidden="true" />
+          <Check className="w-4 h-4" aria-hidden="true" />
           {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}
           <button
             type="button"
@@ -172,7 +188,7 @@ export default function MeetingPointForm({
             onClick={() => onCoordsChange(null)}
             className="ml-0.5 hover:text-accent-coral"
           >
-            <X className="w-3 h-3" />
+            <X className="w-4 h-4" />
           </button>
         </span>
       )}
@@ -183,7 +199,7 @@ export default function MeetingPointForm({
       variant="primary"
       isLoading={submitting}
       className="w-full min-h-11"
-      disabled={!label.trim() || !location.trim()}
+      disabled={!label.trim() || !location.trim() || !!meetAtError}
     >
       {editing ? 'Save' : 'Add'}
     </Button>

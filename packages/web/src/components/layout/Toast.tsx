@@ -32,13 +32,14 @@ export default function Toast() {
   };
 
   return (
-    <div className="fixed bottom-[calc(var(--bottom-nav-h,0px)+16px+env(safe-area-inset-bottom,0px))] right-4 left-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm">
+    <div className="fixed bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--sos-dock-h,0px)+16px+env(safe-area-inset-bottom,0px))] right-4 left-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm">
       {toasts.map((t) => {
         return (
           <div
             key={t.id}
             className={cn(
-              'glass p-4 rounded-lg flex-between gap-3 pointer-events-auto toast-enter',
+              'glass p-4 rounded-xl flex-between gap-3 pointer-events-auto',
+              t.leaving ? 'toast-leave' : 'toast-enter',
               getColorClasses(t.type),
             )}
             // An undo toast must not outlive its pending action's own timer, which
@@ -59,6 +60,8 @@ export default function Toast() {
               <button
                 type="button"
                 onClick={() => {
+                  // The leaving toast stays mounted for TOAST_EXIT_MS; a second Enter must not undo twice.
+                  if (t.leaving) return;
                   t.onUndo?.();
                   removeToast(t.id);
                 }}

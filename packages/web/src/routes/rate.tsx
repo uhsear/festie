@@ -2,28 +2,33 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearch } from '@tanstack/react-router';
 import { useReducedMotion } from 'motion/react';
-import { fetchWrap, markCaught } from '@festie/shared/services';
-import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
+import { fetchWrap, isApiClientError, markCaught } from '@festie/shared/services';
+import { useFestival } from '@festie/shared/hooks';
+import { useAuthStore } from '@festie/shared/stores';
 import type { WrapPlannedSet, WrapResponse } from '@festie/shared/types';
-import { formatTime, isWrapUnlocked, selectSetsToRate } from '@festie/shared/utils';
+import { WRAP_STATE_COPY } from '@festie/shared/constants';
+import { formatTime, isWrapUnlocked, isWrapUpcoming, resolveStageColor, selectSetsToRate } from '@festie/shared/utils';
 import { CheckCircle2, Music } from 'lucide-react';
 import EmptyState from '../components/ui/EmptyState';
 import Skeleton from '../components/ui/Skeleton';
 import RatingButtons from '../components/features/RatingButtons';
-import { cn } from '../lib/utils';
+import SeenToggle from '../components/features/SeenToggle';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useToast } from '../lib/toastContext';
+import { useRouteFestivalId } from '../hooks/useRouteFestivalId';
+import { ArtistNameButton } from '../components/features/ArtistName';
 
 const ADVANCE_DELAY_MS = 300;
-
-const chipClass =
-  'min-h-11 px-4 rounded-full border border-border text-sm font-semibold text-text-secondary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+const RATE_TITLE = 'Rate your night';
 
 const listLinkClass =
   'inline-flex min-h-11 items-center text-sm font-semibold text-accent-aqua underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
+const outlineLinkClass =
+  'inline-flex min-h-11 items-center justify-center rounded-full border border-accent-aqua px-5 text-sm font-semibold text-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+
 const linkClass =
-  'inline-flex min-h-11 items-center justify-center rounded-full bg-accent-aqua px-5 text-sm font-semibold text-bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+  'inline-flex min-h-11 items-center justify-center rounded-full bg-accent-aqua px-5 text-sm font-semibold text-[var(--text-on-light-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
 export default function RatePage() {
   return (
@@ -35,11 +40,11 @@ export default function RatePage() {
 
 function RatePageInner() {
   const search = useSearch({ from: '/rate' });
-  const currentFestival = useFestivalStore((s) => s.currentFestival);
-  const festivalId = search.festival ?? currentFestival?.id;
+  const festivalId = useRouteFestivalId(search.festival);
   if (!festivalId) {
     return (
       <EmptyState
+        headingLevel={1}
         icon={<Music className="w-9 h-9" aria-hidden="true" />}
         title="Nothing to rate right now"
         description="Sets you picked show up here after they end."
@@ -55,11 +60,13 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   const [queue, setQueue] = useState<WrapPlannedSet[] | null>(null);
   const [index, setIndex] = useState(0);
   const [seenId, setSeenId] = useState<string | null>(null);
+  const [anyRated, setAnyRated] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userId = useAuthStore((s) => s.user?.id);
   const { toastError } = useToast();
+  const { getStageColor } = useFestival();
 
-  const { data, isLoading, isError, refetch } = useQuery<WrapResponse>({
+  const { data, error, isLoading, isError, refetch } = useQuery<WrapResponse>({
     queryKey: ['wrap', festivalId],
     queryFn: () => fetchWrap(festivalId),
   });
@@ -83,7 +90,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     timer.current = setTimeout(() => setIndex((i) => i + 1), reduceMotion ? 0 : ADVANCE_DELAY_MS);
   }, [reduceMotion]);
 
-  // Clearing the pending auto-advance keeps a quick Skip or Skipped from advancing twice.
+  // Clearing the pending auto-advance keeps a quick Next or Missed it from advancing twice.
   const advance = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     setIndex((i) => i + 1);
@@ -98,8 +105,19 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   );
 
   if (isError) {
+    if (isApiClientError(error) && error.status === 404) {
+      return (
+        <EmptyState
+          headingLevel={1}
+          icon={<Music className="w-9 h-9" aria-hidden="true" />}
+          title={WRAP_STATE_COPY.notFound.title}
+          description={WRAP_STATE_COPY.notFound.description}
+        />
+      );
+    }
     return (
       <EmptyState
+        headingLevel={1}
         icon={<Music className="w-9 h-9" aria-hidden="true" />}
         title="Couldn't load your sets"
         cta={{ label: 'Try again', onClick: () => refetch() }}
@@ -113,20 +131,33 @@ function RateFlow({ festivalId }: { festivalId: string }) {
       </div>
     );
   }
+  if (isWrapUpcoming(data.festival)) {
+    return (
+      <EmptyState
+        headingLevel={1}
+        icon={<Music className="w-9 h-9" aria-hidden="true" />}
+        title={WRAP_STATE_COPY.notStarted.title}
+        description={WRAP_STATE_COPY.notStarted.description}
+      />
+    );
+  }
   if (queue.length === 0) {
     return (
-      <>
+      <div className="max-w-[480px] mx-auto w-full py-4">
+        <h1 className="text-lg font-bold text-text-primary">{RATE_TITLE}</h1>
+        {/* Say which festival this is about, so an empty page is not mistaken for a missing one. */}
+        <p className="text-sm text-text-secondary mt-1">{data.festival.name}</p>
         <EmptyState
           icon={<Music className="w-9 h-9" aria-hidden="true" />}
-          title="Nothing to rate right now"
+          title={`No ended picks at ${data.festival.name} yet`}
           description="Sets you picked show up here after they end."
         />
-        <div className="flex justify-center">
-          <Link to="/caught" search={{ festival: festivalId }} className={listLinkClass}>
+        <div className="mt-4 flex justify-center">
+          <Link to="/caught" search={{ festival: festivalId }} className={outlineLinkClass}>
             See the full list
           </Link>
         </div>
-      </>
+      </div>
     );
   }
 
@@ -135,8 +166,10 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     return (
       <div className="max-w-[480px] mx-auto w-full flex flex-col items-center gap-4 py-10 text-center">
         <CheckCircle2 className="w-10 h-10 text-accent-aqua" aria-hidden="true" />
-        <h1 className="text-xl font-bold text-text-primary">All rated</h1>
-        <p className="text-sm text-text-secondary">Thanks. Your ratings go into your wrap.</p>
+        <h1 className="text-xl font-bold text-text-primary">{anyRated ? 'All rated' : "That's everything for now"}</h1>
+        <p className="text-sm text-text-secondary">
+          {anyRated ? 'Thanks. Your ratings go into your wrap.' : 'Rate any set from the full list whenever you like.'}
+        </p>
         <Link to="/caught" search={{ festival: festivalId }} className={listLinkClass}>
           See the full list
         </Link>
@@ -160,51 +193,61 @@ function RateFlow({ festivalId }: { festivalId: string }) {
 
   return (
     <div className="max-w-[480px] mx-auto w-full py-4">
-      <h1 className="text-lg font-bold text-text-primary">Rate your night</h1>
+      <h1 className="text-lg font-bold text-text-primary">{RATE_TITLE}</h1>
+      <p className="text-sm text-text-secondary mt-1">{data.festival.name}</p>
       <Link to="/caught" search={{ festival: festivalId }} className={listLinkClass}>
         See the full list
       </Link>
       <p className="text-xs text-text-secondary mt-1" aria-live="polite">
         {index + 1} of {queue.length}
       </p>
-      <div className="mt-4 rounded-xl border border-border bg-bg-card p-5 text-center">
-        <div className="text-2xl font-bold text-text-primary">{set.artist || 'Unknown artist'}</div>
-        {meta && <div className="mt-1 text-sm text-text-secondary">{meta}</div>}
-        <div className="mt-5 flex justify-center gap-2">
-          <button
-            type="button"
-            aria-pressed={seenId === set.setId}
-            onClick={() => {
-              mark(set.setId, true);
-              setSeenId(set.setId);
-            }}
-            className={cn(chipClass, seenId === set.setId && 'border-accent-aqua text-accent-aqua')}
-          >
-            Saw it
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              mark(set.setId, false);
-              advance();
-            }}
-            className={chipClass}
-          >
-            Skipped
-          </button>
+      <div
+        role="progressbar"
+        aria-label="Sets rated"
+        aria-valuemin={1}
+        aria-valuemax={queue.length}
+        aria-valuenow={index + 1}
+        className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border"
+      >
+        <div
+          data-testid="rate-progress-fill"
+          className="h-full rounded-full"
+          style={{
+            width: `${((index + 1) / queue.length) * 100}%`,
+            backgroundColor: resolveStageColor(set.stageId ? getStageColor(set.stageId) : null, 'var(--color-text-muted)'),
+          }}
+        />
+      </div>
+      <div className="mt-4 rounded-lg border border-border bg-bg-card p-5 text-center">
+        <div className="type-display-lg text-text-primary break-words">
+          <ArtistNameButton name={set.artist || 'Unknown artist'} />
         </div>
-        <div className="mt-4">
-          <RatingButtons
-            key={set.setId}
-            setId={set.setId}
-            festivalId={festivalId}
-            showMemory={false}
-            onRated={() => {
-              mark(set.setId, true);
-              next();
+        {meta && <div className="mt-1 text-sm text-text-secondary">{meta}</div>}
+        <div className="mt-5 flex justify-center">
+          <SeenToggle
+            value={seenId === set.setId ? true : null}
+            onChange={(saw) => {
+              mark(set.setId, saw);
+              if (saw) setSeenId(set.setId);
+              else advance();
             }}
           />
         </div>
+        {seenId === set.setId && (
+          <div className="mt-4">
+            <RatingButtons
+              key={set.setId}
+              setId={set.setId}
+              festivalId={festivalId}
+              showMemory={false}
+              onRated={() => {
+                setAnyRated(true);
+                mark(set.setId, true);
+                next();
+              }}
+            />
+          </div>
+        )}
       </div>
       <div className="mt-4 flex justify-center">
         <button
@@ -212,7 +255,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
           onClick={advance}
           className="min-h-11 px-5 rounded-full border border-border text-sm font-semibold text-text-secondary cursor-pointer"
         >
-          Skip
+          Next
         </button>
       </div>
     </div>

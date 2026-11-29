@@ -15,6 +15,7 @@ import type { FestivalSet, Priority, Stage } from '@festie/shared/types';
 import {
   setMinuteRange,
   fmtShort,
+  fmtAxisHour,
   formatTime,
   artistDisplayName,
   type ClashMark,
@@ -24,7 +25,7 @@ import {
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { useDayClashes, usePicks } from '@festie/shared/hooks';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
-import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
+import { COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { safeStageColor } from '../lib/stageColor';
 import { useNowIndicator, type TimeBounds } from '../hooks/useNowIndicator';
@@ -77,14 +78,6 @@ export interface TimelineViewProps {
 function blockTop(s: FestivalSet, minMin: number): number {
   const { start } = setMinuteRange(s)!;
   return ((start - minMin) / SLOT_MINUTES) * ROW_HEIGHT;
-}
-
-function fmtHour(mins: number): string {
-  const hh = Math.floor(mins / 60) % 24;
-  const mm = mins % 60;
-  const h = hh % 12 || 12;
-  const suffix = hh < 12 ? 'a' : 'p';
-  return mm === 0 ? `${h}${suffix}` : `${h}:${String(mm).padStart(2, '0')}${suffix}`;
 }
 
 interface StageColumnProps {
@@ -155,7 +148,7 @@ function StageColumn({
         out.push({
           key: `tl-${i}`,
           top: i * ROW_HEIGHT,
-          label: fmtHour(mins),
+          label: fmtAxisHour(mins),
           hour: mm === 0,
         });
       }
@@ -236,6 +229,7 @@ function StageColumn({
               key={s.id}
               style={[
                 styles.setBlock,
+                mark ? styles.setBlockClashed : null,
                 {
                   top: top + 2,
                   height,
@@ -243,9 +237,9 @@ function StageColumn({
                   right: 2,
                   borderLeftColor: pickColor ?? stageColor,
                   borderLeftWidth: myPick ? 4 : 3,
-                  backgroundColor: myPick ? t.colors.bg.hover : t.colors.bg.card,
+                  // Opaque base (the column's own fill) under the card tint: the NOW line cannot show through.
+                  backgroundColor: t.colors.bg.secondary,
                 },
-                mark && { borderColor: t.colors.clash.mark, borderLeftColor: t.colors.clash.mark },
               ]}
               onPress={() => onSetPress(s)}
               {...holdToPick(s.id, myPick)}
@@ -256,10 +250,29 @@ function StageColumn({
               accessibilityRole="button"
               accessibilityLabel={label}
             >
+              <View
+                style={[styles.setBlockTint, { backgroundColor: myPick ? t.colors.bg.hover : t.colors.bg.card }]}
+                pointerEvents="none"
+              />
               {mark ? <ClashHatch segments={mark.segments} height={height} color={t.colors.clash.mark} /> : null}
-              <Text style={styles.setArtist} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {name}
-              </Text>
+              {/* The badge sits beside the title, not over it: the title wraps in the space the badge leaves. */}
+              <View style={styles.titleRow}>
+                <Text style={[styles.setArtist, styles.setTitle]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  {name}
+                </Text>
+                {mark || myPick ? (
+                  <View style={styles.iconRow}>
+                    {mark ? (
+                      <Text style={styles.clashMinutes} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                        {clashMinutes(mark.overlapMin)}
+                      </Text>
+                    ) : null}
+                    {myPick && pickColor ? (
+                      <Ionicons name={priorityIconName(myPick)} size={t.iconSize.xs} color={pickColor} />
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
               {height > ROW_HEIGHT * 1.5 ? (
                 <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {timeText}
@@ -270,17 +283,9 @@ function StageColumn({
                   {mark.text}
                 </Text>
               ) : null}
-              {mark || myPick ? (
-                <View style={styles.iconRow}>
-                  {mark ? <Ionicons name="warning-outline" size={t.iconSize.xs} color={t.colors.clash.mark} /> : null}
-                  {myPick && pickColor ? (
-                    <Ionicons name={priorityIconName(myPick)} size={t.iconSize.xs} color={pickColor} />
-                  ) : null}
-                </View>
-              ) : null}
               {crew > 0 && height >= ROW_HEIGHT * 2 ? (
                 <View style={styles.crewBadge}>
-                  <Ionicons name="people" size={9} color={t.colors.accent.aqua} />
+                  <Ionicons name="people" size={t.iconSize.xs} color={t.colors.accent.aqua} />
                   <Text style={styles.crewCount}>{crew}</Text>
                 </View>
               ) : null}
@@ -296,7 +301,7 @@ function StageColumn({
               {
                 left: gutterW,
                 top: (nowIndicator / 100) * totalHeight,
-                backgroundColor: t.colors.accent.coral,
+                backgroundColor: t.colors.live.fill,
               },
             ]}
             pointerEvents="none"
@@ -305,7 +310,7 @@ function StageColumn({
               style={[
                 styles.nowDot,
                 {
-                  backgroundColor: t.colors.accent.coral,
+                  backgroundColor: t.colors.live.fill,
                   borderColor: t.colors.bg.primary,
                 },
               ]}
@@ -567,30 +572,34 @@ export default function TimelineView({
 
   return (
     <View style={styles.root}>
-      <View style={styles.hintRow}>
-        <Ionicons name="swap-horizontal" size={12} color={t.colors.text.muted} />
-        <Text style={styles.hintText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {visibleStages.length > 1 ? COPY.grid.swipeAndHold : COPY.grid.holdToPick}
-        </Text>
-      </View>
-
-      <View style={styles.chipRow}>
-        <ClashChip count={count} picked={picked} />
-      </View>
-
-      {nextPickLabel ? (
-        <View
-          style={styles.countdownRow}
-          accessibilityRole="text"
-          accessibilityLabel={`Up next in ${nextPickLabel.eta}: ${nextPickLabel.name}`}
-        >
-          <Ionicons name="musical-notes" size={12} color={t.colors.accent.coral} />
-          <Text style={styles.countdownText} numberOfLines={1}>
-            Up next in <Text style={styles.countdownEta}>{nextPickLabel.eta}</Text> ·{' '}
-            <Text style={styles.countdownName}>{nextPickLabel.name}</Text>
+      {/* The how-to line teaches a first-timer; once a set is picked on this day it is chrome
+          that only pushes the timeline down. */}
+      {picked === 0 ? (
+        <View style={styles.hintRow}>
+          <Ionicons name="swap-horizontal" size={t.iconSize.xs} color={t.colors.text.muted} />
+          <Text style={styles.hintText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {visibleStages.length > 1 ? COPY.grid.swipeAndHold : COPY.grid.holdToPick}
           </Text>
         </View>
       ) : null}
+
+      {/* The clash chip and the up-next line share one row; the up-next text wraps beside the chip. */}
+      <View style={styles.statusRow}>
+        <ClashChip count={count} picked={picked} />
+        {nextPickLabel ? (
+          <View
+            style={styles.countdownRow}
+            accessibilityRole="text"
+            accessibilityLabel={`Up next in ${nextPickLabel.eta}: ${nextPickLabel.name}`}
+          >
+            <Ionicons name="musical-notes" size={t.iconSize.xs} color={t.colors.accent.coral} />
+            <Text style={styles.countdownText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              Up next in <Text style={styles.countdownEta}>{nextPickLabel.eta}</Text> ·{' '}
+              <Text style={styles.countdownName}>{nextPickLabel.name}</Text>
+            </Text>
+          </View>
+        ) : null}
+      </View>
 
       <FlatList
         ref={carouselRef}
@@ -640,8 +649,8 @@ export default function TimelineView({
                     style={[
                       styles.dot,
                       active && styles.dotActive,
-                      live && { backgroundColor: t.colors.accent.coral },
-                      active && live && { backgroundColor: t.colors.accent.coral },
+                      live && { backgroundColor: t.colors.live.fill },
+                      active && live && { backgroundColor: t.colors.live.fill },
                     ]}
                   />
                 </TouchableOpacity>
@@ -668,7 +677,7 @@ export default function TimelineView({
           accessibilityRole="button"
           accessibilityLabel={COPY.jumpToNow.a11y}
         >
-          <Ionicons name={CONCEPT_IONICON.jumpToNow} size={16} color={t.colors.text.onLightAccent} />
+          <Ionicons name={CONCEPT_IONICON.jumpToNow} size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
           <Text style={styles.fabText}>{COPY.jumpToNow.label}</Text>
         </TouchableOpacity>
       ) : null}
@@ -694,10 +703,8 @@ const useStyles = makeStyles((t) => ({
   countdownRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    flexShrink: 1,
     gap: t.spacing[1],
-    paddingBottom: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
   },
   countdownText: {
     ...typeStyle('micro'),
@@ -793,6 +800,18 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[2],
     paddingVertical: t.spacing[1],
     overflow: 'hidden',
+    zIndex: 1,
+  },
+  setBlockTint: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  // The 6 pt clash hatch runs down the left edge; this leaves a clear gap before the title.
+  setBlockClashed: {
+    paddingLeft: t.spacing[3],
   },
   setArtist: {
     ...typeStyle('caption', 600),
@@ -806,13 +825,23 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('micro'),
     color: t.colors.text.secondary,
   },
+  clashMinutes: {
+    ...typeStyle('micro', 700),
+    color: t.colors.clash.mark,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 4,
+  },
+  setTitle: {
+    flex: 1,
+  },
   iconRow: {
-    position: 'absolute',
-    top: 2,
-    right: 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
+    marginTop: 2,
   },
   crewBadge: {
     position: 'absolute',
@@ -830,15 +859,20 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('micro'),
     color: t.colors.accent.aqua,
   },
-  chipRow: {
+  statusRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: t.spacing[2],
+    paddingHorizontal: t.spacing[3],
     paddingBottom: t.spacing[2],
   },
   nowLine: {
     position: 'absolute',
     right: 0,
     height: 2,
-    zIndex: 8,
+    // Below set blocks (zIndex 1): the opaque card hides the line instead of striking through its text.
+    zIndex: 0,
   },
   nowDot: {
     position: 'absolute',

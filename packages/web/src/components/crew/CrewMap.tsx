@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MapPin, AlertTriangle, Navigation, X, LocateFixed, Loader2 } from 'lucide-react';
 import {
   extractMeetingPointPins,
@@ -35,10 +35,14 @@ import {
   type NearestStep,
   type MapPin as Pin,
 } from '@festie/shared/utils';
+import { Link } from '@tanstack/react-router';
+import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import EmptyState from '../ui/EmptyState';
+import { basemapCacheInfo, basemapSupported } from '../../lib/basemapCache';
 import { relAge, type MapLibre, type PursueTarget } from './crew-map/mapDom';
+import { cameraDuration, unwrapAngle } from './crew-map/mapMotion';
 import { useGeolocationWatch } from './crew-map/useGeolocationWatch';
 import { useSelfMarker } from './crew-map/useSelfMarker';
 import PlaceCard from './crew-map/PlaceCard';
@@ -133,6 +137,8 @@ interface Props {
   draftPoints?: { latitude: number; longitude: number }[];
   /** Height classes for the map canvas. Defaults to the 288 px crew-tab size. */
   canvasClassName?: string;
+  /** Fill the height the parent gives it (a flex column) instead of a fixed canvas height. */
+  fill?: boolean;
   /** A stage pin id to fly to and open on arrival (from "Show stage on map"). */
   focusPinId?: string | null;
   /** Called once the focus was applied, so the caller can clear its search param. */
@@ -172,12 +178,15 @@ export default function CrewMap({
   draftPoints,
   authoring = false,
   canvasClassName = 'h-72',
+  fill = false,
   focusPinId,
   onFocusHandled,
   onSetMeetingPoint,
   hasList = false,
 }: Props) {
+  const nearestLabelId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const locateButtonRef = useRef<HTMLButtonElement | null>(null);
   // 'pending' until we know whether the GL library mounted; flips to 'error' on
   // a load/init failure so we never leave a blank canvas behind. 'ready' once the
   // map's `load` fired — marker effects gate on it.
@@ -410,6 +419,12 @@ export default function CrewMap({
     [selfCoord, liveTarget],
   );
 
+  // Unwrapped bearing so the arrow crosses north by the short turn instead of spinning back.
+  const arrowAngleRef = useRef(0);
+  const arrowAngle = pursuit && Number.isFinite(pursuit.bearingDeg)
+    ? (arrowAngleRef.current = unwrapAngle(arrowAngleRef.current, pursuit.bearingDeg))
+    : arrowAngleRef.current;
+
   // "Show my location": fly to the fix now, or ask for one and fly when it lands.
   const flyToSelfRef = useRef(false);
   // True from the tap until a fix lands, so a blocked or failed location shows a message.
@@ -461,7 +476,7 @@ export default function CrewMap({
       setPlace(null);
       setNearestNotice(null);
       setPendingNearest(null);
-      mapRef.current?.flyTo({ center: [step.pin.longitude, step.pin.latitude], zoom: 16, duration: 600 });
+      mapRef.current?.flyTo({ center: [step.pin.longitude, step.pin.latitude], zoom: 16, duration: cameraDuration() });
     },
     [selfCoord, locate, cancelSelfFly],
   );
@@ -485,7 +500,7 @@ export default function CrewMap({
     return accuracyM !== null && accuracyM > distanceM ? null : distanceM;
   }, [accuracyM]);
   const flyToSelf = useCallback((fix: Coord) => {
-    mapRef.current?.flyTo({ center: [fix.longitude, fix.latitude], zoom: 16, duration: 600 });
+    mapRef.current?.flyTo({ center: [fix.longitude, fix.latitude], zoom: 16, duration: cameraDuration() });
     setFarNoticeM(farDistanceM(fix));
   }, [farDistanceM]);
   // A more accurate fix can move the user back in range: refresh or clear the shown notice.
@@ -496,8 +511,8 @@ export default function CrewMap({
   const showFestival = useCallback(() => {
     setFarNoticeM(null);
     const { bounds, center: venue } = cameraRef.current;
-    if (bounds) mapRef.current?.fitBounds(bounds, { padding: 56, maxZoom: 17, duration: 600 });
-    else if (venue) mapRef.current?.flyTo({ center: [venue.longitude, venue.latitude], zoom: 15, duration: 600 });
+    if (bounds) mapRef.current?.fitBounds(bounds, { padding: 56, maxZoom: 17, duration: cameraDuration() });
+    else if (venue) mapRef.current?.flyTo({ center: [venue.longitude, venue.latitude], zoom: 15, duration: cameraDuration() });
   }, []);
   const showMyLocation = useCallback(() => {
     if (selfCoord) {
@@ -559,6 +574,26 @@ export default function CrewMap({
   // The online basemap follows the theme, so a theme change rebuilds the map and
   // the per-concern hooks re-add their layers when it reports ready again.
   const theme = useUIStore((s) => s.theme);
+
+  // Offline with an offline basemap that was never downloaded: the pins and site plan
+  // draw over a blank canvas and MapLibre reports nothing, so say what is missing.
+  const offlineMode = useUIStore((s) => s.offlineMode);
+  const mapConfig = festival?.mapConfig;
+  const basemapUrl = hasOfflineBasemap(mapConfig) && basemapSupported() ? (mapConfig?.offlineBasemap.pmtilesUrl ?? null) : null;
+  const [basemapMissing, setBasemapMissing] = useState(false);
+  useEffect(() => {
+    if (!offlineMode || !basemapUrl) {
+      setBasemapMissing(false);
+      return;
+    }
+    let live = true;
+    void basemapCacheInfo(basemapUrl).then((info) => {
+      if (live) setBasemapMissing(!info.cached);
+    });
+    return () => {
+      live = false;
+    };
+  }, [offlineMode, basemapUrl]);
 
   // ── Map lifecycle: create once when there's content; tear down on unmount ──
   useEffect(() => {
@@ -641,6 +676,9 @@ export default function CrewMap({
         map.on('load', () => {
           if (cancelled) return;
           loaded = true;
+          // MapLibre opens the compact credit until the first drag, wrapping over the map. The OSMF
+          // guidelines and OpenFreeMap allow it collapsed behind the (i) button, so start collapsed.
+          map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
           setStatus('ready');
         });
         // Authoring: report each map click's coord to the current handler (if
@@ -716,23 +754,26 @@ export default function CrewMap({
     const pin = findMapPin('stage', focusPinId, stagePinsRef.current);
     if (!pin) return;
     focusedRef.current = focusPinId;
-    mapRef.current?.flyTo({ center: [pin.longitude, pin.latitude], zoom: 17, duration: 600 });
+    mapRef.current?.flyTo({ center: [pin.longitude, pin.latitude], zoom: 17, duration: cameraDuration() });
     selectPlace(pin);
     onFocusHandledRef.current?.();
   }, [status, focusPinId, stagesKey, interactive, selectPlace]);
 
   // ── Empty state: nothing to plot ───────────────────────────────────────────
   if (!shouldRenderMap) {
+    // With a festival selected and nothing to plot, the real reason is that it has no map data.
+    // Where a member can add a location (the Meet tab), keep saying how.
+    const canAddLocation = hasList || !!onMapClick;
     return (
-      <div className="px-1">
+      // On the full-page map (fill) the empty state is a panel in the content column, set near the top third:
+      // a bare centred block on an otherwise empty page read as lost. The Meet tab keeps its inline block.
+      <div data-testid="map-empty" className={fill ? 'mx-auto w-full max-w-md px-1 pt-12 sm:pt-16' : 'px-1'}>
         <EmptyState
+          className={fill ? 'rounded-xl border border-border bg-bg-secondary py-8 sm:py-8' : undefined}
           icon={<MapPin className="w-12 h-12" aria-hidden="true" />}
-          title="No mapped meeting points yet"
-          description="Add a location to a meeting point to see it here."
+          title={festival ? "This festival isn't mapped yet" : 'No mapped meeting points yet'}
+          description={!festival || canAddLocation ? 'Add a location to a meeting point to see it here.' : undefined}
         />
-        {!hasStages && !hasAmenities && (
-          <p className="text-xs text-text-muted text-center mt-2">This festival isn&apos;t mapped yet.</p>
-        )}
       </div>
     );
   }
@@ -754,21 +795,47 @@ export default function CrewMap({
   const nudgePeer =
     liveTarget && liveTarget.id.startsWith('peer:') ? peers.find((p) => `peer:${p.userId}` === liveTarget.id) : undefined;
   const showPursueOverlay = status === 'ready' && !!liveTarget && !showPlaceCard;
+  // The way bar already shows the location problem while it waits for a fix; do not say it twice.
+  const wayBarSaysLocation = showPursueOverlay && !selfCoord && awaitingFix;
 
   return (
-    <div className="space-y-2">
-      <div className="relative rounded-lg overflow-hidden border border-border bg-bg-secondary">
+    <div className={fill ? 'flex flex-1 flex-col gap-2' : 'space-y-2'}>
+      {basemapMissing && (
+        <p role="status" className="text-xs text-text-secondary">
+          {OFFLINE_MAP_COPY.basemapNotSaved}{' '}
+          <Link to="/picks" className="text-accent-aqua underline">
+            Open Picks
+          </Link>
+        </p>
+      )}
+      <div
+        className={`relative overflow-hidden bg-bg-secondary ${
+          fill
+            ? 'min-h-[320px] flex-1 -mx-4 border-y border-border sm:mx-0 sm:rounded-xl sm:border'
+            : 'rounded-xl border border-border'
+        }`}
+      >
+        {/* Markers sit inside the canvas, so Tab crosses every one before the controls below it. */}
+        {interactive && status === 'ready' && (
+          <button
+            type="button"
+            onClick={() => locateButtonRef.current?.focus()}
+            className="sr-only focus:not-sr-only focus:absolute focus:left-14 focus:top-2 focus:z-20 focus:rounded-xl focus:border focus:border-border focus:bg-bg-elevated focus:px-3 focus:py-2 focus:text-xs focus:text-text-primary"
+          >
+            Skip map markers
+          </button>
+        )}
         <div
           ref={containerRef}
-          className={`festie-map-canvas ${canvasClassName} w-full`}
+          className={`festie-map-canvas ${fill ? 'h-full' : canvasClassName} w-full`}
           role="region"
           tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: focus enables arrow-key map pan/zoom (see aria-describedby help below); rule only exempts role=tabpanel
           aria-label="Crew map with meeting points and live locations"
           aria-describedby="festie-map-help"
         />
         <p id="festie-map-help" className="sr-only">
-          Interactive map. Use Tab to reach map markers, then Enter or Space to open one. Tap a crew member, stage,
-          amenity or meeting point to see what it is and how far it is. Choose Show the way for a direction arrow,
+          Interactive map. Use Tab to reach map markers, then Enter or Space to open one. To skip the markers, use the
+          Skip map markers button. Tap a crew member, stage, amenity or meeting point to see what it is and how far it is. Choose Show the way for a direction arrow,
           distance and walking time. While the map is focused, use the arrow keys to pan and the plus and minus keys to
           zoom.{hasList ? ' The List view shows every meeting point and is fully keyboard accessible.' : ''}
         </p>
@@ -787,7 +854,7 @@ export default function CrewMap({
                 setStatus('pending');
                 setInitAttempt((n) => n + 1);
               }}
-              className="min-h-11 rounded-lg border border-border bg-bg-elevated px-4 text-sm text-text-primary hover:border-accent-aqua"
+              className="min-h-11 rounded-xl border border-border bg-bg-elevated px-4 text-sm text-text-primary hover:border-accent-aqua"
             >
               {MAP_COPY.tryAgain}
             </button>
@@ -796,6 +863,7 @@ export default function CrewMap({
 
         {interactive && status === 'ready' && (
           <button
+            ref={locateButtonRef}
             type="button"
             onClick={showMyLocation}
             className="absolute left-2 top-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-bg-elevated/95 text-text-primary shadow-lg hover:border-accent-aqua"
@@ -812,10 +880,10 @@ export default function CrewMap({
 
         {/* ── Location status over the map, next to the button: below the canvas it sat
             behind the bottom nav on a phone, so a failed tap looked like nothing happened. */}
-        {interactive && status !== 'error' && (awaitingFix || farNoticeM !== null) && (
+        {interactive && status !== 'error' && (awaitingFix || farNoticeM !== null) && !wayBarSaysLocation && (
           <div
             role="status"
-            className="absolute left-14 right-14 top-2 z-10 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-bg-elevated/95 px-3 py-2 text-xs text-text-secondary shadow-lg"
+            className="absolute left-14 right-14 top-2 z-10 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-bg-elevated/95 px-3 py-2 text-xs text-text-secondary shadow-lg"
           >
             {awaitingFix ? (
               geoState === 'denied' || geoState === 'unavailable' ? (
@@ -875,10 +943,11 @@ export default function CrewMap({
           />
         )}
 
+        {/* bottom-9 on this and the place card leaves the attribution button visible. */}
         {/* ── Pursue overlay: directional arrow + label "Alex · 210 m NE · ~3 min". */}
         {showPursueOverlay && (
           <div
-            className="absolute left-2 bottom-2 right-2 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-bg-elevated/95 px-3 py-2 shadow-lg"
+            className="absolute left-2 bottom-9 right-[calc(0.5rem+var(--sos-dock-w,0px))] z-10 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-bg-elevated/95 px-3 py-2 shadow-lg"
             style={{ borderColor: pursueIsSos ? 'var(--color-accent-coral)' : 'var(--color-accent-aqua)' }}
           >
             {selfCoord && pursuit && Number.isFinite(pursuit.bearingDeg) ? (
@@ -889,14 +958,15 @@ export default function CrewMap({
                   color: pursueIsSos ? 'var(--color-accent-coral)' : 'var(--color-accent-aqua)',
                   // lucide's Navigation glyph points NE (45°) at rotation 0, so
                   // subtract 45° so a due-north target points straight up.
-                  transform: `rotate(${pursuit.bearingDeg - 45}deg)`,
-                  transition: 'transform 300ms ease-out',
+                  transform: `rotate(${arrowAngle - 45}deg)`,
+                  transition: 'transform var(--duration-med) var(--ease-out)',
                 }}
               />
             ) : (
               <Navigation className="w-7 h-7 shrink-0 text-text-muted opacity-50" aria-hidden="true" />
             )}
-            <div className="min-w-0 flex-1" role="status" aria-live="polite">
+            {/* basis-40 keeps the text column wide; the nudge and close buttons wrap to a second row on a phone. */}
+            <div className="min-w-[9rem] flex-1 basis-40" role="status" aria-live="polite">
               {selfCoord && pursuit ? (
                 <p className="truncate text-sm text-text-primary">
                   <span className="font-semibold">{liveTarget.label}</span>
@@ -932,8 +1002,8 @@ export default function CrewMap({
 
       {/* ── Nearest-X quick controls: show the way to the closest medical / water / toilet. */}
       {hasAmenities && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-text-muted">{MAP_COPY.nearest}</span>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-labelledby={nearestLabelId}>
+          <span id={nearestLabelId} className="text-xs text-text-muted">{MAP_COPY.nearest}</span>
           {NEAREST_AMENITY_TYPES.map((type) => {
             const { glyph } = amenityGlyph(type);
             const name = humanizeAmenityType(type);
@@ -968,6 +1038,7 @@ export default function CrewMap({
       {/* ── Amenity filter chips: toggle each category on/off (local only). */}
       {hasAmenities && (
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter amenities by category">
+          <span className="text-xs text-text-muted">Show on map</span>
           {MAP_AMENITY_CATEGORIES.filter((type) => amenityPins.some((p) => p.amenityType === type)).map((type) => {
             const { glyph } = amenityGlyph(type);
             const name = humanizeAmenityType(type);
@@ -985,7 +1056,6 @@ export default function CrewMap({
                   })
                 }
                 aria-pressed={on}
-                aria-label={`${on ? 'Hide' : 'Show'} ${name}`}
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 min-h-11 text-xs ${
                   on
                     ? 'border-accent-aqua bg-accent-aqua/10 text-text-primary'

@@ -22,10 +22,10 @@ const priorityOptions: Array<{ value: Priority; Icon: LucideIcon; label: string;
   { value: 'maybe', Icon: priorityLucide('maybe'), label: PRIORITY_SYMBOLS.maybe.label, short: PRIORITY_SYMBOLS.maybe.short },
 ];
 
-// Selected fill mirrors SetCard's active priority buttons (solid fill + glow,
-// not a border/tint) so the same concept reads identically in both places.
+// Selected state mirrors SetPickControl so the same concept reads identically in both places.
+// Filled coral is reserved for SOS: a must pick is a coral outline with a filled coral glyph.
 const activeStyles: Record<Priority, string> = {
-  must: 'border-priority-must bg-accent-coral-strong text-text-on-accent shadow-[var(--shadow-glow-coral),0_0_0_1px_var(--color-coral-a3)]',
+  must: 'border-priority-must text-text-primary shadow-[0_0_0_1px_var(--color-coral-a3)]',
   'want-to-see':
     'border-priority-want bg-priority-want text-[var(--text-on-light-accent)] shadow-[var(--shadow-glow-aqua),0_0_0_1px_var(--color-aqua-a3)]',
   maybe:
@@ -33,14 +33,14 @@ const activeStyles: Record<Priority, string> = {
 };
 
 const baseButtonClass =
-  'flex-1 py-3 min-h-[44px] rounded-DEFAULT text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,transform,box-shadow,color] duration-200 ease-[var(--ease-standard)] text-text-primary touch-manipulation appearance-none overflow-hidden hover:border-text-muted hover:bg-bg-card-hover active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
+  'flex-1 py-3 min-h-[44px] rounded-DEFAULT text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,scale,box-shadow,color] duration-(--duration-med) ease-(--ease-standard) text-text-primary touch-manipulation appearance-none overflow-hidden hover:border-text-muted hover:bg-bg-card-hover press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
 
 export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPriorityClick }: Props) {
   const { sync, retry } = usePickSync(setId);
   const pending = sync?.state === 'saving' || sync?.state === 'queued';
   const pendingSuffix = sync?.state === 'queued' ? ' (saved on this device, will sync)' : ' (saving)';
   return (
-    <div className="mb-6">
+    <div data-testid="pick-controls">
     <div className="flex gap-4">
       {priorityOptions.map(({ value: p, Icon, label, short }) => {
         const active = myPick === p;
@@ -64,12 +64,12 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
           >
             {/* Fill the glyph when active, as SetCard's active priority buttons do. */}
             <Icon
-              className="w-5 h-5 mx-auto"
+              className={cn('w-5 h-5 mx-auto', active && p === 'must' && 'text-priority-must')}
               fill={active ? 'currentColor' : 'none'}
               aria-hidden="true"
             />
             <div className="text-[length:var(--font-size-12)] font-bold mt-1 uppercase tracking-[0.5px]">{short}</div>
-            {active && pending && <Clock className="w-3 h-3 mx-auto mt-1" aria-hidden="true" />}
+            {active && pending && <Clock className="w-4 h-4 mx-auto mt-1" aria-hidden="true" />}
           </button>
         );
       })}

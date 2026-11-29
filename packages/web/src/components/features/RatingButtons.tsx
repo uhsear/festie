@@ -25,11 +25,13 @@ interface Props {
   onRated?: (rating: number) => void;
   /** Show the one-line memory field once a rating exists. */
   showMemory?: boolean;
+  /** Print the caption under the meter. A list prints it once for the page and passes false. */
+  showCaption?: boolean;
 }
 
 const MEMORY_MAX = 140;
 
-export default function RatingButtons({ setId, festivalId, compact = false, onRated, showMemory = true }: Props) {
+export default function RatingButtons({ setId, festivalId, compact = false, onRated, showMemory = true, showCaption = true }: Props) {
   const { toast, toastError } = useToast();
   const qc = useQueryClient();
   const { select } = useHaptics();
@@ -123,52 +125,58 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
   return (
     <div>
       <div
-        className={cn('flex items-start justify-center gap-2', compact && 'scale-90 origin-left')}
-        role="radiogroup"
+        className="flex items-start justify-center gap-2"
+        role="group"
         aria-label="Rate this set"
       >
         {RATINGS.map((r) => {
           const active = current === r.n;
+          const filled = current !== null && r.n < current;
           return (
             <div key={r.n} className="flex flex-col items-center gap-1">
               <button
                 type="button"
-                role="radio"
-                aria-checked={active}
+                aria-pressed={active}
                 aria-label={`${r.label} (${r.n} of 5)`}
-                disabled={busy}
+                aria-disabled={busy || undefined}
+                data-step-state={active ? 'active' : filled ? 'filled' : 'empty'}
                 onClick={() => handleClick(r.n)}
                 className={cn(
-                  'w-11 h-11 rounded-full flex items-center justify-center transition-[background-color,box-shadow,transform]',
-                  active
-                    ? 'bg-accent-amber/25 scale-110 shadow-[0_0_12px_theme(colors.accent-amber/40)] ring-2 ring-accent-amber/60 text-accent-amber'
-                    : 'bg-bg-card/60 border border-border hover:border-border-light text-text-secondary',
+                  'w-11 h-11 rounded-full flex items-center justify-center transition-[background-color,color] cursor-pointer',
+                  'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
+                  active && 'bg-accent-aqua text-[var(--text-on-light-accent)]',
+                  filled && 'bg-accent-aqua/20 border border-accent-aqua/40 text-accent-aqua',
+                  !active && !filled && 'bg-bg-card/60 border border-border hover:border-border-light text-text-secondary',
                 )}
               >
                 <r.Icon className={iconSize} aria-hidden="true" />
               </button>
+              {/* Full size names every step, because the scale mixes thumbs and faces. A compact list row has no
+                  room and names only the active step (DP-40). */}
               <span
                 aria-hidden="true"
                 className={cn(
-                  'text-[10px] font-semibold',
-                  active ? 'text-accent-amber' : 'text-text-secondary',
+                  'min-h-4 text-[length:var(--font-size-12)] font-semibold',
+                  active ? 'text-text-primary' : 'text-text-secondary',
                 )}
               >
-                {r.label}
+                {active || !compact ? r.label : ''}
               </span>
             </div>
           );
         })}
       </div>
-      <p
-        aria-hidden="true"
-        className={cn(
-          'mt-2 text-center text-xs',
-          current != null ? 'text-accent-amber' : 'text-text-muted',
-        )}
-      >
-        {ratingCaption(current)}
-      </p>
+      {showCaption && (
+        <p
+          aria-hidden="true"
+          className={cn(
+            'mt-2 text-center text-xs',
+            current != null ? 'text-accent-aqua' : 'text-text-muted',
+          )}
+        >
+          {ratingCaption(current)}
+        </p>
+      )}
       {showMemory && current !== null && (
         <div className="mt-2 text-center text-sm">
           {editing ? (
@@ -180,14 +188,14 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="What do you want to remember?"
                 aria-label="Memory"
-                className="w-full min-h-11 rounded-lg border border-border-input bg-bg-card px-3 text-sm"
+                className="w-full min-h-11 rounded-xl border border-border-input bg-bg-card px-3 text-sm"
               />
               <div className="flex justify-center gap-2">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={saveMemory}
-                  className="min-h-11 px-3 rounded-full bg-accent-aqua text-bg-primary text-xs font-semibold cursor-pointer"
+                  className="min-h-11 px-3 rounded-full bg-accent-aqua text-[var(--text-on-light-accent)] text-xs font-semibold cursor-pointer"
                 >
                   Save
                 </button>

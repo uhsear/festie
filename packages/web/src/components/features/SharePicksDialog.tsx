@@ -9,6 +9,8 @@ import { useFestivalStore, useCrewStore, useAuthStore } from '@festie/shared/sto
 import { fetchShareLink } from '@festie/shared/services';
 import { encodePlanSnapshot, buildPlanSnapshotInput, buildPlanQrUrl, MAX_ENCODED_LENGTH } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
+import { colors } from '@festie/shared/tokens';
+import { useToast } from '../../lib/toastContext';
 import type { Priority } from '@festie/shared/types';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
@@ -22,6 +24,7 @@ type LinkState = { status: 'loading' } | { status: 'ready'; url: string } | { st
 function LinkSection({ festivalId, festivalName }: { festivalId: string; festivalName: string }) {
   const [state, setState] = useState<LinkState>({ status: 'loading' });
   const [copied, setCopied] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     let cancelled = false;
@@ -48,9 +51,9 @@ function LinkSection({ festivalId, festivalName }: { festivalId: string; festiva
     try {
       await navigator.share({ title: text, text, url });
     } catch (err) {
-      // AbortError = user dismissed the sheet.
+      // AbortError = user dismissed the sheet. Any other failure keeps the link on screen: Copy and Open still work.
       if (!(err instanceof DOMException && err.name === 'AbortError')) {
-        setState({ status: 'error', message: OFFLINE_TEXT });
+        toast("Couldn't open the share sheet. Copy the link instead.", 'error');
       }
     }
   };
@@ -61,7 +64,7 @@ function LinkSection({ festivalId, festivalName }: { festivalId: string; festiva
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard blocked: the URL stays selectable in the <code> block.
+      toast("Couldn't copy the link. Select it and copy it by hand.", 'error');
     }
   };
 
@@ -82,7 +85,7 @@ function LinkSection({ festivalId, festivalName }: { festivalId: string; festiva
       {state.status === 'ready' && (
         <>
           <code
-            className="block truncate rounded-lg bg-bg-elevated px-3 py-2 text-xs text-text-primary"
+            className="block truncate rounded-xl bg-bg-elevated px-3 py-2 text-xs text-text-primary"
             data-testid="share-link-url"
           >
             {state.url}
@@ -100,7 +103,7 @@ function LinkSection({ festivalId, festivalName }: { festivalId: string; festiva
               href={state.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-semibold text-text-primary"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border px-3 text-sm font-semibold text-text-primary focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
             >
               Open
             </a>
@@ -147,7 +150,7 @@ function QrSection() {
           </p>
           {/* High-contrast dark-on-white tile so cameras lock fast in low festival light. */}
           <div
-            className="rounded-xl bg-white p-4"
+            className="rounded-lg bg-white p-4"
             data-testid="plan-qr-code"
             role="img"
             aria-label="QR code that opens your picks in a browser"
@@ -156,7 +159,7 @@ function QrSection() {
               value={buildPlanQrUrl(qr.encoded, window.location.origin)}
               size={200}
               level="M"
-              fgColor="#080810"
+              fgColor={colors.bg.primary}
               bgColor="#FFFFFF"
               marginSize={0}
             />
@@ -188,7 +191,6 @@ export default function SharePicksDialog({ className }: { className?: string }) 
         size="sm"
         type="button"
         className={className}
-        aria-label="Share my picks"
         onClick={() => setOpen(true)}
       >
         <Share2 className="w-4 h-4" aria-hidden="true" />
@@ -209,13 +211,13 @@ export default function SharePicksDialog({ className }: { className?: string }) 
             ? 'Public schedule page is on. It shows your newest festival.'
             : 'Public schedule page is off.'}{' '}
           <Link to="/account" className="underline text-text-primary" onClick={() => setOpen(false)}>
-            Change in Account
+            Change in More
           </Link>
         </p>
         <p className="text-xs text-text-muted">
           Sent a link by mistake?{' '}
           <Link to="/account" className="underline text-text-primary" onClick={() => setOpen(false)}>
-            Reset your links in Account
+            Reset your links in More
           </Link>
           .
         </p>

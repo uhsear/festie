@@ -2,14 +2,24 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 
-const src = readFileSync(join(__dirname, '..', 'components/OfflineMap.tsx'), 'utf8');
+const src = readFileSync(join(__dirname, '..', 'components/OfflineMap.tsx'), 'utf8').split(String.fromCharCode(13)).join('');
 
 describe('OfflineMap audit source guards', () => {
   it('offers a retry after a load failure instead of latching the fallback', () => {
     expect(src).toContain('const retryMap = useCallback');
-    expect(src).toContain("fellBackRef.current = false;\n    setPhase('loading');");
+    expect(src).toContain("applyRecovery({ type: 'retry' })");
     expect(src).toContain('label="Retry map"');
     expect(src).toContain("The map didn't load.");
+  });
+
+  it('remounts the WebView once on a lost renderer or load failure before showing the banner', () => {
+    expect(src).toContain('key={webviewKey}');
+    expect(src).toContain('onRenderProcessGone={handleLoadFailure}');
+    expect(src).toContain('onContentProcessDidTerminate={handleLoadFailure}');
+    expect(src).toContain('onError={handleLoadFailure}');
+    expect(src).toContain('onHttpError={handleLoadFailure}');
+    // the budget, timer gate and retry reset live in lib/mapLoadRecovery (unit-tested there)
+    expect(src).toContain("applyRecovery({ type: 'timeout'");
   });
 
   it('replays one-shot framing and disarms placement when the document reloads', () => {
@@ -69,5 +79,12 @@ describe('map GPS watch lifecycle', () => {
   it('stops the location watch when the Map screen loses focus', () => {
     const src = readFileSync(join(__dirname, '../components/OfflineMap.tsx'), 'utf8');
     expect(src).toMatch(/useFocusEffect\(\s*useCallback\(\(\) => \{[\s\S]*?return \(\) => \{\s*focusedRef\.current = false;\s*watchSubRef\.current\?\.remove\(\);/);
+  });
+
+  it('says a festival has no map once: the banner carries only download advice, the body note owns the message', () => {
+    expect(src).not.toContain('noMapYet');
+    expect(src).not.toContain('has no offline map');
+    expect(src).toContain('{loadFailed || remotePmtilesUrl ? (');
+    expect(src).toContain("This festival isn't mapped yet.");
   });
 });

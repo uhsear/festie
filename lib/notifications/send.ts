@@ -97,6 +97,9 @@ interface SendStores {
   topicSubscriptions?: {
     getUnsubscribedUsers?(festivalId: string, topic: string): Promise<Set<string>>;
   };
+  moderation?: {
+    hasBlocked(blockerId: string, blockedId: string): Promise<boolean>;
+  };
 }
 
 interface PushContent {
@@ -616,23 +619,38 @@ export function createSendService({
     safeTitle,
     safeBody,
     safeData,
-  }: { device: Device; userId: string; type: string; threadId?: string | null } & PushContent) {
+    retryQueue: deviceRetryQueue,
+  }: { device: Device; userId: string; type: string; threadId?: string | null; retryQueue: RetryQueue } & PushContent) {
     const origin = appOrigin(config);
     const deepLink = safeData.deepLink;
     const url = typeof deepLink === 'string' && deepLink.startsWith(origin + '/') ? deepLink : origin + '/';
     const urgent = URGENT_WEB_TYPES.has(type);
-    let result: WebPushResult;
-    try {
+    const sendOnce = () =>
       // Callers route a device here only when webPush is configured.
-      result = await (webPush as WebPushSender).send(
+      (webPush as WebPushSender).send(
         device.token,
         { title: safeTitle, body: safeBody, url, tag: threadId || type },
         { ttl: urgent ? 3600 : 86400, urgency: urgent ? 'high' : 'normal' },
       );
+    let result: WebPushResult;
+    try {
+      result = await sendOnce();
     } catch (error) {
       result = { sent: false, stale: false, error: (error as Failure).message };
     }
     if (!result.sent) log.debug('web push send failed', { userId, error: result.error });
+    // Network errors, timeouts, 429 and 5xx are transient, as for FCM. The sender marks them retryable.
+    if (!result.sent && !result.stale && result.retryable) {
+      deviceRetryQueue.enqueue({
+        userId,
+        sendFn: async () => {
+          const retried = await sendOnce();
+          if (retried.sent) return;
+          // The queue drops an entry whose error code says the subscription is gone.
+          throw Object.assign(new Error(retried.error || 'web push failed'), { code: retried.stale ? 'not-registered' : '' });
+        },
+      });
+    }
     await logNotification({
       userId,
       type,
@@ -816,7 +834,7 @@ export function createSendService({
           log.debug('web push not configured — skipping web token', { userId });
           continue;
         }
-        const result = await sendToWebDevice({ device, userId, type, threadId, safeTitle, safeBody, safeData });
+        const result = await sendToWebDevice({ device, userId, type, threadId, safeTitle, safeBody, safeData, retryQueue });
         if (result.sent) sent += 1;
         if (result.stale) staleTokens.push(device.token);
         continue;
@@ -882,6 +900,21 @@ export function createSendService({
     });
   }
 
+  /**
+   * A push from a member the recipient blocked is dropped before the inbox row. An SOS is the exception: it
+   * still reaches a member who blocked the raiser, but never a member the raiser blocked (owner decision 3).
+   * A failed lookup delivers, so a database hiccup never hides an emergency.
+   */
+  async function blockedBetween(userId: string, actorId: string | null, isCritical: boolean) {
+    if (!actorId || actorId === userId || !stores.moderation?.hasBlocked) return false;
+    try {
+      return isCritical ? await stores.moderation.hasBlocked(actorId, userId) : await stores.moderation.hasBlocked(userId, actorId);
+    } catch (err) {
+      log.warn('push block check failed, sending anyway', { error: (err as Failure).message });
+      return false;
+    }
+  }
+
   async function send({
     userId,
     type,
@@ -889,6 +922,7 @@ export function createSendService({
     body,
     data = {},
     threadId = null,
+    actorId = null,
   }: {
     userId: string;
     type: string;
@@ -896,17 +930,18 @@ export function createSendService({
     body?: string;
     data?: Record<string, unknown>;
     threadId?: string | null;
+    /** The user whose action caused this push. Owner and system pushes pass none. */
+    actorId?: string | null;
   }) {
-    // Bail only when NO transport exists. FCM-less + APNs-configured is a
-    // valid deploy: the per-device branch below routes iOS to APNs.
-    if (!messaging && !getApns() && !webPush) return { sent: 0, reason: 'firebase_not_configured' };
     if (!ALLOWED_NOTIFICATION_TYPES.has(type)) {
       log.warn('invalid notification type rejected', { type, userId });
       return { sent: 0, reason: 'invalid_type' };
     }
 
-    const { safeTitle, safeBody, safeData } = enforcePayloadLimits(title, body, data);
     const isCritical = CRITICAL_TYPES.has(type);
+    if (await blockedBetween(userId, actorId, isCritical)) return { sent: 0, reason: 'blocked' };
+
+    const { safeTitle, safeBody, safeData } = enforcePayloadLimits(title, body, data);
     // DC7: critical types override channel; non-critical types may have a per-type
     // channel (e.g. crew_* → 'crew'); everything else falls back to 'updates'.
     const { channelId: criticalChannelId, category = 'CREW_UPDATE' } = CRITICAL_CHANNEL[type] || {};
@@ -919,6 +954,10 @@ export function createSendService({
     if (!isCritical && prefs && prefKey && !prefs[prefKey]) return { sent: 0, reason: 'user_disabled' };
     const held = await holdOrLogInbox({ userId, type, isCritical, prefs, safeTitle, safeBody, safeData });
     if (held) return { sent: 0, reason: held };
+
+    // Bail only when NO transport exists, after the inbox row is written. FCM-less +
+    // APNs-configured is a valid deploy: the per-device branch below routes iOS to APNs.
+    if (!messaging && !getApns() && !webPush) return { sent: 0, reason: 'firebase_not_configured' };
 
     const tokens = await stores.deviceTokens.listByUser(userId);
     if (tokens.length === 0) return { sent: 0, reason: 'no_tokens' };
@@ -1183,7 +1222,6 @@ export function createSendService({
     topic?: string | null;
     threadId?: string | null;
   }) {
-    if (!messaging && !getApns() && !webPush) return { sent: 0 };
     if (!ALLOWED_NOTIFICATION_TYPES.has(type)) return { sent: 0, reason: 'invalid_type' };
 
     // An explicit recipient list (e.g. one crew) replaces the festival-wide audience.
@@ -1210,6 +1248,12 @@ export function createSendService({
     const prefKey = PREF_MAP[type];
     const channelId = TYPE_CHANNEL_MAP[type] ?? 'updates';
     const apns = getApns();
+
+    // No push provider: still write the inbox rows, then stop before the device step.
+    if (!messaging && !getApns() && !webPush) {
+      await logBatchInbox({ batch, type, prefKey, safeTitle, safeBody, safeData });
+      return { sent: 0 };
+    }
 
     // Count-then-log runs under the users' budget locks so a concurrent send cannot pass the cap between them.
     const [recipients, tokensMap, badgeMap] = await Promise.all([
@@ -1262,7 +1306,7 @@ export function createSendService({
     const webNotified = new Set<string>();
     let webSent = 0;
     for (const { userId, device } of webSends) {
-      const r = await sendToWebDevice({ device, userId, type, threadId, safeTitle, safeBody, safeData });
+      const r = await sendToWebDevice({ device, userId, type, threadId, safeTitle, safeBody, safeData, retryQueue });
       if (r.sent) {
         webSent += 1;
         webNotified.add(userId);

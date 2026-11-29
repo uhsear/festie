@@ -1,18 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/stores';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { selectMyPicks, useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import { useCrewOverlapStatus } from '@festie/shared/hooks';
 import { PRIORITY_LABEL } from '@festie/shared/constants';
 import {
   LOCKSCREEN_PRESETS,
   buildLockscreenModel,
   defaultScheduleImageDay,
-  formatTime,
+  formatTimeCompact,
   setMinuteRange,
 } from '@festie/shared/utils';
 import type { LockscreenCanvas, LockscreenMode, LockscreenStyle, LockscreenTheme } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
 import type { Priority } from '@festie/shared/types';
 import Button from '../ui/Button';
+import Switch from '../ui/Switch';
 import LockscreenPoster from './LockscreenPoster';
 import { captureAndShareImages } from '../../lib/shareImage';
 import { useToast } from '../../lib/toastContext';
@@ -73,16 +74,20 @@ export function readSavedOptions(): SavedOptions {
 /** "1 PM – 9 PM": first start to the latest end of the sets on one image. */
 function spanLabel(pageSets: FestivalSet[]): string {
   if (!pageSets.length) return '';
-  const short = (t: string) => formatTime(t).replace(':00', '');
+  const short = (t: string) => formatTimeCompact(t);
   const endOf = (s: FestivalSet) => setMinuteRange(s)?.end ?? 0;
   const last = pageSets.reduce((a, b) => (endOf(b) > endOf(a) ? b : a));
   return `${short(pageSets[0]!.startTime)} – ${short(last.endTime || last.startTime)}`;
 }
 
+// Selected is a solid accent fill with dark ink: a pale tint on the card ground was barely visible.
 export const optionClass = (active: boolean) =>
   `rounded-full border px-3 min-h-11 text-xs font-semibold cursor-pointer transition-colors ${
-    active ? 'border-accent-aqua text-accent-aqua bg-bg-card-hover' : 'border-border text-text-secondary'
+    active ? 'border-accent-aqua bg-accent-aqua text-[var(--text-on-light-accent)]' : 'border-border text-text-secondary'
   }`;
+
+/** A group heading: 12px caps, so it reads as a label and not as body text. */
+export const GROUP_LABEL = 'block text-xs font-semibold uppercase tracking-wide text-text-secondary';
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'festival';
 
@@ -96,9 +101,8 @@ export function deviceSize(): { width: number; height: number } {
 }
 
 /** Lock-screen options: what to show, theme, phone size, a page preview, and saving every page. */
-export default function LockscreenPanel({ initialMode }: { initialMode: LockscreenMode }) {
+export default function LockscreenPanel({ initialMode, lead }: { initialMode: LockscreenMode; lead?: ReactNode }) {
   const festival = useFestivalStore((s) => s.currentFestival);
-  const profile = useFestivalStore((s) => s.currentProfile);
   const sets = useFestivalStore((s) => s.sets);
   const stages = useFestivalStore((s) => s.stages);
   const days = useFestivalStore((s) => s.days);
@@ -107,7 +111,7 @@ export default function LockscreenPanel({ initialMode }: { initialMode: Lockscre
   const crewOverlap = useCrewStore((s) => s.crewOverlap);
   const selfUserId = useAuthStore((s) => s.user?.id);
   const { toast, toastError } = useToast();
-  const picks = profile?.picks;
+  const picks = useFestivalStore(selectMyPicks) ?? undefined;
 
   const [mode, setMode] = useState<LockscreenMode>(initialMode === 'crew' && !hasCrew ? 'picks' : initialMode);
   const [saved] = useState(readSavedOptions);
@@ -292,8 +296,12 @@ export default function LockscreenPanel({ initialMode }: { initialMode: Lockscre
   const deviceEstimated = !LOCKSCREEN_PRESETS.some((p) => p.width === device.width && p.height === device.height);
   const noPicksAtAll = isPickMode && !Object.keys(picks ?? {}).length;
   return (
-    <div className="space-y-4">
-      <span id="lockscreen-show" className="block text-sm text-text-secondary">
+    // Phones show the preview and Save first and the options below. From md up the options sit left and the
+    // preview with Save stays in view on the right, so changing an option never happens blind.
+    <div className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_240px] md:gap-6">
+      <div className="order-2 space-y-4 md:order-1">
+      {lead}
+      <span id="lockscreen-show" className={GROUP_LABEL}>
         Show
       </span>
       <div role="group" aria-labelledby="lockscreen-show" className="flex flex-wrap gap-2">
@@ -314,7 +322,10 @@ export default function LockscreenPanel({ initialMode }: { initialMode: Lockscre
       </div>
 
       {isPickMode && (
-        <div role="group" aria-label="Priority" className="flex flex-wrap gap-2">
+        <div role="group" aria-labelledby="lockscreen-include" className="flex flex-wrap items-center gap-2">
+          <span id="lockscreen-include" className={GROUP_LABEL}>
+            Include
+          </span>
           {PRIORITIES.map((p) => (
             <button
               key={p}
@@ -365,7 +376,7 @@ export default function LockscreenPanel({ initialMode }: { initialMode: Lockscre
             setDayChoice(e.target.value === 'all' ? 'all' : Number(e.target.value));
             setPageIndex(0);
           }}
-          className="min-h-11 rounded-lg border border-border-input bg-bg-card px-2 text-sm text-text-primary"
+          className="min-h-11 rounded-xl border border-border-input bg-bg-card px-2 text-sm text-text-primary"
         >
           {Array.from({ length: dayCount }, (_, i) => (
             <option key={i} value={i} disabled={!dayHasSets.has(i)}>
@@ -379,13 +390,13 @@ export default function LockscreenPanel({ initialMode }: { initialMode: Lockscre
       </label>
 
       {isPickMode && (
-        <label className="flex items-center gap-2 text-sm text-text-secondary">
-          <input type="checkbox" checked={fromNow} onChange={(e) => setFromNow(e.target.checked)} />
-          Only sets still to come
-        </label>
+        <div className="flex items-center justify-between gap-3 text-sm text-text-secondary">
+          <span id="lockscreen-from-now">Only sets still to come</span>
+          <Switch checked={fromNow} onChange={setFromNow} labelledBy="lockscreen-from-now" />
+        </div>
       )}
 
-      <span id="lockscreen-canvas" className="block text-sm text-text-secondary">
+      <span id="lockscreen-canvas" className={GROUP_LABEL}>
         Made for
       </span>
       <div role="group" aria-labelledby="lockscreen-canvas" className="flex flex-wrap gap-2">
@@ -398,7 +409,7 @@ export default function LockscreenPanel({ initialMode }: { initialMode: Lockscre
 
       {canvas === 'lockscreen' && (
         <>
-        <span id="lockscreen-clock" className="block text-sm text-text-secondary">
+        <span id="lockscreen-clock" className={GROUP_LABEL}>
           Your lock screen
         </span>
         <div role="group" aria-labelledby="lockscreen-clock" className="flex flex-wrap gap-2">
@@ -412,7 +423,7 @@ export default function LockscreenPanel({ initialMode }: { initialMode: Lockscre
         </>
       )}
 
-      <span id="lockscreen-look" className="block text-sm text-text-secondary">
+      <span id="lockscreen-look" className={GROUP_LABEL}>
         Look
       </span>
       <div role="group" aria-label="Style" className="flex flex-wrap gap-2">
@@ -432,10 +443,10 @@ export default function LockscreenPanel({ initialMode }: { initialMode: Lockscre
         </div>
       )}
       {(mode === 'full' || mode === 'stages') && (
-        <label className="flex items-center gap-2 text-sm text-text-secondary">
-          <input type="checkbox" checked={!onePage} onChange={(e) => setOnePage(!e.target.checked)} />
-          Split long days into 2 images
-        </label>
+        <div className="flex items-center justify-between gap-3 text-sm text-text-secondary">
+          <span id="lockscreen-split">Split long days into 2 images</span>
+          <Switch checked={!onePage} onChange={(on) => setOnePage(!on)} labelledBy="lockscreen-split" />
+        </div>
       )}
 
       <label className="flex items-center gap-2 text-sm text-text-secondary">
@@ -443,7 +454,7 @@ export default function LockscreenPanel({ initialMode }: { initialMode: Lockscre
         <select
           value={presetId}
           onChange={(e) => setPresetId(e.target.value)}
-          className="min-h-11 min-w-0 rounded-lg border border-border-input bg-bg-card px-2 text-sm text-text-primary"
+          className="min-h-11 min-w-0 rounded-xl border border-border-input bg-bg-card px-2 text-sm text-text-primary"
         >
           <option value="auto">{`This phone${deviceEstimated ? ' (estimated)' : ''} (${device.width} × ${device.height})`}</option>
           {LOCKSCREEN_PRESETS.map((p) => (
@@ -452,11 +463,21 @@ export default function LockscreenPanel({ initialMode }: { initialMode: Lockscre
         </select>
       </label>
 
+      {isIos && <p className="text-xs text-text-muted">{HINT_IOS}</p>}
+      {isAndroid && <p className="text-xs text-text-muted">{HINT_ANDROID}</p>}
+      {!isIos && !isAndroid && (
+        <>
+          <p className="text-xs text-text-muted">{`iPhone: ${HINT_IOS}`}</p>
+          <p className="text-xs text-text-muted">{`Android: ${HINT_ANDROID}`}</p>
+        </>
+      )}
+      </div>
+      <div className="order-1 space-y-4 md:order-2 md:sticky md:top-0 md:self-start">
       {model && pages.length > 0 ? (
         <>
           <div
             aria-hidden="true"
-            className="mx-auto overflow-hidden rounded-xl border border-border pointer-events-none"
+            className="mx-auto overflow-hidden rounded-lg border border-border pointer-events-none"
             style={{ width: PREVIEW_WIDTH, height: model.height * scale }}
           >
             <div style={{ width: model.width, height: model.height, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
@@ -514,14 +535,7 @@ export default function LockscreenPanel({ initialMode }: { initialMode: Lockscre
           )}
         </div>
       )}
-      {isIos && <p className="text-xs text-text-muted">{HINT_IOS}</p>}
-      {isAndroid && <p className="text-xs text-text-muted">{HINT_ANDROID}</p>}
-      {!isIos && !isAndroid && (
-        <>
-          <p className="text-xs text-text-muted">{`iPhone: ${HINT_IOS}`}</p>
-          <p className="text-xs text-text-muted">{`Android: ${HINT_ANDROID}`}</p>
-        </>
-      )}
+      </div>
     </div>
   );
 }

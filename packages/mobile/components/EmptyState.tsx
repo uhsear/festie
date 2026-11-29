@@ -2,11 +2,21 @@ import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from './Button';
+import GhostRow from './GhostRow';
+import type { GhostRowKind } from '@festie/shared/constants/ghostRows';
 import { SvgXml } from 'react-native-svg';
-import { illustrationSvg, type IllustrationName } from '@festie/shared/illustrations';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { illustrationSvg, illustrationSlot, type IllustrationName } from '@festie/shared/illustrations';
+import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 
-interface EmptyStateProps {
+// Drawn at the 48px icon size instead of the illustration at large text.
+const FALLBACK_ICON: Record<IllustrationName, keyof typeof Ionicons.glyphMap> = {
+  noPicks: 'heart-outline',
+  noCrew: 'people-outline',
+  emptyList: 'file-tray-outline',
+  offline: 'cloud-offline-outline',
+};
+
+export interface EmptyStateProps {
   /** Ionicons name for the centered glyph. Optional when `illustration` is given. */
   icon?: keyof typeof Ionicons.glyphMap;
   /** Headline describing the empty/placeholder condition. */
@@ -19,6 +29,8 @@ interface EmptyStateProps {
   secondaryAction?: { label: string; onPress: () => void };
   /** Shared illustration drawn instead of the icon. */
   illustration?: IllustrationName;
+  /** A product-derived ghost row drawn instead of the illustration. */
+  ghostRow?: GhostRowKind;
   /**
    * Set when the EmptyState fills a screen that has NO native header / nav bar
    * of its own (so the top safe-area inset — notch / Dynamic Island on iOS — is
@@ -36,22 +48,26 @@ interface EmptyStateProps {
  * Centered empty/placeholder state: a large icon, a title, optional message,
  * and an optional action button. Use when a list or screen has no content.
  */
-export default function EmptyState({ icon, title, message, action, secondaryAction, illustration, headerless = false }: EmptyStateProps) {
+export default function EmptyState({ icon, title, message, action, secondaryAction, illustration, ghostRow, headerless = false }: EmptyStateProps) {
   const styles = useStyles();
   const t = useTokens();
   const insets = useSafeAreaInsets();
+  const largeText = useLargeText();
+  const glyph = icon ?? (illustration && largeText ? FALLBACK_ICON[illustration] : undefined);
   const insetStyle = headerless ? { paddingTop: insets.top, paddingBottom: insets.bottom } : null;
   return (
     <View style={[styles.container, insetStyle]}>
       {/* R21: Icon 48px in secondary text colour (same token as web), or the shared illustration. */}
-      {illustration ? (
+      {ghostRow ? (
+        <GhostRow kind={ghostRow} />
+      ) : illustration && !largeText ? (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <SvgXml xml={illustrationSvg(illustration, t.colors.text.secondary)} width={160} height={112} />
+          <SvgXml xml={illustrationSvg(illustration, t.colors.text.secondary)} width={illustrationSlot.width} height={illustrationSlot.height} />
         </View>
-      ) : icon ? (
+      ) : glyph ? (
         <Ionicons
-          name={icon}
-          size={48}
+          name={glyph}
+          size={t.iconSize.xl}
           style={styles.icon}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"

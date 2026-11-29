@@ -8,6 +8,8 @@ import {
   sharesError,
   formatCents,
   toCents,
+  expenseAmountError,
+  MAX_EXPENSE_AMOUNT,
   centsToInputText,
   attendingDayCount,
   hasDayAnswers,
@@ -53,6 +55,8 @@ export default function ExpenseForm({
 }: Props) {
   const [description, setDescription] = useState(initial?.description ?? '');
   const [amount, setAmount] = useState(initial ? String(initial.amount) : '');
+  // The amount error waits for blur (clicking the disabled Add button blurs it) so a half-typed "0.0" does not flash it.
+  const [amountTouched, setAmountTouched] = useState(false);
   const [category, setCategory] = useState<string>(initial?.category ?? 'other');
   const [planned, setPlanned] = useState(initial?.planned === true);
   // Former members cannot be picked or removed in the form and the server rejects them, so drop them on prefill.
@@ -105,7 +109,9 @@ export default function ExpenseForm({
 
   const canSplitByDays = uneven && totalCents > 0 && dayCount > 0 && hasDayAnswers(daysIndex, splitWith);
 
-  const canSubmit = !!description.trim() && totalCents > 0 && splitWith.length > 0 && !error;
+  const amountError = expenseAmountError(amount, currency);
+
+  const canSubmit = !!description.trim() && totalCents > 0 && splitWith.length > 0 && !error && !amountError;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -127,7 +133,7 @@ export default function ExpenseForm({
       : null;
 
   return (
-    <form onSubmit={submit} className="p-3 rounded-lg bg-bg-card border border-border space-y-3">
+    <form onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-text-primary">{editing ? 'Edit expense' : 'New expense'}</h3>
         <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={onCancel} />
@@ -146,9 +152,12 @@ export default function ExpenseForm({
         inputMode="decimal"
         step="0.01"
         min="0.01"
+        max={MAX_EXPENSE_AMOUNT}
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
+        onBlur={() => setAmountTouched(true)}
         placeholder="0.00"
+        error={amountTouched ? amountError : undefined}
         required
       />
       <div>
@@ -194,7 +203,7 @@ export default function ExpenseForm({
               onClick={() => setCategory(c.id)}
               aria-pressed={category === c.id}
               className={cn(
-                'min-h-11 px-2 py-2 rounded-lg border text-xs flex flex-col items-center gap-1',
+                'min-h-11 px-2 py-2 rounded-xl border text-xs flex flex-col items-center gap-1',
                 category === c.id
                   ? 'bg-accent-aqua/15 border-accent-aqua text-accent-aqua'
                   : 'bg-bg-card border-border text-text-secondary hover:border-border-light',
@@ -299,12 +308,12 @@ export default function ExpenseForm({
         )}
       </div>
       {/* Planned = budget/forecast row. Excluded from balances + settle-up. */}
-      <label className="flex items-start gap-2 cursor-pointer select-none">
+      <label className="flex items-center gap-2 min-h-11 cursor-pointer select-none">
         <input
           type="checkbox"
           checked={planned}
           onChange={(e) => setPlanned(e.target.checked)}
-          className="mt-0.5 h-4 w-4 accent-accent-aqua"
+          className="h-4 w-4 shrink-0 accent-accent-aqua"
         />
         <span className="text-sm text-text-primary">
           Planned expense <span className="text-text-muted">(budget only — won't affect who owes what)</span>

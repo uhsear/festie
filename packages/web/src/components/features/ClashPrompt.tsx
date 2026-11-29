@@ -1,9 +1,10 @@
 import { useMemo, useState, useCallback } from 'react';
 import { FestivalDay, FestivalSet, Priority, Stage } from '@festie/shared/types';
 import { formatTime, artistDisplayName, festivalStartMinutes, buildLeaveAtPlan, leaveAtLine } from '@festie/shared/utils';
-import { AlertTriangle, TriangleAlert } from 'lucide-react';
 import { clashPromptCopy, clashesWith } from '@festie/shared/constants';
 import Button from '../ui/Button';
+import ClashHatch from '../ui/ClashHatch';
+import ArtistName from './ArtistName';
 
 interface Props {
   /** The set currently open in the detail panel. */
@@ -116,13 +117,16 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
           <div
             key={c.id}
             role="alert"
-            className="rounded-DEFAULT border border-accent-coral/40 bg-accent-coral/[0.1] p-4"
+            className="rounded-DEFAULT bg-[var(--color-clash-tint)] p-4"
           >
             <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--color-text-danger)]">
-              <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+              <ClashHatch className="h-4 w-1.5" />
               <span>{title}</span>
             </div>
             <div className="mt-1 text-[length:var(--font-size-14)] text-text-secondary">{body}</div>
+            <div className="mt-1 text-[length:var(--font-size-14)] font-semibold text-accent-aqua">
+              <ArtistName set={c} separator={b2bSeparator} />
+            </div>
             {plan && (
               <div className="mt-1 text-[length:var(--font-size-14)] text-text-primary">
                 {leaveAtLine(plan, (s) => artistDisplayName(s, b2bSeparator))}
@@ -168,7 +172,7 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
       })}
       {quietNames.length > 0 && (
         <div className="flex items-center gap-1.5 text-xs text-text-muted">
-          <TriangleAlert className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+          <ClashHatch className="h-4 w-1.5" />
           <span>{clashesWith(quietNames)}</span>
         </div>
       )}

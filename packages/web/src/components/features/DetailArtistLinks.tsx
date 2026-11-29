@@ -1,5 +1,7 @@
 import React from 'react';
-import { platformLabel, isSafeExternalUrl } from '@festie/shared/utils';
+import { artistLinkEntries } from '@festie/shared/utils';
+import { genreChipLabel } from '@festie/shared/constants';
+import { ArtistNameButton } from './ArtistName';
 
 interface Props {
   artistLinks: Array<{ name: string; links: Record<string, string> }>;
@@ -18,9 +20,9 @@ export default function DetailArtistLinks({ artistLinks, isB2B, genres, hideLink
           {genres.map((g) => (
             <span
               key={g}
-              className="px-2.5 py-0.5 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-border text-text-secondary text-[length:var(--font-size-12)] font-semibold capitalize tracking-[0.02em]"
+              className="px-2.5 py-0.5 rounded-DEFAULT bg-[var(--color-overlay-2)] border border-border text-text-secondary text-[length:var(--font-size-12)] font-semibold tracking-[0.02em]"
             >
-              {g}
+              {genreChipLabel(g)}
             </span>
           ))}
         </div>
@@ -31,21 +33,25 @@ export default function DetailArtistLinks({ artistLinks, isB2B, genres, hideLink
         <div>
           {artistLinks.map((a, i) => (
             <React.Fragment key={a.name + i}>
-              {isB2B && <div className="mt-1.5 text-xs font-semibold text-text-secondary">{a.name}</div>}
+              {isB2B && (
+                <div className="mt-1.5 text-xs font-semibold text-text-secondary">
+                  <ArtistNameButton name={a.name} />
+                </div>
+              )}
               <div className="py-1 pb-2 text-[length:var(--font-size-14)] flex flex-wrap gap-2.5">
-                {Object.entries(a.links || {})
-                  .filter(([platform, url]) => !(platform === 'spotify' && hideLink && url === hideLink.url))
-                  .map(([platform, url]) => (
+                {artistLinkEntries(a.links)
+                  .filter((link) => !(link.key === 'spotify' && hideLink && link.url === hideLink.url))
+                  .map((link) => (
+                    // artistLinkEntries drops non-http(s) URLs: React passes javascript:/data: hrefs through to the DOM.
                     <a
-                      key={platform}
-                      // Defense-in-depth: React passes javascript:/data: URLs
-                      // through to the DOM, so only emit an href for http(s).
-                      href={isSafeExternalUrl(url) ? url : undefined}
+                      key={link.key}
+                      href={link.url}
                       target="_blank"
                       rel="noopener noreferrer"
+                      aria-label={`${a.name} on ${link.label}`}
                       className="inline-flex items-center min-h-11 text-[length:var(--font-size-14)] text-accent-aqua no-underline hover:underline"
                     >
-                      {platformLabel(platform) + ' ↗'}
+                      {link.label + ' ↗'}
                     </a>
                   ))}
               </div>

@@ -27,6 +27,7 @@
 import net from 'net';
 
 import { parseCookies } from '../helpers';
+import { redactInviteCodePath } from '../helpers/sanitize.js';
 
 export const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export const TRUSTED_MUTATION_HEADER = 'x-festie-request';
@@ -145,10 +146,14 @@ export function createRequestHelpers({
   }
 
   // Paths that are explicitly exempt from CSRF origin enforcement.
-  // Must be fire-and-forget, unauthenticated, and already hardened at the
-  // route level (rate-limited, no auth, no DB writes, strict input validation).
+  // Must be unauthenticated (no cookie is read) and already hardened at the
+  // route level (rate-limited, strict input validation).
   const ORIGIN_EXEMPT_PATHS = new Set([
     '/api/v1/metrics/web-vitals', // sendBeacon sends Origin: null in opaque contexts
+    // The signed token in the link is the credential. A same-origin form POST sends Origin: null
+    // when the page's Referrer-Policy is no-referrer, which would refuse the confirm button.
+    // verify-email is not listed: its confirm page is the SPA, whose fetch sends a real Origin.
+    '/api/v1/auth/unsubscribe',
   ]);
 
   function enforceAllowedOrigin(req: any, res: any, next: any) {
@@ -167,7 +172,7 @@ export function createRequestHelpers({
     const origin = req.headers.origin;
     if (origin) {
       if (isAllowedOrigin(origin, req.get('host'))) return next();
-      log.warn('csrf:origin-blocked', { origin, host: req.get('host'), method: req.method, path: req.path });
+      log.warn('csrf:origin-blocked', { origin, host: req.get('host'), method: req.method, path: redactInviteCodePath(req.path) });
       return sendError(res, 403, 'Invalid origin', ErrorCodes.FORBIDDEN);
     }
     // No Origin header below this point.
@@ -181,7 +186,7 @@ export function createRequestHelpers({
     if (!hasCookie && hasDirectAuthHeader(req)) return next();
     if (hasTrustedMutationHeader(req)) return next();
     if (!hasCookie) return next();
-    log.warn('csrf:missing-origin', { method: req.method, path: req.path, ip: getRequestIp(req) });
+    log.warn('csrf:missing-origin', { method: req.method, path: redactInviteCodePath(req.path), ip: getRequestIp(req) });
     return sendError(res, 403, 'Missing trusted origin', ErrorCodes.FORBIDDEN);
   }
 

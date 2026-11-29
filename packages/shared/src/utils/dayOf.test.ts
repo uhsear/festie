@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import type { CrewMeetingPoint, FestivalDay, FestivalSet, SosEntry } from '../types/domain';
 import {
   fmtStartsIn,
+  startsInIsRelative,
+  festivalStartCopy,
   fmtTimeLeft,
   fmtZonedClock,
   fmtZonedWeekday,
@@ -12,6 +14,7 @@ import {
   selectActiveSos,
   selectCrewWhereabouts,
   selectNowNext,
+  showsFestivalWeather,
   sosHeadline,
   sosWhen,
   zonedCalendarDayDiff,
@@ -112,6 +115,18 @@ describe('selectNowNext', () => {
   });
 });
 
+describe('showsFestivalWeather', () => {
+  const at = (date: string) => selectNowNext({ sets: SETS, days: DAYS, nowMs: ny(date, '12:00'), timeZone: TZ });
+  it('hides current weather after the festival and months before it', () => {
+    expect(showsFestivalWeather(at('2026-09-07'), ny('2026-09-07', '12:00'))).toBe(false);
+    expect(showsFestivalWeather(at('2026-04-05'), ny('2026-04-05', '12:00'))).toBe(false);
+  });
+  it('shows it during the festival and in the last days before it', () => {
+    expect(showsFestivalWeather(at('2026-09-04'), ny('2026-09-04', '12:00'))).toBe(true);
+    expect(showsFestivalWeather(at('2026-09-02'), ny('2026-09-02', '12:00'))).toBe(true);
+  });
+});
+
 describe('time labels', () => {
   const now = ny('2026-09-04', '18:00');
   it('formats starts-in and time left', () => {
@@ -119,6 +134,9 @@ describe('time labels', () => {
     expect(fmtStartsIn(now + 25 * 60_000, now, TZ)).toBe('in 25m');
     expect(fmtStartsIn(now + 190 * 60_000, now, TZ)).toBe('in 3h 10m');
     expect(fmtStartsIn(ny('2026-09-05', '20:00'), now, TZ)).toBe('Sat 8:00 PM');
+    expect(startsInIsRelative(now + 30_000, now)).toBe(true);
+    expect(startsInIsRelative(now + 719 * 60_000, now)).toBe(true);
+    expect(startsInIsRelative(now + 720 * 60_000, now)).toBe(false);
     expect(fmtTimeLeft(now + 65 * 60_000, now)).toBe('1h 5m left');
     expect(fmtZonedClock(ny('2026-09-05', '00:30'), TZ)).toBe('12:30 AM');
   });
@@ -357,5 +375,38 @@ describe('selectCrewWhereabouts status freshness', () => {
   it('labels at-stage with the stage name', () => {
     const rows = run([st('a', 'at-stage', '2026-09-04T20:30:00Z', 'Main Stage')]);
     expect(rows[0]!.statusLabel).toBe('At Main Stage');
+  });
+});
+
+describe('festivalStartCopy', () => {
+  const TZ = 'America/New_York';
+  // Sunday 2026-12-27 00:00 in New York.
+  const SUNDAY = Date.parse('2026-12-27T05:00:00Z');
+  const now30 = SUNDAY - 30 * 86_400_000 + 3_600_000;
+
+  it('a date-only festival 30 days out says the count, the date and that times are missing, once each', () => {
+    const copy = festivalStartCopy(SUNDAY, false, now30, TZ);
+    expect(copy).toEqual({ lead: '30 days', title: 'Sun, Dec 27', body: "Set times aren't out yet." });
+    expect(Object.values(copy).join(' ')).not.toMatch(/Starts|In 30/);
+  });
+
+  it('a timed festival far out names the first set instead of repeating the day count', () => {
+    const first = SUNDAY + 20 * 3_600_000;
+    const copy = festivalStartCopy(first, true, now30, TZ);
+    expect(copy.body).toBe(`First set Sun ${fmtZonedClock(first, TZ)}`);
+  });
+
+  it('counts down within half a day, and shows only the weekday while times are missing', () => {
+    const soon = SUNDAY + 20 * 3_600_000;
+    expect(festivalStartCopy(soon, true, soon - 3 * 3_600_000, TZ)).toEqual({
+      lead: 'in 3h',
+      title: `Starts Sun ${fmtZonedClock(soon, TZ)}`,
+      body: 'First set in 3h.',
+    });
+    expect(festivalStartCopy(SUNDAY, false, SUNDAY - 3_600_000, TZ)).toEqual({ title: 'Starts Sun' });
+  });
+
+  it('falls back when no start is known', () => {
+    expect(festivalStartCopy(null, false, now30, TZ)).toEqual({ title: 'Not started yet' });
   });
 });

@@ -5,7 +5,7 @@ import CaughtPage from './caught';
 
 const mocks = vi.hoisted(() => ({
   wrap: null as unknown,
-  fail: false,
+  fail: false as boolean | 'notFound',
   current: { id: 'f1' } as { id: string } | null,
   search: { festival: 'f1' } as { festival?: string },
   markCaught: vi.fn(async () => ({})),
@@ -14,10 +14,16 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@tanstack/react-router', () => ({ useSearch: () => mocks.search }));
 vi.mock('@festie/shared/services', () => {
   const load = async () => {
+    if (mocks.fail === 'notFound') throw Object.assign(new Error('not found'), { status: 404 });
     if (mocks.fail) throw new Error('boom');
     return JSON.parse(JSON.stringify(mocks.wrap));
   };
-  return { api: { get: vi.fn(load) }, fetchWrap: vi.fn(load), markCaught: mocks.markCaught };
+  return {
+    api: { get: vi.fn(load) },
+    fetchWrap: vi.fn(load),
+    isApiClientError: (e: unknown) => !!e && typeof e === 'object' && 'status' in e,
+    markCaught: mocks.markCaught,
+  };
 });
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toastError: vi.fn() }) }));
 vi.mock('@festie/shared/stores', () => {
@@ -37,8 +43,8 @@ vi.mock('@festie/shared/stores', () => {
   return { useFestivalStore: hook, useAuthStore: hook };
 });
 vi.mock('../components/features/RatingButtons', () => ({
-  default: ({ onRated }: { onRated?: (n: number) => void }) => (
-    <button type="button" onClick={() => onRated?.(5)}>
+  default: ({ onRated, showCaption }: { onRated?: (n: number) => void; showCaption?: boolean }) => (
+    <button type="button" data-show-caption={String(showCaption)} onClick={() => onRated?.(5)}>
       rate-five
     </button>
   ),
@@ -101,30 +107,56 @@ describe('CaughtPage', () => {
     mocks.wrap = { festival, planned: [planned({ caught: true }), planned({ setId: 'c', artist: 'C', caught: false })] };
     renderPage();
     expect(await screen.findByRole('heading', { level: 2, name: 'Friday' })).toBeInTheDocument();
-    expect(screen.getByText('1 seen · 1 skipped')).toBeInTheDocument();
+    expect(screen.getByText('1 seen · 1 missed')).toBeInTheDocument();
   });
 
-  it('toggles Saw it and Skipped through markCaught', async () => {
+  it('toggles Saw it and Missed it through markCaught', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Saw Artist A' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Saw it, Artist A' }));
     expect(mocks.markCaught).toHaveBeenLastCalledWith('a', true, 'u1');
-    expect(screen.getByRole('button', { name: 'Saw Artist A' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Saw Artist A' }));
+    expect(screen.getByRole('button', { name: 'Saw it, Artist A' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Saw it, Artist A' }));
     expect(mocks.markCaught).toHaveBeenLastCalledWith('a', null, 'u1');
-    fireEvent.click(screen.getByRole('button', { name: 'Skipped Artist A' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Missed it, Artist A' }));
     expect(mocks.markCaught).toHaveBeenLastCalledWith('a', false, 'u1');
   });
 
-  it('says Not played yet for a future set and shows no buttons', async () => {
+  it('says the festival has not started, with no list or add button, for an upcoming festival', async () => {
     mocks.wrap = { festival: future, planned: [planned({})] };
     renderPage();
-    expect(await screen.findByText('Not played yet')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Saw Artist A' })).toBeNull();
+    expect(await screen.findByText("The festival hasn't started")).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Saw it, Artist A' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a set I caught' })).toBeNull();
   });
 
-  it('marks a rated set as seen', async () => {
+  it('says the festival is not found on a 404', async () => {
+    mocks.fail = 'notFound';
     renderPage();
-    fireEvent.click((await screen.findAllByText('rate-five'))[0]!);
+    expect(await screen.findByText('Festival not found')).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load your sets")).toBeNull();
+  });
+
+  it('shows the rating scale only after Saw it, and prints the caption once for the page', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'Saw it, Artist A' });
+    // Artist B is already marked seen, Artist A is not.
+    expect(screen.getAllByText('rate-five')).toHaveLength(1);
+    expect(screen.getAllByText('Tap to rate this set')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Saw it, Artist A' }));
+    const scales = screen.getAllByText('rate-five');
+    expect(scales).toHaveLength(2);
+    for (const scale of scales) expect(scale).toHaveAttribute('data-show-caption', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Missed it, Artist A' }));
+    expect(screen.getAllByText('rate-five')).toHaveLength(1);
+  });
+
+  it('marks a set as seen when it is rated', async () => {
+    mocks.wrap = { festival, planned: [planned({ caught: false })], caughtExtra: [] };
+    renderPage();
+    await screen.findByRole('button', { name: 'Saw it, Artist A' });
+    expect(screen.queryByText('rate-five')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Saw it, Artist A' }));
+    fireEvent.click(screen.getByText('rate-five'));
     expect(mocks.markCaught).toHaveBeenCalledWith('a', true, 'u1');
   });
 
@@ -145,7 +177,16 @@ describe('CaughtPage', () => {
     mocks.wrap = { festival, planned: [] };
     renderPage();
     expect(await screen.findByText('Nothing to check off yet')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add a set I caught' })).toBeInTheDocument();
+    const add = screen.getByRole('button', { name: 'Add a set I caught' });
+    // The only action on an empty page: filled and centred, as the empty-state copy above it is.
+    expect(add.className).toContain('bg-accent-aqua');
+    expect(add.parentElement!.className).toContain('justify-center');
+  });
+
+  it('keeps the add button a quiet chip when the list has rows', async () => {
+    renderPage();
+    const add = await screen.findByRole('button', { name: 'Add a set I caught' });
+    expect(add.className).not.toContain('bg-accent-aqua');
   });
 
   it('shows a retry action when the load fails', async () => {

@@ -68,6 +68,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: false
+          # Pinned so a new upstream rule never changes the verdict unreviewed. The action
+          # scans every commit in the PR range (full history is fetched above) and fails on a finding.
+          GITLEAKS_VERSION: 8.21.2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -387,6 +390,12 @@ jobs:
       - run: npm ci
       - name: Cross-workspace version parity (syncpack)
         run: npx syncpack lint
+      # Legal pages ship on every deploy, so a [TODO placeholder must never reach main.
+      - name: Legal text has no placeholders
+        run: npm run check:legal
+      # Launch-surface grounds must match the token, and the design ratchet's planted-offender tests must pass.
+      - name: Ground colour and design ratchet
+        run: npm run check:ground && npm run check:design
 
       # ── API schema drift gate ────────────────────────────────────────────────
       # Save the committed spec BEFORE regenerating so oasdiff can compare the

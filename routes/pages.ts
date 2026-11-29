@@ -41,19 +41,21 @@ export default function createPageRoutes(deps: RouteDeps) {
     const origin = requestOrigin(req);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=60');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    // The URL carries a join code, so keep invite pages out of search results.
+    res.setHeader('X-Robots-Tag', 'noindex');
     try {
       const result = await loadInvitePreview({ stores, getFestivalById }, code);
       if (result.status === 'ok') {
-        return res.status(200).send(renderInviteJoinPage({ ...result.preview, inviteCode: code, origin }));
+        return res.status(200).send(renderInviteJoinPage({ ...result.preview, memberInitials: result.memberInitials, festivalTimeZone: result.festivalTimeZone, inviteCode: code, origin }));
       }
       return res
         .status(INVITE_ERROR_STATUS[result.status])
-        .send(renderInviteErrorPage(origin, INVITE_ERROR_MESSAGES[result.status]));
+        .send(renderInviteErrorPage(INVITE_ERROR_MESSAGES[result.status]));
     } catch (error: any) {
       log.error('crew invite page failed', { error: error.message });
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(500).send(renderInviteErrorPage(origin, INVITE_ERROR_MESSAGES.failed));
+      return res.status(500).send(renderInviteErrorPage(INVITE_ERROR_MESSAGES.failed));
     }
   });
 
@@ -97,7 +99,7 @@ export default function createPageRoutes(deps: RouteDeps) {
     const slug = String(req.params.slug || '');
     const origin = config.PUBLIC_ORIGIN || `${req.protocol}://${req.get('host')}`;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'");
     res.setHeader('X-Robots-Tag', 'noindex');
     try {
       const festival = await loadPublicFestival(slug);
@@ -189,6 +191,9 @@ export default function createPageRoutes(deps: RouteDeps) {
   // Static page routes (serve HTML files without .html extension)
   router.get('/privacy', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'privacy.html')));
   router.get('/terms', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'terms.html')));
+  router.get('/dmca', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'dmca.html')));
+  // Account deletion instructions for the App Store and Google Play. Public: readable without signing in.
+  router.get('/delete-account', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'delete-account.html')));
   router.get('/security-whitepaper', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'security-whitepaper.html')));
 
   // SPA fallback - serve index.html for non-API, non-static routes.

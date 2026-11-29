@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@festie/shared/services/api';
+import { colors } from '@festie/shared/tokens';
 import { uploadSiteplanImage } from '@festie/shared/services';
 import {
   amenityCount,
@@ -26,6 +27,9 @@ import {
   isHttpsUrl,
   clampOpacity,
   SITEPLAN_DEFAULT_OPACITY,
+  isPmtilesInput,
+  PMTILES_PATH_RE,
+  setOfflineBasemap,
   SITEPLAN_CORNER_LABELS,
   SITEPLAN_CORNER_COUNT,
 } from '@festie/shared/utils';
@@ -35,6 +39,7 @@ import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
 import MapAmenitiesPanel from './MapAmenitiesPanel';
+import MapBasemapPanel from './MapBasemapPanel';
 import MapSiteplanPanel from './MapSiteplanPanel';
 import MapZonesPanel from './MapZonesPanel';
 import type { ArmedTarget, Vertex } from './festivalMapEditorTypes';
@@ -77,7 +82,7 @@ interface StageEdit {
   longitude: number | null;
 }
 
-const DEFAULT_STAGE_COLOR = '#6a6a88';
+const DEFAULT_STAGE_COLOR = colors.stage.fallback;
 const MAX_SITEPLAN_BYTES = 10 * 1024 * 1024;
 
 export interface FestivalMapEditorProps {
@@ -123,6 +128,9 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
   const [siteplanUrl, setSiteplanUrl] = useState('');
   const [siteplanOpacity, setSiteplanOpacity] = useState<number>(SITEPLAN_DEFAULT_OPACITY);
   const [draftCorners, setDraftCorners] = useState<Vertex[]>([]);
+  // Offline basemap: the typed file and credit. A value that is not valid is shown but never put in mapConfig.
+  const [basemapUrl, setBasemapUrl] = useState('');
+  const [basemapCredit, setBasemapCredit] = useState('');
   const isPlacingSiteplan = armed?.kind === 'siteplan';
   // Snapshot of what was loaded or last saved; the editor is dirty when it differs.
   const [snapshot, setSnapshot] = useState<string | null>(null);
@@ -159,6 +167,8 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
       const existingSp = extractSiteplan(full.mapConfig ?? null);
       setSiteplanUrl(existingSp?.imageUrl ?? '');
       setSiteplanOpacity(existingSp?.opacity ?? SITEPLAN_DEFAULT_OPACITY);
+      setBasemapUrl(full.mapConfig?.offlineBasemap?.pmtilesUrl ?? '');
+      setBasemapCredit(full.mapConfig?.offlineBasemap?.attribution ?? '');
     } catch {
       setLoadError(true);
     } finally {
@@ -196,6 +206,12 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
     if (isPlacingSiteplan && draftCorners.length === SITEPLAN_CORNER_COUNT && isHttpsUrl(siteplanUrl)) {
       const sp = buildSiteplan(siteplanUrl, draftCorners, siteplanOpacity);
       if (sp) cfg = setSiteplan(cfg, sp);
+    }
+    // A typed /tiles/ path becomes an absolute URL only when the server saves it, so resolve it here to
+    // let the preview use the file before Save.
+    const typed = cfg?.offlineBasemap?.pmtilesUrl;
+    if (cfg && typeof typed === 'string' && PMTILES_PATH_RE.test(typed)) {
+      cfg = setOfflineBasemap(cfg, `${window.location.origin}${typed}`, cfg.offlineBasemap?.attribution);
     }
     return cfg;
   }, [
@@ -319,6 +335,14 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
   };
   const removeZoneById = (zoneId: string) => editMapConfig((prev) => removeZone(prev, zoneId));
 
+  const onBasemapChange = (url: string, credit: string) => {
+    setBasemapUrl(url);
+    setBasemapCredit(credit);
+    const value = url.trim();
+    if (value === '') editMapConfig((prev) => (prev ? setOfflineBasemap(prev, null) : prev));
+    else if (isPmtilesInput(value)) editMapConfig((prev) => setOfflineBasemap(prev, value, credit));
+  };
+
   // ── Site-plan overlay controls (Phase 4B) ──────────────────────────────────
   // The committed site plan (corners + url + opacity), if any.
   const committedSiteplan = useMemo(() => extractSiteplan(mapConfig), [mapConfig]);
@@ -393,8 +417,15 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
   // Committed zones (the draft preview is rendered separately via previewConfig).
   const placedZones = useMemo(() => extractZones(mapConfig), [mapConfig]);
 
+  // A typed value that is not valid is never put in mapConfig, so saving would silently keep the old one.
+  const basemapInvalid = scope === 'admin' && basemapUrl.trim() !== '' && !isPmtilesInput(basemapUrl.trim());
+
   const handleSave = async () => {
-    if (!detail) return;
+    if (!detail || basemapInvalid) return;
+    if (draftVertices.length > 0) {
+      toast('Finish or cancel the zone you are drawing, then save the map.', 'error');
+      return;
+    }
     const payload: Record<string, unknown> = {
       name: detail.name?.trim() || name.trim(),
       location: detail.location?.trim() || '',
@@ -439,7 +470,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
         <p className="text-sm text-text-secondary">Couldn’t load this festival.</p>
         <button
           onClick={() => void load()}
-          className="px-4 py-2 rounded-lg bg-accent-aqua text-bg-primary hover:opacity-80 transition-opacity text-sm font-medium"
+          className="px-4 py-2 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-80 transition-opacity text-sm font-medium"
         >
           Try again
         </button>
@@ -472,7 +503,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
         </Suspense>
         {armed && (
           <div
-            className="absolute top-2 left-1/2 -translate-x-1/2 z-[1] flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent-aqua text-bg-primary text-xs font-medium shadow-lg pointer-events-none"
+            className="absolute top-2 left-1/2 -translate-x-1/2 z-[1] flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent-aqua text-[var(--text-on-light-accent)] text-xs font-medium shadow-lg pointer-events-none"
             role="status"
           >
             {armed.kind === 'venue'
@@ -480,7 +511,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
               : armed.kind === 'move-amenity'
                 ? `Click the map where ${amenityFeatures.find((f) => f.properties.id === armed.id)?.properties.label || 'this amenity'} should go`
                 : armed.kind === 'move-zone'
-                  ? `Click the map where the centre of ${placedZones.find((z) => z.id === armed.id)?.label || 'this zone'} should go`
+                  ? `Click the map where the center of ${placedZones.find((z) => z.id === armed.id)?.label || 'this zone'} should go`
                   : armed.kind === 'stage'
                     ? 'Click the map to set this stage’s location'
                     : armed.kind === 'amenity'
@@ -489,13 +520,15 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
                         ? draftCorners.length >= SITEPLAN_CORNER_COUNT
                           ? 'All 4 corners set — apply them below'
                           : `Click the ${SITEPLAN_CORNER_LABELS[draftCorners.length]} corner (${draftCorners.length}/${SITEPLAN_CORNER_COUNT})`
-                        : `Click the map to add zone points (${draftVertices.length} added — need 3+)`}
+                        : draftVertices.length >= 3
+                          ? `Finish the zone, or click the map to add more points (${draftVertices.length} added)`
+                          : `Click the map to add zone points (${draftVertices.length} added — need 3+)`}
           </div>
         )}
       </div>
 
       {/* Venue: the festival point the map camera and weather use */}
-      <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-lg p-4 space-y-3">
+      <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-3">
         <h3 className="type-label text-text-primary">Venue</h3>
         <p className="text-xs text-text-muted">
           {venue
@@ -515,7 +548,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
             onKeyDown={(e) => {
               if (e.key === 'Enter') applyVenueText();
             }}
-            className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
           />
           <Button size="sm" onClick={applyVenueText}>
             Use
@@ -529,7 +562,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
       </div>
 
       {/* Stage locations */}
-      <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-lg p-4">
+      <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4">
         <h3 className="type-label text-text-primary mb-3">{scope === 'manage' ? 'Drop a pin where each stage is' : 'Stage locations'}</h3>
         {stages.length === 0 ? (
           <div className="flex flex-wrap items-center gap-3">
@@ -575,9 +608,9 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
                     onClick={() => armStage(stage.id)}
                     aria-pressed={isArmed}
                     className={cn(
-                      'px-3 py-1.5 rounded-md text-xs font-medium transition-colors border',
+                      'px-3 py-1.5 min-h-11 rounded-md text-xs font-medium transition-colors border',
                       isArmed
-                        ? 'bg-accent-aqua text-bg-primary border-accent-aqua'
+                        ? 'bg-accent-aqua text-[var(--text-on-light-accent)] border-accent-aqua'
                         : 'bg-accent-aqua/20 text-accent-aqua border-transparent hover:bg-accent-aqua/30',
                     )}
                   >
@@ -629,6 +662,9 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
         onRemoveOverlay={removeSiteplanOverlay}
       />}
 
+      {/* Offline map. Organizations cannot set it: the server only accepts files Festie hosts for admins. */}
+      {scope === 'admin' && <MapBasemapPanel url={basemapUrl} attribution={basemapCredit} onChange={onBasemapChange} />}
+
       {/* Amenities */}
       <MapAmenitiesPanel
         amenityTotal={amenityCount(mapConfig)}
@@ -646,14 +682,14 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
         <button
           onClick={() => confirmLeave(onClose)}
           disabled={saving}
-          className="px-4 py-2 rounded-lg bg-bg-primary border border-glass-border text-text-primary hover:bg-bg-primary/80 transition-colors text-sm font-medium disabled:opacity-60"
+          className="px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-text-primary hover:bg-bg-primary/80 transition-colors text-sm font-medium disabled:opacity-60"
         >
           Cancel
         </button>
         <button
           onClick={() => void handleSave()}
-          disabled={saving}
-          className="px-4 py-2 rounded-lg bg-accent-aqua text-bg-primary hover:opacity-80 transition-opacity text-sm font-medium disabled:opacity-60"
+          disabled={saving || basemapInvalid}
+          className="px-4 py-2 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-80 transition-opacity text-sm font-medium disabled:opacity-60"
         >
           {saving ? 'Saving…' : 'Save map'}
         </button>

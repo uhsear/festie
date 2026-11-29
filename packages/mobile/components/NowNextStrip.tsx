@@ -15,6 +15,8 @@ import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useNowNext } from '../hooks/useNowNext';
 import LiveDot from './LiveDot';
 import AppPressable from './AppPressable';
+import ArtistName, { artistOpenActions } from './ArtistName';
+import SetChangeEnter from './SetChangeEnter';
 
 interface NowNextStripProps {
   /** Opens the full Now & Next surface (festival-mode screen). */
@@ -65,6 +67,8 @@ export default function NowNextStrip({ onPress }: NowNextStripProps) {
 
   const focus = nowSet ?? nextSet!;
   const isNow = !!nowSet;
+  // Concurrent live picks: the lead is the set ending first (same order as festival-mode); the rest fold into a count.
+  const moreLabel = isNow && current.length > 1 ? `+${current.length - 1} more live` : '';
   const name = artistDisplayName(focus.set, b2bSeparator);
   const stage = getStageName(focus.set.stageId) || '';
   // `upcoming` spans every festival day (not just today), so the soonest pick can
@@ -90,10 +94,11 @@ export default function NowNextStrip({ onPress }: NowNextStripProps) {
     : 0;
 
   const a11y = isNow
-    ? `Now playing: ${name}${stage ? ` at ${stage}` : ''}, ${timing}, ${Math.round(progressPct * 100)}% through. Open Now & Next.`
+    ? `Now playing: ${name}${stage ? ` at ${stage}` : ''}, ${timing}, ${Math.round(progressPct * 100)}% through.${moreLabel ? ` ${moreLabel}.` : ''} Open Now & Next.`
     : `Up next: ${name}${stage ? ` at ${stage}` : ''}, ${timing}. Open Now & Next.`;
 
   return (
+    <SetChangeEnter key={focus.set.id}>
     <AppPressable
       testID="now-next-strip"
       style={[styles.strip, isNow && styles.stripNow]}
@@ -101,21 +106,20 @@ export default function NowNextStrip({ onPress }: NowNextStripProps) {
       activeOpacity={0.85}
       accessibilityRole="button"
       accessibilityLabel={a11y}
+      {...artistOpenActions(focus.set, b2bSeparator)}
     >
       <View style={styles.labelCol}>
         {isNow ? (
           <LiveDot label="NOW" />
         ) : (
           <View style={styles.nextLabelRow}>
-            <Ionicons name="play-skip-forward" size={12} color={t.colors.text.secondary} />
+            <Ionicons name="play-skip-forward" size={t.iconSize.xs} color={t.colors.text.secondary} />
             <Text style={styles.nextLabel}>UP NEXT</Text>
           </View>
         )}
       </View>
       <View style={styles.info}>
-        <Text style={styles.artist} numberOfLines={2}>
-          {name}
-        </Text>
+        <ArtistName set={focus.set} separator={b2bSeparator} textStyle={styles.artist} numberOfLines={2} />
         <View style={styles.metaRow}>
           {stage ? (
             <Text style={styles.stage} numberOfLines={1}>
@@ -123,9 +127,14 @@ export default function NowNextStrip({ onPress }: NowNextStripProps) {
             </Text>
           ) : null}
           <Text style={[styles.timing, isNow && styles.timingNow]}>{timing}</Text>
+          {moreLabel ? (
+            <Text testID="now-next-more" style={[styles.timing, styles.timingNow]}>
+              {moreLabel}
+            </Text>
+          ) : null}
         </View>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={t.colors.text.muted} />
+      <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} />
 
       {/* Live scrubber along the strip's bottom edge. Static width (no
           animation needed — it re-renders on the hook's tick); clipped to the
@@ -136,6 +145,7 @@ export default function NowNextStrip({ onPress }: NowNextStripProps) {
         </View>
       ) : null}
     </AppPressable>
+    </SetChangeEnter>
   );
 }
 
@@ -164,12 +174,12 @@ const useStyles = makeStyles((t) => ({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: t.colors.accent.coral,
+    backgroundColor: t.colors.live.fill,
   },
-  // Currently-playing: coral accent rail (matches festival-mode's nowCard).
+  // Currently-playing: live accent rail (matches festival-mode's nowCard).
   stripNow: {
-    borderColor: t.colors.accent.coral,
-    backgroundColor: t.colors.ring.coral,
+    borderColor: t.colors.live.fill,
+    backgroundColor: t.colors.live.ring,
   },
   labelCol: {
     minWidth: 64,
@@ -211,6 +221,6 @@ const useStyles = makeStyles((t) => ({
     // Re-spread at 700 so the Bold cut loads (bare fontWeight fake-bolds on
     // Android over the weighted base family).
     ...typeStyle('caption', 700),
-    color: t.colors.accent.coral,
+    color: t.colors.live.text,
   },
 }));

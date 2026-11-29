@@ -21,7 +21,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useFestivalDataStore, useAuthStore, useUIStore, useNotificationPrefsStore } from '@festie/shared/stores';
+import { useFestivalDataStore, selectMyPicks, useAuthStore, useUIStore, useNotificationPrefsStore } from '@festie/shared/stores';
 import {
   usePicks,
   useCanPick,
@@ -30,6 +30,7 @@ import {
   useFestival,
   useSetMove,
   useCrew,
+  useUnblockedProfiles,
   useViewAs,
   useDebouncedNote,
   useSpotifyPreview,
@@ -40,6 +41,7 @@ import {
   formatSetWhen,
   reminderNoteSummary,
   primarySpotifyArtist,
+  spotifyAttributionFor,
   getSetStatus,
   artistDisplayName,
   artistSubtitle,
@@ -61,21 +63,24 @@ import {
 } from '@festie/shared/utils';
 import type { Priority } from '@festie/shared/types';
 import { useTokens, makeStyles, typeStyle, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../../hooks/useTokens';
-import DisplayWords from '../../components/DisplayWords';
 import { setReturnTo } from '../../lib/returnTo';
 import { safeStageColor } from '../../lib/stageColor';
 import { priorityColor } from '../../lib/priorityColor';
-import { PRIORITY_SYMBOLS, GUEST_PROMPT_COPY } from '@festie/shared/constants';
+import { PRIORITY_SYMBOLS, GUEST_PROMPT_COPY, genreChipLabel } from '@festie/shared/constants';
 import { PRIORITY_BUTTONS, priorityIconName } from '../../lib/prioritySymbol';
 import { useListBottomInset } from '../../hooks/useListBottomInset';
 import { ensureStageTextContrast } from '../../lib/stageTextContrast';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useNow } from '../../hooks/useNow';
 import Button from '../../components/Button';
+import SpotifyAttribution from '../../components/SpotifyAttribution';
 import EmptyState from '../../components/EmptyState';
+import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import RatingButtons from '../../components/RatingButtons';
 import ClashPrompt from '../../components/ClashPrompt';
+import ArtistSheetHost from '../../components/ArtistSheetHost';
+import { ArtistNameButton, ArtistNameRuns } from '../../components/ArtistName';
 import AlsoPickedSection from '../../components/AlsoPickedSection';
 import AlsoPlaysSection from '../../components/AlsoPlaysSection';
 import SetContextSection from '../../components/SetContextSection';
@@ -91,13 +96,16 @@ async function askNotificationPermission(artist: string): Promise<void> {
     const { status } = await Notifications.getPermissionsAsync();
     if (status !== 'undetermined') return;
     if (await AsyncStorage.getItem(REMINDER_ASK_DISMISSED_KEY)) return;
+    const dismissAsk = () => void AsyncStorage.setItem(REMINDER_ASK_DISMISSED_KEY, '1');
     Alert.alert(
       `Get a heads-up before ${artist}?`,
       'Allow notifications so Festie can remind you before sets start, even when the app is closed.',
       [
-        { text: 'Not now', style: 'cancel', onPress: () => void AsyncStorage.setItem(REMINDER_ASK_DISMISSED_KEY, '1') },
+        { text: 'Not now', style: 'cancel', onPress: dismissAsk },
         { text: 'Allow', onPress: () => void Notifications.requestPermissionsAsync() },
       ],
+      // Back counts as "Not now", so the ask does not return on every save.
+      { cancelable: true, onDismiss: dismissAsk },
     );
   } catch {
     // Best effort: the reminder is saved either way and the delivery line explains a missing permission.
@@ -163,10 +171,10 @@ export default function SetDetailScreen() {
   const sets = useFestivalDataStore((s) => s.sets);
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
   const nowMs = useNow(60_000);
-  const currentFestivalId = useFestivalDataStore((s) => s.currentFestivalId);
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
   const currentProfile = useFestivalDataStore((s) => s.currentProfile);
-  const allProfiles = useFestivalDataStore((s) => s.allProfiles);
+  const myPicks = useFestivalDataStore(selectMyPicks);
+  const allProfiles = useUnblockedProfiles();
   const days = useFestivalDataStore((s) => s.days);
   const stages = useFestivalDataStore((s) => s.stages);
 
@@ -194,7 +202,10 @@ export default function SetDetailScreen() {
     (async () => {
       try {
         const { festivalId } = await locateSet(setId);
-        if (festivalId && festivalId !== currentFestivalId) {
+        // currentFestivalId is set before the festival arrives, so only a loaded festival can be skipped.
+        const loaded = useFestivalDataStore.getState();
+        const alreadyLoaded = loaded.currentFestival?.id === festivalId && loaded.days.length > 0 && !loaded.isLoading;
+        if (festivalId && !alreadyLoaded) {
           await selectFestival(festivalId);
         }
         if (!useFestivalDataStore.getState().sets.some((x) => x.id === setId)) {
@@ -205,13 +216,15 @@ export default function SetDetailScreen() {
         setResolveFailed(true);
       }
     })();
-  }, [set, setId, currentFestivalId, selectFestival, resolveAttempt]);
+  }, [set, setId, selectFestival, resolveAttempt]);
 
   const b2bSeparator = currentFestival?.b2bSeparator;
 
   // ---- Derived display data (only computed when the set exists). ----------
   const artistName = set ? artistDisplayName(set, b2bSeparator) : '';
   const artistPhoto = set?.artists?.find((a) => a.photo)?.photo;
+  // Spotify photos and genres need the Spotify logo and a link back (Spotify Developer Policy II.4).
+  const spotifyAttribution = set ? spotifyAttributionFor(set.artists) : null;
 
   // Share the public universal link to this set (mirrors web's /set/$setId
   // route). festie.us is the registered universal-link host (app.json) and the
@@ -254,7 +267,7 @@ export default function SetDetailScreen() {
   const { minutes: myReminder, isDefault: reminderIsDefault } = reminderLeadForSet(
     set?.id ?? '',
     currentProfile?.reminders,
-    currentProfile?.picks as Record<string, Priority> | undefined,
+    myPicks as Record<string, Priority> | undefined,
     mustSeeLead,
   );
 
@@ -265,15 +278,15 @@ export default function SetDetailScreen() {
 
   // Conflicts: other picked sets whose times overlap this one (web parity).
   const conflicts = useMemo(() => {
-    if (!set || !currentProfile) return [];
+    if (!set || !myPicks) return [];
     const detected = detectConflicts(sets, (id: string) => {
-      const val = currentProfile.picks?.[id];
+      const val = myPicks[id];
       return (val as Priority) || null;
     });
     return detected
       .filter((c) => c.setA.id === set.id || c.setB.id === set.id)
       .map((c) => (c.setA.id === set.id ? c.setB : c.setA));
-  }, [sets, currentProfile, set]);
+  }, [sets, myPicks, set]);
 
   // Crew / who's going.
   const others = useMemo(() => {
@@ -461,8 +474,7 @@ export default function SetDetailScreen() {
       return (
         <View style={styles.container}>
           <CloseButton onPress={dismiss} style={[styles.floatingClose, { top: topInset }]} />
-          <EmptyState
-            icon="cloud-offline-outline"
+          <LoadErrorState
             title="You're offline"
             message="You're offline, so this set link can't open yet."
             action={{
@@ -492,7 +504,8 @@ export default function SetDetailScreen() {
   }
 
   return (
-    <View style={styles.container} accessibilityViewIsModal>
+    <View style={styles.container} accessibilityViewIsModal testID="set-sheet">
+      <ArtistSheetHost inSetSheet />
       {/* Faux drag handle removed — the native formSheet (SDK 56) renders a real
           grabber (sheetGrabberVisible). Share and close sit in their own header
           row, not floating over the content: absolutely positioned, they covered
@@ -506,7 +519,7 @@ export default function SetDetailScreen() {
           accessibilityLabel="Share set"
           hitSlop={8}
         >
-          <Ionicons name="share-outline" size={20} color={t.colors.text.secondary} />
+          <Ionicons name="share-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </TouchableOpacity>
         <CloseButton onPress={dismiss} />
       </View>
@@ -544,39 +557,12 @@ export default function SetDetailScreen() {
           ) : null}
           <View style={styles.artistText}>
             <Text style={styles.artist} accessibilityRole="header" maxFontSizeMultiplier={typeScaleCap('display-lg')}>
-              <DisplayWords text={artistName} fontSize={styles.artist.fontSize} />
+              <ArtistNameRuns set={set} separator={b2bSeparator} displayFontSize={styles.artist.fontSize} />
             </Text>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           </View>
         </View>
-        <Text style={styles.time}>{whenLine}</Text>
-        {move ? (
-          <Text style={styles.moved} accessibilityLabel={move.a11y}>
-            {move.line}
-          </Text>
-        ) : null}
-        {coord ? (
-          <View style={styles.stageActions}>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="map-outline"
-              label={MAP_COPY.showStageOnMap}
-              onPress={() => router.navigate(stageMapHref(set.stageId))}
-            />
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="compass-outline"
-              label={MAP_COPY.pointMeThere}
-              onPress={() => router.push(compassHref(stageName, coord))}
-            />
-          </View>
-        ) : null}
-
-        <AlsoPlaysSection set={set} nowMs={nowMs} />
-        <SetContextSection set={set} />
-
+        {spotifyAttribution ? <SpotifyAttribution href={spotifyAttribution.href} /> : null}
         {/* Priority picker: guests pick on this device */}
         {canPick ? (
           <View style={styles.section}>
@@ -602,11 +588,11 @@ export default function SetDetailScreen() {
                   >
                     <Ionicons
                       name={option.icon}
-                      size={16}
+                      size={t.iconSize.sm}
                       color={active ? t.colors.text.onLightAccent : t.colors.text.muted}
                     />
                     {active && pending ? (
-                      <Ionicons name="time-outline" size={14} color={t.colors.text.onLightAccent} />
+                      <Ionicons name="time-outline" size={t.iconSize.compact} color={t.colors.text.onLightAccent} />
                     ) : null}
                     <Text
                       style={[styles.priorityText, active && { color: t.colors.text.onLightAccent }]}
@@ -635,6 +621,34 @@ export default function SetDetailScreen() {
           </View>
         ) : null}
 
+        <Text style={styles.time}>{whenLine}</Text>
+        {move ? (
+          <Text style={styles.moved} accessibilityLabel={move.a11y}>
+            {move.line}
+          </Text>
+        ) : null}
+        {coord ? (
+          <View style={styles.stageActions}>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="map-outline"
+              label={MAP_COPY.showStageOnMap}
+              onPress={() => router.navigate(stageMapHref(set.stageId))}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="compass-outline"
+              label={MAP_COPY.pointMeThere}
+              onPress={() => router.push(compassHref(stageName, coord))}
+            />
+          </View>
+        ) : null}
+
+        <AlsoPlaysSection set={set} nowMs={nowMs} />
+        <SetContextSection set={set} />
+
         {/* Reminder and note / guest sign-in prompt */}
         {user ? (
           <>
@@ -647,11 +661,11 @@ export default function SetDetailScreen() {
                 accessibilityState={{ expanded: noteOpen }}
                 accessibilityLabel={`Reminder and note: ${reminderSummary}`}
               >
-                <Ionicons name="notifications-outline" size={16} color={t.colors.accent.aqua} />
+                <Ionicons name="notifications-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                 <Text style={styles.spotifyText} numberOfLines={1}>
                   {reminderSummary}
                 </Text>
-                <Ionicons name={noteOpen ? 'chevron-up' : 'chevron-down'} size={16} color={t.colors.text.secondary} />
+                <Ionicons name={noteOpen ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.secondary} />
               </TouchableOpacity>
               {noteOpen ? (
                 <>
@@ -702,7 +716,7 @@ export default function SetDetailScreen() {
                             onPress={() => router.push('/(tabs)/account')}
                             accessibilityRole="button"
                           >
-                            <Text style={styles.statusActionText}>Turn off in Account</Text>
+                            <Text style={styles.statusActionText}>Turn off in More</Text>
                           </TouchableOpacity>
                         </View>
                       ) : null}
@@ -738,7 +752,7 @@ export default function SetDetailScreen() {
                           <Text style={styles.statusWarn}>
                             {deliveryProblem === 'denied'
                               ? "Notifications are off for Festie, so this reminder can't reach you."
-                              : 'Set reminders are turned off in Account.'}
+                              : 'Set reminders are turned off in More.'}
                           </Text>
                           <TouchableOpacity
                             style={styles.statusAction}
@@ -793,14 +807,14 @@ export default function SetDetailScreen() {
                   spotifyOpen ? 'Hide player' : `Listen to ${preview?.artistName ?? spotifyArtist.name}`
                 }
               >
-                <Ionicons name="musical-note" size={16} color={t.colors.accent.aqua} />
+                <Ionicons name="musical-note" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                 <Text style={styles.spotifyText} numberOfLines={1}>
                   Listen
                   {preview?.trackName ? <Text style={styles.spotifyTrack}>{`  ${preview.trackName}`}</Text> : null}
                 </Text>
                 <Ionicons
                   name={spotifyOpen ? 'chevron-up' : 'chevron-down'}
-                  size={16}
+                  size={t.iconSize.sm}
                   color={t.colors.text.secondary}
                 />
               </TouchableOpacity>
@@ -859,7 +873,7 @@ export default function SetDetailScreen() {
               "N scheduling conflicts" box that used to sit below was the
               duplicate coral surface and has been removed. ClashPrompt also keeps a
               quiet "Clashes with" line after "Keep both". */}
-        {currentProfile && conflicts.length > 0 ? (
+        {conflicts.length > 0 ? (
           <ClashPrompt
             currentSet={set}
             conflicts={conflicts}
@@ -885,7 +899,7 @@ export default function SetDetailScreen() {
           <View style={styles.chipRow}>
             {allGenres.map((g) => (
               <View key={g} style={styles.chip}>
-                <Text style={styles.chipText}>{g}</Text>
+                <Text style={styles.chipText}>{genreChipLabel(g)}</Text>
               </View>
             ))}
           </View>
@@ -901,7 +915,7 @@ export default function SetDetailScreen() {
               if (visible.length === 0) return null;
               return (
                 <View key={`${entry.name}-${i}`}>
-                  {isB2B ? <Text style={styles.sectionLabel}>{entry.name}</Text> : null}
+                  {isB2B ? <ArtistNameButton name={entry.name} textStyle={styles.sectionLabel} /> : null}
                   <View style={styles.linkRow}>
                     {visible.map(([key, url]) => (
                       <TouchableOpacity
@@ -936,7 +950,7 @@ export default function SetDetailScreen() {
                 <View style={styles.crewInfo} accessible accessibilityLabel={`${o.name}, ${meta.label}`}>
                   <View style={[styles.crewDot, { backgroundColor: getAvatarColor(o.name) }]} />
                   <Text style={styles.crewName}>{o.name}</Text>
-                  <Ionicons name={meta.icon} size={12} color={priorityColor(t, o.priority)} />
+                  <Ionicons name={meta.icon} size={t.iconSize.xs} color={priorityColor(t, o.priority)} />
                   <Text style={[styles.crewPriority, { color: priorityColor(t, o.priority) }]}>{meta.label}</Text>
                 </View>
                 {crewScoped && viewAs.canView(o.profileId) ? (
@@ -1026,6 +1040,7 @@ function CloseButton({ onPress, style }: { onPress: () => void; style?: StylePro
       activeOpacity={0.7}
       accessibilityRole="button"
       accessibilityLabel="Close detail"
+      testID="set-sheet-close"
       hitSlop={8}
     >
       <Ionicons name="close" size={t.iconSize.md} color={t.colors.text.secondary} />
@@ -1144,7 +1159,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.secondary,
   },
   chipText: {
-    ...typeStyle('micro'),
+    ...typeStyle('label'),
     color: t.colors.text.secondary,
   },
   linkRow: {

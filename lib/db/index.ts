@@ -15,6 +15,7 @@ import createPollsStore from './stores/polls.js';
 import { createRatingsStore } from './stores/ratings.js';
 import { createExpensesStore } from './stores/expenses.js';
 import { createActivityStore } from './stores/activity.js';
+import { createModerationStore } from './stores/moderation.js';
 import { createCalendarTokensStore } from './stores/calendar-tokens.js';
 import { createShareLinksStore } from './stores/share-links.js';
 import { createEmailTokensStore } from './stores/email-tokens.js';
@@ -24,6 +25,7 @@ import { createTimeReleasesStore } from './stores/time-releases.js';
 import { createAnnouncementsStore } from './stores/announcements.js';
 import { createIdentitiesStore } from './stores/identities.js';
 import { createArtistsStore } from './stores/artists.js';
+import { createArtistMatchReviewStore } from './stores/artist-match-review.js';
 import { createOrganizationsStore } from './stores/organizations.js';
 import { createFestivalReviewStore } from './stores/festival-review.js';
 import { createAnalyticsStore } from './stores/analytics.js';
@@ -70,6 +72,7 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
   const ratings = createRatingsStore(pool);
   const expenses = createExpensesStore(pool);
   const activity = createActivityStore(pool);
+  const moderation = createModerationStore(pool);
   const calendarTokens = createCalendarTokensStore(pool);
   const shareLinks = createShareLinksStore(pool);
   const emailTokens = createEmailTokensStore(pool);
@@ -79,6 +82,7 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
   const announcements = createAnnouncementsStore(pool);
   const identities = createIdentitiesStore(pool);
   const artists = createArtistsStore(pool);
+  const artistMatchReview = createArtistMatchReviewStore(pool, artists);
   const organizations = createOrganizationsStore(pool);
   const festivalReview = createFestivalReviewStore(pool);
   const analytics = createAnalyticsStore(pool);
@@ -106,6 +110,7 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
     ratings,
     expenses,
     activity,
+    moderation,
     calendarTokens,
     shareLinks,
     refreshTokens,
@@ -118,6 +123,7 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
     announcements,
     identities,
     artists,
+    artistMatchReview,
     organizations,
     festivalReview,
     analytics,

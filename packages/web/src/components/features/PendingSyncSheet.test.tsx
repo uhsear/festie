@@ -32,6 +32,7 @@ vi.mock('@festie/shared/stores/uiStore', () => {
     dismissFailedSync,
     clearFailedSync,
   });
+  (mockStore as unknown as { subscribe: () => () => void }).subscribe = () => () => {};
   return { useUIStore: mockStore };
 });
 
@@ -85,6 +86,13 @@ describe('PendingSyncSheet', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText('Add meeting point')).toBeInTheDocument();
     expect(screen.getByText('Conflict')).toBeInTheDocument();
+  });
+
+  it('names each row in its Retry and Dismiss buttons', () => {
+    setStoreState([item({ clientId: 'a', label: 'Add meeting point: Doomed one' }), item({ clientId: 'b', label: 'Update picks' })]);
+    render(<PendingSyncSheet onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Retry Add meeting point: Doomed one' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dismiss Update picks' })).toBeInTheDocument();
   });
 
   it('dismisses a single item from the store and storage via its Dismiss button', async () => {

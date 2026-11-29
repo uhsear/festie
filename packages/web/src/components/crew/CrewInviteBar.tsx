@@ -18,9 +18,11 @@ interface CrewInviteBarProps {
   isOwner: boolean;
   /** ISO timestamp from the crew's `inviteExpiresAt`; omitted when the invite does not expire. */
   expiresAt?: string | null;
+  memberCount?: number;
+  maxMembers?: number | null;
 }
 
-export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, expiresAt }: CrewInviteBarProps) {
+export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, expiresAt, memberCount, maxMembers }: CrewInviteBarProps) {
   const { toast, toastError } = useToast();
   const regenerateInvite = useCrewStore((s) => s.regenerateInvite);
   const setCrewLocked = useCrewStore((s) => s.setCrewLocked);
@@ -43,14 +45,14 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      // Clipboard blocked or missing: prompt() shows the link pre-selected.
-      window.prompt('Copy this invite link', url);
+      // Clipboard blocked or missing. prompt() is suppressed in many webviews, so show the link in a toast.
+      toast(`Couldn't copy the link. Share it by hand: ${url}`, 'error', 10000);
       return;
     }
     setCopiedCode(true);
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => setCopiedCode(false), 2000);
-  }, [inviteCode]);
+  }, [inviteCode, toast]);
 
   const handleShare = useCallback(async () => {
     const url = buildJoinUrl(inviteCode, window.location.origin);
@@ -68,6 +70,7 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
 
   const expiry = formatInviteExpiry(expiresAt);
   const expiryText = expiry === 'Expired' && !isOwner ? 'Expired. Ask the crew owner for a new link.' : expiry;
+  const full = memberCount != null && !!maxMembers && memberCount >= maxMembers;
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const handleRegenerate = useCallback(async () => {
@@ -102,9 +105,9 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
 
   return (
     <div className="py-1.5 px-2 rounded-lg bg-bg-card border border-border space-y-1.5">
-    <div className="flex items-center gap-2">
-      <Copy className="w-3.5 h-3.5 text-text-muted flex-shrink-0" aria-hidden="true" />
-      <span className="text-xs text-text-secondary truncate">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+      <Copy className="w-4 h-4 text-text-muted flex-shrink-0" aria-hidden="true" />
+      <span className="text-xs text-text-secondary shrink-0">
         Invite: <span className="text-text-primary font-mono">{inviteCode}</span>
       </span>
       {expiryText && <span className="text-xs text-text-muted whitespace-nowrap">{expiryText}</span>}
@@ -117,7 +120,7 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
             aria-label="Regenerate invite code"
             className="!py-1 !px-2.5 min-w-11 text-xs"
           >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
           </Button>
         )}
         {canNativeShare && (
@@ -127,7 +130,7 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
             aria-label="Share invite link"
             className="!py-1 !px-2.5 min-w-11 text-xs"
           >
-            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <Share2 className="w-4 h-4" aria-hidden="true" />
           </Button>
         )}
         <Button
@@ -136,12 +139,12 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
           aria-label="Show QR code"
           className="!py-1 !px-2.5 min-w-11 text-xs"
         >
-          <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+          <QrCode className="w-4 h-4" aria-hidden="true" />
         </Button>
         <Button
           variant={copiedCode ? 'primary' : 'secondary'}
           onClick={handleCopy}
-          className={`!py-1 !px-2.5 text-xs ${copiedCode ? 'animate-[crew-copy-pulse_260ms_var(--ease-out,ease-out)] motion-reduce:!animate-none' : ''}`}
+          className={`!py-1 !px-2.5 text-xs ${copiedCode ? 'animate-[crew-copy-pulse_var(--duration-slow)_var(--ease-out)] motion-reduce:!animate-none' : ''}`}
         >
           {copiedCode ? <><Check className="w-4 h-4" aria-hidden="true" /> Copied</> : 'Copy link'}
         </Button>
@@ -164,10 +167,11 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
           />
         </div>
       )}
+      {full && <p className="text-xs text-text-secondary">{crewCopy.inviteCrewFull(isOwner)}</p>}
       <div role="status">
         {inviteLocked && (
           <p className="text-xs text-text-secondary inline-flex items-center gap-1">
-            <Lock className="w-3 h-3" aria-hidden="true" />
+            <Lock className="w-4 h-4" aria-hidden="true" />
             {COPY.crewLock.lockedLine}
           </p>
         )}

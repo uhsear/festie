@@ -20,27 +20,30 @@ export default function OfflineStatusChip({ remind = false }: { remind?: boolean
   return <Chip festivalId={festivalId} remind={remind} />;
 }
 
+const CHIP_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
+
 function Chip({ festivalId, remind }: { festivalId: string; remind: boolean }) {
   const t = useTokens();
   const styles = useStyles();
-  const { summary, download, isDownloading } = useOfflineDownload(festivalId);
+  const { summary, download, isDownloading, hasMap } = useOfflineDownload(festivalId);
   // Only one surface (the festival home) owns the day-before reminder.
-  useOfflinePackReminder(festivalId, summary.overall === 'ready', remind);
+  useOfflinePackReminder(festivalId, summary.overall === 'ready', remind, hasMap);
 
   if (summary.hidden) return null;
 
   const { overall } = summary;
-  const label =
-    overall === 'partial' ? 'Offline download incomplete · Retry' : offlineStatusLabel(summary);
-  const icon =
-    overall === 'ready' ? 'checkmark-circle' : overall === 'partial' ? 'alert-circle' : 'download-outline';
-  const iconColor =
-    overall === 'ready' ? t.colors.accent.aqua : overall === 'partial' ? t.colors.accent.coral : t.colors.text.muted;
+  // Coral and "incomplete" only when a step failed; unsaved steps are neutral.
+  const failed = overall === 'partial' && summary.hasError;
+  const label = failed ? 'Offline download incomplete · Retry' : offlineStatusLabel(summary, undefined, hasMap);
+  const a11yLabel =
+    overall === 'partial' && summary.pending.length ? `${label}. Not saved yet: ${summary.pending.join(', ')}` : label;
+  const icon = overall === 'ready' ? 'checkmark-circle' : failed ? 'alert-circle' : 'download-outline';
+  const iconColor = overall === 'ready' ? t.colors.accent.aqua : failed ? t.colors.accent.coral : t.colors.text.muted;
 
   const content = (
     <>
       <View style={styles.chipBg} pointerEvents="none" />
-      <Ionicons name={icon} size={14} color={iconColor} />
+      <Ionicons name={icon} size={t.iconSize.compact} color={iconColor} />
       {/* Trailing NBSP absorbs Fabric's single-line under-measure (see FreshnessChip). */}
       <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE} textBreakStrategy="simple">
         {label + '\u00A0'}
@@ -64,8 +67,9 @@ function Chip({ festivalId, remind }: { festivalId: string; remind: boolean }) {
         style={[styles.chip, styles.chipButton]}
         onPress={download}
         disabled={isDownloading}
+        hitSlop={CHIP_HIT_SLOP}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={a11yLabel}
         accessibilityState={{ busy: isDownloading, disabled: isDownloading }}
         activeOpacity={0.8}
       >
@@ -87,8 +91,9 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[1],
   },
+  // 32 pt like the phase chips beside it on the Lineup; hitSlop restores the 44 pt target.
   chipButton: {
-    minHeight: 44,
+    minHeight: 32,
   },
   // Bg lives on an absolutely-positioned sibling so the Text is never clipped
   // to the rounded bounds on Android (same pattern as FreshnessChip).

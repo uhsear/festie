@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useUIStore } from '../stores/uiStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useCrewStore } from '../stores/crewStore';
+import { useModerationStore } from '../stores/moderationStore';
 import { useNotificationPrefsStore, DEFAULT_NOTIFICATION_PREFS } from '../stores/notificationPrefsStore';
 import type { Socket } from '../services/socket';
 import { useRealtimeStoreSync } from './useRealtimeSync';
@@ -171,6 +172,17 @@ describe('useRealtimeStoreSync: event handlers', () => {
     expect(selectCrew).toHaveBeenCalledWith('c1');
   });
 
+  it('re-selects the active crew when a member leaves or the crew is renamed', () => {
+    mount();
+    socket.fire('crew:member-left', { crewId: 'c1' });
+    flush();
+    expect(selectCrew).toHaveBeenCalledTimes(1);
+    expect(selectCrew).toHaveBeenLastCalledWith('c1');
+    socket.fire('crew:updated', { crewId: 'c1' });
+    flush();
+    expect(selectCrew).toHaveBeenCalledTimes(2);
+  });
+
   it('applies a crew status only for the open crew', () => {
     mount();
     socket.fire('crew:status-updated', { status: { crew_id: 'other' } });
@@ -181,12 +193,31 @@ describe('useRealtimeStoreSync: event handlers', () => {
     expect(applyStatusUpdate).toHaveBeenCalledWith(row);
   });
 
+  it('drops a blocked user status and still applies another crewmate', () => {
+    useModerationStore.setState({ blockedUserIds: ['bad'] });
+    mount();
+    socket.fire('crew:status-updated', { status: { crew_id: 'c1', user_id: 'bad' } });
+    expect(applyStatusUpdate).not.toHaveBeenCalled();
+    const row = { crew_id: 'c1', user_id: 'ok' };
+    socket.fire('crew:status-updated', { status: row });
+    expect(applyStatusUpdate).toHaveBeenCalledWith(row);
+    useModerationStore.setState({ blockedUserIds: [] });
+  });
+
   it('maps the server presence payload (online) to online users and ignores one without it', () => {
     mount();
     socket.fire('presence:update', {});
     expect(setOnlineUsers).not.toHaveBeenCalled();
     socket.fire('presence:update', { online: [{ userId: 'u1', username: 'Ann', avatarUrl: 'a.png' }] });
     expect(setOnlineUsers).toHaveBeenCalledWith([{ id: 'u1', name: 'Ann', avatar: 'a.png', status: 'online' }]);
+  });
+
+  it('drops a presence list that belongs to another festival than the current one', () => {
+    mount();
+    socket.fire('presence:update', { festivalId: 'other', online: [{ userId: 'u1', username: 'Ann' }] });
+    expect(setOnlineUsers).not.toHaveBeenCalled();
+    socket.fire('presence:update', { festivalId: 'f1', online: [{ userId: 'u1', username: 'Ann' }] });
+    expect(setOnlineUsers).toHaveBeenCalledTimes(1);
   });
 });
 

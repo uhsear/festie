@@ -3,12 +3,13 @@ import { AccessibilityInfo, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { fetchWrap, markCaught } from '@festie/shared/services';
-import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
+import { selectMyPicks, useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import type { FestivalSet, WrapResponse } from '@festie/shared/types';
 import { applyCaughtMark, artistDisplayName, catchableMeta, caughtFor, selectCatchable } from '@festie/shared/utils';
 import PressableScale from './PressableScale';
 import { useHaptics } from '../hooks/useHaptics';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import ArtistName from './ArtistName';
 
 interface Props {
   festivalId: string;
@@ -34,7 +35,7 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
   const user = useAuthStore((s) => s.user);
   const sets = useFestivalDataStore((s) => s.sets) as FestivalSet[];
   const days = useFestivalDataStore((s) => s.days);
-  const picks = useFestivalDataStore((s) => s.currentProfile?.picks);
+  const picks = useFestivalDataStore(selectMyPicks) ?? undefined;
   const [data, setData] = useState<WrapResponse>();
   const [overlay, setOverlay] = useState<ReadonlyMap<string, boolean | null>>(new Map());
   const [error, setError] = useState(false);
@@ -99,9 +100,7 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
         return (
           <View key={item.set.id} style={[styles.row, largeText && styles.rowStacked]}>
             <View style={styles.text}>
-              <Text style={styles.artist} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {artist}
-              </Text>
+              <ArtistName set={item.set} separator={b2bSeparator} textStyle={styles.artist} numberOfLines={2} />
               <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {catchableMeta(item, nowMs, item.set.stageId ? getStageName(item.set.stageId) : null)}
               </Text>
@@ -114,7 +113,7 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
               onPress={() => toggle(item.set.id)}
               style={[styles.button, selected && styles.buttonOn]}
             >
-              {selected ? <Ionicons name="checkmark" size={16} color={t.colors.accent.aqua} /> : null}
+              {selected ? <Ionicons name="checkmark" size={t.iconSize.sm} color={t.colors.accent.aqua} /> : null}
               <Text
                 style={[styles.buttonLabel, selected && styles.buttonLabelOn]}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -191,6 +190,6 @@ const useStyles = makeStyles((t) => ({
   },
   error: {
     ...typeStyle('caption'),
-    color: t.colors.accent.coral,
+    color: t.colors.text.danger,
   },
 }));

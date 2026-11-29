@@ -76,7 +76,7 @@ export default function PrivacySection() {
   };
 
   return (
-    <Card className="space-y-3">
+    <Card variant="section" className="space-y-3">
       <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
         <ShieldCheck className="w-4 h-4" aria-hidden="true" />
         {PRIVACY_COPY.title}
@@ -115,7 +115,7 @@ export default function PrivacySection() {
         href="/privacy.html"
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-block text-sm text-accent-aqua underline"
+        className="inline-flex items-center min-h-11 text-sm text-accent-aqua underline"
       >
         {PRIVACY_COPY.policyLink}
       </a>

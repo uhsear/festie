@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { SearchX } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { withReauth } from '@festie/shared/services/admin';
+import { pluralize } from '@festie/shared/utils/format';
 import {
   createOrganization,
   type AdminOrganization,
@@ -36,8 +37,15 @@ const KINDS: ReadonlyArray<{ value: OrgKind; label: string }> = [
 export const orgStatusLabel = (status: string) =>
   status === 'pending' ? 'Waiting for activation' : status === 'active' ? 'Active' : 'Suspended';
 
+// Active is the good state, so it is green. Amber is only for an organization that still waits on us.
+const STATUS_CHIP: Record<string, string> = {
+  pending: 'bg-accent-amber/20 text-accent-amber',
+  active: 'bg-accent-green/20 text-accent-green',
+  suspended: 'bg-accent-coral/20 text-accent-coral',
+};
+
 const buttonClass =
-  'inline-flex items-center justify-center min-h-11 px-4 rounded-lg bg-accent-aqua text-bg-primary text-sm font-medium hover:opacity-80 transition-opacity disabled:opacity-50';
+  'inline-flex items-center justify-center min-h-11 px-4 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] text-sm font-medium hover:opacity-80 transition-opacity disabled:opacity-50';
 
 /**
  * The Organizations tab: create organizations, add members by email, verify and suspend, and decide the
@@ -123,16 +131,16 @@ export default function AdminOrganizations() {
 
       {section === 'organizations' && (
         <>
-          <form onSubmit={create} className="space-y-3 rounded-lg border border-glass-border bg-bg-card/60 p-4" aria-label="Create an organization">
+          <form onSubmit={create} className="space-y-3 rounded-xl border border-glass-border bg-bg-card/60 p-4" aria-label="Create an organization">
             <h2 className="type-heading text-text-primary">Create an organization</h2>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <label className="flex flex-col gap-1 text-xs text-text-muted">
                 Organization name
-                <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} className={INPUT_CLASS} />
+                <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} className={`${INPUT_CLASS} min-h-11`} />
               </label>
               <label className="flex flex-col gap-1 text-xs text-text-muted">
                 Kind
-                <select value={kind} onChange={(e) => setKind(e.target.value as OrgKind)} className={INPUT_CLASS}>
+                <select value={kind} onChange={(e) => setKind(e.target.value as OrgKind)} className={`${INPUT_CLASS} min-h-11`}>
                   {KINDS.map((k) => (
                     <option key={k.value} value={k.value}>
                       {k.label}
@@ -142,7 +150,7 @@ export default function AdminOrganizations() {
               </label>
               <label className="flex flex-col gap-1 text-xs text-text-muted">
                 Website (https, optional)
-                <input type="url" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://" maxLength={2048} className={INPUT_CLASS} />
+                <input type="url" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://" maxLength={2048} className={`${INPUT_CLASS} min-h-11`} />
               </label>
             </div>
             <button type="submit" disabled={creating || name.trim().length < 2} className={buttonClass}>
@@ -154,7 +162,7 @@ export default function AdminOrganizations() {
             <div className="flex flex-wrap items-end gap-3">
               <label className="flex flex-col gap-1 text-xs text-text-muted">
                 Show
-                <select value={status} onChange={(e) => setStatus(e.target.value)} className={INPUT_CLASS}>
+                <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${INPUT_CLASS} min-h-11`}>
                   {STATUS_FILTERS.map((f) => (
                     <option key={f.value} value={f.value}>
                       {f.label}
@@ -188,7 +196,7 @@ export default function AdminOrganizations() {
             ) : (
               <ul className="list-none space-y-3 p-0">
                 {visible.map((org) => (
-                  <li key={org.id} className="space-y-1 rounded-lg border border-glass-border bg-bg-card/60 p-4">
+                  <li key={org.id} className="space-y-1 rounded-xl border border-glass-border bg-bg-card/60 p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
@@ -197,7 +205,7 @@ export default function AdminOrganizations() {
                       >
                         {org.name}
                       </button>
-                      <span className="rounded-full bg-accent-amber/20 px-2 py-0.5 text-xs font-semibold text-accent-amber">
+                      <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', STATUS_CHIP[org.status])}>
                         {orgStatusLabel(org.status)}
                       </span>
                       {org.verifiedAt && (
@@ -205,7 +213,7 @@ export default function AdminOrganizations() {
                       )}
                     </div>
                     <p className="text-xs text-text-muted">
-                      {org.kind}. {org.memberCount ?? 0} members, {org.pendingCount ?? 0} waiting to join, {org.festivalCount ?? 0} festivals
+                      {org.kind}. {pluralize(org.memberCount ?? 0, 'member')}, {org.pendingCount ?? 0} waiting to join, {pluralize(org.festivalCount ?? 0, 'festival')}
                       {org.ownerCount === 0 ? '. No owner yet.' : '.'}
                     </p>
                   </li>

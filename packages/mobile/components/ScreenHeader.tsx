@@ -1,26 +1,13 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { View, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import DisplayWords from './DisplayWords';
 import AppPressable from './AppPressable';
 import InboxBell from './InboxBell';
-
-/**
- * Signals whether a full-width chrome banner (OfflineBanner) is currently
- * mounted IN FLOW above the navigator and is therefore already consuming the
- * top safe-area inset (it paints behind the status bar via `paddingTop:
- * insets.top`). When true, ScreenHeader must NOT add `insets.top` again — doing
- * so double-applies the notch inset and leaves a ~insets.top (≈47px) dead gap
- * between the banner and the title.
- *
- * Defaults to `false`, so a ScreenHeader rendered with no provider (the common
- * case, and every pre-existing call site) behaves exactly as before: it owns
- * the top inset itself. The provider lives in `app/_layout.tsx`, fed by the
- * banner's live visibility.
- */
-export const TopBannerContext = createContext(false);
+import { headerTopPadding, useAddPaddedHeader, useTopBannerHeight } from '../contexts/TopBannerContext';
 
 interface ScreenHeaderProps {
   /** Primary heading text. */
@@ -74,9 +61,14 @@ export default function ScreenHeader({
   const t = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  // When an in-flow chrome banner already cleared the notch above us, drop our
-  // own top inset so the title doesn't sit below a second insets.top dead gap.
-  const bannerActive = useContext(TopBannerContext);
+  const bannerHeight = useTopBannerHeight();
+  const addPaddedHeader = useAddPaddedHeader();
+  useFocusEffect(
+    useCallback(() => {
+      addPaddedHeader(1);
+      return () => addPaddedHeader(-1);
+    }, [addPaddedHeader]),
+  );
   const titleText = (
     <Text
       style={styles.title}
@@ -93,11 +85,11 @@ export default function ScreenHeader({
     </Text>
   );
   return (
-    <View style={[styles.row, { paddingTop: (bannerActive ? 0 : insets.top) + t.spacing[4] }]}>
+    <View style={[styles.row, { paddingTop: headerTopPadding(insets.top, t.spacing[4], bannerHeight, t.spacing[2]) }]}>
       {icon ? (
         <Ionicons
           name={icon}
-          size={24}
+          size={t.iconSize.lg}
           color={t.colors.accent.aqua}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
@@ -121,14 +113,15 @@ export default function ScreenHeader({
             style={styles.titleButton}
           >
             <View style={styles.titleButtonText}>{titleText}</View>
-            <Ionicons name="chevron-down" size={18} color={t.colors.text.secondary} />
+            <Ionicons name="chevron-down" size={t.iconSize.action} color={t.colors.text.secondary} />
           </AppPressable>
         ) : (
           titleText
         )}
         {subtitle ? (
           <Text style={styles.subtitle} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {subtitle}
+            {/* Trailing NBSP absorbs Fabric's single-line under-measure that ellipsized "3 members" (see OfflineStatusChip). */}
+            {subtitle + '\u00A0'}
           </Text>
         ) : null}
       </View>
@@ -146,8 +139,8 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[3],
     paddingHorizontal: t.spacing[4],
-    // Top padding is supplied inline as `insets.top + spacing[4]` (the header
-    // owns the screen's top safe-area inset exactly once). Only the bottom is
+    // Top padding is supplied inline: `insets.top + spacing[4]`, or below the root banner overlay when one
+    // shows (the header owns the screen's top safe-area inset exactly once). Only the bottom is
     // declared here so the symmetric value doesn't read as a double-applied top.
     paddingBottom: t.spacing[4],
   },

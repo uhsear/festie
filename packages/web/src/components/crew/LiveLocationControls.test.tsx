@@ -19,15 +19,6 @@ vi.mock('@festie/shared', () => ({
   sosErrorMessage: (_e: unknown, action: string) => `err:${action}`,
 }));
 
-// The raise button has its own test file; stub it here.
-vi.mock('./SosRaiseButton', () => ({
-  default: ({ crewId, alerting }: { crewId: string; alerting?: boolean }) => (
-    <button data-testid="sos-raise" data-alerting={String(!!alerting)}>
-      Send SOS {crewId}
-    </button>
-  ),
-}));
-
 // The check-in card and Beacon have their own test files; stub them here.
 vi.mock('./CheckInCard', () => ({ default: () => <div data-testid="checkin-card" /> }));
 vi.mock('./BeaconOverlay', () => ({ BeaconButton: () => <div data-testid="beacon-button" /> }));
@@ -123,6 +114,20 @@ describe('LiveLocationControls — share toggle', () => {
     expect(localStorage.getItem(SHARE_EXPLAINER_SEEN_KEY)).toBe('1');
   });
 
+  it('lists durations in ascending order and marks the default without moving it', async () => {
+    const user = userEvent.setup();
+    render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
+    await user.click(screen.getByRole('switch'));
+
+    const chooser = screen.getByTestId('live-share-chooser');
+    const labels = within(chooser)
+      .getAllByRole('button')
+      .map((b) => b.textContent ?? '')
+      .filter((t) => /hour/.test(t));
+    expect(labels.slice(0, 3).map((t) => t.replace('Recommended', ''))).toEqual(['1 hour', '2 hours', '4 hours']);
+    expect(within(chooser).getByText('Recommended')).toBeInTheDocument();
+  });
+
   it('switch on opens the chooser with the duration buttons and a cancel', async () => {
     const user = userEvent.setup();
     render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
@@ -131,7 +136,7 @@ describe('LiveLocationControls — share toggle', () => {
     const chooser = screen.getByTestId('live-share-chooser');
     expect(within(chooser).getByText(LIVE_SHARE_COPY.chooserTitle)).toBeInTheDocument();
     for (const label of ['1 hour', '2 hours', '4 hours']) {
-      expect(within(chooser).getByRole('button', { name: label })).toBeInTheDocument();
+      expect(within(chooser).getByRole('button', { name: new RegExp(`^${label}`) })).toBeInTheDocument();
     }
     expect(within(chooser).getByRole('checkbox', { name: /show my battery level/i })).not.toBeChecked();
     await user.click(within(chooser).getByRole('button', { name: LIVE_SHARE_COPY.cancel }));
@@ -160,7 +165,7 @@ describe('LiveLocationControls — share toggle', () => {
     render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
     await user.click(screen.getByRole('switch'));
     await user.click(screen.getByRole('checkbox', { name: /show my battery level/i }));
-    await user.click(screen.getByRole('button', { name: '2 hours' }));
+    await user.click(screen.getByRole('button', { name: /^2 hours/ }));
     expect(useLiveLocationStore.getState().shareIntent?.shareBattery).toBe(true);
   });
 
@@ -196,8 +201,6 @@ describe('LiveLocationControls — share toggle', () => {
     const sw = screen.getByTestId('live-share-toggle');
     expect(sw).toBeDisabled();
     expect(screen.getByText(LOW_POWER_COPY.livePaused)).toBeInTheDocument();
-    // SOS — an essential — stays available even in low-power mode.
-    expect(screen.getByTestId('sos-raise')).toBeInTheDocument();
     expect(screen.getByTestId('beacon-button')).toBeInTheDocument();
     await user.click(sw);
     expect(useLiveLocationStore.getState().shareIntent).toBeNull();
@@ -214,25 +217,10 @@ describe('LiveLocationControls — share toggle', () => {
 });
 
 describe('LiveLocationControls — Send SOS', () => {
-  it('puts the Send SOS button first, with the emergency line under it', () => {
+  it('renders no raise control: the app shell owns the one SOS control', () => {
     const { container } = render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
-    expect(container.firstElementChild!.firstElementChild).toBe(screen.getByTestId('sos-raise'));
-    expect(screen.getByTestId('sos-raise')).toHaveTextContent(CREW_ID);
-    expect(screen.getByText(/for emergencies — alerts your whole crew/i)).toBeInTheDocument();
-  });
-
-  it('pulses while a crew SOS is active', () => {
-    setSos([
-      { crewId: CREW_ID, userId: 'user-other', username: 'Dana', raisedAt: new Date().toISOString() },
-    ]);
-    render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
-    expect(screen.getByTestId('sos-raise')).toHaveAttribute('data-alerting', 'true');
-  });
-
-  it('hides the button while your own SOS is active', () => {
-    setSos([{ crewId: CREW_ID, userId: ME, username: 'Me', raisedAt: new Date().toISOString() }]);
-    render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
     expect(screen.queryByTestId('sos-raise')).not.toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/for emergencies — alerts your whole crew/i);
   });
 });
 
@@ -358,6 +346,16 @@ describe('LiveLocationControls — active SOS banner', () => {
     expect(
       within(screen.getByTestId('sos-banner')).getByRole('button', { name: /get directions/i }),
     ).toBeInTheDocument();
+  });
+
+  it('offers no directions to your own SOS and hides the raise helper with the button', () => {
+    setSos([
+      { ...baseSos, userId: ME, position: { lat: 41.88, lng: -87.62, capturedAt: new Date().toISOString() } },
+    ]);
+    render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
+
+    expect(screen.queryByRole('button', { name: /get directions/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/for emergencies — alerts your whole crew/i)).not.toBeInTheDocument();
   });
 
   it('ignores an SOS targeting a different crew', () => {

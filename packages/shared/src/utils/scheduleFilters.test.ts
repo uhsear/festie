@@ -4,10 +4,15 @@ import {
   EMPTY_SCHEDULE_PREFS,
   filterScheduleSets,
   groupScheduleSets,
+  hourBucketLabel,
+  setTimesPending,
   hasAnyPick,
+  hasAnyPickOrMark,
+  pickOrMarkCount,
   sanitizeSchedulePrefs,
   scheduleEmptyCopy,
   scheduleEmptyReason,
+  dayHasTimedSets,
   scheduleResultsSummary,
   searchEmptyCopy,
   searchHiddenByFilters,
@@ -58,6 +63,14 @@ describe('filterScheduleSets', () => {
     expect(filterScheduleSets(sets, { ...base, onlyMine: true, picks: undefined })).toHaveLength(4);
   });
   it('hasAnyPick ignores falsy values', () => expect(hasAnyPick({ x: null })).toBe(false));
+  it('counts picks plus open marks, so marks alone turn My picks on', () => {
+    const marks = { a: { state: 'open' }, b: { state: 'converted' } };
+    expect(pickOrMarkCount({ '1': 'must', '2': null }, marks)).toBe(2);
+    expect(pickOrMarkCount(null, null)).toBe(0);
+    expect(hasAnyPickOrMark(undefined, { b: { state: 'converted' } })).toBe(false);
+    expect(hasAnyPickOrMark(undefined, marks)).toBe(true);
+    expect(filterScheduleSets(sets, { ...base, onlyMine: true, picks: {}, marks })).toEqual([]);
+  });
   it('View as keeps only the viewed picks and ignores My picks', () => {
     const viewAsPicks = { '2': 'must' as const };
     expect(ids(filterScheduleSets(sets, { ...base, viewAsPicks }))).toEqual(['2']);
@@ -147,6 +160,14 @@ describe('scheduleEmptyReason', () => {
   });
 });
 
+describe('dayHasTimedSets', () => {
+  it('is true only when a set has both a start and an end time', () => {
+    expect(dayHasTimedSets(sets)).toBe(false);
+    expect(dayHasTimedSets([...sets, set('5', 'A', 'Odesza', { startTime: '20:00', endTime: '21:00' })])).toBe(true);
+    expect(dayHasTimedSets([set('6', 'A', 'Zhu', { startTime: '20:00' })])).toBe(false);
+  });
+});
+
 describe('scheduleResultsSummary', () => {
   it('formats counts', () => {
     expect(scheduleResultsSummary({ count: 1, onlyMine: false, activeStageCount: 0 })).toBe('1 set');
@@ -177,6 +198,24 @@ describe('hidden days', () => {
   });
 });
 
+describe('setTimesPending', () => {
+  it('is true only when there are sets and none has a start time', () => {
+    expect(setTimesPending([set('a', 'A', 'Ada')])).toBe(true);
+    expect(setTimesPending([set('a', 'A', 'Ada'), set('b', 'A', 'Bo', { startTime: '20:00' })])).toBe(false);
+    expect(setTimesPending([])).toBe(false);
+    expect(setTimesPending(undefined)).toBe(false);
+  });
+});
+
+describe('hourBucketLabel', () => {
+  it('names the hour range, not a time, and crosses noon and midnight', () => {
+    expect(hourBucketLabel(16)).toBe('4–5 PM');
+    expect(hourBucketLabel(11)).toBe('11 AM–12 PM');
+    expect(hourBucketLabel(23)).toBe('11 PM–12 AM');
+    expect(hourBucketLabel(0)).toBe('12–1 AM');
+  });
+});
+
 describe('groupScheduleSets', () => {
   const labels = (g: { label: string; sets: FestivalSet[] }[]) => g.map((x) => `${x.label}:${ids(x.sets).join(',')}`);
   const night = [
@@ -188,8 +227,8 @@ describe('groupScheduleSets', () => {
 
   it('time: hour sections in festival-day order, after-midnight last, TBA at the end', () => {
     expect(labels(groupScheduleSets(night, 'time', stages))).toEqual([
-      '11:00 PM:eve,eve2',
-      '1:00 AM:late',
+      '11 PM–12 AM:eve,eve2',
+      '1–2 AM:late',
       'TBA:tba',
     ]);
   });
@@ -211,6 +250,11 @@ describe('groupScheduleSets', () => {
       'Z:late',
       '#:sym,num',
     ]);
+  });
+
+  it('az: folds letters NFD leaves alone, so Ø files under O and Æ under A', () => {
+    const xs = [set('oe', 'A', 'Ørjan Nilsen'), set('ae', 'A', 'Æon Flux')];
+    expect(labels(groupScheduleSets(xs, 'az', stages)).map((l) => l.split(':')[0]).sort()).toEqual(['A', 'O']);
   });
 });
 

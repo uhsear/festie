@@ -5,8 +5,9 @@ import { registerCreateReconciler } from '../services/offlineQueue';
 import { mapErrorToUserMessage } from '../services/errors';
 import { getStorage } from '../platform/storage';
 import { writeOutcomeOf, type WriteOutcome } from '../utils/crewWrites';
-import { crewCopy } from '../utils/crewManage';
+import { crewCopy, utcDay } from '../utils/crewManage';
 import { useAuthStore } from './authStore';
+import { useFestivalDataStore } from './festivalDataStore';
 import { useLiveLocationStore } from './liveLocationStore';
 import {
   Crew,
@@ -118,6 +119,9 @@ export interface CrewState {
   activity: CrewActivityEntry[];
   // Cursor for the next older activity page; null when there is none. Not persisted.
   activityNextCursor: string | null;
+  // `${crewId}:${userId}` -> UTC day (YYYY-MM-DD) of the last settle-up reminder sent or refused as
+  // already sent. Not persisted; the server stays the authority. Read it with remindedUserIdsToday.
+  remindedOn: Record<string, string>;
   crewLoading: boolean;
   error: string | null;
   // ── Offline read-cache bookkeeping (persisted) ──────────────────
@@ -301,6 +305,29 @@ function dropOptimistic<T extends { _optimistic?: boolean }>(list: T[]): T[] {
 
 let _lastSelectCrewId: string | null = null;
 
+/**
+ * After sign-in nothing else picks the festival the crew is at, so Map would stay on
+ * "No festival selected". Fills an empty selection only: a chosen festival, a deep link
+ * or a push landing has already set currentFestivalId, and selectFestival sets it
+ * synchronously, so a repeat call is a no-op.
+ */
+function selectCrewFestivalIfNone(crews: Crew[], activeCrew: Crew | null): void {
+  if (!useAuthStore.getState().user) return;
+  // Mobile restores the saved festival asynchronously; a live selection would beat it in the persist merge.
+  if (!useFestivalDataStore.persist.hasHydrated()) {
+    const unsub = useFestivalDataStore.persist.onFinishHydration(() => {
+      unsub();
+      selectCrewFestivalIfNone(crews, activeCrew);
+    });
+    return;
+  }
+  const data = useFestivalDataStore.getState();
+  if (data.currentFestivalId) return;
+  const festivalId = (activeCrew ?? crews.find((c) => !c._optimistic))?.festivalId;
+  if (!festivalId) return;
+  data.selectFestival(festivalId).catch((err) => console.warn('crew festival select failed', err));
+}
+
 const crewStore: StateCreator<CrewStore> = (set, get) => ({
   crews: [],
   activeCrew: null,
@@ -318,6 +345,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   expenseCurrency: 'USD',
   activity: [],
   activityNextCursor: null,
+  remindedOn: {},
   crewLoading: false,
   error: null,
   _cachedAt: null,
@@ -328,6 +356,8 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     try {
       const crews = await api.get<Crew[]>('/crews');
       set({ crews, crewLoading: false });
+      selectCrewFestivalIfNone(crews, get().activeCrew);
+      followFestivalCrew();
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load crews');
       set({ error: message, crewLoading: false });
@@ -377,6 +407,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         _cachedAt: Date.now(),
         _cachedCrewId: crewId,
       });
+      selectCrewFestivalIfNone(get().crews, crew);
       // Fire and forget: a failed days read must not fail the crew load.
       void Promise.resolve(get().loadCrewDays(crewId)).catch(() => {});
     } catch (err) {
@@ -1768,10 +1799,13 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // reminder queued offline would fire hours later, so it fails fast instead.
   remindPayment: async (crewId: string, userId: string) => {
     set({ error: null });
+    const markReminded = () => set((s) => ({ remindedOn: { ...s.remindedOn, [`${crewId}:${userId}`]: utcDay() } }));
     try {
       const res = await api.post(`/crews/${crewId}/expenses/remind`, { userId }, { _bypassOfflineQueue: true });
+      markReminded();
       return writeOutcomeOf(res);
     } catch (err) {
+      if ((err as { status?: number })?.status === 409) markReminded();
       const message = mapErrorToUserMessage(err, 'Failed to send reminder');
       set({ error: message });
       throw err;
@@ -2039,6 +2073,28 @@ export const useCrewStore = create<CrewStore>()(
     },
   }),
 );
+
+/**
+ * The open crew follows the selected festival. Every crew screen reads `activeCrew`, and
+ * a crew of another festival shows that festival's members, picks and plan under the
+ * wrong festival. Opens the user's crew of the selected festival when the open one
+ * belongs to another. With no crew for that festival it leaves the open crew alone: the
+ * crew screens then show it, and festival-scoped views read `crewForFestival` instead.
+ * An explicit pick of another festival's crew survives until the festival changes or the
+ * crew list reloads. `useLiveLocationCrewSync` calls this whenever the festival changes.
+ */
+export function followFestivalCrew(): void {
+  if (!useAuthStore.getState().user) return;
+  const festivalId = useFestivalDataStore.getState().currentFestivalId;
+  if (!festivalId) return;
+  const { crews, activeCrew, crewLoading, selectCrew } = useCrewStore.getState();
+  if (activeCrew?.festivalId === festivalId) return;
+  const match = crews.find((c) => !c._optimistic && c.festivalId === festivalId);
+  if (!match || match.id === activeCrew?.id) return;
+  // A select of this crew is already fetching it; activeCrew is null until it lands.
+  if (crewLoading && _lastSelectCrewId === match.id) return;
+  selectCrew(match.id).catch((err) => console.warn('crew follow festival failed', err));
+}
 
 // ── Last-synced selector (offline-honesty surfaces) ────────────────────────
 // The crew read-cache already tracks `_cachedAt` (epoch-ms the active crew's

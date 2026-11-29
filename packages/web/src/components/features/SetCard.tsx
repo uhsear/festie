@@ -1,8 +1,9 @@
-import React, { memo, useRef, useState, useMemo } from 'react';
-import { Play, AlertTriangle, StickyNote, Clock, ArrowRightLeft } from 'lucide-react';
+import React, { memo, useEffect, useRef, useState, useMemo } from 'react';
+import { Play, AlertTriangle, StickyNote, ArrowRightLeft } from 'lucide-react';
 import { FestivalSet, Priority } from '@festie/shared/types';
-import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
-import { useMyPick, useMyNote, usePickActions, usePickSync, usePickClear, useSetMove } from '@festie/shared/hooks';
+import { useMyPick, useMyNote, usePickActions, usePickSync, usePickClear, useInterestClear, useSetMove } from '@festie/shared/hooks';
+import { COPY } from '@festie/shared/constants';
+import { useInterest } from '@festie/shared/hooks/useInterest';
 import { formatTime, formatSetTimeRange, artistDisplayName, artistSubtitle, festivalPhase, isAfterMidnight, primarySpotifyArtist, PRIORITY_RANK } from '@festie/shared/utils';
 import { useFestivalStore, useCrewStore } from '@festie/shared/stores';
 import { useSetStatus } from '@/hooks/useSetStatus';
@@ -10,9 +11,10 @@ import { useUndoNotifier } from '@/hooks/useUndoNotifier';
 import { useHaptics } from '@/hooks/useHaptics';
 import { cn } from '@/lib/utils';
 import LiveBadge from './LiveBadge';
-import PriorityIcon from '../ui/PriorityIcon';
+import SetPickControl from './SetPickControl';
+import ArtistName from './ArtistName';
 import CrewOverlapAvatars from './CrewOverlapAvatars';
-import { ensureWhiteContrast } from '../ui/StageBadge';
+import ClashHatch from '../ui/ClashHatch';
 
 interface SetCardProps {
   set: FestivalSet;
@@ -32,7 +34,14 @@ interface SetCardProps {
     initials?: string;
   }>;
   clashLabel?: string | null;
+  /** Other clashing sets beyond the one `clashLabel` names; shown as its own chip so truncation never cuts it. */
+  clashMore?: number;
   b2bSeparator?: string;
+  /**
+   * Set for an act with no set yet (`set` is then its lineupEntryCardSet placeholder). The pick row
+   * writes the act's interest mark, which becomes a real pick when a set covers the act.
+   */
+  entryId?: string;
 }
 
 const NO_PROFILES: ReturnType<typeof useFestivalStore.getState>['allProfiles'] = [];
@@ -51,12 +60,16 @@ function SetCard({
   showPicks = true,
   picksLoading = false,
   stageName = set.stageName || 'Unknown',
-  stageColor = 'var(--color-accent-coral)',
+  stageColor = 'var(--color-stage-fallback)',
   friendProfiles = [],
   clashLabel,
+  clashMore = 0,
   b2bSeparator,
+  entryId,
 }: SetCardProps) {
-  const myPick = useMyPick(set.id);
+  const setPick = useMyPick(set.id);
+  const interest = useInterest(entryId ?? '');
+  const myPick = entryId ? interest.priority : setPick;
   const myNote = useMyNote(set.id);
   const { savePick } = usePickActions();
   const { sync: pickSync, retry: retryPick } = usePickSync(set.id);
@@ -68,7 +81,9 @@ function SetCard({
   const hasFriends = friendProfiles.length > 0;
   const allProfiles = useFestivalStore((state) => (hasFriends ? state.allProfiles : NO_PROFILES));
   const crewMembers = useCrewStore((state) => (hasFriends ? state.crewMembers : NO_MEMBERS));
-  const clearPick = usePickClear(useUndoNotifier());
+  const undoNotifier = useUndoNotifier();
+  const clearPick = usePickClear(undoNotifier);
+  const clearInterest = useInterestClear(undoNotifier);
   const { tap, select, warning } = useHaptics();
   const [saving, setSaving] = useState(false);
   const setStatus = useSetStatus(set);
@@ -77,25 +92,40 @@ function SetCard({
   // Dim ended sets only while the festival is running; before/after, every set reads the same.
   const dimmed = setStatus.status === 'past' && festivalPhase(currentFestival, days) === 'live';
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const [spotlightPos, setSpotlightPos] = useState({ x: '50%', y: '50%' });
+  // Live, soon and upcoming carry their countdown. An ended set says so too while the festival runs.
+  const statusChip = ['live', 'soon', 'upcoming'].includes(setStatus.status)
+    ? { status: setStatus.status, label: setStatus.label }
+    : dimmed
+      ? { status: setStatus.status, label: 'Ended' }
+      : null;
 
-  // R12: Spotlight hover effect — mousemove listener updates CSS vars
-  // for radial gradient spotlight. Desktop-only via @media (hover: hover).
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    setSpotlightPos({
-      x: `${x}px`,
-      y: `${y}px`,
-    });
-  };
-
-  const handleMouseLeave = () => {
-    // Reset to center on leave (will fade out via CSS transition)
-    setSpotlightPos({ x: '50%', y: '50%' });
-  };
+  // R12: spotlight follows the pointer. Writes CSS vars straight to the node
+  // (no React state, so no render per mousemove), one write per frame, and
+  // only for a real hover pointer.
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    let frame = 0;
+    const setPos = (x: string, y: string) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        card.style.setProperty('--mx', x);
+        card.style.setProperty('--my', y);
+      });
+    };
+    const onMove = (e: MouseEvent) => {
+      const rect = card.getBoundingClientRect();
+      setPos(`${e.clientX - rect.left}px`, `${e.clientY - rect.top}px`);
+    };
+    const onLeave = () => setPos('50%', '50%');
+    card.addEventListener('mousemove', onMove);
+    card.addEventListener('mouseleave', onLeave);
+    return () => {
+      cancelAnimationFrame(frame);
+      card.removeEventListener('mousemove', onMove);
+      card.removeEventListener('mouseleave', onLeave);
+    };
+  }, []);
 
   const artistName = artistDisplayName(set, b2bSeparator);
   const subtitle = artistSubtitle(set, b2bSeparator);
@@ -137,6 +167,12 @@ function SetCard({
     // already optimistic (see festivalStore.savePick) so the star fills
     // instantly either way — haptic just reinforces the state change.
     select();
+    if (entryId) {
+      // Clearing offers Undo, as a set pick does. setInterestPriority rolls the mark back and sets the store error when the write fails.
+      if (currentlyActive) clearInterest(entryId, artistName);
+      else interest.setPriority(priority as Priority).catch(() => warning());
+      return;
+    }
     if (currentlyActive) {
       clearPick(set.id, artistName);
       return;
@@ -160,25 +196,23 @@ function SetCard({
       className={cn(
         // Keep CSS class names for container query selectors (Phase 4 cleanup)
         'set-card',
-        // Base styles — tonal card (DESIGN.md: glass is chrome only). Stage
-        // identity is carried by the stage pill (not a left stripe, which reads
-        // as an AI tell). Softer radius + density.
-        'relative bg-bg-card border border-glass-border rounded-xl',
-        'p-4 cursor-pointer overflow-hidden',
-        // Transition + will-change — token-eased, reduce-motion safe.
-        'transition-[background-color,box-shadow,transform] duration-200 ease-out will-change-transform',
-        'motion-reduce:transition-none motion-reduce:transform-none',
+        // Base styles: tonal card (DESIGN.md: glass is chrome only). Time leads and a 6px stage
+        // rail on the left carries the stage colour, with the stage name in text-primary.
+        'relative bg-bg-card border border-glass-border rounded-lg',
+        'p-4 pl-6 cursor-pointer overflow-hidden',
+        // Tailwind writes -translate-y-* to `translate`, so the list names `translate`.
+        'transition-[background-color,box-shadow,translate] duration-(--duration-med) ease-(--ease-out)',
+        'motion-reduce:transition-none motion-reduce:hover:translate-y-0',
         // Hover — gentle lift + surface shift + light glow (no heavy drop shadow).
         // R12: Aqua spotlight effect with 200ms ease-out transition.
         'hover:bg-bg-card-hover hover:-translate-y-0.5',
         'hover:shadow-[0_0_12px_var(--color-aqua-a25),0_0_1px_var(--color-aqua-a4)]',
-        'transition-shadow duration-200 ease-out',
         // R12: Radial spotlight gradient via ::after pseudo-element.
         'after:content-[""] after:absolute after:inset-0 after:rounded-[inherit]',
-        'after:opacity-0 after:transition-opacity after:duration-200 after:pointer-events-none',
+        'after:opacity-0 after:transition-opacity after:duration-(--duration-med) after:pointer-events-none',
         'after:pointer-events-none',
         'hover:after:opacity-100',
-        // R19: Animated gradient border when set is live (single featured card on screen).
+        // Live card: static live border plus an opacity glow (no animated gradient).
         setStatus.status === 'live' && 'live',
         // Priority variants — lighter, static glow (no infinite pulse for list perf).
         pri === 'must' && ['priority-must', 'shadow-[var(--shadow-glow-coral)]'],
@@ -187,17 +221,8 @@ function SetCard({
         // Conflict marker class (for tests + potential styling)
         hasConflict && 'has-conflict',
       )}
-      style={
-        {
-          // R12: CSS vars for radial spotlight gradient
-          '--mx': spotlightPos.x,
-          '--my': spotlightPos.y,
-        } as React.CSSProperties
-      }
       data-testid="set-card"
       data-artist={artistName}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
     >
       {/* Click/keyboard target — positioned absolute to fill the card so the
           outer div can stay non-interactive (avoids nested-interactive axe
@@ -219,16 +244,25 @@ function SetCard({
         }}
       />
 
-      {/* Listen pill — top-right corner, above click target. Opens the set with the player open. */}
-      {primarySpotifyArtist(set) && (
+      {/* Stage rail: decorative colour. The stage name below carries the meaning in text-primary. */}
+      <span
+        data-testid="set-card-rail"
+        aria-hidden="true"
+        className="card-rail pointer-events-none absolute inset-y-0 left-0 w-1.5"
+        style={{ background: dimmed ? 'var(--color-overlay-3)' : stageColor }}
+      />
+
+      {/* Listen: an icon button in the top-right corner, above the click target. Opens the set with the player open. */}
+      {/* An act with no set has no player to open, so its card has no Listen button. */}
+      {primarySpotifyArtist(set) && !entryId && (
         <button
           className={cn(
             'card-preview-btn',
             'absolute top-2 right-2 z-[2]',
             'border bg-[var(--color-overlay-3)] border-border-light text-text-secondary hover:text-text-primary',
-            'min-h-11 px-3 gap-1.5 rounded-full text-sm font-medium cursor-pointer',
+            'size-11 rounded-full cursor-pointer',
             'flex items-center justify-center',
-            'transition-[background-color,border-color] duration-150',
+            'transition-[background-color,border-color] duration-(--duration-med)',
           )}
           type="button"
           aria-label={`Listen to ${artistName}`}
@@ -239,39 +273,53 @@ function SetCard({
           }}
         >
           <Play className="w-4 h-4" fill="currentColor" aria-hidden="true" />
-          Listen
         </button>
       )}
 
-      {/* Decorative — the artist/stage/time are already announced via the
-          click-target button's aria-label, so these visible copies are
-          aria-hidden to avoid double-announcing each set to screen readers. */}
-      <span
+      {/* Decorative: the artist, stage and time are already announced by the click-target
+          button's aria-label, so these visible copies are aria-hidden to avoid double-announcing.
+          The artist is the largest line. Time stays first as the spine (DP-35) but is a quiet 14px
+          label with the stage beside it. */}
+      <div
         className={cn(
-          'card-stage',
-          'relative z-[2] inline-block px-2 py-1 rounded-xl',
-          'type-micro font-bold uppercase tracking-[0.08em] mb-2.5',
-          dimmed
-            ? 'bg-[var(--color-overlay-3)] text-text-secondary'
-            : 'text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]',
+          'relative z-[2] pointer-events-none flex items-baseline gap-x-2 flex-wrap mb-1',
+          primarySpotifyArtist(set) && 'pr-11',
         )}
-        style={dimmed ? undefined : { background: ensureWhiteContrast(stageColor) }}
         aria-hidden="true"
       >
-        {stageName}
-      </span>
+        <div
+          className={cn('card-time', 'type-label font-semibold tabular-nums', 'text-text-secondary')}
+        >
+          <span>{formatSetTimeRange(set) || COPY.tba.time}</span>
+          {isAfterMidnight(set, days) && (
+            <span className="ml-2 text-[length:var(--font-size-12)] font-semibold uppercase tracking-wide text-text-muted">
+              Late
+            </span>
+          )}
+        </div>
+        <div
+          className={cn(
+            'card-stage',
+            'max-w-full truncate type-caption font-semibold',
+            dimmed ? 'text-text-secondary' : 'text-text-primary',
+          )}
+        >
+          {stageName}
+        </div>
+      </div>
 
       {/* Artist name */}
       <div
         className={cn(
           'card-artist',
           'relative z-[2] pointer-events-none',
-          'type-title font-bold leading-[1.15] mb-1',
+          // 24px display role: the artist is the largest line on the card. (The container-query sizes in
+          // components.css have no container ancestor here, so they never applied.)
+          'type-heading mb-1 break-words',
           dimmed ? 'text-text-secondary' : 'text-text-primary',
         )}
-        aria-hidden="true"
       >
-        {artistName}
+        <ArtistName set={set} separator={b2bSeparator} />
       </div>
       {subtitle && (
         <div
@@ -289,143 +337,75 @@ function SetCard({
         </div>
       )}
 
-      {/* Time + indicators */}
-      <div
-        className={cn(
-          'card-time',
-          'relative z-[2] pointer-events-none',
-          'flex items-center gap-2 flex-wrap',
-          'type-caption text-text-secondary tabular-nums mb-3',
-        )}
-      >
-        <span aria-hidden="true">
-          {formatSetTimeRange(set) || 'TBA'}
-        </span>
-        {isAfterMidnight(set, days) && (
-          <span className="text-[length:var(--font-size-12)] font-semibold uppercase tracking-wide text-text-muted">
-            Late
-          </span>
-        )}
-        {myNote && (
-          <span className="card-note-indicator inline-flex opacity-50" role="img" aria-label="Has note">
-            <StickyNote className="w-3.5 h-3.5" aria-hidden="true" />
-          </span>
-        )}
-        {hasConflict && (
-          <span
-            className={cn(
-              'inline-flex items-center gap-1 max-w-full',
-              'text-[length:var(--font-size-12)] font-bold py-0.5 px-1.5 rounded-sm leading-tight',
-              'bg-[var(--color-clash-tint)] text-text-primary',
-              'border border-[var(--color-clash)]',
-            )}
-            title={clashLabel}
-          >
-            <AlertTriangle className="w-3 h-3 shrink-0 text-[var(--color-clash)]" aria-hidden="true" />
-            <span className="max-w-full truncate">{clashLabel}</span>
-          </span>
-        )}
-        {move && (
-          <span
-            data-testid="set-moved-chip"
-            aria-hidden="true"
-            title={move.line}
-            className="inline-flex items-center gap-1 text-[length:var(--font-size-12)] font-bold py-0.5 px-1.5 rounded-sm leading-tight border border-border text-text-secondary"
-          >
-            <ArrowRightLeft className="w-3 h-3 shrink-0" aria-hidden="true" />
-            {move.chip}
-          </span>
-        )}
-      </div>
-
-      {/* Live badge */}
-      {['live', 'soon', 'upcoming'].includes(setStatus.status) && (
-        <LiveBadge status={setStatus.status} label={setStatus.label} />
+      {/* One status row: state chip, clash, move, note. Only mounted when there is one. */}
+      {(myNote || hasConflict || move || statusChip) && (
+        <div className={cn('card-indicators', 'relative z-[2] pointer-events-none', 'flex items-center gap-2 flex-wrap', 'type-caption text-text-secondary mt-1')}>
+          {statusChip && <LiveBadge status={statusChip.status} label={statusChip.label} />}
+          {myNote && (
+            <span className="card-note-indicator inline-flex opacity-50" role="img" aria-label="Has note">
+              <StickyNote className="w-4 h-4" aria-hidden="true" />
+            </span>
+          )}
+          {hasConflict && (
+            <span
+              className={cn(
+                'inline-flex items-center gap-1 min-w-0 max-w-full',
+                'text-[length:var(--font-size-12)] font-bold py-0.5 px-1.5 rounded-sm leading-tight',
+                'bg-[var(--color-clash-tint)] text-text-primary',
+              )}
+              title={clashMore > 0 ? `${clashLabel} +${clashMore} more` : clashLabel}
+            >
+              <ClashHatch className="h-4 w-1.5 shrink-0" />
+              <span className="min-w-0 truncate">{clashLabel}</span>
+            </span>
+          )}
+          {hasConflict && clashMore > 0 && (
+            <span
+              data-testid="clash-more-chip"
+              className="inline-flex shrink-0 items-center text-[length:var(--font-size-12)] font-bold py-0.5 px-1.5 rounded-sm leading-tight bg-[var(--color-clash-tint)] text-text-primary"
+            >
+              +{clashMore} more
+            </span>
+          )}
+          {move && (
+            <span
+              data-testid="set-moved-chip"
+              aria-hidden="true"
+              title={move.line}
+              className="inline-flex items-center gap-1 text-[length:var(--font-size-12)] font-bold py-0.5 px-1.5 rounded-sm leading-tight border border-border text-text-secondary"
+            >
+              <ArrowRightLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {move.chip}
+            </span>
+          )}
+        </div>
       )}
 
-      {/* Footer with priority buttons, crew overlap, and preview */}
+      {/* Footer with the pick control and crew overlap */}
       <div className={cn('card-footer', 'relative z-[2]', 'flex flex-wrap gap-y-2 items-center justify-between mt-3')}>
-        {/* Priority buttons */}
-        {showPicks && (
-          <div className="card-priority flex gap-2" role="group" aria-label={`Priority for ${artistName}`}>
-            {(['must', 'want-to-see', 'maybe'] as const).map((p) => {
-              const active = myPick === p;
-              const priKey = PRI_MAP[p];
-              const pending = active && (pickSync?.state === 'saving' || pickSync?.state === 'queued');
-              const pendingSuffix = pending
-                ? pickSync?.state === 'queued'
-                  ? ' (saved on this device, will sync)'
-                  : ' (saving)'
-                : '';
-              return (
-                <button
-                  key={p}
-                  className={cn(
-                    'card-priority-btn',
-                    // Below 360px the single-column card is too narrow for px-3 on all three.
-                    'h-11 min-w-11 min-h-11 px-3 max-[359px]:px-2 gap-1.5 rounded-full',
-                    'flex items-center justify-center',
-                    'bg-[var(--color-overlay-3)] border border-border-light',
-                    'text-sm text-text-muted cursor-pointer',
-                    'transition-[transform,box-shadow,background,border-color,color] duration-200 ease-out',
-                    'hover:border-text-secondary hover:bg-[var(--color-overlay-5)]',
-                    'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-[-2px]',
-                    'active:scale-[0.92] motion-reduce:transform-none',
-                    // Active priority states — static glow (mobile keeps these
-                    // static for list-scroll perf; no infinite pulse animation).
-                    active &&
-                      priKey === 'must' && [
-                        'active-must',
-                        // Fill = coral-strong so white label clears WCAG AA (white on
-                        // #ff3366 is only 3.55:1); brand coral #ff3366 stays as the
-                        // rim border + glow halo for the "hot must-pick" identity.
-                        'bg-accent-coral-strong text-text-on-accent border-priority-must',
-                        'shadow-[var(--shadow-glow-coral),0_0_0_1px_var(--color-coral-a3)]',
-                      ],
-                    active &&
-                      priKey === 'want' && [
-                        'active-want',
-                        'bg-priority-want text-[var(--text-on-light-accent)] border-priority-want',
-                        'shadow-[var(--shadow-glow-aqua),0_0_0_1px_var(--color-aqua-a3)]',
-                      ],
-                    active &&
-                      priKey === 'maybe' && [
-                        'active-maybe',
-                        'bg-priority-maybe text-[var(--text-on-light-accent)] border-priority-maybe',
-                        'shadow-[var(--shadow-glow-amber),0_0_0_1px_var(--color-amber-a3)]',
-                      ],
-                  )}
-                  type="button"
-                  aria-pressed={active ? 'true' : 'false'}
-                  aria-label={`${PRIORITY_SYMBOLS[p].label}: ${artistName}${pendingSuffix}`}
-                  disabled={saving}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    handlePriorityChange(p, active);
-                  }}
-                >
-                  <span
-                    className={
-                      active
-                        ? undefined
-                        : p === 'must'
-                          ? 'text-priority-must'
-                          : p === 'want-to-see'
-                            ? 'text-priority-want'
-                            : 'text-priority-maybe'
-                    }
-                  >
-                    <PriorityIcon priority={p} filled={active} />
-                  </span>
-                  <span className={cn('text-xs font-semibold', !active && 'text-text-secondary')}>
-                    {PRIORITY_SYMBOLS[p].short}
-                  </span>
-                  {pending && <Clock className="w-3 h-3 ml-0.5" aria-hidden="true" data-testid="pick-pending-clock" />}
-                </button>
-              );
-            })}
-          </div>
+        {showPicks && dimmed && myPick && (
+          // An ended pick is over: the action now is the rating, which lives on the set page.
+          <button
+            type="button"
+            className="card-rate-btn h-11 min-w-11 px-4 rounded-full border border-border-light bg-[var(--color-overlay-3)] text-sm font-semibold text-text-primary cursor-pointer press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-[-2px]"
+            aria-label={`Rate ${artistName}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              tap();
+              onTap();
+            }}
+          >
+            Rate
+          </button>
+        )}
+        {showPicks && !(dimmed && myPick) && (
+          <SetPickControl
+            artistName={artistName}
+            myPick={myPick}
+            syncState={pickSync?.state === 'saving' || pickSync?.state === 'queued' ? pickSync.state : null}
+            disabled={saving}
+            onSelect={handlePriorityChange}
+          />
         )}
 
         {!showPicks && picksLoading && (
@@ -442,7 +422,7 @@ function SetCard({
 
       {showPicks && pickSync?.state === 'failed' && (
         <div className="relative z-[2] mt-2 inline-flex items-center gap-2 text-xs font-medium text-accent-amber">
-          <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+          <AlertTriangle className="w-4 h-4" aria-hidden="true" />
           <span>Pick not saved.</span>
           <button
             type="button"
@@ -482,6 +462,9 @@ function setCardPropsAreEqual(prev: Readonly<SetCardProps>, next: Readonly<SetCa
   if (prev.set.startTime !== next.set.startTime) return false;
   if (prev.set.endTime !== next.set.endTime) return false;
   if (prev.set.movedAt !== next.set.movedAt) return false;
+  // A placeholder for an act with no set keeps its updatedAt when an admin renames the act or changes its artists.
+  // Real sets bump updatedAt on any edit, so only placeholders compare these (a refetch makes new arrays).
+  if (next.entryId && (prev.set.artists !== next.set.artists || prev.set.displayName !== next.set.displayName)) return false;
 
   // Visual props
   if (prev.stageColor !== next.stageColor) return false;
@@ -489,6 +472,7 @@ function setCardPropsAreEqual(prev: Readonly<SetCardProps>, next: Readonly<SetCa
   if (prev.showPicks !== next.showPicks) return false;
   if (prev.picksLoading !== next.picksLoading) return false;
   if (prev.b2bSeparator !== next.b2bSeparator) return false;
+  if (prev.entryId !== next.entryId) return false;
 
   // friendProfiles — compare length + element identity
   const prevFriends = prev.friendProfiles ?? [];
@@ -500,7 +484,7 @@ function setCardPropsAreEqual(prev: Readonly<SetCardProps>, next: Readonly<SetCa
     if (pf.profileId !== nf.profileId || pf.priority !== nf.priority) return false;
   }
 
-  if (prev.clashLabel !== next.clashLabel) return false;
+  if (prev.clashLabel !== next.clashLabel || prev.clashMore !== next.clashMore) return false;
 
   return true;
 }

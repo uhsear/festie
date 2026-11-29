@@ -14,7 +14,6 @@
  * - Deep link payloads in push notifications for mobile app navigation
  */
 
-import type { PresenceUser } from '../packages/shared/src/types/socket-events.js';
 import type { createLogger } from './logger.js';
 import type { AppConfig } from './config.js';
 import type { createNotificationService } from './notifications/index.js';
@@ -27,9 +26,14 @@ const SCHEDULE_PUSH_CHUNK = 20;
 export const SILENT_SYNC_COALESCE_MS = 60_000;
 
 /** The slice of the Socket.IO `Server` the emitter uses; tests pass a fake. */
+interface EmitterBroadcast {
+  emit(event: string, payload: unknown): unknown;
+  except(room: string | string[]): EmitterBroadcast;
+}
 interface EmitterIo {
   emit(event: string, payload: unknown): unknown;
-  to(room: string | string[]): { emit(event: string, payload: unknown): unknown };
+  to(room: string | string[]): EmitterBroadcast;
+  in(room: string): { fetchSockets(): Promise<{ data: unknown }[]> };
 }
 
 /** The store methods the emitter calls; every use is guarded, so a partial store is valid. */
@@ -102,6 +106,7 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     await Promise.all([...recipients].map((uid) =>
       notificationService.send!({
         userId: uid,
+        actorId: userId,
         type: 'crew_update',
         title: 'Crew update',
         body: `${name} updated their picks.`,
@@ -112,7 +117,7 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
   }
 
   function queueCrewPickPush(profile: EmitterProfile) {
-    if (_shuttingDown || !notificationService?.isConfigured) return;
+    if (_shuttingDown || !notificationService) return;
     const key = `${profile.festivalId}:${profile.userId}`;
     const pending = _crewPushPending.get(key);
     if (pending) {
@@ -198,8 +203,15 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     if (crewRooms.length > 0) io.to(crewRooms).emit('profile:updated', { ...body, interestsChanged: false });
   }
 
-  function profileCreated({ festivalId, profile, user }: { festivalId: string; profile: { id: string; name: string }; user: unknown }) {
-    io.to(festivalId).emit('profile:created', {
+  // Only the joiner's own devices and their crew mates learn of a new profile, never the whole festival room.
+  async function profileCreated({ festivalId, profile, user }: { festivalId: string; profile: { id: string; name: string; userId: string }; user: unknown }) {
+    const crews = stores?.crews
+      ? await stores.crews.listByUserAndFestival(profile.userId, festivalId).catch((err: Error) => {
+        log.warn('profile:created crew lookup failed', { error: err.message });
+        return [];
+      })
+      : [];
+    io.to(['user:' + profile.userId, ...(crews || []).map((c: { id: string }) => 'crew:' + c.id)]).emit('profile:created', {
       _v: EVENT_VERSION,
       festivalId,
       profile: {
@@ -248,11 +260,11 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     }
 
     // Push notification for pick changes to offline crew
-    if (notificationService?.isConfigured && changedFields.picks) {
+    if (changedFields.picks) {
       queueCrewPickPush(profile);
 
-      // #30: Silent push for background data sync (no visible notification)
-      queueSilentSync(profile.festivalId);
+      // #30: Silent push for background data sync (no visible notification, so it needs a provider)
+      if (notificationService?.isConfigured) queueSilentSync(profile.festivalId);
     }
   }
 
@@ -295,7 +307,7 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     pickersBySet: Parameters<typeof buildSchedulePushes>[2];
     interestedByEntry?: Parameters<typeof buildSchedulePushes>[3];
   }): Promise<{ ok: boolean }> {
-    if (!notificationService?.isConfigured || typeof notificationService.send !== 'function') return { ok: true };
+    if (typeof notificationService?.send !== 'function') return { ok: true };
     try {
       let sent = 0;
       let failed = 0;
@@ -340,10 +352,6 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
 
 
 
-  function presenceUpdate({ festivalId, online }: { festivalId: string; online: (Omit<PresenceUser, 'username'> & { username?: string })[] }) {
-    io.to(festivalId).emit('presence:update', { _v: EVENT_VERSION, online });
-  }
-
   // Flush all pending batches (useful for graceful shutdown)
   // Resolves once every flushed batch has finished its crew lookup and emit.
   async function flushAll() {
@@ -375,13 +383,25 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
   function crewExpenseUpdated({ crewId, expense }: { crewId: string; expense?: Record<string, unknown> }) {
     io.to('crew:' + crewId).emit('crew:expense-updated', { _v: EVENT_VERSION, crewId, expense });
   }
-  function crewActivityLogged({ crewId, item }: { crewId: string; item: Record<string, unknown> }) {
-    io.to('crew:' + crewId).emit('crew:activity', { _v: EVENT_VERSION, crewId, item });
+  function crewActivityLogged({ crewId, item, exceptUserIds }: { crewId: string; item: Record<string, unknown>; exceptUserIds?: string[] }) {
+    crewRoom(crewId, exceptUserIds).emit('crew:activity', { _v: EVENT_VERSION, crewId, item });
+  }
+
+  /** The crew room minus the sockets of `exceptUserIds` (each socket also sits in its `user:<id>` room). */
+  function crewRoom(crewId: string, exceptUserIds: string[] = []) {
+    const room = io.to('crew:' + crewId);
+    return exceptUserIds.length ? room.except(exceptUserIds.map((id) => 'user:' + id)) : room;
   }
 
   // Generic fan-out for events whose payload the caller already shaped; payloads go out unchanged (no _v added).
-  function toCrew(crewId: string, event: string, payload: unknown) {
-    io.to('crew:' + crewId).emit(event, payload);
+  // `exceptUserIds` leaves out members who must not get it, such as the members a sharer blocked.
+  function toCrew(crewId: string, event: string, payload: unknown, exceptUserIds?: string[]) {
+    crewRoom(crewId, exceptUserIds).emit(event, payload);
+  }
+
+  /** A block or unblock changed who this user's live location skips: drop the list cached on their sockets. */
+  async function clearBlockCache(userId: string) {
+    for (const s of await io.in('user:' + userId).fetchSockets()) delete (s.data as { blockedRooms?: string[] }).blockedRooms;
   }
   function toRoom(room: string | string[], event: string, payload: unknown) {
     io.to(room).emit(event, payload);
@@ -393,6 +413,7 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
   return {
     EVENT_VERSION,
     toCrew,
+    clearBlockCache,
     toRoom,
     broadcast,
     profileCreated,
@@ -402,7 +423,6 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     festivalUpdated,
     scheduleChanged,
     festivalDeleted,
-    presenceUpdate,
     flushAll,
     crewExpenseAdded,
     crewExpenseDeleted,

@@ -54,15 +54,18 @@ import {
 } from '@festie/shared/utils';
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
-import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
+import { FIND_FRIEND_COPY, LIVE_SHARE_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
+import { colors, elevation } from '@festie/shared/tokens';
 import { useTokens, makeStyles, typeStyle, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import AppPressable from './AppPressable';
 import { useNow } from '../hooks/useNow';
 import { safeJsonForScript, isAllowedMapHost, buildSetAuthoringScript } from '../lib/webviewBridge';
 import type { AuthoringMode } from '../lib/webviewBridge';
-import { basemapCacheInfo, ensureBasemapCached, readCachedBase64 } from '../lib/basemapCache';
+import { basemapCacheInfo, checkArchiveSpace, ensureBasemapCached, isBasemapRemoved, readArchiveRange, readCachedBase64 } from '../lib/basemapCache';
 import { buildMapHtml } from '../lib/mapDocument';
+import { initialRecovery, loadTimeoutMs, reduceRecovery } from '../lib/mapLoadRecovery';
+import type { RecoveryEvent } from '../lib/mapLoadRecovery';
 import { compassHref, peerCompassHref } from '../lib/dayOfRoutes';
 import Button from './Button';
 import MapPlaceCard from './MapPlaceCard';
@@ -162,7 +165,7 @@ const MAP_ORIGIN_WHITELIST = [
  * active festival needs and no wider; with no offline basemap it's null and the
  * guard is byte-for-byte the prior behaviour.
  *
- * `file://` is always rejected: a saved archive reaches the document as bytes.
+ * `file://` is always rejected: a saved archive reaches the document as byte ranges over the bridge.
  */
 function makeShouldStartLoad(extraHost: string | string[] | null) {
   return function onShouldStartLoadWithRequest(req: ShouldStartLoadRequest): boolean {
@@ -181,11 +184,6 @@ function makeShouldStartLoad(extraHost: string | string[] | null) {
     return isAllowedMapHost(host, extraHost);
   };
 }
-
-// If the document hasn't signalled "ready" within this window we assume the
-// WebView never came up (it no longer means "no CDN" — the runtime is inlined)
-// and fall back to the list. Generous to tolerate a slow device.
-const LOAD_TIMEOUT_MS = 8000;
 
 // With no GPS fix this long after the watch starts, say the signal is weak
 // (the watch stays alive, so a late fix still turns location on).
@@ -332,7 +330,7 @@ export default function OfflineMap({
         label: s.label,
         latitude: s.latitude,
         longitude: s.longitude,
-        color: s.color || '#19e3d3',
+        color: s.color || colors.accent.aqua,
       });
     }
     for (const a of amenityPins) {
@@ -720,13 +718,14 @@ export default function OfflineMap({
   // We store the cached result TAGGED with the URL it was cached for; a switch to
   // a different festival is handled by comparing that tag against the current URL
   // during render (below) — no synchronous reset-in-effect needed.
-  // The document gets the archive's BYTES, not its file:// URI: WebKit's fetch
+  // The document reads the archive by byte range over the bridge (see the
+  // 'archive-range' message below), not through its file:// URI: WebKit's fetch
   // rejects file://, so on iOS every tile failed and the map drew pins on a blank
   // ground. Keyed by the local URI, which the style's pmtiles:// source names.
-  const [cachedBasemap, setCachedBasemap] = useState<{ url: string; uri: string; base64: string } | null>(null);
-  // When the archive is already on disk, hold the WebView until its bytes are read.
-  // Starting on the remote archive and swapping documents a moment later left the
-  // first open half-drawn.
+  const [cachedBasemap, setCachedBasemap] = useState<{ url: string; uri: string } | null>(null);
+  // When the archive is already on disk, hold the WebView until the cache check
+  // settles. Starting on the remote archive and swapping documents a moment later
+  // left the first open half-drawn.
   const archiveOnDisk = useMemo(
     () => (remotePmtilesUrl ? basemapCacheInfo(remotePmtilesUrl).cached : false),
     [remotePmtilesUrl],
@@ -736,12 +735,16 @@ export default function OfflineMap({
   useEffect(() => {
     let cancelled = false;
     if (!remotePmtilesUrl) return;
-    void ensureBasemapCached(remotePmtilesUrl).then(async (uri) => {
-      const base64 = uri ? await readCachedBase64(remotePmtilesUrl) : null;
-      if (cancelled) return;
-      if (uri && base64) setCachedBasemap({ url: remotePmtilesUrl, uri, base64 });
-      setCheckedArchiveUrl(remotePmtilesUrl);
-    });
+    // The user deleted this download: keep the remote map instead of fetching the archive again.
+    if (isBasemapRemoved(remotePmtilesUrl)) return;
+    // Same free-space guard as the card's Download button; a refused archive stays remote.
+    void checkArchiveSpace(remotePmtilesUrl)
+      .then((space) => (space.ok ? ensureBasemapCached(remotePmtilesUrl) : null))
+      .then((uri) => {
+        if (cancelled) return;
+        if (uri) setCachedBasemap({ url: remotePmtilesUrl, uri });
+        setCheckedArchiveUrl(remotePmtilesUrl);
+      });
     return () => {
       cancelled = true;
     };
@@ -778,7 +781,7 @@ export default function OfflineMap({
 
   // The remote host is permitted in the CSP/allowlist ONLY while we're still
   // reading the remote archive. Once the local copy is in use, no remote origin
-  // is needed (and isn't added) — the map reads the embedded bytes.
+  // is needed (and isn't added) — the map reads byte ranges of the saved file.
   const offlineBasemapHost = usingLocalBasemap ? null : remoteBasemapHost;
 
   // Phase 4B: the host of the configured site-plan image, if any. Threaded into
@@ -806,7 +809,7 @@ export default function OfflineMap({
         false,
         siteplanImageHost,
         theme,
-        localArchive ? { url: localArchive.uri, base64: localArchive.base64 } : null,
+        localArchive ? { url: localArchive.uri } : null,
       ),
     [center, mapStyle, offlineBasemapHost, siteplanImageHost, theme, localArchive],
   );
@@ -814,7 +817,7 @@ export default function OfflineMap({
   // Navigation guard + origin whitelist, widened by EXACTLY the festival's
   // PMTiles host (remote mode) and/or the site-plan image host — default-deny
   // preserved; only configured origins are ever added. The WebView never needs
-  // file access: a saved archive arrives as bytes inside the document.
+  // file access: a saved archive arrives as byte ranges over the bridge.
   const extraHosts = useMemo(
     () => [offlineBasemapHost, siteplanImageHost].filter((h): h is string => !!h),
     [offlineBasemapHost, siteplanImageHost],
@@ -867,21 +870,37 @@ export default function OfflineMap({
   const fitBoundsRef = useRef(false);
   const framedSosRef = useRef<Set<string>>(new Set());
 
-  const fellBackRef = useRef(false);
-  // Holds the in-flight offline-fallback timer so a new onLoadStart (the WebView
-  // can fire it repeatedly) clears the prior one instead of stacking timers, and
-  // so we can clear it on unmount. Behavior is unchanged — only the leak is fixed.
+  // The in-flight load timer is replaced by each onLoadStart (the WebView can fire it
+  // repeatedly) so timers never stack, and cleared on unmount.
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const fallBack = useCallback(() => {
-    if (fellBackRef.current) return;
-    fellBackRef.current = true;
-    setPhase('fallback');
+  // Remounting the WebView (a new `key`) starts a fresh renderer process. The first WebView of
+  // a cold app can stall past the load window or lose its renderer; lib/mapLoadRecovery decides
+  // when to remount once and when to show the banner. `recoveryRef` is its state.
+  const [webviewKey, setWebviewKey] = useState(0);
+  const recoveryRef = useRef(initialRecovery);
+  const webviewPhaseRef = useRef(webviewPhase);
+  useEffect(() => {
+    webviewPhaseRef.current = webviewPhase;
+  }, [webviewPhase]);
+  const applyRecovery = useCallback((event: RecoveryEvent) => {
+    const { state, action } = reduceRecovery(recoveryRef.current, event);
+    recoveryRef.current = state;
+    if (action === 'remount') {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+      setPhase('loading');
+      setWebviewKey((k) => k + 1);
+    } else if (action === 'fallback') {
+      setPhase('fallback');
+    } else if (action === 'reload') {
+      setPhase('loading');
+    }
   }, []);
+  // Every "the WebView did not come up" signal (load error, HTTP error, document init error,
+  // lost renderer) lands here.
+  const handleLoadFailure = useCallback(() => applyRecovery({ type: 'failure', now: Date.now() }), [applyRecovery]);
   // Clears the latched failure and remounts the WebView (phase 'loading').
-  const retryMap = useCallback(() => {
-    fellBackRef.current = false;
-    setPhase('loading');
-  }, []);
+  const retryMap = useCallback(() => applyRecovery({ type: 'retry' }), [applyRecovery]);
 
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
@@ -891,9 +910,12 @@ export default function OfflineMap({
         latitude?: number;
         longitude?: number;
         on?: boolean;
-        id?: string;
+        id?: string | number;
         label?: string;
         kind?: string;
+        nonce?: string;
+        offset?: number;
+        length?: number;
       } = {};
       try {
         msg = JSON.parse(e.nativeEvent.data);
@@ -901,7 +923,8 @@ export default function OfflineMap({
         return;
       }
       if (msg.type === 'ready') {
-        if (!fellBackRef.current) {
+        if (!recoveryRef.current.fellBack) {
+          applyRecovery({ type: 'ready', now: Date.now() });
           fitBoundsRef.current = false;
           framedSosRef.current = new Set();
           setPlacing(false);
@@ -955,6 +978,19 @@ export default function OfflineMap({
         ) {
           onMapPress({ latitude, longitude });
         }
+      } else if (msg.type === 'archive-range') {
+        // The document asks for one slice of the saved archive. The message is untrusted: it
+        // can only name an offset and a length of the one archive this map opened, and
+        // readArchiveRange validates and caps both.
+        const readId = msg.id;
+        const readNonce = msg.nonce;
+        if (typeof readId !== 'number' || !Number.isSafeInteger(readId)) return;
+        if (typeof readNonce !== 'string' || !/^[0-9a-z]{1,64}$/.test(readNonce)) return;
+        void readArchiveRange(localArchive?.url, msg.offset, msg.length).then((chunk) => {
+          webRef.current?.injectJavaScript(
+            `window.__festieArchiveChunk && window.__festieArchiveChunk(${readId}, "${readNonce}", ${chunk === null ? 'null' : JSON.stringify(chunk)}); true;`,
+          );
+        });
       } else if (msg.type === 'error') {
         // Only a load/init failure means "no map" → fall back. A transient
         // pin/peer/recenter glitch must NOT tear the whole map down.
@@ -968,44 +1004,46 @@ export default function OfflineMap({
           msg.reason !== 'draftpoints-update' &&
           msg.reason !== 'fitbounds'
         )
-          fallBack();
+          handleLoadFailure();
       }
     },
-    [fallBack, onMapPress, interactive, allPins, selectPin],
+    [applyRecovery, handleLoadFailure, onMapPress, interactive, allPins, selectPin, localArchive],
   );
 
   // Arm a load timeout on load start: if the document never signals 'ready'
-  // within the window we assume the WebView never came up and fall back to the
-  // list. (Pre-vendoring this doubled as the "no CDN" probe; it no longer does —
-  // canRenderMap covers offline-with-no-archive.)
+  // within the window we assume the WebView never came up, remount once, then fall
+  // back to the list (windows: lib/mapLoadRecovery). (Pre-vendoring this doubled as
+  // the "no CDN" probe; it no longer does — canRenderMap covers offline-with-no-archive.)
   const armTimeout = useCallback(() => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(() => {
       timeoutRef.current = null;
-      setPhase((p) => {
-        if (p === 'loading') {
-          fellBackRef.current = true;
-          return 'fallback';
-        }
-        return p;
-      });
-    }, LOAD_TIMEOUT_MS);
-  }, []);
+      applyRecovery({ type: 'timeout', now: Date.now(), loading: webviewPhaseRef.current === 'loading' });
+    }, loadTimeoutMs(recoveryRef.current));
+  }, [applyRecovery]);
 
-  // Clear any pending fallback timer when the component unmounts.
+  // Clear any pending load timer when the component unmounts.
   useEffect(() => {
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
   }, []);
 
+  // Going offline (the canRenderMap override) hides the WebView: a timer that fires now would
+  // spend the remount budget on a load nobody is waiting for.
+  useEffect(() => {
+    if (phase !== 'fallback' || !timeoutRef.current) return;
+    clearTimeout(timeoutRef.current);
+    timeoutRef.current = null;
+  }, [phase]);
+
   // If we fell back only because there was nothing to plot or because no basemap
-  // was reachable (NOT a load/init error — fellBackRef tracks real failures), try
+  // was reachable (NOT a load/init error — recoveryRef.fellBack tracks real failures), try
   // the map once live markers, meeting points or festival map data show up. Also
   // re-arms the WebView after a canRenderMap override: coming back online with
   // webviewPhase stuck at 'map' would otherwise skip the reload the remount needs.
   useEffect(() => {
-    if (phase === 'fallback' && !fellBackRef.current && hasAnythingToPlot) {
+    if (phase === 'fallback' && !recoveryRef.current.fellBack && hasAnythingToPlot) {
       setPhase('loading');
     }
   }, [phase, hasAnythingToPlot]);
@@ -1059,7 +1097,7 @@ export default function OfflineMap({
   const [cachedSiteplan, setCachedSiteplan] = useState<{ url: string; dataUrl: string } | null>(null);
   useEffect(() => {
     let cancelled = false;
-    if (!siteplanUrl) return;
+    if (!siteplanUrl || isBasemapRemoved(siteplanUrl)) return;
     void ensureBasemapCached(siteplanUrl).then(async (uri) => {
       const base64 = uri ? await readCachedBase64(siteplanUrl) : null;
       const mime = /\.png$/i.test(siteplanUrl) ? 'image/png' : /\.jpe?g$/i.test(siteplanUrl) ? 'image/jpeg' : 'image/webp';
@@ -1108,7 +1146,7 @@ export default function OfflineMap({
     webRef.current.injectJavaScript(
       `window.__festieFitBounds && window.__festieFitBounds(${west}, ${south}, ${east}, ${north}); true;`,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fits bounds once per map document; boundsKey stands in for camera.bounds
   }, [phase, docGen, boundsKey]);
 
   // Push the authoring mode into the WebView whenever it (or the map phase)
@@ -1270,22 +1308,23 @@ export default function OfflineMap({
     const hasAny = coorded.length > 0 || uncoordedPoints.length > 0 || livePins.length > 0;
     return (
       <ScrollView style={styles.screen} contentContainerStyle={[styles.fallbackContent, { paddingBottom: bottomPad + bottomInset }]}>
-        <View style={styles.banner}>
-          <Ionicons name="cloud-offline-outline" size={iconSize.action} color={t.colors.accent.amber} />
-          {/* Say only what is true for THIS festival: a download helps only when
-              an archive exists to download, and the control that starts it lives on
-              Schedule, Map and My Picks (there is nothing to fetch once you are offline). */}
-          <Text style={styles.bannerText}>
-            {loadFailed
-              ? "The map didn't load. Showing your saved meeting points."
-              : remotePmtilesUrl
-                ? 'Download this festival from the Schedule or Map screen while you still have signal to use the map offline. Showing your saved meeting points.'
-                : 'This festival has no offline map. Showing your saved meeting points.'}
-          </Text>
-          {loadFailed ? (
-            <Button label="Retry map" size="sm" variant="secondary" onPress={retryMap} maxFontSizeMultiplier={MAX_FONT_SCALE} />
-          ) : null}
-        </View>
+        {/* The banner carries offline-download advice only. A festival with no map archive says so once,
+            in the "isn't mapped yet" note below. */}
+        {loadFailed || remotePmtilesUrl ? (
+          <View style={styles.banner}>
+            <Ionicons name="cloud-offline-outline" size={iconSize.action} color={t.colors.accent.amber} />
+            {/* Say only what is true for THIS festival: the control that starts a download lives on
+                Schedule, Map and My Picks (there is nothing to fetch once you are offline). */}
+            <Text style={styles.bannerText}>
+              {loadFailed
+                ? "The map didn't load. Showing your saved meeting points."
+                : 'Download this festival from the Schedule or Map screen while you still have signal to use the map offline. Showing your saved meeting points.'}
+            </Text>
+            {loadFailed ? (
+              <Button label="Retry map" size="sm" variant="secondary" onPress={retryMap} maxFontSizeMultiplier={MAX_FONT_SCALE} />
+            ) : null}
+          </View>
+        ) : null}
 
         {/* SOS first — safety-critical, even with no map. One row per active SOS. */}
         {sosList.map((s) => (
@@ -1302,7 +1341,7 @@ export default function OfflineMap({
               if (s.position) router.push(compassHref(s.username, { latitude: s.position.lat, longitude: s.position.lng }));
             }}
           >
-            <Ionicons name="warning" size={20} color={t.colors.accent.coral} />
+            <Ionicons name="warning" size={t.iconSize.md} color={t.colors.accent.coral} />
             <View style={styles.rowBody}>
               <Text style={styles.rowLabel}>{s.username} — SOS</Text>
               <Text style={styles.rowSub}>
@@ -1343,7 +1382,7 @@ export default function OfflineMap({
           <View style={styles.emptyBlock}>
             {/* One-off 32px: sits between iconSize.lg (24) and .xl (48) — neither
                 token fits this empty-state glyph without a visible size jump. */}
-            <Ionicons name="location-outline" size={32} color={t.colors.text.muted} />
+            <Ionicons name="location-outline" size={t.iconSize.lg} color={t.colors.text.muted} />
             <Text style={styles.emptyTitle}>No meeting points yet</Text>
             <Text style={styles.emptyMsg}>
               Add a meeting point with a location in the Crew tab and it'll show here.
@@ -1417,6 +1456,7 @@ export default function OfflineMap({
         <View style={styles.web} />
       ) : (
         <WebView<object>
+          key={webviewKey}
           ref={webRef}
           // Default-deny navigation: the document is an inline (about:blank) page;
           // only its own load + OSM raster tiles are
@@ -1429,8 +1469,12 @@ export default function OfflineMap({
           style={styles.web}
           onMessage={onMessage}
           onLoadStart={armTimeout}
-          onError={fallBack}
-          onHttpError={fallBack}
+          onError={handleLoadFailure}
+          onHttpError={handleLoadFailure}
+          // Android lost the sandboxed renderer / iOS terminated the content process: the page is
+          // gone and 'ready' will never come, so recover now instead of waiting out the timeout.
+          onRenderProcessGone={handleLoadFailure}
+          onContentProcessDidTerminate={handleLoadFailure}
           javaScriptEnabled
           domStorageEnabled
           startInLoadingState={false}
@@ -1469,7 +1513,7 @@ export default function OfflineMap({
             >
               <Ionicons
                 name={placing ? 'close' : 'add-circle-outline'}
-                size={16}
+                size={t.iconSize.sm}
                 color={placing ? t.colors.text.onAccent : t.colors.accent.aqua}
               />
               <Text
@@ -1493,7 +1537,7 @@ export default function OfflineMap({
               {pendingRecenter && geoState === 'locating' ? (
                 <ActivityIndicator size="small" color={t.colors.accent.aqua} />
               ) : (
-                <Ionicons name="locate" size={20} color={t.colors.accent.aqua} />
+                <Ionicons name="locate" size={t.iconSize.md} color={t.colors.accent.aqua} />
               )}
             </TouchableOpacity>
           ) : null}
@@ -1580,7 +1624,7 @@ export default function OfflineMap({
                 {selfCoord && pursuit && Number.isFinite(pursuit.bearingDeg) ? (
                   <Ionicons
                     name="navigate"
-                    size={24}
+                    size={t.iconSize.lg}
                     color={pursueIsSos ? t.colors.accent.coral : t.colors.accent.aqua}
                     // The Ionicons "navigate" glyph points NE (45°) at rotation 0,
                     // so subtract 45° from the compass bearing — a due-north target
@@ -1588,7 +1632,7 @@ export default function OfflineMap({
                     style={{ transform: [{ rotate: `${pursuit.bearingDeg - NAVIGATE_GLYPH_OFFSET_DEG}deg` }] }}
                   />
                 ) : (
-                  <Ionicons name="navigate-outline" size={24} color={t.colors.text.muted} />
+                  <Ionicons name="navigate-outline" size={t.iconSize.lg} color={t.colors.text.muted} />
                 )}
                 <View style={styles.pursueBody}>
                   {selfCoord && pursuit ? (
@@ -1627,7 +1671,7 @@ export default function OfflineMap({
                   accessibilityRole="button"
                   accessibilityLabel={MAP_COPY.stopShowingWay}
                 >
-                  <Ionicons name="close" size={16} color={t.colors.text.muted} />
+                  <Ionicons name="close" size={t.iconSize.sm} color={t.colors.text.muted} />
                 </TouchableOpacity>
               </View>
             ) : showCard && place ? (
@@ -1675,7 +1719,7 @@ export default function OfflineMap({
                     accessibilityLabel="Dismiss"
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
-                    <Ionicons name="close" size={16} color={t.colors.text.muted} />
+                    <Ionicons name="close" size={t.iconSize.sm} color={t.colors.text.muted} />
                   </TouchableOpacity>
                 </View>
                 {nearestNotice?.type === 'medical' ? (
@@ -1780,11 +1824,7 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 6,
+    ...elevation.low,
   },
   // ── Top slot under the chip bar: pursue bar, place card, Nearest notice or hint ──
   topSlot: {
@@ -1800,11 +1840,7 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.accent.aqua,
     backgroundColor: t.colors.bg.elevated,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 8,
+    ...elevation.high,
   },
   noticeText: {
     ...typeStyle('caption', 600),
@@ -1821,11 +1857,7 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.accent.aqua,
     backgroundColor: t.colors.bg.elevated,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 8,
+    ...elevation.high,
   },
   pursueBarSos: {
     borderColor: t.colors.accent.coral,
@@ -1876,7 +1908,7 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
   },
   chipGlyph: {
-    fontSize: 13,
+    ...typeStyle('caption'),
     lineHeight: 16,
   },
   chipGlyphOff: {
@@ -1954,11 +1986,7 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 6,
+    ...elevation.low,
   },
   dropPinButtonActive: {
     borderColor: t.colors.accent.coral,

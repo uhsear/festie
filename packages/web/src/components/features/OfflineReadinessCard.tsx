@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, AlertCircle, ChevronDown, Download, RefreshCw } from 'lucide-react';
 import type { SectionReadiness } from '@festie/shared/stores/offlineReadinessStore';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { offlineActionLabel, offlineStatusLabel, timeAgo } from '@festie/shared/utils';
 import { useOfflineDownload } from '../../hooks/useOfflineDownload';
 import { cn } from '../../lib/utils';
@@ -43,10 +44,10 @@ function StepRow({
         {isDone ? (
           <Check className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
         ) : isError ? (
-          <AlertCircle className="w-4 h-4 text-accent-coral" aria-hidden="true" />
+          <AlertCircle className="w-4 h-4 text-text-danger" aria-hidden="true" />
         ) : isActive ? (
           <span
-            className="block w-2 h-2 rounded-full motion-reduce:opacity-60"
+            className="ambient-loop block w-2 h-2 rounded-full motion-reduce:opacity-60"
             style={{ background: 'var(--color-accent-aqua)', animation: 'offline-step-pulse 900ms ease-in-out infinite' }}
             aria-hidden="true"
           />
@@ -62,7 +63,7 @@ function StepRow({
           isDone && 'text-text-primary',
           isActive && 'text-text-secondary',
           isPending && 'text-text-muted',
-          isError && 'text-accent-coral',
+          isError && 'text-text-danger',
         )}
       >
         {label}
@@ -88,20 +89,20 @@ function StepRow({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-1 text-accent-coral hover:text-text-primary transition-colors focus-visible:outline-1 focus-visible:outline-accent-coral rounded"
+            className="inline-flex items-center gap-1 text-text-danger hover:text-text-primary transition-colors focus-visible:outline-1 focus-visible:outline-accent-coral rounded"
             aria-label={`Retry ${label}`}
           >
-            <RefreshCw className="w-3 h-3" aria-hidden="true" />
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
             Retry
           </button>
         )}
         {isError && !onRetry && (
-          <span className="text-accent-coral">
+          <span className="text-text-danger">
             {section.syncedAt != null ? `failed · ${timeAgo(section.syncedAt)}` : 'failed'}
           </span>
         )}
       </span>
-      {detail && <p className="basis-full pl-8 pt-1 text-xs text-accent-coral">{detail}</p>}
+      {detail && <p className="basis-full pl-8 pt-1 text-xs text-text-danger">{detail}</p>}
     </li>
   );
 }
@@ -115,7 +116,9 @@ function StepRow({
  * the same offline-honesty pattern as FreshnessChip.
  */
 export default function OfflineReadinessCard({ festivalId, className }: Props) {
-  const { steps, summary, download, isDownloading, mapBytes, hasMap } = useOfflineDownload(festivalId);
+  const { steps, summary, download, isDownloading, mapBytes, hasMap, mapProgress, mapReady, mapMessage, removeMap } =
+    useOfflineDownload(festivalId);
+  const offlineMode = useUIStore((s) => s.offlineMode);
   const [expanded, setExpanded] = useState(false);
 
   // 30s tick so "synced N ago" keeps advancing from the device clock.
@@ -148,24 +151,27 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
 
   const handleDownload = () => void download();
   const mapMb = mapBytes != null ? ` The map is ${Math.max(1, Math.round(mapBytes / 1_000_000))} MB.` : '';
+  // The size is visible in the header, before the details open, so people can decide before they download.
+  const sizeNote = hasMap && !mapReady && mapBytes != null ? ` (map ${Math.max(1, Math.round(mapBytes / 1_000_000))} MB)` : '';
+  const mapPercent = mapProgress != null ? ` Downloading the map: ${Math.round(mapProgress * 100)}%.` : '';
   const description = hasMap
-    ? `Saves the schedule, your picks, crew plan, weather, artist art and the festival map so they work with no signal.${mapMb}`
+    ? `Saves the schedule, your picks, crew plan, weather, artist art and the festival map so they work with no signal.${mapMb}${mapPercent}`
     : 'Saves the schedule, your picks, crew plan, weather and artist art so they work with no signal. The map needs signal at this festival.';
 
   return (
     <section
-      className={cn('rounded-xl border border-border bg-bg-card px-4', className)}
+      className={cn('rounded-lg border border-border bg-bg-card px-4', className)}
       aria-label="Download festival for offline"
     >
       <div className="flex items-center gap-2 min-h-11 py-1">
         <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
           {summary.overall === 'ready' ? (
             <Check className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
-          ) : summary.overall === 'partial' ? (
-            <AlertCircle className="w-4 h-4 text-accent-coral" aria-hidden="true" />
+          ) : summary.overall === 'partial' && summary.hasError ? (
+            <AlertCircle className="w-4 h-4 text-text-danger" aria-hidden="true" />
           ) : summary.overall === 'syncing' ? (
             <span
-              className="block w-2 h-2 rounded-full motion-reduce:opacity-60"
+              className="ambient-loop block w-2 h-2 rounded-full motion-reduce:opacity-60"
               style={{ background: 'var(--color-accent-aqua)', animation: 'offline-step-pulse 900ms ease-in-out infinite' }}
               aria-hidden="true"
             />
@@ -175,36 +181,51 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
         </span>
         <span className="flex-1 min-w-0 text-sm leading-tight font-medium text-text-primary">
           {offlineStatusLabel(summary)}
+          {sizeNote}
         </span>
         <button
           type="button"
           onClick={handleDownload}
-          disabled={isDownloading}
+          disabled={isDownloading || offlineMode}
           aria-busy={isDownloading || undefined}
           className={cn(
-            'inline-flex flex-shrink-0 items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-semibold min-h-11',
-            'transition-[background-color,transform] duration-[var(--duration-med)] ease-[var(--ease-out)]',
-            'bg-accent-aqua text-bg-primary hover:bg-[var(--color-accent-aqua-hover)] active:scale-[0.97] motion-reduce:transform-none',
+            'inline-flex flex-shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold min-h-11',
+            'transition-[background-color,scale] duration-(--duration-med) ease-(--ease-out)',
+            'bg-accent-aqua text-[var(--text-on-light-accent)] hover:bg-[var(--color-accent-aqua-hover)] press-scale',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
             'disabled:opacity-50 disabled:cursor-not-allowed',
           )}
         >
-          {offlineActionLabel(summary)}
+          {offlineActionLabel(summary, offlineMode)}
         </button>
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           aria-label="Show offline download details"
-          className="inline-flex flex-shrink-0 items-center justify-center w-11 h-11 rounded-xl text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+          className="inline-flex flex-shrink-0 items-center justify-center w-11 h-11 rounded-lg text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
         >
           <ChevronDown className={cn('w-4 h-4 transition-transform', expanded && 'rotate-180')} aria-hidden="true" />
         </button>
       </div>
 
+      {mapMessage && (
+        <p role="alert" className="pb-2 text-xs text-text-danger">
+          {mapMessage}
+        </p>
+      )}
+
       {expanded && (
         <div className="pb-3">
           <p className="text-xs text-text-secondary">{description}</p>
+          {mapProgress != null && (
+            <progress
+              className="mt-2 h-1.5 w-full"
+              value={mapProgress}
+              max={1}
+              aria-label="Map download progress"
+            />
+          )}
           <ul className="mt-3 divide-y divide-[var(--color-overlay-4)]" aria-label="Offline readiness checklist">
             {steps.map(({ key, label, section, detail }) => (
               <StepRow
@@ -213,10 +234,19 @@ export default function OfflineReadinessCard({ festivalId, className }: Props) {
                 section={section}
                 tick={tick}
                 detail={detail}
-                onRetry={section.status === 'error' ? handleDownload : undefined}
+                onRetry={section.status === 'error' && !offlineMode ? handleDownload : undefined}
               />
             ))}
           </ul>
+          {hasMap && mapReady && (
+            <button
+              type="button"
+              onClick={() => void removeMap()}
+              className="mt-2 inline-flex min-h-11 items-center gap-1 px-2 text-xs text-text-secondary hover:text-text-primary transition-colors focus-visible:outline-1 focus-visible:outline-accent-aqua rounded"
+            >
+              Delete downloaded map
+            </button>
+          )}
         </div>
       )}
     </section>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, SearchX } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { pluralize } from '@festie/shared/utils/format';
 import {
   addOrganizationMember,
   handBackFestival,
@@ -11,7 +12,7 @@ import {
   setOrganizationVerified,
   transferFestival,
 } from '@festie/shared/services/adminOrganizations';
-import { organizerFestivalStatus, type OrgRole } from '@festie/shared/services/organizer';
+import { organizerFestivalStatus, updateManageOrganization, type OrgRole } from '@festie/shared/services/organizer';
 import { useToast } from '../../lib/toastContext';
 import EmptyState from '../ui/EmptyState';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -36,7 +37,7 @@ const ROLES: ReadonlyArray<{ value: OrgRole; label: string }> = [
 ];
 
 const smallButton =
-  'inline-flex items-center justify-center min-h-11 px-3 rounded-lg border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors disabled:opacity-50';
+  'inline-flex items-center justify-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors disabled:opacity-50';
 
 /** One organization: status, verification, members by email, pending members and its festivals. */
 export default function AdminOrganizationDetail({ organizationId, onBack, reauth }: Props) {
@@ -50,6 +51,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
   const [pending, setPending] = useState<Pending>(null);
   const [suspending, setSuspending] = useState(false);
   const [moveId, setMoveId] = useState('');
+  const [newName, setNewName] = useState('');
   const festivals = useAdminFestivals();
 
   const refresh = async () => {
@@ -82,6 +84,21 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
       },
       'Member added. A person without an account joins when they sign in with this email and confirm it.',
       "Couldn't add the member. Try again.",
+    );
+  };
+
+  // The rename goes through the organizer PUT, which lets an admin change a verified name that an owner cannot.
+  const rename = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = newName.trim();
+    await act(
+      async () => {
+        const renamed = await updateManageOrganization(organizationId, { name });
+        setNewName('');
+        return renamed;
+      },
+      'Organization renamed.',
+      "Couldn't rename it. Try again.",
     );
   };
 
@@ -177,10 +194,21 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
         </div>
       </div>
 
+      <form onSubmit={rename} aria-label="Rename organization" className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto] md:items-end">
+        <label className="flex flex-col gap-1 text-xs text-text-muted">
+          New name
+          <input required minLength={2} maxLength={80} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={data.name} className={INPUT_CLASS} />
+          {verified && <span>Owners cannot rename a verified organization. Only you can.</span>}
+        </label>
+        <button type="submit" disabled={busy || newName.trim().length < 2 || newName.trim() === data.name} className={smallButton}>
+          Rename
+        </button>
+      </form>
+
       <section aria-label="Usage" className="space-y-1">
         <h3 className="type-label text-text-primary">Usage</h3>
         <p className="text-sm text-text-secondary">
-          {data.usage.festivals} festivals ({data.usage.drafts} drafts). {data.usage.announcementsThisMonth} announcements this month.{' '}
+          {pluralize(data.usage.festivals, 'festival')} ({pluralize(data.usage.drafts, 'draft')}). {pluralize(data.usage.announcementsThisMonth, 'announcement')} this month.{' '}
           {Math.round((data.usage.uploadedBytes / (1024 * 1024)) * 10) / 10} MB of site-plan images stored.
         </p>
       </section>
@@ -192,7 +220,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
         ) : (
           <ul className="list-none space-y-2 p-0">
             {data.members.map((m) => (
-              <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-glass-border p-3">
+              <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-glass-border p-3">
                 <div className="min-w-0">
                   <p className="break-all text-sm text-text-primary">{m.email ?? m.username}</p>
                   <p className="text-xs text-text-muted">
@@ -227,10 +255,15 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
             <h4 className="text-sm font-semibold text-text-primary">Waiting to join ({data.pending.length})</h4>
             <ul className="list-none space-y-2 p-0">
               {data.pending.map((p) => (
-                <li key={p.email} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-glass-border p-3">
+                <li key={p.email} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-glass-border p-3">
                   <div className="min-w-0">
                     <p className="break-all text-sm text-text-primary">{p.email}</p>
-                    <p className="text-xs text-text-muted">{p.role}. Joins when they sign in with this email and confirm it.</p>
+                    <p className="text-xs text-text-muted">
+                      {p.role}.{' '}
+                      {p.expired
+                        ? 'Expired: they can no longer join with this invitation. Add them again to send a new one.'
+                        : 'Joins when they sign in with this email and confirm it.'}
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -255,7 +288,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
           </>
         )}
 
-        <form onSubmit={addMember} aria-label="Add a member" className="grid grid-cols-1 gap-3 rounded-lg border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto_auto] md:items-end">
+        <form onSubmit={addMember} aria-label="Add a member" className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto_auto] md:items-end">
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             Member email
             <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} placeholder="name@venue.example" className={INPUT_CLASS} />
@@ -270,7 +303,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
               ))}
             </select>
           </label>
-          <button type="submit" disabled={busy || !email.trim()} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent-aqua px-4 text-sm font-medium text-bg-primary disabled:opacity-50">
+          <button type="submit" disabled={busy || !email.trim()} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent-aqua px-4 text-sm font-medium text-[var(--text-on-light-accent)] disabled:opacity-50">
             Add member
           </button>
         </form>
@@ -282,7 +315,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
           {data.festivals
             .filter((f) => !f.deleted)
             .map((f) => (
-              <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-glass-border p-3">
+              <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-glass-border p-3">
                 <div className="min-w-0">
                   <p className="text-sm text-text-primary">{f.name}</p>
                   <p className="text-xs text-text-muted">{organizerFestivalStatus(f).chip}</p>
@@ -315,7 +348,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
         {data.status !== 'active' ? (
           <p className="text-sm text-text-muted">Activate the organization to move a festival into it.</p>
         ) : (
-        <div className="grid grid-cols-1 gap-3 rounded-lg border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto] md:items-end">
+        <div className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto] md:items-end">
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             Move a festival here
             <select value={moveId} onChange={(e) => setMoveId(e.target.value)} className={INPUT_CLASS}>

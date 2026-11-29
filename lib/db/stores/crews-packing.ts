@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { randomUUID } from 'crypto';
 import { buildUpdate } from '../utils';
+import { notBlockedBy } from './moderation';
 
 export function createCrewPackingStore(pool: Pool) {
   // M2 logistics: Crew packing board store. Mirrors the meetingPoints sub-store
@@ -74,7 +75,8 @@ export function createCrewPackingStore(pool: Pool) {
       return result.rows;
     },
 
-    async listByCrew(crewId: string) {
+    async listByCrew(crewId: string, viewerId?: string) {
+      const params = viewerId ? [crewId, viewerId] : [crewId];
       const result = await pool.query(
         `
         SELECT
@@ -93,11 +95,12 @@ export function createCrewPackingStore(pool: Pool) {
           AND u.deleted_at IS NULL
         WHERE
           pi.crew_id = $1
+          ${viewerId ? `AND ${notBlockedBy('pi.created_by', '$2')}` : ''}
         ORDER BY
           pi.claimed ASC,
           pi.created_at ASC
       `,
-        [crewId],
+        params,
       );
       return result.rows;
     },

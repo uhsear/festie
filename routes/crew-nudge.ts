@@ -75,6 +75,10 @@ export default function createCrewNudgeRoutes(deps: RouteDeps) {
           return sendError(res, 404, 'That person is not in this crew.', ErrorCodes.NOT_FOUND);
         }
 
+        // A member who blocked the sender gets nothing, and the sender is not told: a blocked sender
+        // gets the same answers, 429s included, but never adds to the recipient cap or sends a push.
+        const blocked = await stores.moderation.hasBlocked(toId, fromId);
+
         const key = `nudge:${crewId}:${fromId}:${toId}`;
         const inboxKey = `nudge-in:${toId}`;
         const now = Date.now();
@@ -87,7 +91,7 @@ export default function createCrewNudgeRoutes(deps: RouteDeps) {
             return sendError(res, 429, "They've had several of these in the last hour. Try a message instead.", ErrorCodes.RATE_LIMITED);
           }
           ok = await redis.set(key, '1', 'PX', LIMIT_MS, 'NX');
-          if (ok === 'OK') {
+          if (ok === 'OK' && !blocked) {
             await redis.zadd(inboxKey, now, `${fromId}:${now}`);
             await redis.pexpire(inboxKey, RECIPIENT_WINDOW_MS);
           }
@@ -100,6 +104,10 @@ export default function createCrewNudgeRoutes(deps: RouteDeps) {
           res.set('Retry-After', String(Math.max(1, Math.ceil((Number.isFinite(pttl) ? pttl : 0) / 1000))));
           return sendError(res, 429, 'You sent this in the last 5 minutes.', ErrorCodes.RATE_LIMITED);
         }
+        if (blocked) {
+          log.debug('crew-nudge:suppressed-blocked', { crewId });
+          return sendSuccess(res, { nudged: true });
+        }
 
         // Fire-and-forget: a slow push transport must not hold the request.
         void crewNotify?.toUsers({
@@ -107,6 +115,7 @@ export default function createCrewNudgeRoutes(deps: RouteDeps) {
           userIds: [toId],
           kind: 'member',
           type: 'crew_nudge',
+          actorId: fromId,
           text: `${req.user.username || 'A crewmate'} is looking for you.`,
         });
         return sendSuccess(res, { nudged: true });

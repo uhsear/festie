@@ -1,7 +1,9 @@
 import { zonedWallTimeToMs } from './setStatus';
 
 /** Copy for the day-before reminder: the mobile local notification and the web home banner. */
-export const OFFLINE_REMINDER_TEXT = 'Open Festie on wifi to save the map and lineup for no signal.';
+export function offlineReminderText(hasMap: boolean): string {
+  return `Download the ${hasMap ? 'map and lineup' : 'lineup'} on wifi so it works without signal.`;
+}
 
 const REMINDER_HOUR = 18;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

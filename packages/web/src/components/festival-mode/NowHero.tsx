@@ -1,25 +1,31 @@
 import type { ReactNode } from 'react';
-import { CalendarClock, Footprints, Music, PartyPopper } from 'lucide-react';
+import { CalendarClock, Footprints, Music } from 'lucide-react';
 import type { FestivalSet } from '@festie/shared/types';
 import {
   artistDisplayName,
   fmtStartsIn,
   fmtTimeLeft,
   fmtZonedClock,
-  fmtZonedDayClock,
-  fmtZonedWeekday,
+  festivalStartCopy,
+  startsInIsRelative,
   type DayOfSet,
   type NowNextSelection,
+  festivalTint,
   type StageWalk,
 } from '@festie/shared/utils';
-import { COPY } from '@festie/shared/constants';
+import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import Button from '../ui/Button';
+import PriorityIcon from '../ui/PriorityIcon';
 import { cn } from '@/lib/utils';
+import ArtistName, { RowOpenButton } from '../features/ArtistName';
 
-// Countdown turns coral and bold when a set is this close, so "go now" reads
+// Countdown turns amber and bold when a set is this close, so "go now" reads
 // at a glance in a crowd.
 const IMMINENT_MIN = 5;
+// A live set this close to its end gets the danger red, not amber: amber is brown in Daylight, which is off palette on the green Now card.
+// text.danger clears 4.5:1 on the card in Stage (6.7:1) and 7:1 in Daylight (8.2:1).
+const ENDING_SOON_MIN = 10;
 
 interface Props {
   selection: NowNextSelection;
@@ -29,27 +35,52 @@ interface Props {
   /** True when NOW/NEXT come from the whole lineup (guest). */
   lineupMode: boolean;
   getStageName: (stageId: string) => string | undefined;
+  /** Resolved CSS colour for a stage; drawn as the card's leading rail, never as text. */
+  getStageColor?: (stageId: string) => string;
+  /** Tints the Wrap thumbnail once the festival is over. Never rendered as text. */
+  festivalName?: string;
   onOpenSet: (set: FestivalSet) => void;
   onBrowse: () => void;
   onWrap?: () => void;
   /** Walk to the next set's stage, when a recent fix exists. */
   walk?: StageWalk | null;
+  /** Which crewmates picked a set; null or absent hides the line. */
+  getCrewLine?: (setId: string) => string | null;
 }
 
-const DAY_MS = 86_400_000;
+// The lead object: the set name in ink. The stage colour rides a rail, never the text, because the raw stage hues fail contrast on both themes.
+const LEAD_NAME = 'block type-heading text-text-primary break-words';
 
-function startsInWords(startsAt: number, nowMs: number, timeZone: string | undefined, timed: boolean): string | undefined {
-  if (startsAt - nowMs < DAY_MS / 2) return timed ? `First set ${fmtStartsIn(startsAt, nowMs, timeZone)}.` : undefined;
-  const days = Math.ceil((startsAt - nowMs) / DAY_MS);
-  return `In ${days} day${days === 1 ? '' : 's'}.`;
+/** The stage colour as a 6px rail on the card's leading edge. Decorative: the stage name is always written out. */
+function StageRail({ color }: { color?: string }) {
+  if (!color) return null;
+  return <span aria-hidden="true" data-testid="fm-stage-rail" className="absolute inset-y-0 left-0 w-1.5" style={{ background: color }} />;
+}
+
+/** Small stand-in for the Wrap poster (9:16, festival tint). Decorative; the Wrap button carries the action. */
+function WrapThumb({ festivalName }: { festivalName?: string }) {
+  const tint = festivalTint(festivalName);
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="fm-wrap-thumb"
+      className="shrink-0 w-[54px] h-24 rounded-md border border-border"
+      style={{ background: tint.bg, boxShadow: `inset 0 24px 24px -16px ${tint.active}` }}
+    />
+  );
 }
 
 const card =
-  'block w-full text-left rounded-xl border bg-bg-card p-4 cursor-pointer transition-[background-color,transform] duration-[var(--duration-med)] ease-[var(--ease-out)] hover:bg-bg-card-hover active:scale-[0.985] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+  'fm-card-enter motion-reduce:animate-none relative block w-full text-left rounded-lg border bg-bg-card p-4 transition-[background-color,scale] duration-(--duration-med) ease-(--ease-out) hover:bg-bg-card-hover press-scale motion-reduce:transition-none';
 
-function Quiet({ icon, title, body, action }: { icon: ReactNode; title: string; body?: string; action?: ReactNode }) {
+function Quiet({ icon, title, body, action, lead }: { icon: ReactNode; title: string; body?: string; action?: ReactNode; lead?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-bg-card p-4 flex flex-col gap-3" data-testid="fm-now-empty">
+    <div className="rounded-lg border border-border bg-bg-card p-4 flex flex-col gap-3" data-testid="fm-now-empty">
+      {lead && (
+        <p className="type-display-lg text-text-primary tabular-nums break-words" data-testid="fm-lead-countdown">
+          {lead}
+        </p>
+      )}
       <div className="flex items-start gap-3">
         <span className="text-text-muted shrink-0 mt-0.5 [&_svg]:w-6 [&_svg]:h-6">{icon}</span>
         <div className="min-w-0">
@@ -74,10 +105,13 @@ export default function NowHero({
   b2bSeparator,
   lineupMode,
   getStageName,
+  getStageColor,
+  festivalName,
   onOpenSet,
   onBrowse,
   onWrap,
   walk,
+  getCrewLine,
 }: Props) {
   const { phase, current, upcoming, todayCount, startsAt, startsAtTimed } = selection;
   const live = current.length > 0;
@@ -88,28 +122,44 @@ export default function NowHero({
   if (live) {
     body = (
       <div className="flex flex-col gap-2">
-        {current.map(({ set, end }: DayOfSet) => {
+        {current.map(({ set, end, priority }: DayOfSet) => {
           const stage = getStageName(set.stageId) || '';
+          const endingSoon = end - nowMs <= ENDING_SOON_MIN * 60_000;
+          const crewLine = getCrewLine?.(set.id);
           return (
-            <button
+            <div
               key={set.id}
-              type="button"
               data-testid="fm-now-card"
-              onClick={() => onOpenSet(set)}
-              aria-label={`${name(set)} playing now${stage ? ` at ${stage}` : ''}, ${fmtTimeLeft(end, nowMs)}. Open details`}
-              className={cn(card, 'border-accent-coral/60 bg-coral-ring shadow-[0_6px_24px_-8px_rgba(var(--accent-coral-rgb),0.45)]')}
+              className={cn(card, 'overflow-hidden pl-5 border-live-fill/60 shadow-[0_6px_24px_-8px_var(--color-live-ring)]')}
             >
-              <span className="block font-display font-bold text-2xl leading-tight text-text-primary break-words">
-                {name(set)}
+              <StageRail color={getStageColor?.(set.stageId)} />
+              <RowOpenButton
+                onClick={() => onOpenSet(set)}
+                label={`${name(set)} playing now${stage ? ` at ${stage}` : ''}, ${fmtTimeLeft(end, nowMs)}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
+              />
+              <span className={LEAD_NAME}>
+                <ArtistName set={set} separator={b2bSeparator} />
               </span>
-              {stage && <span className="block type-label text-text-secondary mt-1">{stage}</span>}
-              <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-2">
-                <span className="type-numeral font-semibold text-text-primary">
-                  until {fmtZonedClock(end, timeZone)}
+              {crewLine && <span className="block type-caption text-text-secondary mt-1" data-testid="fm-crew-line">{crewLine}</span>}
+              <span className="flex items-baseline justify-between gap-3 mt-1">
+                <span className="min-w-0 type-label text-text-secondary">
+                  {stage ? `${stage} · ` : ''}
+                  <span data-testid="fm-until" className="whitespace-nowrap">until {fmtZonedClock(end, timeZone)}</span>
+                  {priority && (
+                    <span className="inline-flex items-center gap-1 ml-2 align-middle text-text-primary">
+                      <PriorityIcon priority={priority} className="w-3.5 h-3.5" />
+                      {PRIORITY_SYMBOLS[priority].short}
+                    </span>
+                  )}
                 </span>
-                <span className="type-numeral text-text-secondary">{fmtTimeLeft(end, nowMs)}</span>
+                <span
+                  className={cn('shrink-0 type-heading tabular-nums', endingSoon ? 'text-text-danger' : 'text-text-primary')}
+                  data-testid="fm-lead-countdown"
+                >
+                  {fmtTimeLeft(end, nowMs)}
+                </span>
               </span>
-            </button>
+            </div>
           );
         })}
       </div>
@@ -120,18 +170,13 @@ export default function NowHero({
     body = (
       <Quiet
         icon={<CalendarClock />}
-        title={
-          startsAt
-            ? `Starts ${startsAtTimed ? fmtZonedDayClock(startsAt, timeZone) : fmtZonedWeekday(startsAt, timeZone)}`
-            : 'Not started yet'
-        }
-        body={startsAt ? startsInWords(startsAt, nowMs, timeZone, startsAtTimed) : undefined}
+        {...festivalStartCopy(startsAt, startsAtTimed, nowMs, timeZone)}
       />
     );
   } else if (phase === 'after') {
     body = (
       <Quiet
-        icon={<PartyPopper />}
+        icon={<WrapThumb festivalName={festivalName} />}
         title="That's a wrap"
         body="The festival is over."
         action={
@@ -160,18 +205,22 @@ export default function NowHero({
     const stage = getStageName(next.set.stageId) || '';
     const mins = Math.floor((next.start - nowMs) / 60_000);
     const imminent = mins <= IMMINENT_MIN;
+    const startsIn = fmtStartsIn(next.start, nowMs, timeZone);
+    const crewLine = getCrewLine?.(next.set.id);
+    // Past 12 hours the countdown is already a weekday and clock, so a second clock would repeat it.
+    const relative = startsInIsRelative(next.start, nowMs);
     body = (
-      <button
-        type="button"
-        data-testid="fm-next-hero"
-        onClick={() => onOpenSet(next.set)}
-        aria-label={`Next: ${name(next.set)}${stage ? ` at ${stage}` : ''}, ${fmtStartsIn(next.start, nowMs, timeZone)}${walk ? `, ${walk.minutes} minute walk${walk.late ? ', leave now' : ''}` : ''}. Open details`}
-        className={cn(card, 'border-border')}
-      >
+      <div key={next.set.id} data-testid="fm-next-hero" className={cn(card, 'overflow-hidden pl-5 border-border')}>
+        <StageRail color={getStageColor?.(next.set.stageId)} />
+        <RowOpenButton
+          onClick={() => onOpenSet(next.set)}
+          label={`Next: ${name(next.set)}${stage ? ` at ${stage}` : ''}, ${startsIn}${walk ? `, ${walk.minutes} minute walk${walk.late ? ', leave now' : ''}` : ''}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
+        />
         <span className="block type-micro text-text-secondary">Next</span>
-        <span className="block font-display font-bold text-2xl leading-tight text-text-primary break-words mt-1">
-          {name(next.set)}
+        <span className={cn(LEAD_NAME, 'mt-1')}>
+          <ArtistName set={next.set} separator={b2bSeparator} />
         </span>
+        {crewLine && <span className="block type-caption text-text-secondary mt-1" data-testid="fm-crew-line">{crewLine}</span>}
         <span className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mt-3">
           {stage && (
             <span className="flex items-center gap-1.5 type-label text-text-primary min-w-0">
@@ -181,17 +230,18 @@ export default function NowHero({
           )}
           <span className="flex items-baseline gap-2">
             <span
+              data-testid="fm-lead-countdown"
               className={cn(
-                'text-2xl font-semibold tabular-nums leading-none',
-                imminent || walk?.late ? 'text-accent-coral font-bold' : 'text-accent-aqua',
+                'type-display-xl tabular-nums leading-none',
+                imminent || walk?.late ? 'text-accent-amber font-bold' : 'text-accent-aqua',
               )}
             >
-              {fmtStartsIn(next.start, nowMs, timeZone)}
+              {startsIn}
             </span>
-            <span className="type-numeral text-text-secondary">{fmtZonedClock(next.start, timeZone)}</span>
+            {relative && <span className="type-numeral text-text-secondary">{fmtZonedClock(next.start, timeZone)}</span>}
           </span>
         </span>
-      </button>
+      </div>
     );
   } else {
     body = (
@@ -211,7 +261,7 @@ export default function NowHero({
         ) : (
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-text-muted mr-1" aria-hidden="true" />
         )}
-        {lineupMode ? 'Now on the lineup' : 'Now'}
+        {phase === 'before' ? COPY.nowNext.comingUp : lineupMode ? 'Now on the lineup' : 'Now'}
       </h2>
       {body}
     </section>

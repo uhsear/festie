@@ -9,14 +9,21 @@ describe('T26 mobile crew layout', () => {
     expect(crew).toContain('crew-action-share-plan-planning');
   });
 
+  it('keeps the crew lists clear of the floating SOS control', () => {
+    expect(crew).toContain('SOS_CONTROL_CLEARANCE');
+    expect(crew).toContain('paddingBottom: tabBottomPad');
+    expect(crew).toContain('useListBottomInset({ base: SOS_CONTROL_CLEARANCE, includeSafeArea: false })');
+  });
+
   it('no longer reads map-pin params', () => {
     expect(crew).not.toContain('mpLat');
   });
 
   it('orders Home Base, meeting points, then status in Find', () => {
-    const home = crew.indexOf('<CrewHomeBase');
-    const points = crew.indexOf('<CrewMeetingPoints');
-    const status = crew.indexOf('<CrewStatus');
+    const find = read('components/crew/CrewFindTab.tsx');
+    const home = find.indexOf('<CrewHomeBase');
+    const points = find.indexOf('<CrewMeetingPoints');
+    const status = find.indexOf('<CrewStatus');
     expect(home).toBeGreaterThan(-1);
     expect(home).toBeLessThan(points);
     expect(points).toBeLessThan(status);

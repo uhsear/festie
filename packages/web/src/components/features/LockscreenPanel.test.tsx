@@ -5,6 +5,8 @@ const festivalState: Record<string, unknown> = {};
 const crewState: Record<string, unknown> = {};
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (sel: (s: Record<string, unknown>) => unknown) => sel(festivalState),
+  selectMyPicks: (s: { currentProfile?: { picks?: unknown }; guestPicks?: Record<string, unknown> }) =>
+    s.currentProfile?.picks ?? s.guestPicks?.f1 ?? null,
   useCrewStore: (sel: (s: Record<string, unknown>) => unknown) => sel(crewState),
   useAuthStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ user: { id: 'u1' } }),
 }));
@@ -48,7 +50,7 @@ const fakeModel = (count: number, width = 1290, height = 2796) => ({
   heightU: (height / width) * 100,
   theme: 'dark',
   palette: { text: '#fff', text2: '#ccc', muted: '#999', surface: '#111', border: '#222', must: '#f00', want: '#0ff', maybe: '#fa0', clash: '#fa0' },
-  background: { color: '#0a0a0a', sheet: null, glow: null },
+  background: { color: '#0a0a0a', sheet: null, band: { color: '#42f06e', heightU: 2.2 } },
   contentTopU: 38,
   contentEndU: 80,
   sideU: 6,
@@ -137,6 +139,25 @@ describe('LockscreenPanel', () => {
     expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ onePage: true }));
     fireEvent.click(screen.getByLabelText('Split long days into 2 images'));
     expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ onePage: false }));
+  });
+
+  it('uses switches for the two toggles, labels the groups in caps, and fills the selected chip', () => {
+    setup();
+    expect(screen.getByRole('switch', { name: 'Only sets still to come' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Full day' }));
+    expect(screen.getByRole('switch', { name: 'Split long days into 2 images' })).toBeInTheDocument();
+    expect(screen.getByText('Show').className).toContain('uppercase');
+    expect(screen.getByRole('button', { name: 'Full day' }).className).toContain('bg-accent-aqua');
+    expect(screen.getByRole('button', { name: 'My picks' }).className).not.toContain('bg-accent-aqua');
+  });
+
+  it('labels the priority row Include and puts the preview pane first on a phone', () => {
+    setup();
+    expect(screen.getByRole('group', { name: 'Include' })).toBeInTheDocument();
+    const preview = screen.getByRole('button', { name: /^Save/ }).closest('div.order-1');
+    expect(preview).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Full day' }).closest('div.order-2')).not.toBeNull();
   });
 
   it('the Poster canvas hides Clock and Look and passes canvas to the model', () => {

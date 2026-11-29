@@ -110,7 +110,8 @@ export function buildSlots(
       let best: { setId: string; priority: Priority } | null = null;
       for (const [setId, priority] of Object.entries(profile.picks || {})) {
         if (!slotSetIds.has(setId)) continue;
-        const p = priority as Priority;
+        // priority is nullable in the DB; treat a legacy NULL row as the default pick.
+        const p = (priority ?? 'want-to-see') as Priority;
         if (!best || PRIORITY_WEIGHT[p] > PRIORITY_WEIGHT[best.priority]) best = { setId, priority: p };
       }
       if (best) {
@@ -164,6 +165,48 @@ export function festivalForCrew<F extends { id: string }>(
 ): F | null {
   if (!currentFestival) return null;
   return !crew?.festivalId || crew.festivalId === currentFestival.id ? currentFestival : null;
+}
+
+/**
+ * The crew whose layers the map shows for the selected festival: the active crew when it
+ * fits, else another real (not offline-join placeholder) crew of that festival.
+ */
+export function crewForFestival<C extends { id: string; festivalId?: string | null; _optimistic?: boolean }>(
+  crews: C[],
+  activeCrew: C | null | undefined,
+  festival: { id: string } | null | undefined,
+): C | null {
+  if (!festival) return null;
+  if (activeCrew && festivalForCrew(activeCrew, festival)) return activeCrew;
+  return crews.find((c) => !c._optimistic && c.festivalId === festival.id) ?? null;
+}
+
+/**
+ * The crew a crew screen opens when none is open: the user's crew of the selected festival,
+ * else the first real one. Opening crews[0] put a finished festival's crew under a live festival.
+ */
+export function defaultCrewId<C extends { id: string; festivalId?: string | null; _optimistic?: boolean }>(
+  crews: C[],
+  festivalId: string | null | undefined,
+): string | undefined {
+  const real = crews.filter((c) => !c._optimistic);
+  return (real.find((c) => !!festivalId && c.festivalId === festivalId) ?? real[0])?.id;
+}
+
+/** What a festival-scoped crew screen says when the user has no crew for the selected festival. */
+export function noFestivalCrewCopy(festivalName: string | null): { title: string; description: string } {
+  const name = festivalName ?? 'this festival';
+  return {
+    title: `No crew for ${name}`,
+    description: `Start a crew for ${name} or join one with a code. Crews of other festivals stay on the Crew tab.`,
+  };
+}
+
+/** What the map says in place of crew layers: sign-in, no crew, or a crew that belongs to another festival. */
+export function mapCrewHintCopy(signedIn: boolean, otherFestivalName: string | null): string {
+  if (!signedIn) return 'Sign in and join a crew to see friends and meeting points here.';
+  if (otherFestivalName) return `Your crew is for ${otherFestivalName}. Switch to that festival on the Lineup tab to see it here.`;
+  return 'Join a crew to see friends and meeting points here.';
 }
 
 /** The crew's festival name from the festival list, else the current festival when it matches. */
@@ -286,8 +329,9 @@ export function buildCrewMix(i: {
     const here =
       isAttending && set.dayIndex != null ? profiles.filter((p) => isAttending(p, set.dayIndex as number)) : profiles;
     for (const profile of here) {
-      const priority = profile.picks?.[set.id] as Priority | undefined;
-      if (!priority) continue;
+      // A missing key means no pick; a legacy NULL priority counts as the default pick, as in buildSlots.
+      if (!(set.id in (profile.picks ?? {}))) continue;
+      const priority = (profile.picks?.[set.id] ?? 'want-to-see') as Priority;
       memberIds.push(profile.id);
       weight += PRIORITY_WEIGHT[priority];
       if (!top || PRIORITY_WEIGHT[priority] > PRIORITY_WEIGHT[top]) top = priority;

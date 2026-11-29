@@ -14,6 +14,7 @@ import {
   suggestSeriesId,
   timeZoneChoices,
 } from '@festie/shared/utils';
+import { colors } from '@festie/shared/tokens';
 import type { FestivalIssue, SeriesFestival } from '@festie/shared/utils';
 import type { Artist } from '@festie/shared/types';
 import type { LineupDraft } from '@festie/shared/utils';
@@ -75,6 +76,8 @@ export interface FestivalEditFormProps {
   alertsOn?: boolean;
   /** A viewer reads the form but cannot change it: every input is disabled and the save buttons are gone. */
   readOnly?: boolean;
+  /** The server refuses a name or location change on a live festival of an unverified organization: lock both inputs. */
+  identityLocked?: boolean;
   onSave: () => void;
   /** Edit mode: reset to the loaded festival. */
   onDiscard: () => void;
@@ -113,6 +116,7 @@ export default function FestivalEditForm({
   mode = 'admin',
   alertsOn = false,
   readOnly = false,
+  identityLocked = false,
   onSave,
   onDiscard,
   onCancel,
@@ -120,6 +124,7 @@ export default function FestivalEditForm({
   const organizer = mode === 'organizer';
   const { toast } = useToast();
   const rootRef = useRef<HTMLDivElement>(null);
+  const actionBarRef = useRef<HTMLDivElement>(null);
   const [expandedDays, setExpandedDays] = useState<Set<string>>(initialExpandedDays ?? new Set());
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -174,6 +179,21 @@ export default function FestivalEditForm({
   const dayHasIssue = (day: Day, index: number) =>
     byKey.has(`day:${index}`) || (day.sets || []).some((st) => byKey.has(`set:${st.id}`));
 
+  // Publish the sticky Save/Cancel bar height so the toast stack sits above it instead of covering Save.
+  useEffect(() => {
+    const el = actionBarRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const h = entries[0]?.borderBoxSize?.[0]?.blockSize ?? entries[0]?.contentRect?.height ?? 0;
+      document.documentElement.style.setProperty('--sticky-bar-h', `${h}px`);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty('--sticky-bar-h');
+    };
+  }, []);
+
   useEffect(() => {
     if (issues.length === 0) return;
     rootRef.current?.querySelector('[data-issue="true"]')?.scrollIntoView?.({ block: 'center' });
@@ -210,7 +230,7 @@ export default function FestivalEditForm({
   const handleAddStage = () => {
     setFormData({
       ...formData,
-      stages: [...(formData.stages || []), { id: `stage-${Date.now()}`, name: '', color: organizer ? defaultStageColor(formData.stages?.length ?? 0) : '#6a6a88' }],
+      stages: [...(formData.stages || []), { id: `stage-${Date.now()}`, name: '', color: organizer ? defaultStageColor(formData.stages?.length ?? 0) : colors.stage.fallback }],
     });
   };
 
@@ -377,15 +397,18 @@ export default function FestivalEditForm({
         aria-label="B2B separator"
         value={formData.b2bSeparator || ''}
         onChange={(e) => handleSeparator(e.target.value)}
-        className="px-4 py-2 rounded-lg bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+        className="px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
       />
       <span>Joins B2B artist names, for example b2b, vs or &amp;.</span>
     </label>
   );
 
   return (
-    <div ref={rootRef} className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-lg p-6 space-y-6">
-      <fieldset disabled={readOnly} className="m-0 min-w-0 space-y-6 border-0 p-0">
+    <div ref={rootRef} className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-6 space-y-6">
+      <fieldset
+        disabled={readOnly}
+        className="m-0 min-w-0 space-y-6 border-0 p-0 [&_:is(input,select,textarea,button):disabled]:cursor-not-allowed [&_:is(input,select,textarea,button):disabled]:opacity-60"
+      >
       <legend className="sr-only">Festival details</legend>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div data-issue-key="festival:name" data-issue={nameIssues.length ? 'true' : undefined}>
@@ -398,11 +421,13 @@ export default function FestivalEditForm({
             placeholder="Festival Name"
             value={formData.name || ''}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            disabled={identityLocked}
+            aria-describedby={identityLocked ? 'festival-identity-locked' : undefined}
             aria-invalid={nameIssues.length ? true : undefined}
-            className={`w-full px-4 py-2 rounded-lg bg-bg-primary border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua ${nameIssues.length ? ERROR_RING : ''}`}
+            className={`w-full px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua ${nameIssues.length ? ERROR_RING : ''}`}
           />
           {nameIssues.map((m, i) => (
-            <p key={i} className="mt-1 text-xs text-accent-coral">
+            <p key={i} className="mt-1 text-xs text-text-danger">
               {m}
             </p>
           ))}
@@ -417,7 +442,9 @@ export default function FestivalEditForm({
             placeholder="Location"
             value={formData.location || ''}
             onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-            className="w-full px-4 py-2 rounded-lg bg-bg-primary border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            disabled={identityLocked}
+            aria-describedby={identityLocked ? 'festival-identity-locked' : undefined}
+            className="w-full px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
           />
           {venueGuessed && (
             <p role="status" className="mt-1 text-xs text-accent-amber">
@@ -425,13 +452,21 @@ export default function FestivalEditForm({
             </p>
           )}
         </div>
+        {identityLocked && (
+          <p id="festival-identity-locked" className="text-xs text-text-muted md:col-span-2">
+            Ask Festie to change the name or location of a live festival.{' '}
+            <a href="mailto:support@festie.us" className="text-accent-aqua underline">
+              Contact Festie
+            </a>
+          </p>
+        )}
         <label className="flex flex-col gap-1 text-xs text-text-muted md:col-span-2">
           Time zone
           <select
             aria-label="Festival time zone"
             value={formData.timeZone || ''}
             onChange={(e) => setFormData({ ...formData, timeZone: e.target.value || null })}
-            className="px-4 py-2 rounded-lg bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className="px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
           >
             <option value="" disabled>
               Choose a time zone…
@@ -480,7 +515,7 @@ export default function FestivalEditForm({
               id="festival-series"
               value={newSeries ? NEW_SERIES : formData.seriesId || ''}
               onChange={(e) => handleSeriesSelect(e.target.value)}
-              className="px-4 py-2 rounded-lg bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+              className="px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
             >
               <option value="">No series</option>
               {seriesOptions.map((id) => (
@@ -498,7 +533,7 @@ export default function FestivalEditForm({
               aria-label="New series id"
               value={formData.seriesId || ''}
               onChange={(e) => setFormData({ ...formData, seriesId: slugifySeriesInput(e.target.value) || null })}
-              className="px-4 py-2 rounded-lg bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+              className="px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
             />
           )}
           {siblings.length > 0 && <span>Also in this series: {siblings.map((s) => s.name).join(', ')}</span>}
@@ -532,25 +567,25 @@ export default function FestivalEditForm({
                     aria-invalid={stageIssues.length ? true : undefined}
                     value={stage.name}
                     onChange={(e) => handleStageName(i, e.target.value)}
-                    className={`flex-1 px-3 py-2 rounded-lg bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua ${stageIssues.length ? ERROR_RING : ''}`}
+                    className={`flex-1 min-w-0 px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua ${stageIssues.length ? ERROR_RING : ''}`}
                   />
                   <input
                     type="color"
-                    aria-label={`Stage colour for ${stage.name || 'new stage'}`}
+                    aria-label={`Stage color for ${stage.name || 'new stage'}`}
                     value={stage.color}
                     onChange={(e) => handleStageColor(i, e.target.value)}
-                    className="w-12 h-10 rounded-lg cursor-pointer"
+                    className="w-12 min-w-10 h-10 shrink-0 rounded-xl cursor-pointer"
                   />
                   <button
                     onClick={() => handleRemoveStage(stage.id)}
                     aria-label={`Remove stage ${stage.name || 'new stage'}`}
-                    className="px-2 py-2 min-h-11 rounded-lg bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-sm"
+                    className="px-2 py-2 min-h-11 shrink-0 rounded-xl bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-sm"
                   >
                     Remove
                   </button>
                 </div>
                 {stageIssues.map((m, k) => (
-                  <p key={k} className="mt-1 text-xs text-accent-coral">
+                  <p key={k} className="mt-1 text-xs text-text-danger">
                     {m}
                   </p>
                 ))}
@@ -560,7 +595,7 @@ export default function FestivalEditForm({
         </div>
         <button
           onClick={handleAddStage}
-          className="mt-3 px-3 py-1.5 rounded-lg bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium"
+          className="mt-3 px-3 py-1.5 min-h-11 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium"
         >
           + Add Stage
         </button>
@@ -590,10 +625,10 @@ export default function FestivalEditForm({
           aria-label="Filter by artist or stage"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="mb-3 w-full px-3 py-2 rounded-lg bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+          className="mb-3 w-full px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
         />
         {selected.size > 0 && (
-          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-bg-primary/60 border border-glass-border p-2 text-sm text-text-primary">
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-bg-primary/60 border border-glass-border p-2 text-sm text-text-primary">
             <span>{selected.size} selected</span>
             <input
               type="number"
@@ -608,14 +643,14 @@ export default function FestivalEditForm({
             <button
               type="button"
               onClick={handleShift}
-              className="px-3 py-1.5 rounded-lg bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium"
+              className="px-3 py-1.5 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium"
             >
               Shift times
             </button>
             <button
               type="button"
               onClick={() => setSelected(new Set())}
-              className="px-3 py-1.5 rounded-lg bg-bg-primary border border-glass-border text-sm"
+              className="px-3 py-1.5 rounded-xl bg-bg-primary border border-glass-border text-sm"
             >
               Clear
             </button>
@@ -624,8 +659,9 @@ export default function FestivalEditForm({
         <div className="space-y-3">
           {(formData.days || []).map((day, dayIndex) => {
             const visibleSets = filterLineup(day.sets || [], formData.stages || [], query);
+            // A viewer's expand button sits in the disabled fieldset, so every day opens for reading.
             const expanded =
-              expandedDays.has(day.id) || dayHasIssue(day, dayIndex) || (filtering && visibleSets.length > 0);
+              readOnly || expandedDays.has(day.id) || dayHasIssue(day, dayIndex) || (filtering && visibleSets.length > 0);
             return (
               <div
                 key={day.id}
@@ -647,6 +683,7 @@ export default function FestivalEditForm({
                   onSelectAll={selectAll}
                   visibleSets={visibleSets}
                   filterQuery={query}
+                  organizer={organizer}
                   isExpanded={expanded}
                   onToggleExpand={() => toggleDayExpanded(day.id)}
                   onLabelChange={(v) => handleDayLabel(day.id, v)}
@@ -663,7 +700,7 @@ export default function FestivalEditForm({
         </div>
         <button
           onClick={handleAddDay}
-          className="mt-3 px-3 py-1.5 rounded-lg bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium"
+          className="mt-3 px-3 py-1.5 min-h-11 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium"
         >
           + Add Day
         </button>
@@ -676,8 +713,8 @@ export default function FestivalEditForm({
       )}
 
       {issues.length > 0 && (
-        <div role="alert" className="rounded-lg border border-accent-coral p-3 space-y-1">
-          <p className="text-sm font-medium text-accent-coral">Fix these before saving</p>
+        <div role="alert" className="rounded-xl border border-accent-coral p-3 space-y-1">
+          <p className="text-sm font-medium text-text-danger">Fix these before saving</p>
           {issues.map((issue, i) => (
             <button
               key={i}
@@ -719,22 +756,22 @@ export default function FestivalEditForm({
 
       </fieldset>
 
-      <div className="sticky bottom-0 flex items-center gap-2 justify-end border-t border-glass-border bg-bg-card pt-4">
+      <div ref={actionBarRef} className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-glass-border bg-bg-primary px-2 pb-2 pt-4">
         {editingId && (
-          <span className="mr-auto text-sm text-text-muted">
+          <span className="w-full text-sm text-text-muted sm:mr-auto sm:w-auto">
             {total > 0 ? `${plural(total, 'unsaved change')}` : 'All changes saved'}
           </span>
         )}
         <button
           onClick={onCancel}
-          className="px-4 py-2 rounded-lg bg-bg-primary border border-glass-border text-text-primary hover:bg-bg-primary/80 transition-colors text-sm font-medium"
+          className="px-4 py-2 min-h-11 rounded-xl bg-bg-primary border border-glass-border text-text-primary hover:bg-bg-primary/80 transition-colors text-sm font-medium"
         >
-          Cancel
+          {readOnly ? 'Close' : 'Cancel'}
         </button>
         {!readOnly && editingId && total > 0 && (
           <button
             onClick={onDiscard}
-            className="px-4 py-2 rounded-lg bg-bg-primary border border-glass-border text-text-primary hover:bg-bg-primary/80 transition-colors text-sm font-medium"
+            className="px-4 py-2 min-h-11 rounded-xl bg-bg-primary border border-glass-border text-text-primary hover:bg-bg-primary/80 transition-colors text-sm font-medium"
           >
             Discard
           </button>
@@ -743,9 +780,9 @@ export default function FestivalEditForm({
         <button
           onClick={onSave}
           disabled={saving || (!!editingId && total === 0)}
-          className="px-4 py-2 rounded-lg bg-accent-aqua text-bg-primary hover:opacity-80 transition-opacity text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-4 py-2 min-h-11 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-80 transition-opacity text-sm font-medium whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {saving ? 'Saving…' : editingId ? `Save ${plural(total, 'change')}` : 'Create festival'}
+          {saving ? 'Saving…' : editingId ? (total > 0 ? `Save ${plural(total, 'change')}` : 'Save') : 'Create festival'}
         </button>
         )}
       </div>

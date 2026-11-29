@@ -41,6 +41,12 @@ describe('DetailPriorityPicker', () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
+  it('adds no bottom margin of its own, so the gap to a clash card below is the section spacing alone', () => {
+    render(<DetailPriorityPicker {...defaultProps} myPick="must" />);
+    const root = screen.getByTestId('pick-controls');
+    expect(root.className).not.toContain('mb-');
+  });
+
   it('renders three priority options and no Clear', () => {
     render(<DetailPriorityPicker {...defaultProps} />);
     expect(screen.getByLabelText('Must See')).toHaveAttribute('aria-pressed', 'false');
@@ -111,6 +117,15 @@ describe('DetailPriorityPicker', () => {
     render(<DetailPriorityPicker {...defaultProps} myPick="want-to-see" />);
     const btn = screen.getByLabelText('Want to See');
     expect(btn.className).toContain('border-priority-want');
+  });
+
+  it('draws an active Must as a coral outline with a coral glyph, not a coral fill', () => {
+    render(<DetailPriorityPicker {...defaultProps} myPick="must" />);
+    const btn = screen.getByLabelText('Must See');
+    expect(btn.className).toContain('border-priority-must');
+    expect(btn.className).not.toContain('bg-accent-coral');
+    expect(btn.className).not.toContain('text-text-on-accent');
+    expect(btn.querySelector('svg')?.getAttribute('class')).toContain('text-priority-must');
   });
 
   it('does not add active styling when priority is not selected', () => {

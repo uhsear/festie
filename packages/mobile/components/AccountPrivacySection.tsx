@@ -82,7 +82,7 @@ export default function AccountPrivacySection() {
     Alert.alert(PRIVACY_COPY.confirmTitle, PRIVACY_COPY.confirmBody, [
       { text: PRIVACY_COPY.cancel, style: 'cancel' },
       { text: PRIVACY_COPY.confirmButton, style: 'destructive', onPress: () => void stop() },
-    ]);
+    ], { cancelable: true });
   };
 
   const stopDisabled = !summary.canStop || busy || offlineMode;
@@ -90,7 +90,7 @@ export default function AccountPrivacySection() {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Ionicons name="shield-checkmark-outline" size={20} color={t.colors.text.secondary} />
+        <Ionicons name="shield-checkmark-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         <Text style={styles.title} accessibilityRole="header">
           {PRIVACY_COPY.title}
         </Text>
@@ -126,7 +126,7 @@ export default function AccountPrivacySection() {
         accessibilityRole="link"
         accessibilityLabel={PRIVACY_COPY.policyLink}
       >
-        <Ionicons name="document-text-outline" size={18} color={t.colors.text.secondary} />
+        <Ionicons name="document-text-outline" size={t.iconSize.action} color={t.colors.text.secondary} />
         <Text style={styles.policyText}>{PRIVACY_COPY.policyLink}</Text>
       </TouchableOpacity>
     </View>
@@ -149,7 +149,7 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
   },
-  title: { ...typeStyle('body'), fontWeight: '700', color: t.colors.text.primary, flex: 1 },
+  title: { ...typeStyle('body', 700), color: t.colors.text.primary, flex: 1 },
   item: {
     flexDirection: 'row',
     gap: t.spacing[3],

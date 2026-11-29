@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { FestivalSet } from '@festie/shared/types';
 import type { ClashMark, GridCrewAvatars } from '@festie/shared/utils';
 import TimelineGridCell from './TimelineGridCell';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 
 const ROW_HEIGHT = 36;
 
@@ -50,6 +51,69 @@ function bounds(el: HTMLElement) {
   return { top, bottom: top + parseFloat(el.style.height) };
 }
 
+describe('TimelineGridCell artist name', () => {
+  function renderNamed(set: FestivalSet, onSetClick = vi.fn(), over: { compact?: boolean; spanSlots?: number } = {}) {
+    useArtistSheetStore.setState({ target: null, isOpen: false });
+    render(
+      <TimelineGridCell
+        set={set}
+        stageName="Main"
+        stageColor="#ff3366"
+        columnIndex={0}
+        topSlot={0}
+        spanSlots={over.spanSlots ?? 4}
+        rowHeight={ROW_HEIGHT}
+        myPick={null}
+        crew={undefined}
+        compact={over.compact ?? false}
+        tabbable
+        canPick
+        festival={null}
+        onNavKey={vi.fn()}
+        onActivate={vi.fn()}
+        onSetClick={onSetClick}
+        onSavePick={vi.fn()}
+      />,
+    );
+    return onSetClick;
+  }
+
+  it('opens the artist sheet and not the set, and the cell button still opens the set', () => {
+    const onSetClick = renderNamed(makeSet('a'));
+    fireEvent.click(screen.getByRole('button', { name: 'Open a' }));
+    expect(useArtistSheetStore.getState()).toMatchObject({ isOpen: true, target: { title: 'a' } });
+    expect(onSetClick).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /^a, .* to .*, Main$/ }));
+    expect(onSetClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a short tile to the cell button so a tap still opens the set', () => {
+    const onSetClick = renderNamed(makeSet('a'), vi.fn(), { spanSlots: 1 });
+    expect(screen.queryByRole('button', { name: 'Open a' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^a, / }));
+    expect(onSetClick).toHaveBeenCalledTimes(1);
+    expect(useArtistSheetStore.getState().isOpen).toBe(false);
+  });
+
+  it('leaves a compact tile to the cell button', () => {
+    const onSetClick = renderNamed(makeSet('a'), vi.fn(), { compact: true });
+    expect(screen.queryByRole('button', { name: 'Open a' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^a, / }));
+    expect(onSetClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the name target the size of the text on a full tile', () => {
+    renderNamed(makeSet('a'));
+    expect(screen.getByRole('button', { name: 'Open a' }).className).not.toContain('before:-inset-y-3');
+  });
+
+  it('opens each B2B artist on its own', () => {
+    renderNamed(makeFestivalSet({ id: 'b', artist: 'X b2b Y', artists: [{ name: 'X' }, { name: 'Y' }] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open Y' }));
+    expect(useArtistSheetStore.getState().target?.title).toBe('Y');
+  });
+});
+
 describe('TimelineGridCell block placement', () => {
   it('keeps back-to-back sets with fractional slots from overlapping', () => {
     const a = renderCell('a', 0, 55 / 15);
@@ -66,16 +130,28 @@ describe('TimelineGridCell block placement', () => {
     expect(btn.getAttribute('aria-label')).not.toContain('(selected)');
   });
 
+  it('names each pick button after its set, so a screen reader can tell them apart', () => {
+    const labels = [...renderCell('a', 0, 4, null).querySelectorAll('button[aria-pressed]')].map((b) =>
+      b.getAttribute('aria-label'),
+    );
+    expect(labels).toHaveLength(3);
+    for (const label of labels) expect(label).toMatch(/: a$/);
+  });
+
   it('shows the pick row only when canPick is set', () => {
     expect(renderCell('d', 0, 4, null, { canPick: true }).querySelectorAll('button[aria-pressed]').length).toBeGreaterThan(0);
     expect(renderCell('e', 0, 4, null, { canPick: false }).querySelectorAll('button[aria-pressed]').length).toBe(0);
   });
 
   it('draws a hatched bar for each clash segment and names the clash for screen readers', () => {
-    const clash: ClashMark = { segments: [{ from: 0.5, to: 1 }], withIds: ['b'], text: 'Clashes with Beta · Forest' };
+    const clash: ClashMark = { segments: [{ from: 0.5, to: 1 }], withIds: ['b'], overlapMin: 25, text: 'Clashes with Beta · Forest' };
     const el = renderCell('d', 0, 4, 'want-to-see', { clash });
-    const bars = el.querySelectorAll<HTMLElement>('span[aria-hidden="true"][style*="top"]');
+    const bars = el.querySelectorAll<HTMLElement>('[data-clash-hatch]');
     expect(bars).toHaveLength(1);
+    expect(el.querySelectorAll('[data-clash-minutes]')).toHaveLength(1);
+    expect(el.querySelector('[data-clash-minutes]')!.textContent).toBe('25m');
+    expect(el.querySelector('svg.lucide-triangle-alert')).toBeNull();
+    expect(el.className).not.toContain('border-[var(--color-clash)]');
     expect(bars[0]!.style.top).toBe('50%');
     expect(bars[0]!.style.height).toBe('50%');
     expect(el.textContent).toContain('Clashes with Beta · Forest');
@@ -194,5 +270,70 @@ describe('TimelineGridCell keyboard', () => {
     fireEvent.click(container.querySelector<HTMLElement>('button[aria-pressed]')!);
     expect(onActivate).toHaveBeenCalledTimes(2);
     expect(onActivate).toHaveBeenLastCalledWith('a');
+  });
+  it('marks the pick row so a fine pointer shows only the chosen pick until the tile is hovered or focused', () => {
+    const cell = renderCell('pickrow', 0, 4, 'want-to-see', { canPick: true });
+    const row = cell.querySelector('.tl-pick-row');
+    expect(row).not.toBeNull();
+    // Opacity, not display: every button stays focusable by keyboard.
+    expect(row!.querySelectorAll('button[aria-pressed]')).toHaveLength(3);
+  });
+});
+
+describe('TimelineGridCell badge layout', () => {
+  const clash: ClashMark = { segments: [{ from: 0, to: 1 }], withIds: ['b'], overlapMin: 50, text: 'Clashes with B' };
+  const crew: GridCrewAvatars = {
+    total: 2,
+    overflow: 0,
+    label: '2 crew members picked this',
+    shown: [
+      { key: 'u1', name: 'Amy Lee', priority: 'must' },
+      { key: 'u2', name: 'Bo', priority: 'want-to-see' },
+    ],
+  };
+  const AVATAR = '[class*="ring-[1.5px]"]';
+  const absolute = (el: Element | null) => {
+    for (let n = el; n; n = n.parentElement) if (n.className?.toString().split(' ').includes('absolute')) return true;
+    return false;
+  };
+
+  it('puts the clash minutes and the pick glyph in the title row, beside the title and not over it', () => {
+    const el = renderCell('a', 0, 4, 'want-to-see', { clash });
+    const minutes = el.querySelector('[data-clash-minutes]')!;
+    const row = minutes.closest('div')!;
+    expect(row.contains(el.querySelector('[title="a"]'))).toBe(true);
+    expect(row.contains(el.querySelector('[data-pick-glyph]'))).toBe(true);
+    expect(absolute(minutes)).toBe(false);
+  });
+
+  it('keeps the crew avatars out of the title row, in the bottom row', () => {
+    const el = renderCell('a', 0, 4, null, { clash, crew });
+    const avatar = el.querySelector(AVATAR)!;
+    expect(el.querySelector('[data-clash-minutes]')!.closest('div')!.contains(avatar)).toBe(false);
+    expect(absolute(avatar)).toBe(false);
+  });
+
+  it('shows the pick as a small glyph, and the pick buttons are not the 40px tile', () => {
+    const el = renderCell('a', 0, 4, 'want-to-see');
+    expect(el.querySelector('[data-pick-glyph] svg')!.getAttribute('class')).toContain('w-3.5');
+    for (const b of el.querySelectorAll('button[aria-pressed]')) expect(b.className).not.toContain('min-w-10');
+    expect(absolute(el.querySelector('.tl-pick-row'))).toBe(false);
+  });
+
+  it('moves the crew count into the title row on a block too short for a bottom row', () => {
+    const el = renderCell('a', 0, 1.5, null, { crew });
+    expect(el.querySelectorAll(AVATAR)).toHaveLength(0);
+    expect(el.querySelector('[data-clash-minutes]')).toBeNull();
+    expect(el.querySelector('svg.lucide-users')!.closest('div')!.contains(el.querySelector('[title="a"]'))).toBe(true);
+    expect(el.querySelector('.tl-pick-row')).toBeNull();
+  });
+});
+
+describe('TimelineGridCell base', () => {
+  it('paints its tint over an opaque ground so the now line behind it cannot show through', () => {
+    const el = renderCell('opaque', 0, 4);
+    expect(el.style.backgroundColor).toBe('var(--color-bg-primary)');
+    expect(el.style.backgroundImage).toContain('linear-gradient');
+    expect(el.className).not.toMatch(/(^|\s)opacity-/);
   });
 });

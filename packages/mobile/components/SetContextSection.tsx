@@ -1,22 +1,32 @@
+import { useState } from 'react';
 import { Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { usePicks, useSetContext } from '@festie/shared/hooks';
-import { COPY, PRIORITY_LABELS } from '@festie/shared/constants';
+import { COPY, PRIORITY_LABELS, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { artistDisplayName } from '@festie/shared/utils';
 import type { SetContextEntry } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
-import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { priorityColor } from '../lib/priorityColor';
+import { priorityIconName } from '../lib/prioritySymbol';
 import AppPressable from './AppPressable';
+import { ArtistNameRuns, artistOpenActions } from './ArtistName';
 
-/** "On <stage> that night" neighbours and "Playing at the same time". Each part hides when empty. */
+/** Rows shown under "Playing at the same time" before "See all"; keeps a B2B set from pushing the sheet's controls down. */
+export const OVERLAP_PREVIEW_LIMIT = 3;
+
+/** "Also on <stage>" neighbours and "Playing at the same time". Each part hides when empty. */
 export default function SetContextSection({ set }: { set: FestivalSet }) {
   const styles = useStyles();
+  const t = useTokens();
   const router = useRouter();
   const { before, after, overlaps } = useSetContext(set);
   const stages = useFestivalDataStore((s) => s.stages);
   const separator = useFestivalDataStore((s) => s.currentFestival?.b2bSeparator);
   const { getMyPick } = usePicks();
+  const [showAllOverlaps, setShowAllOverlaps] = useState(false);
 
   const stageName = (s: FestivalSet) => stages.find((st) => st.id === s.stageId)?.name ?? s.stageName ?? '';
 
@@ -31,20 +41,24 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
         onPress={() => router.push(`/set/${e.set.id}`)}
         accessibilityRole="button"
         accessibilityLabel={`${COPY.setContext.openA11y(artist, stage, e.time)}${pick ? ` ${PRIORITY_LABELS[pick]}.` : ''}`}
+        {...artistOpenActions(e.set, separator)}
       >
         <View style={styles.rowText}>
           <Text style={styles.artist} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {lead ? <Text style={styles.lead}>{`${lead}: `}</Text> : null}
-            {artist}
+            <ArtistNameRuns set={e.set} separator={separator} />
           </Text>
           <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {lead ? e.time : `${stage} · ${e.time}`}
           </Text>
         </View>
         {pick ? (
-          <Text style={styles.pick} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {PRIORITY_LABELS[pick]}
-          </Text>
+          <View style={styles.pickChip}>
+            <Ionicons name={priorityIconName(pick)} size={t.iconSize.xs} color={priorityColor(t, pick)} />
+            <Text style={[styles.pick, { color: priorityColor(t, pick) }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {PRIORITY_SYMBOLS[pick].short}
+            </Text>
+          </View>
         ) : null}
       </AppPressable>
     );
@@ -66,7 +80,19 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
           <Text style={styles.sectionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {COPY.setContext.overlapHeading}
           </Text>
-          {overlaps.map((e) => row(e))}
+          {(showAllOverlaps ? overlaps : overlaps.slice(0, OVERLAP_PREVIEW_LIMIT)).map((e) => row(e))}
+          {!showAllOverlaps && overlaps.length > OVERLAP_PREVIEW_LIMIT ? (
+            <AppPressable
+              style={styles.row}
+              onPress={() => setShowAllOverlaps(true)}
+              accessibilityRole="button"
+              accessibilityLabel={COPY.setContext.overlapSeeAllA11y(overlaps.length)}
+            >
+              <Text style={styles.seeAll} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {COPY.setContext.overlapSeeAll(overlaps.length)}
+              </Text>
+            </AppPressable>
+          ) : null}
         </View>
       ) : null}
     </>
@@ -81,5 +107,7 @@ const useStyles = makeStyles((t) => ({
   artist: { ...typeStyle('body', 600), color: t.colors.text.primary },
   lead: { ...typeStyle('body'), color: t.colors.text.muted },
   meta: { ...typeStyle('caption'), color: t.colors.text.muted },
-  pick: { ...typeStyle('caption'), color: t.colors.accent.aqua },
+  pickChip: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1] },
+  pick: { ...typeStyle('caption') },
+  seeAll: { ...typeStyle('label'), color: t.colors.text.secondary },
 }));

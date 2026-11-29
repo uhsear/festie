@@ -39,6 +39,7 @@ export interface DayEditorProps {
   /** Sets to render: day.sets after the filter and sort. */
   visibleSets?: SetRow[];
   filterQuery?: string;
+  organizer?: boolean;
 }
 
 /**
@@ -68,20 +69,21 @@ export default function DayEditor({
   onSelectAll,
   visibleSets,
   filterQuery = '',
+  organizer = false,
 }: DayEditorProps) {
   const setCount = (day.sets || []).length;
   const shown = visibleSets ?? day.sets ?? [];
   const allShownSelected = shown.length > 0 && shown.every((s) => selected?.has(s.id));
 
   return (
-    <div className="rounded-lg bg-bg-primary/40 border border-glass-border">
+    <div className="rounded-xl bg-bg-primary/40 border border-glass-border">
       {/* Day header row */}
       <div className="flex flex-wrap gap-2 items-center p-3">
         <button
           type="button"
           onClick={onToggleExpand}
           className="inline-flex items-center justify-center rounded bg-bg-card text-text-secondary hover:text-text-primary transition-colors min-h-11 min-w-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
-          aria-label={isExpanded ? 'Collapse day' : 'Expand day'}
+          aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${day.label || 'day'}`}
           aria-expanded={isExpanded}
           title={isExpanded ? 'Collapse' : 'Expand'}
         >
@@ -94,25 +96,26 @@ export default function DayEditor({
         <input
           type="text"
           placeholder="Day label"
-          aria-label="Day label"
+          aria-label={`Day label for ${day.label || 'this day'}`}
           value={day.label}
           onChange={(e) => onLabelChange(e.target.value)}
-          className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+          className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
         />
-        <div className="basis-full md:basis-auto flex items-center gap-2">
+        <div className="basis-full md:basis-auto flex flex-wrap items-center gap-2">
           <input
             type="date"
-            aria-label="Day date"
+            aria-label={`Day date for ${day.label || 'this day'}`}
             value={day.date}
             onChange={(e) => onDateChange(e.target.value)}
-            className="px-3 py-2 rounded-lg bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className="px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
           />
           <span className="text-xs text-text-muted whitespace-nowrap">
             {setCount} {setCount === 1 ? 'artist' : 'artists'}
           </span>
           <button
             onClick={onRemoveDay}
-            className="px-2 py-2 rounded-lg bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-sm"
+            aria-label={`Remove ${day.label || 'day'}`}
+            className="px-2 py-2 min-h-11 shrink-0 rounded-xl bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-sm"
           >
             Remove
           </button>
@@ -121,7 +124,7 @@ export default function DayEditor({
       {issues.length > 0 && (
         <div className="px-3 pb-2 space-y-0.5">
           {issues.map((m, i) => (
-            <p key={i} className="text-xs text-accent-coral">
+            <p key={i} className="text-xs text-text-danger">
               {m}
             </p>
           ))}
@@ -139,7 +142,7 @@ export default function DayEditor({
             <p className="text-xs text-text-muted italic">No sets match "{filterQuery.trim()}".</p>
           ) : (
             <div className="space-y-2">
-              <div className="hidden md:grid grid-cols-[auto_1fr_140px_90px_90px_auto] gap-2 text-xs text-text-muted px-1">
+              <div className="hidden md:grid grid-cols-[auto_1fr_140px_7.5rem_7.5rem_auto] gap-2 text-xs text-text-muted px-1">
                 <input
                   type="checkbox"
                   aria-label="Select all shown"
@@ -169,6 +172,7 @@ export default function DayEditor({
                   dayLabel={day.label}
                   stages={stages}
                   separator={separator}
+                  organizer={organizer}
                   onSetArtists={(artists) => onSetArtists(s.id, artists)}
                   engagement={engagement?.[s.id]}
                   showEngagement={engagement !== undefined}
@@ -181,7 +185,7 @@ export default function DayEditor({
           <button
             type="button"
             onClick={onAddSet}
-            className="mt-2 px-3 py-1.5 rounded-lg bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium"
+            className="mt-2 px-3 py-1.5 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium"
           >
             + Add Artist
           </button>

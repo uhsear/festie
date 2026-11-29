@@ -28,6 +28,10 @@ describe('summarizeOffline', () => {
     expect(offlineActionLabel(s)).toBe('Update');
     expect(offlineStatusLabel(s, 1000)).toContain('Available offline · synced');
   });
+  it('offline, the action asks for a connection unless a download is already running', () => {
+    expect(offlineActionLabel(summarizeOffline(steps(all('ready')), 'live'), true)).toBe('Connect to download');
+    expect(offlineActionLabel(summarizeOffline(steps(all('syncing')), 'live'), true)).toBe('Downloading…');
+  });
   it('map ready alone counts as downloaded', () => {
     const s = summarizeOffline(steps(undefined, r('ready')), 'live');
     expect(s.hasDownloaded).toBe(true);
@@ -37,6 +41,26 @@ describe('summarizeOffline', () => {
     const s = summarizeOffline(steps({ ...all('idle'), schedule: r('ready'), art: r('error') }), 'live');
     expect(s.overall).toBe('partial');
     expect(offlineActionLabel(s)).toBe('Retry');
+  });
+  it('partial without an error is neutral: counts saved steps and names the pending ones', () => {
+    const s = summarizeOffline(steps({ ...all('idle'), schedule: r('ready'), picks: r('ready') }), 'live');
+    expect(s.overall).toBe('partial');
+    expect(s.hasError).toBe(false);
+    expect(s.pending).toEqual(['Crew plan', 'Weather', 'Artist art']);
+    expect(offlineStatusLabel(s)).toBe('Download for offline · 2 of 5 saved');
+    expect(offlineActionLabel(s)).toBe('Download');
+  });
+  it('names the save as the schedule, not a download, when the festival has no map', () => {
+    const none = summarizeOffline(steps(all('idle')), 'live');
+    expect(offlineStatusLabel(none, undefined, false)).toBe('Save schedule offline');
+    expect(offlineStatusLabel(none, undefined, true)).toBe('Download for offline');
+    const some = summarizeOffline(steps({ ...all('idle'), schedule: r('ready'), picks: r('ready') }), 'live');
+    expect(offlineStatusLabel(some, undefined, false)).toBe('Save schedule offline · 2 of 5 saved');
+  });
+  it('partial with an error keeps the incomplete wording and Retry', () => {
+    const s = summarizeOffline(steps({ ...all('idle'), schedule: r('ready'), art: r('error') }), 'live');
+    expect(s.hasError).toBe(true);
+    expect(offlineStatusLabel(s)).toBe('Offline download incomplete');
   });
   it('any syncing is syncing', () => {
     expect(summarizeOffline(steps({ ...all('ready'), weather: r('syncing') }), 'live').overall).toBe('syncing');

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { read as readSource } from './read-source';
 import { join } from 'node:path';
 
 // Source-level guards: mobile tests run in plain node with no RN render harness.
 const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
-const index = () => read('../app/(tabs)/index.tsx');
+const index = () => readSource('app/(tabs)/index.tsx');
 
 describe('Schedule tab audit fixes', () => {
   it('retries a missing festival once per id, not in an endless loop', () => {
@@ -29,7 +30,9 @@ describe('Schedule tab audit fixes', () => {
   it('scrolls the selected day chip into view', () => {
     const src = read('../components/ScheduleDayChips.tsx');
     expect(src).toMatch(/ref=\{scrollRef\}/);
-    expect(src).toMatch(/scrollRef\.current\?\.scrollTo\(\{ x: Math\.max\(0, x - hPad\)/);
+    expect(src).toMatch(/scrollRef\.current\?\.scrollTo\(\{ x: Math\.max\(0, target\)/);
+    // Only when the chip is outside the view, and clear of the edge fade.
+    expect(src).toContain('if (chip.x - edge < x) target = chip.x - edge;');
     expect(src).toMatch(/chipX\.current\.set\(day\.index/);
   });
   it('unfolds Earlier today for a search or when nothing is left to come', () => {

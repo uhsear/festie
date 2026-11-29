@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<!--
+  Public account-deletion page, linked from the App Store and Google Play listings.
+  It must stay readable without signing in. Every statement must match the code
+  (routes/account.ts, lib/background-tasks.ts retention job) and the Privacy Policy.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delete your account - Festie</title>
+    <meta name="description" content="How to delete your Festie account in the app or on the web, what is deleted and when.">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="/favicon-daylight.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f4f4f7" media="(prefers-color-scheme: light)">
+    <link rel="stylesheet" href="/legal.css">
+</head>
+<body>
+    <nav class="legal-nav" aria-label="Festie home">
+        <a class="ds-lockup" href="/"><picture><source srcset="/favicon-daylight.svg" media="(prefers-color-scheme: light)"><img src="/favicon.svg" alt="" width="32" height="32"></picture><span class="ds-wordmark">Festie</span></a>
+    </nav>
+
+    <header>
+        <h1>Delete your Festie account</h1>
+    </header>
+
+    <main>
+        <section class="section summary">
+            <h2>In short</h2>
+            <ul>
+                <li>You can delete your account yourself, in the app or on the web. You do not need to email us.</li>
+                <li>Your account is hidden at once. We delete it for good 30 days later.</li>
+                <li>If you change your mind, sign in again within those 30 days and your account comes back.</li>
+            </ul>
+            <p><a class="button" href="/account#danger">Go to my account</a></p>
+            <p>If you are signed out, sign in first. Then open More and scroll to the Danger zone.</p>
+        </section>
+
+        <section class="section">
+            <h2>Delete your account in the app</h2>
+            <ol>
+                <li>Open Festie and go to the More tab.</li>
+                <li>Scroll to the Danger zone and choose Delete my account.</li>
+                <li>If you created a crew that has other members, choose who takes it over.</li>
+                <li>Confirm with your password. If you sign in with Apple or Google and have no password, confirm by signing in with that provider again.</li>
+            </ol>
+        </section>
+
+        <section class="section">
+            <h2>Delete your account on the web</h2>
+            <ol>
+                <li>Go to <a href="/account#danger">festie.us/account</a> and sign in. If signing in takes you to Home, open More from the menu.</li>
+                <li>Scroll to the Danger zone and choose Delete my account.</li>
+                <li>Choose who takes over any crew you created, then confirm as described above.</li>
+            </ol>
+            <p>If you cannot sign in, email <a href="mailto:privacy@festie.us">privacy@festie.us</a> from the address on your account and ask us to delete it. We answer within 30 days.</p>
+        </section>
+
+        <section class="section">
+            <h2>What happens, and when</h2>
+            <ul>
+                <li><strong>Right away:</strong> you are signed out everywhere, your devices stop getting notifications, and your festival plans are hidden from other people.</li>
+                <li><strong>Within 30 days:</strong> if you sign in again, your account comes back as it was.</li>
+                <li><strong>After 30 days:</strong> we delete your account and the data that belongs to it for good. This cannot be undone.</li>
+            </ul>
+        </section>
+
+        <section class="section">
+            <h2>What we delete</h2>
+            <ul>
+                <li>Your account: username, email, password, date of birth, display name, photo and payment handles.</li>
+                <li>Your picks, notes, ratings and followed festivals.</li>
+                <li>Your place in every crew, including your status and activity in it.</li>
+                <li>Your signed-in devices, sessions and notification history.</li>
+            </ul>
+            <p>A crew you created passes to its longest-standing member. If you were the only member, we delete the crew.</p>
+        </section>
+
+        <section class="section">
+            <h2>What stays</h2>
+            <ul>
+                <li>An expense another member paid and split with you stays in that crew's records, without your name.</li>
+                <li>Copies of our database backups that still hold your data are deleted on a rolling schedule. The <a href="/privacy.html">Privacy Policy</a> says how long that takes.</li>
+            </ul>
+        </section>
+
+        <section class="section">
+            <h2>Want a copy of your data first?</h2>
+            <p>In More, under Offline and data, choose Download my data. You can download your data once a day.</p>
+        </section>
+    </main>
+
+    <footer>
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms of Service</a>
+        <a href="mailto:privacy@festie.us">privacy@festie.us</a>
+    </footer>
+</body>
+</html>

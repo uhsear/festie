@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useAuthStore, useUIStore } from '@festie/shared';
@@ -6,11 +5,13 @@ import { useInboxStore, selectInboxUnread } from '@festie/shared/stores/inboxSto
 import { APP_SECTIONS, badgeA11yLabel } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { INBOX_COPY, inboxBadgeLabel } from '@festie/shared/constants/inboxCopy';
+import BrandWordmark from '../brand/BrandWordmark';
 import { cn } from '@/lib/utils';
 import UserMenu from './UserMenu';
 import FestivalModeToggle from '../features/FestivalModeToggle';
 import Button from '../ui/Button';
 import DaylightToggle from '../features/DaylightToggle';
+import CountBadge from '../ui/CountBadge';
 import { SECTION_HREF, activeSection } from './sections';
 import { useLineupHref } from '../../hooks/useLineupHref';
 import { useCrewAttention } from '../../hooks/useCrewAttention';
@@ -37,36 +38,8 @@ export default function Header() {
 
   // Connection status — reflects real network state (uiStore.offlineMode, driven by
   // useOffline and API failures), not the realtime socket: HTTP can work while the
-  // socket is down. Only shown when signed in.
+  // socket is down. Only shown when signed in and offline.
   const connected = !useUIStore((state) => state.offlineMode);
-
-  // R13: shrinking sticky header. A single scroll listener on the main content
-  // scroll container toggles `.shrunk` once scrollTop passes 80px; the header
-  // re-expands immediately on scroll-up (direction tracked via a ref). All the
-  // visual compression (min-height, brand font-size) is CSS-transitioned and
-  // reduced-motion-safe via the global prefers-reduced-motion block.
-  const [shrunk, setShrunk] = useState(false);
-  useEffect(() => {
-    const scroller = document.getElementById('main-content');
-    if (!scroller) return;
-    let prevTop = scroller.scrollTop;
-    let raf = 0;
-    const onScroll = () => {
-      if (raf) return;
-      raf = window.requestAnimationFrame(() => {
-        raf = 0;
-        const top = scroller.scrollTop;
-        const goingUp = top < prevTop;
-        prevTop = top;
-        setShrunk(top > 80 && !goingUp);
-      });
-    };
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      scroller.removeEventListener('scroll', onScroll);
-      if (raf) window.cancelAnimationFrame(raf);
-    };
-  }, []);
 
   // Availability mirrors the captured install prompt so the button hides where
   // it would no-op (Firefox/Safari, or after a successful install).
@@ -75,8 +48,6 @@ export default function Header() {
   return (
     <header
       className={cn(
-        'app-header',
-        shrunk && 'shrunk',
         'flex items-center justify-between shrink-0',
         'bg-[var(--color-bg-chrome)] backdrop-saturate-[180%] backdrop-blur-[var(--glass-blur-strong)]',
         'border-b border-border',
@@ -100,43 +71,35 @@ export default function Header() {
         <div className={cn('flex flex-col gap-2', 'max-md:gap-0', 'lg:flex-row lg:items-center lg:gap-4')}>
           <div
             className={cn(
-              'app-header-brand',
               /* dot is anchored to the brand row so it annotates FESTIE at
                  every breakpoint instead of floating between the two util rows */
               'flex items-center gap-2',
-              'font-display text-base font-bold tracking-[3px] uppercase text-accent-coral whitespace-nowrap',
+              'text-base',
               /* logo link touch target */
               '[&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11 [&_a]:py-1.5',
-              /* responsive type refinements */
-              'md:[letter-spacing:0.12em] md:font-medium',
-              'max-[480px]:font-normal max-[480px]:[letter-spacing:0.08em]',
-              'max-md:text-sm max-md:tracking-[2px] max-md:leading-none',
-              'max-[380px]:text-[length:var(--font-size-12)] max-[380px]:tracking-[1.5px]',
+              /* size steps only; weight is fixed in BrandWordmark */
+              'max-md:text-sm max-md:leading-none',
+              'max-[380px]:text-[length:var(--font-size-12)]',
             )}
           >
-            {user && (
+            {user && !connected && (
               <>
                 <span
-                  className={cn(
-                    'w-2 h-2 rounded-full shrink-0',
-                    connected
-                      ? 'bg-accent-green shadow-[0_0_8px_var(--color-accent-green)]'
-                      : 'bg-accent-amber shadow-[0_0_8px_var(--color-accent-amber)] animate-blink',
-                  )}
+                  className="w-2 h-2 rounded-full shrink-0 bg-accent-amber shadow-[0_0_8px_var(--color-accent-amber)] animate-blink"
                   role="status"
-                  aria-label={connected ? 'Connected' : 'Disconnected'}
+                  aria-label="Disconnected"
                 />
-                {!connected && <span className="type-micro text-accent-amber max-[480px]:hidden">Offline</span>}
+                <span className="type-micro text-accent-amber max-[480px]:hidden">Offline</span>
               </>
             )}
             <Link to="/" aria-label="FESTIE home" className="text-[inherit] no-underline">
-              FESTIE
+              <BrandWordmark markSize={24} />
             </Link>
           </div>
           <div
             className={cn(
               'flex gap-4 items-center',
-              /* hidden on mobile (<768px) — Install App + Support Me */
+              /* hidden on mobile (<768px) — Install App */
               'max-md:!hidden',
             )}
           >
@@ -173,20 +136,6 @@ export default function Header() {
               {' Install App'}
             </Button>
             )}
-
-            {/* Support link */}
-            <a
-              className="inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-[background-color,color,border-color] duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 bg-[var(--color-overlay-2)] text-text-secondary border border-border-light text-[length:var(--font-size-12)] tracking-wide hover:border-accent-coral hover:text-accent-coral hover:bg-[var(--color-overlay-4)] focus-visible:outline-accent-aqua [&_svg]:w-[11px] [&_svg]:h-[11px] px-2.5 py-1.5 min-h-11 min-w-11 no-underline whitespace-nowrap"
-              href="https://paypal.me/uhsear"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Support Me via PayPal"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-              </svg>
-              {' Support Me'}
-            </a>
           </div>
         </div>
 
@@ -205,24 +154,22 @@ export default function Header() {
                   aria-current={active ? 'page' : undefined}
                   aria-label={badged ? badgeA11yLabel(tab.label, crewBadge) : undefined}
                   className={cn(
-                    'px-4 py-2 no-underline bg-transparent text-text-secondary text-[length:var(--font-size-14)] font-semibold rounded-sm',
-                    'transition-colors duration-[250ms] ease-standard tracking-[0.3px]',
+                    'relative inline-flex items-center min-h-11 px-4 py-2 no-underline bg-transparent text-text-secondary text-[length:var(--font-size-14)] font-semibold rounded-sm',
+                    'transition-colors duration-(--duration-slow) ease-(--ease-standard) tracking-[0.3px]',
                     'hover:text-text-primary',
                     'border border-transparent',
-                    active && 'bg-aqua-a12 text-accent-aqua !border-aqua-a2 !rounded-lg',
+                    active && 'bg-aqua-a12 text-accent-aqua !border-aqua-a2 !rounded-xl',
                   )}
                 >
                   {tab.label}
                   {badged &&
+                    // Over the tab's own padding, so a count never widens the pill and shifts Map and More.
                     (crewBadge.label === '' ? (
-                      <span aria-hidden="true" className="inline-block ml-1 w-1.5 h-1.5 rounded-full bg-accent-coral" />
+                      <span aria-hidden="true" className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-accent-aqua" />
                     ) : (
-                      <span
-                        aria-hidden="true"
-                        className="inline-block ml-1 min-w-4 px-1 py-px rounded-full bg-accent-aqua/20 text-accent-aqua text-[10px] font-semibold leading-none text-center"
-                      >
+                      <CountBadge aria-hidden="true" className="absolute top-1 right-1">
                         {crewBadge.label}
-                      </span>
+                      </CountBadge>
                     ))}
                 </Link>
               );
@@ -247,7 +194,7 @@ export default function Header() {
             aria-label={unread > 0 ? INBOX_COPY.bellLabelUnread(unread) : INBOX_COPY.bellLabel}
             aria-current={location.pathname === '/inbox' ? 'page' : undefined}
             className={cn(
-              'inline-flex items-center justify-center relative min-h-11 min-w-11 rounded-lg text-text-secondary hover:text-text-primary',
+              'inline-flex items-center justify-center relative min-h-11 min-w-11 rounded-xl text-text-secondary hover:text-text-primary',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
             )}
           >
@@ -255,7 +202,8 @@ export default function Header() {
             {unreadLabel && (
               <span
                 aria-hidden="true"
-                className="absolute top-1 right-1 min-w-4 px-1 py-px rounded-full bg-accent-aqua/20 text-accent-aqua text-[10px] font-semibold leading-none text-center"
+                // 12px on a solid disc with a ring: a 10px tinted count on the bell was unreadable and clipped against the icon.
+                className="absolute top-0 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-aqua px-1 text-[length:var(--font-size-12)] font-bold leading-none text-[var(--text-on-light-accent)] ring-2 ring-[var(--color-bg-primary)]"
               >
                 {unreadLabel}
               </span>
@@ -274,11 +222,11 @@ export default function Header() {
         ) : (
           <Link
             to="/login"
-            search={{ next: location.href }}
+            search={{ next: location.pathname === '/p' ? '/p' : location.href }}
             className={cn(
-              'inline-flex items-center justify-center min-h-11 min-w-11 px-4 rounded-lg no-underline whitespace-nowrap',
+              'inline-flex items-center justify-center min-h-11 min-w-11 px-4 rounded-xl no-underline whitespace-nowrap',
               'text-accent-aqua text-[length:var(--font-size-14)] font-semibold tracking-[0.3px]',
-              'border border-accent-aqua/40 transition-colors duration-200',
+              'border border-accent-aqua/40 transition-colors duration-(--duration-med)',
               'hover:bg-aqua-a12 hover:border-accent-aqua/70',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
             )}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Home, MapPin, Users } from 'lucide-react';
+import { ChevronRight, Compass, Home, MapPin, Users } from 'lucide-react';
 import {
   fmtStartsIn,
   fmtZonedClock,
@@ -68,10 +68,10 @@ export function CrewNowSection({ crewName, rows, onOpenCrew }: CrewProps) {
   return (
     <section aria-labelledby="fm-crew-title" className="flex flex-col gap-2" data-testid="fm-crew">
       <h2 id="fm-crew-title" className="type-label font-semibold text-text-primary flex items-center gap-1.5 min-w-0">
-        <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span className="truncate">{crewName}</span>
       </h2>
-      <div className="rounded-xl border border-border bg-bg-card">
+      <div className="rounded-lg border border-border bg-bg-card">
         {shown.length === 0 ? (
           <p className="type-label text-text-secondary p-4">Nobody else in your crew yet.</p>
         ) : (
@@ -104,7 +104,7 @@ export function CrewNowSection({ crewName, rows, onOpenCrew }: CrewProps) {
           </button>
         )}
       </div>
-      <Button variant="primary" fullWidth onClick={onOpenCrew} data-testid="fm-find-crew">
+      <Button variant="secondary" fullWidth onClick={onOpenCrew} data-testid="fm-find-crew">
         Find your crew
         <ChevronRight className="w-4 h-4" aria-hidden="true" />
       </Button>
@@ -133,16 +133,16 @@ export function MeetNowCard({ meet, nowMs, timeZone, onOpenMeet }: MeetProps) {
   }
   return (
     <section aria-labelledby="fm-meet-title" className="flex flex-col gap-2" data-testid="fm-meet">
-      <h2 id="fm-meet-title" className="type-micro text-text-secondary">
+      <h2 id="fm-meet-title" className="type-label font-semibold text-text-primary flex items-center gap-1.5">
+        <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
         Where we meet
       </h2>
       <button
         type="button"
         onClick={onOpenMeet}
-        aria-label={meet ? `${meet.label}${meet.location ? `, ${meet.location}` : ''}${when ? `, ${when}` : ''}. Open meeting points` : 'No meeting point set. Add one'}
         className={cn(
-          'flex items-center gap-3 w-full text-left rounded-xl border border-border bg-bg-card p-4 min-h-[64px]',
-          'transition-colors duration-[var(--duration-med)] hover:bg-bg-card-hover motion-reduce:transition-none',
+          'flex items-center gap-3 w-full text-left rounded-lg border border-border bg-bg-card p-4 min-h-[64px]',
+          'transition-colors duration-(--duration-med) hover:bg-bg-card-hover motion-reduce:transition-none',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
         )}
       >
@@ -163,6 +163,7 @@ export function MeetNowCard({ meet, nowMs, timeZone, onOpenMeet }: MeetProps) {
             </>
           )}
         </span>
+        <span className="sr-only">. Open meeting points</span>
         <ChevronRight className="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true" />
       </button>
     </section>
@@ -187,7 +188,7 @@ interface WrapUpProps {
 /** Replaces the crew list once the festival is over: settle up, or start again. */
 export function CrewWrapUpCard({ crewName, balance, onSettle, crewId, festivalId }: WrapUpProps) {
   return (
-    <section aria-labelledby="fm-crew-wrapup" className="rounded-xl border border-border bg-bg-card p-4 flex flex-col gap-3" data-testid="fm-crew-wrapup">
+    <section aria-labelledby="fm-crew-wrapup" className="rounded-lg border border-border bg-bg-card p-4 flex flex-col gap-3" data-testid="fm-crew-wrapup">
       <div className="flex items-start gap-3">
         <Users className="w-6 h-6 shrink-0 text-accent-aqua mt-0.5" aria-hidden="true" />
         <div className="min-w-0">
@@ -208,7 +209,7 @@ export function CrewWrapUpCard({ crewName, balance, onSettle, crewId, festivalId
 /** Crew slot for a guest, or a user without a crew. */
 export function CrewPrompt({ title, body, cta, onAction }: PromptProps) {
   return (
-    <section aria-labelledby="fm-crew-prompt" className="rounded-xl border border-border bg-bg-card p-4 flex flex-col gap-3" data-testid="fm-crew-prompt">
+    <section aria-labelledby="fm-crew-prompt" className="rounded-lg border border-border bg-bg-card p-4 flex flex-col gap-3" data-testid="fm-crew-prompt">
       <div className="flex items-start gap-3">
         <Users className="w-6 h-6 shrink-0 text-accent-aqua mt-0.5" aria-hidden="true" />
         <div className="min-w-0">

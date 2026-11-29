@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { describe, it, mock } from 'node:test';
-import { sendEmail, sendPasswordResetEmail, sendVerificationEmail, sendWrapReadyEmail, sendLineupDropEmail, sendCrewReformEmail, sendEmailChangeConfirmEmail, sendEmailChangeNoticeEmail, sendEmailChangedEmail, sendSetTimesOutEmail, sendDaysOutEmail } from '../lib/email.js';
+import { NOTIFICATION_TYPE_ROWS } from '../packages/shared/src/utils/notificationSettings.js';
+import { emailColors } from '../lib/design-css.js';
+import { MARKETING_EMAIL_TYPES, unsubscribeSecret, unsubscribeToken, verifyUnsubscribeToken, sendEmail, sendPasswordResetEmail, sendVerificationEmail, sendWrapReadyEmail, sendLineupDropEmail, sendCrewReformEmail, sendEmailChangeConfirmEmail, sendEmailChangeNoticeEmail, sendEmailChangedEmail, sendSetTimesOutEmail, sendDaysOutEmail, sendPublishDecisionEmail, verifyEmailUrl } from '../lib/email.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -280,7 +283,7 @@ describe('email: sendPasswordResetEmail', () => {
     assert.equal(capturedArgs.subject, 'Reset your Festie password');
     assert.ok(capturedArgs.html.includes('alice'), 'HTML should contain username');
     assert.ok(capturedArgs.html.includes('https://festie.us/reset/token123'), 'HTML should contain reset URL');
-    assert.ok(capturedArgs.html.includes('Reset Password'), 'HTML should contain button label');
+    assert.ok(capturedArgs.html.includes('Reset password'), 'HTML should contain button label');
     assert.ok(capturedArgs.html.includes('60 minutes'), 'HTML should mention expiry');
     assert.ok(capturedArgs.text.includes('alice'), 'Plain text should contain username');
     assert.ok(capturedArgs.text.includes('https://festie.us/reset/token123'), 'Plain text should contain reset URL');
@@ -354,7 +357,7 @@ describe('email: sendVerificationEmail', () => {
     assert.equal(capturedArgs.subject, 'Verify your Festie email');
     assert.ok(capturedArgs.html.includes('bob'), 'HTML should contain username');
     assert.ok(capturedArgs.html.includes('https://festie.us/verify/token456'), 'HTML should contain verify URL');
-    assert.ok(capturedArgs.html.includes('Verify Email'), 'HTML should contain button label');
+    assert.ok(capturedArgs.html.includes('Verify email'), 'HTML should contain button label');
     assert.ok(capturedArgs.html.includes('24 hours'), 'HTML should mention expiry');
     assert.ok(capturedArgs.text.includes('bob'), 'Plain text should contain username');
     assert.ok(capturedArgs.text.includes('https://festie.us/verify/token456'), 'Plain text should contain verify URL');
@@ -414,44 +417,154 @@ describe('email: sendVerificationEmail', () => {
 // re-engagement emails
 // ---------------------------------------------------------------------------
 
-describe('email: re-engagement senders', () => {
-  const base = { to: 'u@example.com', username: 'u', festivalName: 'Fest', festivalId: 'f1', crewName: 'Crew', crewId: 'c1' };
-  const cases: Array<[string, any, string]> = [
-    ['wrap ready', sendWrapReadyEmail, 'Wrap-up ready'],
-    ['lineup drop', sendLineupDropEmail, 'New lineups'],
-    ['crew reform', sendCrewReformEmail, 'Crew re-forms'],
-    ['set times out', sendSetTimesOutEmail, 'New lineups and set times'],
-    ['days out', sendDaysOutEmail, 'New lineups, days and set times'],
+// The footer must quote a setting the user can find, so it reads the shared settings row labels.
+function rowLabel(key: string) {
+  const row = NOTIFICATION_TYPE_ROWS.find((r) => r.key === key);
+  assert.ok(row, key);
+  return row.label;
+}
+
+describe('email: token-bearing mail is never deduplicated', () => {
+  // A route that issues a new token invalidates the old one, so a suppressed second send would leave only a dead link.
+  const base = { username: 'u', config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test' }), log: createMockLog() };
+  const cases: Array<[string, any, any]> = [
+    ['password reset', sendPasswordResetEmail, { resetUrl: 'https://festie.test/r' }],
+    ['verification', sendVerificationEmail, { verifyUrl: 'https://festie.test/v' }],
+    ['email change confirm', sendEmailChangeConfirmEmail, { verifyUrl: 'https://festie.test/c' }],
   ];
-  for (const [name, fn, label] of cases) {
-    it(`${name}: https List-Unsubscribe header and settings footer`, async () => {
+  for (const [name, fn, extra] of cases) {
+    it(`${name}: two sends within 5 minutes both reach the provider`, async () => {
       const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
-      const ok = await fn({ ...base, to: `${name.replace(' ', '')}@example.com`, config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test' }), log: createMockLog(), _client: createMockClient(send) });
+      const input = { ...base, ...extra, to: `${name.replace(/ /g, '')}-dedupe@example.com`, _client: createMockClient(send) };
+      assert.equal(await fn(input), true);
+      assert.equal(await fn(input), true);
+      assert.equal(send.mock.callCount(), 2);
+    });
+  }
+});
+
+describe('email: layout and copy', () => {
+  it('the card is fluid (max-width, not a fixed 480 table) and the page has a title', async () => {
+    const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
+    await sendVerificationEmail({ to: 'layout@example.com', username: 'u', verifyUrl: 'https://festie.test/v', config: createMockConfig(), log: createMockLog(), _client: createMockClient(send) });
+    const { html } = (send.mock.calls as any[])[0].arguments[0];
+    assert.doesNotMatch(html, /width="480"/);
+    assert.match(html, /max-width:480px/);
+    assert.match(html, /<title>Festie: Verify your email<\/title>/);
+  });
+
+  it('the crew re-form fallback link lands on the crew screen', async () => {
+    const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
+    const config = createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 's', EMAIL_POSTAL_ADDRESS: 'PO Box 1' });
+    await sendCrewReformEmail({ to: 'cr@example.com', userId: 'user-1', username: 'u', crewName: 'Crew', config, log: createMockLog(), _client: createMockClient(send) });
+    const msg = (send.mock.calls as any[])[0].arguments[0];
+    assert.ok(msg.text.includes('Join the crew: https://festie.test/crew\n'));
+  });
+
+  it('a declined publish note reads as one sentence with a single period', async () => {
+    const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
+    await sendPublishDecisionEmail({ to: 'o@example.com', organizationName: 'Org', festivalName: 'Fest', decision: 'declined', note: 'Add the stage names.', config: createMockConfig(), log: createMockLog(), _client: createMockClient(send) });
+    const { text } = (send.mock.calls as any[])[0].arguments[0];
+    assert.ok(text.includes('Note from Festie: Add the stage names.\n'));
+    assert.ok(!text.includes('..'));
+  });
+});
+
+describe('email: re-engagement senders', () => {
+  const base = { to: 'u@example.com', userId: 'user-1', username: 'u', festivalName: 'Fest', festivalId: 'f1', crewName: 'Crew', crewId: 'c1' };
+  const POSTAL = 'PO Box 1 & Co, Orlando, FL 32801';
+  const marketingConfig = (extra: any = {}) => createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 'test-secret', EMAIL_POSTAL_ADDRESS: POSTAL, ...extra });
+  const cases: Array<[string, any, string]> = [
+    ['wrap ready', sendWrapReadyEmail, rowLabel('wrapReady')],
+    ['lineup drop', sendLineupDropEmail, rowLabel('lineupDrops')],
+    ['crew reform', sendCrewReformEmail, rowLabel('crewReformed')],
+    ['set times out', sendSetTimesOutEmail, rowLabel('lineupDrops')],
+    ['days out', sendDaysOutEmail, rowLabel('lineupDrops')],
+  ];
+  const url = `https://festie.test/api/v1/auth/unsubscribe?token=${encodeURIComponent(unsubscribeToken('user-1', 'test-secret'))}`;
+  for (const [name, fn, label] of cases) {
+    it(`${name}: one-click List-Unsubscribe headers, unsubscribe link, settings line and postal address`, async () => {
+      const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
+      const ok = await fn({ ...base, to: `${name.replace(' ', '')}@example.com`, config: marketingConfig(), log: createMockLog(), _client: createMockClient(send) });
       assert.equal(ok, true);
       const msg = (send.mock.calls as any[])[0].arguments[0];
-      assert.equal(msg.headers['List-Unsubscribe'], '<https://festie.test/account>');
+      assert.equal(msg.headers['List-Unsubscribe'], `<${url}>`);
+      assert.equal(msg.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
       const sentence = `You get this email because "${label}" is on in your Festie notification settings.`;
       assert.ok(msg.html.includes(sentence));
+      assert.ok(msg.html.includes(`href="${url}"`));
       assert.ok(msg.html.includes('href="https://festie.test/account"'));
-      assert.ok(msg.text.endsWith(`${sentence} Turn it off: https://festie.test/account`));
+      assert.ok(msg.html.includes('PO Box 1 &amp; Co, Orlando, FL 32801'), 'html escaped');
+      assert.ok(msg.text.includes(`Unsubscribe in one click: ${url}`));
+      assert.ok(msg.text.endsWith('\nPO Box 1 & Co, Orlando, FL 32801'), 'text plain');
+    });
+
+    it(`${name}: not sent without EMAIL_POSTAL_ADDRESS, a signing secret or a user id`, async () => {
+      for (const [extra, input] of [
+        [{ EMAIL_POSTAL_ADDRESS: '' }, {}],
+        [{ EMAIL_POSTAL_ADDRESS: '   ' }, {}],
+        [{ SESSION_SECRET: '' }, {}],
+        [{}, { userId: undefined }],
+      ] as Array<[any, any]>) {
+        const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
+        const ok = await fn({ ...base, ...input, config: marketingConfig(extra), log: createMockLog(), _client: createMockClient(send) });
+        assert.equal(ok, false);
+        assert.equal(send.mock.calls.length, 0);
+      }
     });
   }
 
-  for (const [name, fn] of cases) {
-    it(`${name}: postal address in html and text when set, omitted when unset`, async () => {
-      const run = async (to: string, extra: Record<string, string>) => {
+  it('sendEmail refuses a marketing type that lacks the postal address or the one-click header', async () => {
+    for (const type of MARKETING_EMAIL_TYPES) {
+      for (const [config, headers] of [
+        [createMockConfig({ EMAIL_POSTAL_ADDRESS: POSTAL }), { 'List-Unsubscribe': '<https://x>' }],
+        [createMockConfig({ EMAIL_POSTAL_ADDRESS: POSTAL }), undefined],
+        [createMockConfig(), { 'List-Unsubscribe': '<https://x>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }],
+      ] as Array<[any, any]>) {
         const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
-        await fn({ ...base, to, config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', ...extra }), log: createMockLog(), _client: createMockClient(send) });
-        return (send.mock.calls as any[])[0].arguments[0];
-      };
-      const withAddress = await run(`addr-${name.replace(' ', '')}@example.com`, { EMAIL_POSTAL_ADDRESS: 'PO Box 1 & Co, Orlando, FL 32801' });
-      assert.ok(withAddress.html.includes('PO Box 1 &amp; Co, Orlando, FL 32801'), 'html escaped');
-      assert.ok(withAddress.text.endsWith('\nPO Box 1 & Co, Orlando, FL 32801'), 'text plain');
-      const without = await run(`noaddr-${name.replace(' ', '')}@example.com`, {});
-      assert.ok(!without.html.includes('Orlando') && !without.html.includes('<br>'));
-      assert.ok(without.text.endsWith('Turn it off: https://festie.test/account'));
-    });
-  }
+        const ok = await sendEmail({ to: 'g@example.com', subject: `s-${type}`, html: 'h', text: 't', headers, type, config, log: createMockLog(), _client: createMockClient(send) });
+        assert.equal(ok, false, type);
+        assert.equal(send.mock.calls.length, 0, type);
+      }
+    }
+  });
+
+  it('signs the link with EMAIL_UNSUBSCRIBE_SECRET when set, so rotating SESSION_SECRET keeps old links valid', async () => {
+    const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
+    const config = marketingConfig({ EMAIL_UNSUBSCRIBE_SECRET: 'unsub-secret' });
+    assert.equal(await sendLineupDropEmail({ ...base, to: 'sep@example.com', config, log: createMockLog(), _client: createMockClient(send) }), true);
+    const link = (send.mock.calls as any[])[0].arguments[0].headers['List-Unsubscribe'].slice(1, -1);
+    const token = decodeURIComponent(new URL(link).searchParams.get('token') ?? '');
+    assert.equal(verifyUnsubscribeToken(token, 'unsub-secret'), 'user-1');
+    assert.equal(verifyUnsubscribeToken(token, 'test-secret'), null);
+    assert.equal(unsubscribeSecret(config), 'unsub-secret');
+    assert.equal(unsubscribeSecret(marketingConfig()), 'test-secret', 'falls back to SESSION_SECRET');
+  });
+
+  it('transactional mail is unchanged: no postal address needed and no List-Unsubscribe header', async () => {
+    const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
+    const ok = await sendPasswordResetEmail({ to: 'tx@example.com', username: 'u', resetUrl: 'https://festie.test/reset', config: createMockConfig(), log: createMockLog(), _client: createMockClient(send) });
+    assert.equal(ok, true);
+    assert.equal((send.mock.calls as any[])[0].arguments[0].headers, undefined);
+  });
+});
+
+describe('email: unsubscribe token', () => {
+  it('round-trips the user id and is stable', () => {
+    const token = unsubscribeToken('user-1', 's3cret');
+    assert.equal(token, unsubscribeToken('user-1', 's3cret'));
+    assert.equal(verifyUnsubscribeToken(token, 's3cret'), 'user-1');
+  });
+
+  it('rejects a forged signature, another user, another secret and malformed input', () => {
+    const token = unsubscribeToken('user-1', 's3cret');
+    const sig = token.slice(token.lastIndexOf('.') + 1);
+    assert.equal(verifyUnsubscribeToken(`user-2.${sig}`, 's3cret'), null);
+    assert.equal(verifyUnsubscribeToken(`user-1.${sig.slice(0, -1)}x`, 's3cret'), null);
+    assert.equal(verifyUnsubscribeToken(token, 'other'), null);
+    assert.equal(verifyUnsubscribeToken(token, ''), null);
+    for (const bad of [undefined, null, '', 'nodot', '.sig', 42, ['a.b']]) assert.equal(verifyUnsubscribeToken(bad, 's3cret'), null);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -487,6 +600,12 @@ describe('email: sendEmailChangeConfirmEmail', () => {
     assert.ok(msg.html.includes('&lt;b&gt;eve&lt;/b&gt;'));
     assert.ok(!msg.html.includes('<b>eve</b>'));
     assert.ok(msg.html.includes('Your account email stays the same.'));
+  });
+});
+
+describe('email: verifyEmailUrl', () => {
+  it('points at the web confirm page, not the consuming API route', () => {
+    assert.equal(verifyEmailUrl({ PUBLIC_ORIGIN: 'https://festie.us' }, 'abc'), 'https://festie.us/verify-email?token=abc');
   });
 });
 
@@ -559,13 +678,14 @@ describe('email: password reset names the username', () => {
       _client,
     });
     const msg = sent()[0];
-    assert.ok(msg.html.includes('Your username is <strong style="color:#e4e4e7">dana</strong>.'));
+    assert.ok(msg.html.includes(`Your username is <strong style="color:${emailColors.text}">dana</strong>.`));
+    assert.ok(!msg.html.includes('Hey '), 'the username appears once');
     assert.ok(msg.text.includes('Your username is dana.'));
   });
 });
 
 describe('email: readable footer and fallback text', () => {
-  it('uses #a1a1aa, not the faint rgba greys', async () => {
+  it('uses the muted token, not the faint rgba greys', async () => {
     const { _client, sent } = captureClient();
     await sendPasswordResetEmail({
       to: 'contrast@example.com',
@@ -576,8 +696,8 @@ describe('email: readable footer and fallback text', () => {
       _client,
     });
     const { html } = sent()[0];
-    assert.ok(html.includes('color:#a1a1aa;font-size:12px'), 'footer');
-    assert.ok(html.includes('color:#a1a1aa;font-size:13px'), 'link fallback line');
+    assert.ok(html.includes(`color:${emailColors.textMuted};font-size:12px`), 'footer');
+    assert.ok(html.includes(`color:${emailColors.textMuted};font-size:13px`), 'link fallback line');
     assert.ok(!html.includes('rgba(255,255,255,0.3)'));
     assert.ok(!html.includes('rgba(255,255,255,0.4)'));
   });
@@ -588,17 +708,18 @@ describe('email: sendSetTimesOutEmail', () => {
     const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
     const ok = await sendSetTimesOutEmail({
       to: 'u@example.com',
+      userId: 'u1',
       username: '<b>u</b>',
       festivalName: 'EDC <Las Vegas>',
       festivalId: 'edc 27',
-      config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test' }),
+      config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 's', EMAIL_POSTAL_ADDRESS: 'PO Box 1' }),
       log: createMockLog(),
       _client: createMockClient(send),
     });
     assert.equal(ok, true);
     const msg = (send.mock.calls as any[])[0].arguments[0];
     assert.equal(msg.subject, 'EDC <Las Vegas> set times are out');
-    assert.ok(msg.html.includes('The set times for <strong style="color:#e4e4e7">EDC &lt;Las Vegas&gt;</strong> are out.'));
+    assert.ok(msg.html.includes(`The set times for <strong style="color:${emailColors.text}">EDC &lt;Las Vegas&gt;</strong> are out.`));
     assert.ok(msg.html.includes('Pick your sets and spot clashes before the weekend.'));
     assert.ok(msg.html.includes('See the schedule'));
     assert.ok(msg.html.includes('https://festie.test/?festival=edc%2027'));
@@ -610,18 +731,19 @@ describe('email: sendSetTimesOutEmail', () => {
     const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
     await sendSetTimesOutEmail({
       to: 'u@example.com',
+      userId: 'u1',
       username: 'u',
       festivalName: 'Wasteland',
       festivalId: 'wl-27',
       dayLabels: ['Friday', 'Saturday'],
       note: 'Gates at <noon>.',
-      config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test' }),
+      config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 's', EMAIL_POSTAL_ADDRESS: 'PO Box 1' }),
       log: createMockLog(),
       _client: createMockClient(send),
     });
     const msg = (send.mock.calls as any[])[0].arguments[0];
     assert.equal(msg.subject, 'Wasteland: Friday and Saturday set times are out');
-    assert.ok(msg.html.includes('The Friday and Saturday set times for <strong style="color:#e4e4e7">Wasteland</strong> are out.'));
+    assert.ok(msg.html.includes(`The Friday and Saturday set times for <strong style="color:${emailColors.text}">Wasteland</strong> are out.`));
     assert.ok(msg.html.includes('Gates at &lt;noon&gt;.'));
     assert.ok(msg.text.includes('The Friday and Saturday set times for Wasteland are out.'));
     assert.ok(msg.text.includes('Gates at <noon>.'));
@@ -633,17 +755,18 @@ describe('email: sendDaysOutEmail', () => {
     const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
     const ok = await sendDaysOutEmail({
       to: 'days@example.com',
+      userId: 'u1',
       username: '<b>u</b>',
       festivalName: 'Wasteland <2027>',
       festivalId: 'wl 27',
-      config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test' }),
+      config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 's', EMAIL_POSTAL_ADDRESS: 'PO Box 1' }),
       log: createMockLog(),
       _client: createMockClient(send),
     });
     assert.equal(ok, true);
     const msg = (send.mock.calls as any[])[0].arguments[0];
     assert.equal(msg.subject, 'Wasteland <2027> days are out');
-    assert.ok(msg.html.includes('The days for <strong style="color:#e4e4e7">Wasteland &lt;2027&gt;</strong> are out. See who plays which day. Set times come later.'));
+    assert.ok(msg.html.includes(`The days for <strong style="color:${emailColors.text}">Wasteland &lt;2027&gt;</strong> are out. See who plays which day. Set times come later.`));
     assert.ok(msg.html.includes('https://festie.test/?festival=wl%2027'));
     assert.ok(!msg.html.includes('<b>u</b>'));
     assert.ok(msg.text.includes('The days for Wasteland <2027> are out. See who plays which day. Set times come later.'));
@@ -653,7 +776,7 @@ describe('email: sendDaysOutEmail', () => {
 describe('email: sendLineupDropEmail copy', () => {
   const send = async (hasTimes?: boolean) => {
     const fn = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
-    await sendLineupDropEmail({ to: 'lu@example.com', username: 'u', festivalName: 'Fest', festivalId: 'f1', ...(hasTimes === undefined ? {} : { hasTimes }), config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test' }), log: createMockLog(), _client: createMockClient(fn) });
+    await sendLineupDropEmail({ to: 'lu@example.com', userId: 'u1', username: 'u', festivalName: 'Fest', festivalId: 'f1', ...(hasTimes === undefined ? {} : { hasTimes }), config: createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 's', EMAIL_POSTAL_ADDRESS: 'PO Box 1' }), log: createMockLog(), _client: createMockClient(fn) });
     return (fn.mock.calls as any[])[0].arguments[0];
   };
 
@@ -669,5 +792,45 @@ describe('email: sendLineupDropEmail copy', () => {
     const msg = await send();
     assert.ok(msg.html.includes('Start picking your sets before tickets move.'));
     assert.equal(msg.subject, 'Fest lineup just dropped');
+  });
+});
+
+describe('email: brand shell', () => {
+  const config = createMockConfig();
+  const sendAll = async () => {
+    const { _client, sent } = captureClient();
+    const base = { to: 'brand@example.com', config, log: createMockLog(), _client };
+    await sendPasswordResetEmail({ ...base, username: 'u', resetUrl: 'https://festie.us/r?token=t' });
+    await sendVerificationEmail({ ...base, username: 'u', verifyUrl: 'https://festie.us/v?token=t' });
+    await sendEmailChangeConfirmEmail({ ...base, username: 'u', verifyUrl: 'https://festie.us/v?token=t' });
+    await sendEmailChangeNoticeEmail({ ...base, resetUrl: 'https://festie.us/r?token=t' });
+    await sendEmailChangedEmail(base);
+    await sendPublishDecisionEmail({ ...base, organizationName: 'Org', festivalName: 'Fest', decision: 'approved', note: '' });
+    return sent();
+  };
+
+  it('puts every template on solid token colours, the lockup and the pill button', async () => {
+    const messages = await sendAll();
+    assert.equal(messages.length, 6);
+    for (const { html } of messages) {
+      assert.ok(html.includes(`bgcolor="${emailColors.ground}"`), 'bgcolor attribute for clients that drop CSS');
+      assert.ok(html.includes('<meta name="color-scheme" content="dark">'));
+      assert.ok(html.includes('<meta name="supported-color-schemes" content="dark">'));
+      assert.ok(/<img src="https:\/\/festie\.us\/icons\/email-lockup\.png" width="110" height="32" alt="Festie"/.test(html));
+      if (html.includes('<a href')) assert.ok(html.includes('border-radius:999px'), 'pill button');
+      assert.ok(!/0a0a0f|e4e4e7|d4d4d8|a1a1aa|rgba\(/i.test(html), 'no legacy hex or rgba');
+      assert.ok(!html.includes('text-align:center'), 'left-aligned');
+    }
+  });
+
+  it('writes sentence-case button labels', async () => {
+    const html = (await sendAll()).map((m) => m.html).join(' ');
+    for (const label of ['Reset password', 'Verify email', 'Confirm new email', "This wasn't me"]) assert.ok(html.includes(`>${label}</a>`), label);
+  });
+
+  it('ships the hosted lockup at 2x', async () => {
+    const { default: sharp } = await import('sharp');
+    const meta = await sharp(fileURLToPath(new URL('../public/icons/email-lockup.png', import.meta.url))).metadata();
+    assert.deepEqual([meta.width, meta.height], [220, 64]);
   });
 });

@@ -210,7 +210,7 @@ function AdminUsersList() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="type-heading text-text-primary">Users ({total})</h2>
+        <h2 className="type-heading text-text-primary">{error && users.length === 0 ? 'Users' : `Users (${total})`}</h2>
       </div>
 
       <input
@@ -222,12 +222,12 @@ function AdminUsersList() {
           setText(e.target.value);
           setSearch(e.target.value);
         }}
-        className="w-full px-4 py-2 rounded-lg bg-bg-card border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+        className="w-full px-4 py-2 rounded-xl bg-bg-card border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
       />
 
       {error && users.length === 0 ? (
         <div role="alert" className="text-center py-8 space-y-3">
-          <p className="text-accent-coral">{error}</p>
+          <p className="text-text-danger">{error}</p>
           <Button variant="secondary" size="md" onClick={refresh}>
             Retry
           </Button>
@@ -239,7 +239,7 @@ function AdminUsersList() {
           description={`No users match "${search}". Search covers every user.`}
         />
       ) : (
-        <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-lg overflow-hidden">
+        <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl overflow-hidden">
           {/* Table on lg+, stacked label/value cards below 1024px (§6 admin). */}
           <div className="overflow-x-auto">
             <table className="w-full text-sm block lg:table">
@@ -251,7 +251,7 @@ function AdminUsersList() {
                   </th>
                   <th className="px-4 py-3 text-left text-text-muted font-medium">Username</th>
                   <th className="px-4 py-3 text-left text-text-muted font-medium">Email</th>
-                  <th className="px-4 py-3 text-center text-text-muted font-medium">Verified</th>
+                  <th className="px-4 py-3 text-left text-text-muted font-medium">Verified</th>
                   <th className="px-4 py-3 text-center text-text-muted font-medium">Admin</th>
                   <th className="px-4 py-3 text-left text-text-muted font-medium">Joined</th>
                   <th className="px-4 py-3 text-right text-text-muted font-medium">Actions</th>
@@ -264,7 +264,7 @@ function AdminUsersList() {
                   return (
                     <tr
                       key={user.id}
-                      className="block lg:table-row mb-3 rounded-lg border border-glass-border bg-bg-card/40 p-2 last:mb-0 transition-colors hover:bg-bg-primary/20 lg:mb-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
+                      className="block lg:table-row mb-3 rounded-xl border border-glass-border bg-bg-card/40 p-2 last:mb-0 transition-colors hover:bg-bg-primary/20 lg:mb-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
                     >
                       <td data-label="Select" className={cellBase}>
                         <input
@@ -310,7 +310,7 @@ function AdminUsersList() {
                           )}
                         </span>
                       </td>
-                      <td data-label="Verified" className={`${cellBase} lg:text-center`}>
+                      <td data-label="Verified" className={cellBase}>
                         {user.emailVerified ? (
                           <span className="inline-flex items-center gap-1.5 text-sm text-accent-green">
                             <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-green" />
@@ -325,7 +325,7 @@ function AdminUsersList() {
                       </td>
                       <td data-label="Admin" className={`${cellBase} lg:text-center`}>
                         {isAdminUser ? (
-                          <span className="text-xs font-bold text-accent-coral">ADMIN</span>
+                          <span className="text-xs font-bold text-accent-aqua">ADMIN</span>
                         ) : (
                           <span className="text-xs text-text-muted lg:hidden">—</span>
                         )}

@@ -9,6 +9,7 @@ import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import { SECTION_HREF, activeSection } from './sections';
 import { useLineupHref } from '../../hooks/useLineupHref';
 import { useCrewAttention } from '../../hooks/useCrewAttention';
+import CountBadge from '../ui/CountBadge';
 
 // Per-tab chunk prefetchers. Called from onPointerDown so the tap-up navigation
 // happens with the chunk already loaded — no chunk-load pause that made the
@@ -44,7 +45,7 @@ const CrewIcon = () => (
 
 /** Profile icon — user silhouette. Mobile needs a direct entry to /account
    because the header profile badge can get clipped off-screen at 390 px when
-   the util-strip (Install App + Support Me) hogs .header-left width. */
+   the header utility strip (Install App) hogs .header-left width. */
 const ProfileIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -119,21 +120,19 @@ export default function BottomNav() {
             <Link
               key={section.key}
               to={isGuestTab ? '/login' : href}
-              search={isGuestTab ? { next: location.href } : undefined}
+              search={isGuestTab ? { next: location.pathname === '/p' ? '/p' : location.href } : undefined}
               aria-current={active ? 'page' : undefined}
               aria-label={`View ${badged ? badgeA11yLabel(label, badge) : label}`}
               className={cn(
                 'flex flex-col items-center gap-1 px-3 py-2',
-                'bg-transparent text-text-muted text-[10px] font-semibold no-underline',
+                'bg-transparent text-text-muted text-[length:var(--font-size-10)] font-semibold no-underline',
                 'rounded-sm min-h-11 min-w-0 flex-1 overflow-hidden',
-                'transition-[color,transform] duration-150 ease-[ease]',
-                'active:scale-90 motion-reduce:active:!transform-none',
-                '[&_svg]:w-[22px] [&_svg]:h-[22px]',
-                'max-[480px]:px-[2px] max-[480px]:py-1.5 max-[480px]:text-[10px] max-[480px]:gap-1',
-                'max-[480px]:[&_svg]:w-5 max-[480px]:[&_svg]:h-5',
+                'transition-[color] duration-(--duration-fast) ease-(--ease-out) [&_svg]:transition-[fill] [&_svg]:duration-(--duration-fast)',
+                '[&_svg]:size-5 md:[&_svg]:size-6',
+                'max-[480px]:px-[2px] max-[480px]:py-1.5 max-[480px]:text-[length:var(--font-size-10)] max-[480px]:gap-1',
                 'max-[375px]:min-h-11 max-[375px]:px-1 max-[375px]:py-[5px]',
                 'max-[359px]:justify-center max-[359px]:px-0 max-[359px]:py-1.5',
-                active && ['text-accent-aqua', '[&_svg]:drop-shadow-[0_0_6px_var(--color-aqua-a4)]'],
+                active && ['text-accent-aqua', '[&_svg]:fill-current/25'],
               )}
               onPointerEnter={() => prefetchers[href]?.().catch(() => {})}
               onPointerDown={() => prefetchers[href]?.().catch(() => {})}
@@ -142,14 +141,11 @@ export default function BottomNav() {
                 <span className="relative inline-flex">
                   {SECTION_ICON[section.key]}
                   {badge.label === '' ? (
-                    <span aria-hidden="true" className="absolute -top-1 -right-2 w-1.5 h-1.5 rounded-full bg-accent-coral" />
+                    <span aria-hidden="true" className="absolute -top-1 -right-2 w-1.5 h-1.5 rounded-full bg-accent-aqua" />
                   ) : (
-                    <span
-                      aria-hidden="true"
-                      className="absolute -top-1 -right-2 min-w-4 px-1 py-px rounded-full bg-accent-aqua/20 text-accent-aqua text-[10px] font-semibold leading-none text-center"
-                    >
+                    <CountBadge aria-hidden="true" className="absolute -top-1 -right-2">
                       {badge.label}
-                    </span>
+                    </CountBadge>
                   )}
                 </span>
               ) : (

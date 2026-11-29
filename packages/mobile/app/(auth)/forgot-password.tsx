@@ -19,7 +19,9 @@ import { ACCOUNT_COPY, AUTH_COPY } from '@festie/shared/constants';
 import { isValidEmail } from '@festie/shared/utils';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
-import { makeStyles, typeScaleCap, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import BrandWordmark from '../../components/BrandWordmark';
+import GuestLegalFooter from '../../components/GuestLegalFooter';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 
 /**
  * Forgot-password screen — mobile mirror of the web /forgot-password page.
@@ -38,13 +40,6 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     paddingHorizontal: t.spacing[6],
   },
-  title: {
-    // display-lg = Clash Display 700 — brand wordmark, first impression screen.
-    ...typeStyle('display-lg'),
-    color: t.colors.accent.coral,
-    textAlign: 'center',
-    marginBottom: t.spacing[1],
-  },
   subtitle: {
     ...typeStyle('body'),
     color: t.colors.text.secondary,
@@ -62,6 +57,11 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.danger,
     textAlign: 'center',
     marginBottom: t.spacing[3],
+  },
+  label: {
+    ...typeStyle('label', 600),
+    color: t.colors.text.primary,
+    marginBottom: t.spacing[1],
   },
   input: {
     backgroundColor: t.colors.bg.input,
@@ -190,7 +190,7 @@ export default function ForgotPasswordScreen() {
         showsVerticalScrollIndicator={false}
       >
         <BrandMark />
-        <Text style={styles.title} maxFontSizeMultiplier={typeScaleCap('display-lg')}>{AUTH_COPY.wordmark}</Text>
+        <BrandWordmark />
         <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>{AUTH_COPY.tagline}</Text>
         <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE}>{AUTH_COPY.resetTitle}</Text>
 
@@ -202,6 +202,10 @@ export default function ForgotPasswordScreen() {
               </Text>
             ) : null}
 
+            {/* The visible label is for sighted users; the input carries its own accessibilityLabel. */}
+            <Text style={styles.label} accessible={false} importantForAccessibility="no">
+              {AUTH_COPY.emailLabel}
+            </Text>
             <TextInput
               style={styles.input}
               placeholder="you@example.com"
@@ -237,7 +241,7 @@ export default function ForgotPasswordScreen() {
           </>
         ) : (
           <View style={styles.successBox} accessibilityLiveRegion="polite">
-            <Ionicons name="checkmark-circle" size={48} color={t.colors.accent.aqua} />
+            <Ionicons name="checkmark-circle" size={t.iconSize.xl} color={t.colors.accent.aqua} />
             <Text style={styles.successTitle}>Check your email</Text>
             <Text style={styles.successBody}>{AUTH_COPY.forgotSent(email.trim())}</Text>
             <Text style={styles.successHint}>{AUTH_COPY.forgotSentHint}</Text>
@@ -281,6 +285,7 @@ export default function ForgotPasswordScreen() {
             <Text style={styles.linkTextAccent}>Back to sign in</Text>
           </TouchableOpacity>
         </Link>
+        <GuestLegalFooter />
       </ScrollView>
     </KeyboardAvoidingView>
   );

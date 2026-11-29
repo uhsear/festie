@@ -1,0 +1,88 @@
+{
+  "entries": [
+    {
+      "file": "src/components/crew/BeaconOverlay.tsx",
+      "rule": "hex",
+      "max": 2,
+      "reason": "Beacon overlay: white border and text on the near-black ground, the same in both themes."
+    },
+    {
+      "file": "src/components/crew/crew-map/useDraftMarkers.ts",
+      "rule": "hex",
+      "max": 1,
+      "reason": "Map marker ring: white in both themes so a marker reads on any basemap."
+    },
+    {
+      "file": "src/components/crew/InviteQRDialog.tsx",
+      "rule": "hex",
+      "max": 1,
+      "reason": "QR quiet zone: scanners need a white background in both themes."
+    },
+    {
+      "file": "src/components/features/SharePicksDialog.tsx",
+      "rule": "hex",
+      "max": 1,
+      "reason": "QR quiet zone: scanners need a white background in both themes."
+    },
+    {
+      "file": "src/components/manage/FestivalLinkQRDialog.tsx",
+      "rule": "hex",
+      "max": 1,
+      "reason": "QR quiet zone: scanners need a white background in both themes."
+    },
+    {
+      "file": "src/components/ui/StageBadge.tsx",
+      "rule": "hex",
+      "max": 1,
+      "reason": "Contrast maths: pure black is where darkening a stage colour ends."
+    },
+    {
+      "file": "src/components/ui/StageBadge.tsx",
+      "rule": "rgb",
+      "max": 1,
+      "reason": "Text shadow alpha on a stage-colour fill."
+    },
+    {
+      "file": "src/lib/avatarInk.ts",
+      "rule": "hex",
+      "max": 1,
+      "reason": "Contrast maths: the white ink option, compared against the avatar fill."
+    },
+    {
+      "file": "src/routes/friend-picks.tsx",
+      "rule": "hex",
+      "max": 1,
+      "reason": "URL hash \"#add\", not a colour. The pattern matches it."
+    },
+    {
+      "file": "src/styles/animations.css",
+      "rule": "rgb",
+      "max": 3,
+      "reason": "Alpha applied to the --accent-coral-rgb channel variable, so Daylight darkens the SOS glow."
+    },
+    {
+      "file": "src/styles/components.css",
+      "rule": "hex",
+      "max": 7,
+      "reason": "Map marker rings and label ink: white in both themes so a marker reads on any basemap."
+    },
+    {
+      "file": "src/styles/components.css",
+      "rule": "rgb",
+      "max": 8,
+      "reason": "Shadow alpha, the --accent-coral-rgb channel variable for marker glow, and the zone outline fallback: shadows are not theme colours."
+    },
+    {
+      "file": "src/styles/pages.css",
+      "rule": "hex",
+      "max": 34,
+      "reason": "Print sheet paper and ink, and CSS mask alpha stops. A mask reads only alpha, never a theme colour."
+    },
+    {
+      "file": "src/styles/theme.css",
+      "rule": "rgb",
+      "max": 1,
+      "reason": "Alpha applied to the --accent-coral-rgb channel variable, so Daylight darkens the focus glow."
+    }
+  ]
+}

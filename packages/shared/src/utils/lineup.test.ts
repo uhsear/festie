@@ -18,7 +18,12 @@ import {
   searchLineupEntries,
   selectLineupEntries,
   setTimesBannerKind,
+  dayTimesNotOut,
+  lineupEntryCardSet,
+  unscheduledCardEntries,
 } from './lineup';
+import { formatSetTimeRange } from './scheduleFormat';
+import { filterScheduleSets, hasAnyPickOrMark } from './scheduleFilters';
 
 const entry = (id: string, names: string[], extra: Partial<LineupEntry> = {}): LineupEntry => ({
   id,
@@ -153,6 +158,11 @@ describe('lineupEntryMatchesSearch and searchLineupEntries', () => {
     expect(lineupEntryMatchesSearch(a, 'nope')).toBe(false);
     expect(lineupEntryMatchesSearch(a, '  ')).toBe(true);
   });
+  it('folds Ø and punctuation, and matches a B2B pair without the separator word', () => {
+    expect(lineupEntryMatchesSearch(entry('2', ['Ørjan Nilsen']), 'orjan')).toBe(true);
+    expect(lineupEntryMatchesSearch(entry('3', ['Dr. Strangelove']), 'dr strangelove')).toBe(true);
+    expect(lineupEntryMatchesSearch(entry('4', ['ILLENIUM', 'SLANDER']), 'illenium slander')).toBe(true);
+  });
   it('lists only matching acts that still have no set and are not cancelled', () => {
     const lineup = [entry('1', ['Alpha']), entry('2', ['Alpine'], { status: 'cancelled' }), entry('3', ['Alps']), entry('4', ['Beta'])];
     const { cover } = build(lineup, [set('s', 'Alps', 0)]);
@@ -265,28 +275,51 @@ describe('setTimesBannerKind', () => {
   const festival = (extra: Partial<Festival> = {}) => ({ id: 'f', name: 'F', lineup: [], ...extra }) as unknown as Festival;
   const days = [{ date: '2027-02-05' }] as FestivalDay[];
   const timedSet = (startTime: string | null) => ({ id: 's', startTime }) as unknown as FestivalSet;
+  const BEFORE = Date.UTC(2027, 0, 1);
+  const AFTER = Date.UTC(2027, 1, 20);
+  const kind = (f: Festival | null, d: FestivalDay[], s: FestivalSet[], now = BEFORE) => setTimesBannerKind(f, d, s, now);
 
   it('is null when a set has a time, or for a draft or no festival', () => {
-    expect(setTimesBannerKind(festival(), days, [timedSet(null), timedSet('20:00')])).toBeNull();
-    expect(setTimesBannerKind(festival({ publishedAt: null }), days, [])).toBeNull();
-    expect(setTimesBannerKind(null, days, [])).toBeNull();
+    expect(kind(festival(), days, [timedSet(null), timedSet('20:00')])).toBeNull();
+    expect(kind(festival({ publishedAt: null }), days, [])).toBeNull();
+    expect(kind(null, days, [])).toBeNull();
   });
 
   it('is "times" when sets exist with no times', () => {
-    expect(setTimesBannerKind(festival(), days, [timedSet(null), timedSet('')])).toBe('times');
+    expect(kind(festival(), days, [timedSet(null), timedSet('')])).toBe('times');
   });
 
   it('is "days" when nothing has a day: no sets and no act with a day', () => {
-    expect(setTimesBannerKind(festival(), days, [])).toBe('days');
-    expect(setTimesBannerKind(festival({ lineup: [entry('a', ['A'])] }), days, [])).toBe('days');
+    expect(kind(festival(), days, [])).toBe('days');
+    expect(kind(festival({ lineup: [entry('a', ['A'])] }), days, [])).toBe('days');
     // A date that matches no festival day is not a day.
-    expect(setTimesBannerKind(festival({ lineup: [entry('a', ['A'], { dayDate: '2030-01-01' })] }), days, [])).toBe('days');
+    expect(kind(festival({ lineup: [entry('a', ['A'], { dayDate: '2030-01-01' })] }), days, [])).toBe('days');
     // A cancelled act does not count.
-    expect(setTimesBannerKind(festival({ lineup: [entry('a', ['A'], { dayDate: '2027-02-05', status: 'cancelled' })] }), days, [])).toBe('days');
+    expect(kind(festival({ lineup: [entry('a', ['A'], { dayDate: '2027-02-05', status: 'cancelled' })] }), days, [])).toBe('days');
   });
 
   it('is "times" when an act has a day but no set has a time', () => {
-    expect(setTimesBannerKind(festival({ lineup: [entry('a', ['A'], { dayDate: '2027-02-05' })] }), days, [])).toBe('times');
+    expect(kind(festival({ lineup: [entry('a', ['A'], { dayDate: '2027-02-05' })] }), days, [])).toBe('times');
+  });
+
+  it('is null once the festival is over, even with no set times', () => {
+    expect(kind(festival(), days, [], AFTER)).toBeNull();
+    expect(kind(festival(), days, [timedSet(null)], AFTER)).toBeNull();
+  });
+});
+
+describe('dayTimesNotOut', () => {
+  const festival = { id: 'f', name: 'F', lineup: [] } as unknown as Festival;
+  const days = [{ date: '2027-02-05' }] as FestivalDay[];
+  const untimed = [{ id: 's', startTime: null, endTime: null }] as unknown as FestivalSet[];
+  const timed = [{ id: 's', startTime: '20:00', endTime: '21:00' }] as unknown as FestivalSet[];
+  const BEFORE = Date.UTC(2027, 0, 1);
+  const AFTER = Date.UTC(2027, 1, 20);
+
+  it('is true only for a day with no timed set at a festival that is not over', () => {
+    expect(dayTimesNotOut(festival, days, untimed, BEFORE)).toBe(true);
+    expect(dayTimesNotOut(festival, days, timed, BEFORE)).toBe(false);
+    expect(dayTimesNotOut(festival, days, untimed, AFTER)).toBe(false);
   });
 });
 
@@ -309,5 +342,59 @@ describe('parseLineupView', () => {
     expect(parseLineupView('nonsense')).toBe('poster');
     expect(parseLineupView(null)).toBe('poster');
     expect(parseLineupView(undefined)).toBe('poster');
+  });
+});
+
+describe('unscheduledCardEntries and lineupEntryCardSet', () => {
+  const festival = (lineup: LineupEntry[]) =>
+    ({ id: 'f', lineup, startDate: '2026-11-06', endDate: '2026-11-07' }) as Festival;
+  const BEFORE = Date.UTC(2026, 10, 1);
+  const lineup = [
+    entry('fri', ['Fri Act'], { dayDate: '2026-11-06' }),
+    entry('tba', ['Tba Act']),
+    entry('sat', ['Sat Act'], { dayDate: '2026-11-07' }),
+  ];
+  const model = (sets: FestivalSet[] = [], dayIndex = 0) => announcedLineupModel(festival(lineup), DAYS, sets, dayIndex, BEFORE);
+  const base = { query: '', narrowed: false, onlyMine: false, hasPicks: false, marks: null };
+  const ids = (entries: LineupEntry[]) => entries.map((e) => e.id);
+
+  it('lists the acts of the day with no set, then the Day TBA acts, and drops an act once a set covers it', () => {
+    expect(ids(unscheduledCardEntries(model(), base))).toEqual(['fri', 'tba']);
+    expect(ids(unscheduledCardEntries(model([], 1), base))).toEqual(['sat', 'tba']);
+    expect(ids(unscheduledCardEntries(model([set('s1', 'Fri Act', 0)]), base))).toEqual(['tba']);
+  });
+
+  it('lists every matching act during a search, and none under a stage, genre or View as filter', () => {
+    expect(ids(unscheduledCardEntries(model(), { ...base, query: 'sat' }))).toEqual(['sat']);
+    expect(unscheduledCardEntries(model(), { ...base, narrowed: true })).toEqual([]);
+  });
+
+  it('keeps only marked acts under My picks, once the viewer has a pick', () => {
+    const marks = { tba: { state: 'open' } };
+    expect(ids(unscheduledCardEntries(model(), { ...base, onlyMine: true, hasPicks: true, marks }))).toEqual(['tba']);
+    expect(ids(unscheduledCardEntries(model(), { ...base, onlyMine: true, hasPicks: false, marks }))).toEqual(['fri', 'tba']);
+  });
+
+  it('with marks only, My picks on shows only the marked acts and no set', () => {
+    const marks = { tba: { state: 'open' as const, priority: 'must' as const } };
+    const sets = [set('s1', 'Fri Act', 0, '20:00')];
+    const mine = { query: '', onlyMine: true, hasPicks: hasAnyPickOrMark(undefined, marks), marks, narrowed: false };
+    expect(ids(unscheduledCardEntries(model(sets), mine))).toEqual(['tba']);
+    const shownSets = filterScheduleSets(sets, { activeStages: [], stages: [], onlyMine: true, picks: undefined, marks, query: '' });
+    expect(shownSets).toEqual([]);
+  });
+
+  it('lists nothing after the festival', () => {
+    const over = announcedLineupModel(festival(lineup), DAYS, [], 0, Date.UTC(2026, 10, 20));
+    expect(unscheduledCardEntries(over, base)).toEqual([]);
+  });
+
+  it('builds a placeholder set with no stage and no time, so the card reads Time TBA and never NaN', () => {
+    const m = model();
+    const card = lineupEntryCardSet(lineup[0]!, m.cover.fri, 'f');
+    expect(card).toMatchObject({ id: 'lineup:fri', festivalId: 'f', stageId: '', startTime: '', endTime: '', dayIndex: 0 });
+    expect(card.artists).toEqual([{ name: 'Fri Act' }]);
+    expect(formatSetTimeRange(card)).toBe('');
+    expect(lineupEntryCardSet(lineup[1]!, m.cover.tba, 'f').dayIndex).toBeUndefined();
   });
 });

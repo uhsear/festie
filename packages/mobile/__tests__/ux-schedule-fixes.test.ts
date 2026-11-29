@@ -69,10 +69,9 @@ describe('Now & Next screen', () => {
   });
 
   it('has a confirm-gated SOS button for a crew member before the festival ends', () => {
-    expect(src).toContain('useSosRaise(');
-    expect(src).toMatch(/user && crew && !after/);
-    expect(src).toContain('onPress={confirmRaise}');
-    expect(src).toContain('disabled={raising}');
+    expect(src).toContain('<SosControl');
+    expect(src).not.toContain('useSosRaise(');
+    expect(src).toMatch(/currentFestival && !after/);
   });
 
   it('uses the same wording as web for the lineup button', () => {
@@ -92,6 +91,6 @@ describe('Festival picker', () => {
     expect(read('app/(tabs)/index.tsx')).toContain('title="Choose a festival"');
     const list = read('components/FestivalList.tsx');
     expect(list).toContain('COPY.festivalLoad.errorTitle');
-    expect(list).toContain('cloud-offline-outline');
+    expect(list).toContain('<LoadErrorState');
   });
 });

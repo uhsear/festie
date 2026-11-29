@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  COPY, FESTIVAL_STATUS_LABEL, MEETING_POINT_KINDS, clashChip, clashChipA11y, clashCount, clashPromptCopy, meetingPointKind,
+  COPY, FESTIVAL_STATUS_LABEL, MEETING_POINT_KINDS, clashChip, clashChipA11y, clashMinutes, clashCount, clashPromptCopy, genreChipLabel,
+  meetingPointKind,
 } from './copy';
 
 // Mirrors MEETING_POINT_TYPES in lib/constants.ts:21; shared cannot import backend code.
@@ -57,11 +58,19 @@ describe('grid clash copy', () => {
     expect(clashChip(3)).toBe('3 clashes');
   });
   it('formats the chip a11y label', () => {
-    expect(clashChipA11y(1)).toBe('You have 1 schedule clash. Open it in Picks.');
-    expect(clashChipA11y(3)).toBe('You have 3 schedule clashes. Open them in Picks.');
+    expect(clashChipA11y(1)).toBe('1 clash. Open it in Picks.');
+    expect(clashChipA11y(3)).toBe('3 clashes. Open them in Picks.');
+    expect(clashChipA11y(3).startsWith(clashChip(3))).toBe(true);
   });
   it('never says conflict in grid copy', () => {
     for (const v of Object.values(COPY.grid)) expect(v.toLowerCase()).not.toContain('conflict');
+  });
+});
+
+describe('clashMinutes', () => {
+  it('writes one compact numeral', () => {
+    expect(clashMinutes(25)).toBe('25m');
+    expect(clashMinutes(24.6)).toBe('25m');
   });
 });
 
@@ -101,5 +110,35 @@ describe('also plays copy', () => {
       clashChipA11y(3),
     ];
     for (const v of strings) expect(v).not.toMatch(/log in/i);
+  });
+});
+
+describe('genreChipLabel', () => {
+  it('capitalises every word and keeps acronyms upper case', () => {
+    expect(genreChipLabel('melodic dubstep')).toBe('Melodic Dubstep');
+    expect(genreChipLabel('edm')).toBe('EDM');
+    expect(genreChipLabel('uk garage')).toBe('UK Garage');
+    expect(genreChipLabel('dnb')).toBe('DnB');
+    expect(genreChipLabel('r&b')).toBe('R&B');
+    expect(genreChipLabel('deep-house')).toBe('Deep-House');
+  });
+  it('is stable on a label that is already cased', () => {
+    expect(genreChipLabel('Future Bass')).toBe('Future Bass');
+  });
+});
+
+describe('a11y names start with the visible text (WCAG 2.5.3)', () => {
+  it('names the jump-to-now control by its label first', () => {
+    expect(COPY.jumpToNow.a11y.startsWith(COPY.jumpToNow.label)).toBe(true);
+  });
+});
+
+describe('COPY.wrap pending states', () => {
+  it('name the festival Wrap and give both states a title and a description', () => {
+    expect(COPY.wrap.pending.title).toBe(`Your ${COPY.wrap.name} unlocks after the festival`);
+    for (const s of [COPY.wrap.pending, COPY.wrap.empty]) {
+      expect(s.title.length).toBeGreaterThan(0);
+      expect(s.description.length).toBeGreaterThan(0);
+    }
   });
 });

@@ -5,7 +5,7 @@ import { isResetLinkExpired, mapErrorToUserMessage } from '@festie/shared/servic
 import { AUTH_COPY } from '@festie/shared/constants';
 import { validateNewPassword } from '@festie/shared/utils';
 import PasswordStrengthMeter from '../components/auth/PasswordStrengthMeter';
-import AuthBrand from '../components/auth/AuthBrand';
+import AuthLayout from '../components/auth/AuthLayout';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
@@ -35,7 +35,10 @@ function ResetPasswordPageInner() {
     const found = validateNewPassword(password, confirmPassword);
     setPasswordError(found.password ?? '');
     setConfirmError(found.confirmPassword ?? '');
-    if (found.password || found.confirmPassword) return;
+    if (found.password || found.confirmPassword) {
+      document.getElementById(found.password ? 'reset-new-password' : 'reset-confirm-password')?.focus();
+      return;
+    }
 
     setBusy(true);
     try {
@@ -43,24 +46,27 @@ function ResetPasswordPageInner() {
       await navigate({ to: '/login', search: { reset: true }, replace: true });
     } catch (err) {
       if (isResetLinkExpired(err)) setExpired(true);
-      else setPasswordError(mapErrorToUserMessage(err, "Couldn't reset your password. Try again."));
+      else {
+        setPasswordError(mapErrorToUserMessage(err, "Couldn't reset your password. Try again."));
+        // The field is disabled while busy, so focus it after the re-enable commits.
+        window.requestAnimationFrame(() => document.getElementById('reset-new-password')?.focus());
+      }
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="flex flex-col items-center px-4 py-12">
+    <AuthLayout subtitle={AUTH_COPY.newPasswordTitle}>
       <div className="w-full max-w-sm">
-        <AuthBrand subtitle={AUTH_COPY.newPasswordTitle} />
 
         {!token || expired ? (
-          <div className="bg-bg-card border border-border rounded-lg p-6 text-center space-y-4" role="status">
+          <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4" role="status">
             <h2 className="text-lg font-semibold text-text-primary">{AUTH_COPY.expiredTitle}</h2>
             <p className="text-text-muted text-sm">{AUTH_COPY.expiredBody}</p>
             <Link
               to="/forgot-password"
-              className="inline-flex w-full min-h-11 items-center justify-center rounded-lg bg-accent-aqua px-4 py-2 font-semibold text-[var(--text-on-light-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+              className="inline-flex w-full min-h-11 items-center justify-center rounded-xl bg-accent-aqua px-4 py-2 font-semibold text-[var(--text-on-light-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
             >
               {AUTH_COPY.sendNewLink}
             </Link>
@@ -69,9 +75,10 @@ function ResetPasswordPageInner() {
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="bg-bg-card border border-border rounded-lg p-6 space-y-4 text-left"
+            className="bg-bg-card border border-border rounded-xl p-6 space-y-4 text-left"
           >
             <Input
+              id="reset-new-password"
               label={AUTH_COPY.newPasswordLabel}
               isPassword
               autoComplete="new-password"
@@ -86,6 +93,7 @@ function ResetPasswordPageInner() {
             />
             <PasswordStrengthMeter password={password} />
             <Input
+              id="reset-confirm-password"
               label={AUTH_COPY.confirmNewPasswordLabel}
               isPassword
               autoComplete="new-password"
@@ -104,11 +112,11 @@ function ResetPasswordPageInner() {
         )}
 
         <div className="mt-6 text-center">
-          <Link to="/login" className="text-sm text-accent-aqua hover:opacity-75 transition-opacity">
+          <Link to="/login" className="inline-flex items-center min-h-11 text-sm text-accent-aqua hover:opacity-75 transition-opacity">
             {AUTH_COPY.backToSignIn}
           </Link>
         </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

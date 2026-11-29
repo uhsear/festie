@@ -57,8 +57,8 @@ export interface FestivalMapConfig {
    * vector basemap (read via the `pmtiles://` protocol) instead of the online OSM
    * raster tiles — so a downloaded/CDN-hosted `.pmtiles` archive can back the map
    * with little/no network. ADDITIVE + nullable: absent ⇒ the map keeps TODAY's
-   * online OSM raster style unchanged (graceful fallback). `pmtilesUrl` MUST be an
-   * https URL to a `.pmtiles` archive; `attribution` is optional basemap credit.
+   * online OSM raster style unchanged (graceful fallback). `pmtilesUrl` is always an
+   * https URL to a `.pmtiles` archive (the server stores a typed /tiles/ path as an absolute URL); `attribution` is optional basemap credit.
    */
   offlineBasemap?: {
     pmtilesUrl: string;
@@ -121,7 +121,7 @@ export interface Festival {
 export interface LineupEntry {
   /** Server-made (`lu-<uuid>`) or a client-sent id. Stable across renames and re-pastes. */
   id: string;
-  /** 1-4 artists; B2B order is kept. */
+  /** 1-8 artists; B2B order is kept. */
   artists: Artist[];
   /** The name on the poster, when it differs from the joined artist names. */
   displayName: string | null;
@@ -272,6 +272,8 @@ export interface InterestMark {
   sets?: string[];
   added?: string[];
   at?: string;
+  /** The priority the act's picks get when it converts; want-to-see when absent. */
+  priority?: Priority;
 }
 
 // SINGLE-SOURCING NOTE (Phase 3): NOT aliased to api.gen.ts

@@ -2,21 +2,22 @@ import { useCallback, useMemo, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, ScrollView, RefreshControl, Share } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
-import { useFestivalDataStore } from '@festie/shared/stores';
+import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import { COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
-import { buildFestivalPageUrl, formatFestivalDateRange, festivalStatus, groupFestivalsByStatus, partitionSeriesBlocks, splitBySeries, type FestivalStatus } from '@festie/shared/utils';
+import { buildFestivalPageUrl, formatFestivalDateRange, festivalPickerSections, festivalStatus, type FestivalStatus } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
-import EmptyState from './EmptyState';
+import LoadErrorState from './LoadErrorState';
 import { Skeleton } from './Skeleton';
 import FollowButton from './FollowButton';
+import GuestLegalFooter from './GuestLegalFooter';
 
 // Status pill styling. The list endpoint now provides startDate/endDate, so a
 // festival classifies as upcoming/ongoing/past. Returns null when undetermined.
 function statusBadge(status: FestivalStatus | null): { label: string; bg: string; fg: string } | null {
-  // F6: Live badge fg must be onLightAccent (#080810) not onAccent (white).
+  // F6: Live badge fg must be onLightAccent (#0a0a0a) not onAccent (white).
   // White (#fff) on aqua (#00e8d0) is only ~1.45:1 — fails WCAG AA.
   // onLightAccent is the token-documented AA-safe pair for aqua fills.
   switch (status) {
@@ -59,7 +60,7 @@ const useStyles = makeStyles((t) => ({
   },
   selectError: {
     ...typeStyle('label'),
-    color: t.colors.status.error,
+    color: t.colors.text.danger,
     textAlign: 'center',
     marginTop: t.spacing[3],
   },
@@ -229,7 +230,7 @@ function FestivalCard({ festival, onPress, isSelecting }: FestivalCardProps) {
           <View style={styles.metaRow}>
             <Ionicons
               name="calendar-outline"
-              size={14}
+              size={t.iconSize.compact}
               color={t.colors.text.secondary}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
@@ -241,7 +242,7 @@ function FestivalCard({ festival, onPress, isSelecting }: FestivalCardProps) {
           <View style={styles.metaRow}>
             <Ionicons
               name="list-outline"
-              size={14}
+              size={t.iconSize.compact}
               color={t.colors.text.secondary}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
@@ -253,7 +254,7 @@ function FestivalCard({ festival, onPress, isSelecting }: FestivalCardProps) {
           <View style={styles.metaRow}>
             <Ionicons
               name="location-outline"
-              size={14}
+              size={t.iconSize.compact}
               color={t.colors.text.secondary}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
@@ -266,7 +267,7 @@ function FestivalCard({ festival, onPress, isSelecting }: FestivalCardProps) {
       </View>
       <Ionicons
         name="chevron-forward"
-        size={20}
+        size={t.iconSize.md}
         color={t.colors.text.muted}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
@@ -299,7 +300,7 @@ function ListSeparator() {
 }
 
 type ListRow =
-  | { kind: 'series'; key: string; label: string }
+  | { kind: 'heading'; key: string; label: string }
   | { kind: 'festival'; key: string; festival: Festival };
 
 interface FestivalListProps {
@@ -314,35 +315,20 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   const festivals = useFestivalDataStore((s) => s.festivals);
   const isLoading = useFestivalDataStore((s) => s.isLoading);
   const error = useFestivalDataStore((s) => s.error);
+  const isGuest = useAuthStore((s) => !s.user);
   const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
   const haptics = useHaptics();
 
-  // Order: live first, then upcoming (soonest first), then past (most recent
-  // first), so the festivals a user is most likely choosing sit at the top.
-  // Editions of one recurring festival sit together under the series name. A series with an edition
-  // that has not ended goes ahead of the rest, under an "Other festivals" heading for the rest; a series
-  // whose editions are all over goes last.
-  const listRows = useMemo<ListRow[]>(() => {
-    const g = groupFestivalsByStatus(festivals);
-    const { series, standalone } = splitBySeries([...g.live, ...g.upcoming, ...g.past, ...g.undated]);
-    const { current, ended } = partitionSeriesBlocks(series);
-    const rest = groupFestivalsByStatus(standalone);
-    const festivalRow = (festival: Festival): ListRow => ({ kind: 'festival', key: festival.id, festival });
-    const blockRows = (block: (typeof series)[number]): ListRow[] => [
-      { kind: 'series', key: `series-${block.key}`, label: block.label },
-      ...block.editions.map(festivalRow),
-    ];
-    const standaloneRows = [...rest.live, ...rest.upcoming, ...rest.past, ...rest.undated].map(festivalRow);
-    return [
-      ...current.flatMap(blockRows),
-      ...(current.length > 0 && standaloneRows.length > 0
-        ? [{ kind: 'series' as const, key: 'heading-other-festivals', label: 'Other festivals' }]
-        : []),
-      ...standaloneRows,
-      ...ended.flatMap(blockRows),
-    ];
-  }, [festivals]);
+  // The shared picker sections, each under its heading, as on web: Live now, Upcoming, Dates to come, Past.
+  const listRows = useMemo<ListRow[]>(
+    () =>
+      festivalPickerSections(festivals).flatMap((section): ListRow[] => [
+        { kind: 'heading', key: `heading-${section.key}`, label: section.heading },
+        ...section.items.map((festival): ListRow => ({ kind: 'festival', key: festival.id, festival })),
+      ]),
+    [festivals],
+  );
 
   const handleRefresh = useCallback(() => {
     loadFestivals().catch(() => {});
@@ -366,7 +352,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
 
   const renderItem = useCallback(
     ({ item }: { item: ListRow }) =>
-      item.kind === 'series' ? (
+      item.kind === 'heading' ? (
         <Text style={styles.seriesHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {item.label}
         </Text>
@@ -410,8 +396,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   if (error && festivals.length === 0) {
     return (
       <ScrollView contentContainerStyle={styles.scrollCentered} refreshControl={refreshControl}>
-        <EmptyState
-          icon="cloud-offline-outline"
+        <LoadErrorState
           title={COPY.festivalLoad.errorTitle}
           message={error ?? COPY.festivalLoad.errorBody}
           action={{ label: COPY.festivalLoad.retry, onPress: handleRefresh }}
@@ -426,7 +411,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   if (!isLoading && festivals.length === 0) {
     return (
       <ScrollView contentContainerStyle={styles.scrollCentered} refreshControl={refreshControl}>
-        <Ionicons name="musical-notes-outline" size={48} color={t.colors.text.muted} />
+        <Ionicons name="musical-notes-outline" size={t.iconSize.xl} color={t.colors.text.muted} />
         <Text style={styles.emptyTitle}>No festivals available</Text>
         <Text style={styles.emptySubtitle}>Pull down to refresh</Text>
       </ScrollView>
@@ -442,11 +427,14 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
       ItemSeparatorComponent={ListSeparator}
       refreshControl={refreshControl}
       ListFooterComponent={
-        selectError ? (
-          <Text style={styles.selectError} accessibilityRole="alert">
-            Couldn&apos;t load that festival. Check your signal and try again.
-          </Text>
-        ) : undefined
+        <>
+          {selectError ? (
+            <Text style={styles.selectError} accessibilityRole="alert">
+              Couldn&apos;t load that festival. Check your signal and try again.
+            </Text>
+          ) : null}
+          {isGuest ? <GuestLegalFooter /> : null}
+        </>
       }
     />
   );

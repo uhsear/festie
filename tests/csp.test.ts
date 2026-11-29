@@ -218,6 +218,7 @@ describe('csp: Cross-Origin-Opener-Policy', () => {
       getRequestIp: (req: any) => req.ip || '127.0.0.1',
       rateLimit: () => (_req: any, _res: any, next: any) => next(),
       authRateLimit: (_req: any, _res: any, next: any) => next(),
+      loginIpRateLimit: (_req: any, _res: any, next: any) => next(),
       sendError,
       ErrorCodes,
       generateOpenAPISpec: () => ({}),
@@ -235,6 +236,11 @@ describe('csp: Cross-Origin-Opener-Policy', () => {
     assert.match(policy, /(^|, )geolocation=\(self\)/);
     assert.match(policy, /screen-wake-lock=\(self\)/);
     assert.match(policy, /camera=\(\)/);
+  });
+
+  it('names no feature Chromium rejects (browsing-topics logged a console error on every load)', async () => {
+    const policy = String((await headersFor({}))['permissions-policy']);
+    assert.doesNotMatch(policy, /browsing-topics/);
   });
 
   it('lets only the Spotify embed use encrypted media (FND-062)', async () => {

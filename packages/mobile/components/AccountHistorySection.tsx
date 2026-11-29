@@ -3,14 +3,17 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
+import { duration as motionDuration } from '@festie/shared/tokens';
 import { fetchLifetime, mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import type { LifetimeResponse } from '@festie/shared/types';
 import { festivalPhase, formatDateSpan } from '@festie/shared/utils';
 import { Skeleton } from './Skeleton';
 import Button from './Button';
+import LoadErrorState from './LoadErrorState';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { ArtistNameButton } from './ArtistName';
 
 interface AccountHistorySectionProps {
   /** Bumping this (from the screen's pull-to-refresh) re-fetches the history. */
@@ -98,21 +101,11 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
   // history visible rather than swapping it for an error panel.
   if (error && !data) {
     return (
-      <View style={[styles.card, styles.centered]}>
-        <Ionicons name="cloud-offline-outline" size={28} color={t.colors.text.secondary} />
-        <Text style={styles.emptyText}>{error}</Text>
-        <TouchableOpacity
-          onPress={() => setReload((n) => n + 1)}
-          accessibilityRole="button"
-          accessibilityLabel="Retry loading history"
-          activeOpacity={0.8}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          style={styles.retry}
-        >
-          <Ionicons name="refresh" size={14} color={t.colors.accent.aqua} style={styles.retryIcon} />
-          <Text style={styles.retryText}>Retry</Text>
-        </TouchableOpacity>
-      </View>
+      <LoadErrorState
+        title="Couldn’t load your history"
+        message={error}
+        action={{ label: 'Try again', onPress: () => setReload((n) => n + 1) }}
+      />
     );
   }
 
@@ -125,21 +118,14 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
     seenMost.length > 0 ? (
       <View style={styles.card}>
         <View style={styles.cardHead}>
-          <Ionicons name="repeat-outline" size={14} color={t.colors.text.secondary} style={styles.cardHeadIcon} />
+          <Ionicons name="repeat-outline" size={t.iconSize.compact} color={t.colors.text.secondary} style={styles.cardHeadIcon} />
           <Text style={styles.cardLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             Artists you&apos;ve seen most
           </Text>
         </View>
         {seenMost.map((r, i) => (
-          <View
-            key={r.artist}
-            accessible
-            accessibilityLabel={`${r.artist}, ${r.festivals} festivals`}
-            style={[styles.artistRow, i === seenMost.length - 1 && styles.lastRow]}
-          >
-            <Text style={styles.artistName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {r.artist}
-            </Text>
+          <View key={r.artist} style={[styles.artistRow, i === seenMost.length - 1 && styles.lastRow]}>
+            <ArtistNameButton name={r.artist} textStyle={styles.artistName} numberOfLines={2} />
             <Text style={styles.artistMeta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {r.festivals} festivals
             </Text>
@@ -152,7 +138,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
     const empty = (
       <View style={[styles.card, styles.centered]}>
         <View style={styles.emptyIcon}>
-          <Ionicons name="time-outline" size={26} color={t.colors.accent.aqua} />
+          <Ionicons name="time-outline" size={t.iconSize.lg} color={t.colors.accent.aqua} />
         </View>
         <Text style={styles.emptyTitle}>No history yet</Text>
         <Text style={styles.emptyText}>Rate sets at a festival and your year-over-year timeline builds here.</Text>
@@ -179,7 +165,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
   const avg = totals.avgRating != null ? totals.avgRating.toFixed(1) : '—';
 
   return (
-    <Wrapper entering={reduceMotion ? undefined : FadeIn.duration(220)} style={styles.wrap}>
+    <Wrapper entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)} style={styles.wrap}>
       {/* Lifetime totals */}
       <View style={styles.statGrid}>
         <Stat icon="musical-notes-outline" label="Festivals" value={String(totals.festivalsAttended)} />
@@ -192,7 +178,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
       {byFestival.length > 0 ? (
         <View style={styles.card}>
           <View style={styles.cardHead}>
-            <Ionicons name="calendar-outline" size={14} color={t.colors.text.secondary} style={styles.cardHeadIcon} />
+            <Ionicons name="calendar-outline" size={t.iconSize.compact} color={t.colors.text.secondary} style={styles.cardHeadIcon} />
             <Text style={styles.cardLabel}>Your festival timeline</Text>
           </View>
           {byFestival.map((f, i) => {
@@ -229,7 +215,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
       {topArtists.length > 0 ? (
         <View style={styles.card}>
           <View style={styles.cardHead}>
-            <Ionicons name="trophy-outline" size={14} color={t.colors.text.secondary} style={styles.cardHeadIcon} />
+            <Ionicons name="trophy-outline" size={t.iconSize.compact} color={t.colors.text.secondary} style={styles.cardHeadIcon} />
             <Text style={styles.cardLabel}>Your all-time top artists</Text>
           </View>
           {topArtists.map((a, i) => (
@@ -237,11 +223,9 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
               <View style={[styles.rank, i < 3 && { borderColor: MEDAL[i] }]}>
                 <Text style={styles.rankText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{i + 1}</Text>
               </View>
-              <Text style={styles.artistName} numberOfLines={2}>
-                {a.artist}
-              </Text>
+              <ArtistNameButton name={a.artist} textStyle={styles.artistName} numberOfLines={2} />
               <View style={styles.artistMetaWrap}>
-                <Ionicons name="flame" size={11} color={t.colors.accent.amber} />
+                <Ionicons name="flame" size={t.iconSize.xs} color={t.colors.accent.amber} />
                 <Text style={styles.artistMeta}>
                   {a.bestRating} · {a.timesRated}×
                 </Text>
@@ -274,7 +258,7 @@ function Stat({
       <View style={styles.statHead}>
         <Ionicons
           name={icon}
-          size={12}
+          size={t.iconSize.xs}
           color={accent ? t.colors.accent.aqua : t.colors.text.secondary}
           style={styles.statIcon}
         />
@@ -292,7 +276,7 @@ function MetaChip({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: 
   const styles = useStyles();
   return (
     <View style={styles.metaChip}>
-      <Ionicons name={icon} size={11} color={t.colors.text.secondary} style={styles.metaChipIcon} />
+      <Ionicons name={icon} size={t.iconSize.xs} color={t.colors.text.secondary} style={styles.metaChipIcon} />
       <Text style={styles.metaChipText} numberOfLines={1}>
         {text}
       </Text>
@@ -460,22 +444,5 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
     textAlign: 'center',
-  },
-  retry: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[2],
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.aquaAlpha[40],
-    marginTop: t.spacing[1],
-  },
-  retryIcon: {
-    marginRight: t.spacing[1],
-  },
-  retryText: {
-    ...typeStyle('label'),
-    color: t.colors.accent.aqua,
   },
 }));

@@ -222,6 +222,11 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
     redis,
   } = deps as SocketHandlerDeps;
 
+  /** The user rooms of the members `userId` blocked: a location broadcast leaves them out. */
+  async function blockedRoomsOf(userId: string): Promise<string[]> {
+    return (await stores.moderation.blockedIds(userId)).map((id: string) => `user:${id}`);
+  }
+
   // ── Shared auth + room join helper ─────────────────────────────────
   // Used by both join:festival and reconnect:restore to avoid ~40 lines
   // of duplicated auth validation, room management, and presence logic.
@@ -417,7 +422,11 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         }
 
         socket.join(`crew:${crewId}`);
+        // The user room lets a crew broadcast leave this socket out (emitter.toCrew exceptUserIds).
+        socket.join(`user:${session.userId}`);
         socket.data.crewId = crewId;
+        // The viewer's presence list is crew-scoped, so a new crew changes who they see.
+        if (crew.festivalId) emitPresence(crew.festivalId, io);
 
         log.debug('join:crew', { userId: session.userId, crewId });
         respond({ ok: true, crewId });
@@ -530,6 +539,8 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         // just verified above, so the next recheck is N updates / T seconds out.
         socket.data.crewMembershipCheckedAt = Date.now();
         socket.data.crewMembershipUpdateCount = 0;
+        // Members this sharer blocked get none of their positions. emitter.clearBlockCache drops it on a block change.
+        socket.data.blockedRooms = await blockedRoomsOf(session.userId);
         /* eslint-enable require-atomic-updates */
 
         // If a first fix is included, broadcast it immediately so peers see the
@@ -540,7 +551,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
             { ...position, expiresAt },
             Date.now(),
           );
-          socket.to('crew:' + crewId).emit('location:peer-update', payload);
+          socket.to('crew:' + crewId).except(socket.data.blockedRooms ?? []).emit('location:peer-update', payload);
           // Phase 3C: cache the first fix so a late-joiner snapshot (location:sync)
           // can render this sharer immediately. Ephemeral (Redis-only) + fail-open.
           void writeLivePosition(redis, crewId, payload);
@@ -613,6 +624,8 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         if (updateCount >= MEMBERSHIP_RECHECK_EVERY_N || nowMs - lastChecked >= MEMBERSHIP_RECHECK_INTERVAL_MS) {
           socket.data.crewMembershipUpdateCount = 0;
           socket.data.crewMembershipCheckedAt = nowMs;
+          // Reload the blocked list on the same cadence, so a missed clearBlockCache never outlives one interval.
+          delete socket.data.blockedRooms;
           const stillMember = await stores.crews.getMember(crewId, userId);
           if (!stillMember) {
             // Tear down: tell peers, clear sharing state, drop registration.
@@ -641,8 +654,10 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
           { lat, lng, accuracy, heading, speed, battery, lowPower, expiresAt, capturedAt },
           nowMs,
         );
-        // Broadcast to the crew room EXCLUDING the sender.
-        socket.to('crew:' + crewId).emit('location:peer-update', payload);
+        // Broadcast to the crew room EXCLUDING the sender and the members the sender blocked.
+        // eslint-disable-next-line require-atomic-updates -- socket.data is per-connection, not a shared race target
+        socket.data.blockedRooms ??= await blockedRoomsOf(userId);
+        socket.to('crew:' + crewId).except(socket.data.blockedRooms).emit('location:peer-update', payload);
         // Phase 3C: refresh the late-joiner snapshot cache with this fix.
         void writeLivePosition(redis, crewId, payload);
         void noteBatteryLevel({ redis, stores, emitter, log }, payload);
@@ -738,10 +753,18 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
 
         // Serve last-known positions from the ephemeral Redis cache, excluding
         // the requester (they render their own marker locally).
-        const peers = await readLiveSnapshot(redis, crewId, {
-          now: Date.now(),
-          selfUserId: session.userId,
-        });
+        // Both ways: no peer the requester blocked, and no peer who blocked the requester.
+        const [blockedIds, blockerIds] = await Promise.all([
+          stores.moderation.blockedIds(session.userId),
+          stores.moderation.blockerIds(session.userId),
+        ]);
+        const blocked = new Set([...blockedIds, ...blockerIds]);
+        const peers = (
+          await readLiveSnapshot(redis, crewId, {
+            now: Date.now(),
+            selfUserId: session.userId,
+          })
+        ).filter((peer) => !blocked.has(peer.userId));
         log.debug('location:sync', { userId: session.userId, crewId, peerCount: peers.length });
         respond({ ok: true, peers });
       } catch (error) {

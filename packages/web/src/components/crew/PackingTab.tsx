@@ -154,13 +154,13 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
   }
 
   return (
-    <div className="space-y-3 px-4">
+    <div className="space-y-3">
       {!showForm ? (
         <Button variant="primary" onClick={() => setShowForm(true)} className="w-full min-h-11">
           <Plus className="w-4 h-4" aria-hidden="true" /> Add packing item
         </Button>
       ) : (
-        <form onSubmit={submit} className="p-3 rounded-lg bg-bg-card border border-border space-y-3">
+        <form onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-text-primary">New item</h3>
             <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={reset} />
@@ -204,9 +204,9 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
         <>
           <EmptyState
             illustration="emptyList"
+            compact
             title="Nothing on the list yet"
             description="Add what your crew needs to bring, like a tent, a cooler or sunscreen."
-            cta={{ label: 'Add item', onClick: () => setShowForm(true) }}
           />
           <div className="space-y-2 text-center">
             <p className="text-sm text-text-secondary">Start from a list:</p>
@@ -229,7 +229,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
             const claimerId = claim.state === 'mine' ? currentUserId : claim.state === 'theirs' ? claim.userId : null;
             const packed = claim.state !== 'open' && claim.packed;
             return (
-              <li key={item.id} className="flex items-center gap-2 p-2.5 rounded-lg bg-bg-card border border-border">
+              <li key={item.id} className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-card border border-border">
                 <div className="min-w-0 flex-1 space-y-1">
                   {editingId === item.id ? (
                     <form

@@ -36,7 +36,7 @@
 // are a separate problem — a festival still needs a cached PMTiles archive
 // (lib/basemapCache.ts) to draw anything without a network.
 
-import { colorsDaylight } from '@festie/shared/tokens';
+import { colors, colorsDaylight, durationSpatial } from '@festie/shared/tokens';
 import type { ThemePreference } from '@festie/shared/stores';
 import { OPENFREEMAP_HOST } from '@festie/shared/utils';
 import { safeJsonForScript } from './webviewBridge';
@@ -71,14 +71,26 @@ import {
  * map throws while initializing — RN uses those to decide map vs fallback.
  */
 const DARK_CHROME = {
-  bg: '#080810',
-  text: '#eaeaf2',
+  bg: colors.bg.primary,
+  text: colors.text.primary,
   chipText: '#cfcfe0',
   chipBorder: 'rgba(255,255,255,0.14)',
   zoneBorder: 'rgba(255,255,255,0.25)',
 };
 
-/** Document ground + chip colours per theme. Stage keeps the original dark values byte-for-byte. */
+/** Brand colours the document paints, read from the theme's tokens and injected as CSS variables. */
+function documentBrand(theme: ThemePreference) {
+  const c = theme === 'daylight' ? colorsDaylight : colors;
+  return {
+    coral: c.accent.coral,
+    aqua: c.accent.aqua,
+    self: c.map.self,
+    ink: c.text.onAccent,
+    fallback: c.stage.fallback,
+  };
+}
+
+/** Document ground + chip colours per theme. */
 function documentChrome(theme: ThemePreference) {
   if (theme !== 'daylight') return DARK_CHROME;
   return {
@@ -90,7 +102,7 @@ function documentChrome(theme: ThemePreference) {
   };
 }
 
-function rgba(hex: string, alpha: number): string {
+function withAlpha(hex: string, alpha: number): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
@@ -121,14 +133,16 @@ export function buildMapHtml(
   /** The app theme: Daylight swaps the document ground and the chip/popup chrome to the light palette. */
   theme: ThemePreference = 'stage',
   /**
-   * The saved PMTiles archive, base64-encoded, plus the URL the style's
-   * `pmtiles://` source names. The document serves tiles from these bytes in
-   * memory, because WebKit's fetch cannot read a `file://` archive. No CSP or
-   * file access is widened for it.
+   * The saved PMTiles archive: the URL the style's `pmtiles://` source names.
+   * WebKit's fetch cannot read a `file://` archive, so the document asks React
+   * Native for each byte range it needs (an `archive-range` message, answered
+   * through `window.__festieArchiveChunk`). The archive is never embedded or
+   * sent whole, and no CSP or file access is widened for it.
    */
-  inlineArchive: { url: string; base64: string } | null = null,
+  savedArchive: { url: string } | null = null,
 ): string {
   const ui = documentChrome(theme);
+  const brand = documentBrand(theme);
   // center is numeric, non-user-controlled coords — safe to template. Still run
   // it through the hardened serializer for uniformity.
   const centerJson = safeJsonForScript(center ?? { latitude: 0, longitude: 0 });
@@ -141,7 +155,7 @@ export function buildMapHtml(
   // Phase 3A/3B: load the pmtiles UMD when a vector basemap is configured — either
   // a remote https archive (pmtilesOrigin set) OR a local cached file:// archive
   // (localBasemap set). With neither, the map is the online OpenFreeMap style.
-  const usePmtiles = pmtilesOrigin != null || localBasemap || inlineArchive != null;
+  const usePmtiles = pmtilesOrigin != null || localBasemap || savedArchive != null;
   // Phase 3A CSP widening (the one security-sensitive change). When — and only
   // when — a festival has a REMOTE offline basemap, we add its EXACT https origin
   // to connect-src (the archive is byte-range fetched via fetch()) and img-src (a
@@ -193,36 +207,39 @@ export function buildMapHtml(
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <style>${MAPLIBRE_CSS_SRC}</style>
   ${pmtilesScriptTag}
-  ${inlineArchive ? `<script id="festie-basemap" type="text/plain">${inlineArchive.base64.replace(/[^A-Za-z0-9+/=]/g, '')}</script>` : ''}
   <script id="mlgl-shared" type="text/plain">${MAPLIBRE_SHARED_SRC}</script>
   <script id="mlgl-worker" type="text/plain">${MAPLIBRE_WORKER_SRC}</script>
   <script id="mlgl-main" type="text/plain">${MAPLIBRE_JS_SRC}</script>
   <style>
+    :root {
+      --festie-coral: ${brand.coral}; --festie-aqua: ${brand.aqua}; --festie-self: ${brand.self}; --festie-self-ring: ${withAlpha(brand.self, 0.25)};
+      --festie-ink: ${brand.ink}; --festie-fallback: ${brand.fallback};
+    }
     html, body, #map { margin: 0; padding: 0; height: 100%; width: 100%; background: ${ui.bg}; }
     .festie-marker {
       width: 18px; height: 18px; border-radius: 50%;
-      background: #ff3366; border: 2px solid #fff;
-      box-shadow: 0 0 8px rgba(255,51,102,0.6);
+      background: var(--festie-coral); border: 2px solid var(--festie-ink);
+      box-shadow: 0 0 8px ${withAlpha(brand.coral, 0.6)};
     }
     /* Live peer: aqua avatar disc with the member's initials + a pulsing ring,
        visually distinct from the coral meeting-point pins. */
     .festie-peer {
       width: 26px; height: 26px; border-radius: 50%;
-      background: #00e8d0; color: #080810; border: 2px solid #fff;
+      background: var(--festie-aqua); color: ${ui.bg}; border: 2px solid var(--festie-ink);
       font: 700 11px -apple-system, system-ui, sans-serif;
       display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 0 0 4px rgba(0,232,208,0.25);
+      box-shadow: 0 0 0 4px ${withAlpha(brand.aqua, 0.25)};
       animation: festiePulse 2s ease-out infinite;
     }
     /* Stale peer (Snap Map-style): desaturated, no pulse, "last seen N ago" chip
        so an out-of-date dot can't be mistaken for a live one. */
     .festie-peer-stale {
-      background: #6b6b80; color: #0c0c12; border-color: #cfcfe0;
+      background: #6b6b80; color: #0c0c12; border-color: ${ui.chipText};
       box-shadow: none; animation: none; opacity: 0.9; filter: grayscale(1);
     }
     .festie-chip {
       position: absolute; top: 28px; left: 50%; transform: translateX(-50%);
-      white-space: nowrap; background: ${rgba(ui.bg, 0.9)}; color: ${ui.chipText};
+      white-space: nowrap; background: ${withAlpha(ui.bg, 0.9)}; color: ${ui.chipText};
       font: 600 10px -apple-system, system-ui, sans-serif;
       padding: 1px 6px; border-radius: 8px; border: 1px solid ${ui.chipBorder};
     }
@@ -231,20 +248,20 @@ export function buildMapHtml(
     .festie-peer-dir {
       position: absolute; bottom: calc(100% - 1px); left: 50%;
       transform-origin: 50% 16px; font-size: 9px; line-height: 1;
-      color: #00e8d0; text-shadow: 0 0 2px rgba(8,8,16,0.9); pointer-events: none;
+      color: var(--festie-aqua); text-shadow: 0 0 2px ${withAlpha(ui.bg, 0.9)}; pointer-events: none;
     }
     /* SOS: emphasized, larger coral marker with a stronger pulse. */
     .festie-sos {
       width: 30px; height: 30px; border-radius: 50%;
-      background: #ff3366; color: #fff; border: 3px solid #fff;
+      background: var(--festie-coral); color: var(--festie-ink); border: 3px solid var(--festie-ink);
       font: 700 16px -apple-system, system-ui, sans-serif;
       display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 0 0 6px rgba(255,51,102,0.35);
+      box-shadow: 0 0 0 6px ${withAlpha(brand.coral, 0.35)};
       animation: festiePulse 1.2s ease-out infinite;
     }
     @keyframes festiePulse {
-      0% { box-shadow: 0 0 0 0 rgba(0,232,208,0.45); }
-      100% { box-shadow: 0 0 0 14px rgba(0,232,208,0); }
+      0% { box-shadow: 0 0 0 0 ${withAlpha(brand.aqua, 0.45)}; }
+      100% { box-shadow: 0 0 0 14px ${withAlpha(brand.aqua, 0)}; }
     }
     /* Respect the OS Reduce Motion setting inside the WebView (the RN reduce-motion
        hook can't reach this document) — drop the infinite pulse, keep the dot. */
@@ -257,19 +274,19 @@ export function buildMapHtml(
        per-marker from the shared amenityGlyph/stage-color source on the RN side. */
     .festie-stage {
       width: 14px; height: 14px; border-radius: 50%;
-      border: 2px solid #fff; box-shadow: 0 0 6px rgba(0,0,0,0.5);
+      border: 2px solid var(--festie-ink); box-shadow: 0 0 6px rgba(0,0,0,0.5);
     }
     .festie-stage-tag {
       position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%);
       white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis;
-      background: ${rgba(ui.bg, 0.82)}; color: ${ui.text};
+      background: ${withAlpha(ui.bg, 0.82)}; color: ${ui.text};
       font: 700 10px/1.4 -apple-system, system-ui, sans-serif;
       padding: 1px 6px; border-radius: 8px;
     }
     .festie-amenity {
       display: flex; align-items: center; justify-content: center;
       width: 24px; height: 24px; border-radius: 50%;
-      border: 2px solid #fff; box-shadow: 0 0 6px rgba(0,0,0,0.5);
+      border: 2px solid var(--festie-ink); box-shadow: 0 0 6px rgba(0,0,0,0.5);
       font-size: 13px; line-height: 1;
     }
     /* Zone label (Phase 4A): small uppercase chip at the zone centroid, tinted
@@ -277,7 +294,7 @@ export function buildMapHtml(
        marker. Non-interactive. */
     .festie-zone-label {
       white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis;
-      background: ${rgba(ui.bg, 0.7)}; color: ${ui.text};
+      background: ${withAlpha(ui.bg, 0.7)}; color: ${ui.text};
       font: 700 10px/1.3 -apple-system, system-ui, sans-serif;
       letter-spacing: 0.02em; text-transform: uppercase;
       padding: 2px 7px; border-radius: 8px; border: 1px solid ${ui.zoneBorder};
@@ -288,15 +305,15 @@ export function buildMapHtml(
        overlay render threshold. Non-interactive. */
     .festie-draft-dot {
       width: 12px; height: 12px; border-radius: 50%;
-      background: #19e3d3; border: 2px solid #fff;
-      box-shadow: 0 0 6px rgba(25,227,211,0.85);
+      background: var(--festie-aqua); border: 2px solid var(--festie-ink);
+      box-shadow: 0 0 6px ${withAlpha(brand.aqua, 0.85)};
       pointer-events: none;
     }
     /* "You are here" dot. No position property: MapLibre positions markers absolutely. */
     .festie-self {
       width: 16px; height: 16px; border-radius: 50%;
-      background: #2f80ff; border: 3px solid #fff;
-      box-shadow: 0 0 0 6px rgba(47,128,255,0.25);
+      background: var(--festie-self); border: 3px solid var(--festie-ink);
+      box-shadow: 0 0 0 6px var(--festie-self-ring);
       pointer-events: none;
       z-index: 3; /* above stage and amenity markers, which are re-added after it */
     }
@@ -317,7 +334,7 @@ export function buildMapHtml(
     // festival configured one) + whether the pmtiles protocol must be registered.
     var STYLE = ${styleJson};
     var USE_PMTILES = ${usePmtiles ? 'true' : 'false'};
-    var INLINE_ARCHIVE_URL = ${safeJsonForScript(inlineArchive ? inlineArchive.url : null)};
+    var SAVED_ARCHIVE_URL = ${safeJsonForScript(savedArchive ? savedArchive.url : null)};
     // Tracks whether meeting-point pins exist, so live peer/SOS auto-framing only
     // kicks in when there are no pins to anchor the view. Updated by __festieSetPins.
     var HAD_PINS = false;
@@ -335,15 +352,42 @@ export function buildMapHtml(
     // setters keep this top-level copy in step for renderPins/renderMapData.
     var PLACE_TAPS = true;
 
-    // The saved archive, decoded once into memory and read by byte range.
-    function inlineArchiveSource(url) {
-      var bin = atob(document.getElementById('festie-basemap').textContent);
+    // The saved archive is read by byte range over the bridge. RN owns the file
+    // and answers each request with that slice as base64, so no message or string
+    // is ever the size of the archive. An unanswered read times out so a tile
+    // fetch cannot hang the map.
+    var ARCHIVE_READS = {};
+    var ARCHIVE_SEQ = 0;
+    var ARCHIVE_READ_TIMEOUT_MS = 20000;
+    // A reply is injected into whichever page is loaded when RN finishes the read, and ids
+    // restart at 1 per document. The per-document nonce lets a page ignore a reply to a read
+    // that an earlier page asked for.
+    var ARCHIVE_NONCE = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    window.__festieArchiveChunk = function (id, nonce, b64) {
+      if (nonce !== ARCHIVE_NONCE) return;
+      var read = ARCHIVE_READS[id];
+      if (!read) return;
+      delete ARCHIVE_READS[id];
+      clearTimeout(read.timer);
+      if (typeof b64 !== 'string') { read.reject(new Error('archive range unavailable')); return; }
+      var bin = atob(b64);
       var bytes = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      read.resolve({ data: bytes.buffer });
+    };
+    function bridgedArchiveSource(url) {
       return {
         getKey: function () { return url; },
         getBytes: function (offset, length) {
-          return Promise.resolve({ data: bytes.buffer.slice(offset, offset + length) });
+          return new Promise(function (resolve, reject) {
+            var id = ++ARCHIVE_SEQ;
+            var timer = setTimeout(function () {
+              delete ARCHIVE_READS[id];
+              reject(new Error('archive range timed out'));
+            }, ARCHIVE_READ_TIMEOUT_MS);
+            ARCHIVE_READS[id] = { resolve: resolve, reject: reject, timer: timer };
+            post({ type: 'archive-range', id: id, nonce: ARCHIVE_NONCE, offset: offset, length: length });
+          });
         }
       };
     }
@@ -469,7 +513,7 @@ export function buildMapHtml(
       // on every position tick as peers move.
       if (bounds && !HAD_PINS && !FRAMED_LIVE && items.length > 0) {
         FRAMED_LIVE = true;
-        map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: 16, duration: 300 });
+        map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: 16, duration: ${durationSpatial.med} });
       }
     }
 
@@ -485,7 +529,7 @@ export function buildMapHtml(
         var el = document.createElement('div');
         if (p.kind === 'stage') {
           el.className = 'festie-stage';
-          el.style.background = p.color || '#19e3d3';
+          el.style.background = p.color || 'var(--festie-aqua)';
           var tag = document.createElement('span');
           tag.className = 'festie-stage-tag';
           tag.style.border = '1px solid ' + (p.color || 'rgba(255,255,255,0.18)');
@@ -493,7 +537,7 @@ export function buildMapHtml(
           el.appendChild(tag);
         } else {
           el.className = 'festie-amenity';
-          el.style.background = p.color || '#8787a8';
+          el.style.background = p.color || 'var(--festie-fallback)';
           el.textContent = p.glyph || '';
         }
         var aLabel = (p.kind === 'stage' ? 'Stage: ' : 'Amenity: ') + p.label;
@@ -614,7 +658,7 @@ export function buildMapHtml(
         if (USE_PMTILES && typeof pmtiles !== 'undefined' && pmtiles.Protocol) {
           try {
             var protocol = new pmtiles.Protocol();
-            if (INLINE_ARCHIVE_URL) protocol.add(new pmtiles.PMTiles(inlineArchiveSource(INLINE_ARCHIVE_URL)));
+            if (SAVED_ARCHIVE_URL) protocol.add(new pmtiles.PMTiles(bridgedArchiveSource(SAVED_ARCHIVE_URL)));
             maplibregl.addProtocol('pmtiles', protocol.tile);
           } catch (e) {}
         }
@@ -633,6 +677,10 @@ export function buildMapHtml(
         try { map.touchZoomRotate && map.touchZoomRotate.disableRotation(); } catch (e) {}
         try { map.keyboard && map.keyboard.disableRotation && map.keyboard.disableRotation(); } catch (e) {}
         map.on('load', function () {
+          // MapLibre opens the compact credit until the first drag, wrapping over the map. The OSMF
+          // guidelines and OpenFreeMap allow it collapsed behind the (i) button, so start collapsed.
+          var attrib = document.querySelector('.maplibregl-ctrl-attrib');
+          if (attrib) attrib.classList.remove('maplibregl-compact-show');
           renderPins(map, PINS);
           post({ type: 'ready', pins: PINS.length });
         });
@@ -692,7 +740,7 @@ export function buildMapHtml(
         // Coords are numeric + range-checked on the RN side before injection.
         window.__festieFlyTo = function (lng, lat, zoom) {
           try {
-            map.flyTo({ center: [lng, lat], zoom: zoom || 16, duration: 600 });
+            map.flyTo({ center: [lng, lat], zoom: zoom || 16, duration: ${durationSpatial.slow} });
             post({ type: 'recentered' });
           } catch (err) { post({ type: 'error', reason: 'flyto' }); }
         };

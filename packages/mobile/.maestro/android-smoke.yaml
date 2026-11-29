@@ -8,27 +8,31 @@ tags:
 env:
   TEST_USERNAME: ${TEST_USERNAME}
   TEST_PASSWORD: ${TEST_PASSWORD}
-  FESTIVAL_ID: ${FESTIVAL_ID || 'nc-2026'}
+  FESTIVAL_ID: ${FESTIVAL_ID || 'fk-2026'}
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
     visible:
-      text: "Plan.your.whole.weekend|Select a Festival"
+      text: "Plan.your.weekend|Choose.a.festival"
     timeout: 120000
 - takeScreenshot: 01-launch
 - runFlow:
     when:
-      visible: "Plan.your.whole.weekend"
+      visible: "Plan.your.weekend"
     commands:
-      - assertVisible: "Plan.your.whole.weekend"
+      - assertVisible: "Plan.your.weekend"
       - tapOn:
           id: "intro-skip"
 - extendedWaitUntil:
-    visible: "Select a Festival"
+    visible: "Choose.a.festival"
     timeout: 30000
-- assertVisible: "Select a Festival"
+- assertVisible: "Choose.a.festival"
 - takeScreenshot: 02-festival-picker
+- scrollUntilVisible:
+    element:
+      id: "festival-card-${FESTIVAL_ID}"
+    timeout: 30000
 - tapOn:
     id: "festival-card-${FESTIVAL_ID}"
 - extendedWaitUntil:
@@ -37,7 +41,7 @@ env:
     timeout: 150000
 - waitForAnimationToEnd:
     timeout: 6000
-- assertNotVisible: "Select a Festival"
+- assertNotVisible: "Choose.a.festival"
 - takeScreenshot: 03-schedule-guest
 
 - openLink: "festie://register"
@@ -76,7 +80,7 @@ env:
 - openLink: "festie://cards"
 - assertVisible:
     id: "schedule-screen"
-- tapOn: "My Plan"
+- tapOn: "Picks"
 - assertVisible:
     id: "picks-screen"
 - tapOn: "Crew"
@@ -97,18 +101,29 @@ env:
 - assertVisible:
     id: "segment-cards"
     selected: true
-- assertVisible: "Friday"
+- extendedWaitUntil:
+    visible: "^Must See.*|Set times not announced yet|No sets for this day"
+    timeout: 30000
+# The default day depends on the run date, so pick Saturday before asserting it.
+- tapOn:
+    text: "Day: Saturday.*"
+- assertVisible:
+    text: "Day: Saturday.*"
+    selected: true
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: 06-cards
 - tapOn:
-    text: "Day: Saturday"
+    text: "Day: Sunday.*"
 - assertVisible:
-    text: "Day: Saturday"
+    text: "Day: Sunday.*"
     selected: true
 - waitForAnimationToEnd:
     timeout: 6000
-- takeScreenshot: 07-cards-saturday
+- extendedWaitUntil:
+    visible: "^Must See.*|Set times not announced yet|No sets for this day"
+    timeout: 30000
+- takeScreenshot: 07-cards-sunday
 - openLink: "festie://timeline"
 - extendedWaitUntil:
     visible:
@@ -151,7 +166,7 @@ env:
     timeout: 30000
 - extendedWaitUntil:
     visible:
-      text: "No crew picks yet|Couldn't load crew picks|No picks on this day yet|Day: Saturday"
+      text: "No crew picks yet|Couldn't load crew picks|No picks on this day yet|Day: Saturday.*"
     timeout: 30000
 - assertNotVisible:
     text: "^No crew$"
@@ -171,22 +186,19 @@ env:
       id: "map-screen"
     timeout: 30000
 - assertVisible:
-    id: "map-sos-fab"
-- extendedWaitUntil:
-    visible:
-      text: "Add meeting point|Map needs the festival downloaded for offline.*"
-    timeout: 20000
+    id: "sos-control"
 - waitForAnimationToEnd:
     timeout: 6000
+- extendedWaitUntil:
+    notVisible: "Loading map…"
+    timeout: 30000
 - assertNotVisible: "Find your crew"
 - takeScreenshot: 16-map
 - openLink: "festie://compass"
 - extendedWaitUntil:
     visible:
-      text: "Save a meeting point with a captured location.*"
+      text: "Nothing to point at yet|No saved coordinates|Location permission needed"
     timeout: 30000
-- assertNotVisible:
-    text: "Pick a crew and save a meeting point.*"
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: 17-compass
@@ -206,7 +218,7 @@ env:
 - takeScreenshot: 18-plan-share
 - openLink: "festie://privacy"
 - extendedWaitUntil:
-    visible: "1. Data Controller & Contact Information"
+    visible: "1. Who runs Festie"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 6000
@@ -225,9 +237,9 @@ env:
     timeout: 30000
 - extendedWaitUntil:
     visible:
-      text: "Users|Couldn't load admin data"
+      text: "Find|Couldn't load admin data"
     timeout: 30000
-- assertNotVisible: "Admins only"
 - waitForAnimationToEnd:
     timeout: 6000
+- assertNotVisible: "Admins only"
 - takeScreenshot: 21-admin

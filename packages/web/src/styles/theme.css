@@ -5,7 +5,7 @@
    Regenerate with `pnpm --filter @festie/shared gen:theme`; the
    generateThemeCss.test.ts guard fails CI if it drifts. The remaining
    CSS-only @theme tokens (focus rings, glass blur,
-   accent hover tones, timeline NOW, bg-chrome/bg-disabled) stay below. */
+   timeline NOW) stay below. */
 @import './theme.generated.css';
 
 @source "../**/*.{ts,tsx,js,jsx}";
@@ -30,9 +30,9 @@
 }
 
 /* R4 (design-inspiration-deep-2026-06-10): Glass-edged set-detail surface (opaque fill: a translucent one let the tab bar ghost through).
-   rgba(29,29,29,0.82) + blur(20px) + 1px rgba(255,255,255,0.08) border +
+   dark fill + blur(20px) + 1px light border +
    inset 1px top highlight (the glass edge). Used on DetailPanel Drawer.Content.
-   The scrim (Drawer.Overlay) uses rgba(0,0,0,0.6) — set at the call site.
+   The scrim (Drawer.Overlay) is black at 60% — set at the call site.
    Border-radius: 24px top corners on mobile (default), 16px on lg (dialog). */
 @utility detail-glass {
   background-color: var(--detail-glass-bg);
@@ -58,6 +58,12 @@
    continuous presence animation). Avatar.tsx manages the class toggle via a
    ref + animationend listener. Reduce-motion: the global block collapses the
    animation to 0.01ms, so no ring is visible. */
+/* 1 px neutral edge on raster images (avatars, artist photos). Inset so it adds no layout. */
+@utility img-outline {
+  outline: 1px solid var(--color-outline-image);
+  outline-offset: -1px;
+}
+
 @utility status-dot-flipped {
   &::after {
     content: '';
@@ -66,7 +72,7 @@
     border-radius: 50%;
     background: var(--color-accent-aqua);
     will-change: transform, opacity;
-    animation: status-dot-pulse-once 600ms var(--ease-out, ease-out) 1 both;
+    animation: status-dot-pulse-once var(--duration-spatial-slow) var(--ease-out) 1 both;
     pointer-events: none;
   }
 }
@@ -87,7 +93,7 @@
 }
 
 @utility crew-poll-bar {
-  animation: crew-bar-fill 420ms var(--ease-out, ease-out) both;
+  animation: crew-bar-fill var(--duration-slow) var(--ease-out) both;
 }
 
 @utility crew-activity-rail {
@@ -107,9 +113,15 @@
   }
 }
 
+/* Tailwind 4 writes scale-* to the `scale` property, so transition lists must name `scale`, not `transform`. */
 @utility press-scale {
   &:active {
-    transform: scale(0.97);
+    scale: var(--press-scale);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active {
+      scale: 1;
+    }
   }
 }
 
@@ -119,7 +131,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--color-accent-coral);
+  background: var(--color-live-fill);
   vertical-align: middle;
   margin-right: 6px;
   margin-bottom: 2px;
@@ -129,7 +141,7 @@
     position: absolute;
     inset: 0;
     border-radius: 50%;
-    background: var(--color-accent-coral);
+    background: var(--color-live-fill);
     will-change: transform, opacity;
     animation: fm-live-pulse 2s ease-out infinite;
     pointer-events: none;
@@ -148,7 +160,7 @@
 }
 
 @utility fm-card-enter {
-  animation: fm-card-enter 180ms var(--ease-out, ease-out) both;
+  animation: fm-card-enter var(--duration-med) var(--ease-out) both;
 }
 
 @keyframes fm-card-enter {
@@ -180,7 +192,7 @@
     left: -52px;
     top: 50%;
     transform: translateY(-50%);
-    font-size: 11px;
+    font-size: var(--font-size-12);
     font-weight: 700;
     letter-spacing: 1px;
     color: var(--timeline-now-color);
@@ -205,127 +217,87 @@
   }
 }
 
-/* R7 (design-inspiration-deep-2026-06-10): surface-palette shimmer — #1a1a1a
-   base with #2a2a2a highlight matches the 5-step neutral scale. 1.4s linear. */
+/* R7 (design-inspiration-deep-2026-06-10): surface-palette shimmer. The bar is a
+   flat base; a highlight overlay slides across it by transform only, so the loop
+   stays on the compositor and never repaints. 1.4s linear. */
 @utility skeleton-shimmer {
-  background: linear-gradient(90deg, var(--skeleton-base) 0%, var(--skeleton-hi) 40%, var(--skeleton-base) 100%);
-  background-size: 200% 100%;
-  animation: skeleton-loading 1.4s linear infinite;
+  position: relative;
+  overflow: hidden;
+  background: var(--skeleton-base);
   border-radius: 0.5rem;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, var(--skeleton-hi) 50%, transparent 100%);
+    transform: translateX(-100%);
+    will-change: transform;
+    animation: skeleton-sweep 1.4s linear infinite;
+  }
 }
 
-/* R7: 150ms fade-out on data arrival. Add to the skeleton wrapper, then remove
-   the element after the transition ends (transitionend or 150ms setTimeout). */
+/* R7: medium-duration fade-out on data arrival. Add to the skeleton wrapper, then remove
+   the element after the transition ends (transitionend or a duration-med setTimeout). */
 @utility skeleton-dismiss {
-  transition: opacity 150ms linear;
+  transition: opacity var(--duration-med) linear;
   opacity: 0;
 }
 
-/* R19 (design-inspiration-deep-2026-06-10): Animated gradient border on
-   LIVE/featured cards. Uses CSS @property for --border-angle and conic-gradient.
-   Applied only to .set-card.live (single featured card on screen per R3).
-   Static fallback (1px aqua) when @property unsupported or prefers-reduced-motion. */
-@supports (background: conic-gradient(from 0deg, #00e8d0)) {
-  @property --border-angle {
-    syntax: '<angle>';
-    initial-value: 0deg;
-    inherits: false;
-  }
-
-  @keyframes rotateBorder {
-    to {
-      --border-angle: 360deg;
-    }
-  }
-
-  .set-card.live {
-    background:
-      linear-gradient(var(--skeleton-base), var(--skeleton-base)) padding-box,
-      conic-gradient(
-          from var(--border-angle),
-          var(--color-accent-aqua),
-          transparent 30%,
-          var(--color-accent-coral) 60%,
-          transparent 80%,
-          var(--color-accent-aqua)
-        )
-        border-box;
-    border: 1.5px solid transparent;
-    animation: rotateBorder 6s linear infinite;
-  }
-
-  @media (prefers-reduced-motion) {
-    .set-card.live {
-      animation: none;
-      background: linear-gradient(var(--skeleton-base), var(--skeleton-base)) padding-box;
-      border: 1px solid var(--color-aqua-a3);
-    }
-  }
-}
-
-/* Fallback for browsers without @property support. */
+/* Live set card: a static border in the `live` token group (never aqua, which means
+   "press") plus a glow that moves only transform and opacity. The glow is a
+   ::before layer, so nothing repaints per frame. Reduced motion and low power
+   hold the glow still. */
 .set-card.live {
-  border: 1px solid var(--color-aqua-a3);
+  border-color: color-mix(in srgb, var(--color-live-fill) 60%, transparent);
 }
-
-/* R21 (design-inspiration-deep-2026-06-10): Empty state dot-grid background
-   and fade-up animation on mount. Centered flex column with icon, headline,
-   subtext, and CTA button. */
-.empty-state {
-  position: relative;
-  overflow: hidden;
-}
-
-.empty-state::before {
+.set-card.live::before {
   content: '';
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(circle, var(--color-aqua-a08) 1px, transparent 1px);
-  background-size: 24px 24px;
+  border-radius: inherit;
+  background: radial-gradient(120% 90% at 0% 50%, var(--color-live-ring), transparent 70%);
   pointer-events: none;
-  z-index: 0;
+  will-change: transform, opacity;
+  animation: live-glow 3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .set-card.live::before {
+    animation: none;
+  }
 }
 
-.empty-state-content {
-  position: relative;
-  z-index: 1;
-}
-
-@keyframes fadeUp {
+/* Empty state: one opacity fade on mount at the medium effects duration. No
+   overflow clip, so the CTA and its focus ring are never cut off. When the
+   viewport is short the illustration yields to the 48px icon. */
+@keyframes emptyStateFade {
   from {
     opacity: 0;
-    transform: translateY(12px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
-.empty-state-icon {
-  animation: fadeUp 400ms ease-out both;
+.empty-state {
+  animation: emptyStateFade var(--duration-effects-med) ease-out both;
 }
 
-.empty-state-title {
-  animation: fadeUp 400ms ease-out both;
-  animation-delay: 80ms;
+.empty-state-fallback-icon {
+  display: none;
 }
 
-.empty-state-description {
-  animation: fadeUp 400ms ease-out both;
-  animation-delay: 160ms;
-}
+@media (max-height: 700px) {
+  .empty-state-illustration {
+    display: none;
+  }
 
-.empty-state-cta {
-  animation: fadeUp 400ms ease-out both;
-  animation-delay: 240ms;
+  .empty-state-fallback-icon {
+    display: flex;
+  }
 }
 
 @media (prefers-reduced-motion) {
-  .empty-state-icon,
-  .empty-state-title,
-  .empty-state-description,
-  .empty-state-cta {
+  .empty-state {
     animation: none;
   }
 }
@@ -334,7 +306,7 @@
    and crew cards. Radial gradient spotlight follows mousemove via CSS vars
    --mx and --my. Desktop-only via @media (hover: hover). Applied to ::after
    pseudo-element; set opacity via JavaScript state on hover. Box-shadow glow
-   is 0 0 12px rgba(0,232,208,0.25), 0 0 1px rgba(0,232,208,0.4) with 200ms
+   is a 12px aqua glow plus a 1px aqua edge, with a medium-duration
    ease-out transition. */
 .set-card::after {
   background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), var(--color-aqua-a08) 0%, transparent 60%);
@@ -356,7 +328,7 @@
   font-family: var(--font-family-display);
   font-size: var(--font-size-32);
   line-height: var(--line-height-tight);
-  letter-spacing: var(--letter-spacing-display);
+  letter-spacing: var(--letter-spacing-display-small);
   word-spacing: var(--word-spacing-display);
   font-weight: 700;
 }
@@ -364,7 +336,7 @@
   font-family: var(--font-family-display);
   font-size: var(--font-size-24);
   line-height: var(--line-height-tight);
-  letter-spacing: var(--letter-spacing-display);
+  letter-spacing: var(--letter-spacing-display-small);
   word-spacing: var(--word-spacing-display);
   font-weight: 700;
 }
@@ -427,19 +399,10 @@
    ./theme.generated.css — they are no longer hand-maintained here so web and
    React Native can never drift. Regenerate: `pnpm --filter @festie/shared
    gen:theme`. The block below holds ONLY the CSS-only tokens that have no
-   shared-TS source (the frosted-chrome surface, focus
-   ring widths, glass blur radii, solid-fill hover tones, timeline NOW markers,
-   and the disabled surface).
+   shared-TS source (focus ring widths, glass blur radii and timeline NOW
+   markers).
    ─────────────────────────────────────────────────────────────────────────── */
 @theme {
-  /* Chrome surface (header / sub-header / bottom nav). Paired with
-     backdrop-blur/saturate so the chrome reads as frosted near-black glass. */
-  --color-bg-chrome: rgba(10, 10, 20, 0.82);
-
-  /* Elevation for the raised sticky band (pairs with the generated
-     --color-bg-sticky). */
-  --shadow-sticky: 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 12px rgba(0, 0, 0, 0.35);
-
   /* ── Focus ring tokens (2026-06-04) ─────────────────────────────────────
      Single source of truth for the accent-aqua focus affordance. base.css
      :focus-visible, components.css inputs/buttons, and component-level
@@ -457,80 +420,52 @@
   --glass-blur: 12px;
   --glass-blur-strong: 20px;
 
-  /* ── Discrete accent hover tones (2026-06-04) ───────────────────────────
-     Explicit darker accents for solid-fill button hover, replacing the
-     non-themeable brightness-110 filter. Toned ~10% so the hover reads as a
-     deliberate state change rather than a brightness bump. */
-  --color-accent-aqua-hover: #00cfba;
-  --color-accent-coral-hover: #e62e5c;
-  /* Solid-fill hover for the deepened danger/SOS coral (~10% darker;
-     white text stays well above AA on the darker tone). */
-  --color-accent-coral-strong-hover: #ac1a34;
-
-  /* Coral tint text — the lightened coral used as foreground text on a
-     translucent bg-accent-coral/20 chip (components.css), where the raw
-     #ff3366 fails AA on dark backgrounds. -hover is the /30 hover step. */
-  --color-coral-tint-text: #ff7a8c;
-  --color-coral-tint-text-hover: #ff8fa0;
-
   /* ── Timeline NOW label tokens (2026-06-04) ─────────────────────────────
      The "NOW" marker color/background, promoted so the coral marker can be
      retuned without editing the timeline-now-label utility inline. */
   --timeline-now-color: var(--color-accent-coral);
   --timeline-now-bg: var(--color-bg-primary);
-
-  /* Disabled control surface — paired with --color-text-disabled. */
-  --color-bg-disabled: rgba(255, 255, 255, 0.04);
-
-  /* Surfaces that were raw literals: detail-panel glass, skeleton shimmer and
-     the live-card fill (#1a1a1a == the dark bg-secondary). */
-  --detail-glass-bg: #1d1d1d;
-  --menu-panel-bg: rgba(18, 18, 18, 0.96);
-  --skeleton-base: #1a1a1a;
-  --skeleton-hi: #2a2a2a;
-  --glass-hover-border: rgba(255, 255, 255, 0.12);
-  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.2);
 }
 
 /* Values that cannot live in @theme: var() references, rgb channels,
    and composite values. */
 :root {
-  /* RGB channel tokens (used in inline rgba() expressions) */
+  /* RGB channel tokens (used inside the rgba function) */
   --accent-coral-rgb: 255, 51, 102;
   --spotify-brand-rgb: 29, 185, 84;
-
-  /* Non-theme one-offs */
-  --text-on-light-accent: #080810;
 }
 
-/* Daylight overrides for the hand-authored colour tokens above. The generated
-   palette overrides live in theme.generated.css; hover = a slightly darker
-   fill, chrome/disabled/sticky follow the daylight ground (#f4f4f7). */
+/* Daylight override for the one hand-authored colour token above. Every other
+   colour override is generated into theme.generated.css. */
 :root[data-theme='daylight'] {
   --accent-coral-rgb: 168, 0, 42;
-  /* Despite the name: ink on an accent FILL. Daylight fills are dark, so white. */
-  --text-on-light-accent: #ffffff;
-  --color-bg-chrome: rgba(244, 244, 247, 0.88);
-  --shadow-sticky: 0 1px 0 rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.12);
-  --color-accent-aqua-hover: #004a41;
-  --color-accent-coral-hover: #8f0023;
-  --color-accent-coral-strong-hover: #8a0019;
-  --color-coral-tint-text: #a8002a;
-  --color-coral-tint-text-hover: #8f0023;
-  --color-bg-disabled: rgba(0, 0, 0, 0.04);
-  --detail-glass-bg: #ffffff;
-  --menu-panel-bg: rgba(255, 255, 255, 0.98);
-  --skeleton-base: #e8e8ee;
-  --skeleton-hi: #f4f4f7;
-  --glass-hover-border: rgba(0, 0, 0, 0.12);
-  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
 }
 
-/* Low-power mode (festival-mode store, mirrored on <html> by AppShell): stop the
-   ambient infinite loops. The timeline NOW dot sets its animation via a Tailwind
-   arbitrary class, so it is matched by class substring. */
-:root[data-low-power] .set-card.live,
+/* Ambient loops (everything that repeats without user input, except the SOS ring):
+   `.ambient-loop` marks loops set from markup; the other selectors are the loops
+   this stylesheet and components.css define themselves. Low-power mode
+   (festival-mode store, mirrored on <html> by AppShell) stops them, and a hidden
+   tab pauses them. */
+:root[data-low-power] .ambient-loop,
+:root[data-low-power] .ambient-loop::before,
+:root[data-low-power] .ambient-loop::after,
+:root[data-low-power] .skeleton-shimmer::after,
+:root[data-low-power] .set-card.live::before,
 :root[data-low-power] .fm-live-dot::after,
-:root[data-low-power] [class*='timeline-now-pulse'] {
+:root[data-low-power] .festie-peer-marker::before,
+:root[data-low-power] .festie-live-dot,
+:root[data-low-power] .auth-screen::before {
   animation: none !important;
+}
+
+:root[data-tab-hidden] .ambient-loop,
+:root[data-tab-hidden] .ambient-loop::before,
+:root[data-tab-hidden] .ambient-loop::after,
+:root[data-tab-hidden] .skeleton-shimmer::after,
+:root[data-tab-hidden] .set-card.live::before,
+:root[data-tab-hidden] .fm-live-dot::after,
+:root[data-tab-hidden] .festie-peer-marker::before,
+:root[data-tab-hidden] .festie-live-dot,
+:root[data-tab-hidden] .auth-screen::before {
+  animation-play-state: paused !important;
 }

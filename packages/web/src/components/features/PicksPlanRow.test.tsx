@@ -79,6 +79,13 @@ describe('PicksPlanRow', () => {
     ).toBeInTheDocument();
   });
 
+  it('marks a clash with one hatch and one minutes numeral, no triangle', () => {
+    const { container } = render(<PicksPlanRow set={set} hasClash clashMin={30} />);
+    expect(container.querySelectorAll('[data-clash-hatch]')).toHaveLength(1);
+    expect(container.querySelector('[data-clash-minutes]')!.textContent).toBe('30m');
+    expect(container.querySelector('svg.lucide-triangle-alert')).toBeNull();
+  });
+
   it('shows the moved chip and the old slot in the accessible name', () => {
     moveMock.value = { chip: 'Moved', line: 'Moved from Sat 10:00 PM, Sahara', a11y: 'Moved from Saturday 10:00 PM, Sahara' };
     render(<PicksPlanRow set={set} hasClash={false} />);
@@ -112,6 +119,19 @@ describe('PicksPlanRow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Must See' }));
     expect(clearPick).toHaveBeenCalledWith('s1', 'Odesza');
     expect(savePick).not.toHaveBeenCalled();
+  });
+
+  // jsdom has no layout, so this pins the classes that give the name its own full-width line on a phone.
+  it('keeps the artist name on its own line on phones, with time and stage wrapped under it', () => {
+    render(<PicksPlanRow set={set} hasClash={false} />);
+    const nameBlock = screen.getByText('Odesza').closest('.order-1');
+    const meta = screen.getByTestId('stage-badge').parentElement;
+    expect(nameBlock).not.toBeNull();
+    expect(nameBlock?.parentElement?.className).toContain('flex-col');
+    expect(nameBlock?.className).toContain('min-w-0');
+    expect(meta).not.toBe(nameBlock?.parentElement);
+    expect(meta?.className).toContain('flex-wrap');
+    expect(meta?.className).toContain('sm:contents');
   });
 
   it('opens the set panel from the main button', () => {

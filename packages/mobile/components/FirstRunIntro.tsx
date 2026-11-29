@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import {
+  AccessibilityInfo,
+  Modal,
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  findNodeHandle,
+  useWindowDimensions,
+  type HostInstance,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
-import { ONBOARDING_COPY, ONBOARDING_SLIDES_SHARED, PRIORITY_LABELS } from '@festie/shared/constants';
+import { ONBOARDING_COPY, ONBOARDING_SLIDES_SHARED } from '@festie/shared/constants';
 import {
   formatFestivalDateRange,
   getIntroSteps,
@@ -17,8 +28,10 @@ import {
 import Button from './Button';
 import AppPressable from './AppPressable';
 import DisplayWords from './DisplayWords';
+import IntroLineup from './IntroLineup';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { setReturnTo } from '../lib/returnTo';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 
 /**
  * First-run intro, also replayed from Account. Five steps (the festival step is
@@ -38,36 +51,6 @@ const SLIDE_ICON: Record<'crew' | 'reminders', keyof typeof Ionicons.glyphMap> =
   crew: 'people-outline',
   reminders: 'notifications-outline',
 };
-
-/** A miniature of the picks surface — a "Friday" day card with priority-tiered
- *  set rows. Pure decoration (hidden from the a11y tree) that signals the
- *  product instead of a generic centered icon. */
-function ProductVisual() {
-  const t = useTokens();
-  const styles = useStyles();
-  const rows = [
-    { color: t.colors.priority.must, label: PRIORITY_LABELS.must, time: '8:30' },
-    { color: t.colors.priority.want, label: PRIORITY_LABELS['want-to-see'], time: '9:45' },
-    { color: t.colors.priority.maybe, label: PRIORITY_LABELS.maybe, time: '11:00' },
-  ];
-  return (
-    <View style={styles.visualCard} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={styles.visualHeader}>
-        <Text style={styles.visualDay}>Friday</Text>
-        <View style={styles.visualPill}>
-          <Text style={styles.visualPillText}>3 picks</Text>
-        </View>
-      </View>
-      {rows.map((r, i) => (
-        <View key={i} style={styles.visualRow}>
-          <View style={[styles.visualDot, { backgroundColor: r.color }]} />
-          <Text style={styles.visualLabel}>{r.label}</Text>
-          <Text style={styles.visualTime}>{r.time}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}
 
 /**
  * DC16: Real horizontal paging pager. Pages are laid out in a horizontal
@@ -94,6 +77,13 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
   const [stepKey, setStepKey] = useState<IntroStepKey>('plan');
   const [pickedId, setPickedId] = useState<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const reduceMotion = useReduceMotion();
+  // Each page's heading, so a step change from Next or the dots can move screen-reader focus to it.
+  const titleRefs = useRef<Partial<Record<IntroStepKey, HostInstance | null>>>({});
+  const focusTitleOnStepChange = useRef(false);
+  const titleRef = (key: IntroStepKey) => (node: HostInstance | null) => {
+    titleRefs.current[key] = node;
+  };
 
   const { width: screenWidth } = useWindowDimensions();
   const previousWidth = useRef(screenWidth);
@@ -119,9 +109,9 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
   // Scroll to the target page programmatically (used by the Next button).
   const scrollToPage = useCallback(
     (page: number) => {
-      scrollRef.current?.scrollTo({ x: page * screenWidth, animated: true });
+      scrollRef.current?.scrollTo({ x: page * screenWidth, animated: !reduceMotion });
     },
-    [screenWidth],
+    [screenWidth, reduceMotion],
   );
 
   // Leaving the festival step by any route (Next, swipe, a11y action) applies the choice.
@@ -148,11 +138,21 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
     (target: IntroStepKey | null) => {
       if (!target) return;
       if (stepKey === 'festival' && target !== 'festival') commitFestival();
+      if (target !== stepKey) focusTitleOnStepChange.current = true;
       setStepKey(target);
       scrollToPage(steps.indexOf(target));
     },
     [steps, scrollToPage, stepKey, commitFestival],
   );
+
+  // After Next, a dot action or the adjust gesture: the pressed control may unmount
+  // (Next on the last step), so move focus to the new page's heading once it is current.
+  useEffect(() => {
+    if (!focusTitleOnStepChange.current) return;
+    focusTitleOnStepChange.current = false;
+    const node = findNodeHandle(titleRefs.current[stepKey] ?? null);
+    if (node) AccessibilityInfo.setAccessibilityFocus(node);
+  }, [stepKey]);
 
   const handleNext = useCallback(() => goTo(nextIntroStep(steps, stepKey)), [stepKey, goTo, steps]);
 
@@ -216,14 +216,14 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
         {!largeText && (
           <View style={[styles.hero, slideKey !== 'plan' && styles.heroCentered]}>
             {slideKey === 'plan' ? (
-              <ProductVisual />
+              <IntroLineup />
             ) : (
               <View
                 style={styles.iconCircle}
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
               >
-                <Ionicons name={SLIDE_ICON[slideKey]} size={88} color={t.colors.accent.aqua} />
+                <Ionicons name={SLIDE_ICON[slideKey]} size={t.iconSize.hero} color={t.colors.accent.aqua} />
               </View>
             )}
           </View>
@@ -231,7 +231,12 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
 
         {/* Value-first copy, anchored low (just above the controls). */}
         <View style={styles.copy}>
-          <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          <Text
+            ref={titleRef(slideKey)}
+            style={styles.title}
+            accessibilityRole="header"
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          >
             <DisplayWords text={slide.title} fontSize={styles.title.fontSize} />
           </Text>
           <Text style={styles.text}>{slide.description}</Text>
@@ -242,7 +247,12 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
 
   const renderFestivalStep = () => (
     <View style={styles.formPage}>
-      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text
+        ref={titleRef('festival')}
+        style={styles.title}
+        accessibilityRole="header"
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+      >
         {ONBOARDING_COPY.festival.title}
       </Text>
       <Text style={styles.text}>{ONBOARDING_COPY.festival.description}</Text>
@@ -263,7 +273,7 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
                 <Text style={styles.choiceName} maxFontSizeMultiplier={MAX_FONT_SCALE}>{f.name}</Text>
                 {dates ? <Text style={styles.choiceDates} maxFontSizeMultiplier={MAX_FONT_SCALE}>{dates}</Text> : null}
               </View>
-              {selected ? <Ionicons name="checkmark-circle" size={22} color={t.colors.accent.aqua} /> : null}
+              {selected ? <Ionicons name="checkmark-circle" size={t.iconSize.lg} color={t.colors.accent.aqua} /> : null}
             </AppPressable>
           );
         })}
@@ -273,7 +283,12 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
 
   const renderGoingStep = () => (
     <View style={styles.formPage}>
-      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text
+        ref={titleRef('going')}
+        style={styles.title}
+        accessibilityRole="header"
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+      >
         {ONBOARDING_COPY.going.title}
       </Text>
       <Text style={styles.text}>{ONBOARDING_COPY.going.description}</Text>
@@ -298,70 +313,89 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
     </View>
   );
 
+  // A Modal is its own window, so TalkBack and VoiceOver stay inside the intro and cannot reach the
+  // screen behind it. The earlier absolute overlay only hid that screen and left the intro out of the Android tree.
   return (
-    <View style={[styles.overlay, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <View style={styles.skipRow}>
-        <TouchableOpacity
-          testID="intro-skip"
-          style={styles.skipButton}
-          onPress={handleSkip}
-          accessibilityRole="button"
-          accessibilityLabel={ONBOARDING_COPY.skipA11y}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Text style={styles.skip} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ONBOARDING_COPY.skip}</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Paging ScrollView — each step gets exactly one screen-width slot. */}
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onMomentumScrollEnd={handleMomentumScrollEnd}
-        style={styles.pager}
-        contentContainerStyle={styles.pagerContent}
-        accessibilityRole="adjustable"
-        accessibilityLabel="Intro slides"
-        accessibilityValue={{ min: 1, max: steps.length, now: index + 1, text: `Step ${index + 1} of ${steps.length}` }}
-        accessibilityActions={[
-          { name: 'increment', label: 'Next step' },
-          { name: 'decrement', label: 'Previous step' },
-        ]}
-        onAccessibilityAction={(event) => handleAccessibilityAction(event.nativeEvent.actionName)}
+    <Modal
+      visible
+      animationType="none"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={handleSkip}
+    >
+      <View
+        style={[styles.overlay, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
+        accessibilityViewIsModal
       >
-        {steps.map((step) => (
-          <ScrollView
-            key={step}
-            style={{ width: screenWidth }}
-            contentContainerStyle={[styles.slide, largeText && styles.slideCentered]}
-            showsVerticalScrollIndicator={false}
-            bounces={false}
+        <View style={styles.skipRow}>
+          <TouchableOpacity
+            testID="intro-skip"
+            style={styles.skipButton}
+            onPress={handleSkip}
+            accessibilityRole="button"
+            accessibilityLabel={ONBOARDING_COPY.skipA11y}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            {step === 'festival' ? renderFestivalStep() : step === 'going' ? renderGoingStep() : renderSlide(step)}
-          </ScrollView>
-        ))}
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <View style={styles.dots}>
-          {steps.map((step) => (
-            <View key={step} style={[styles.dot, step === steps[index] && styles.dotActive]} />
-          ))}
+            <Text style={styles.skip} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ONBOARDING_COPY.skip}</Text>
+          </TouchableOpacity>
         </View>
-        {isLast ? null : <Button label={ONBOARDING_COPY.next} onPress={handleNext} style={styles.button} />}
+
+        {/* Paging ScrollView — each step gets exactly one screen-width slot. */}
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onMomentumScrollEnd={handleMomentumScrollEnd}
+          style={styles.pager}
+          contentContainerStyle={styles.pagerContent}
+        >
+          {steps.map((step, i) => (
+            <ScrollView
+              key={step}
+              accessibilityElementsHidden={i !== index}
+              importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}
+              style={{ width: screenWidth }}
+              contentContainerStyle={[styles.slide, largeText && styles.slideCentered]}
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+            >
+              {step === 'festival' ? renderFestivalStep() : step === 'going' ? renderGoingStep() : renderSlide(step)}
+            </ScrollView>
+          ))}
+        </ScrollView>
+
+        <View style={styles.footer}>
+          {/* The adjustable role lives here, not on the pager: iOS folds an
+              adjustable element's children into one stop, which hid the slide copy. */}
+          <View
+            style={styles.dots}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel="Intro slides"
+            accessibilityValue={{ min: 1, max: steps.length, now: index + 1, text: `Step ${index + 1} of ${steps.length}` }}
+            accessibilityActions={[
+              { name: 'increment', label: 'Next step' },
+              { name: 'decrement', label: 'Previous step' },
+            ]}
+            onAccessibilityAction={(event) => handleAccessibilityAction(event.nativeEvent.actionName)}
+          >
+            {steps.map((step) => (
+              <View key={step} style={[styles.dot, step === steps[index] && styles.dotActive]} />
+            ))}
+          </View>
+          {isLast ? null : <Button label={ONBOARDING_COPY.next} onPress={handleNext} style={styles.button} />}
+        </View>
       </View>
-    </View>
+    </Modal>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   overlay: {
-    ...({ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const),
+    flex: 1,
     backgroundColor: t.colors.bg.primary,
-    zIndex: 100,
   },
   skipRow: {
     flexDirection: 'row',
@@ -487,60 +521,6 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.aquaAlpha[20],
   },
   // ── Product visual (slide 1) ───────────────────────────────────────────────
-  visualCard: {
-    width: '100%',
-    maxWidth: 320,
-    padding: t.spacing[4],
-    gap: t.spacing[3],
-    borderRadius: t.radii.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border.light,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  visualHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  visualDay: {
-    ...typeStyle('title'),
-    color: t.colors.text.primary,
-  },
-  visualPill: {
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[1],
-    borderRadius: t.radii.pill,
-    backgroundColor: t.colors.aquaAlpha[20],
-    borderWidth: 1,
-    borderColor: t.colors.aquaAlpha[30],
-  },
-  visualPillText: {
-    ...typeStyle('caption'),
-    color: t.colors.accent.aqua,
-  },
-  visualRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingVertical: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
-    borderRadius: t.radii.default,
-    backgroundColor: t.colors.bg.card,
-  },
-  visualDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  visualLabel: {
-    ...typeStyle('label'),
-    flex: 1,
-    color: t.colors.text.primary,
-  },
-  visualTime: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-  },
   // ───────────────────────────────────────────────────────────────────────────
   title: {
     ...typeStyle('heading'),
@@ -555,9 +535,12 @@ const useStyles = makeStyles((t) => ({
     paddingBottom: t.spacing[6],
     paddingHorizontal: t.spacing[6],
   },
+  // 44 px tall so explore-by-touch can hit the adjustable control; the dots stay centered.
   dots: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 44,
     gap: t.spacing[2],
   },
   dot: {

@@ -5,10 +5,11 @@ import { z } from 'zod';
 import { MEETING_POINT_TYPES } from '../constants';
 import { identifier } from './primitives';
 import { noMarkup, noMarkupMsg } from './account';
+import { blockedNameMsg, isAllowedName } from '../helpers/name-filter';
 
 // ── Crew schemas ─────────────────────────────────────────────────────
 export const crewCreateSchema = z.object({
-  name: z.string().trim().min(1, 'Crew name required').max(60).refine(noMarkup, noMarkupMsg),
+  name: z.string().trim().min(1, 'Crew name required').max(60).refine(noMarkup, noMarkupMsg).refine(isAllowedName, blockedNameMsg),
   festivalId: identifier,
   totemName: z.string().trim().max(40).optional(),
   totemEmoji: z.string().trim().max(16).optional(),
@@ -16,7 +17,7 @@ export const crewCreateSchema = z.object({
 
 export const crewUpdateSchema = z
   .object({
-    name: z.string().trim().min(1).max(60).refine(noMarkup, noMarkupMsg).optional(),
+    name: z.string().trim().min(1).max(60).refine(noMarkup, noMarkupMsg).refine(isAllowedName, blockedNameMsg).optional(),
     maxMembers: z.number().int().min(2).max(30).optional(),
     totemName: z.string().trim().max(40).optional(),
     totemEmoji: z.string().trim().max(16).optional(),

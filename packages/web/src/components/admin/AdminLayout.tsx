@@ -30,12 +30,12 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
   return (
     <div className="flex flex-col min-h-full bg-bg-primary">
       {envLabel && (
-        <div role="status" className="bg-accent-amber text-bg-primary text-sm font-semibold text-center py-1">
+        <div role="status" className="bg-accent-amber text-[var(--text-on-light-accent)] text-sm font-semibold text-center py-1">
           {envLabel} environment. Changes here do not reach festie.us.
         </div>
       )}
-      {/* Top bar */}
-      <div className="sticky top-0 z-30 border-b border-glass-border bg-bg-card/80 backdrop-blur-xl">
+      {/* Top bar. -top-4 cancels the scroller's py-4 so no content shows above it once stuck. */}
+      <div className="sticky -top-4 z-30 border-b border-glass-border bg-bg-card/80 backdrop-blur-xl">
         <div className="flex items-center justify-between px-4 py-4 md:px-6">
           <div className="flex items-center gap-4">
             <button
@@ -84,10 +84,10 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
                 onClick={() => onTabChange(tab.id)}
                 aria-current={activeTab === tab.id ? 'page' : undefined}
                 className={cn(
-                  'flex w-full items-center gap-2 text-left px-3 py-2.5 min-h-11 rounded-lg transition-colors',
+                  'flex w-full items-center gap-2 text-left px-3 py-2.5 min-h-11 rounded-xl transition-colors',
                   'font-medium text-sm [&_svg]:w-4 [&_svg]:h-4 [&_svg]:flex-shrink-0',
                   activeTab === tab.id
-                    ? 'bg-accent-aqua text-bg-primary'
+                    ? 'bg-accent-aqua text-[var(--text-on-light-accent)]'
                     : 'text-text-secondary hover:text-text-primary hover:bg-bg-primary/20',
                 )}
               >

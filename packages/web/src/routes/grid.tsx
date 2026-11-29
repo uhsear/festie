@@ -16,6 +16,7 @@ import {
   defaultZoomIndex,
   buildGridCrewAvatarsBySet,
   lineupReplacesEmptyState,
+  dayTimesNotOut,
   type GridCrewProfile,
 } from '@festie/shared/utils';
 import RefreshableView from '../components/layout/RefreshableView';
@@ -29,7 +30,6 @@ import OtherDayMatches from '../components/features/OtherDayMatches';
 import TBASection from '../components/timeline/TBASection';
 import AnnouncedLineup from '../components/features/AnnouncedLineup';
 import TimelineLegend from '../components/timeline/TimelineLegend';
-import LastSyncedBadge from '../components/features/LastSyncedBadge';
 import LowPowerIndicator from '../components/features/LowPowerIndicator';
 import GridToolbar from '../components/grid/GridToolbar';
 import ScheduleImageDialog from '../components/features/ScheduleImageDialog';
@@ -82,7 +82,7 @@ function GridViewInner() {
   const { getStageColor: getStageColorRaw } = useFestival();
   // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
   const getStageColor = useCallback(
-    (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--text-muted)'),
+    (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-muted)'),
     [getStageColorRaw],
   );
 
@@ -138,9 +138,9 @@ function GridViewInner() {
   const rowHeight = Math.round((GRID_ZOOM_LEVELS[zoom] ?? GRID_ZOOM_LEVELS[0]) * 15);
 
   // R11: scroll-driven aqua beam in the left gutter. The hook updates a
-  // --scroll-progress custom property on the scroll container (fallback path);
+  // --scroll-progress custom property on the beam itself (fallback path);
   // modern engines fill the beam natively via animation-timeline: scroll().
-  const { ref: scrollRef, handleScroll: handleBeamScroll } = useScrollProgress<HTMLDivElement>();
+  const { ref: scrollRef, varsRef: beamRef, handleScroll: handleBeamScroll } = useScrollProgress<HTMLDivElement>();
 
   // --- Live mode -----------------------------------------------------------
   // A 60s shared-clock tick drives the auto-scroll.
@@ -235,18 +235,20 @@ function GridViewInner() {
     );
   }
 
-  // TBA-only fallback (no timed sets but there are timeless sets)
+  // Filters left only untimed sets. The "times aren't out yet" copy fits only when the whole day has no times.
   if (timedSets.length === 0 && timelessSets.length > 0) {
+    const timesNotOut = dayTimesNotOut(currentFestival, days, (sets ?? []).filter((s) => s.dayIndex === selectedDay));
     return (
       <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
         <div
-          className="relative overflow-auto h-full [-webkit-overflow-scrolling:touch] overscroll-contain"
+          className="relative flex flex-col overflow-auto h-full [-webkit-overflow-scrolling:touch] overscroll-contain"
           role="region"
           aria-label={COPY.grid.regionLabel}
           data-scroll-sentinel
         >
           <TBASection
-            allTba
+            className="flex-1 mb-5"
+            allTba={timesNotOut}
             sets={timelessSets}
             stages={stages}
             getMyPick={getMyPick}
@@ -258,7 +260,7 @@ function GridViewInner() {
             onSavePick={handleSavePick}
             onOpenDetail={setDetailSet}
           />
-          <AnnouncedLineup model={announced} className="mt-5" />
+          <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" />
         </div>
       </RefreshableView>
     );
@@ -274,7 +276,7 @@ function GridViewInner() {
           aria-label={COPY.grid.regionLabel}
           data-scroll-sentinel
         >
-          <AnnouncedLineup model={announced} className="mt-5" />
+          <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" />
         </div>
       </RefreshableView>
     );
@@ -310,7 +312,7 @@ function GridViewInner() {
           />
         )}
         {/* A search lists the matching announced acts under the set results, even when no set matches. */}
-        {!allDaySets.length && searchQuery.trim() ? <AnnouncedLineup model={announced} className="mt-5" /> : null}
+        {!allDaySets.length && searchQuery.trim() ? <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" /> : null}
       </RefreshableView>
     );
   }
@@ -346,7 +348,7 @@ function GridViewInner() {
             against scroll content, not the viewport. The beam fills top→current
             scroll position in the left gutter. */}
         <div className="timeline-content relative min-h-full max-w-[1440px] mx-auto">
-          <div className="timeline-beam" aria-hidden="true" />
+          <div ref={beamRef} className="timeline-beam" aria-hidden="true" />
           {/* Not sticky: it scrolls away so the stage header row owns the top edge (stage names stay visible).
               Its own snap point keeps the proximity snap on the hour rows from pinning it out of view at scrollTop 0. */}
           <div className="bg-bg-sticky [scroll-snap-align:start_none]">
@@ -365,7 +367,6 @@ function GridViewInner() {
                 />
                 <ScheduleImageDialog initialMode="full" />
                 <LowPowerIndicator />
-                <LastSyncedBadge surface="schedule" />
               </div>
             </div>
           </div>
@@ -393,8 +394,8 @@ function GridViewInner() {
               type="button"
               className={cn(
                 'fixed right-4',
-                'bottom-[calc(var(--bottom-nav-h,88px)+8px+env(safe-area-inset-bottom,0px))]',
-                'lg:bottom-6',
+                'bottom-[calc(var(--bottom-nav-h,88px)+var(--sos-dock-h,0px)+8px+env(safe-area-inset-bottom,0px))]',
+                'lg:bottom-[calc(24px+var(--sos-dock-h,0px))]',
                 'inline-flex items-center gap-1.5',
                 'px-3.5 py-2.5 rounded-full',
                 'bg-accent-aqua',
@@ -402,10 +403,10 @@ function GridViewInner() {
                 'border-none text-[length:var(--font-size-14)] font-bold tracking-[var(--letter-spacing-caps)]',
                 'cursor-pointer z-30 min-h-11',
                 'shadow-[var(--shadow-glow-aqua),0_1px_3px_rgba(0,0,0,0.25)]',
-                'transition-[transform,box-shadow] duration-150',
+                'transition-[scale,box-shadow] duration-(--duration-med)',
                 'ease-out',
                 'hover:shadow-[0_8px_24px_var(--color-aqua-a4),0_1px_4px_rgba(0,0,0,0.3)]',
-                'active:scale-[0.96]',
+                'press-scale',
               )}
               aria-label={COPY.jumpToNow.a11y}
               onClick={scrollToNow}
@@ -429,7 +430,7 @@ function GridViewInner() {
               onOpenDetail={setDetailSet}
             />
           )}
-          <AnnouncedLineup model={announced} className="mt-5" />
+          <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" />
         </div>
       </div>
     </RefreshableView>

@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { pluralize } from '@festie/shared/utils/format';
 import { rowButton } from './adminFestivalStyles';
 import type { OpenView } from './AdminFestivalSubTabs';
 
@@ -11,6 +12,8 @@ interface FestivalListRowProps {
     stageCount?: number;
     dayCount?: number;
   };
+  /** An organizer submitted this draft and Festie has not answered yet. */
+  waitingForReview?: boolean;
   selected: boolean;
   onToggleSelected: () => void;
   onOpen: (view: OpenView) => void;
@@ -20,6 +23,7 @@ interface FestivalListRowProps {
 
 export default function FestivalListRow({
   festival,
+  waitingForReview = false,
   selected,
   onToggleSelected,
   onOpen,
@@ -28,7 +32,7 @@ export default function FestivalListRow({
 }: FestivalListRowProps) {
   return (
   <div
-      className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-lg p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between hover:bg-bg-card/80 transition-colors"
+      className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between hover:bg-bg-card/80 transition-colors"
   >
     <input
       type="checkbox"
@@ -42,12 +46,12 @@ export default function FestivalListRow({
         {festival.name}
         {!festival.published && (
           <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-amber/20 text-accent-amber text-xs font-semibold">
-            Draft
+            {waitingForReview ? 'Waiting for review' : 'Draft'}
           </span>
         )}
       </h2>
       <p className="text-sm text-text-muted">
-        {festival.location} · {festival.stageCount ?? 0} stages · {festival.dayCount ?? 0} days
+        {festival.location} · {pluralize(festival.stageCount ?? 0, 'stage')} · {pluralize(festival.dayCount ?? 0, 'day')}
       </p>
     </div>
     <div className="flex flex-wrap gap-2">

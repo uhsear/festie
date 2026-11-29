@@ -18,6 +18,7 @@ import { isResetLinkExpired, mapErrorToUserMessage } from '@festie/shared/servic
 import { AUTH_COPY } from '@festie/shared/constants';
 import { validateNewPassword } from '@festie/shared/utils';
 import Button from '../components/Button';
+import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 
 /**
@@ -86,7 +87,7 @@ const useStyles = makeStyles((t) => ({
   },
   // CTA layout only — fill/ink/disabled live in components/Button (F8).
   button: { marginTop: t.spacing[2] },
-  linkButton: { marginTop: t.spacing[5], alignItems: 'center' as const },
+  linkButton: { marginTop: t.spacing[5], alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: 44 },
   linkText: {
     ...typeStyle('label', 600),
     color: t.colors.accent.aqua,
@@ -138,7 +139,7 @@ export default function ResetPasswordScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.inner}>
-          <Ionicons name="time-outline" size={56} color={t.colors.text.muted} style={styles.icon} />
+          <Ionicons name="time-outline" size={t.iconSize.hero} color={t.colors.text.muted} style={styles.icon} />
           <Text style={styles.title}>{AUTH_COPY.expiredTitle}</Text>
           <Text style={styles.subtitle}>{AUTH_COPY.expiredBody}</Text>
           <Button
@@ -146,6 +147,14 @@ export default function ResetPasswordScreen() {
             onPress={() => router.replace('/(auth)/forgot-password')}
             style={styles.button}
           />
+          <TouchableOpacity
+            style={styles.linkButton}
+            onPress={() => router.replace('/(auth)/login')}
+            accessibilityRole="link"
+            accessibilityLabel={AUTH_COPY.backToSignIn}
+          >
+            <Text style={styles.linkText}>{AUTH_COPY.backToSignIn}</Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -155,7 +164,7 @@ export default function ResetPasswordScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.inner}>
-          <Ionicons name="checkmark-circle" size={56} color={t.colors.accent.aqua} style={styles.icon} />
+          <Ionicons name="checkmark-circle" size={t.iconSize.hero} color={t.colors.accent.aqua} style={styles.icon} />
           <Text style={styles.title}>Password reset</Text>
           <Text style={styles.subtitle}>Sign in with your new password.</Text>
           <Button
@@ -209,9 +218,10 @@ export default function ResetPasswordScreen() {
             accessibilityRole="button"
             accessibilityLabel={showPw ? 'Hide password' : 'Show password'}
           >
-            <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={t.colors.text.secondary} />
+            <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.md} color={t.colors.text.secondary} />
           </TouchableOpacity>
         </View>
+        <PasswordStrengthMeter password={newPassword} />
         <Text style={styles.hint}>{AUTH_COPY.passwordHint}</Text>
 
         <TextInput

@@ -63,7 +63,7 @@ export function createBackgroundTasks(ctx: any, { io }: any) {
   for (const [provider, missing] of Object.entries(config.OAUTH_CONFIG_MISSING ?? {})) {
     if ((missing as string[]).length > 0) log.warn('oauth:config-incomplete', { provider, missing });
   }
-  if (config.RESEND_API_KEY && !config.EMAIL_POSTAL_ADDRESS) log.warn('email:postal-address-unset', { setting: 'EMAIL_POSTAL_ADDRESS' });
+  if (config.RESEND_API_KEY && !config.EMAIL_POSTAL_ADDRESS) log.warn('email:postal-address-unset', { setting: 'EMAIL_POSTAL_ADDRESS', effect: 'wrap-up, lineup, days, set-times and crew-reform emails are not sent' });
 
   // Overlap guard: skip a tick while the previous run of the same sweep is still going.
   // Running sweeps are tracked in state.sweepsInFlight so shutdown can drain them
@@ -175,11 +175,13 @@ export function createBackgroundTasks(ctx: any, { io }: any) {
           `DELETE FROM email_verification_tokens WHERE expires_at < NOW()`,
         );
         const { rowCount: refreshPurged } = await stores.pool.query(
-          'DELETE FROM refresh_tokens WHERE expires_at < NOW() OR revoked = TRUE',
+          // A rotated token stays until it expires so a replay is still detected (routes/auth.ts, refresh-token).
+          'DELETE FROM refresh_tokens WHERE expires_at < NOW() OR (revoked = TRUE AND rotated_at IS NULL)',
         );
         const deviceTokensPurged = await stores.deviceTokens.deleteExpired();
-        if (resetPurged > 0 || verifyPurged > 0 || refreshPurged > 0 || deviceTokensPurged > 0) {
-          log.info('token cleanup', { resetPurged, verifyPurged, refreshPurged, deviceTokensPurged });
+        const loginIpsPurged = await stores.loginFailures.purgeStaleIps(config.LOGIN_LOCKOUT_MS);
+        if (resetPurged > 0 || verifyPurged > 0 || refreshPurged > 0 || deviceTokensPurged > 0 || loginIpsPurged > 0) {
+          log.info('token cleanup', { resetPurged, verifyPurged, refreshPurged, deviceTokensPurged, loginIpsPurged });
         }
         recordJobRun('token_cleanup', true);
       } catch (err: any) {
@@ -225,6 +227,13 @@ export function createBackgroundTasks(ctx: any, { io }: any) {
   const runRetention = async () => {
     try {
       await stores.pool.query('SELECT retention_cleanup()');
+      // Organization invitations by email expire after 90 days and are deleted after 120 (the owner sees them as expired in between); the address goes with the row.
+      const expiredInvites = await stores.organizations.purgeExpiredPending();
+      if (expiredInvites > 0) log.info('retention: expired organization invitations deleted', { count: expiredInvites });
+      // The policy keeps a member report 12 months. An open one that old means nobody read the queue.
+      const reports = await stores.moderation.purgeExpiredReports(365);
+      if (reports.closed > 0) log.info('retention: expired member reports deleted', { count: reports.closed });
+      if (reports.open > 0) log.warn('retention: open member reports deleted unread after 12 months', { count: reports.open });
       recordJobRun('retention_cleanup', true);
     } catch (err: any) {
       recordJobRun('retention_cleanup', false);

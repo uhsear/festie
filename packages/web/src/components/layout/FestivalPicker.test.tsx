@@ -96,12 +96,13 @@ describe('FestivalPicker dialog', () => {
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(headings).toEqual(['Live now', 'Upcoming', 'Past']);
     expect(screen.getByTestId('festival-option-up')).toHaveTextContent('Miami');
-    expect(screen.getByTestId('festival-option-up')).toHaveTextContent(' · ');
+    // The place has its own truncating line, so a long venue never cuts the date.
+    expect(screen.getByText('Miami')).toHaveClass('truncate');
     expect(screen.getByTestId('festival-option-live')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByTestId('festival-option-past')).not.toHaveAttribute('aria-current');
   });
 
-  it('groups the editions of one festival under the series name, ahead of the status groups', () => {
+  it('puts an edition that is over under Past, even when a later edition is upcoming', () => {
     state.festivals = [
       fest('nc-2026', 'North Coast 2026', 20, 22),
       fest('fk-2026', 'Forbidden Kingdom 2026', -30, -28),
@@ -110,24 +111,30 @@ describe('FestivalPicker dialog', () => {
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Forbidden Kingdom', 'Upcoming']);
-    const section = screen.getByRole('heading', { name: 'Forbidden Kingdom' }).closest('section')!;
-    const options = Array.from(section.querySelectorAll('[data-testid^="festival-option-"]')).map((el) =>
-      el.getAttribute('data-testid'),
-    );
-    expect(options).toEqual(['festival-option-fk-2027', 'festival-option-fk-2026']);
+    expect(headings).toEqual(['Upcoming', 'Past']);
+    const ids = (name: string) =>
+      Array.from(
+        screen.getByRole('heading', { name }).closest('section')!.querySelectorAll('[data-testid^="festival-option-"]'),
+      ).map((el) => el.getAttribute('data-testid'));
+    expect(ids('Upcoming')).toEqual(['festival-option-nc-2026', 'festival-option-fk-2027']);
+    expect(ids('Past')).toEqual(['festival-option-fk-2026']);
   });
 
-  it('keeps a live festival ahead of a series whose editions are all over', () => {
+  it('orders Past by most recently ended and puts Dates to come above it', () => {
     state.festivals = [
       fest('x-2025', 'Old Fest 2025', -400, -398),
       fest('x-2026', 'Old Fest 2026', -30, -28),
+      { id: 'tba', name: 'Someday Fest', startDate: '', endDate: '' },
       fest('now', 'Live Fest', -1, 1),
     ];
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Live now', 'Old Fest']);
+    expect(headings).toEqual(['Live now', 'Dates to come', 'Past']);
+    const past = screen.getByRole('heading', { name: 'Past' }).closest('section')!;
+    expect(
+      Array.from(past.querySelectorAll('[data-testid^="festival-option-"]')).map((el) => el.getAttribute('data-testid')),
+    ).toEqual(['festival-option-x-2026', 'festival-option-x-2025']);
   });
 
   it('badges how far each festival\'s schedule has come, and none when no acts are out', () => {
@@ -140,7 +147,7 @@ describe('FestivalPicker dialog', () => {
     ];
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
-    expect(screen.getByTestId('festival-progress-t')).toHaveTextContent('Set times');
+    expect(screen.queryByTestId('festival-progress-t')).not.toBeInTheDocument();
     expect(screen.getByTestId('festival-progress-d')).toHaveTextContent('Days only');
     expect(screen.getByTestId('festival-progress-l')).toHaveTextContent('Lineup only');
     expect(screen.queryByTestId('festival-progress-n')).not.toBeInTheDocument();

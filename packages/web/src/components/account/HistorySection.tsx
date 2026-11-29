@@ -9,12 +9,13 @@ import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
 import { loadErrorMessage } from '../crew/loadErrorMessage';
 import { History, Trophy, CalendarDays, Clock, Music } from 'lucide-react';
 import { RATING_META } from '../../lib/ratingIcon';
+import { ArtistNameButton } from '../features/ArtistName';
 
 /**
  * History surface for the account screen (M3 — cross-festival year-over-year
  * history). Fetches GET /ratings/lifetime and renders lifetime totals, a
- * per-festival timeline, and top artists across every festival. Reuses the
- * wrap stat-card styling (bg-bg-card + border + rounded-xl).
+ * per-festival timeline, and top artists across every festival, as hairline rows
+ * with no card chrome.
  */
 export default function HistorySection() {
   const user = useAuthStore((s) => s.user);
@@ -112,7 +113,7 @@ export default function HistorySection() {
             <span className="w-2 h-2 rounded-full bg-accent-aqua" aria-hidden="true" />
             Your festival timeline
           </h3>
-          <div className="space-y-3">
+          <div>
             {byFestival.map((f) => {
               const span = formatDateSpan(f.startDate, f.endDate);
               return (
@@ -121,7 +122,7 @@ export default function HistorySection() {
                   to="/wrap"
                   search={{ festival: f.festivalId }}
                   aria-label={`Open your ${f.festivalName || f.festivalId} wrap`}
-                  className="block p-4 rounded-xl bg-bg-card border border-border focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
+                  className="block py-3 border-b border-border-light focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <div className="font-semibold text-text-primary truncate">{f.festivalName || f.festivalId}</div>
@@ -150,7 +151,7 @@ export default function HistorySection() {
             <span className="w-2 h-2 rounded-full bg-accent-aqua" aria-hidden="true" />
             Your all-time top artists
           </h3>
-          <div className="rounded-xl bg-bg-card border border-border p-4">
+          <div>
             {topArtists.map((a) => (
               <div
                 key={a.artist}
@@ -160,7 +161,9 @@ export default function HistorySection() {
                   const Icon = RATING_META[a.bestRating]?.Icon ?? Music;
                   return <Icon className="w-4 h-4 text-text-secondary flex-shrink-0" aria-hidden="true" />;
                 })()}
-                <span className="flex-1 text-sm text-text-primary truncate">{a.artist}</span>
+                <span className="flex-1 text-sm text-text-primary truncate">
+                  <ArtistNameButton name={a.artist} />
+                </span>
                 <span className="text-xs text-text-muted">{a.timesRated > 1 ? `${a.timesRated}×` : ''}</span>
               </div>
             ))}
@@ -180,14 +183,16 @@ function SeenMost({ rows }: { rows: Array<{ artist: string; festivals: number }>
         <span className="w-2 h-2 rounded-full bg-accent-aqua" aria-hidden="true" />
         Artists you&apos;ve seen most
       </h3>
-      <ul className="rounded-xl bg-bg-card border border-border p-4">
+      <ul className="m-0 list-none p-0">
         {rows.map((r) => (
           <li
             key={r.artist}
             aria-label={`${r.artist}, ${r.festivals} festivals`}
             className="flex items-center gap-3 py-2 border-b border-border last:border-b-0 first:pt-0 last:pb-0"
           >
-            <span className="flex-1 text-sm text-text-primary truncate">{r.artist}</span>
+            <span className="flex-1 text-sm text-text-primary truncate">
+              <ArtistNameButton name={r.artist} />
+            </span>
             <span className="text-xs text-text-muted">{r.festivals} festivals</span>
           </li>
         ))}
@@ -198,7 +203,7 @@ function SeenMost({ rows }: { rows: Array<{ artist: string; festivals: number }>
 
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-1 p-4 rounded-xl bg-bg-card border border-border">
+    <div className="flex flex-col gap-1 border-t border-border-light pt-3">
       <div className="flex items-center gap-1.5 text-xs text-text-muted uppercase tracking-wide">
         {icon}
         <span>{label}</span>

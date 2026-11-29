@@ -4,6 +4,7 @@ import { getStorage } from '../platform/storage';
 import { useFestivalDataStore } from './festivalDataStore';
 import { useWeatherStore } from './weatherStore';
 import { useCrewStore } from './crewStore';
+import { useAuthStore } from './authStore';
 import type { FestivalSet } from '../types';
 
 // ── F5: "Download this festival for offline" keystone ──────────────────────
@@ -88,15 +89,24 @@ export interface DownloadDeps {
 function defaultDeps(): DownloadDeps {
   return {
     selectFestival: (festivalId) => useFestivalDataStore.getState().selectFestival(festivalId),
-    loadProfiles: (festivalId) => useFestivalDataStore.getState().loadProfiles(festivalId),
+    // Profiles need a session (401 for guests), and a guest's picks already live on the device, so there is
+    // nothing to fetch. Calling it anyway fails the load and replaces the Picks screen with an error.
+    loadProfiles: async (festivalId) => {
+      if (!useAuthStore.getState().user) return;
+      await useFestivalDataStore.getState().loadProfiles(festivalId);
+    },
     selectCrew: (crewId) => useCrewStore.getState().selectCrew(crewId),
     loadMeetingPoints: (crewId) => useCrewStore.getState().loadMeetingPoints(crewId),
     loadPolls: (crewId) => useCrewStore.getState().loadPolls(crewId),
     loadExpenses: (crewId) => useCrewStore.getState().loadExpenses(crewId),
     loadActivity: (crewId) => useCrewStore.getState().loadActivity(crewId),
     // The body is kept in weatherStore (zustand-persist), so weather works
-    // offline on mobile as well as on web.
-    fetchWeather: (festivalId) => useWeatherStore.getState().loadWeather(festivalId),
+    // offline on mobile as well as on web. The weather route needs a session (401 for guests), so a guest
+    // skips it, like profiles: otherwise the step errors forever and the checklist can never finish.
+    fetchWeather: async (festivalId) => {
+      if (!useAuthStore.getState().user) return;
+      await useWeatherStore.getState().loadWeather(festivalId);
+    },
     getSets: () => useFestivalDataStore.getState().sets,
     prefetchImage: async (url) => {
       // Best-effort image warm: a GET routes the response into the SW CacheFirst
@@ -165,15 +175,17 @@ const store: StateCreator<OfflineReadinessStore> = (set, get) => {
   // Run one section's loader inside its own try/catch so a single failure marks
   // ONLY that section `error` and never rejects the overall download.
   async function runSection(festivalId: string, section: ReadinessSection, fn: () => Promise<void>): Promise<void> {
-    patchSection(festivalId, section, { status: 'syncing', syncedAt: null });
+    // A section with a syncedAt was ready before this run (only success sets it).
+    const prev = get().byFestival[festivalId]?.[section];
+    const syncedBefore = prev?.syncedAt ?? null;
+    patchSection(festivalId, section, { status: 'syncing', syncedAt: syncedBefore });
     try {
       await fn();
       patchSection(festivalId, section, { status: 'ready', syncedAt: Date.now() });
     } catch {
-      // Keep any previously-synced timestamp so the UI can still say "synced N
-      // ago" for a section that was ready before and just failed to refresh.
-      const prev = get().byFestival[festivalId]?.[section];
-      patchSection(festivalId, section, { status: 'error', syncedAt: prev?.syncedAt ?? null });
+      // A failed refresh must not overwrite good persisted data: a section that
+      // was synced before stays ready with its old timestamp.
+      patchSection(festivalId, section, { status: syncedBefore === null ? 'error' : 'ready', syncedAt: syncedBefore });
     }
   }
 
@@ -251,3 +263,16 @@ export const useOfflineReadinessStore = create<OfflineReadinessStore>()(
     partialize: (state) => ({ byFestival: state.byFestival }),
   }),
 );
+
+/**
+ * A guest download skips weather and picks (both need a session) yet records them as ready. When that guest
+ * signs in nothing was cached for the account, so reset those two and let the checklist ask for a new download.
+ * authStore calls this: a subscription here would break the authStore -> resetStores -> this store import cycle.
+ */
+export function resetGuestSections(): void {
+  const { byFestival } = useOfflineReadinessStore.getState();
+  const next = Object.fromEntries(
+    Object.entries(byFestival).map(([id, r]) => [id, { ...r, picks: emptySection(), weather: emptySection() }]),
+  );
+  useOfflineReadinessStore.setState({ byFestival: next });
+}

@@ -31,8 +31,9 @@ interface StageBadgeProps {
 // `default`/`pick` tighten to the mobile stage-pill density: the `micro` type
 // role (10px / 600 / 0.08em caps) at spacing[2]/spacing[1] padding.
 const VARIANT_CLASS: Record<StageBadgeVariant, string> = {
-  chip: 'inline-flex items-center rounded-full px-3 py-2 text-xs font-semibold cursor-pointer border-2 border-transparent transition-[color,background-color,border-color,box-shadow] duration-200',
-  pick: 'type-micro inline-block rounded-full px-2 py-1',
+  chip: 'inline-flex items-center rounded-full px-3 py-2 text-xs font-semibold cursor-pointer border-2 border-transparent transition-[color,background-color,border-color,box-shadow] duration-(--duration-med)',
+  // 12px, not the 10px micro role: the stage is the one fact a pick row needs, and 9-10px caps were unreadable.
+  pick: 'type-micro !text-[length:var(--font-size-12)] inline-block max-w-full truncate align-middle rounded-full px-2 py-1',
   default: 'type-micro inline-block rounded-full px-2 py-1',
 };
 
@@ -48,8 +49,8 @@ const VARIANT_CLASS: Record<StageBadgeVariant, string> = {
 // black, as in the dark theme they are lightened. Falls back to the historical
 // constants in non-DOM contexts (SSR / tests).
 const FALLBACK_BG_RGB: Record<ThemePreference, [number, number, number]> = {
-  stage: [8, 8, 16], // #080810
-  daylight: [244, 244, 247], // #f4f4f7
+  stage: [10, 10, 10], // Stage canvas
+  daylight: [244, 244, 247], // Daylight canvas
 };
 const _bgRgbCache: Partial<Record<ThemePreference, [number, number, number]>> = {};
 
@@ -204,7 +205,7 @@ export default function StageBadge({
   const activeClass = variant === 'chip' && active ? 'border-current' : '';
 
   return (
-    <span className={cn(variantClass, activeClass, className)} style={{ ...baseStyle, ...style }}>
+    <span className={cn(variantClass, activeClass, className)} style={{ ...baseStyle, ...style }} title={variant === 'pick' ? stageName : undefined}>
       {stageName}
     </span>
   );

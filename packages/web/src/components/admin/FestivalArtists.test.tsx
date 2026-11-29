@@ -9,6 +9,7 @@ const listDuplicateArtists = vi.fn();
 const updateArtist = vi.fn();
 const findSpotifyCandidates = vi.fn();
 const refreshSpotifyDetails = vi.fn();
+const refreshStaleSpotifyDetails = vi.fn();
 
 vi.mock('@festie/shared/services', async (orig) => ({
   ...(await orig<typeof import('@festie/shared/services')>()),
@@ -18,6 +19,7 @@ vi.mock('@festie/shared/services', async (orig) => ({
   updateArtist: (...a: unknown[]) => updateArtist(...a),
   findSpotifyCandidates: (...a: unknown[]) => findSpotifyCandidates(...a),
   refreshSpotifyDetails: (...a: unknown[]) => refreshSpotifyDetails(...a),
+  refreshStaleSpotifyDetails: (...a: unknown[]) => refreshStaleSpotifyDetails(...a),
 }));
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError }) }));
 vi.mock('../../hooks/useReauthPrompt', () => ({ useReauthPrompt: () => ({ askPassword: vi.fn(), reauthDialog: null }) }));
@@ -64,6 +66,15 @@ describe('FestivalArtists', () => {
     expect(screen.getByText('1 of 2 artists have a link.')).toBeTruthy();
     expect(screen.getAllByText('No links')).toHaveLength(2);
     expect(screen.getByText(/Spotify · Also on 2 festivals/)).toBeTruthy();
+  });
+
+  it('points at Artist backfill when the festival has no artist records, and groups filters apart from actions', async () => {
+    listFestivalArtists.mockResolvedValue([]);
+    render(<FestivalArtists festivalId="f1" festivalName="Fest" onClose={() => {}} />);
+    expect(await screen.findByText(/run Artist backfill/)).toBeTruthy();
+    const filters = screen.getByRole('group', { name: 'Show' });
+    expect(filters.contains(screen.getByRole('button', { name: 'On this festival' }))).toBe(true);
+    expect(filters.contains(screen.getByRole('button', { name: 'Find Spotify links' }))).toBe(false);
   });
 
   it('expands a row in place and saves that row on its own', async () => {
@@ -147,6 +158,15 @@ describe('FestivalArtists', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fill photos from Spotify' }));
     await waitFor(() => expect(refreshSpotifyDetails).toHaveBeenCalledWith('f1'));
     expect((await screen.findByRole('status')).textContent).toBe('Filled 3, nothing to fill for 1, Spotify had no data for 2.');
+    await waitFor(() => expect(listFestivalArtists).toHaveBeenCalledTimes(2));
+  });
+
+  it('Refresh old Spotify data calls the stale refresh, shows the counts and reloads the list', async () => {
+    refreshStaleSpotifyDetails.mockResolvedValue({ checked: 5, updated: 3, unchanged: 1, unavailable: 1, failed: 0, rateLimited: false });
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh old Spotify data' }));
+    await waitFor(() => expect(refreshStaleSpotifyDetails).toHaveBeenCalledTimes(1));
+    expect((await screen.findByRole('status')).textContent).toBe('Checked 5: updated 3, unchanged 1, Spotify lookup failed for 1.');
     await waitFor(() => expect(listFestivalArtists).toHaveBeenCalledTimes(2));
   });
 

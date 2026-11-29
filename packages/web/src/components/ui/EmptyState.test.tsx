@@ -9,9 +9,34 @@ describe('EmptyState', () => {
     expect(screen.getByText('No picks yet')).toBeInTheDocument();
   });
 
-  it('renders title as h3', () => {
+  it('renders the title as h2 so it follows a page h1 without skipping a level', () => {
     render(<EmptyState title="Empty" />);
-    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Empty');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Empty');
+  });
+
+  it('balances the title and description lines so a short title never leaves one orphan word', () => {
+    render(<EmptyState title="This festival isn't mapped yet" description="Add a location to see it here." />);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveClass('text-balance');
+    expect(screen.getByText('Add a location to see it here.')).toHaveClass('text-pretty');
+  });
+
+  it('compact drops the illustration and the 200px floor but keeps the icon', () => {
+    const { container } = render(<EmptyState title="No meeting points yet" illustration="emptyList" compact />);
+    expect(container.querySelector('.empty-state-illustration')).not.toBeInTheDocument();
+    expect(container.querySelector('svg')).toBeInTheDocument();
+    expect(container.firstElementChild).toHaveClass('min-h-0');
+    expect(container.firstElementChild).not.toHaveClass('min-h-[200px]');
+  });
+
+  it('keeps the illustration and the 200px floor by default', () => {
+    const { container } = render(<EmptyState title="No picks yet" illustration="emptyList" />);
+    expect(container.querySelector('.empty-state-illustration')).toBeInTheDocument();
+    expect(container.firstElementChild).toHaveClass('min-h-[200px]');
+  });
+
+  it('renders the title as h1 when the empty state is the whole page', () => {
+    render(<EmptyState title="Empty" headingLevel={1} />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Empty');
   });
 
   it('renders description when provided', () => {
@@ -97,13 +122,37 @@ describe('EmptyState', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it('renders an illustration image with empty alt instead of the icon', () => {
+  it('draws the illustration in the shared 160 by 112 slot and keeps an icon fallback', () => {
     const { container } = render(
       <EmptyState title="Empty" illustration="noPicks" icon={<span data-testid="empty-icon" />} />,
     );
     const img = container.querySelector('img');
     expect(img).toHaveAttribute('alt', '');
     expect(img?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
-    expect(screen.queryByTestId('empty-icon')).not.toBeInTheDocument();
+    expect(img).toHaveStyle({ width: '160px', height: '112px' });
+    expect(container.querySelector('.empty-state-fallback-icon')).toContainElement(screen.getByTestId('empty-icon'));
+  });
+
+  it('falls back to a default icon when an illustration has no icon prop', () => {
+    const { container } = render(<EmptyState title="Empty" illustration="noCrew" />);
+    expect(container.querySelector('.empty-state-fallback-icon svg')).not.toBeNull();
+  });
+});
+
+describe('EmptyState ghost row', () => {
+  it.each([
+    ['picks', ['Artist name', 'Must', 'Want', 'Maybe']],
+    ['crew', ['Your friend', 'Member']],
+    ['inbox', ['Notifications']],
+  ] as const)('draws the %s ghost row with product labels and no illustration', (kind, labels) => {
+    const { container } = render(<EmptyState title="Empty" ghostRow={kind} illustration="noPicks" />);
+    const row = screen.getByTestId('ghost-row');
+    for (const label of labels) expect(row).toHaveTextContent(label);
+    expect(container.querySelector('.empty-state-illustration')).not.toBeInTheDocument();
+  });
+
+  it('has no structural a11y violations', async () => {
+    const { container } = render(<EmptyState title="No picks yet" description="Browse." ghostRow="picks" />);
+    await expect(container).toBeAccessible();
   });
 });

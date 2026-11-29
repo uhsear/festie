@@ -2,9 +2,10 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import { crewCopy } from '@festie/shared/utils';
+import { read as readSource } from './read-source';
 
 const read = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf8');
-const crew = read('app', '(tabs)', 'crew.tsx');
+const crew = readSource('app/(tabs)/crew.tsx');
 
 describe('crew switcher sheet keyboard', () => {
   it('lifts the sheet above the keyboard', () => {
@@ -72,5 +73,16 @@ describe('expense edit while the form is open', () => {
   it('scrolls to the open form instead of arming a stale layout flag', () => {
     const src = readFileSync(join(__dirname, '../components/CrewExpenses.tsx'), 'utf8');
     expect(src).toMatch(/if \(showForm\) onFormShown\?\.\(formY\.current\);\s*else scrollOnLayout\.current = true;/);
+  });
+});
+
+describe('crew exits show what they forgive', () => {
+  it('kick, leave, delete and hand-over confirms append the forgiven-amounts notice', () => {
+    expect(crew).toContain("exitNotice(crewId, member.userId");
+    expect(crew).toContain("exitNotice(crewId, user.id, null, 'leave')");
+    expect(crew).toContain("exitNotice(crewId, user.id, null, 'delete')");
+    expect(crew).toContain("exitNotice(crewId, selfId, null, 'leave')");
+    expect(crew).toContain('notice={handOverNotice}');
+    expect(read('components', 'HandOverSheet.tsx')).toContain('crewCopy.handOverBody} ${notice}');
   });
 });

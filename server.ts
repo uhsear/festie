@@ -55,9 +55,8 @@ function validateStartupConfig(config: any) {
   }
 
   // 3. Production must not ship weak/default SESSION_SECRET (only enforced when key exists on config).
-  // NOTE: SESSION_SECRET is not currently used for HMAC signing — session tokens are opaque random
-  // strings hashed with SHA-256 server-side. This check ensures the key is pre-provisioned so
-  // HMAC-signed sessions can be introduced without a redeployment. See ADR-004.
+  // NOTE: SESSION_SECRET keys the HMAC of client IPs in the per-IP login lockout. Rotating it resets those
+  // counters. Session tokens are opaque random strings hashed with SHA-256, not signed. See ADR-004.
   if (isProd && Object.prototype.hasOwnProperty.call(config, 'SESSION_SECRET')) {
     if (!config.SESSION_SECRET || config.SESSION_SECRET === 'change-me') {
       throw new Error(
@@ -97,7 +96,7 @@ validateStartupConfig(_bootConfig);
 // the two bundles: this copy adopts the preload's client instead of calling
 // Sentry.init again. tests/sentry-preload.test.ts proves both cases.
 import { initSentry, sentry } from './lib/sentry';
-initSentry({ release: _bootConfig.APP_VERSION || 'dev' });
+initSentry({ release: _bootConfig.SENTRY_RELEASE || _bootConfig.APP_VERSION || 'dev' });
 
 import { createAppContext, buildContentSecurityPolicy, collectInlineHashes, loadConfig } from './lib/app-context';
 import { configureMiddleware } from './lib/middleware';
@@ -116,6 +115,7 @@ import { createReengagementTriggers } from './lib/notifications/reengagement';
 import { createReengagementQueue } from './lib/notifications/reengagement-queue';
 import createPageRoutes from './routes/pages';
 import { createLogger } from './lib/logger';
+import { redactInviteCodePath } from './lib/helpers/sanitize';
 import { isLeader, getWorkerId } from './lib/process-role';
 import {
   createMetrics,
@@ -143,6 +143,7 @@ import { createRatingsRoutes } from './routes/ratings';
 import { createWeatherRoutes } from './routes/weather';
 import createExpenseRoutes from './routes/expenses';
 import createActivityRoutes from './routes/activity';
+import createModerationRoutes from './routes/moderation';
 import createCalendarSyncRoutes, { createCalendarFeedRoute } from './routes/calendar-sync';
 import createAnalyticsInstallRoutes from './routes/analytics-install';
 import createClientMetricsRoutes from './routes/client-metrics';
@@ -262,6 +263,7 @@ function mountRoutes(app: Express, ctx: AppContext, deps: RouteDeps) {
   const weatherRoutes = createWeatherRoutes(deps);
   const expenseRoutes = createExpenseRoutes(deps);
   const activityRoutes = createActivityRoutes(deps);
+  const moderationRoutes = createModerationRoutes(deps);
   const calendarSyncRoutes = createCalendarSyncRoutes(deps);
   const analyticsInstallRoutes = createAnalyticsInstallRoutes(deps);
   const clientMetricsRoutes = createClientMetricsRoutes(deps);
@@ -289,6 +291,7 @@ function mountRoutes(app: Express, ctx: AppContext, deps: RouteDeps) {
   app.use('/api/v1/weather', weatherRoutes);
   app.use('/api/v1', expenseRoutes);
   app.use('/api/v1', activityRoutes);
+  app.use('/api/v1/moderation', moderationRoutes);
   app.use('/api/v1', calendarSyncRoutes);
   app.use('/api/v1/analytics', analyticsInstallRoutes);
   // The beacon parser's size error gets the same coded 413 as the JSON parser's.
@@ -370,7 +373,7 @@ function installErrorHandling(app: Express, ctx: AppContext) {
           log.error('unhandled request error (repeated)', {
             error: error.message,
             method: req.method,
-            path: req.path,
+            path: redactInviteCodePath(req.path),
             reqId: (req as any).id,
             traceId: (req as any).traceId,
             status,
@@ -386,12 +389,12 @@ function installErrorHandling(app: Express, ctx: AppContext) {
           count: 1,
           firstSeen: Date.now(),
           message: error.message,
-          path: req.path,
+          path: redactInviteCodePath(req.path),
         });
         const meta: any = {
           error: error.message,
           method: req.method,
-          path: req.path,
+          path: redactInviteCodePath(req.path),
           reqId: (req as any).id,
           traceId: (req as any).traceId,
           status,
@@ -404,7 +407,7 @@ function installErrorHandling(app: Express, ctx: AppContext) {
       const meta: any = {
         error: error.message,
         method: req.method,
-        path: req.path,
+        path: redactInviteCodePath(req.path),
         reqId: (req as any).id,
         traceId: (req as any).traceId,
         status,
@@ -432,7 +435,7 @@ function installErrorHandling(app: Express, ctx: AppContext) {
 
 /** Boot-time DB housekeeping: expired-token purge and venue coordinate backfill (leader instance only). */
 function runStartupJobs(ctx: AppContext, deps: RouteDeps) {
-  const { pool } = ctx;
+  const { pool, config } = ctx;
 
   // ── Startup token purge ──────────────────────────────────────────
   // Same leader-election guard as the periodic token cleanup in
@@ -444,13 +447,18 @@ function runStartupJobs(ctx: AppContext, deps: RouteDeps) {
     Promise.all([
       pool.query('DELETE FROM password_reset_tokens WHERE expires_at < NOW()'),
       pool.query('DELETE FROM email_verification_tokens WHERE expires_at < NOW()'),
-      pool.query('DELETE FROM refresh_tokens WHERE expires_at < NOW() OR revoked = TRUE'),
+      pool.query('DELETE FROM refresh_tokens WHERE expires_at < NOW() OR (revoked = TRUE AND rotated_at IS NULL)'),
+      pool.query(
+        "DELETE FROM login_failure_ips WHERE last_failure_at < NOW() - make_interval(secs => $1) AND (locked_until IS NULL OR locked_until < NOW())",
+        [config.LOGIN_LOCKOUT_MS / 1000],
+      ),
     ])
       .then((purged: any[]) => {
         log.info('startup token purge completed', {
           resetTokens: purged[0].rowCount,
           verifyTokens: purged[1].rowCount,
           refreshTokens: purged[2].rowCount,
+          loginFailureIps: purged[3].rowCount,
         });
       })
       .catch((err: any) => {

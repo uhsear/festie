@@ -2,14 +2,33 @@ import { useCallback, useRef } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
-import { useInboxStore, isInboxItemUnread, type InboxItem } from '@festie/shared/stores';
-import { INBOX_COPY } from '@festie/shared/constants';
+import { useFestivalDataStore, useInboxStore, isInboxItemUnread, type InboxItem } from '@festie/shared/stores';
+import { INBOX_COPY, inboxRowLabel } from '@festie/shared/constants';
 import { timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { routeNotification } from '../lib/routeNotification';
 import AppPressable from '../components/AppPressable';
 import Button from '../components/Button';
+import EmptyState from '../components/EmptyState';
+import LoadErrorState from '../components/LoadErrorState';
+import ArtistName from '../components/ArtistName';
+
+/** The artist a notification is about, as its own button under the row. Hidden when the set is not loaded. */
+function InboxArtist({ setId }: { setId?: string }) {
+  const styles = useStyles();
+  const set = useFestivalDataStore((s) => (setId ? s.sets.find((x) => x.id === setId) : undefined));
+  const separator = useFestivalDataStore((s) => s.currentFestival?.b2bSeparator);
+  if (!set) return null;
+  return (
+    <View style={styles.artistLine}>
+      <Text style={styles.artistPrefix}>Artist:</Text>
+      <View style={styles.artistName}>
+        <ArtistName set={set} separator={separator} textStyle={styles.artistLink} numberOfLines={1} />
+      </View>
+    </View>
+  );
+}
 
 export default function InboxScreen() {
   const t = useTokens();
@@ -41,23 +60,27 @@ export default function InboxScreen() {
     const unread = isInboxItemUnread(item, prevSeenAt.current);
     const ago = timeAgo(Date.parse(item.createdAt));
     return (
-      <AppPressable
-        style={styles.row}
-        accessibilityRole="button"
-        accessibilityLabel={`${item.title}. ${item.body}. ${ago}.${unread ? ` ${INBOX_COPY.unreadA11y}.` : ''}`}
-        onPress={() => routeNotification(router, { ...item.data, type: item.type })}
-      >
-        <View
-          style={[styles.dot, !unread && styles.dotHidden]}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
-        <View style={styles.rowText}>
-          <Text style={styles.rowTitle}>{item.title}</Text>
-          <Text style={styles.rowBody}>{item.body}</Text>
-          <Text style={styles.rowTime}>{ago}</Text>
-        </View>
-      </AppPressable>
+      <View>
+        <AppPressable
+          style={styles.row}
+          accessibilityRole="button"
+          accessibilityLabel={inboxRowLabel(item, ago, unread)}
+          onPress={() => routeNotification(router, { ...item.data, type: item.type })}
+        >
+          <View
+            style={[styles.dot, !unread && styles.dotHidden]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+          <View style={styles.rowText}>
+            <Text style={styles.rowTitle}>{item.title}</Text>
+            <Text style={styles.rowBody}>{item.body}</Text>
+            <Text style={styles.rowTime}>{ago}</Text>
+            {item.festivalName ? <Text style={styles.rowTime}>{item.festivalName}</Text> : null}
+          </View>
+        </AppPressable>
+        <InboxArtist setId={item.data.setId} />
+      </View>
     );
   };
 
@@ -65,10 +88,7 @@ export default function InboxScreen() {
     !loaded && loading ? (
       <ActivityIndicator style={styles.spinner} color={t.colors.accent.aqua} />
     ) : error && items.length === 0 ? (
-      <View style={styles.message}>
-        <Text style={styles.errorText}>{error}</Text>
-        {retry}
-      </View>
+      <LoadErrorState title={error} action={{ label: INBOX_COPY.retry, onPress: () => void load() }} />
     ) : (
       <FlatList
         data={items}
@@ -77,7 +97,7 @@ export default function InboxScreen() {
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         refreshing={loading}
         onRefresh={() => void load()}
-        contentContainerStyle={{ paddingBottom: bottomPad }}
+        contentContainerStyle={[{ paddingBottom: bottomPad }, items.length === 0 && styles.emptyGrow]}
         ListHeaderComponent={
           error ? (
             <View style={styles.message}>
@@ -86,7 +106,7 @@ export default function InboxScreen() {
             </View>
           ) : undefined
         }
-        ListEmptyComponent={loaded ? <Text style={styles.footnote}>{INBOX_COPY.empty}</Text> : undefined}
+        ListEmptyComponent={loaded && !error ? <EmptyState ghostRow="inbox" title={INBOX_COPY.emptyTitle} message={INBOX_COPY.emptyBody} /> : undefined}
         ListFooterComponent={<Text style={styles.footnote}>{INBOX_COPY.footnote}</Text>}
       />
     );
@@ -101,6 +121,7 @@ export default function InboxScreen() {
 
 const useStyles = makeStyles((t) => ({
   screen: { flex: 1, backgroundColor: t.colors.bg.primary },
+  emptyGrow: { flexGrow: 1 },
   spinner: { marginTop: t.spacing[8] },
   row: {
     minHeight: 56,
@@ -122,6 +143,10 @@ const useStyles = makeStyles((t) => ({
   rowTitle: { ...typeStyle('body', 600), color: t.colors.text.primary },
   rowBody: { ...typeStyle('caption'), color: t.colors.text.primary },
   rowTime: { ...typeStyle('caption'), color: t.colors.text.secondary },
+  artistLine: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1], paddingHorizontal: t.spacing[4], paddingBottom: t.spacing[3], paddingLeft: t.spacing[4] + 8 + t.spacing[3] },
+  artistPrefix: { ...typeStyle('caption'), color: t.colors.text.secondary },
+  artistName: { flexShrink: 1 },
+  artistLink: { ...typeStyle('caption', 600), color: t.colors.accent.aqua },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: t.colors.border.light },
   message: { padding: t.spacing[4], gap: t.spacing[2], alignItems: 'flex-start' },
   errorText: { ...typeStyle('body'), color: t.colors.text.secondary },

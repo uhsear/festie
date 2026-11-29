@@ -170,6 +170,11 @@ export interface FestivalDataActions {
    */
   toggleInterest: (entryId: string) => Promise<void>;
   /**
+   * Pick an act that has no set yet, like a set: the priority its picks get when a set covers it, or
+   * null to clear the mark. Same clientId as toggleInterest, so offline changes collapse to the last one.
+   */
+  setInterestPriority: (entryId: string, priority: Priority | null) => Promise<void>;
+  /**
    * Send a guest's open marks to the account at sign-in, per festival. Marks on acts that left the
    * lineup are dropped. Concurrent calls share one in-flight promise.
    */
@@ -233,6 +238,8 @@ export function selectMyInterests(state: FestivalDataState): Record<string, Inte
 // views read ({ id, userId, name, picks }) — never notes/reminders/etag — and
 // capped to MAX_CACHED_PROFILES so a large festival can't bloat the blob.
 const MAX_CACHED_PROFILES = 60;
+// Device-clock slack before a response Date counts as older than now.
+const RESPONSE_DATE_SKEW_MS = 2 * 60_000;
 
 /** Strip a profile down to the crew-overlap/digest essentials for persistence. */
 function slimProfileForCache(p: Profile): Pick<Profile, 'id' | 'userId' | 'name' | 'picks'> {
@@ -310,6 +317,57 @@ function setGuestFestivalInterests(
 ): void {
   const { [festivalId]: _old, ...others } = get().guestInterests;
   set({ guestInterests: Object.keys(marks).length > 0 ? { ...others, [festivalId]: marks } : others });
+}
+
+/** What one mark write does: the optimistic mark (undefined removes it) and the PUT body. */
+type InterestWrite = { mark: InterestMark | undefined; body: Record<string, unknown> };
+
+/**
+ * One mark write: on the device for a guest, else optimistic plus a delta PUT. Each act has its own
+ * clientId, so queued offline writes on one act collapse to the last one. A failure rolls the mark back.
+ */
+async function writeInterest(
+  get: () => FestivalDataStore,
+  set: (partial: Partial<FestivalDataStore>) => void,
+  entryId: string,
+  plan: (prev: InterestMark | undefined) => InterestWrite,
+): Promise<void> {
+  if (isGuestWrite(get)) {
+    const festivalId = guestFestivalKey(get().currentFestivalId);
+    const next = { ...(get().guestInterests[festivalId] ?? {}) };
+    const { mark } = plan(next[entryId]);
+    if (mark) next[entryId] = mark;
+    else delete next[entryId];
+    setGuestFestivalInterests(get, set, festivalId, next);
+    return;
+  }
+  if (!get().currentProfile) {
+    try {
+      await joinBeforeWrite(get, get().currentFestivalId);
+    } catch (err) {
+      set({ error: mapErrorToUserMessage(err, 'Failed to save your mark') });
+      throw err;
+    }
+  }
+  // Snapshot only the one key this call owns (see rollbackKeys).
+  const prevMark = get().currentProfile?.interests?.[entryId];
+  set({ error: null });
+  try {
+    const { currentProfile } = get();
+    if (!currentProfile) {
+      throw new Error('No active profile -- select a festival first');
+    }
+    const { mark, body } = plan(currentProfile.interests?.[entryId]);
+    const interests = { ...(currentProfile.interests ?? {}) };
+    if (mark) interests[entryId] = mark;
+    else delete interests[entryId];
+    // Optimistic, so the control fills at once even offline (the PUT is then queued).
+    set({ currentProfile: { ...currentProfile, interests } });
+    await trackedPut(get, set, `/profiles/${currentProfile.id}`, body, `interest-${currentProfile.id}-${entryId}`);
+  } catch (err) {
+    rollbackKeys(get, set, 'interests', { [entryId]: prevMark }, mapErrorToUserMessage(err, 'Failed to save your mark'));
+    throw err;
+  }
 }
 
 /** The count for the "now have sets" toast, in the wording the plan fixes. */
@@ -482,7 +540,14 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     set({ isLoading: true, error: null, currentFestivalId: festivalId });
     try {
       // Festival detail is public; profiles require auth (401 for guests).
-      const detail = await withRetry(() => api.get<FestivalDetailResponse>(`/festivals/${festivalId}`));
+      let responseDate = null as string | null;
+      const detail = await withRetry(() =>
+        api.get<FestivalDetailResponse>(`/festivals/${festivalId}`, {
+          onResponse: (res) => {
+            responseDate = res.headers.get('Date');
+          },
+        }),
+      );
       let profiles: Profile[] = [];
       let pickCounts: Record<string, number> | null = null;
       let profilesFetchFailed = false;
@@ -539,6 +604,24 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         return;
       }
 
+      // The festival GET is answered by the web service worker (StaleWhileRevalidate), so a 200
+      // is not proof of a fresh fetch, online or off. A cached response keeps the Date header of the
+      // server reply it stored: stamp that, so the label shows the real age. Without a usable Date,
+      // fall back to the offline signal: offline never stamps fresh, and the previous stamp only
+      // carries over when it belongs to this same festival.
+      const servedOffline = isOffline() || (typeof navigator !== 'undefined' && navigator.onLine === false);
+      const now = Date.now();
+      const serverMs = responseDate ? Date.parse(responseDate) : NaN;
+      let festivalCachedAt: number | null;
+      if (Number.isFinite(serverMs)) {
+        // Inside the skew window a fresh reply from a slightly-off device clock still reads "just now".
+        festivalCachedAt = now - serverMs > RESPONSE_DATE_SKEW_MS ? serverMs : now;
+      } else if (servedOffline) {
+        festivalCachedAt = prevState.currentFestival?.id === festivalId ? prevState._festivalCachedAt : null;
+      } else {
+        festivalCachedAt = now;
+      }
+
       set({
         // Re-assert the id alongside the data: an async persist rehydration
         // finishing mid-fetch can overwrite the id set at the top of this
@@ -554,7 +637,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
         pickCounts: pickCounts ?? (prevState._cachedFestivalId === festivalId ? prevState.pickCounts : {}),
         currentProfile,
         isLoading: false,
-        _festivalCachedAt: Date.now(),
+        _festivalCachedAt: festivalCachedAt,
         _cachedFestivalId: festivalId,
         _profilesCachedAt: profilesAreFresh ? Date.now() : prevState._profilesCachedAt,
         pickSync: {},
@@ -1031,49 +1114,19 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     }
   },
 
-  toggleInterest: async (entryId: string) => {
-    if (isGuestWrite(get)) {
-      const festivalId = guestFestivalKey(get().currentFestivalId);
-      const next = { ...(get().guestInterests[festivalId] ?? {}) };
-      if (next[entryId]) delete next[entryId];
-      else next[entryId] = { state: 'open' };
-      setGuestFestivalInterests(get, set, festivalId, next);
-      return;
-    }
-    if (!get().currentProfile) {
-      try {
-        await joinBeforeWrite(get, get().currentFestivalId);
-      } catch (err) {
-        set({ error: mapErrorToUserMessage(err, 'Failed to save your mark') });
-        throw err;
-      }
-    }
-    // Snapshot only the one key this call owns (see rollbackKeys).
-    const prevMark = get().currentProfile?.interests?.[entryId];
-    set({ error: null });
-    try {
-      const { currentProfile } = get();
-      if (!currentProfile) {
-        throw new Error('No active profile -- select a festival first');
-      }
-      const marked = !!currentProfile.interests?.[entryId];
-      const interests = { ...(currentProfile.interests ?? {}) };
-      if (marked) delete interests[entryId];
-      else interests[entryId] = { state: 'open' };
-      // Optimistic, so the toggle fills at once even offline (the PUT is then queued).
-      set({ currentProfile: { ...currentProfile, interests } });
-      await trackedPut(
-        get,
-        set,
-        `/profiles/${currentProfile.id}`,
-        marked ? { interestRemove: [entryId] } : { interestAdd: [entryId] },
-        `interest-${currentProfile.id}-${entryId}`,
-      );
-    } catch (err) {
-      rollbackKeys(get, set, 'interests', { [entryId]: prevMark }, mapErrorToUserMessage(err, 'Failed to save your mark'));
-      throw err;
-    }
-  },
+  toggleInterest: (entryId: string) =>
+    writeInterest(get, set, entryId, (prev) =>
+      prev
+        ? { mark: undefined, body: { interestRemove: [entryId] } }
+        : { mark: { state: 'open' }, body: { interestAdd: [entryId] } },
+    ),
+
+  setInterestPriority: (entryId: string, priority: Priority | null) =>
+    writeInterest(get, set, entryId, (prev) =>
+      priority === null
+        ? { mark: undefined, body: { interestRemove: [entryId] } }
+        : { mark: { ...(prev ?? { state: 'open' }), priority }, body: { interestPriority: { [entryId]: priority } } },
+    ),
 
   // Guest-mark merge, run at the end of mergeGuestPicks (so after login, register and each checkSession).
   // Per festival: POST /profiles gets or creates the profile, then the guest's open marks that are still
@@ -1108,9 +1161,13 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
               : ((await api.get<FestivalDetailResponse>(`/festivals/${festivalId}`)).lineup ?? []);
           const ids = guestInterestIdsToMerge(guest, profile.interests, new Set(lineup.map((entry) => entry.id)));
           for (let i = 0; i < ids.length; i += INTEREST_BATCH) {
+            const batch = ids.slice(i, i + INTEREST_BATCH);
+            const priorities = Object.fromEntries(
+              batch.flatMap((id) => (guest[id]?.priority ? [[id, guest[id]!.priority]] : [])),
+            );
             await api.put(
               `/profiles/${profile.id}`,
-              { interestAdd: ids.slice(i, i + INTEREST_BATCH) },
+              { interestAdd: batch, ...(Object.keys(priorities).length > 0 ? { interestPriority: priorities } : {}) },
               { clientId: `interest-merge-${profile.id}-${i}`, offlineLabel: 'Update marks' },
             );
           }

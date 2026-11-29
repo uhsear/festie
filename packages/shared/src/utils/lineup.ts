@@ -3,7 +3,8 @@ import { festivalPhase } from './festivalTime';
 import { formatTime } from './format';
 import { coverLineup, entryDayIndex, lineupNameKey, type LineupCover } from './lineupCover';
 import { byStartTime, formatDayChip } from './scheduleFormat';
-import { foldSearch } from './setSearch';
+import { dayHasTimedSets } from './scheduleFilters';
+import { joinedArtistNames, searchMatcher } from './setSearch';
 
 // Everything the attendee lineup (web today, mobile from phase A5) decides: the badge on a row, the
 // header counts, search, which rows show on which day, and how they group. Web and mobile render
@@ -124,12 +125,13 @@ export function announcedActsLine(lineup: readonly Pick<LineupEntry, 'status'>[]
   return `${count} announced ${count === 1 ? 'act' : 'acts'}. Edit them on the web.`;
 }
 
-/** Case- and accent-insensitive substring match on the poster name and on every artist name. */
+/** Case-, accent- and punctuation- and space-insensitive substring match on the poster name and on every artist name. */
 export function lineupEntryMatchesSearch(entry: LineupEntry, query: string): boolean {
-  const q = foldSearch(query.trim());
-  if (!q) return true;
-  if (entry.displayName && foldSearch(entry.displayName).includes(q)) return true;
-  return entry.artists.some((artist) => foldSearch(artist.name).includes(q));
+  const matches = searchMatcher(query);
+  if (!matches) return true;
+  if (entry.displayName && matches(entry.displayName)) return true;
+  if (entry.artists.some((artist) => matches(artist.name))) return true;
+  return matches(joinedArtistNames(entry.artists));
 }
 
 /** Announced acts that match a search, across every day, for the "Announced acts" group under set results. */
@@ -279,17 +281,29 @@ export function lineupReplacesEmptyState(model: AnnouncedLineupModel, searchQuer
   );
 }
 
+/** Whether the grid says "Set times aren't out yet" for a day: no set on it has a time and the festival is not over. */
+export function dayTimesNotOut(
+  festival: Festival | null | undefined,
+  days: readonly FestivalDay[] | null | undefined,
+  daySets: readonly FestivalSet[],
+  now: number = Date.now(),
+): boolean {
+  return !dayHasTimedSets(daySets) && festivalPhase(festival, days, new Date(now)) !== 'post';
+}
+
 /**
- * What the follow banner says for the festival on screen. Null when a set has a time (or the festival
- * is a draft): there is nothing left to wait for. 'days' when no act has a day yet, so the banner
+ * What the follow banner says for the festival on screen. Null when a set has a time, the festival
+ * is a draft, or the festival is over: there is nothing left to wait for. 'days' when no act has a day yet, so the banner
  * names days as well as set times. 'times' otherwise.
  */
 export function setTimesBannerKind(
   festival: Festival | null | undefined,
   days: readonly FestivalDay[] | null | undefined,
   sets: readonly FestivalSet[] | null | undefined,
+  now: number = Date.now(),
 ): 'days' | 'times' | null {
   if (!festival || festival.publishedAt === null) return null;
+  if (festivalPhase(festival, days, new Date(now)) === 'post') return null;
   const allSets = sets ?? [];
   if (allSets.some((set) => !!set.startTime)) return null;
   if (allSets.length > 0) return 'times';
@@ -297,4 +311,49 @@ export function setTimesBannerKind(
     (entry) => entry.status !== 'cancelled' && entryDayIndex(entry, [...(days ?? [])]) >= 0,
   );
   return lineupHasDay ? 'times' : 'days';
+}
+
+/** The prefix on a placeholder set's id, so it can never collide with a real set id. */
+export const LINEUP_CARD_ID_PREFIX = 'lineup:';
+
+/**
+ * A set-shaped placeholder for an act that has no set yet, so it renders in the same set card as a
+ * timed set: no stage and no time, which the card shows as "Stage TBA" and "Time TBA". It is never sent
+ * to the server: the card picks it through the act's interest mark, which becomes a real pick when a
+ * set covers the act.
+ */
+export function lineupEntryCardSet(entry: LineupEntry, cover: LineupCover | undefined, festivalId: string): FestivalSet {
+  return {
+    id: `${LINEUP_CARD_ID_PREFIX}${entry.id}`,
+    festivalId,
+    stageId: '',
+    startTime: '',
+    endTime: '',
+    dayIndex: cover && cover.state !== 'scheduled' && cover.dayIndex >= 0 ? cover.dayIndex : undefined,
+    artists: entry.artists,
+    displayName: entry.displayName ?? undefined,
+    createdAt: entry.announcedAt,
+    updatedAt: entry.announcedAt,
+  };
+}
+
+/**
+ * The acts with no set that show as cards under the selected day's sets: the day's acts and the
+ * "Day TBA" acts, or every matching act during a search. A stage, genre or "View as" filter hides them
+ * (they have no stage or genre, and a crew mate's marks are private). "My picks" keeps the marked ones,
+ * under the same rule as sets: it applies only once the viewer has a pick or a mark.
+ */
+export function unscheduledCardEntries(
+  model: AnnouncedLineupModel,
+  o: {
+    query: string;
+    narrowed: boolean;
+    onlyMine: boolean;
+    hasPicks: boolean;
+    marks: Record<string, unknown> | null | undefined;
+  },
+): LineupEntry[] {
+  if (!model.visible || o.narrowed) return [];
+  const entries = o.query.trim() ? searchLineupEntries(model.lineup, model.cover, o.query) : model.selection.active;
+  return o.onlyMine && o.hasPicks ? entries.filter((entry) => !!o.marks?.[entry.id]) : entries;
 }

@@ -17,7 +17,6 @@ import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 import Switch from '../ui/Switch';
-import SosRaiseButton from './SosRaiseButton';
 import CheckInCard from './CheckInCard';
 import { BeaconButton } from './BeaconOverlay';
 
@@ -112,11 +111,9 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
     }
   }
 
-  const showSos = sosList.length > 0;
   const clearMine = clearTarget?.userId === currentUserId;
-  const ownSosActive = sosList.some((e) => e.userId === currentUserId);
   const showChooser = chooserOpen && !isSharingThisCrew && !lowPowerMode;
-  // Duration buttons, the default first so it is first in focus order.
+  // Duration buttons in ascending order; the default is marked, not moved.
   const durationChoices = showChooser
     ? liveShareOptions({
         days: festivalDays,
@@ -126,17 +123,11 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
       })
     : null;
   const orderedOptions = durationChoices
-    ? [...durationChoices.options].sort(
-        (a, b) => Number(b.id === durationChoices.defaultId) - Number(a.id === durationChoices.defaultId),
-      )
+    ? [...durationChoices.options].sort((a, b) => a.ms - b.ms)
     : [];
 
   return (
     <div className="space-y-2">
-      {/* ── Send SOS: top of the Meet tab. Hidden while your own SOS is active
-          (the banner below carries "I'm safe"), as on mobile. ─────────────── */}
-      {!ownSosActive && <SosRaiseButton crewId={crewId} alerting={showSos} />}
-      <p className="text-xs text-text-muted">For emergencies — alerts your whole crew. Needs signal to send.</p>
       <CheckInCard crewId={crewId} />
 
       {/* ── Active SOS banners (crew-wide, prominent) ──────────────────────────
@@ -155,7 +146,7 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
             role="alert"
             aria-atomic="true"
             data-testid="sos-banner"
-            className="rounded-lg border-2 border-accent-coral bg-accent-coral/15 p-3 space-y-2 animate-[card-in_220ms_var(--ease-out,ease-out)_both] motion-reduce:!animate-none"
+            className="rounded-xl border-2 border-accent-coral bg-accent-coral/15 p-3 space-y-2 animate-[card-in_var(--duration-med)_var(--ease-out)_both] motion-reduce:!animate-none"
           >
             <div className="flex items-start gap-2">
               <AlertCircle className="w-5 h-5 text-accent-coral shrink-0 mt-0.5" aria-hidden="true" />
@@ -169,7 +160,7 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              {entry.position && (
+              {entry.position && !isMine && (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -195,7 +186,7 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
       })}
 
       {/* ── Share toggle ──────────────────────────────────────── */}
-      <div className="flex flex-col gap-2 rounded-lg border border-border bg-bg-card p-3">
+      <div className="flex flex-col gap-2 rounded-xl border border-border bg-bg-card p-3">
         <div className="flex items-center gap-3">
           <MapPin className="w-5 h-5 text-text-secondary shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1">
@@ -243,7 +234,7 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
               </>
             ) : (
               <>
-                <label className="flex items-start gap-2 text-sm text-text-primary">
+                <label className="flex items-start gap-2 min-h-11 text-sm text-text-primary">
                   <input
                     type="checkbox"
                     checked={shareBattery}
@@ -263,6 +254,9 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
                     onClick={() => startSharing(option.ms)}
                   >
                     {option.label}
+                    {option.id === durationChoices?.defaultId && (
+                      <span className="ml-2 text-xs font-normal opacity-80">{LIVE_SHARE_COPY.recommended}</span>
+                    )}
                   </Button>
                 ))}
               </>

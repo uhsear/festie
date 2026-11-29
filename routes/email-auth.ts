@@ -5,9 +5,11 @@
 /**
  * Email-Related Auth Routes (split from auth.js for maintainability)
  * POST /forgot-password   - Request password reset email
- * GET  /verify-email      - Verify email address via token link
+ * POST /verify-email      - Verify email address (the web confirm page posts the emailed token)
+ * GET  /verify-email      - Legacy link: redirects to the confirm page without consuming the token
  * POST /resend-verification - Resend email verification (authenticated)
  * POST /reset-password    - Reset password via emailed token
+ * GET|POST /unsubscribe   - One-click unsubscribe from marketing email (signed link, no sign-in)
  * (GET /reset-password lives in routes/pages.ts: it checks the link and hands it to the SPA.)
  *
  * AUDIT FIX (2026-04-14, DEFERRED FIX AGENT 1):
@@ -21,8 +23,11 @@
 import crypto from 'crypto';
 import type { Router } from 'express';
 import { createEmailWindowLimit, createPasswordResetRateLimit } from '../lib/rate-limiting';
-import { sendEmailChangedEmail, sendPasswordResetEmail, sendVerificationEmail } from '../lib/email';
+import { sendEmailChangedEmail, sendPasswordResetEmail, sendVerificationEmail, unsubscribeSecret, verifyEmailUrl, verifyUnsubscribeToken } from '../lib/email';
 import { escapeHtml } from '../lib/helpers/sanitize';
+import { designCss, festieLockupHtml, headSnippet } from '../lib/design-css';
+import { colors } from '../packages/shared/src/tokens/colors';
+import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import type { RouteDeps } from '../lib/types';
 
 export default function createEmailAuthRoutes(deps: RouteDeps): Router {
@@ -67,6 +72,32 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
 
   const router = express.Router();
 
+  async function sendResetLink(cleanEmail: string) {
+    const user = await stores.emailTokens.findUserByEmail(cleanEmail);
+    if (!user) return;
+
+    // Invalidate any existing reset tokens for this user
+    await stores.emailTokens.invalidateResetTokens(user.id);
+
+    // Generate new reset token
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+    await stores.emailTokens.createResetToken(user.id, tokenHash);
+
+    const resetUrl = `${config.PUBLIC_ORIGIN}/reset-password?token=${resetToken}`;
+    const sent = await sendPasswordResetEmail({ to: cleanEmail, username: user.username, resetUrl, config, log, redis: deps.redis });
+    if (!sent) {
+      // The response stays identical so it cannot reveal accounts. sendEmail has already logged
+      // the provider error; this line says which request lost its reset mail.
+      log.warn('forgot-password:email-failed', {
+        userId: user.id,
+        reason: config.RESEND_API_KEY ? 'send-failed' : 'RESEND_API_KEY not configured',
+      });
+    }
+
+    log.info('forgot-password:requested', { userId: user.id });
+  }
+
   // ── POST /forgot-password — request password reset email ─────────────
   router.post(
     '/forgot-password',
@@ -87,34 +118,11 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
           return sendSuccess(res, { message: successMsg });
         }
 
-        const user = await stores.emailTokens.findUserByEmail(cleanEmail);
-
-        if (!user) {
-          // Timing-safe: add small delay to match the email-send path
-          await new Promise((r) => setTimeout(r, 200 + Math.random() * 300));
-          return sendSuccess(res, { message: successMsg });
-        }
-
-        // Invalidate any existing reset tokens for this user
-        await stores.emailTokens.invalidateResetTokens(user.id);
-
-        // Generate new reset token
-        const resetToken = crypto.randomBytes(32).toString('hex');
-        const tokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
-        await stores.emailTokens.createResetToken(user.id, tokenHash);
-
-        const resetUrl = `${config.PUBLIC_ORIGIN}/reset-password?token=${resetToken}`;
-        const sent = await sendPasswordResetEmail({ to: cleanEmail, username: user.username, resetUrl, config, log, redis: deps.redis });
-        if (!sent) {
-          // The response stays identical so it cannot reveal accounts. sendEmail has already logged
-          // the provider error; this line says which request lost its reset mail.
-          log.warn('forgot-password:email-failed', {
-            userId: user.id,
-            reason: config.RESEND_API_KEY ? 'send-failed' : 'RESEND_API_KEY not configured',
-          });
-        }
-
-        log.info('forgot-password:requested', { userId: user.id, email: cleanEmail });
+        // Answer before any lookup or send: a known and an unknown address then return in the same time.
+        // That work is detached, so its failures are logged here and never reach the caller.
+        // Accepted risk: shutdown does not wait for it, so a restart in that window loses the email.
+        // The user can request another link, and the loss shows in the log.
+        void sendResetLink(cleanEmail).catch((error: any) => log.error('forgot-password failed', { error: error?.message ?? String(error) }));
         return sendSuccess(res, { message: successMsg });
       } catch (error: any) {
         log.error('forgot-password failed', { error: error.message });
@@ -123,43 +131,31 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
     },
   );
 
-  // ── GET /verify-email — verify email address via token link ──────────
-  // This endpoint is dual-purpose: it is the target of the link in a
-  // verification email (clicked from a browser → friendly HTML page) but it
-  // must also honour the JSON `{ data, error }` API contract for clients that
-  // explicitly ask for it. We content-negotiate on the `Accept` header: a
-  // client that prefers `application/json` (and is not asking for HTML) gets
-  // JSON via sendSuccess/sendError; everyone else (browsers, `Accept: */*`)
-  // gets the rendered HTML page. The HTML branch sets an explicit
-  // `Content-Type: text/html; charset=utf-8` so browsers parse it as markup
-  // rather than sniffing/defaulting to plain text.
-  router.get('/verify-email', rateLimit(10, 'verify-email'), async (req: any, res: any) => {
-    // True when the caller is an API client that wants JSON, not the HTML page.
-    const accept = String(req.headers?.accept || '');
-    const wantsJson = /application\/json/i.test(accept) && !/text\/html/i.test(accept);
+  // ── verify-email ──────────────────────────────────────────────────────
+  // The emailed link opens the web confirm page (/verify-email in the SPA),
+  // which POSTs the token here. A GET must never consume a token: mail
+  // scanners prefetch links and would burn it before the person clicks.
+  // Both verbs share runVerification, so the sign-out rules below hold for each.
+  type VerifyOutcome = {
+    status: number;
+    message: string;
+    code?: string;
+    data?: { verified: true; email: string; sessionsRevoked: boolean };
+  };
 
-    const sendHtml = (status: number, title: string, message: string, action: VerifyAction) => {
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(status).send(_verifyEmailPage(status, title, message, action));
-    };
-
+  const runVerification = async (token: string): Promise<VerifyOutcome> => {
     try {
-      const token = String(req.query.token || '').trim();
-      if (!token || !/^[a-f0-9]{64}$/.test(token)) {
-        return wantsJson
-          ? sendError(res, 400, 'Invalid verification link', ErrorCodes.INVALID_INPUT)
-          : sendHtml(400, 'Link not valid', 'Invalid verification link.', OPEN_FESTIE);
-      }
-
       const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
       // Atomic claim: the UPDATE ... RETURNING is the only place a token is
       // consumed, so two concurrent clicks on one link cannot both proceed.
       const tokenRow = await stores.emailTokens.consumeVerificationToken(tokenHash);
 
       if (!tokenRow) {
-        return wantsJson
-          ? sendError(res, 400, 'This verification link has expired or already been used', ErrorCodes.INVALID_INPUT)
-          : sendHtml(400, 'Link expired', 'This verification link has expired or already been used.', OPEN_FESTIE);
+        return {
+          status: 400,
+          message: 'This verification link has expired or already been used',
+          code: ErrorCodes.INVALID_INPUT,
+        };
       }
 
       const { user_id: userId, email: verifiedEmail } = tokenRow;
@@ -182,11 +178,12 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
         // as a 500 marked retryable, which no retry could ever satisfy.
         if (writeError?.code !== '23505') throw writeError;
         log.warn('email:verify-address-taken', { userId });
-        const takenMsg =
-          'That address is now in use by another account. Request the email change again from your account settings.';
-        return wantsJson
-          ? sendError(res, 409, takenMsg, ErrorCodes.ALREADY_EXISTS)
-          : sendHtml(409, 'Address already in use', takenMsg, OPEN_FESTIE);
+        return {
+          status: 409,
+          message:
+            'That address is now in use by another account. Request the email change again from your account settings.',
+          code: ErrorCodes.ALREADY_EXISTS,
+        };
       }
       invalidateUserCache();
 
@@ -213,21 +210,103 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
       }
 
       log.info('email:verified', { userId, email: verifiedEmail, identityMoved });
-      return wantsJson
-        ? sendSuccess(res, { verified: true, email: verifiedEmail, sessionsRevoked: identityMoved })
-        : identityMoved
-          ? sendHtml(
-              200,
-              'Email changed',
-              'Your email address is confirmed. Every device has been signed out for security — please sign in again.',
-              SIGN_IN,
-            )
-          : sendHtml(200, 'Email verified', 'Your email is confirmed. You can keep using Festie.', OPEN_FESTIE);
+      return { status: 200, message: '', data: { verified: true, email: verifiedEmail, sessionsRevoked: identityMoved } };
     } catch (error: any) {
       log.error('verify-email failed', { error: error.message });
-      return wantsJson
-        ? sendError(res, 500, 'Something went wrong', ErrorCodes.INTERNAL_ERROR)
-        : sendHtml(500, 'Something went wrong', 'Something went wrong. Please try again.', OPEN_FESTIE);
+      return { status: 500, message: 'Something went wrong', code: ErrorCodes.INTERNAL_ERROR };
+    }
+  };
+
+  const sendVerifyJson = (res: any, out: VerifyOutcome) =>
+    out.data ? sendSuccess(res, out.data) : sendError(res, out.status, out.message, out.code);
+
+  // POST /verify-email — the confirm page's button. Public: the token is the credential.
+  router.post('/verify-email', rateLimit(10, 'verify-email'), validate(schemas.verifyEmail), async (req: any, res: any) =>
+    sendVerifyJson(res, await runVerification(req.validatedBody.token)),
+  );
+
+  // GET /verify-email — kept for one release for links already in inboxes.
+  // Browsers (and link scanners) get a redirect to the confirm page and
+  // consume nothing; a client that asks for JSON is an API caller, not a
+  // prefetch, and still consumes. A malformed link keeps the error page.
+  router.get('/verify-email', rateLimit(10, 'verify-email'), async (req: any, res: any) => {
+    // True when the caller is an API client that wants JSON, not the HTML page.
+    const accept = String(req.headers?.accept || '');
+    const wantsJson = /application\/json/i.test(accept) && !/text\/html/i.test(accept);
+    const token = String(req.query.token || '').trim();
+
+    if (!/^[a-f0-9]{64}$/.test(token)) {
+      if (wantsJson) return sendError(res, 400, 'Invalid verification link', ErrorCodes.INVALID_INPUT);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.status(400).send(_verifyEmailPage(400, 'Link not valid', 'Invalid verification link.', OPEN_FESTIE));
+    }
+    if (!wantsJson) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.redirect(302, `/verify-email?token=${token}`);
+    }
+    return sendVerifyJson(res, await runVerification(token));
+  });
+
+  // ── GET|POST /unsubscribe — one-click unsubscribe from re-engagement email ──
+  // The link in every marketing email carries a signed per-user token (lib/email.ts), so it works
+  // without a sign-in. Only POST changes anything (RFC 8058): mail scanners and link previewers open
+  // GET links on delivery. GET shows a confirmation page whose button POSTs; a mail client's one-click
+  // sends the same POST with `List-Unsubscribe=One-Click`.
+  // It turns off the three switches that gate re-engagement email: new lineups, crew re-forms and wrap-ups.
+  async function unsubscribeUserId(token: unknown): Promise<string | null> {
+    const userId = verifyUnsubscribeToken(token, unsubscribeSecret(config));
+    return userId && (await getUserById(userId)) ? userId : null;
+  }
+
+  const sendUnsubscribePage = (res: any, status: number, title: string, message: string, form?: UnsubscribeForm, action = OPEN_FESTIE) => {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(status).send(_verifyEmailPage(status, title, message, action, 'Unsubscribe', { retryHint: false, form }));
+  };
+  const INVALID_LINK = 'This unsubscribe link is not valid. You can turn these emails off in your Festie notification settings.';
+  const sendInvalidLinkPage = (res: any) => sendUnsubscribePage(res, 400, 'Link not valid', INVALID_LINK, undefined, NOTIFICATION_SETTINGS);
+
+  router.get('/unsubscribe', rateLimit(120, 'email-unsubscribe'), async (req: any, res: any) => {
+    try {
+      const token = typeof req.query.token === 'string' ? req.query.token : '';
+      if (!(await unsubscribeUserId(token))) return sendInvalidLinkPage(res);
+      return sendUnsubscribePage(
+        res,
+        200,
+        'Unsubscribe from Festie emails?',
+        'This turns off Festie lineup, crew re-form and wrap-up emails and alerts for you.',
+        { action: `/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page`, label: 'Unsubscribe' },
+      );
+    } catch (error: any) {
+      log.error('unsubscribe failed', { error: error.message });
+      return sendUnsubscribePage(res, 500, 'Something went wrong', 'Something went wrong. Please try again.');
+    }
+  });
+
+  router.post('/unsubscribe', rateLimit(120, 'email-unsubscribe'), async (req: any, res: any) => {
+    // The confirmation page marks its form action `from=page`; a mail client's one-click does not and gets JSON.
+    const fromPage = req.query.from === 'page';
+    try {
+      const userId = await unsubscribeUserId(req.query.token);
+      if (!userId) {
+        return fromPage ? sendInvalidLinkPage(res) : sendError(res, 400, 'Invalid unsubscribe link', ErrorCodes.INVALID_INPUT);
+      }
+      const prefs = await stores.notificationPrefs.get(userId);
+      await stores.notificationPrefs.upsert({ ...prefs, lineupDrops: 0, crewReformed: 0, wrapReady: 0 });
+      log.info('email:unsubscribed', { userId });
+      return fromPage
+        ? sendUnsubscribePage(
+            res,
+            200,
+            'You are unsubscribed',
+            'We turned off Festie lineup, crew re-form and wrap-up emails and alerts for you. You can turn them back on in More, under Notifications.',
+          )
+        : sendSuccess(res, { unsubscribed: true });
+    } catch (error: any) {
+      log.error('unsubscribe failed', { error: error.message });
+      return fromPage
+        ? sendUnsubscribePage(res, 500, 'Something went wrong', 'Something went wrong. Please try again.')
+        : sendError(res, 500, 'Something went wrong', ErrorCodes.INTERNAL_ERROR);
     }
   });
 
@@ -262,7 +341,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
         user.email,
         config.EMAIL_VERIFY_TOKEN_TTL_HOURS,
       );
-      const verifyUrl = `${config.PUBLIC_ORIGIN}/api/v1/auth/verify-email?token=${verifyToken}`;
+      const verifyUrl = verifyEmailUrl(config, verifyToken);
       const sent = await sendVerificationEmail({ to: user.email, username: user.username, verifyUrl, config, log, redis: deps.redis });
       if (!sent) {
         return sendError(res, 503, 'We could not send the verification email. Try again in a few minutes.', ErrorCodes.SERVICE_UNAVAILABLE);
@@ -282,8 +361,10 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
   // TOKEN_EXPIRED lets clients tell a dead link from a weak password without matching text.
   const RESET_LINK_EXPIRED = 'This reset link has expired or was already used';
 
+  const hashResetToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
+
   async function resolveResetToken(token: string) {
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const tokenHash = hashResetToken(token);
 
     const consumed = await stores.emailTokens.consumeResetToken(tokenHash);
     if (consumed) return { userId: consumed.user_id };
@@ -303,7 +384,12 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
         if (newPassword !== confirmPassword) {
           return sendError(res, 400, 'Passwords do not match', ErrorCodes.INVALID_INPUT);
         }
-        const pwError = checkPasswordPolicy(newPassword);
+        // Look the account up without consuming the link, so the policy can reject a password that
+        // contains the username or email and the user can still retry with the same link.
+        const live = await stores.emailTokens.findResetToken(hashResetToken(token));
+        if (!live) return sendError(res, 400, RESET_LINK_EXPIRED, ErrorCodes.TOKEN_EXPIRED);
+        const owner = await getUserById(live.user_id);
+        const pwError = checkPasswordPolicy(newPassword, { username: owner?.username, email: owner?.email });
         if (pwError) {
           return sendError(res, 400, pwError, ErrorCodes.INVALID_INPUT);
         }
@@ -356,45 +442,59 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
 // ── Email verification result page ──────────────────────────────────────
 type VerifyAction = { label: string; href: string };
 const OPEN_FESTIE: VerifyAction = { label: 'Open Festie', href: '/' };
-const SIGN_IN: VerifyAction = { label: 'Sign in', href: '/login' };
+const NOTIFICATION_SETTINGS: VerifyAction = { label: 'Open notification settings', href: '/account' };
+// A POST form in place of the link button. `action` is a same-origin path built by the route.
+type UnsubscribeForm = { action: string; label: string };
 
-// Colours: Stage from packages/shared/src/tokens/colors.ts, Daylight from
-// colorsDaylight.ts (bg.primary, text.primary, text.secondary, accent.aqua).
+// Tokens, fonts, base rules and the pill CTA come from lib/design-css.ts. The status icon takes
+// `live` (success) and danger from the shared tokens, one value per scheme.
 // `action` carries fixed strings only; `title` too. `message` is escaped.
-function _verifyEmailPage(status: number, title: string, message: string, action: VerifyAction) {
+function _verifyEmailPage(
+  status: number,
+  title: string,
+  message: string,
+  action: VerifyAction,
+  pageTitle = 'Email Verification',
+  { retryHint: showRetryHint = true, form }: { retryHint?: boolean; form?: UnsubscribeForm } = {},
+) {
   const success = status < 400;
-  const icon = success ? '&#10003;' : '&#10007;';
-  const color = success ? '#22c55e' : '#ef4444';
-  // A 500 is not the link's fault, so it gets no "send another" advice.
+  // A page with a form asks a question, so it gets a neutral icon instead of a success check.
+  const icon = form ? '?' : success ? '&#10003;' : '&#10007;';
+  const tone = form ? 'var(--ds-text-secondary)' : success ? 'var(--ok)' : 'var(--ds-danger)';
+  // A 500 is not the link's fault, so it gets no "send another" advice; nor does a page that is not about a sign-in link.
   const retryHint =
-    !success && status !== 500
+    showRetryHint && !success && status !== 500
       ? '<p class="hint">Need a new link? Sign in to Festie and send another from your account.</p>'
       : '';
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark light">
-<title>Email Verification - Festie</title>
+<title>${pageTitle} - Festie</title>
+${headSnippet}
 <style>
-  :root { --bg: #0a0a0a; --text: #eaeaf2; --text-2: #9999bb; --accent: #00e8d0; --on-accent: #0a0a0a; --card: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.1); }
-  @media (prefers-color-scheme: light) {
-    :root { --bg: #f4f4f7; --text: #0b0b12; --text-2: #2e2e44; --accent: #00594f; --on-accent: #ffffff; --card: #ffffff; --border: rgba(0,0,0,0.1); }
-  }
-  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font-family: 'Segoe UI', Roboto, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; box-sizing: border-box; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 48px 32px; text-align: center; max-width: 400px; width: 100%; box-sizing: border-box; }
-  .icon { font-size: 48px; margin-bottom: 16px; color: ${color}; }
+${designCss}
+  :root { --ok: ${colors.live.text}; }
+  @media (prefers-color-scheme: light) { :root { --ok: ${colorsDaylight.live.text}; } }
+  body { padding: 16px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+  .card { background: var(--ds-card); border: 1px solid var(--ds-border); border-radius: 16px; padding: 40px 32px; text-align: center; max-width: 400px; width: 100%; }
+  .icon { font-size: 48px; margin: 16px 0; color: ${tone}; }
   h1 { font-size: 22px; margin: 0 0 12px; }
-  p { color: var(--text-2); font-size: 15px; line-height: 1.6; margin: 0; }
-  .btn { display: inline-block; margin-top: 24px; padding: 12px 24px; min-height: 44px; box-sizing: border-box; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
-  .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  p { color: var(--ds-text-secondary); font-size: 15px; line-height: 1.6; margin: 0; }
+  .ds-cta { margin-top: 24px; }
+  button.ds-cta { border: 0; cursor: pointer; }
   .hint { margin-top: 16px; font-size: 13px; }
 </style></head>
 <body>
 <main class="card">
+  ${festieLockupHtml()}
   <div class="icon" aria-hidden="true">${icon}</div>
   <h1>${title}</h1>
   <p>${escapeHtml(message)}</p>
-  <a class="btn" href="${action.href}">${action.label}</a>
+  ${
+    form
+      ? `<form method="post" action="${escapeHtml(form.action)}"><button class="ds-cta" type="submit">${form.label}</button></form>`
+      : `<a class="ds-cta" href="${action.href}">${action.label}</a>`
+  }
   ${retryHint}
 </main>
 </body>

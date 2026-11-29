@@ -5,6 +5,7 @@ import { PRIORITY_SYMBOLS, COPY } from '@festie/shared/constants';
 import PriorityIcon from '../ui/PriorityIcon';
 import { cn } from '../../lib/utils';
 import { avatarInk } from '../../lib/avatarInk';
+import ArtistName from '../features/ArtistName';
 
 export interface TBASectionProps {
   sets: FestivalSet[];
@@ -19,6 +20,8 @@ export interface TBASectionProps {
   onOpenDetail: (set: FestivalSet) => void;
   /** True when no set on the day has a time: swaps the heading for the "times aren't out yet" copy. */
   allTba?: boolean;
+  /** Extra classes for the card: the days-only page passes `flex-1` so the card fills the scroller instead of ending mid-page. */
+  className?: string;
 }
 
 export default function TBASection({
@@ -33,6 +36,7 @@ export default function TBASection({
   onSavePick,
   onOpenDetail,
   allTba,
+  className,
 }: TBASectionProps) {
   const groups = useMemo(
     () => groupUntimedByStage(sets, stages, currentFestival?.b2bSeparator),
@@ -41,12 +45,14 @@ export default function TBASection({
   return (
     <div
       className={cn(
-        'mt-5 p-[var(--space-8)]',
-        'bg-[var(--color-bg-card)] rounded-sm',
+        // Below md the grid shell drops its side padding (pages.css), so the card brings the 24px gutter itself.
+        'mt-5 max-md:mx-6 p-[var(--space-6)] flex flex-col',
+        'bg-[var(--color-bg-card)] rounded-lg',
         'border border-[var(--color-border)]',
         // fade-in animation kept via keyframe reference
-        'animate-[timeline-legend-fade_220ms_ease-out_both]',
+        'animate-[timeline-legend-fade_var(--duration-med)_var(--ease-out)_both]',
         'motion-reduce:!animate-none',
+        className,
       )}
     >
       {allTba ? (
@@ -61,23 +67,24 @@ export default function TBASection({
           TBA — Times Not Yet Announced
         </div>
       )}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-[var(--space-4)]">
+      {/* Columns flex from 220px and share the card width, so they start at the heading's edge instead of being centred in from it.
+          Each column is a tinted lane that stretches to the card's bottom, like the stage columns of the grid it will become. */}
+      <div className="grid flex-1 grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[var(--space-4)]">
         {groups.map((g) => (
-          <div key={g.stage?.id ?? 'unknown-stage'}>
+          <div key={g.stage?.id ?? 'unknown-stage'} className="rounded-b-sm bg-[var(--color-overlay-2)]">
             <div
               data-stage-header
-              className="mb-2 border-t-[3px] pt-1.5 text-[length:var(--font-size-12)] font-bold text-[var(--color-text-primary)]"
+              className="mb-2 border-t-[3px] px-2 pt-1.5 text-[length:var(--font-size-14)] font-bold text-[var(--color-text-primary)]"
               style={{ borderTopColor: g.stage ? getStageColor(g.stage.id) : 'var(--color-border)' }}
             >
               {g.stage?.name ?? COPY.grid.stageUnknown}{' '}
               <span className="font-normal text-[var(--color-text-muted)]">· {g.sets.length}</span>
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 px-2 pb-2">
         {g.sets.map((s, idx) => {
           const myPick = getMyPick(s.id);
           const others = getOtherPicks(s.id);
           const stage = stages.find((st) => st.id === s.stageId);
-          const stageColor = stage ? getStageColor(stage.id) : undefined;
           const dn = artistDisplayName(s, currentFestival?.b2bSeparator);
 
           return (
@@ -89,9 +96,9 @@ export default function TBASection({
                 'bg-[var(--color-bg-secondary)] rounded-sm',
                 'border border-[var(--color-border)]',
                 'cursor-pointer',
-                'transition-[transform,box-shadow] duration-150',
+                'transition-[scale,box-shadow] duration-(--duration-med)',
                 'ease-out',
-                'active:scale-[0.98]',
+                'press-scale',
                 'hover:bg-[var(--color-bg-hover)] hover:outline-2 hover:outline-[var(--color-accent-aqua)]',
                 'focus-visible:bg-[var(--color-bg-hover)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent-aqua)]',
                 'motion-reduce:!transition-none',
@@ -100,11 +107,7 @@ export default function TBASection({
                 myPick === 'want-to-see' && 'shadow-[inset_0_0_24px_var(--color-aqua-a12)]',
                 myPick === 'maybe' && 'shadow-[inset_0_0_24px_var(--color-amber-a12)]',
               )}
-              style={
-                stageColor
-                  ? ({ '--i': Math.min(idx, 20) } as React.CSSProperties)
-                  : ({ '--i': Math.min(idx, 20) } as React.CSSProperties)
-              }
+              style={{ '--i': idx } as React.CSSProperties}
             >
               {/* Positioned click overlay — keeps outer div non-interactive so
                   priority buttons inside don't trigger nested-interactive. */}
@@ -114,11 +117,13 @@ export default function TBASection({
                 aria-label={`${dn}${stage ? ' at ' + stage.name : ''}, time TBA${myPick ? ', priority: ' + myPick : ''}`}
                 onClick={() => onOpenDetail(s)}
               />
-              <div className="relative z-[2] pointer-events-none font-semibold text-sm mb-1">{dn}</div>
+              <div className="relative z-[2] pointer-events-none font-semibold text-sm mb-1">
+                <ArtistName set={s} separator={currentFestival?.b2bSeparator} />
+              </div>
 
               {/* Priority pick buttons */}
               {canPick && (
-                <div className="relative z-[2] flex gap-[var(--space-1)] mt-1.5">
+                <div className="relative z-[2] flex flex-wrap gap-[var(--space-2)] mt-1.5">
                   {(['must', 'want-to-see', 'maybe'] as const).map((p) => {
                     const active = myPick === p;
                     return (
@@ -129,14 +134,10 @@ export default function TBASection({
                           'bg-[var(--color-overlay-2)] border border-[var(--color-border)]',
                           'rounded-xs',
                           'text-[var(--color-text-secondary)] cursor-pointer',
-                          'text-[length:var(--font-size-12)] px-1.5 py-[3px] leading-none',
-                          'transition-[color,border-color,background-color] duration-[250ms] ease-[var(--ease-standard)]',
+                          'inline-flex items-center gap-1 min-h-11 px-2.5 text-[length:var(--font-size-12)] font-semibold leading-none',
+                          'transition-[color,border-color,background-color] duration-(--duration-slow) ease-(--ease-standard)',
                           'hover:text-[var(--color-text-primary)] hover:border-[var(--color-accent-aqua)] hover:bg-[var(--color-overlay-4)]',
                           'focus-visible:outline-2 focus-visible:outline-[var(--color-accent-aqua)] focus-visible:outline-offset-1',
-                          // Hit-slop pseudo-element for 44x44 tap target
-                          'after:content-[""] after:absolute after:inset-[-4px]',
-                          'min-[380px]:min-w-10 min-[380px]:min-h-10',
-                          'min-[380px]:after:inset-[-2px]',
                           // Active priority states
                           active &&
                             p === 'must' &&
@@ -157,7 +158,8 @@ export default function TBASection({
                           onSavePick(s.id, active ? null : p);
                         }}
                       >
-                        <PriorityIcon priority={p} className="w-3 h-3" filled={active} />
+                        <PriorityIcon priority={p} className="w-4 h-4" filled={active} />
+                        <span>{PRIORITY_SYMBOLS[p].short}</span>
                       </button>
                     );
                   })}

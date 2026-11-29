@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { ClashSwatch } from './ClashHatch';
 import { useRouter } from 'expo-router';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useFestivalDataStore } from '@festie/shared/stores';
@@ -10,6 +10,7 @@ import { artistDisplayName, fmtDurationMinutes, formatTime } from '@festie/share
 import type { ConflictGroup } from '@festie/shared/utils';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { COPY, clashCount } from '@festie/shared/constants';
+import { ArtistNameRuns, artistOpenActions } from './ArtistName';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useHaptics } from '../hooks/useHaptics';
@@ -114,7 +115,7 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
       ) : null}
       {groups.length > 0 ? (
         <View style={styles.clashHeading}>
-          <Ionicons name="warning-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
+          <ClashSwatch color={t.colors.clash.mark} />
           <Text style={styles.clashHeadingText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {clashCount(groups.length)}
           </Text>
@@ -197,6 +198,7 @@ function ClashCard({
               onPress={() => router.push(`/set/${pick.set.id}`)}
               accessibilityRole="button"
               accessibilityLabel={`Open details for ${name}`}
+              {...artistOpenActions(pick.set, separator)}
             >
               <View style={[styles.clashPriorityDot, { backgroundColor: priorityColor(t, pick.priority) }]} />
               <Text
@@ -204,7 +206,7 @@ function ClashCard({
                 numberOfLines={2}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
               >
-                {name}
+                <ArtistNameRuns set={pick.set} separator={separator} />
               </Text>
               {recommended ? (
                 <View style={styles.tag}>
@@ -335,12 +337,12 @@ const useStyles = makeStyles((t) => ({
   },
   clashHeadingText: {
     ...typeStyle('label'),
-    color: t.colors.accent.coral,
+    color: t.colors.clash.mark,
   },
   clashCard: {
     borderRadius: t.radii.default,
     borderWidth: 1,
-    borderColor: t.colors.accent.coral,
+    borderColor: t.colors.clash.mark,
     borderLeftWidth: 4,
     backgroundColor: t.colors.bg.card,
     padding: t.spacing[3],

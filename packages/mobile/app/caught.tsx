@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, SectionList, Text, TextInput, View } from 'react-native';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { api, fetchWrap, markCaught, mapErrorToUserMessage } from '@festie/shared/services';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { api, fetchWrap, isApiClientError, markCaught, mapErrorToUserMessage } from '@festie/shared/services';
+import { COPY, WRAP_STATE_COPY, ratingCaption } from '@festie/shared/constants';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import {
   applyCaughtMark,
@@ -12,16 +13,20 @@ import {
   findSetsToAdd,
   formatTime,
   isWrapUnlocked,
+  isWrapUpcoming,
   lineupFromDays,
   resolveFestivalTimeZone,
 } from '@festie/shared/utils';
 import type { ChecklistRow } from '@festie/shared/utils';
 import type { FestivalDay, FestivalSet, Stage, WrapCaughtSet, WrapResponse } from '@festie/shared/types';
 import EmptyState from '../components/EmptyState';
+import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
+import LoadErrorState from '../components/LoadErrorState';
 import Button from '../components/Button';
 import RatingButtons from '../components/RatingButtons';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { ArtistNameButton } from '../components/ArtistName';
 
 interface FestivalDetail {
   days: (FestivalDay & { sets?: FestivalSet[] })[];
@@ -33,10 +38,11 @@ const SAVE_ERROR = "Couldn't save that. Try again.";
 
 /**
  * "What you caught": every pick for a festival plus sets the user added,
- * grouped by day, with Saw it / Skipped marks and the rating row. All marks go
+ * grouped by day, with Saw it / Missed it marks and the rating row. All marks go
  * through markCaught so they queue offline. Ratings stay online-only on mobile.
  */
 export default function CaughtScreen() {
+  const router = useRouter();
   const styles = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
@@ -52,6 +58,7 @@ export default function CaughtScreen() {
 
   const [data, setData] = useState<WrapResponse | null>(null);
   const [error, setError] = useState(false);
+  const [notFound, setNotFound] = useState(false);
   const [reload, setReload] = useState(0);
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
@@ -69,8 +76,10 @@ export default function CaughtScreen() {
           setData(res);
           setError(false);
         })
-        .catch(() => {
-          if (!cancelled) setError(true);
+        .catch((e: unknown) => {
+          if (cancelled) return;
+          setNotFound(isApiClientError(e) && e.status === 404);
+          setError(true);
         });
       return () => {
         cancelled = true;
@@ -157,7 +166,22 @@ export default function CaughtScreen() {
     return (
       <View style={styles.screen}>
         {header}
-        <EmptyState icon="musical-notes-outline" title="Nothing to check off yet" message="Choose a festival first." />
+        <EmptyState icon="musical-notes-outline" title="Nothing to check off yet" message="Choose a festival first."
+          action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
+        />
+      </View>
+    );
+  }
+
+  if (error && !data && notFound) {
+    return (
+      <View style={styles.screen}>
+        {header}
+        <EmptyState
+          icon="musical-notes-outline"
+          title={WRAP_STATE_COPY.notFound.title}
+          message={WRAP_STATE_COPY.notFound.description}
+        />
       </View>
     );
   }
@@ -166,8 +190,7 @@ export default function CaughtScreen() {
     return (
       <View style={styles.screen}>
         {header}
-        <EmptyState
-          icon="cloud-offline-outline"
+        <LoadErrorState
           title="Couldn't load your sets"
           action={{
             label: 'Try again',
@@ -190,6 +213,19 @@ export default function CaughtScreen() {
     );
   }
 
+  if (isWrapUpcoming(data.festival)) {
+    return (
+      <View style={styles.screen}>
+        {header}
+        <EmptyState
+          icon="musical-notes-outline"
+          title={WRAP_STATE_COPY.notStarted.title}
+          message={WRAP_STATE_COPY.notStarted.description}
+        />
+      </View>
+    );
+  }
+
   const renderRow = ({ item }: { item: ChecklistRow }) => {
     const artist = item.artist || 'Unknown artist';
     const meta = [item.stageName, item.startTime ? formatTime(item.startTime) : null].filter(Boolean).join(' · ');
@@ -199,9 +235,7 @@ export default function CaughtScreen() {
       <View style={styles.row}>
         <View style={styles.rowHead}>
           <View style={styles.rowText}>
-            <Text style={styles.artist} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {artist}
-            </Text>
+            <ArtistNameButton name={artist} textStyle={styles.artist} />
             {meta ? (
               <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {meta}
@@ -240,27 +274,30 @@ export default function CaughtScreen() {
                     style={styles.button}
                   />
                   <Button
-                    label="Skipped"
+                    label="Missed it"
                     variant={item.caught === false ? 'primary' : 'secondary'}
-                    accessibilityLabel={`Skipped ${artist}`}
+                    accessibilityLabel={`Missed it ${artist}`}
                     accessibilityState={{ selected: item.caught === false }}
-                    onPress={() => toggle(false, 'Marked as skipped')}
+                    onPress={() => toggle(false, 'Marked as missed')}
                     style={styles.button}
                   />
                 </>
               )}
             </View>
-            <RatingButtons
-              key={item.setId}
-              setId={item.setId}
-              festivalId={festivalId}
-              initial={{ rating: item.rating, note: null }}
-              compact
-              showMemory={false}
-              onRated={() => {
-                if (item.caught !== true) mark(item.setId, true, 'Marked as seen');
-              }}
-            />
+            {item.caught === true || item.added ? (
+              <RatingButtons
+                key={item.setId}
+                setId={item.setId}
+                festivalId={festivalId}
+                initial={{ rating: item.rating, note: null }}
+                compact
+                showMemory={false}
+                showCaption={false}
+                onRated={() => {
+                  if (item.caught !== true) mark(item.setId, true, 'Marked as seen');
+                }}
+              />
+            ) : null}
           </>
         ) : null}
       </View>
@@ -292,8 +329,7 @@ export default function CaughtScreen() {
             Your picks are already in the list.
           </Text>
           {detailError ? (
-            <EmptyState
-              icon="cloud-offline-outline"
+            <LoadErrorState
               title="Couldn't load the lineup."
               action={{
                 label: 'Try again',
@@ -319,9 +355,7 @@ export default function CaughtScreen() {
             return (
               <View key={set.id} style={styles.result}>
                 <View style={styles.rowText}>
-                  <Text style={styles.artist} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                    {artist}
-                  </Text>
+                  <ArtistNameButton name={artist} textStyle={styles.artist} />
                   {meta ? (
                     <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                       {meta}
@@ -372,6 +406,9 @@ export default function CaughtScreen() {
                 {countLine}
               </Text>
             ) : null}
+            <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {ratingCaption(null)}
+            </Text>
             {checklist.days.length === 0 ? (
               <EmptyState
                 icon="musical-notes-outline"

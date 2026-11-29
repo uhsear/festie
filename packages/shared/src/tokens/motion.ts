@@ -35,7 +35,26 @@ export const duration = {
   fast: 120,
   med: 200,
   slow: 320,
+  /** Half-period of the breathing loops (presence dot, live pulse). */
+  pulse: 750,
 } as const;
+
+/** One press value for both platforms: a pressed control scales to this. */
+export const pressScale = 0.96;
+
+/**
+ * List entrance stagger: each item waits `stepMs` more than the one before,
+ * and items past `maxItems` enter together with the last staggered one.
+ */
+export const stagger = {
+  stepMs: 30,
+  maxItems: 8,
+} as const;
+
+/** Entrance delay in ms for the item at `index`, capped at the last staggered item. */
+export function staggerDelay(index: number): number {
+  return Math.min(Math.max(index, 0), stagger.maxItems - 1) * stagger.stepMs;
+}
 
 /**
  * Duration, split by WHAT IS MOVING. `duration` above is unchanged and stays
@@ -75,6 +94,15 @@ export const durationSpatial = {
 } as const;
 
 /**
+ * One-shot celebration motion: the presence ring and the Wrap confetti. Both
+ * play once and are longer than the UI scale on purpose. Reduce Motion skips them.
+ */
+export const durationCelebration = {
+  ring: durationSpatial.slow,
+  confetti: 1200,
+} as const;
+
+/**
  * Spring preset for anything A FINGER TOUCHES or that CAN BE INTERRUPTED —
  * press states, drag release, sheet snap, any gesture-driven transform. A
  * curve + duration cannot be interrupted gracefully: re-targeting mid-flight
@@ -84,7 +112,7 @@ export const durationSpatial = {
  * PHYSICAL FORM ON PURPOSE — THE REANIMATED 4 DURATION TRAP:
  * `withSpring` accepts EITHER a physical config (mass/stiffness/damping) OR a
  * `duration` + `dampingRatio` config. In Reanimated 4 (this repo pins
- * react-native-reanimated ~4.3.1) that `duration` is a PERCEPTUAL duration —
+ * react-native-reanimated ~4.7.1) that `duration` is a PERCEPTUAL duration —
  * the time until the motion reads as finished — and the animation keeps
  * settling after it. Real wall-clock settle time runs roughly 1.5x longer, so
  * `withSpring(v, { duration: 300 })` is done to the eye at ~300ms and actually
@@ -120,3 +148,4 @@ export type Duration = typeof duration;
 export type DurationEffects = typeof durationEffects;
 export type DurationSpatial = typeof durationSpatial;
 export type Spring = typeof spring;
+export type Stagger = typeof stagger;

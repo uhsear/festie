@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, AccessibilityInfo, Platform } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
+import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
@@ -231,7 +232,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner }: CrewRidesP
               accessibilityRole="button"
               accessibilityLabel="Cancel ride form"
             >
-              <Ionicons name="close" size={18} color={t.colors.text.secondary} />
+              <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
             </TouchableOpacity>
           </View>
           <TextInput
@@ -361,9 +362,9 @@ export default function CrewRides({ crewId, currentUserId, isOwner }: CrewRidesP
           accessibilityRole="button"
           accessibilityLabel="Post a ride"
         >
-          <Ionicons name="car-outline" size={16} color={t.colors.accent.aqua} />
+          <Ionicons name="car-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.toggleText}>Post a ride</Text>
-          <Ionicons name="add" size={16} color={t.colors.accent.aqua} />
+          <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
         </TouchableOpacity>
       )}
 
@@ -371,7 +372,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner }: CrewRidesP
         <EmptyState
           illustration="emptyList"
           title="No rides yet"
-          message="Offer a ride, or ask for one."
+          message="Offer a ride so the crew can take a seat."
           action={{ label: 'Offer a ride', onPress: openCreate }}
         />
       ) : (
@@ -386,12 +387,12 @@ export default function CrewRides({ crewId, currentUserId, isOwner }: CrewRidesP
           const meta = [rideTimeLabel(offer, timeZone), rideSeatsLine(offer), offer.depart_from]
             .filter(Boolean)
             .join(' · ');
-          // R22 staggered reveal — cap the stagger; reduce-motion safe.
-          const entering = reduceMotion ? undefined : FadeInDown.delay(Math.min(idx, 9) * 40).duration(220);
+          // R22 staggered reveal — shared stagger step and cap; reduce-motion safe.
+          const entering = reduceMotion ? undefined : FadeInDown.delay(staggerDelay(idx)).duration(motionDuration.med);
           return (
             <Animated.View key={offer.id} entering={entering} style={styles.itemRow}>
               <View style={styles.iconBadge}>
-                <Ionicons name="car" size={16} color={t.colors.accent.aqua} />
+                <Ionicons name="car" size={t.iconSize.sm} color={t.colors.accent.aqua} />
               </View>
               <View style={styles.itemBody}>
                 <Text style={styles.itemLabel} numberOfLines={2}>
@@ -444,7 +445,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner }: CrewRidesP
                   accessibilityRole="button"
                   accessibilityLabel={`Edit ride: ${title}`}
                 >
-                  <Ionicons name="create-outline" size={16} color={t.colors.text.secondary} />
+                  <Ionicons name="create-outline" size={t.iconSize.sm} color={t.colors.text.secondary} />
                 </TouchableOpacity>
               ) : null}
               {canRemove ? (
@@ -455,7 +456,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner }: CrewRidesP
                   accessibilityRole="button"
                   accessibilityLabel={`Remove ride: ${title}`}
                 >
-                  <Ionicons name="trash-outline" size={16} color={t.colors.accent.coral} />
+                  <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
                 </TouchableOpacity>
               ) : null}
             </Animated.View>

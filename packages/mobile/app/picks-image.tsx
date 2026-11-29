@@ -19,7 +19,7 @@ import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAuthStore, useCrewStore, useFestivalDataStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
+import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { COPY, PRIORITY_LABEL } from '@festie/shared/constants';
 import { fetchPrintableSchedule, mapErrorToUserMessage } from '@festie/shared/services';
 import { useCrewOverlapStatus } from '@festie/shared/hooks';
@@ -31,8 +31,11 @@ import {
   defaultScheduleImageDay,
   formatDayChip,
   formatTime,
+  formatTimeCompact,
+  logicalDayIndexAt,
   lockscreenSavedKey,
   lockscreenSnapshot,
+  resolveFestivalTimeZone,
   setMinuteRange,
   type LockscreenCanvas,
   type LockscreenMode,
@@ -42,6 +45,7 @@ import {
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import SegmentedControl from '../components/SegmentedControl';
 import ScheduleImagePoster from '../components/ScheduleImagePoster';
 import LockscreenPoster from '../components/LockscreenPoster';
@@ -150,7 +154,7 @@ function parseSavedOptions(raw: string | null): SavedOptions {
 /** "1 PM – 9 PM": first start to the latest end of the sets on one image. */
 function spanLabel(pageSets: FestivalSet[]): string {
   if (!pageSets.length) return '';
-  const short = (t: string) => formatTime(t).replace(':00', '');
+  const short = (t: string) => formatTimeCompact(t);
   const endOf = (s: FestivalSet) => setMinuteRange(s)?.end ?? 0;
   const last = pageSets.reduce((a, b) => (endOf(b) > endOf(a) ? b : a));
   return `${short(pageSets[0]!.startTime)} – ${short(last.endTime || last.startTime)}`;
@@ -191,6 +195,7 @@ export default function PicksImageScreen() {
   const styles = useStyles();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
   const { width, height: windowH } = useWindowDimensions();
   const { mode: modeParam, day: dayParam } = useLocalSearchParams<{ mode?: string; day?: string }>();
 
@@ -204,7 +209,8 @@ export default function PicksImageScreen() {
   const activeCrew = useCrewStore((s) => s.activeCrew);
   const crewOverlap = useCrewStore((s) => s.crewOverlap);
   const selfUserId = useAuthStore((s) => s.user?.id);
-  const picks = profile?.picks;
+  // A guest has no profile: the picks on this device draw the image just the same.
+  const picks = useFestivalDataStore(selectMyPicks) ?? undefined;
 
   const [shape, setShape] = useState<Shape>('lockscreen');
   const [mode, setMode] = useState<LockscreenMode>(isMode(modeParam) ? modeParam : 'picks');
@@ -359,6 +365,9 @@ export default function PicksImageScreen() {
     ],
   );
 
+  // Only the real current festival day reads "Today"; selectedDay is just the day last viewed.
+  const todayIndex = logicalDayIndexAt(days, nowMs, resolveFestivalTimeZone(festival));
+
   const dayChips = useMemo(
     () =>
       days.map((day, i) => ({
@@ -493,7 +502,7 @@ export default function PicksImageScreen() {
         }
         if (page + 1 < pageCount) {
           setPreviewPage(page + 1);
-          pagerRef.current?.scrollTo({ x: (page + 1) * previewW, animated: true });
+          pagerRef.current?.scrollTo({ x: (page + 1) * previewW, animated: !reduceMotion });
         } else {
           setSavedKey(saveKey);
         }
@@ -521,6 +530,7 @@ export default function PicksImageScreen() {
     layout.height,
     recordSaved,
     showError,
+    reduceMotion,
   ]);
 
   const handlePrintable = useCallback(async () => {
@@ -827,7 +837,7 @@ export default function PicksImageScreen() {
               {dayChips.map((c) =>
                 chip(
                   String(c.index),
-                  c.index === selectedDay ? `${c.label} · Today` : c.label,
+                  c.index === todayIndex ? `${c.label} · Today` : c.label,
                   c.index === dayValue,
                   () => setChosenDay(c.index),
                   c.enabled,
@@ -896,23 +906,27 @@ export default function PicksImageScreen() {
             ) : null}
             {heading('Other formats')}
             <SegmentedControl options={SHAPE_OPTIONS} value={shape} onChange={setShape} accessibilityLabel="Format" />
-            <TouchableOpacity
-              style={[styles.secondaryButton, (printing || !festival || !profile) && styles.disabled]}
-              onPress={() => void handlePrintable()}
-              disabled={printing || !festival || !profile}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: printing || !festival || !profile }}
-              accessibilityLabel={COPY.picks.printable}
-            >
-              {printing ? <ActivityIndicator size="small" color={t.colors.accent.aqua} /> : null}
-              <Text style={styles.secondaryButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
-                {COPY.picks.printable}
-              </Text>
-            </TouchableOpacity>
-            <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              A web page with your picks and your crew's schedules, ready to print.
-            </Text>
+            {profile ? (
+              <>
+                <TouchableOpacity
+                  style={[styles.secondaryButton, (printing || !festival) && styles.disabled]}
+                  onPress={() => void handlePrintable()}
+                  disabled={printing || !festival}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: printing || !festival }}
+                  accessibilityLabel={COPY.picks.printable}
+                >
+                  {printing ? <ActivityIndicator size="small" color={t.colors.accent.aqua} /> : null}
+                  <Text style={styles.secondaryButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
+                    {COPY.picks.printable}
+                  </Text>
+                </TouchableOpacity>
+                <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  A web page with your picks and your crew's schedules, ready to print.
+                </Text>
+              </>
+            ) : null}
           </>
         ) : null}
 

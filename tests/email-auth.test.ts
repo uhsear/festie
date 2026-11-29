@@ -15,6 +15,7 @@ import { Pool } from 'pg';
 import { bootServer } from './_boot-server';
 import { registerUser as registerSharedUser } from './_integration-helpers';
 import { requireTestDatabaseUrl } from './_test-schema';
+import { unsubscribeToken } from '../lib/email';
 
 const DEFAULT_PASSWORD = 'Str0ngTest!Pw';
 const TRUSTED_MUTATION_HEADER = 'x-festie-request';
@@ -33,6 +34,7 @@ async function cleanupCreatedUsers() {
     await pool.query('DELETE FROM password_reset_tokens WHERE user_id = ANY($1)', [createdUserIds]);
     await pool.query('DELETE FROM refresh_tokens WHERE user_id = ANY($1)', [createdUserIds]);
     await pool.query('DELETE FROM user_sessions WHERE user_id = ANY($1)', [createdUserIds]);
+    await pool.query('DELETE FROM notification_preferences WHERE user_id = ANY($1)', [createdUserIds]);
     await pool.query('DELETE FROM users WHERE id = ANY($1)', [createdUserIds]);
   } finally {
     await pool.end();
@@ -102,13 +104,19 @@ describe('email-auth: forgot-password', { concurrency: 1 }, () => {
     // Verify a token row exists
     const pool = new Pool({ connectionString: TEST_DATABASE_URL });
     try {
-      const { rows } = await pool.query(
-        `SELECT COUNT(*)::int AS c FROM password_reset_tokens t
-           JOIN users u ON u.id = t.user_id
-          WHERE u.username = $1 AND t.used_at IS NULL`,
-        [username],
-      );
-      assert.ok(rows[0].c >= 1, 'expected at least one active reset token');
+      // The route answers before it writes the token, so poll for the row.
+      let count = 0;
+      for (let attempt = 0; attempt < 40 && count < 1; attempt++) {
+        const { rows } = await pool.query(
+          `SELECT COUNT(*)::int AS c FROM password_reset_tokens t
+             JOIN users u ON u.id = t.user_id
+            WHERE u.username = $1 AND t.used_at IS NULL`,
+          [username],
+        );
+        count = rows[0].c;
+        if (count < 1) await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert.ok(count >= 1, 'expected at least one active reset token');
     } finally {
       await pool.end();
     }
@@ -175,17 +183,55 @@ describe('email-auth: verify-email', { concurrency: 1 }, () => {
     assert.match(res.text, /Invalid verification link/);
     assert.match(res.text, /Link not valid/);
     assert.match(res.text, /href="\/"/);
+    // The result page is built from lib/design-css.ts: tokens, the lockup, the pill CTA and a danger icon.
+    assert.match(res.text, /--ds-bg:/);
+    assert.match(res.text, /class="ds-lockup"/);
+    assert.match(res.text, /class="ds-cta"/);
+    assert.match(res.text, /\.icon \{[^}]*color: var\(--ds-danger\)/);
+    assert.doesNotMatch(res.text, /#22c55e|#ef4444|\.btn/i);
   });
 
   test('rejects unknown/expired token with 400 HTML page', async () => {
     const server = await startServer();
     servers.push(server);
     const fakeToken = crypto.randomBytes(32).toString('hex');
-    const res = await server.request.get(`/api/v1/auth/verify-email?token=${fakeToken}`);
+    const res = await server.request.post('/api/v1/auth/verify-email').set(TRUSTED_MUTATION_HEADER, '1').send({ token: fakeToken });
     assert.equal(res.status, 400);
-    assert.match(res.text, /expired|already been used/i);
-    assert.match(res.text, /Link expired/);
-    assert.match(res.text, /Need a new link\? Sign in to Festie and send another from your account\./);
+    assert.match(res.body.error.message, /expired|already been used/i);
+  });
+
+  test('a browser GET only asks for confirmation and leaves the token live for the POST', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const username = `ve-get-${Date.now()}`;
+    await registerUser(server, username, DEFAULT_PASSWORD);
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    const verifyToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(verifyToken).digest('hex');
+    try {
+      const { rows } = await pool.query('SELECT id FROM users WHERE username = $1', [username]);
+      await pool.query(
+        `INSERT INTO email_verification_tokens (user_id, token_hash, email, expires_at)
+         VALUES ($1, $2, $3, NOW() + INTERVAL '1 hour')`,
+        [rows[0].id, tokenHash, `${username}@example.com`],
+      );
+      const url = `/api/v1/auth/verify-email?token=${verifyToken}`;
+      for (let i = 0; i < 2; i++) {
+        const get = await server.request.get(url).set('Accept', 'text/html');
+        assert.equal(get.status, 302);
+        assert.equal(get.headers.location, `/verify-email?token=${verifyToken}`);
+      }
+      const used = await pool.query('SELECT used_at FROM email_verification_tokens WHERE token_hash = $1', [tokenHash]);
+      assert.equal(used.rows[0].used_at, null, 'GET must not consume the token');
+      // The confirm page is the SPA, so verify-email is not exempt from the Origin check.
+      const opaque = await server.request.post('/api/v1/auth/verify-email').set('Origin', 'null').send({ token: verifyToken });
+      assert.equal(opaque.status, 403);
+      const post = await server.request.post('/api/v1/auth/verify-email').set(TRUSTED_MUTATION_HEADER, '1').send({ token: verifyToken });
+      assert.equal(post.status, 200);
+      assert.equal(post.body.data.verified, true);
+    } finally {
+      await pool.end();
+    }
   });
 
   test('verifies email end-to-end with valid token', async () => {
@@ -209,11 +255,9 @@ describe('email-auth: verify-email', { concurrency: 1 }, () => {
         [userId, tokenHash, pendingEmail],
       );
 
-      const res = await server.request.get(`/api/v1/auth/verify-email?token=${verifyToken}`);
+      const res = await server.request.post('/api/v1/auth/verify-email').set(TRUSTED_MUTATION_HEADER, '1').send({ token: verifyToken });
       assert.equal(res.status, 200);
-      assert.match(res.text, /verified/i);
-      assert.match(res.text, /Email verified/);
-      assert.match(res.text, /Open Festie/);
+      assert.equal(res.body.data.verified, true);
 
       // email_verified_at should now be set
       const after = await pool.query('SELECT email, email_verified_at FROM users WHERE id = $1', [userId]);
@@ -239,6 +283,28 @@ describe('email-auth: reset-password', { concurrency: 1 }, () => {
       .post('/api/v1/auth/reset-password')
       .set(TRUSTED_MUTATION_HEADER, '1')
       .send({ token: crypto.randomBytes(32).toString('hex'), newPassword: 'freshpassword9', confirmPassword: 'freshpassword9' });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, 'TOKEN_EXPIRED');
+  });
+
+  test('malformed token (truncated link): 400 with TOKEN_EXPIRED, not a field validation error', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const res = await server.request
+      .post('/api/v1/auth/reset-password')
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({ token: 'bogus', newPassword: 'freshpassword9', confirmPassword: 'freshpassword9' });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, 'TOKEN_EXPIRED');
+  });
+
+  test('dead token with a policy-failing password still gets TOKEN_EXPIRED, not a field error', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const res = await server.request
+      .post('/api/v1/auth/reset-password')
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({ token: 'bogus', newPassword: 'password123', confirmPassword: 'password123' });
     assert.equal(res.status, 400);
     assert.equal(res.body.error.code, 'TOKEN_EXPIRED');
   });
@@ -311,6 +377,38 @@ describe('email-auth: reset-password', { concurrency: 1 }, () => {
         confirmPassword: 'short',
       });
     assert.ok(res.status >= 400);
+  });
+
+  test('rejects a password containing the token owner username and keeps the token usable', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const username = `rpctx${Date.now()}`;
+    await registerUser(server, username, DEFAULT_PASSWORD);
+
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    const token = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    try {
+      const { rows } = await pool.query('SELECT id FROM users WHERE username = $1', [username]);
+      await pool.query(
+        `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+         VALUES ($1, $2, NOW() + INTERVAL '1 hour')`,
+        [rows[0].id, tokenHash],
+      );
+
+      const weak = `${username}-Zq7`;
+      const res = await server.request
+        .post('/api/v1/auth/reset-password')
+        .set(TRUSTED_MUTATION_HEADER, '1')
+        .send({ token, newPassword: weak, confirmPassword: weak });
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error.message, 'Password must not contain your username');
+
+      const { rows: left } = await pool.query('SELECT used_at FROM password_reset_tokens WHERE token_hash = $1', [tokenHash]);
+      assert.equal(left[0].used_at, null, 'a rejected password must not burn the reset link');
+    } finally {
+      await pool.end();
+    }
   });
 
   test('happy path: valid token resets password and invalidates sessions', async () => {
@@ -531,5 +629,105 @@ describe('email-auth: resend-verification', { concurrency: 1 }, () => {
       statuses.push(r.status);
     }
     assert.ok(statuses.includes(429), `expected a 429 among ${statuses.join(',')}`);
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────────────
+// unsubscribe (signed one-click link from marketing email, no sign-in)
+// ──────────────────────────────────────────────────────────────────────────
+
+describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
+  const SECRET = 'unsubscribe-test-secret';
+
+  async function setup(username: string) {
+    const server = await startServer({ SESSION_SECRET: SECRET });
+    servers.push(server);
+    const data = await registerUser(server, username, DEFAULT_PASSWORD);
+    return { server, userId: data.user.id as string };
+  }
+
+  async function prefs(userId: string) {
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      const { rows } = await pool.query(
+        'SELECT lineup_drops, crew_reformed, wrap_ready, set_reminders FROM notification_preferences WHERE user_id = $1',
+        [userId],
+      );
+      return rows[0];
+    } finally {
+      await pool.end();
+    }
+  }
+
+  test('GET with a valid token only shows a confirmation form and changes nothing, so a mail scanner opening the link does no harm', async () => {
+    const { server, userId } = await setup(`unsub-get-${Date.now()}`);
+    const token = unsubscribeToken(userId, SECRET);
+    const res = await server.request.get(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`);
+    assert.equal(res.status, 200);
+    assert.match(res.text, /<form method="post" action="\/api\/v1\/auth\/unsubscribe\?token=[^"]+&amp;from=page">/);
+    assert.doesNotMatch(res.text, /You are unsubscribed/);
+    assert.equal(await prefs(userId), undefined, 'no prefs row was written');
+  });
+
+  test('POST from the confirmation form turns the re-engagement switches off and answers with a page', async () => {
+    const { server, userId } = await setup(`unsub-form-${Date.now()}`);
+    const token = unsubscribeToken(userId, SECRET);
+    const url = `/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page`;
+    const res = await server.request.post(url);
+    assert.equal(res.status, 200);
+    assert.match(res.text, /You are unsubscribed/);
+    assert.match(res.text, /\.icon \{[^}]*color: var\(--ok\)/);
+    assert.match(res.text, /--ok: #39ff14;/i);
+    const row = await prefs(userId);
+    assert.deepEqual([row.lineup_drops, row.crew_reformed, row.wrap_ready], [0, 0, 0]);
+    assert.equal(row.set_reminders, 1, 'unrelated switches stay on');
+    assert.equal((await server.request.post(url)).status, 200, 'replaying it is harmless');
+  });
+
+  test('the confirm page asks a question without a success icon, and the form POST works with Origin: null', async () => {
+    const { server, userId } = await setup(`unsub-origin-${Date.now()}`);
+    const token = unsubscribeToken(userId, SECRET);
+    const get = await server.request.get(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`);
+    assert.doesNotMatch(get.text, /&#10003;/);
+    const url = `/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page`;
+    // A same-origin form POST sends Origin: null under Referrer-Policy: no-referrer.
+    const res = await server.request.post(url).set('Origin', 'null');
+    assert.equal(res.status, 200);
+    assert.match(res.text, /You are unsubscribed/);
+  });
+
+  test('POST (RFC 8058 one-click) with a valid token unsubscribes', async () => {
+    const { server, userId } = await setup(`unsub-post-${Date.now()}`);
+    const token = unsubscribeToken(userId, SECRET);
+    const res = await server.request
+      .post(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`)
+      .type('form')
+      .send('List-Unsubscribe=One-Click');
+    assert.equal(res.status, 200);
+    const row = await prefs(userId);
+    assert.deepEqual([row.lineup_drops, row.crew_reformed, row.wrap_ready], [0, 0, 0]);
+  });
+
+  test('a forged, foreign-secret or unknown-user token is refused and changes nothing', async () => {
+    const { server, userId } = await setup(`unsub-bad-${Date.now()}`);
+    const bad = [
+      `${userId}.forged`,
+      unsubscribeToken(userId, 'some-other-secret'),
+      unsubscribeToken(crypto.randomUUID(), SECRET),
+      'garbage',
+    ];
+    for (const token of bad) {
+      const get = await server.request.get(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`);
+      assert.equal(get.status, 400, token);
+      assert.match(get.text, /Link not valid/);
+      assert.match(get.text, /href="\/account"/, 'the invalid page links to notification settings');
+      assert.doesNotMatch(get.text, /Need a new link/, 'the sign-in retry hint does not apply to an unsubscribe link');
+      const post = await server.request.post(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`).type('form').send('List-Unsubscribe=One-Click');
+      assert.equal(post.status, 400, token);
+      const page = await server.request.post(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page`);
+      assert.equal(page.status, 400, token);
+      assert.match(page.text, /Link not valid/);
+    }
+    assert.equal(await prefs(userId), undefined, 'no prefs row was written');
   });
 });

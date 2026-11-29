@@ -16,6 +16,7 @@ import {
   zoneOffsetMsAt,
   zonedWallTimeToMs,
 } from './setStatus';
+import { formatClock } from './format';
 import { nextMeetingOccurrence } from './meetingTime';
 import { isPeerStale } from './liveLocation';
 import { timeAgo } from './timeAgo';
@@ -176,16 +177,17 @@ export function selectNowNext({
   };
 }
 
-/** `8:00 PM` in the festival zone (the same form as `formatTime`), or device-local when no zone is known. */
+const WEATHER_LEAD_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** Current weather helps while the festival runs or is a few days out, not after it ends or months before it starts. */
+export function showsFestivalWeather(selection: Pick<NowNextSelection, 'phase' | 'startsAt'>, nowMs: number): boolean {
+  if (selection.phase === 'after') return false;
+  return selection.startsAt == null || selection.startsAt - nowMs <= WEATHER_LEAD_MS;
+}
+
+/** `8:00 PM` (`20:00` where the locale uses a 24-hour clock) in the festival zone, the same form as `formatTime`; device-local when no zone is known. */
 export function fmtZonedClock(ms: number, timeZone?: string): string {
-  // Newer ICU puts a narrow no-break space before AM/PM; formatTime uses a plain space.
-  return new Intl.DateTimeFormat('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    ...(timeZone ? { timeZone } : {}),
-  })
-    .format(new Date(ms))
-    .replace(/\s/g, ' ');
+  return formatClock(ms, timeZone);
 }
 
 /** Short weekday plus clock, e.g. `Sat 8:00 PM`, in the festival zone. */
@@ -201,6 +203,51 @@ export function fmtZonedWeekday(ms: number, timeZone?: string): string {
   return new Intl.DateTimeFormat('en-US', { weekday: 'short', ...(timeZone ? { timeZone } : {}) }).format(new Date(ms));
 }
 
+/** `Sun, Dec 27` in the festival zone, or device-local when no zone is known. */
+export function fmtZonedDate(ms: number, timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(timeZone ? { timeZone } : {}),
+  }).format(new Date(ms));
+}
+
+const DAY_MS = 86_400_000;
+
+export interface FestivalStartCopy {
+  /** The big figure: a countdown, or a day count once the start is half a day or more away. */
+  lead?: string;
+  title: string;
+  body?: string;
+}
+
+/**
+ * What the Now surface says before the festival starts. Each fact appears once:
+ * within half a day it is a countdown and the start clock; further out it is a
+ * day count, the date, and whether set times exist. A date-only festival never
+ * shows a clock.
+ */
+export function festivalStartCopy(
+  startsAt: number | null,
+  startsAtTimed: boolean,
+  nowMs: number,
+  timeZone?: string,
+): FestivalStartCopy {
+  if (startsAt === null) return { title: 'Not started yet' };
+  if (startsAt - nowMs < DAY_MS / 2) {
+    if (!startsAtTimed) return { title: `Starts ${fmtZonedWeekday(startsAt, timeZone)}` };
+    const startsIn = fmtStartsIn(startsAt, nowMs, timeZone);
+    return { lead: startsIn, title: `Starts ${fmtZonedDayClock(startsAt, timeZone)}`, body: `First set ${startsIn}.` };
+  }
+  const days = Math.ceil((startsAt - nowMs) / DAY_MS);
+  return {
+    lead: `${days} day${days === 1 ? '' : 's'}`,
+    title: fmtZonedDate(startsAt, timeZone),
+    body: startsAtTimed ? `First set ${fmtZonedDayClock(startsAt, timeZone)}` : "Set times aren't out yet.",
+  };
+}
+
 /** Calendar days from `fromMs` to `targetMs` in the festival zone (device-local when no zone is known): 1 = tomorrow. */
 export function zonedCalendarDayDiff(fromMs: number, targetMs: number, timeZone?: string): number {
   const dayNumber = (ms: number) => {
@@ -208,6 +255,13 @@ export function zonedCalendarDayDiff(fromMs: number, targetMs: number, timeZone?
     return Math.floor((ms + offset) / 86_400_000);
   };
   return dayNumber(targetMs) - dayNumber(fromMs);
+}
+
+const RELATIVE_START_MINS = 12 * 60;
+
+/** True while `fmtStartsIn` still counts down (`in 3h 10m`); false once it shows a weekday and clock. */
+export function startsInIsRelative(startMs: number, nowMs: number): boolean {
+  return Math.floor((startMs - nowMs) / 60_000) < RELATIVE_START_MINS;
 }
 
 /**
@@ -218,7 +272,7 @@ export function fmtStartsIn(startMs: number, nowMs: number, timeZone?: string): 
   const mins = Math.floor((startMs - nowMs) / 60_000);
   if (mins < 1) return 'starting now';
   if (mins < 60) return `in ${mins}m`;
-  if (mins < 12 * 60) {
+  if (startsInIsRelative(startMs, nowMs)) {
     const h = Math.floor(mins / 60);
     const m = mins % 60;
     return m ? `in ${h}h ${m}m` : `in ${h}h`;

@@ -5,7 +5,7 @@ import ReplayIntroRow from './ReplayIntroRow';
 import InstallAppRow from './InstallAppRow';
 
 const rowClass =
-  'flex min-h-11 items-center gap-3 rounded-lg border border-border bg-bg-card p-3 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+  'flex min-h-11 items-center gap-3 border-b border-border-light py-3 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
 function LinkRow({ href, title, hint, external }: { href: string; title: string; hint?: string; external?: boolean }) {
   return (
@@ -37,6 +37,7 @@ export default function HelpSection() {
       />
       <LinkRow href="/terms" title={ACCOUNT_COPY.terms} external />
       <LinkRow href="/privacy.html" title={ACCOUNT_COPY.privacy} external />
+      <LinkRow href="/delete-account" title={ACCOUNT_COPY.deleteHelp} external />
       <LinkRow href={SUPPORT_URL_PAYPAL} title={ACCOUNT_COPY.supportFestie} hint={ACCOUNT_COPY.supportFestieHint} external />
       <LinkRow href="/third-party-notices.txt" title="Third-party notices" external />
       <InstallAppRow />

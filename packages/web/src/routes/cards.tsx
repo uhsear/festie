@@ -1,6 +1,8 @@
-import React, { Fragment, useCallback, useMemo, useState } from 'react';
-import { useFestivalStore, useAuthStore, useCrewStore, selectMyPicks } from '@festie/shared/stores';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useFestivalStore, useAuthStore, useCrewStore, selectMyPicks, selectMyInterests } from '@festie/shared/stores';
+import { COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { staggerDelay } from '@festie/shared/tokens';
 import { usePicks, useFestival, useCanPick, useFestivalReady } from '@festie/shared/hooks';
 import {
   getHomeActions,
@@ -13,11 +15,12 @@ import {
   groupScheduleSets,
   resolveStageColor,
   searchOtherDays,
-  lineupReplacesEmptyState,
-  SCHEDULE_GROUP_BYS,
+  lineupEntryName,
+  pickOrMarkCount,
 } from '@festie/shared/utils';
 import { useNow } from '../hooks/useSetStatus';
-import { useAnnouncedLineup } from '@festie/shared/hooks/useAnnouncedLineup';
+import { useAnnouncedLineup, useUnscheduledCards } from '@festie/shared/hooks/useAnnouncedLineup';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import SetCard from '../components/features/SetCard';
 import PhaseHomeActions from '../components/features/PhaseHomeActions';
@@ -26,12 +29,14 @@ import FestivalReadyCard from '../components/features/FestivalReadyCard';
 import OtherDayMatches from '../components/features/OtherDayMatches';
 import ScheduleEmptyState from '../components/features/ScheduleEmptyState';
 import SetTimesBanner from '../components/features/SetTimesBanner';
-import AnnouncedLineup from '../components/features/AnnouncedLineup';
 import DiscoverRow from '../components/features/DiscoverRow';
 import FestivalLoadError from '../components/features/FestivalLoadError';
+import { useOfflineDownload } from '../hooks/useOfflineDownload';
 import CardsSkeleton from '../components/ui/skeletons/CardsSkeleton';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { cn } from '../lib/utils';
+import { stageColumnCounts, stageRowSpans } from '../lib/stageColumns';
 
 export default function CardsView() {
   return (
@@ -57,6 +62,7 @@ function CardsViewInner() {
   const currentFestival = useFestivalStore((state) => state.currentFestival);
   const days = useFestivalStore((state) => state.days);
   const myPicks = useFestivalStore(selectMyPicks);
+  const myMarks = useFestivalStore(selectMyInterests);
   const user = useAuthStore((state) => state.user);
   const crews = useCrewStore((state) => state.crews);
   const sets = useFestivalStore((state) => state.sets);
@@ -67,16 +73,16 @@ function CardsViewInner() {
   const dismissedPhase = useFestivalStore((state) => state.dismissedPhase);
   const dismissPhaseBand = useFestivalStore((state) => state.dismissPhaseBand);
   const groupBy = useFestivalStore((state) => state.scheduleGroupBy) ?? 'time';
-  const setGroupBy = useFestivalStore((state) => state.setScheduleGroupBy);
+  const stageColumns = groupBy === 'stage';
 
   const setDetailSet = useUIStore((state) => state.setDetailSet);
   const setDetailAutoSpotify = useUIStore((state) => state.setDetailAutoSpotify);
   const { getMyPick, getOtherPicks } = usePicks();
   const canPick = useCanPick();
   const { getStageColor: getStageColorRaw, getStageName, getDays, getFilteredSets } = useFestival();
-  // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
+  // Map shared's platform-neutral fallback sentinel to the web stage-fallback CSS var.
   const getStageColor = useCallback(
-    (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--text-muted)'),
+    (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-stage-fallback)'),
     [getStageColorRaw],
   );
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -109,10 +115,18 @@ function CardsViewInner() {
   const earlierForced = rest.length === 0 || searchQuery.trim() !== '';
   const visibleSets = showEarlier || earlierForced ? filteredSets : rest;
   // Sections for the remembered "Group by" (Time, Stage or A-Z).
-  const groups = useMemo(
-    () => groupScheduleSets(visibleSets, groupBy, stages, currentFestival?.b2bSeparator),
-    [visibleSets, groupBy, stages, currentFestival?.b2bSeparator],
-  );
+  const announced = useAnnouncedLineup(nowMs);
+  // Acts with no set yet render as the same set card, with Stage TBA and Time TBA, in a last group.
+  const entryCards = useUnscheduledCards(announced);
+  const entryBySetId = useMemo(() => new Map(entryCards.map((card) => [card.set.id, card.entry])), [entryCards]);
+  const groups = useMemo(() => {
+    const setGroups = groupScheduleSets(visibleSets, groupBy, stages, currentFestival?.b2bSeparator);
+    if (entryCards.length === 0) return setGroups;
+    return [...setGroups, { key: 'lineup-tba', label: COPY.tba.group, sets: entryCards.map((card) => card.set) }];
+  }, [visibleSets, groupBy, stages, currentFestival?.b2bSeparator, entryCards]);
+  const openArtistSheet = useArtistSheetStore((s) => s.open);
+  const columnCounts = stageColumnCounts(groups.length);
+  const rowSpans = stageRowSpans(groups.map((group) => group.sets.length));
   // Position in render order, for the stagger entrance.
   const renderIndex = useMemo(() => new Map(groups.flatMap((g) => g.sets).map((set, i) => [set.id, i])), [groups]);
 
@@ -127,7 +141,6 @@ function CardsViewInner() {
     return map;
   }, [getDays]);
   const q = searchQuery.trim();
-  const announced = useAnnouncedLineup(nowMs);
 
   // Per-set badge naming the other set it clashes with and the overlap.
   const clashBadges = useMemo(
@@ -142,7 +155,8 @@ function CardsViewInner() {
 
   // AppShell already runs usePushNotifications; read the permission directly instead of a second instance.
   const notificationsAllowed = typeof Notification !== 'undefined' && Notification.permission === 'granted';
-  const ready = useFestivalReady(notificationsAllowed);
+  const { mapStatus } = useOfflineDownload(currentFestival?.id ?? '');
+  const ready = useFestivalReady(notificationsAllowed, undefined, mapStatus);
 
   // Show layout-matched skeleton while festivals are being fetched on boot
   // — same component the router uses for the chunk-load fallback so the
@@ -154,14 +168,14 @@ function CardsViewInner() {
   }
 
   const hasCrew = crews.some((c) => !c.festivalId || c.festivalId === currentFestival.id);
-  // The announced lineup stands in for "No sets for this day" only when the day has no sets at all.
-  const lineupStandsIn = lineupReplacesEmptyState(announced, q);
   const actions = getHomeActions({
     phase,
     signedIn: !!user,
-    pickCount: Object.keys(myPicks ?? {}).length,
+    pickCount: pickOrMarkCount(myPicks, myMarks),
     hasCrew,
   });
+
+  const shortcutsShown = !ready.visible && actions.length > 0 && !!phase && dismissedPhase !== phase;
 
   return (
     <>
@@ -170,47 +184,22 @@ function CardsViewInner() {
       {ready.visible ? (
         <FestivalReadyCard ready={ready} />
       ) : actions.length > 0 && phase && dismissedPhase !== phase ? (
-        <PhaseHomeActions actions={actions} onDismiss={() => dismissPhaseBand(phase)} />
+        <PhaseHomeActions
+          actions={actions}
+          onDismiss={() => dismissPhaseBand(phase)}
+          trailing={user ? <OfflineStatusChip remind compact /> : null}
+        />
       ) : null}
 
       <SetTimesBanner />
       <DiscoverRow />
-      {/* A search lists the matching announced acts under the set results instead (below). */}
-      {q ? null : <AnnouncedLineup model={announced} />}
 
-      {filteredSets.length > 0 && (
-        <div className="flex items-center gap-2 w-full mx-auto max-w-[1440px] mb-[var(--space-3)]">
-          <span id="cards-group-by" className="text-[length:var(--font-size-14)] text-text-secondary">
-            Group by
-          </span>
-          <div className="flex gap-1 p-1 rounded-full bg-bg-secondary" role="group" aria-labelledby="cards-group-by">
-            {SCHEDULE_GROUP_BYS.map(({ key, label }) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={groupBy === key}
-                onClick={() => setGroupBy(key)}
-                className={
-                  'rounded-full px-3 min-h-11 text-[length:var(--font-size-14)] font-semibold cursor-pointer ' +
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua ' +
-                  (groupBy === key
-                    ? 'bg-accent-aqua text-[var(--text-on-light-accent)]'
-                    : 'bg-transparent text-text-secondary hover:text-text-primary')
-                }
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {user ? <OfflineStatusChip className="mb-[var(--space-4)]" remind /> : null}
+      {/* With the shortcut band showing, the chip rides its row instead (above), so the lineup starts sooner. */}
+      {user && !shortcutsShown ? <OfflineStatusChip className="mb-[var(--space-4)]" remind /> : null}
 
       {/* Card grid */}
-      {filteredSets.length === 0 ? (
-        lineupStandsIn ? null : (
-          <ScheduleEmptyState
+      {filteredSets.length === 0 && entryCards.length === 0 ? (
+        <ScheduleEmptyState
             dayLabel={dayLabels[selectedDay] ?? 'this day'}
             dayFallback={{
               title: 'No sets for this day',
@@ -228,42 +217,51 @@ function CardsViewInner() {
               ) : undefined
             }
           />
-        )
       ) : (
         <div
           // `card-grid` is kept for its behavioral hooks (scroll-container
-          // detection, focus-visible, priority-button styling) — layout below
-          // is driven by tokens to match the mobile FlatList rhythm.
-          className="card-grid grid w-full mx-auto max-w-[1440px] md:[--cards-gap:var(--space-4)]"
-          // Auto-fill grid + token gap set inline so the mobile single-column →
-          // calm multi-col rhythm wins over the legacy (unlayered) `.card-grid`
-          // desktop overrides in pages.css. Gap steps from spacing[3] (12px,
-          // tight mobile-list rhythm) to spacing[4] (16px) past the md
-          // breakpoint. Top/side padding is intentionally NOT set here — the
-          // shell `#main-content` (`px-6 py-4`) owns the single top/side inset
-          // for every route, so the grid (and the empty-state branch above)
-          // share one origin instead of stacking an extra grid pad on top.
-          style={{
-            // 300px keeps the Must/Want/Maybe row inside the card; 260px clipped Maybe.
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
-            gap: 'var(--cards-gap, var(--space-3))',
-          }}
+          // detection, focus-visible, priority-button styling).
+          // Layout: one column on a phone. From md up, stage groups are side-by-side columns (one column of
+          // cards per stage), and time or A-Z groups flow down balanced columns, so a group of one to three
+          // cards no longer leaves most of a 1440px page blank. Top/side padding is intentionally NOT set
+          // here: the shell `#main-content` (`px-6 py-4`) owns the single inset for every route.
+          className={cn(
+            'card-grid w-full mx-auto max-w-[1440px] md:[--cards-gap:var(--space-4)]',
+            stageColumns
+              ? [
+                  'grid items-start',
+                  // One column on a phone. From md up the counts are explicit (see stageColumnCounts) so the last stage never wraps alone.
+                  // 300px keeps the Must/Want/Maybe row inside the card; 260px clipped Maybe.
+                  '[grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]',
+                  'md:[grid-template-columns:repeat(var(--cols-md),minmax(0,1fr))]',
+                  'lg:[grid-template-columns:repeat(var(--cols-lg),minmax(0,1fr))]',
+                  'xl:[grid-template-columns:repeat(var(--cols-xl),minmax(0,1fr))]',
+                ]
+              : 'flex flex-col gap-[var(--cards-gap,var(--space-3))] md:block md:[column-width:300px] md:[column-gap:var(--space-4)]',
+          )}
+          style={
+            stageColumns
+              ? ({
+                  gap: 'var(--cards-gap, var(--space-3))',
+                  '--cols-md': columnCounts.md,
+                  '--cols-lg': columnCounts.lg,
+                  '--cols-xl': columnCounts.xl,
+                } as React.CSSProperties)
+              : undefined
+          }
           role="region"
           aria-label="Card view"
         >
           {earlier.length > 0 && !earlierForced && (
             <button
               type="button"
-              className="col-span-full inline-flex items-center justify-center gap-1.5 min-h-11 rounded-xl border border-glass-border bg-bg-card text-sm font-medium text-text-secondary cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
+              className="col-span-full [column-span:all] mb-3 inline-flex w-full items-center justify-center gap-1.5 min-h-11 rounded-lg border border-glass-border bg-bg-card text-sm font-medium text-text-secondary cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
               aria-expanded={showEarlier}
-              aria-label={
-                showEarlier
-                  ? 'Hide sets that ended earlier today'
-                  : `Show ${earlier.length} sets that ended earlier today`
-              }
+              aria-label={showEarlier ? undefined : `Earlier today (${earlier.length}), show sets that ended earlier`}
               onClick={() => setShowEarlier((v) => !v)}
             >
-              {showEarlier ? 'Hide earlier sets' : `Earlier today (${earlier.length})`}
+              {/* One label in both states: the count stays and the chevron says which way it goes. */}
+              {`Earlier today (${earlier.length})`}
               {showEarlier ? (
                 <ChevronUp className="w-4 h-4" aria-hidden="true" />
               ) : (
@@ -271,16 +269,46 @@ function CardsViewInner() {
               )}
             </button>
           )}
-          {groups.map((group) => (
-            <Fragment key={group.key || 'other'}>
-              <h2 className="col-span-full mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary">
+          {groups.map((group, groupIndex) => (
+            <section
+              key={group.key || 'other'}
+              className={cn(
+                'min-w-0 flex flex-col gap-[var(--cards-gap,var(--space-3))]',
+                stageColumns
+                  ? [
+                      // From md the section lays its heading and cards on rows it shares with its neighbours (see stageRowSpans).
+                      'md:grid md:items-start md:[grid-template-rows:subgrid]',
+                      'md:[grid-row:span_var(--span-md)] lg:[grid-row:span_var(--span-lg)] xl:[grid-row:span_var(--span-xl)]',
+                    ]
+                  : 'md:mb-4 md:break-inside-avoid',
+              )}
+              style={
+                stageColumns
+                  ? ({
+                      '--span-md': rowSpans[groupIndex]?.md,
+                      '--span-lg': rowSpans[groupIndex]?.lg,
+                      '--span-xl': rowSpans[groupIndex]?.xl,
+                    } as React.CSSProperties)
+                  : undefined
+              }
+            >
+              <h2 className="mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary">
                 {group.label}
               </h2>
               {group.sets.map((set) => {
                 const idx = renderIndex.get(set.id) ?? 0;
-                const sc = getStageColor(set.stageId);
-                const sn = getStageName(set.stageId) || 'Unknown';
-                const others = getOtherPicks(set.id);
+                const entry = entryBySetId.get(set.id);
+                const sc = entry ? 'var(--color-overlay-3)' : getStageColor(set.stageId);
+                const sn = entry ? COPY.tba.stage : getStageName(set.stageId) || 'Unknown';
+                const others = entry ? [] : getOtherPicks(set.id);
+                const open = entry
+                  ? () =>
+                      openArtistSheet({
+                        title: lineupEntryName(entry, currentFestival?.b2bSeparator),
+                        artists: entry.artists,
+                        entryId: entry.id,
+                      })
+                  : undefined;
 
                 return (
                   <div
@@ -290,7 +318,9 @@ function CardsViewInner() {
                     // off-screen cards, with contain-intrinsic-size reserving an
                     // approximate box so the scrollbar stays stable. Cuts render cost
                     // on long single-day lineups without virtualization machinery.
-                    className="[content-visibility:auto] [contain-intrinsic-size:auto_240px]"
+                    className={cn(
+                      '[content-visibility:auto] [contain-intrinsic-size:auto_240px]',
+                    )}
                     // Softened stagger entrance on the motion tokens
                     // (duration.med + easing.out). Skipped entirely when the user
                     // prefers reduced motion.
@@ -299,25 +329,27 @@ function CardsViewInner() {
                         ? undefined
                         : ({
                             animation: 'stagger-fade-in var(--duration-med) var(--ease-out) both',
-                            animationDelay: `calc(${Math.min(idx, 20)} * 24ms)`,
+                            animationDelay: `${staggerDelay(idx)}ms`,
                           } as React.CSSProperties)
                     }
                   >
                     <SetCard
                       set={set}
-                      onTap={() => setDetailSet(set)}
-                      onPreview={() => handlePreview(set)}
+                      entryId={entry?.id}
+                      onTap={open ?? (() => setDetailSet(set))}
+                      onPreview={entry ? undefined : () => handlePreview(set)}
                       showPicks={canPick}
                       stageName={sn}
                       stageColor={sc}
                       friendProfiles={others}
-                      clashLabel={clashBadges.get(set.id)?.label}
+                      clashLabel={clashBadges.get(set.id)?.base}
+                      clashMore={clashBadges.get(set.id)?.more}
                       b2bSeparator={currentFestival?.b2bSeparator}
                     />
                   </div>
                 );
               })}
-            </Fragment>
+            </section>
           ))}
         </div>
       )}
@@ -330,7 +362,6 @@ function CardsViewInner() {
           onSelectDay={setSelectedDay}
         />
       )}
-      {q ? <AnnouncedLineup model={announced} /> : null}
     </>
   );
 }

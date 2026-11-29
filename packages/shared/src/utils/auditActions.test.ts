@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   AUDIT_ACTION_LABELS,
   auditActionLabel,
+  auditRowLabel,
   parseAuditQuery,
   removeAuditQueryToken,
   setAuditQueryAction,
@@ -9,13 +10,21 @@ import {
   auditEntriesToCsv,
 } from './auditActions';
 
+describe('auditRowLabel', () => {
+  it('marks a refused or failed attempt and leaves a success alone', () => {
+    expect(auditRowLabel('festival.deleted', 'success')).toBe('Festival deleted');
+    expect(auditRowLabel('festival.deleted', 'failure')).toBe('Attempted: Festival deleted');
+    expect(auditRowLabel('festivals.deleted', 'failure')).toBe('Attempted: Festivals deleted');
+  });
+});
+
 describe('auditActionLabel', () => {
   it.each(Object.entries(AUDIT_ACTION_LABELS))('labels %s', (action, label) => {
     expect(auditActionLabel(action)).toBe(label);
   });
 
-  it('has the 53 table labels', () => {
-    expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(53);
+  it('has the 64 table labels', () => {
+    expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(64);
     expect(AUDIT_ACTION_LABELS['user.role.revoked']).toBe('Role removed');
   });
 
@@ -27,8 +36,18 @@ describe('auditActionLabel', () => {
     expect(auditActionLabel('crew.member.added')).toBe('Crew member added');
   });
 
+  it('names the generic middleware rows people actually see', () => {
+    expect(auditActionLabel('login.created')).toBe('Signed in');
+    expect(auditActionLabel('reauth.created')).toBe('Confirmed password');
+    expect(auditActionLabel('import-lineup.created')).toBe('Lineup checked');
+    expect(auditActionLabel('crews.created')).toBe('Crew created');
+    for (const verb of ['created', 'updated', 'replaced', 'deleted']) {
+      expect(auditActionLabel(`unknown.${verb}`)).toBe('Other activity');
+    }
+  });
+
   it('falls back for generic dotted rows', () => {
-    expect(auditActionLabel('crews.created')).toBe('Crews created');
+    expect(auditActionLabel('polls.created')).toBe('Polls created');
     expect(auditActionLabel('push-tokens.deleted')).toBe('Push tokens deleted');
   });
 

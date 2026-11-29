@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
+import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { useOfflineDownload } from './useOfflineDownload';
 
 const h = vi.hoisted(() => ({
+  removeBasemap: vi.fn(async (_url: string) => true),
   downloadForOffline: vi.fn(async () => {}),
   readiness: { byFestival: {} as Record<string, unknown>, downloadingFestivalId: null as string | null },
   crew: { activeCrew: { id: 'crew-1' } as { id: string } | null },
@@ -36,6 +38,8 @@ vi.mock('../lib/basemapCache', () => ({
     if ((h.cache.ensure as { ok: boolean }).ok) h.cache.info = { cached: true, syncedAt: 123 };
     return h.cache.ensure;
   }),
+  basemapProgress: () => null,
+  removeBasemap: (url: string) => h.removeBasemap(url),
   subscribeBasemapCache: () => () => {},
 }));
 
@@ -87,17 +91,48 @@ describe('useOfflineDownload', () => {
     expect(result.current.summary.overall).toBe('ready');
   });
 
+  it('does not claim 0 MB free when the browser gave no free-space estimate', async () => {
+    h.readiness.byFestival = { f1: allReady };
+    h.cache.ensure = { ok: false, reason: 'quota', bytes: 6_000_000 };
+    const { result } = renderHook(() => useOfflineDownload('f1'));
+    await act(async () => {
+      await result.current.download();
+    });
+    expect(result.current.mapMessage).toContain('needs 6 MB)');
+    expect(result.current.mapMessage).not.toContain('0 MB free');
+  });
+
   it('shows the not-enough-space detail after a quota failure while other rows finish', async () => {
     h.readiness.byFestival = { f1: allReady };
-    h.cache.ensure = { ok: false, reason: 'quota', bytes: 4_200_000 };
+    h.cache.ensure = { ok: false, reason: 'quota', bytes: 4_200_000, freeBytes: 1_300_000 };
     const { result } = renderHook(() => useOfflineDownload('f1'));
     await act(async () => {
       await result.current.download();
     });
     const map = result.current.steps.find((s) => s.key === 'map');
     expect(map?.section.status).toBe('error');
-    expect(map?.detail).toBe('Not enough space for the map (4 MB). Free up space, then retry.');
+    expect(result.current.mapMessage).toBe(OFFLINE_MAP_COPY.notEnoughSpace(4_200_000, 1_300_000));
+    expect(result.current.mapMessage).toContain('needs 5 MB, 1 MB free');
     expect(result.current.summary.overall).toBe('partial');
+  });
+
+  it('says the download failed when the map did not save for a reason other than space', async () => {
+    h.readiness.byFestival = { f1: allReady };
+    h.cache.ensure = { ok: false, reason: 'network' };
+    const { result } = renderHook(() => useOfflineDownload('f1'));
+    await act(async () => {
+      await result.current.download();
+    });
+    expect(result.current.steps.find((s) => s.key === 'map')?.section.status).toBe('error');
+    expect(result.current.mapMessage).toBe(OFFLINE_MAP_COPY.downloadFailed);
+  });
+
+  it('exposes the map step for the checklist, or null without a map', () => {
+    const { result } = renderHook(() => useOfflineDownload('f1'));
+    expect(result.current.mapStatus?.status).toBe('idle');
+    h.festival = { currentFestival: { id: 'f1', mapConfig: null }, days: [] };
+    const none = renderHook(() => useOfflineDownload('f1'));
+    expect(none.result.current.mapStatus).toBeNull();
   });
 
   it('passes an undefined crew id when there is no crew', async () => {
@@ -107,5 +142,15 @@ describe('useOfflineDownload', () => {
       await result.current.download();
     });
     expect(h.downloadForOffline).toHaveBeenCalledWith('f1', undefined);
+  });
+
+  it('removeMap deletes the festival archive by its URL and flags a cached map as ready', async () => {
+    h.cache.info = { cached: true, syncedAt: 99 };
+    const { result } = renderHook(() => useOfflineDownload('f1'));
+    await waitFor(() => expect(result.current.mapReady).toBe(true));
+    await act(async () => {
+      await result.current.removeMap();
+    });
+    expect(h.removeBasemap).toHaveBeenCalledWith('https://cdn.example.com/a.pmtiles');
   });
 });

@@ -1,8 +1,15 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useFestivalStore, useAuthStore } from '@festie/shared/stores';
-import { useActiveCrew, useCrewCompare, useCrewFestival, useFestival, usePicks } from '@festie/shared/hooks';
-import { memberSummary, resolveStageColor, formatDayChip } from '@festie/shared/utils';
+import { useFestivalCrew, useCrewCompare, useFestival, usePicks } from '@festie/shared/hooks';
+import {
+  festivalStatus,
+  formatDayChip,
+  memberSummary,
+  noFestivalCrewCopy,
+  pickDefaultFestival,
+  resolveStageColor,
+} from '@festie/shared/utils';
 import type { Priority } from '@festie/shared/types';
 import GuestTeaser from '../components/features/GuestTeaser';
 import CrewSuggestionStrip from '../components/features/CrewSuggestionStrip';
@@ -33,19 +40,24 @@ function CompareViewInner() {
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const [sort, setSort] = useState<'time' | 'mix'>('time');
 
-  const { status, crew, retry: retryCrew } = useActiveCrew();
-  const { state: festivalState, festivalName, retry: retryFestival } = useCrewFestival(crew);
-  const { columns, rows, freeTogether, split, together, notThere, timeZone } = useCrewCompare(sort);
+  const { status, crew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
+  const ready = status === 'ready';
+  const { columns, rows, freeTogether, split, together, notThere, timeZone, alone, loading, error, refresh } = useCrewCompare(
+    sort,
+    ready,
+  );
   const days = useFestivalStore((s) => s.days);
+  const festivals = useFestivalStore((s) => s.festivals);
+  const selectFestival = useFestivalStore((s) => s.selectFestival);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
   const { savePick } = usePicks();
-  const { toastError } = useToast();
+  const { toast, toastError } = useToast();
   const { getStageColor: getStageColorRaw, getStageName } = useFestival();
   // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
-  const getStageColor = (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--text-muted)');
+  const getStageColor = (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-muted)');
 
   // N1: tween the live member count when crew membership changes in real time.
-  const animatedMemberCount = useAnimatedNumber(columns.length);
+  const animatedMemberCount = useAnimatedNumber(columns.length, { startFrom: 0 });
 
   const festivalId = currentFestival?.id;
   const handleAdd = useCallback(
@@ -55,6 +67,12 @@ function CompareViewInner() {
     },
     [festivalId, savePick, toastError],
   );
+
+  // A failed refresh keeps a grid that already loaded; only an empty grid gets the full-screen error.
+  useEffect(() => {
+    if (error && rows.length > 0) toast(error, 'error');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- toast once per error; rows.length is read at error time only
+  }, [error]);
 
   if (!user) return <GuestTeaser mode="crew" />;
 
@@ -71,6 +89,7 @@ function CompareViewInner() {
       <div className="max-w-2xl mx-auto">
         <EmptyState
           icon={<Users className="w-12 h-12" aria-hidden="true" />}
+          headingLevel={1}
           title="Couldn't load your crew"
           description="Check your connection, then try again."
           cta={{ label: 'Try again', onClick: retryCrew }}
@@ -84,6 +103,7 @@ function CompareViewInner() {
       <div className="max-w-2xl mx-auto">
         <EmptyState
           icon={<Users className="w-12 h-12" aria-hidden="true" />}
+          headingLevel={1}
           title="Joining when you're back online"
           description="Your join is saved on this device. The crew opens once you reconnect."
         />
@@ -92,34 +112,63 @@ function CompareViewInner() {
   }
 
   if (status === 'none' || !crew) {
+    const forFestival = hasCrews ? noFestivalCrewCopy(festivalName) : null;
     return (
       <div className="max-w-2xl mx-auto">
         <EmptyState
           icon={<Users className="w-12 h-12" aria-hidden="true" />}
-          title="No crew yet"
-          description="Make a crew or join one with a code to plan together."
+          headingLevel={1}
+          title={forFestival?.title ?? 'No crew yet'}
+          description={forFestival?.description ?? 'Make a crew or join one with a code to plan together.'}
           cta={{ label: 'Create or join a crew', onClick: () => navigate({ to: '/crew' }).catch(() => {}) }}
         />
       </div>
     );
   }
 
-  if (festivalState === 'switching') {
+  if (loading) {
     return (
       <div className="max-w-2xl mx-auto py-8 text-center text-sm text-text-secondary" role="status">
-        Opening {festivalName}…
+        Loading crew picks…
       </div>
     );
   }
 
-  if (festivalState === 'failed') {
+  // With everyone else Not going, keep the screen so the day selector can reach another day.
+  if (alone) {
+    const past = festivalStatus(currentFestival, days) === 'past';
+    const live = pickDefaultFestival(festivals);
+    const liveElsewhere = past && live && live.id !== currentFestival?.id ? live : null;
     return (
       <div className="max-w-2xl mx-auto">
         <EmptyState
           icon={<Users className="w-12 h-12" aria-hidden="true" />}
-          title={`Couldn't open ${festivalName}`}
-          description={`${crew.name} is planning ${festivalName}. Connect to the internet, then try again.`}
-          cta={{ label: 'Try again', onClick: retryFestival }}
+          title={past ? `Nothing was compared at ${festivalName}` : 'Invite a crewmate to compare'}
+          description={
+            past
+              ? 'Your crew saved no picks to compare before it ended.'
+              : "Compare lines up your crew's picks side by side. Once a crewmate joins and saves picks, their schedule shows up here."
+          }
+          cta={
+            liveElsewhere
+              ? { label: `Open ${liveElsewhere.name}`, onClick: () => void selectFestival(liveElsewhere.id).catch(() => {}) }
+              : past
+                ? undefined
+                : { label: 'Invite a crewmate', onClick: () => navigate({ to: '/crew' }).catch(() => {}) }
+          }
+        />
+      </div>
+    );
+  }
+
+  if (error && rows.length === 0) {
+    return (
+      <div className="max-w-2xl mx-auto">
+        <EmptyState
+          icon={<Users className="w-12 h-12" aria-hidden="true" />}
+          title="Couldn't load crew picks"
+          description={error}
+          cta={{ label: 'Try again', onClick: () => void refresh() }}
         />
       </div>
     );
@@ -189,7 +238,7 @@ function CompareViewInner() {
           </div>
         ) : (
           <div
-            className="max-w-6xl mx-auto mt-2 overflow-x-auto"
+            className="max-w-6xl mx-auto mt-2 overflow-auto max-h-[70dvh]"
             role="region"
             aria-label="Crew picks by set"
             tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: keeps this overflow-x-auto table keyboard-scrollable; rule only exempts role=tabpanel
@@ -197,7 +246,7 @@ function CompareViewInner() {
             <table className="w-full border-separate border-spacing-0">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-muted">
-                  <th scope="col" className="sticky left-0 bg-bg-primary z-10 py-2 pr-3 min-w-[180px]">
+                  <th scope="col" className="sticky left-0 top-0 bg-bg-primary z-30 py-2 pr-3 min-w-[180px]">
                     Set
                   </th>
                   {columns.map((c) => (

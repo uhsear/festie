@@ -36,36 +36,34 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         // Not joined is not an error: an empty list keeps the client console quiet.
         return sendSuccess(res, [], { pickCounts: {} });
       }
+      // Only the viewer and the people who share a crew with them on this festival are
+      // listed. Everyone else stays out of the response (no attendee directory); they
+      // reach the viewer only as anonymous per-set counts in meta.pickCounts. The socket events
+      // presence:update and profile:created follow the same crew-only rule.
+      const userCrews = await stores.crews.listByUserAndFestival(req.user.userId, festivalId);
+      const membersByCrew = await stores.crews.getMembersForCrews(userCrews.map((c: any) => c.id));
+      const visibleUserIds = new Set<string>([req.user.userId]);
+      for (const members of membersByCrew.values()) {
+        for (const m of members) visibleUserIds.add(m.userId);
+      }
       // listPicksByFestival leaves out notes and reminders, so the viewer's own row
       // comes from ownProfile. A row missing from the list (a delete race) stays missing.
       const paginated = Boolean(req.query.cursor || req.query.limit);
       // The paged read slices in SQL, so a large festival costs one page of rows, not all of them.
       const page = paginated && stores.profiles.listPicksPageByFestival
-        ? await stores.profiles.listPicksPageByFestival(festivalId, req.validatedQuery)
+        ? await stores.profiles.listPicksPageByFestival(festivalId, { ...req.validatedQuery, userIds: [...visibleUserIds] })
         : null;
       const swapOwn = (profile: any) => (profile.id === ownProfile.id ? ownProfile : profile);
       const rawProfiles = page
         ? page.profiles.map(swapOwn)
         : stores.profiles.listPicksByFestival
-          ? (await stores.profiles.listPicksByFestival(festivalId)).map(swapOwn)
+          ? (await stores.profiles.listPicksByFestival(festivalId, [...visibleUserIds])).map(swapOwn)
           : stores.profiles.getByFestival
             ? await stores.profiles.getByFestival(festivalId)
             : (await getProfiles()).filter((profile: any) => profile.festivalId === festivalId);
-      const userIds = [...new Set(rawProfiles.map((p: any) => p.userId).filter(Boolean))];
-      const usersById = stores.users.getByIds
-        ? await stores.users.getByIds(userIds)
-        : await getUserMap();
-      // Other users' picks go only to people who share a crew with them on this
-      // festival. Everyone else gets the profile with empty picks, plus anonymous
-      // per-set counts (other attendees, no user ids) in meta.pickCounts.
-      const userCrews = await stores.crews.listByUserAndFestival(req.user.userId, festivalId);
-      const membersByCrew = await stores.crews.getMembersForCrews(userCrews.map((c: any) => c.id));
-      const crewUserIds = new Set<string>();
-      for (const members of membersByCrew.values()) {
-        for (const m of members) crewUserIds.add(m.userId);
-      }
+      // Counts cover every other attendee, so take them before the list narrows to the visible users.
       let pickCounts: Record<string, number> = {};
-      if (page) {
+      if (page || (stores.profiles.listPicksByFestival && stores.profiles.pickCountsByFestival)) {
         pickCounts = await stores.profiles.pickCountsByFestival(festivalId, req.user.userId);
       } else {
         for (const profile of rawProfiles) {
@@ -73,10 +71,14 @@ export default function createProfilesRoutes(deps: RouteDeps) {
           for (const setId of Object.keys(profile.picks || {})) pickCounts[setId] = (pickCounts[setId] || 0) + 1;
         }
       }
-      const profiles = rawProfiles.map((profile: any) => {
-        const visible = profile.userId === req.user.userId || crewUserIds.has(profile.userId);
-        return serializeProfileForViewer(visible ? profile : { ...profile, picks: {} }, req.user.userId, usersById.get(profile.userId));
-      });
+      const visibleProfiles = rawProfiles.filter((p: any) => visibleUserIds.has(p.userId));
+      const userIds = [...new Set(visibleProfiles.map((p: any) => p.userId).filter(Boolean))];
+      const usersById = stores.users.getByIds
+        ? await stores.users.getByIds(userIds)
+        : await getUserMap();
+      const profiles = visibleProfiles.map((profile: any) =>
+        serializeProfileForViewer(profile, req.user.userId, usersById.get(profile.userId)),
+      );
       // Support paginated response when params present
       if (page) return sendSuccess(res, profiles, { pagination: page.pagination, pickCounts });
       if (paginated) {
@@ -224,6 +226,11 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         ids === undefined ? undefined : [...new Set(ids)].filter((id) => lineupIds.has(id));
       const interestAdd = interestIds(req.validatedBody?.interestAdd);
       const interestRemove = interestIds(req.validatedBody?.interestRemove);
+      const rawPriority: Record<string, string> | undefined = req.validatedBody?.interestPriority;
+      const interestPriority =
+        rawPriority === undefined
+          ? undefined
+          : Object.fromEntries(Object.entries(rawPriority).filter(([id]) => lineupIds.has(id)));
 
       // Build update fields
       const updateFields: any = {};
@@ -234,6 +241,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       if (nextReminders !== undefined) updateFields.reminders = nextReminders;
       if (interestAdd !== undefined) updateFields.interestAdd = interestAdd;
       if (interestRemove !== undefined) updateFields.interestRemove = interestRemove;
+      if (interestPriority !== undefined) updateFields.interestPriority = interestPriority;
 
       // Update profile
       const profile = await stores.profiles.update(profileId, updateFields, {
@@ -248,7 +256,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         user: await getUserById(profile.userId),
         changedFields: {
           picks: nextPicks !== undefined || pickDeltas !== undefined,
-          interests: interestAdd !== undefined || interestRemove !== undefined,
+          interests: interestAdd !== undefined || interestRemove !== undefined || interestPriority !== undefined,
         },
       });
 
@@ -256,10 +264,11 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       if (profile.updatedAt) res.setHeader('ETag', `"${profile.updatedAt}"`);
       sendSuccess(res, serializeOwnProfile(profile, await getUserById(profile.userId)));
       // A mark on an act that sets already cover converts at once, after the response.
-      if (interestAdd?.length && festival) {
+      const marked = [...(interestAdd ?? []), ...Object.keys(interestPriority ?? {})];
+      if (marked.length && festival) {
         const cover = coverLineup(festival.lineup, festival.days || [], festival.b2bSeparator || 'b2b');
         // Nothing to convert when every scheduled act the writer added is already converted.
-        const needsConversion = interestAdd.some((id) => cover[id]?.state === 'scheduled' && profile.interests?.[id]?.state !== 'converted');
+        const needsConversion = marked.some((id) => cover[id]?.state === 'scheduled' && profile.interests?.[id]?.state !== 'converted');
         if (needsConversion) await deps.interestConversion?.convert(festival.id);
       }
       return;

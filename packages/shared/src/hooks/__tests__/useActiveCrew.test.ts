@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { useActiveCrew, useCrewFestival } from '../useActiveCrew';
+import { useActiveCrew, useFestivalCrew, useMapCrew } from '../useActiveCrew';
 import { useCrewStore } from '../../stores/crewStore';
 import { useAuthStore } from '../../stores/authStore';
 import { useFestivalDataStore } from '../../stores/festivalDataStore';
@@ -57,6 +57,19 @@ describe('useActiveCrew', () => {
     expect(result.current.status).toBe('loading');
   });
 
+  it('selects the crew of the selected festival instead of crews[0]', async () => {
+    useCrewStore.setState({ crews: [crew('c1', 'f2'), crew('c2', 'f1')] });
+    renderHook(() => useActiveCrew());
+    await waitFor(() => expect(selectCrew).toHaveBeenCalledWith('c2'));
+    expect(selectCrew).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to crews[0] when no crew fits the selected festival', async () => {
+    useCrewStore.setState({ crews: [crew('c1', 'f2'), crew('c2', 'f3')] });
+    renderHook(() => useActiveCrew());
+    await waitFor(() => expect(selectCrew).toHaveBeenCalledWith('c1'));
+  });
+
   it('revalidates a persisted active crew once after a cold load', async () => {
     useCrewStore.setState({ crews: [crew('c1')], activeCrew: crew('c1') });
     const { rerender } = renderHook(() => useActiveCrew());
@@ -70,6 +83,27 @@ describe('useActiveCrew', () => {
     renderHook(() => useActiveCrew());
     await Promise.resolve();
     expect(selectCrew).not.toHaveBeenCalled();
+  });
+
+  it('selects crews[0] once a load running at mount finishes with no crew open', async () => {
+    useCrewStore.setState({ crews: [crew('c1'), crew('c2')], crewLoading: true });
+    renderHook(() => useActiveCrew());
+    expect(selectCrew).not.toHaveBeenCalled();
+    act(() => useCrewStore.setState({ crewLoading: false }));
+    await waitFor(() => expect(selectCrew).toHaveBeenCalledWith('c1'));
+  });
+
+  it('does not retry the first crew forever when its select fails', async () => {
+    selectCrew.mockImplementation(async () => {
+      useCrewStore.setState({ crewLoading: true });
+      await new Promise((r) => setTimeout(r, 5));
+      useCrewStore.setState({ crewLoading: false, activeCrew: null });
+    });
+    useCrewStore.setState({ crews: [crew('c1')] });
+    renderHook(() => useActiveCrew());
+    await waitFor(() => expect(selectCrew).toHaveBeenCalledWith('c1'));
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(selectCrew).toHaveBeenCalledTimes(1);
   });
 
   it('loads crews once when there are none', async () => {
@@ -100,54 +134,53 @@ describe('useActiveCrew', () => {
   });
 });
 
-describe('useCrewFestival', () => {
-  it('never switches when the ids match, and keeps selectedDay', () => {
-    const { result } = renderHook(() => useCrewFestival(crew('c1', 'f1')));
-    expect(result.current.state).toBe('match');
-    expect(selectFestival).not.toHaveBeenCalled();
-    expect(useFestivalUIStore.getState().selectedDay).toBe(2);
+describe('useMapCrew', () => {
+  it('returns the active crew when it belongs to the selected festival', () => {
+    useCrewStore.setState({ crews: [crew('c1', 'f1')], activeCrew: crew('c1', 'f1') });
+    const { result } = renderHook(() => useMapCrew());
+    expect(result.current.crew?.id).toBe('c1');
+    expect(result.current.otherFestivalName).toBeNull();
   });
 
-  it('is a match for a crew with no festivalId', () => {
-    const { result } = renderHook(() => useCrewFestival(crew('c1')));
-    expect(result.current.state).toBe('match');
-    expect(selectFestival).not.toHaveBeenCalled();
-  });
-
-  it('switches once to the crew festival and names it', async () => {
-    selectFestival.mockImplementation(async (id: string) => {
-      await Promise.resolve();
-      useFestivalDataStore.setState({ currentFestival: { id, name: 'Two' } as never });
-    });
-    const { result, rerender } = renderHook(() => useCrewFestival(crew('c1', 'f2')));
-    expect(result.current.state).toBe('switching');
-    expect(result.current.festivalName).toBe('Two');
-    await waitFor(() => expect(result.current.state).toBe('match'));
+  it('selects the crew of the selected festival when another crew is active, and shows no layers until it is', async () => {
+    useCrewStore.setState({ crews: [crew('c1', 'f2'), crew('c2', 'f1')], activeCrew: crew('c1', 'f2') });
+    const { result, rerender } = renderHook(() => useMapCrew());
+    await waitFor(() => expect(selectCrew).toHaveBeenCalledWith('c2'));
+    expect(result.current.crew).toBeNull();
     rerender();
-    expect(selectFestival).toHaveBeenCalledTimes(1);
+    expect(selectCrew.mock.calls.filter(([id]) => id === 'c2')).toHaveLength(1);
   });
 
-  it('reports failed on rejection and retries once more', async () => {
-    selectFestival.mockRejectedValueOnce(new Error('x'));
-    const { result } = renderHook(() => useCrewFestival(crew('c1', 'f2')));
-    await waitFor(() => expect(result.current.state).toBe('failed'));
-    act(() => result.current.retry());
-    await waitFor(() => expect(selectFestival).toHaveBeenCalledTimes(2));
+  it('names the other festival when no crew fits the selected one', () => {
+    useCrewStore.setState({ crews: [crew('c1', 'f2')], activeCrew: crew('c1', 'f2') });
+    const { result } = renderHook(() => useMapCrew());
+    expect(result.current.crew).toBeNull();
+    expect(result.current.otherFestivalName).toBe('Two');
+  });
+});
+
+describe('useFestivalCrew', () => {
+  it('is ready with the crew of the selected festival', () => {
+    useCrewStore.setState({ crews: [crew('c1', 'f1')], activeCrew: crew('c1', 'f1') });
+    const { result } = renderHook(() => useFestivalCrew());
+    expect(result.current.status).toBe('ready');
+    expect(result.current.crew?.id).toBe('c1');
   });
 
-  it('retries once, then fails, when a newer selectFestival call supersedes the switch', async () => {
-    // A superseded selectFestival resolves without changing currentFestival.
-    const { result } = renderHook(() => useCrewFestival(crew('c1', 'f2')));
-    await waitFor(() => expect(result.current.state).toBe('failed'));
-    expect(selectFestival).toHaveBeenCalledTimes(2);
+  it('loads, never ready, while it opens the crew of the selected festival', async () => {
+    useCrewStore.setState({ crews: [crew('c1', 'f2'), crew('c2', 'f1')], activeCrew: crew('c1', 'f2') });
+    const { result } = renderHook(() => useFestivalCrew());
+    expect(result.current.status).toBe('loading');
+    expect(result.current.crew).toBeNull();
+    await waitFor(() => expect(selectCrew).toHaveBeenCalledWith('c2'));
   });
 
-  it('settles on match when the retry after a superseded switch lands', async () => {
-    selectFestival.mockResolvedValueOnce(undefined).mockImplementationOnce(async () => {
-      useFestivalDataStore.setState({ currentFestival: { id: 'f2', name: 'Two' } as never });
-    });
-    const { result } = renderHook(() => useCrewFestival(crew('c1', 'f2')));
-    await waitFor(() => expect(result.current.state).toBe('match'));
-    expect(selectFestival).toHaveBeenCalledTimes(2);
+  it('reports none and keeps the selected festival when only another festival has a crew', () => {
+    useCrewStore.setState({ crews: [crew('c1', 'f2')], activeCrew: crew('c1', 'f2') });
+    const { result } = renderHook(() => useFestivalCrew());
+    expect(result.current.status).toBe('none');
+    expect(result.current.crew).toBeNull();
+    expect(result.current.otherFestivalName).toBe('Two');
+    expect(selectFestival).not.toHaveBeenCalled();
   });
 });

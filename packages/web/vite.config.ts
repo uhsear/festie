@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { visualizer } from 'rollup-plugin-visualizer';
 import { FESTIE_RUNTIME_CACHING } from '@festie/shared/pwa';
+import { colors } from '@festie/shared/tokens/colors';
 import path from 'path';
 import { execSync } from 'node:child_process';
 
@@ -18,7 +19,8 @@ function buildId(): string {
   }
 }
 
-const ADMIN_ONLY_SHARED = /[\\/]shared[\\/]src[\\/](utils[\\/]lineup(Import|Paste)|services[\\/](lineupImport|adminArtists))\.ts$/;
+const SHARED_SRC = /[\\/]packages[\\/]shared[\\/]src[\\/]/;
+const LAZY_ONLY_SHARED = /[\\/]shared[\\/]src[\\/](utils[\\/](lineup(Import|Paste)|lockscreen(Model|Poster)|scheduleImage|crewWrapPoster)|services[\\/](lineupImport|adminArtists))\.ts$/;
 
 export default defineConfig({
   define: {
@@ -28,7 +30,14 @@ export default defineConfig({
     chunkSizeWarningLimit: 600,
     target: 'es2022',
     cssCodeSplit: true,
+    // Hidden maps exist only for the deploy build (scripts/deploy/deploy.py sets FESTIE_WEB_SOURCEMAPS=1),
+    // which uploads them with scripts/ci/sentry-sourcemaps.mjs and then deletes them from dist/. The token
+    // alone is not enough: it lives in a login shell that rollback and staging builds share.
+    sourcemap: process.env.FESTIE_WEB_SOURCEMAPS === '1' && process.env.SENTRY_AUTH_TOKEN ? 'hidden' : false,
     rolldownOptions: {
+      // Pure modules used only by lazy routes. Without this, the shared barrel keeps them as
+      // side-effect imports of festie-shared, so they load on first paint despite living in their own chunks.
+      treeshake: { moduleSideEffects: [{ test: LAZY_ONLY_SHARED, sideEffects: false }] },
       output: {
         // Split the vendor bundle into logical chunks so the 697 KB index chunk
         // becomes a small shell + cacheable vendor groups. Parallel HTTP/2 load
@@ -43,11 +52,11 @@ export default defineConfig({
             // One chunk for @festie/shared instead of ~15 tiny shared chunks: the
             // entry needs nearly all of it, and each chunk was its own
             // modulepreload request (37 -> 12 on first load, FCP -0.5s in Lighthouse).
-            // The admin-only lineup tools stay out so only the lazy admin routes load them.
+            // The lineup tools and the lockscreen and poster builders stay out so only the lazy routes that use them load them.
             {
               name: 'festie-shared',
-              test: /[\\/]packages[\\/]shared[\\/]src[\\/]/,
-              exclude: ADMIN_ONLY_SHARED,
+              // A group has no `exclude` option (rolldown ignored it), so filter in `test`.
+              test: (id: string) => SHARED_SRC.test(id) && !LAZY_ONLY_SHARED.test(id),
               priority: 10,
             },
             { name: 'react-core', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 9 },
@@ -81,12 +90,18 @@ export default defineConfig({
       manifest: {
         name: 'Festie — Festival Planner',
         short_name: 'Festie',
-        description: 'Plan your festival schedule with friends',
-        theme_color: '#080810',
-        background_color: '#080810',
+        description: 'Plan your festival schedule with your crew',
+        id: '/',
+        categories: ['entertainment', 'music', 'social'],
+        theme_color: colors.bg.primary,
+        background_color: colors.bg.primary,
         display: 'standalone',
-        orientation: 'portrait',
         start_url: '/',
+        shortcuts: [
+          { name: 'Picks', url: '/picks' },
+          { name: 'Now & Next', url: '/festival-mode' },
+          { name: 'Crew', url: '/crew' },
+        ],
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -101,7 +116,9 @@ export default defineConfig({
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [
           /^\/privacy/,
+          /^\/delete-account/,
           /^\/terms/,
+          /^\/dmca/,
           /^\/security-whitepaper/,
           /\.html$/,
           /^\/third-party-notices\.txt$/,
@@ -117,6 +134,11 @@ export default defineConfig({
           /^\/s\//,
           /^\/f\//,
           /^\/cal\//,
+          // Files the server owns: crawlers, user uploads and Prometheus scrapes must not get the SPA shell.
+          /^\/robots\.txt$/,
+          /^\/sitemap\.xml$/,
+          /^\/uploads\//,
+          /^\/metrics/,
         ],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         // Vite's manualChunks does not produce admin-prefixed filenames; the
@@ -164,6 +186,12 @@ export default defineConfig({
             }
           });
         },
+      },
+      // Friend picks read /s/<ref>/json from the page's own origin; without this the dev server answers with the SPA shell.
+      '^/s/[^/]+/json$': {
+        target: process.env.VITE_API_URL || 'http://127.0.0.1:4000',
+        changeOrigin: true,
+        headers: { Origin: 'http://127.0.0.1:4000' },
       },
       '/socket.io': {
         target: process.env.VITE_API_URL || 'http://127.0.0.1:4000',

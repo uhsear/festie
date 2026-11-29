@@ -39,6 +39,13 @@ describe('T33 privacy policy copy (source-level guards)', () => {
     expect(src).toContain('Your username cannot be changed.');
   });
 
+  it.each([
+    ['public/privacy.html', WEB],
+    ['app/privacy.tsx', MOBILE],
+  ])('%s states the 90-day install-prompt count retention', (_name, src) => {
+    expect(src).toContain('We delete the install-prompt counts after 90 days.');
+  });
+
   it('the mobile text matches the web text word for word', () => {
     const strings = mobilePolicyStrings();
     expect(strings.length).toBeGreaterThan(100);
@@ -54,7 +61,17 @@ describe('T33 privacy policy copy (source-level guards)', () => {
     expect(src).not.toContain('[YOUR NAME]');
   });
 
+  it('both copies carry the previous-policy line and the same effective date', () => {
+    const webDate = WEB.match(/Effective Date: ([A-Z][a-z]+ \d{1,2}, \d{4})\./)?.[1];
+    const mobileDate = MOBILE.match(/const EFFECTIVE_DATE = '([^']+)';/)?.[1];
+    expect(webDate).toBeDefined();
+    expect(mobileDate).toBe(webDate);
+    expect(webText).toContain(`The previous policy applies until ${webDate}.`);
+    expect(MOBILE).toContain('const PREVIOUS_POLICY_NOTE = `The previous policy applies until ${EFFECTIVE_DATE}.`;');
+    expect(MOBILE).toContain('Effective {EFFECTIVE_DATE}. {PREVIOUS_POLICY_NOTE}');
+  });
+
   it('the privacy screen opens Terms the same way', () => {
-    expect(MOBILE).toContain('WebBrowser.openBrowserAsync(TERMS_URL)');
+    expect(MOBILE).toContain('openPage(GUEST_LEGAL_COPY.termsPath)');
   });
 });

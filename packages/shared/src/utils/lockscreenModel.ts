@@ -1,7 +1,10 @@
 import type { FestivalSet, Priority, Stage } from '../types/domain';
+import { colors } from '../tokens/colors';
+import { POSTER } from '../tokens/poster';
+import { colorsDaylight } from '../tokens/colorsDaylight';
 import { clashBadgeBySetId, detectConflicts } from './conflicts';
 import { contrastRatioRgb, parseHex, toHex } from './contrast';
-import { artistDisplayName, formatTime } from './format';
+import { artistDisplayName, formatTime, formatTimeCompact, formatTimeParts } from './format';
 import {
   LOCKSCREEN_ZONES,
   POSTER_TOP_U,
@@ -20,6 +23,7 @@ import {
   type LockscreenTier,
 } from './lockscreen';
 import { buildPosterArt, buildPosterPage, mixHex } from './lockscreenPoster';
+import { posterBand } from './festivalTint';
 import { formatDayChip } from './scheduleFormat';
 import { festivalStartMinutes, getSetTimeBounds, setMinuteRange, startsAfterMidnight } from './setStatus';
 
@@ -37,7 +41,7 @@ const DARK_BG = '#0a0a0a';
 const LIGHT_SHEET = '#ffffff';
 const NEAR_BLACK = '#0a0a0a';
 const WHITE = '#ffffff';
-const FALLBACK_STAGE = '#9999bb';
+const FALLBACK_STAGE = colors.text.secondary;
 const LEGEND = '■ pick  ★ must  ● want  ○ maybe';
 /** Grid text floor: hour labels, stage headers, block times, names and the legend. */
 const GRID_LABEL_U = 2.8;
@@ -65,11 +69,11 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export const LOCKSCREEN_PALETTES: Record<LockscreenTheme, LockscreenPalette> = {
   dark: {
     text: '#eaeaf2', text2: '#9999bb', muted: '#8787a8', surface: '#17171f', border: '#26263a',
-    must: '#ff3366', want: '#00e8d0', maybe: '#c8c8cf', clash: '#b4b4d4',
+    must: colors.priority.must, want: colors.priority.want, maybe: '#c8c8cf', clash: '#b4b4d4',
   },
   light: {
     text: '#0b0b12', text2: '#2e2e44', muted: '#45455c', surface: '#eeeef4', border: '#c9c9d6',
-    must: '#a8002a', want: '#00594f', maybe: '#2f2f35', clash: '#55557a',
+    must: colorsDaylight.priority.must, want: colorsDaylight.priority.want, maybe: '#2f2f35', clash: '#55557a',
   },
 };
 
@@ -509,7 +513,7 @@ function baseRows(items: Item[], ctx: Ctx): BaseRow[] {
   return items.map((it, i) => {
     const stage = ctx.stageById.get(it.set.stageId);
     const colors = stageColors(stage, input.theme);
-    const [time = '', period = ''] = formatTime(it.set.startTime).split(' ');
+    const { time, period } = formatTimeParts(it.set.startTime);
     const badge = clashes.get(it.set.id);
     const members = (input.mode === 'crew' ? (input.crewOverlap?.[it.set.id]?.members ?? []) : []).filter(
       (m) => m.userId !== input.selfUserId,
@@ -518,7 +522,7 @@ function baseRows(items: Item[], ctx: Ctx): BaseRow[] {
       setId: it.set.id,
       time,
       period,
-      until: `to ${formatTime(it.set.endTime).replace(/ [AP]M$/, '')}`,
+      until: `to ${formatTimeParts(it.set.endTime).time}`,
       ...splitTag(artistDisplayName(it.set, input.festival.b2bSeparator).normalize('NFC')),
       artistColor: it.priority === 'maybe' ? palette.maybe : palette.text,
       glyphColor: it.priority ? glyphColor[it.priority] : null,
@@ -935,7 +939,7 @@ export function buildLockscreenModel(input: LockscreenInput): LockscreenModel {
             const ids = items.slice(at, at + p.rows.length);
             at += p.rows.length;
             const lastEnd = ids.reduce((a, b) => (b.end > a.end ? b : a));
-            const tail = pages.length > 1 ? `to ${formatTime(lastEnd.set.endTime).replace(':00', '')}` : '';
+            const tail = pages.length > 1 ? `to ${formatTimeCompact(lastEnd.set.endTime)}` : '';
             return { body: p as LockscreenPageModel['body'], ids, tail };
           });
         })();
@@ -994,10 +998,12 @@ export function buildLockscreenModel(input: LockscreenInput): LockscreenModel {
     heightU,
     theme,
     palette: ctx.palette,
-    background:
-      theme === 'dark'
-        ? { color: DARK_BG, sheet: null, glow: { color: '#00e8d0', alpha: 0.08, cyU: 0.2 * heightU } }
-        : { color: DARK_BG, sheet: { color: LIGHT_SHEET, topU: contentTopU - 2, radiusU: 3 }, glow: null },
+    background: {
+      color: DARK_BG,
+      sheet: theme === 'dark' ? null : { color: LIGHT_SHEET, topU: contentTopU - 2, radiusU: 3 },
+      // The one festival-hue band across the top edge, as on the share posters; it replaces the dark glow.
+      band: { color: posterBand(input.festival.name).colour, heightU: (POSTER.band.height / POSTER.width) * 100 },
+    },
     contentTopU,
     contentEndU: ctx.contentEndU,
     sideU: ctx.sideU,

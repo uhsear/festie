@@ -79,7 +79,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
         },
         scope,
       );
-      toast(sendAt ? COPY.scheduled(new Date(sendAt).toLocaleString()) : COPY.queued(res.recipients ?? 0), 'success');
+      toast(sendAt ? COPY.scheduled(new Date(sendAt).toLocaleString()) : COPY.queued(res.recipients ?? null), 'success');
       setTitle('');
       setMessage('');
       setSendAtLocal('');
@@ -116,7 +116,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
   };
 
   return (
-    <section className="bg-bg-card/60 border border-glass-border rounded-lg p-4 space-y-4">
+    <section className="bg-bg-card/60 border border-glass-border rounded-xl p-4 space-y-4">
       <h3 className="type-heading text-text-primary">{COPY.heading}</h3>
       <p className="text-sm text-text-muted">{organizer ? COPY.organizer.intro(festivalName) : COPY.intro(festivalName)}</p>
       <p className="text-sm text-text-muted">
@@ -235,11 +235,11 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
             return (
               <li
                 key={a.id}
-                className="bg-bg-card/60 border border-glass-border rounded-lg p-3 flex items-center justify-between gap-3"
+                className="bg-bg-card/60 border border-glass-border rounded-xl p-3 flex items-center justify-between gap-3"
               >
                 <div className="text-sm min-w-0">
                   <p className="text-text-primary break-words">
-                    {a.severity === 'urgent' && <span className="text-accent-coral">{COPY.urgentTag} · </span>}
+                    {a.severity === 'urgent' && <span className="text-text-danger">{COPY.urgentTag} · </span>}
                     {a.title}
                   </p>
                   <p className="text-text-muted break-words">{a.body}</p>
@@ -248,12 +248,24 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
                   </p>
                 </div>
                 {status === 'scheduled' && (
-                  <button type="button" className={buttonClass} disabled={busy} onClick={() => void cancel(a, false)}>
+                  <button
+                    type="button"
+                    className={buttonClass}
+                    disabled={busy}
+                    aria-label={`${COPY.rowCancel}: ${a.title}`}
+                    onClick={() => void cancel(a, false)}
+                  >
                     {COPY.rowCancel}
                   </button>
                 )}
                 {status === 'sent' && a.sentAt && Date.now() - Date.parse(a.sentAt) < BANNER_MS && (
-                  <button type="button" className={buttonClass} disabled={busy} onClick={() => setTakeDown(a)}>
+                  <button
+                    type="button"
+                    className={buttonClass}
+                    disabled={busy}
+                    aria-label={`${COPY.rowTakeDown}: ${a.title}`}
+                    onClick={() => setTakeDown(a)}
+                  >
                     {COPY.rowTakeDown}
                   </button>
                 )}

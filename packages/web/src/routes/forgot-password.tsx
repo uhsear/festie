@@ -3,7 +3,7 @@ import { Link, useSearch } from '@tanstack/react-router';
 import { useAuth } from '@festie/shared';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { AUTH_COPY } from '@festie/shared/constants';
-import AuthBrand from '../components/auth/AuthBrand';
+import AuthLayout from '../components/auth/AuthLayout';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
@@ -34,15 +34,11 @@ function ForgotPasswordPageInner() {
   };
 
   const validate = () => {
-    if (!email) {
-      setEmailError('Email is required');
-      return false;
-    }
-    if (!/^\S+@\S+\.[a-zA-Z]{2,}$/.test(email)) {
-      setEmailError('Invalid email address');
-      return false;
-    }
-    return true;
+    const message = !email ? 'Email is required' : !/^\S+@\S+\.[a-zA-Z]{2,}$/.test(email) ? 'Invalid email address' : '';
+    if (!message) return true;
+    setEmailError(message);
+    document.getElementById('forgot-email')?.focus();
+    return false;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -63,14 +59,13 @@ function ForgotPasswordPageInner() {
   };
 
   return (
-    <div className="flex flex-col items-center px-4 py-12">
+    <AuthLayout subtitle={AUTH_COPY.resetTitle}>
       <div className="w-full max-w-sm">
-        <AuthBrand subtitle={AUTH_COPY.resetTitle} />
 
         {expired && !submitted && (
           <div
             role="status"
-            className="mb-4 p-3 bg-bg-card border border-border rounded-lg text-sm text-text-primary text-left"
+            className="mb-4 p-3 bg-bg-card border border-border rounded-xl text-sm text-text-primary text-left"
           >
             {AUTH_COPY.resetLinkExpired}
           </div>
@@ -78,8 +73,9 @@ function ForgotPasswordPageInner() {
 
         {!submitted ? (
           // Form
-          <form noValidate onSubmit={handleSubmit} className="bg-bg-card border border-border rounded-lg p-6 space-y-4 text-left">
+          <form noValidate onSubmit={handleSubmit} className="bg-bg-card border border-border rounded-xl p-6 space-y-4 text-left">
             <Input
+              id="forgot-email"
               label={AUTH_COPY.emailLabel}
               name="email"
               type="email"
@@ -93,7 +89,7 @@ function ForgotPasswordPageInner() {
             <p className="text-xs text-text-muted">{AUTH_COPY.forgotUsernameHint}</p>
 
             {serverError && !emailError && (
-              <div role="alert" className="p-3 bg-accent-coral/10 border border-accent-coral/30 rounded-lg text-sm text-[var(--color-text-danger)]">
+              <div role="alert" className="p-3 bg-accent-coral/10 border border-accent-coral/30 rounded-xl text-sm text-[var(--color-text-danger)]">
                 {serverError}
               </div>
             )}
@@ -105,7 +101,7 @@ function ForgotPasswordPageInner() {
         ) : (
           // Success message
           <div
-            className="bg-bg-card border border-border rounded-lg p-6 text-center space-y-4 animate-in fade-in zoom-in-95 duration-300"
+            className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4 dialog-enter"
             role="status"
             aria-live="polite"
           >
@@ -142,11 +138,11 @@ function ForgotPasswordPageInner() {
 
         {/* Back to login */}
         <div className="mt-6 text-center">
-          <Link to="/login" className="text-sm text-accent-aqua hover:opacity-75 transition-opacity">
+          <Link to="/login" className="inline-flex items-center min-h-11 text-sm text-accent-aqua hover:opacity-75 transition-opacity">
             {AUTH_COPY.backToSignIn}
           </Link>
         </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

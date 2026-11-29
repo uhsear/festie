@@ -42,6 +42,8 @@ async function buildApp(overrides: any = {}) {
     schemas,
     stores: {
       crews: { getMembers: overrides.getMembers || mock.fn(async () => TWO_MEMBERS) },
+      // blockedPairs holds "blocker:blocked" strings.
+      moderation: { hasBlocked: mock.fn(async (blocker: string, blocked: string) => (overrides.blockedPairs || []).includes(`${blocker}:${blocked}`)) },
     },
     crewNotify: { toUsers: mock.fn(async () => {}) },
     redis: 'redis' in overrides ? overrides.redis : makeFakeRedis(),
@@ -73,7 +75,33 @@ describe('routes/crew-nudge.ts — POST /:crewId/members/:userId/nudge', () => {
     assert.equal(arg.type, 'crew_nudge');
     assert.equal(arg.crewId, 'crew-1');
     assert.equal(arg.text, 'testuser is looking for you.');
+    assert.equal(arg.actorId, 'user-1');
     assert.equal(deps.redis.ttls.get('nudge:crew-1:user-1:user-2'), 300_000);
+  });
+
+  test('a nudge to a member who blocked the sender answers the same, sends nothing and leaves the cap alone', async () => {
+    const { app, deps } = await buildApp({ blockedPairs: ['user-2:user-1'] });
+    const first = await request(app).post(URL).send({});
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.body.data, { nudged: true });
+    // The repeat is 429, exactly as for a sender who is not blocked, so the answers do not reveal the block.
+    const again = await request(app).post(URL).send({});
+    assert.equal(again.status, 429);
+    assert.equal(again.body.error.message, 'You sent this in the last 5 minutes.');
+    assert.equal(Number(again.headers['retry-after']), 300);
+    assertNoPush(deps);
+    assert.equal(deps.redis.zsets.has('nudge-in:user-2'), false);
+    assert.deepEqual(deps.stores.moderation.hasBlocked.mock.calls[0].arguments, ['user-2', 'user-1']);
+  });
+
+  test('a blocked sender meets the same recipient cap as everyone else', async () => {
+    const { app, deps } = await buildApp({ blockedPairs: ['user-2:user-1'] });
+    const now = Date.now();
+    for (let i = 0; i < 6; i++) await deps.redis.zadd('nudge-in:user-2', now - i, `user-${10 + i}:${now - i}`);
+    const res = await request(app).post(URL).send({});
+    assert.equal(res.status, 429);
+    assert.equal(res.headers['retry-after'], '600');
+    assertNoPush(deps);
   });
 
   test('the push carries no location', async () => {

@@ -28,6 +28,8 @@ interface SettleUpCardProps {
   currency: string;
   settlePending: boolean;
   remindPending: boolean;
+  /** Members already reminded this session; the server allows one reminder per person per day. */
+  remindedUserIds?: ReadonlySet<string>;
   onPay: (settlement: CrewSettlement) => void;
   onRemind: (userId: string, name: string) => void;
 }
@@ -43,23 +45,22 @@ export default function SettleUpCard({
   currency,
   settlePending,
   remindPending,
+  remindedUserIds,
   onPay,
   onRemind,
 }: SettleUpCardProps) {
   return (
-  <div className="p-3 rounded-lg bg-bg-card border border-border space-y-3">
-    <div className="flex items-center justify-between gap-2">
-      <div className="text-xs text-text-muted uppercase tracking-wide">Settle up</div>
-      <SegmentedTablist
-        label="Settle-up view"
-        panelId="settle-view-panel"
-        options={SETTLE_VIEWS}
-        value={settleView}
-        onChange={onSettleViewChange}
-        className="flex gap-1 rounded-lg bg-bg-secondary"
-        tabClassName="px-2.5 py-1 rounded-md"
-      />
-    </div>
+  <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+    <div className="text-xs text-text-muted uppercase tracking-wide">Settle up</div>
+    <SegmentedTablist
+      label="Settle-up view"
+      panelId="settle-view-panel"
+      options={SETTLE_VIEWS}
+      value={settleView}
+      onChange={onSettleViewChange}
+      className="grid grid-cols-2 gap-1 bg-bg-secondary"
+      tabClassName="px-2 py-1 text-sm text-center leading-tight break-normal"
+    />
 
     <div id="settle-view-panel">
     {settleView === 'fewest' ? (
@@ -102,7 +103,7 @@ export default function SettleUpCard({
                   disabled={settlePending}
                   className="!py-1 !px-3 text-xs min-h-11"
                 >
-                  <HandCoins className="w-3.5 h-3.5" aria-hidden="true" /> I've paid {s.toName}
+                  <HandCoins className="w-4 h-4" aria-hidden="true" /> I've paid {s.toName}
                 </Button>
               </div>
             );
@@ -114,10 +115,10 @@ export default function SettleUpCard({
               <Button
                 variant="secondary"
                 onClick={() => onRemind(s.fromUserId, s.fromName)}
-                disabled={remindPending}
+                disabled={remindPending || !!remindedUserIds?.has(s.fromUserId)}
                 className="!py-1 !px-3 text-xs min-h-11"
               >
-                Remind {s.fromName}
+                {remindedUserIds?.has(s.fromUserId) ? 'Reminded today' : `Remind ${s.fromName}`}
               </Button>
             </div>
           ))}

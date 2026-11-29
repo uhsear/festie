@@ -52,7 +52,7 @@ export default function ActivityTab({ crewId }: Props) {
 
   if (isLoading) {
     return (
-      <SkeletonGroup className="px-4 space-y-2">
+      <SkeletonGroup className="space-y-2">
         <Skeleton variant="text" />
         <Skeleton variant="text" />
         <Skeleton variant="text" />
@@ -61,7 +61,7 @@ export default function ActivityTab({ crewId }: Props) {
   }
   if (isError && items.length === 0) {
     return (
-      <div className="px-4">
+      <div>
         <EmptyState
           icon={<Activity className="w-12 h-12" aria-hidden="true" />}
           title="Couldn't load activity"
@@ -73,9 +73,10 @@ export default function ActivityTab({ crewId }: Props) {
   }
   if (items.length === 0) {
     return (
-      <div className="px-4">
+      <div>
         <EmptyState
           icon={<Activity className="w-12 h-12" aria-hidden="true" />}
+          compact
           title="No activity yet"
           description="Crew events will appear here as they happen."
         />
@@ -84,15 +85,15 @@ export default function ActivityTab({ crewId }: Props) {
   }
 
   return (
-    <div className="space-y-2 px-4">
+    <div className="space-y-2">
       <StaleNote show={isError} onRetry={() => void refetch()} />
       {items.map((it, idx) => {
         const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds });
         return (
           <div
             key={it.id}
-            className="crew-activity-rail stagger-item p-3 rounded-lg bg-bg-card border border-border flex items-start gap-3 animate-[card-in_220ms_var(--ease-out,ease-out)_both] motion-reduce:!animate-none"
-            style={{ '--i': Math.min(idx, 20) } as React.CSSProperties}
+            className="crew-activity-rail stagger-item p-3 rounded-xl bg-bg-card border border-border flex items-start gap-3 motion-reduce:!animate-none"
+            style={{ '--i': idx } as React.CSSProperties}
           >
             <Avatar name={it.username || 'User'} size="sm" />
             <div className="flex-1 min-w-0">

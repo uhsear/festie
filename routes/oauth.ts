@@ -28,6 +28,7 @@ import {
 } from '../lib/auth/sign-in';
 import { acceptProviderToken, isProviderEnabled, OAUTH_MESSAGES, ProviderRejection } from '../lib/oauth/accept';
 import { sha256hex } from '../lib/oauth/verify';
+import { isAllowedName } from '../lib/helpers/name-filter';
 import type {} from '../lib/types';
 import type { RouteDeps } from '../lib/types';
 
@@ -250,8 +251,9 @@ export default function createOAuthRoutes(deps: RouteDeps): Router {
         // Keep an unverified provider email too: it is the recovery address, and sign-up sends a verification mail.
         const email = claims.email ? claims.email.toLowerCase() : null;
         // Apple sends the name only on the first authorization, never in the token.
-        const name =
+        const appleName =
           sanitizeString([body.name?.givenName, body.name?.familyName].filter(Boolean).join(' ').replace(/[<>]/g, '').trim(), 50) || null;
+        const name = appleName && isAllowedName(appleName) ? appleName : null;
         const signupToken = crypto.randomBytes(32).toString('base64url');
         const pending: PendingSignup = {
           provider,

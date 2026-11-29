@@ -15,6 +15,7 @@
 
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { auditContext } from '../lib/audit-middleware.js';
+import { CAP_REACHED } from '../lib/response.js';
 import { OrganizationError } from '../lib/db/stores/organizations.js';
 import { sendOrganizationMemberEmail } from '../lib/email.js';
 import { publishChecklist, submitBlockers } from '../lib/helpers/validation.js';
@@ -149,6 +150,8 @@ export default function createManageRoutes(
         detailsJson: JSON.stringify(details),
         ip: getRequestIp(req),
       });
+      // Tells the generic audit middleware this request already has its row, so one action is one row.
+      if (req.res?.locals) req.res.locals.auditWritten = true;
     } catch (error) {
       log.warn('manage audit write failed', { action, error: (error as Error).message });
     }
@@ -203,7 +206,7 @@ export default function createManageRoutes(
     validate(deps.schemas.organizerFestivalCreate),
     async (req: any, res: any) => {
       try {
-        const { organizationId, ...input } = req.validatedBody;
+        const { organizationId, seriesId: _seriesId, ...input } = req.validatedBody;
         if (req.festivalRole !== 'admin') {
           const counts = await stores.organizations.festivalCounts(organizationId);
           if (req.orgStatus === 'pending' && counts.drafts >= config.ORGANIZER_PENDING_FESTIVAL_CAP) {
@@ -311,7 +314,7 @@ export default function createManageRoutes(
 
   // A store refusal (the last owner, an owner change, the daily cap) keeps its status; anything else is a 500.
   function failOrganization(res: any, error: unknown, what: string) {
-    if (error instanceof OrganizationError) return sendError(res, error.status, error.message, ErrorCodes[error.code]);
+    if (error instanceof OrganizationError) return sendError(res, error.status, error.message, ErrorCodes[error.code], error.status === 429 ? CAP_REACHED : null);
     log.error(`manage ${what} failed`, { error: (error as Error).message });
     return sendError(res, 500, `Failed to ${what}`, ErrorCodes.INTERNAL_ERROR);
   }
@@ -357,9 +360,21 @@ export default function createManageRoutes(
     validate(deps.schemas.organizationProfile),
     async (req: any, res: any) => {
       try {
-        const updated = await stores.organizations.updateProfile(req.organizationId, req.validatedBody);
+        const body = req.validatedBody;
+        const current = await stores.organizations.profile(req.organizationId);
+        if (!current) return sendError(res, 404, 'Organization not found', ErrorCodes.NOT_FOUND);
+        // A verified name is part of the badge, so only Festie staff (the admin pass of this gate) change it.
+        // A form that resends the unchanged name passes.
+        if (body.name !== undefined && body.name !== current.name && req.orgVerified === true) {
+          return sendError(res, 403, 'Verified organizations can only be renamed by Festie support. Contact Festie to change the name.', ErrorCodes.FORBIDDEN);
+        }
+        const updated = await stores.organizations.updateProfile(req.organizationId, body);
         if (!updated) return sendError(res, 404, 'Organization not found', ErrorCodes.NOT_FOUND);
-        await writeAudit(req, AUDIT_ACTIONS.ORGANIZATION_UPDATED, 'organization', req.organizationId, { fields: Object.keys(req.validatedBody) });
+        // Only fields whose value changed are logged; a rename keeps the old and the new name.
+        const fields = Object.keys(body).filter((key) => body[key] !== (current as Record<string, unknown>)[key]);
+        const details: Record<string, unknown> = { fields };
+        if (fields.includes('name')) details.name = { from: current.name, to: body.name };
+        await writeAudit(req, AUDIT_ACTIONS.ORGANIZATION_UPDATED, 'organization', req.organizationId, details);
         return sendSuccess(res, updated);
       } catch (error) {
         return failOrganization(res, error, 'save the organization');
@@ -503,7 +518,10 @@ export default function createManageRoutes(
   };
 
   // What happened in the organization: its members' edits and Festie's actions on its festivals. Teammates show by
-  // display name (owner decision 9), Festie staff as "Festie support", and a Festie row carries no details.
+  // display name (owner decision 9), Festie staff as "Festie support", and a Festie row carries at most the festival name.
+  // Only named actions show. The generic audit middleware also writes a nameless row for a dry-run save, a repeat
+  // publish request and a refused write; those would read as "Festivals replaced" with no festival.
+  const ACTIVITY_ACTIONS = Object.values(AUDIT_ACTIONS);
   router.get(
     '/organizations/:id/audit',
     orgAccess({ action: 'org.audit', param: 'id' }),
@@ -515,6 +533,7 @@ export default function createManageRoutes(
         const { cursor, limit } = req.validatedQuery;
         const { rows, nextCursor } = await stores.auditLog.query({
           organizationId: req.organizationId,
+          actions: ACTIVITY_ACTIONS,
           limit,
           cursor: cursor || null,
         });
@@ -522,8 +541,15 @@ export default function createManageRoutes(
         for (const actorId of new Set<string>(rows.map((row: any) => row.actorId).filter(Boolean))) {
           labels.set(actorId, await stores.organizations.editorLabel(req.organizationId, actorId));
         }
+        // A Festie row carries no details, but the owner needs to know which festival it is about. Only the name of
+        // one of the organization's own festivals goes out.
+        const hasFestieFestivalRow = rows.some((row: any) => row.actorType !== 'organizer' && row.targetType === 'festival');
+        const festivalNames = new Map<string, string>(
+          hasFestieFestivalRow ? (await stores.organizations.listFestivals([req.organizationId])).map((f: any) => [f.id, f.name]) : [],
+        );
         const entries = rows.map((row: any) => {
           const byMember = row.actorType === 'organizer';
+          const festivalName = !byMember && row.targetType === 'festival' ? festivalNames.get(row.targetId) : null;
           return {
             id: row.id,
             action: row.action,
@@ -531,7 +557,7 @@ export default function createManageRoutes(
             targetId: row.targetId,
             createdAt: row.createdAt,
             actor: (byMember && row.actorId && labels.get(row.actorId)) || 'Festie support',
-            details: byMember ? withoutSmallAudiences(row.details) : null,
+            details: byMember ? withoutSmallAudiences(row.details) : festivalName ? { name: festivalName } : null,
           };
         });
         return sendSuccess(res, entries, { limit, nextCursor });

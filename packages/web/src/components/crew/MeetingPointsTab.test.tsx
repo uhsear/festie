@@ -5,6 +5,13 @@ import userEvent from '@testing-library/user-event';
 // --- Mocks ---
 
 vi.mock('lucide-react', () => ({
+  Heart: () => <span />,
+  Music: () => <span />,
+  User: () => <span />,
+  Bell: () => <span />,
+  Inbox: () => <span />,
+  Users: () => <span />,
+  WifiOff: () => <span />,
   MapPin: () => <span data-testid="map-pin-icon" />,
   Plus: () => <span data-testid="plus-icon" />,
   Trash2: () => <span data-testid="trash-icon" />,
@@ -91,14 +98,21 @@ vi.mock('@festie/shared', async () => {
 // MeetingPointsTab reads the festival timezone + days from the festival store to
 // render recurring-point badges in the festival frame. The list tests don't care
 // about the value, so a null festival / empty days is enough.
+const { festivalState } = vi.hoisted(() => ({
+  festivalState: { currentFestival: null as { id: string } | null, days: [] as unknown[], stages: [] as unknown[] },
+}));
 vi.mock('@festie/shared/stores', () => ({
-  useFestivalStore: (selector: (s: { currentFestival: unknown; days: unknown[] }) => unknown) =>
-    selector({ currentFestival: null, days: [] }),
+  useFestivalStore: (selector: (s: typeof festivalState) => unknown) => selector(festivalState),
 }));
 
-const { setComing } = vi.hoisted(() => ({ setComing: vi.fn(() => Promise.resolve('sent')) }));
+const { setComing, activeCrewState } = vi.hoisted(() => ({
+  setComing: vi.fn(() => Promise.resolve('sent')),
+  activeCrewState: { activeCrew: null as { festivalId?: string } | null },
+}));
 vi.mock('@festie/shared/stores/crewStore', () => ({
-  useCrewStore: { getState: () => ({ setMeetingPointComing: setComing }) },
+  useCrewStore: Object.assign((selector: (s: typeof activeCrewState) => unknown) => selector(activeCrewState), {
+    getState: () => ({ setMeetingPointComing: setComing }),
+  }),
 }));
 
 // P4 adds imports to CrewStatus; it is not under test here.
@@ -107,13 +121,16 @@ vi.mock('./CrewStatus', () => ({ default: () => null }));
 // CrewMap is lazy (maplibre); stand in a button that fires a map click.
 vi.mock('./CrewMap', () => ({
   default: ({
+    festival,
     onMapClick,
     onSetMeetingPoint,
   }: {
+    festival?: { id: string } | null;
     onMapClick?: (c: { latitude: number; longitude: number }) => void;
     onSetMeetingPoint?: (p: { id: string; kind: 'stage'; name: string; kindLabel: string; coord: { latitude: number; longitude: number } }) => void;
   }) => (
     <>
+      <span data-testid="map-festival">{festival?.id ?? 'none'}</span>
       <button type="button" onClick={() => onMapClick?.({ latitude: 1, longitude: 2 })}>
         fake map click
       </button>
@@ -194,6 +211,8 @@ function setQuery(overrides: Partial<typeof queryState> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   festivalZone.value = undefined;
+  festivalState.currentFestival = null;
+  activeCrewState.activeCrew = null;
   pastData = [];
   setQuery();
   // jsdom has no scrollIntoView; the form scrolls into view on a map click.
@@ -204,9 +223,11 @@ describe('MeetingPointsTab', () => {
   it('renders the loading skeleton state', () => {
     setQuery({ isLoading: true });
     const { container } = render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
-    // No "Add Meeting Point" button while loading.
+    // No "Add meeting point" button while loading.
     expect(screen.queryByRole('button', { name: /add meeting point/i })).not.toBeInTheDocument();
-    expect(container.querySelector('.px-4')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
+    // The tab sits on the page gutter: no extra inset of its own.
+    expect(container.querySelector('.px-4')).not.toBeInTheDocument();
   });
 
   it('renders the error state with a Retry action', async () => {
@@ -254,6 +275,7 @@ describe('MeetingPointsTab', () => {
     setQuery({ data: [] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
     expect(screen.getByText('No meeting points yet')).toBeInTheDocument();
+    expect(document.querySelector('.empty-state-illustration')).toBeNull();
   });
 
   it('links to the full map page', () => {
@@ -360,17 +382,57 @@ describe('MeetingPointsTab', () => {
     expect(screen.getByRole('heading', { name: 'Past' })).toBeInTheDocument();
     expect(screen.getByText('Old Spot')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit meeting point' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Add Meeting Point/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Add meeting point/ })).toBeInTheDocument();
   });
 
   it('shows the Past hint once a meet time is entered', async () => {
     const user = userEvent.setup();
     setQuery({ data: [POINT] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
-    await user.click(screen.getByRole('button', { name: 'Add Meeting Point' }));
+    await user.click(screen.getByRole('button', { name: 'Add meeting point' }));
     expect(screen.queryByText('Moves to Past 30 minutes after the meet time.')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Meet at time'), { target: { value: '2026-06-01T15:00' } });
+    fireEvent.change(screen.getByLabelText('Meet at (optional)'), { target: { value: '2099-06-01T15:00' } });
     expect(screen.getByText('Moves to Past 30 minutes after the meet time.')).toBeInTheDocument();
+  });
+
+  it('refuses a meet time that has already passed, and allows it once it repeats daily', async () => {
+    const user = userEvent.setup();
+    setQuery({ data: [POINT] });
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    await user.click(screen.getByRole('button', { name: 'Add meeting point' }));
+    await user.type(screen.getByLabelText('Label'), 'Gate');
+    await user.type(screen.getByLabelText('Location'), 'North');
+    fireEvent.change(screen.getByLabelText('Meet at (optional)'), { target: { value: '2020-06-01T15:00' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick a time in the future.');
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    await user.click(screen.getByRole('switch', { name: /Repeats daily/ }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
+  });
+
+  it('labels the list and draws its empty state in the compact icon style, like Activity below', () => {
+    const { container } = render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    expect(screen.getByRole('heading', { name: 'Meeting points' })).toHaveClass('uppercase');
+    expect(screen.getByText('No meeting points yet')).toBeInTheDocument();
+    expect(container.querySelector('.empty-state-illustration')).not.toBeInTheDocument();
+  });
+
+  it('maps the festival on screen for a crew of that festival', async () => {
+    festivalState.currentFestival = { id: 'f1' };
+    activeCrewState.activeCrew = { festivalId: 'f1' };
+    const user = userEvent.setup();
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    await user.click(screen.getByRole('tab', { name: /Map/ }));
+    expect(await screen.findByTestId('map-festival')).toHaveTextContent('f1');
+  });
+
+  it('plots no stages of another festival for a crew that belongs elsewhere', async () => {
+    festivalState.currentFestival = { id: 'f-moonlit' };
+    activeCrewState.activeCrew = { festivalId: 'f-edc' };
+    const user = userEvent.setup();
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    await user.click(screen.getByRole('tab', { name: /Map/ }));
+    expect(await screen.findByTestId('map-festival')).toHaveTextContent('none');
   });
 
   it('adds a meeting point from a map click', async () => {

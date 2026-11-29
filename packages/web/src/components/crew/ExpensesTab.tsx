@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetchCrewExpenses, fetchCrewSettlementPlan, createCrewExpense, deleteCrewExpense } from '@festie/shared/services';
 import { useCrewStore } from '@festie/shared/stores';
+import { remindedUserIdsToday } from '@festie/shared/utils/crewManage';
 import type {
   SettleCrewExpenseRequest,
   CreateCrewExpenseRequest,
@@ -45,7 +46,6 @@ import SettleUpCard, { type Balance } from './SettleUpCard';
 import PaymentsList from './PaymentsList';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { DollarSign, Plus } from 'lucide-react';
-import { useAnimatedNumber } from '../../hooks/useAnimatedNumber';
 import SegmentedTablist from '@/components/ui/SegmentedTablist';
 import { inputBase } from '../../lib/styles';
 import { invalidateCrewMoney } from '../../lib/queryPersist';
@@ -205,10 +205,15 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
     onError: (e) => toastError(e, "Couldn't update the payment. Try again."),
   });
 
+  // The server allows one reminder per person per day. The crew store marks a sent one, or a 409 saying so,
+  // so the button stays ended across tab switches.
+  const remindedOn = useCrewStore((s) => s.remindedOn);
+  const remindedUserIds = useMemo(() => remindedUserIdsToday(remindedOn, crewId), [remindedOn, crewId]);
   const remind = useMutation({
     mutationFn: ({ userId }: { userId: string; name: string }) => remindPayment(crewId, userId),
-    onSuccess: (outcome, { name }) =>
-      toast(writeOutcomeMessage(outcome, `Reminder sent to ${name}.`), outcome === 'queued' ? 'info' : 'success'),
+    onSuccess: (outcome, { name }) => {
+      toast(writeOutcomeMessage(outcome, `Reminder sent to ${name}.`), outcome === 'queued' ? 'info' : 'success');
+    },
     onError: (e) => toastError(e, "Couldn't send the reminder. Try again."),
   });
 
@@ -277,23 +282,22 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
   };
   const totalSpent = sumExpenseAmounts(actualExpenses);
   const totalPlanned = sumExpenseAmounts(plannedExpenses);
-  // N1: tween the headline total when the live ledger changes instead of hard-cutting.
-  const animatedTotalSpent = useAnimatedNumber(totalSpent, { decimals: 2 });
   const visibleExpenses = selectVisibleExpenses(expenses, view);
   const nonZeroBalances = selectNonZeroBalances(balances);
   const toConfirm = paymentsToConfirm(expenses, currentUserId);
   const memberIds = members.map((m) => m.userId);
+  const ownerPicksCurrency = isOwner && currency !== 'USD';
 
   if (isLoading)
     return (
-      <SkeletonGroup className="px-4 space-y-2">
+      <SkeletonGroup className="space-y-2">
         <Skeleton variant="card" />
         <Skeleton variant="card" />
       </SkeletonGroup>
     );
   if (isError && expenses.length === 0)
     return (
-      <div className="px-4">
+      <div>
         <EmptyState
           icon={<DollarSign className="w-12 h-12" aria-hidden="true" />}
           title="Couldn't load expenses"
@@ -304,50 +308,69 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
     );
 
   return (
-    <div className="space-y-3 px-4">
+    <div className="space-y-3">
       <StaleNote show={isError} onRetry={() => void refetch()} />
+      {/* The primary action leads the tab. The currency is a caption beside it, never a field-looking box. */}
+      {editTarget ? null : !showForm ? (
+        <div className="flex items-center gap-3">
+          <Button variant="primary" onClick={() => setShowForm(true)} className="flex-1 min-h-11">
+            <Plus className="w-4 h-4" aria-hidden="true" /> Add expense
+          </Button>
+          {!ownerPicksCurrency && <p className="shrink-0 text-xs text-text-muted">Amounts in {currency}</p>}
+        </div>
+      ) : (
+        <ExpenseForm
+          key={crewId}
+          members={members}
+          currentUserId={currentUserId}
+          currency={currency}
+          busy={addExpense.isPending}
+          onSubmit={(request) => addExpense.mutate(request)}
+          onCancel={() => setShowForm(false)}
+        />
+      )}
+
       {/* Currency label. A label only: changing it never converts amounts. */}
-      <div className="p-3 rounded-lg bg-bg-card border border-border space-y-1">
-        {isOwner && currency !== 'USD' ? (
-          <>
-            <label htmlFor="expense-currency" className="block text-xs text-text-muted uppercase tracking-wide">
-              Currency
-            </label>
-            <select
-              id="expense-currency"
-              value={currency}
-              disabled={changeCurrency.isPending}
-              onChange={(e) => changeCurrency.mutate(e.target.value)}
-              className={cn(inputBase, 'min-h-11')}
-            >
-              {[currency, ...CREW_CURRENCIES.filter((c) => c !== currency)].map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-text-secondary">Changing the currency does not convert amounts.</p>
-          </>
-        ) : (
-          <p className="text-sm text-text-secondary">Amounts in {currency}</p>
-        )}
-      </div>
+      {ownerPicksCurrency && (
+        <div className="p-3 rounded-xl bg-bg-card border border-border space-y-1">
+          <label htmlFor="expense-currency" className="block text-xs text-text-muted uppercase tracking-wide">
+            Currency
+          </label>
+          <select
+            id="expense-currency"
+            value={currency}
+            disabled={changeCurrency.isPending}
+            onChange={(e) => changeCurrency.mutate(e.target.value)}
+            className={cn(inputBase, 'min-h-11')}
+          >
+            {[currency, ...CREW_CURRENCIES.filter((c) => c !== currency)].map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-text-secondary">Changing the currency does not convert amounts.</p>
+        </div>
+      )}
 
       {/* Summary */}
       {expenses.length > 0 && (
         <div className="crew-stats-grid grid grid-cols-2 gap-2">
-          <div className="p-3 rounded-lg bg-bg-card border border-border">
+          <div className="p-3 rounded-xl bg-bg-card border border-border">
             <div className="text-xs text-text-muted uppercase tracking-wide">Total spent</div>
-            <div className="text-lg font-bold text-text-primary tabular-nums">{formatAmount(animatedTotalSpent, currency)}</div>
+            {/* A live total snaps to its value; re-keying replays the 200 ms flash on every change. */}
+            <div key={totalSpent} className="value-flash rounded text-lg font-bold text-text-primary tabular-nums">
+              {formatAmount(totalSpent, currency)}
+            </div>
           </div>
-          <div className="p-3 rounded-lg bg-bg-card border border-border">
+          <div className="p-3 rounded-xl bg-bg-card border border-border">
             <div className="text-xs text-text-muted uppercase tracking-wide">Your balance</div>
             <div className={cn('text-lg font-bold tabular-nums', balanceColor(myBalance))}>
               {formatBalance(myBalance, currency)}
             </div>
           </div>
           {totalPlanned > 0 && (
-            <div className="p-3 rounded-lg bg-bg-card border border-border col-span-2">
+            <div className="p-3 rounded-xl bg-bg-card border border-border col-span-2">
               <div className="text-xs text-text-muted uppercase tracking-wide">Planned (budget)</div>
               <div className="text-lg font-bold text-accent-aqua tabular-nums">{formatAmount(totalPlanned, currency)}</div>
             </div>
@@ -364,14 +387,14 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
           options={EXPENSE_VIEWS}
           value={view}
           onChange={setView}
-          className="flex gap-1 rounded-lg bg-bg-card"
-          tabClassName="flex-1 rounded-md capitalize"
+          className="grid grid-cols-3 gap-1 bg-bg-card"
+          tabClassName="capitalize text-sm"
         />
       )}
 
       {/* Payments the current user was paid, waiting on "Got it" / "Not received". */}
       {toConfirm.length > 0 && (
-        <div className="p-3 rounded-lg bg-bg-card border border-border space-y-3">
+        <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
           <div className="text-xs text-text-muted uppercase tracking-wide">Payments to confirm</div>
           {toConfirm.map((p) => {
             const payer = nameOf(p.paid_by) ?? p.paid_by_name ?? 'A crewmate';
@@ -420,13 +443,14 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
           currency={currency}
           settlePending={settle.isPending}
           remindPending={remind.isPending}
+          remindedUserIds={remindedUserIds}
           onPay={setPaidTarget}
           onRemind={(userId, name) => remind.mutate({ userId, name })}
         />
       )}
 
-      {/* Add / edit form, or the add button */}
-      {editTarget ? (
+      {/* Edit form. The add form and button lead the tab. */}
+      {editTarget && (
         <ExpenseForm
           key={editTarget.id}
           members={members}
@@ -440,20 +464,6 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
           onSubmit={(request) => editExpense.mutate({ id: editTarget.id, request })}
           onCancel={() => setEditTarget(null)}
         />
-      ) : !showForm ? (
-        <Button variant="primary" onClick={() => setShowForm(true)} className="w-full min-h-11">
-          <Plus className="w-4 h-4" aria-hidden="true" /> Add Expense
-        </Button>
-      ) : (
-        <ExpenseForm
-          key={crewId}
-          members={members}
-          currentUserId={currentUserId}
-          currency={currency}
-          busy={addExpense.isPending}
-          onSubmit={(request) => addExpense.mutate(request)}
-          onCancel={() => setShowForm(false)}
-        />
       )}
 
       {/* Expense list (filtered by the planned-vs-actual view) */}
@@ -461,9 +471,9 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
       {expenses.length === 0 ? (
         <EmptyState
           illustration="emptyList"
+          compact
           title="No expenses yet"
           description={`Add the first one, for example: Gas, ${formatAmount(60, currency)}, split 4 ways.`}
-          cta={{ label: 'Add expense', onClick: () => setShowForm(true) }}
         />
       ) : visibleExpenses.length === 0 ? (
         <EmptyState

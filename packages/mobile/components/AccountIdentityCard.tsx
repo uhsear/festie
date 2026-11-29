@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, Image, TouchableOpacity, Alert } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
+import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import { File } from 'expo-file-system';
 import { useAuth } from '@festie/shared/hooks';
@@ -156,7 +157,7 @@ export default function AccountIdentityCard() {
         style: 'destructive',
         onPress: () => void handleRemove(),
       },
-    ]);
+    ], { cancelable: true });
   };
 
   const handleRemove = async () => {
@@ -180,7 +181,7 @@ export default function AccountIdentityCard() {
   const Container = reduceMotion ? View : Animated.View;
 
   return (
-    <Container entering={reduceMotion ? undefined : FadeInDown.duration(260)} style={styles.identity}>
+    <Container entering={reduceMotion ? undefined : FadeInDown.duration(motionDuration.slow)} style={styles.identity}>
       <TouchableOpacity
         onPress={() => void pickAndUpload()}
         disabled={locked}
@@ -206,7 +207,7 @@ export default function AccountIdentityCard() {
         )}
         {/* Camera affordance badge so it reads as tappable. */}
         <View style={styles.camBadge}>
-          <Ionicons name="camera" size={12} color={t.colors.text.onLightAccent} />
+          <Ionicons name="camera" size={t.iconSize.xs} color={t.colors.text.onLightAccent} />
         </View>
       </TouchableOpacity>
 
@@ -244,7 +245,7 @@ export default function AccountIdentityCard() {
             >
               <Ionicons
                 name={emailVerified ? 'checkmark-circle' : 'alert-circle'}
-                size={12}
+                size={t.iconSize.xs}
                 color={emailVerified ? t.colors.status.verified : t.colors.accent.amber}
                 style={styles.chipIcon}
               />
@@ -259,7 +260,7 @@ export default function AccountIdentityCard() {
           ) : null}
           {isAdmin ? (
             <View style={[styles.chip, styles.chipAdmin]} accessibilityRole="text" accessibilityLabel="Administrator">
-              <Ionicons name="shield-half" size={12} color={t.colors.accent.aqua} style={styles.chipIcon} />
+              <Ionicons name="shield-half" size={t.iconSize.xs} color={t.colors.accent.aqua} style={styles.chipIcon} />
               <Text style={[styles.chipText, styles.chipTextAdmin]} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
                 Admin
               </Text>
@@ -270,7 +271,7 @@ export default function AccountIdentityCard() {
         <View style={styles.photoLine}>
           {saved ? (
             <View style={styles.savedRow} accessibilityLiveRegion="polite">
-              <Ionicons name="checkmark-circle" size={13} color={t.colors.status.verified} style={styles.savedIcon} />
+              <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
               <Text style={styles.savedText}>Saved</Text>
             </View>
           ) : (

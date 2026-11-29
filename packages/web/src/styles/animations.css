@@ -1,6 +1,6 @@
 /* Card animations */
 .card-enter {
-  animation: card-in var(--duration-slow) var(--ease-out);
+  animation: card-in var(--duration-slow) var(--ease-out) both;
 }
 
 @keyframes card-in {
@@ -17,7 +17,7 @@
 /* Toast animations */
 @keyframes toast-in {
   from {
-    transform: translateY(100%);
+    transform: translateY(12px);
     opacity: 0;
   }
   to {
@@ -26,17 +26,114 @@
   }
 }
 
-.toast-enter {
-  animation: toast-in var(--duration-slow) var(--ease-out);
+@keyframes toast-out {
+  to {
+    transform: translateY(12px);
+    opacity: 0;
+  }
 }
 
-/* R7: band sweeps left→right: starts off-left (-200%) and ends off-right (200%). */
-@keyframes skeleton-loading {
-  0% {
-    background-position: -200% 0;
+.toast-enter {
+  animation: toast-in var(--duration-med) var(--ease-out);
+}
+
+/* Kept in step with TOAST_EXIT_MS in lib/toastContext.tsx: the provider unmounts the toast after it. */
+.toast-leave {
+  pointer-events: none;
+  animation: toast-out var(--duration-fast) var(--ease-in) both;
+}
+
+/* Dialog motion. Radix keeps the node mounted until the closed-state animation ends, so the exit plays. */
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
   }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dialog-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes overlay-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.dialog-content[data-state='open'] {
+  animation: dialog-in var(--duration-med) var(--ease-out) both;
+}
+.dialog-content[data-state='closed'] {
+  animation: dialog-out var(--duration-fast) var(--ease-in) both;
+}
+.dialog-overlay[data-state='open'] {
+  animation: overlay-in var(--duration-med) var(--ease-out) both;
+}
+.dialog-overlay[data-state='closed'] {
+  animation: overlay-out var(--duration-fast) var(--ease-in) both;
+}
+
+/* Non-Radix panels that appear in place (forgot-password success). */
+.dialog-enter {
+  animation: dialog-in var(--duration-med) var(--ease-out) both;
+}
+
+/* Inline field error: fade in while dropping 4 px. */
+@keyframes field-error-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.field-error-enter {
+  animation: field-error-in var(--duration-med) var(--ease-out) both;
+}
+
+/* R7: the highlight overlay of .skeleton-shimmer sweeps left to right by transform. */
+@keyframes skeleton-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* A live number changed: one 200 ms background pulse instead of a count-up. */
+@keyframes value-flash {
+  from {
+    background-color: var(--color-aqua-a12);
+  }
+}
+
+.value-flash {
+  animation: value-flash var(--duration-med) var(--ease-out) both;
+}
+
+/* Live set card glow: opacity only, on a ::before layer. */
+@keyframes live-glow {
+  0%,
   100% {
-    background-position: 200% 0;
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
@@ -53,20 +150,18 @@
   }
 }
 
-/* R22: 70ms per step, capped at index 6 (420ms max). Set --i via inline style. */
+/* R22: one shared step and cap (stagger tokens). Set --i via inline style. */
 .stagger-item {
   animation: stagger-fade-in var(--duration-slow) var(--ease-out) both;
-  animation-delay: calc(min(var(--i, 0), 6) * 70ms);
+  animation-delay: calc(min(var(--i, 0), var(--stagger-last)) * var(--stagger-step));
 }
 
 /* Crew keyframes */
 
+/* No `to` frame: the bar ends on its own inline scaleX (the vote share). */
 @keyframes crew-bar-fill {
   from {
     transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
   }
 }
 
@@ -98,10 +193,12 @@
 @keyframes timeline-now-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(var(--accent-coral-rgb), 0.55);
+    transform: scale(1);
+    opacity: 0.55;
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(var(--accent-coral-rgb), 0);
+    transform: scale(2.2);
+    opacity: 0;
   }
 }
 
@@ -136,27 +233,17 @@
    (emergency context). Ring radiates from the FAB/button at 1.5s. */
 @keyframes sos-fab-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(255, 51, 102, 0.7);
+    box-shadow: 0 0 0 0 rgba(var(--accent-coral-rgb), 0.7);
   }
   70% {
-    box-shadow: 0 0 0 16px rgba(255, 51, 102, 0);
+    box-shadow: 0 0 0 16px rgba(var(--accent-coral-rgb), 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 51, 102, 0);
+    box-shadow: 0 0 0 0 rgba(var(--accent-coral-rgb), 0);
   }
 }
 
 /* Legacy keyframes */
-
-@keyframes pulseGlow {
-  0%,
-  100% {
-    box-shadow: var(--shadow-glow-coral);
-  }
-  50% {
-    box-shadow: 0 0 32px rgba(var(--accent-coral-rgb), 0.5);
-  }
-}
 
 @keyframes breathe {
   0%,
@@ -184,7 +271,7 @@
   width: 2px;
   height: 0;
   background: var(--color-accent-aqua);
-  box-shadow: 0 0 8px rgba(0, 232, 208, 0.55);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-accent-aqua) 55%, transparent);
   border-radius: 1px;
   pointer-events: none;
   z-index: 6;
@@ -214,29 +301,6 @@
   }
 }
 
-/* R13 — Shrinking sticky header. The .shrunk class is toggled by a single
-   scroll listener once scrollTop passes the threshold; transitions are
-   reduced-motion-safe via the global block below. */
-.app-header {
-  transition:
-    min-height 200ms var(--ease-out),
-    padding 200ms var(--ease-out);
-}
-.app-header.shrunk {
-  min-height: 48px;
-  /* Compress vertical padding (desktop default is 14px); keep the horizontal
-     safe-area padding so brand/util alignment is unchanged. Specificity (0,2,0)
-     beats the single-class `[padding:…]` utility. */
-  padding-top: max(6px, env(safe-area-inset-top)) !important;
-  padding-bottom: 6px !important;
-}
-.app-header.shrunk .app-header-brand {
-  font-size: 13px;
-}
-.app-header-brand {
-  transition: font-size 200ms var(--ease-out);
-}
-
 /* Reduced motion — WCAG 2.3.3 + vestibular-safety default. Covers every
    animation + transition + scroll-behavior the React app owns. */
 @media (prefers-reduced-motion: reduce) {
@@ -245,6 +309,8 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    /* Staggered entrances hold at opacity 0 until their delay passes; skip the wait. */
+    animation-delay: 0s !important;
     /* Reduced motion removes movement, not feedback: transforms and layout snap,
        but colour and opacity changes still fade so state changes stay visible. */
     transition-property: color, background-color, border-color, outline-color, opacity, box-shadow, fill, stroke !important;

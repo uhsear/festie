@@ -43,6 +43,17 @@ describe('FestivalEditForm in organizer mode', () => {
     expect(screen.queryByText('Attendees are alerted after Festie checks the change.')).not.toBeInTheDocument();
   });
 
+  it('locks name and location with a hint and a contact link when the server would refuse the change', () => {
+    render(<FestivalEditForm {...props} mode="organizer" identityLocked />);
+    expect(screen.getByLabelText('Festival Name')).toBeDisabled();
+    expect(screen.getByLabelText('Location')).toBeDisabled();
+    expect(screen.getByLabelText('Festival Name')).toHaveAccessibleDescription(/Ask Festie to change the name or location/);
+    expect(screen.getByLabelText('Location')).toHaveAccessibleDescription(/Ask Festie to change the name or location/);
+    expect(screen.getByText(/Ask Festie to change the name or location of a live festival\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Contact Festie' })).toHaveAttribute('href', 'mailto:support@festie.us');
+    expect(screen.getByLabelText('Festival time zone')).toBeEnabled();
+  });
+
   it('disables every input and drops the save buttons for a viewer', () => {
     render(<FestivalEditForm {...props} mode="organizer" readOnly />);
     const group = screen.getByRole('group', { name: 'Festival details' });
@@ -50,8 +61,23 @@ describe('FestivalEditForm in organizer mode', () => {
     expect(group).toContainElement(screen.getByLabelText('Festival Name'));
     expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
     expect(screen.queryByText('Attendees are alerted after Festie checks the change.')).not.toBeInTheDocument();
+  });
+
+  it('dims the buttons of a viewer and opens every day so the lineup can be read', () => {
+    const day = { id: 'd1', label: 'Day One', date: '2026-07-04', sets: [{ id: 's1', artist: 'AAT', startTime: '20:00' }] };
+    render(<FestivalEditForm {...props} mode="organizer" readOnly formData={{ ...props.formData, days: [day] } as never} />);
+    expect(screen.getByRole('group', { name: 'Festival details' }).className).toContain('button):disabled]:opacity-60');
+    expect(screen.getByRole('button', { name: 'Remove Day One' })).toBeDisabled();
+    expect(screen.getByLabelText('Start time for AAT')).toBeInTheDocument();
+  });
+
+  it('shows a plain disabled Save when nothing changed', () => {
+    render(<FestivalEditForm {...props} mode="organizer" changes={{ ...props.changes, total: 0 }} />);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
 
   it('shows Save for an editor', () => {

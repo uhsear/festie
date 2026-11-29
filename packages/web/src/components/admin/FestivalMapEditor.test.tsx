@@ -6,6 +6,7 @@ const get = vi.fn();
 const put = vi.fn();
 const uploadSiteplanImage = vi.fn();
 const CLICK = { latitude: 28.6, longitude: -81.4 };
+const toast = vi.hoisted(() => vi.fn());
 
 vi.mock('@festie/shared/services/api', () => ({
   api: { get: (...a: unknown[]) => get(...a), put: (...a: unknown[]) => put(...a) },
@@ -15,7 +16,7 @@ vi.mock('@festie/shared/services', () => ({
 }));
 // The unsaved-changes guard only needs an idle router blocker here.
 vi.mock('@tanstack/react-router', () => ({ useBlocker: () => ({ status: 'idle' }) }));
-vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError: vi.fn() }) }));
 vi.mock('../crew/CrewMap', () => ({
   default: ({ onMapClick }: { onMapClick?: (c: { latitude: number; longitude: number }) => void }) => (
     <button type="button" onClick={() => onMapClick?.(CLICK)}>
@@ -118,6 +119,21 @@ describe('FestivalMapEditor', () => {
     expect(moved!.properties.label).toBe('Water');
   });
 
+  it('says the zone can be finished once it has three points, and does not save around an unfinished zone', async () => {
+    await renderEditor();
+    fireEvent.change(screen.getByLabelText('Zone label'), { target: { value: 'Camping' } });
+    fireEvent.click(screen.getByText('Draw a zone'));
+    const map = await screen.findByText('stub map');
+    fireEvent.click(map);
+    fireEvent.click(map);
+    expect(screen.getByText('Click the map to add zone points (2 added — need 3+)')).toBeTruthy();
+    fireEvent.click(map);
+    expect(screen.getByText('Finish the zone, or click the map to add more points (3 added)')).toBeTruthy();
+    fireEvent.click(screen.getByText('Save map'));
+    expect(put).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith('Finish or cancel the zone you are drawing, then save the map.', 'error');
+  });
+
   it('refuses a site-plan image over 10 MB without uploading', async () => {
     await renderEditor();
     const file = new File(['x'], 'plan.png', { type: 'image/png' });
@@ -146,6 +162,43 @@ describe('FestivalMapEditor', () => {
     expect(onEditFestival).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(onEditFestival).toHaveBeenCalledTimes(1));
+  });
+
+  it('saves a typed /tiles/ path as the offline map and keeps the amenities', async () => {
+    await renderEditor();
+    fireEvent.change(screen.getByLabelText('Offline map file'), { target: { value: '/tiles/fest-2026.pmtiles' } });
+    fireEvent.change(screen.getByLabelText('Offline map credit'), { target: { value: 'OSM' } });
+    fireEvent.click(screen.getByText('Save map'));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    const config = savedPayload().mapConfig as unknown as { offlineBasemap: unknown; amenities: unknown };
+    expect(config.offlineBasemap).toEqual({ pmtilesUrl: '/tiles/fest-2026.pmtiles', attribution: 'OSM' });
+    expect(config.amenities).toBeTruthy();
+  });
+
+  it('blocks Save while the offline map value is invalid, so the old value is not kept silently', async () => {
+    get.mockResolvedValue(festival({ mapConfig: { version: 1, offlineBasemap: { pmtilesUrl: 'https://festie.us/tiles/a.pmtiles' } } }));
+    await renderEditor();
+    for (const bad of ['http://example.com/a.pmtiles', 'https://']) {
+      fireEvent.change(screen.getByLabelText('Offline map file'), { target: { value: bad } });
+      expect(screen.getByRole('alert')).toHaveTextContent('Fix it or clear the field');
+      expect((screen.getByText('Save map') as HTMLButtonElement).disabled).toBe(true);
+    }
+    fireEvent.click(screen.getByText('Save map'));
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('removes the offline map when the field is cleared', async () => {
+    get.mockResolvedValue(festival({ mapConfig: { version: 1, offlineBasemap: { pmtilesUrl: 'https://festie.us/tiles/a.pmtiles' } } }));
+    await renderEditor();
+    fireEvent.change(screen.getByLabelText('Offline map file'), { target: { value: '' } });
+    fireEvent.click(screen.getByText('Save map'));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect('offlineBasemap' in (savedPayload().mapConfig as object)).toBe(false);
+  });
+
+  it('hides the offline map panel from organization members', async () => {
+    await renderEditor({ scope: 'manage' });
+    expect(screen.queryByLabelText('Offline map file')).toBeNull();
   });
 
   it('hides Add stages without onEditFestival', async () => {

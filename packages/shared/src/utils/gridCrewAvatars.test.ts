@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildGridCrewAvatars, buildGridCrewAvatarsBySet, type GridCrewProfile } from './gridCrewAvatars';
+import { buildGridCrewAvatars, buildGridCrewAvatarsBySet, crewPickLine, type GridCrewProfile } from './gridCrewAvatars';
 
 const profiles: GridCrewProfile[] = [
   { id: 'p1', userId: 'u1', name: 'Zed', avatarUrl: 'https://x/z.png' },
@@ -76,5 +76,26 @@ describe('buildGridCrewAvatarsBySet', () => {
     const m = buildGridCrewAvatarsBySet(['a', 'b', 'c'], source(false), profiles);
     expect([...m.keys()]).toEqual(['a', 'b']);
     expect(m.get('b')).toMatchObject({ total: 2, shown: [], overflow: 0, label: '2 others picked this' });
+  });
+});
+
+describe('crewPickLine', () => {
+  const pick = (profileId: string, priority: 'must' | 'maybe' = 'must') => ({ profileId, priority });
+  const line = (picks: ReturnType<typeof pick>[], map = byId) => crewPickLine(buildGridCrewAvatars(picks, map));
+
+  it('is null for no avatars and for the no-crew count entry', () => {
+    expect(crewPickLine(null)).toBeNull();
+    expect(crewPickLine({ total: 2, shown: [], overflow: 0, label: '2 others picked this' })).toBeNull();
+  });
+
+  it('names one, two, or two plus a count', () => {
+    expect(line([pick('p2')])).toBe('Amy picked this');
+    expect(line([pick('p2'), pick('p3')])).toBe('Amy and Bo picked this');
+    expect(line([pick('p2'), pick('p3'), pick('p4'), pick('p1')])).toBe('Amy, Bo and 2 more picked this');
+  });
+
+  it('never prints the fallback name, and counts instead', () => {
+    expect(line([pick('ghost')])).toBe('1 of your crew picked this');
+    expect(line([pick('ghost'), pick('p2')])).toBe('2 of your crew picked this');
   });
 });

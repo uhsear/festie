@@ -36,6 +36,11 @@ const setup = (over: Partial<Parameters<typeof MeetingPointForm>[0]> = {}) => {
 };
 
 describe('MeetingPointForm', () => {
+  it('shows a visible label for the optional meet time', () => {
+    setup();
+    expect(screen.getByText('Meet at (optional)')).toBeVisible();
+  });
+
   it('submits and cancels', async () => {
     const props = setup();
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
@@ -47,6 +52,13 @@ describe('MeetingPointForm', () => {
   it('disables save until label and location are filled', () => {
     setup({ label: '', editing: true });
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('shows the time error in place of the Past hint and blocks Add', () => {
+    setup({ meetAt: '2020-01-01T10:00', meetAtError: 'Pick a time in the future.' });
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick a time in the future.');
+    expect(screen.queryByText('Moves to Past 30 minutes after the meet time.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
   });
 
   it('offers the daily toggle only for a timed point', async () => {

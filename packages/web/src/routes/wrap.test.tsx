@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { renderWithQueryClient } from '../test-utils';
+import { COPY } from '@festie/shared/constants';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -35,8 +36,10 @@ vi.mock('@festie/shared/stores', () => {
   return { useAuthStore: hook, useFestivalStore: hook, useCrewStore: hook, useUIStore: hook };
 });
 vi.mock('@festie/shared/utils', async (orig) => ({
+  ...(await orig<typeof import('@festie/shared/utils')>()),
   artistOf: (await orig<typeof import('@festie/shared/utils')>()).artistOf,
   sortRatingsForWrap: (await orig<typeof import('@festie/shared/utils')>()).sortRatingsForWrap,
+  formatAmount: (cents: number) => `$${cents / 100}`,
   buildWrapCards: () => mocks.cards,
   isWrapUnlocked: () => true,
   selectSetsToRate: () => mocks.toRate,
@@ -82,7 +85,7 @@ describe('WrapPage', () => {
 
   it('requests the wrap of the festival in the search param', async () => {
     renderPage();
-    await screen.findByText('Nothing to wrap yet');
+    await screen.findByText(COPY.wrap.empty.title);
     expect(mocks.get).toHaveBeenCalledWith('past1', null);
   });
 
@@ -128,5 +131,121 @@ describe('WrapPage', () => {
     renderPage();
     const sw = await screen.findByRole('switch', { name: 'Show @asir on cards' });
     expect(sw).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('puts the poster carousel above the You and Crew switch', async () => {
+    mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
+    renderPage();
+    const carousel = await screen.findByText('carousel');
+    const tabs = screen.getByRole('tablist', { name: 'Wrap view' });
+    expect(carousel.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('names the tabs My wrap and Crew wrap', async () => {
+    mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
+    renderPage();
+    await screen.findByRole('tablist', { name: 'Wrap view' });
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['My wrap', 'Crew wrap']);
+  });
+
+  it('shows one invite card, not a hero of zeros and two non-results, for a crew of one', async () => {
+    mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
+    mocks.get.mockResolvedValue({
+      ...response,
+      crew: { id: 'c1', name: 'Solo' },
+      wrap: { memberCount: 1, topOverlap: null, setsSeenTogether: [], totalSplit: 0, biggestSpender: null, perMember: [], currency: 'USD' },
+    });
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('tab'))[1]!);
+    expect(await screen.findByText('Invite a crewmate to see your Crew Wrap')).toBeTruthy();
+    expect(screen.queryByText('Most-overlapping taste')).toBeNull();
+    expect(screen.queryByText('Biggest spender')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Invite a crewmate' }));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/crew' });
+  });
+
+  it('keeps the same tablist element, outside its panel, when switching between You and Crew', async () => {
+    mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
+    renderPage();
+    const tabs = await screen.findByRole('tablist', { name: 'Wrap view' });
+    expect(document.getElementById('wrap-tab-panel')!.contains(tabs)).toBe(false);
+    fireEvent.click(screen.getAllByRole('tab')[1]!);
+    await waitFor(() => expect(screen.queryByText('carousel')).toBeNull());
+    expect(screen.getByRole('tablist', { name: 'Wrap view' })).toBe(tabs);
+    fireEvent.click(screen.getAllByRole('tab')[0]!);
+    expect(await screen.findByText('carousel')).toBeTruthy();
+    expect(screen.getByRole('tablist', { name: 'Wrap view' })).toBe(tabs);
+  });
+
+  describe('crew wrap with no data', () => {
+    const emptyWrap = {
+      memberCount: 3,
+      setsSeenTogether: [],
+      topOverlap: null,
+      biggestSpender: null,
+      perMember: [],
+      totalSplit: 0,
+      currency: 'USD',
+    };
+
+    it('shows one empty card with link buttons, not label and instruction rows', async () => {
+      mocks.get.mockResolvedValue({ ...response, crew: { id: 'c1', name: 'Squad' }, wrap: emptyWrap });
+      renderPage();
+      fireEvent.click((await screen.findAllByRole('tab'))[1]!);
+      expect(await screen.findByTestId('crew-wrap-empty')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Rate your sets' }).getAttribute('href')).toBe('/rate?festival=past1');
+      expect(screen.getByRole('link', { name: 'Add an expense' }).getAttribute('href')).toBe('/crew?tab=money');
+      expect(screen.queryByText('Rate more sets together')).toBeNull();
+      expect(screen.queryByText('No expenses yet')).toBeNull();
+    });
+
+    it('shows only the superlatives that have data', async () => {
+      mocks.get.mockResolvedValue({
+        ...response,
+        crew: { id: 'c1', name: 'Squad' },
+        wrap: { ...emptyWrap, biggestSpender: { name: 'Ana', amount: 5000 } },
+      });
+      renderPage();
+      fireEvent.click((await screen.findAllByRole('tab'))[1]!);
+      const spender = await screen.findByText('Ana');
+      expect(screen.queryByTestId('crew-wrap-empty')).toBeNull();
+      expect(within(spender.closest('section')!).queryByText('Most-overlapping taste')).toBeNull();
+    });
+  });
+
+  describe('Crew awards', () => {
+    const crewWrap = (awards?: unknown) => ({
+      wrap: {
+        crewId: 'c1', festivalId: 'past1', memberCount: 3, members: [], topOverlap: null, overlapMatrix: [],
+        setsSeenTogether: [], totalSplit: 0, biggestSpender: null, perMember: [], awards,
+      },
+    });
+    const openCrewTab = async (awards?: unknown) => {
+      mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
+      mocks.get.mockImplementation((a: string, b: string | null) =>
+        Promise.resolve(b === 'past1' ? crewWrap(awards) : { ...response, crew: { id: 'c1', name: 'Sunset' } }),
+      );
+      const view = renderPage();
+      fireEvent.click((await screen.findAllByRole('tab'))[1]!);
+      return view;
+    };
+
+    it('lists the viewer first as You, skips kinds it cannot word, and is accessible', async () => {
+      const { container } = await openCrewTab([
+        { userId: 'u2', name: 'Amy', kind: 'most_picks', count: 6 },
+        { userId: 'u3', name: 'Bo', kind: 'future_kind', count: 2 },
+        { userId: 'u1', name: 'asir', kind: 'polls', count: 2 },
+      ]);
+      const list = await screen.findByRole('list');
+      const items = Array.from(list.querySelectorAll('li')).map((li) => li.textContent);
+      expect(items).toEqual(['YouRan the polls, 2 polls', 'AmyPlanned the most sets, 6 sets']);
+      await expect(container).toBeAccessible();
+    });
+
+    it('shows no section when awards are absent or empty', async () => {
+      await openCrewTab(undefined);
+      await screen.findByTestId('crew-wrap-empty');
+      expect(screen.queryByText('Crew awards')).toBeNull();
+    });
   });
 });

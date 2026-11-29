@@ -102,7 +102,7 @@ async function getOg(deps: any, slug: string, handler = handlerFor(deps, '/f/:sl
   return res;
 }
 
-const CSP = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
+const CSP = "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'";
 
 describe('festival page: routes', () => {
   it('registers /f/:slug and the og image before the SPA catch-all, with their rate limits', () => {
@@ -145,7 +145,7 @@ describe('festival page: GET /f/:slug', () => {
         'content="Lineup and set times for EDC Orlando · Nov 6 – Nov 7, 2026 · Tinker Field. Plan your days with Festie."',
       ),
     );
-    assert.ok(html.includes('href="https://festie.us/?festival=fest%201%2Fx&amp;ref=festival-page"'));
+    assert.ok(html.includes('href="/?festival=fest%201%2Fx&amp;ref=festival-page"'));
     assert.ok(html.includes('Plan your days in Festie'));
     assert.ok(html.includes('Times are local to the festival (EST).'));
     assert.ok(html.includes('<h2>Stages</h2>'));
@@ -153,6 +153,17 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(html.includes('<h2>Day 2 <span class="fp-date">Sat, Nov 7</span></h2>'));
     assert.ok(html.includes('Set times to come.'));
     assert.ok(!html.includes('<script>') && !html.includes('<img'), 'no scripts or images');
+  });
+
+  it('uses the brand shell: token CTA, inline mark, folded lineup, no legacy crimson or coral', async () => {
+    const html = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent as string;
+    assert.ok(html.includes('class="ds-cta"') && html.includes('class="ds-lockup"'));
+    assert.ok(html.includes('<details class="fp-full"><summary>Full lineup</summary>'));
+    assert.ok(html.includes('rel="apple-touch-icon"'));
+    assert.ok(!/d6154f|ff5c85|border-top: 4px/i.test(html), 'no legacy colours');
+    assert.ok(!html.includes('fp-eyebrow'));
+    const empty = (await getPage(buildDeps({ festival: { ...FESTIVAL, days: [] } }).deps, 'edc-orlando-2026'))._sent as string;
+    assert.ok(!empty.includes('<details') && empty.includes("The lineup isn't out yet."));
   });
 
   it('passes an allow-listed ref through the CTA and falls back to festival-page for anything else', async () => {
@@ -174,9 +185,9 @@ describe('festival page: GET /f/:slug', () => {
     };
     const tagged = await follow({ ref: 'share-festival' });
     assert.equal(tagged.label, 'Get alerts (free account)');
-    assert.equal(tagged.href, 'https://festie.us/?festival=fest%201%2Fx&amp;ref=share-festival');
+    assert.equal(tagged.href, '/?festival=fest%201%2Fx&amp;ref=share-festival');
     for (const ref of ['evil', 'festival-page', '"><script>', undefined]) {
-      assert.equal((await follow({ ref })).href, 'https://festie.us/?festival=fest%201%2Fx&amp;ref=festival-page-follow');
+      assert.equal((await follow({ ref })).href, '/?festival=fest%201%2Fx&amp;ref=festival-page-follow');
     }
   });
 
@@ -220,7 +231,7 @@ describe('festival page: GET /f/:slug', () => {
       assert.equal(res._headers['X-Robots-Tag'], 'noindex');
       assert.equal(res._headers['Content-Security-Policy'], CSP);
       assert.ok(res._sent.includes('<h1>Festival not found</h1>'));
-      assert.ok(res._sent.includes('href="https://festie.us/"'));
+      assert.ok(res._sent.includes('href="/"'));
     }
     assert.equal(unknown._sent, vanished._sent);
     assert.deepEqual(unknown._headers, vanished._headers);
@@ -380,7 +391,7 @@ describe('festival page: GET /f/:slug/og.png', () => {
     const svg = buildFestivalOgSvg({ festivalName: '<x>', dateRange: null, location: '', setCount: 1, stageCount: 1 });
     assert.ok(svg.includes('>1 set · 1 stage<'));
     assert.ok(svg.includes('&lt;x&gt;'));
-    assert.equal((svg.match(/<text /g) || []).length, 3);
+    assert.equal((svg.match(/<text /g) || []).length, 2);
     const full = buildFestivalOgSvg({
       festivalName: 'N'.repeat(40),
       dateRange: 'Nov 6 – Nov 8, 2026',
@@ -391,7 +402,7 @@ describe('festival page: GET /f/:slug/og.png', () => {
     assert.ok(full.includes(`>${'N'.repeat(32)}…<`));
     assert.ok(full.includes('>Nov 6 – Nov 8, 2026<'));
     assert.ok(full.includes('>12 sets · 3 stages<'));
-    assert.ok(full.includes('text-anchor="end"'));
+    assert.ok(full.includes('>Tinker Field<'));
   });
 });
 

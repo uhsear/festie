@@ -72,7 +72,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
 
   if (editing) {
     return (
-      <div className="p-3 rounded-lg bg-bg-card border border-accent-aqua/40 space-y-3">
+      <div className="p-3 rounded-xl bg-bg-card border border-accent-aqua/40 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-text-primary flex items-center gap-2">
             <HomeIcon className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
@@ -89,14 +89,15 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
           maxLength={200}
         />
         <p className="text-xs text-text-muted -mt-1">{COPY.homeBase.hint}</p>
-        <input
-          type="time"
-          className={`${inputBase} min-h-11`}
-          placeholder="Time (optional)"
-          aria-label="Meet at time"
-          value={time}
-          onChange={(e) => setTime(e.target.value)}
-        />
+        <label className="block text-xs text-text-muted">
+          Meet at (optional)
+          <input
+            type="time"
+            className={`${inputBase} min-h-11 mt-1`}
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+          />
+        </label>
         <label className="block text-xs text-text-muted">
           {COPY.homeBase.planBLabel}
           <input
@@ -150,7 +151,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
               <span className="text-xs font-semibold text-text-primary truncate">{currentLocation}</span>
               {currentTime && (
                 <span className="text-xs text-accent-aqua flex-shrink-0 inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3" aria-hidden="true" />
+                  <Clock className="w-4 h-4" aria-hidden="true" />
                   {formatTimeOrRaw(currentTime)}
                 </span>
               )}
@@ -167,7 +168,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
 
   if (!isOwner) {
     return (
-      <div className="w-full py-1.5 px-2 min-h-11 rounded-lg bg-bg-card border border-accent-aqua/40 text-left">
+      <div className="w-full py-1.5 px-2 min-h-11 rounded-xl bg-bg-card border border-accent-aqua/40 text-left">
         <span className="sr-only">Home base: </span>
         {body}
       </div>
@@ -178,7 +179,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
     <button
       type="button"
       onClick={() => setEditing(true)}
-      className={`w-full py-1.5 px-2 min-h-11 rounded-lg bg-bg-card border text-left transition-colors cursor-pointer ${
+      className={`w-full py-1.5 px-2 min-h-11 rounded-xl bg-bg-card border text-left transition-colors cursor-pointer ${
         hasHomeBase ? 'border-accent-aqua/40' : 'border-dashed border-border hover:border-border-light'
       }`}
     >

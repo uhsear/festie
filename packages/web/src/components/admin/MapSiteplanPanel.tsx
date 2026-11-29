@@ -40,7 +40,7 @@ export default function MapSiteplanPanel({
 }: MapSiteplanPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   return (
-  <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-lg p-4 space-y-3">
+  <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-3">
     <h3 className="type-label text-text-primary">Site plan overlay</h3>
     <p className="text-xs text-text-muted">
       Upload the organizer’s site-plan image (PNG, JPEG or WebP, up to 10 MB), or paste an https link. Then mark the
@@ -70,7 +70,7 @@ export default function MapSiteplanPanel({
       value={siteplanUrl}
       onChange={(e) => onUrlChange(e.target.value)}
       maxLength={2048}
-      className="w-full px-3 py-2 rounded-lg bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+      className="w-full px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
     />
     {siteplanUrl.trim() !== '' && !isHttpsUrl(siteplanUrl) && (
       <p className="text-xs text-[var(--color-text-danger)]">Image link must start with https://</p>
@@ -94,7 +94,7 @@ export default function MapSiteplanPanel({
           type="button"
           onClick={onApplyCorners}
           disabled={draftCorners.length !== SITEPLAN_CORNER_COUNT || !isHttpsUrl(siteplanUrl)}
-          className="px-3 py-1.5 rounded-md text-xs font-medium bg-accent-aqua text-bg-primary disabled:opacity-50"
+          className="px-3 py-1.5 rounded-md text-xs font-medium bg-accent-aqua text-[var(--text-on-light-accent)] disabled:opacity-50"
         >
           Apply corners
         </button>
@@ -111,7 +111,7 @@ export default function MapSiteplanPanel({
         type="button"
         onClick={onStartCorners}
         disabled={!isHttpsUrl(siteplanUrl)}
-        className="px-3 py-1.5 rounded-md text-xs font-medium bg-accent-aqua/20 text-accent-aqua border border-transparent hover:bg-accent-aqua/30 disabled:opacity-50"
+        className="px-3 py-1.5 min-h-11 rounded-md text-xs font-medium bg-accent-aqua/20 text-accent-aqua border border-transparent hover:bg-accent-aqua/30 disabled:opacity-50"
       >
         {committedSiteplan ? 'Re-place corners' : 'Set corners'}
       </button>

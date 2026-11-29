@@ -18,9 +18,9 @@
     color: var(--color-text-primary);
   }
 }
-.admin-mobile-only button.bg-accent-aqua.text-bg-primary,
-.admin-desktop-sidebar button.bg-accent-aqua.text-bg-primary {
-  color: var(--color-bg-primary);
+.admin-mobile-only button.bg-accent-aqua,
+.admin-desktop-sidebar button.bg-accent-aqua {
+  color: var(--text-on-light-accent);
 }
 
 /* ── #main-content ───────────────────────────────────────────────────── */
@@ -28,7 +28,26 @@
   overflow-anchor: none;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  min-height: calc(100dvh - 180px);
+}
+/* The SOS dock floats over the bottom-right corner, so the page area ends above it instead of letting rows
+   scroll under it (the dock hid the trailing time or status of the last visible row). The margin goes on the
+   shell wrapper, not on #main-content: on the lineup cards the wrapper is the scroller and #main-content
+   is a plain child, so a margin there would only add room at the very end. SosDock publishes the band it
+   needs; it is 0 while the dock is hidden. #main-content must stay free to shrink to what the wrapper
+   leaves: a min-height floor there once pushed its bottom edge below the wrapper's, which clips it, so
+   the last row on Picks and Festival mode could not scroll above the dock. */
+.main-content {
+  margin-bottom: var(--sos-band-h, 0px);
+}
+/* The map runs under the dock; its overlays offset themselves by --sos-dock-h and --sos-dock-w. */
+.main-content:has(.map-page) {
+  margin-bottom: 0;
+}
+/* Phones: the map runs edge to edge. The shell's px-6 comes off here, and the map box cancels the page's px-4. */
+@media (max-width: 639px) {
+  #main-content:has(.map-page) {
+    padding-inline: 0;
+  }
 }
 .overflow-x-auto {
   -webkit-overflow-scrolling: touch;
@@ -51,8 +70,13 @@
 
 /* ── /cards: interaction overrides ───────────────────────────────────── */
 .card-grid .set-card:has(.set-card-click-target:active) {
-  transform: scale(0.985);
-  transition: transform 90ms var(--ease-standard);
+  scale: var(--press-scale);
+  transition: scale var(--duration-fast) var(--ease-standard);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-grid .set-card:has(.set-card-click-target:active) {
+    scale: 1;
+  }
 }
 /* Desktop hover lightens the interactive card border (mirrors the touch
    behavior in components.css `@media (hover: none)`, which desktop hovers
@@ -67,32 +91,6 @@
   outline-offset: -3px;
   border-radius: 12px;
 }
-@keyframes card-priority-pop {
-  0% {
-    transform: scale(1);
-  }
-  40% {
-    transform: scale(1.18);
-  }
-  70% {
-    transform: scale(0.94);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-.card-grid .card-priority-btn[aria-pressed='true'] {
-  animation: card-priority-pop 260ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .card-grid .card-priority-btn:hover {
-    transform: translateY(-1px) scale(1.08);
-  }
-}
-.card-grid .card-priority-btn:active {
-  transform: scale(0.92);
-  transition: transform 60ms var(--ease-standard);
-}
 @keyframes card-crew-in {
   from {
     opacity: 0;
@@ -104,7 +102,7 @@
   }
 }
 .card-grid .card-overlap {
-  animation: card-crew-in 240ms var(--ease-out) both;
+  animation: card-crew-in var(--duration-med) var(--ease-out) both;
 }
 .card-grid .card-priority-btn {
   position: relative;
@@ -154,6 +152,21 @@
   min-height: 0;
   overflow: auto !important;
 }
+/* The grid is its own scroller, so it runs to the bottom of the page and keeps the SOS band as padding inside
+   the scroll area: the last row still scrolls clear of the dock, with no empty strip under the grid. */
+.main-content:has(.timeline-view) {
+  margin-bottom: 0;
+}
+.timeline-view [data-scroll-sentinel] {
+  padding-bottom: var(--sos-band-h, 0px);
+}
+/* Below lg the Jump to now button and the zoom and share pill float over the grid (fixed, bottom corners). The grid scroller
+   ends 3.25rem further down than the SOS band alone, so the last blocks and the right column scroll up clear of them. */
+@media (max-width: 1023px) {
+  .timeline-view .timeline-scroll {
+    padding-bottom: calc(var(--sos-band-h, 0px) + 3.25rem);
+  }
+}
 
 /* ── Viewport-fill routes (mobile) ───────────────────────────────────── */
 @media (max-width: 768px) {
@@ -175,7 +188,7 @@
     width: 24px;
     pointer-events: none;
     z-index: 20;
-    background: linear-gradient(to right, transparent, var(--color-bg-primary, #0d0d1a));
+    background: linear-gradient(to right, transparent, var(--color-bg-primary));
   }
   /* Crew is a normal scrolling page — keep the shell's `px-6 py-4` inset so the
      crew selector/name sits below the chrome with the same top/side breathing
@@ -246,51 +259,26 @@
   }
 }
 
-/* ── Stage filter scroll fade masks ──────────────────────────────────── */
-.stage-filter-scroll {
-  position: relative;
-  min-width: 0;
-  width: 100%;
-}
-@media (min-width: 1024px) {
-  .stage-filter-scroll {
-    width: auto;
-    flex: 1 1 0%;
-  }
-}
-.stage-filter-scroll .filter-stage {
+/* ── ScrollRow edge fades (components/ui/ScrollRow.tsx) ─────────────────
+   Each side with hidden chips fades over 32px; the chevron sits in that band. */
+.scroll-row .scroll-row-track {
   -webkit-mask-image: none;
   mask-image: none;
+  /* Overscroll at the row's end must not trigger browser back/forward. */
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline-start: 8px;
 }
-.stage-filter-scroll.fade-right:not(.fade-left) .filter-stage {
-  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+.scroll-row.fade-right:not(.fade-left) .scroll-row-track {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 32px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 32px), transparent 100%);
 }
-.stage-filter-scroll.fade-left:not(.fade-right) .filter-stage {
-  -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 28px), transparent 100%);
+.scroll-row.fade-left:not(.fade-right) .scroll-row-track {
+  -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 32px), transparent 100%);
+  mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 32px), transparent 100%);
 }
-.stage-filter-scroll.fade-left.fade-right .filter-stage {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
-}
-
-/* ── Day-tabs scroll fade masks (same pattern as stage-filter-scroll) ───── */
-.day-tabs-scroll .day-tabs {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-.day-tabs-scroll.fade-right:not(.fade-left) .day-tabs {
-  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-}
-.day-tabs-scroll.fade-left:not(.fade-right) .day-tabs {
-  -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 28px), transparent 100%);
-}
-.day-tabs-scroll.fade-left.fade-right .day-tabs {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+.scroll-row.fade-left.fade-right .scroll-row-track {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 32px, #000 calc(100% - 32px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 32px, #000 calc(100% - 32px), transparent 100%);
 }
 
 /* ── SubHeader scroll rows: visible scrollbar on hover for mouse users ──
@@ -317,7 +305,7 @@
 
 /* ── Set card enter + card grid base ─────────────────────────────────── */
 .set-card.card-enter {
-  animation: stagger-fade-in 0.3s var(--ease-out) both;
+  animation: stagger-fade-in var(--duration-slow) var(--ease-out) both;
 }
 .card-grid {
   padding-bottom: 20px;
@@ -368,26 +356,6 @@
   color: var(--color-text-secondary) !important;
 }
 
-/* ── Responsive card grid columns ────────────────────────────────────── */
-@media (min-width: 768px) and (max-width: 1024px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  }
-}
-@media (min-width: 1025px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    /* Gap is token-driven via --cards-gap on the grid element (space-3 → space-4
-       past md). The old `gap: var(--space-8)` here jumped to 32px at desktop,
-       fighting the token rhythm; removed so the grid gap stays predictable. */
-  }
-}
-@media (min-width: 1441px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  }
-}
-
 /* ── Accessibility media queries ─────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .set-card,
@@ -395,12 +363,9 @@
     transform: none !important;
     transition: none !important;
   }
-  .card-grid .card-priority-btn[aria-pressed='true'],
   .card-grid .card-overlap {
     animation: none;
   }
-  .card-grid .card-priority-btn:hover,
-  .card-grid .card-priority-btn:active,
   .card-grid .set-card:has(.set-card-click-target:active) {
     transform: none;
   }

@@ -60,6 +60,10 @@ function makeDeps(overrides: any = {}) {
     activity: {
       log: mock.fn(async () => 'activity-1'),
     },
+    moderation: {
+      blockedIds: mock.fn(async () => overrides.blockedIds ?? []),
+      blockerIds: mock.fn(async () => overrides.blockerIds ?? []),
+    },
   };
 
   const stores: any = { ...storesBase };
@@ -600,6 +604,37 @@ describe('routes/crew-sos.ts — clear by raiserId', () => {
     assert.equal(redis.hashes.get('sos:raisers:crew-1')!.has('user-a'), false);
   });
 
+  test("a member the raiser blocked gets 409 and the SOS stays active", async () => {
+    const redis = makeFakeRedis();
+    await seed(redis, 'user-a');
+    const ioObj = makeIo();
+    const { app } = await buildApp({
+      redis,
+      io: ioObj,
+      blockedIds: ['user-1'],
+      stores: { crews: { getMembers: mock.fn(async () => MEMBERS) } },
+    });
+
+    const res = await request(app).post('/crew-1/sos/clear').send({ raiserId: 'user-a' });
+
+    assert.equal(res.status, 409);
+    assert.equal(redis.hashes.get('sos:raisers:crew-1')!.has('user-a'), true);
+    assert.equal(ioObj._emit.mock.calls.length, 0);
+  });
+
+  test('a clear skips the members the raiser blocked, on the broadcast and the feed', async () => {
+    const redis = makeFakeRedis();
+    await seed(redis, 'user-1');
+    const ioObj = makeIo();
+    const { app, deps } = await buildApp({ redis, io: ioObj, blockedIds: ['user-3'] });
+
+    const res = await request(app).post('/crew-1/sos/clear').send({});
+
+    assert.equal(res.status, 200);
+    assert.deepEqual((ioObj._except.mock.calls as any[])[0].arguments[0], ['user:user-3']);
+    assert.deepEqual((deps.emitter.crewActivityLogged as any).mock.calls[0].arguments[0].exceptUserIds, ['user-3']);
+  });
+
   test('self-clear with an empty body broadcasts the caller and logs a null detail', async () => {
     const redis = makeFakeRedis();
     await seed(redis, 'user-1');
@@ -674,6 +709,32 @@ describe('routes/crew-sos.ts — clear by raiserId', () => {
 //  GET /:crewId/sos — late-joiner read
 // =====================================================================
 describe('routes/crew-sos.ts — GET /:crewId/sos', () => {
+  test('hides an SOS raised by a member who blocked the viewer', async () => {
+    const redis = makeFakeRedis();
+    await request((await buildApp({ redis })).app).post('/crew-1/sos').send({ message: 'help' });
+    const asViewer = (req: any, _res: any, next: any) => {
+      req.user = { userId: 'user-2', username: 'viewer' };
+      next();
+    };
+    const { app, deps } = await buildApp({ redis, blockerIds: ['user-1'], userAuth: asViewer });
+    const res = await request(app).get('/crew-1/sos');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data.sos, []);
+    assert.deepEqual(deps.stores.moderation.blockerIds.mock.calls[0].arguments, ['user-2']);
+  });
+
+  test('a failed block lookup still lists every SOS', async () => {
+    const redis = makeFakeRedis();
+    await request((await buildApp({ redis })).app).post('/crew-1/sos').send({ message: 'help' });
+    const { app, deps } = await buildApp({ redis });
+    deps.stores.moderation.blockerIds = mock.fn(async () => {
+      throw new Error('db down');
+    });
+    const res = await request(app).get('/crew-1/sos');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.sos.length, 1);
+  });
+
   test('returns the stored entry with no-store caching', async () => {
     const redis = makeFakeRedis();
     const { app } = await buildApp({ redis });
@@ -812,6 +873,34 @@ describe('routes/crew-sos.ts — POST /:crewId/sos/seen', () => {
     assert.equal(res.body.error.code, 'NOT_FOUND');
     assert.equal(res.body.error.message, 'That SOS is no longer active.');
     assert.equal(ioObj._emit.mock.calls.length, 0);
+  });
+
+  test('a member the raiser blocked gets 404, marks nothing and emits nothing', async () => {
+    const redis = makeFakeRedis();
+    await seedActive(redis);
+    const ioObj = makeIo();
+    const { app, deps } = await buildApp({ redis, io: ioObj, blockedIds: ['user-1'] });
+
+    const res = await request(app).post('/crew-1/sos/seen').send({ raiserId: 'user-a' });
+
+    assert.equal(res.status, 404);
+    assert.equal(res.body.error.message, 'That SOS is no longer active.');
+    assert.deepEqual(deps.stores.moderation.blockedIds.mock.calls[0].arguments, ['user-a']);
+    assert.equal(redis.hashes.has('sos:seen:crew-1:user-a'), false);
+    assert.equal(ioObj._emit.mock.calls.length, 0);
+  });
+
+  test("an ack skips the members the raiser blocked", async () => {
+    const redis = makeFakeRedis();
+    await seedActive(redis);
+    const ioObj = makeIo();
+    const { app } = await buildApp({ redis, io: ioObj, blockedIds: ['user-3'] });
+
+    const res = await request(app).post('/crew-1/sos/seen').send({ raiserId: 'user-a' });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual((ioObj._except.mock.calls as any[])[0].arguments[0], ['user:user-3']);
+    assert.equal((ioObj._emit.mock.calls as any[])[0].arguments[0], 'sos:seen');
   });
 
   test('with no Redis it still emits a one-viewer list', async () => {

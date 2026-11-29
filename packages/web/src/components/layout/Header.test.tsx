@@ -89,6 +89,18 @@ describe('Header', () => {
     expect(bell).toHaveTextContent('3');
   });
 
+  it('draws the bell count as a 20px solid disc at 12px, not a 10px tint', () => {
+    mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
+    useInboxStore.setState({ items: unreadItems(3), seenAt: '2026-11-01T00:00:00.000Z' });
+    render(<Header />);
+    const badge = screen.getByText('3');
+    expect(badge.className).toContain('h-5');
+    expect(badge.className).toContain('min-w-5');
+    expect(badge.className).toContain('font-size-12');
+    expect(badge.className).toContain('bg-accent-aqua');
+    expect(badge.className).not.toContain('bg-accent-aqua/20');
+  });
+
   it('caps the bell count at 9+', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     useInboxStore.setState({ items: unreadItems(12), seenAt: '2026-11-01T00:00:00.000Z' });
@@ -102,10 +114,10 @@ describe('Header', () => {
     expect(screen.getByText('FESTIE')).toBeInTheDocument();
   });
 
-  it('renders connection status indicator for signed-in users', () => {
+  it('hides the connection indicator while connected', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     render(<Header />);
-    expect(screen.getByRole('status', { name: 'Connected' })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByText('Offline')).not.toBeInTheDocument();
   });
 
@@ -120,6 +132,19 @@ describe('Header', () => {
     render(<Header />);
     expect(screen.getByRole('status', { name: 'Disconnected' })).toBeInTheDocument();
     expect(screen.getByText('Offline')).toBeInTheDocument();
+  });
+
+  it('floats the Crew count over the tab padding, so Map and More do not shift when it appears', () => {
+    const { rerender } = render(<Header />);
+    const crewLink = () => screen.getByRole('link', { name: /^Crew/ });
+    const withoutBadge = crewLink().className;
+    mockBadge.value = { count: 2, dot: false, label: '2' };
+    rerender(<Header />);
+    const badge = crewLink().querySelector('span[aria-hidden="true"]') as HTMLElement;
+    expect(badge).toHaveTextContent('2');
+    expect(badge).toHaveClass('absolute');
+    expect(crewLink()).toHaveClass('relative');
+    expect(crewLink().className).toBe(withoutBadge);
   });
 
   it('renders main navigation landmark', () => {
@@ -162,6 +187,8 @@ describe('Header', () => {
 
   it('sends the Lineup tab to the remembered view', () => {
     mockFestival.scheduleView = 'grid';
+    // Grid needs a timed set: with none, Lineup goes to Cards.
+    mockFestival.sets = [{ id: 's', startTime: '20:00', endTime: '21:00' }] as never;
     render(<Header />);
     expect(screen.getByRole('link', { name: 'Lineup' })).toHaveAttribute('href', '/grid');
   });
@@ -203,7 +230,7 @@ describe('Header', () => {
   describe('theme preference', () => {
     beforeEach(() => {
       act(() => useRealUIStore.getState().setTheme('stage'));
-      document.head.insertAdjacentHTML('beforeend', '<meta name="theme-color" content="#080810" />');
+      document.head.insertAdjacentHTML('beforeend', '<meta name="theme-color" content="#0a0a0a" />');
     });
 
     it('renders the Daylight toggle, unpressed by default', () => {
@@ -279,11 +306,21 @@ describe('Header', () => {
     });
   });
 
-  it('renders Support Me link', () => {
+  it('has no Support Me link in the header (it lives in Account help)', () => {
     render(<Header />);
-    const link = screen.getByText(/Support Me/);
-    expect(link).toBeInTheDocument();
-    expect(link.closest('a')).toHaveAttribute('href', 'https://paypal.me/uhsear');
+    expect(screen.queryByText(/Support Me/)).not.toBeInTheDocument();
+    expect(document.querySelector('a[href*="paypal"]')).toBeNull();
+  });
+
+  it('keeps a constant header height: no shrink class after scrolling', () => {
+    const main = document.createElement('div');
+    main.id = 'main-content';
+    document.body.appendChild(main);
+    render(<Header />);
+    main.scrollTop = 400;
+    main.dispatchEvent(new Event('scroll'));
+    expect(document.querySelector('header')).not.toHaveClass('shrunk');
+    main.remove();
   });
 
   it('renders FestivalModeToggle', () => {

@@ -8,6 +8,7 @@ import {
   type GridNavCell,
   type GridNavKey,
   type GridCrewAvatars,
+  fmtAxisHour,
 } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -19,16 +20,36 @@ const SLOT_MINUTES = 15;
 
 const NAV_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
 
-function fmtHour(hh: number, mm: number): string {
-  const h = hh % 12 || 12;
-  const suffix = hh < 12 ? 'a' : 'p';
-  return mm === 0 ? `${h}${suffix}` : `${h}:${String(mm).padStart(2, '0')}${suffix}`;
+// An axis label hangs below its tick line: 4px of padding plus half a 12px line puts its centre about 12px under the line.
+const AXIS_LABEL_CENTER_PX = 12;
+// Half the NOW pill (12px text, 1px padding) plus half an axis label, so closer centres than this print over each other.
+const NOW_PILL_CLEARANCE_PX = 18;
+
+/**
+ * The half-hour axis tick (in minutes) whose label the NOW pill would print over, or null.
+ * The pill is centred on the now line, so a label up to a pill below the line collides as well as one beside it.
+ */
+export function axisTickUnderNowPill(nowMin: number, rowHeight: number): number | null {
+  const pxPerMinute = rowHeight / SLOT_MINUTES;
+  const before = Math.floor(nowMin / 30) * 30;
+  let hit: number | null = null;
+  let nearest = NOW_PILL_CLEARANCE_PX;
+  for (const tick of [before, before + 30]) {
+    const gap = Math.abs((nowMin - tick) * pxPerMinute - AXIS_LABEL_CENTER_PX);
+    if (gap < nearest) {
+      nearest = gap;
+      hit = tick;
+    }
+  }
+  return hit;
 }
 
 interface TimelineStaticLayerProps {
   visibleStages: Stage[];
   timeBounds: { minMin: number; maxMin: number; totalSlots: number };
   rowHeight: number;
+  /** Minute of the axis label the NOW pill sits on, so that one label is blanked instead of printed under the pill. */
+  hiddenTickMin: number | null;
 }
 
 /**
@@ -67,6 +88,7 @@ const TimelineStaticLayer = React.memo(function TimelineStaticLayerImpl({
   visibleStages,
   timeBounds,
   rowHeight,
+  hiddenTickMin,
 }: TimelineStaticLayerProps) {
   const rules = columnRules(timeBounds.minMin, rowHeight);
   return (
@@ -74,7 +96,6 @@ const TimelineStaticLayer = React.memo(function TimelineStaticLayerImpl({
       {/* Time labels on left axis */}
       {Array.from({ length: timeBounds.totalSlots }, (_, i) => {
         const mins = timeBounds.minMin + i * SLOT_MINUTES;
-        const hh = Math.floor(mins / 60) % 24;
         const mm = mins % 60;
         const show = mm === 0 || mm === 30;
         return (
@@ -82,7 +103,8 @@ const TimelineStaticLayer = React.memo(function TimelineStaticLayerImpl({
             key={`time-${i}`}
             className={cn(
               'sticky left-0 z-5',
-              'px-2.5 py-1',
+              // 52px gutter on a phone: px-2.5 left 31px of text room and clipped "12:30a".
+              'px-1 py-1 sm:px-2.5',
               'text-[length:var(--font-size-12)] font-semibold text-[var(--color-text-muted)]',
               'bg-[var(--color-bg-primary)]',
               'border-r border-r-[var(--color-border)]',
@@ -97,7 +119,7 @@ const TimelineStaticLayer = React.memo(function TimelineStaticLayerImpl({
               borderBottom: mm === 0 ? '1px solid var(--color-border-light)' : '1px solid var(--color-border)',
             }}
           >
-            {show ? fmtHour(hh, mm) : ''}
+            {show && mins !== hiddenTickMin ? fmtAxisHour(mins) : ''}
           </div>
         );
       })}
@@ -172,6 +194,14 @@ export default function TimelineGrid({
   // "10:30a" at the 320px viewport without clipping the leading digit.
   const gutterW = vpW <= 430 ? 52 : 70;
   const compact = vpW < 640;
+
+  // The NOW pill hangs in the gutter and would print over an axis label. The value only changes when the line
+  // crosses a label, so the memoised layer does not rebuild every tick.
+  const hiddenTickMin = useMemo(() => {
+    if (nowIndicator === null) return null;
+    const nowMin = timeBounds.minMin + (nowIndicator / 100) * timeBounds.totalSlots * SLOT_MINUTES;
+    return axisTickUnderNowPill(nowMin, rowHeight);
+  }, [nowIndicator, timeBounds.minMin, timeBounds.totalSlots, rowHeight]);
 
   // Roving focus: one cell is the tab stop, arrow keys move between cells.
   const navCells = useMemo<GridNavCell[]>(() => {
@@ -254,29 +284,34 @@ export default function TimelineGrid({
               'border-b-2 border-b-[var(--color-border)]',
               'font-bold uppercase',
               // Mobile: smaller text, tighter letter-spacing so wide tracking
-              // doesn't eat the narrow column, clamp to 2 lines with ellipsis
-              // instead of clipping mid-word.
-              'text-[length:var(--font-size-10)] leading-[1.15] tracking-[0.3px] px-1 py-1',
-              'break-words [overflow-wrap:anywhere] line-clamp-2 overflow-hidden',
+              // doesn't eat the narrow column. The name clamps to 2 lines in the
+              // inner span, so a third line cannot peek through the padding.
+              'text-[length:var(--font-size-12)] leading-[1.15] tracking-[0.3px] px-1 py-1',
               // Desktop: restore full sizing + roomier tracking.
               'md:text-[length:var(--font-size-12)] md:leading-normal md:tracking-[1.5px] md:px-2 md:py-2.5',
-              'md:line-clamp-none md:whitespace-normal',
+              'md:whitespace-normal',
               compact && '[scroll-snap-align:none_start]',
             )}
             style={{ borderBottom: `3px solid ${color}`, color: stageTextColor(color, theme) }}
             title={st.name}
           >
-            {st.name}
+            <span className="break-words [overflow-wrap:anywhere] line-clamp-2 overflow-hidden">{st.name}</span>
           </div>
         );
       })}
 
       {/* Static background: left-axis time labels + per-stage cells. Memoized
           so the ~hundreds of static divs don't rebuild on every parent render. */}
-      <TimelineStaticLayer visibleStages={visibleStages} timeBounds={timeBounds} rowHeight={rowHeight} />
+      <TimelineStaticLayer
+        visibleStages={visibleStages}
+        timeBounds={timeBounds}
+        rowHeight={rowHeight}
+        hiddenTickMin={hiddenTickMin}
+      />
 
       {/* Set blocks */}
       {visibleStages.map((st, ci) => {
+        const nowSlot = nowIndicator === null ? null : (nowIndicator / 100) * timeBounds.totalSlots;
         const color = getStageColor(st.id);
         const stageSets = setsByStage.get(st.id) || [];
         return stageSets.map((s) => {
@@ -285,6 +320,9 @@ export default function TimelineGrid({
           const { start: startMin, end: endMin } = range;
           const topSlot = (startMin - timeBounds.minMin) / SLOT_MINUTES;
           const spanSlots = (endMin - startMin) / SLOT_MINUTES;
+          // The block's own top edge sits 1px below its row (top-px), so the segment lines up with the line track.
+          const nowOffsetPx =
+            nowSlot !== null && nowSlot >= topSlot && nowSlot < topSlot + spanSlots ? (nowSlot - topSlot) * rowHeight - 1 : undefined;
 
           return (
             <TimelineGridCell
@@ -299,6 +337,7 @@ export default function TimelineGrid({
               myPick={getMyPick(s.id)}
               crew={crewBySet.get(s.id)}
               clash={clashMarks.get(s.id)}
+              nowOffsetPx={nowOffsetPx}
               compact={compact}
               tabbable={s.id === tabStopId}
               onNavKey={onNavKey}
@@ -312,8 +351,22 @@ export default function TimelineGrid({
         });
       })}
 
-      {/* Now-indicator line — thicker, brighter, and ringed so the NOW moment
-          stands out clearly against the dense grid. */}
+      {/* Now line, drawn behind the set blocks (z-[1] < their z-[2]) so it shows only in the gaps and never cuts a title or badge. */}
+      {nowIndicator !== null && (
+        <div
+          aria-hidden="true"
+          className="relative z-[1] pointer-events-none"
+          style={{ gridColumn: '2 / -1', gridRow: `2 / span ${timeBounds.totalSlots}` }}
+        >
+          <div
+            data-testid="now-line"
+            className="absolute left-0 right-0 h-[2px] opacity-80 bg-[var(--color-live-fill)] shadow-[0_0_12px_var(--color-live-ring)]"
+            style={{ top: `${nowIndicator}%` }}
+          />
+        </div>
+      )}
+
+      {/* NOW pill and dot: above the gutter labels (z-[8] > their z-5), so the pill stays in the time gutter. */}
       {nowIndicator !== null && (
         // Spans exactly the time rows (below the auto-height sticky header), so
         // the percentage is of the rows' height and no header offset is needed.
@@ -322,26 +375,21 @@ export default function TimelineGrid({
           className="relative z-[8] pointer-events-none"
           style={{ gridColumn: '2 / -1', gridRow: `2 / span ${timeBounds.totalSlots}` }}
         >
-          <div
-            className={cn(
-              'timeline-now-label',
-              'absolute left-0 right-0 h-[3px]',
-              'bg-[var(--color-accent-coral)]',
-              'shadow-[0_0_12px_rgba(var(--accent-coral-rgb),0.75)]',
-            )}
-            style={{ top: `${nowIndicator}%` }}
-          >
+          <div className="timeline-now-label absolute left-0 h-[2px]" style={{ top: `${nowIndicator}%` }}>
             <div
               className={cn(
-                'absolute -left-[5px] -top-[3.5px]',
+                'absolute -left-[5px] -top-[4px]',
                 'w-2.5 h-2.5 rounded-full',
-                'bg-[var(--color-accent-coral)]',
+                'bg-[var(--color-live-fill)]',
                 'ring-2 ring-[var(--color-bg-primary)]',
-                'shadow-[0_0_10px_var(--color-accent-coral)]',
-                'animate-[timeline-now-pulse_1800ms_ease-out_infinite]',
-                'motion-reduce:!animate-none',
+                'shadow-[0_0_10px_var(--color-live-fill)]',
               )}
-            />
+            >
+              <span
+                className="ambient-loop absolute inset-0 rounded-full bg-[var(--color-live-fill)] animate-[timeline-now-pulse_1800ms_ease-out_infinite] motion-reduce:!animate-none"
+                aria-hidden="true"
+              />
+            </div>
           </div>
         </div>
       )}

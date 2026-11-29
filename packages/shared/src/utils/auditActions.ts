@@ -35,6 +35,9 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'artist.backfill.run': 'Artist ids backfilled',
   'artist.suggested': 'Artist change suggested',
   'artist.suggestion.decided': 'Artist suggestion decided',
+  'artist.review.imported': 'Artist review batch imported',
+  'artist.review.decided': 'Artist review decided',
+  'report.resolved': 'User report resolved',
   'policy_notice.started': 'Policy notice send started',
   'policy_notice.sent': 'Policy notice emailed',
   'user.role.granted': 'Role granted',
@@ -58,6 +61,15 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'organization.pending_member_added': 'Organization member invited by email',
   'organization.pending_member_removed': 'Organization invitation removed',
   'organization.updated': 'Organization profile updated',
+  // Rows the generic audit middleware writes for routes with no explicit action.
+  'login.created': 'Signed in',
+  'reauth.created': 'Confirmed password',
+  'import-lineup.created': 'Lineup checked',
+  'crews.created': 'Crew created',
+  'unknown.created': 'Other activity',
+  'unknown.updated': 'Other activity',
+  'unknown.replaced': 'Other activity',
+  'unknown.deleted': 'Other activity',
 };
 
 const COLON_VERBS: Record<string, string> = {
@@ -79,6 +91,12 @@ export function auditActionLabel(action: string): string {
   const verb = colon ? COLON_VERBS[(colon[1] ?? '').toLowerCase()] : undefined;
   if (colon && verb) return `${upperFirst(spaced(colon[2] ?? ''))} ${verb}`;
   return upperFirst(action.replace(/[._:]/g, ' '));
+}
+
+/** A refused or failed attempt reads "Attempted: ...", so "Festivals deleted" never suggests the festival went away. */
+export function auditRowLabel(action: string, status: string): string {
+  const label = auditActionLabel(action);
+  return status === 'success' ? label : `Attempted: ${label}`;
 }
 
 export interface AuditChange {

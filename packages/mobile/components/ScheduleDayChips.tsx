@@ -1,15 +1,25 @@
-import { useEffect, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform, type ScrollViewInstance } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Platform, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { useFestivalDataStore, useFestivalStore } from '@festie/shared/stores';
 import { useFestival } from '@festie/shared/hooks';
 import { formatDayChip, logicalDayIndexAt, resolveFestivalTimeZone, visibleDayIndexes } from '@festie/shared/utils';
-import { makeStyles, typeStyle, MAX_FONT_SCALE, type Tokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE, type Tokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
+import { useReduceMotion } from '../hooks/useReduceMotion';
+import EndFade, { useScrollMore } from './EndFade';
+import { dayChipWidth } from '../lib/dayChipWidth';
 
-/** Day selector row. Hidden days drop out; a trailing "+N hidden" chip restores them. */
+/**
+ * Day selector row. Hidden days drop out; a trailing "+N hidden" chip restores them.
+ * Every chip takes one width: the widest chip's, or an even share of the row when that is wider.
+ * A row that does not fit scrolls, with a fade and chevron on each side that has hidden days.
+ */
 export default function ScheduleDayChips({ hPad }: { hPad: number }) {
   const styles = useStyles();
+  const t = useTokens();
+  const { fontScale } = useWindowDimensions();
+  const { more, less, scrollProps } = useScrollMore();
   const haptics = useHaptics();
   const { getDays } = useFestival();
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
@@ -18,25 +28,50 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
   const hiddenDays = useFestivalStore((s) => s.hiddenDays);
   const setHiddenDays = useFestivalStore((s) => s.setHiddenDays);
   const nowMs = useNow(60_000);
-  // Three ~150pt chips overflow a 375pt phone, so bring the selected day into view
-  // whenever it changes (cold-start restore, resume-to-today, "Show another day").
+  const reduceMotion = useReduceMotion();
+  // A long festival overflows the row, so bring the selected day into view whenever it
+  // changes (cold-start restore, resume-to-today, "Show another day"). Only scroll when the
+  // chip is outside the view, and keep it clear of the edge fade.
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const chipX = useRef(new Map<number, number>());
-  const scrollToDay = (x: number | undefined) => {
-    if (x !== undefined) scrollRef.current?.scrollTo({ x: Math.max(0, x - hPad), animated: true });
+  const chipX = useRef(new Map<number, { x: number; w: number }>());
+  const scroll = useRef({ x: 0, view: 0 });
+  const [viewW, setViewW] = useState(0);
+  const scrollToDay = (chip: { x: number; w: number } | undefined) => {
+    if (!chip) return;
+    const { x, view } = scroll.current;
+    const edge = t.spacing[8];
+    let target: number | null = null;
+    if (chip.x - edge < x) target = chip.x - edge;
+    else if (view > 0 && chip.x + chip.w + edge > x + view) target = chip.x + chip.w + edge - view;
+    if (target === null) return;
+    scrollRef.current?.scrollTo({ x: Math.max(0, target), animated: !reduceMotion });
   };
   useEffect(() => {
     scrollToDay(chipX.current.get(selectedDay));
     // scrollToDay only reads refs and hPad.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- scrollToDay only reads refs and hPad
   }, [selectedDay, hPad]);
 
   const days = getDays();
-  if (days.length <= 1) return null;
-
   const todayIndex = logicalDayIndexAt(days, nowMs, resolveFestivalTimeZone(currentFestival));
   const visible = visibleDayIndexes(days.length, hiddenDays, selectedDay);
   const hiddenCount = hiddenDays.length;
+
+  // Widest chip content, measured per label set and font scale (a new set re-measures from zero).
+  const sig = `${visible.map((i) => formatDayChip(days[i] ?? { date: '' }).short).join('|')}|${fontScale}`;
+  const [measured, setMeasured] = useState({ sig: '', w: 0 });
+  const contentMax = measured.sig === sig ? measured.w : 0;
+  const measure = (w: number) =>
+    setMeasured((m) => (m.sig !== sig ? { sig, w } : w > m.w ? { sig, w } : m));
+  // The "+N hidden" chip keeps its own width outside the share, so its longer label does not widen every day.
+  const [hiddenW, setHiddenW] = useState(0);
+  const extra = hiddenCount > 0 ? hiddenW + t.spacing[2] : 0;
+  const gap = t.spacing[2];
+  const share = (viewW - 2 * hPad - extra - gap * (visible.length - 1)) / visible.length;
+  // First pass renders content-sized chips to measure them; then every chip takes one width.
+  const chipWidth = contentMax > 0 && viewW > 0 ? { width: dayChipWidth(contentMax, share, t.spacing[3]) } : null;
+
+  if (days.length <= 1) return null;
 
   return (
     <View style={styles.daysWrap}>
@@ -45,6 +80,16 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={[styles.daysContent, { paddingHorizontal: hPad }]}
+        {...scrollProps}
+        onLayout={(e) => {
+          scrollProps.onLayout(e);
+          scroll.current.view = e.nativeEvent.layout.width;
+          setViewW(e.nativeEvent.layout.width);
+        }}
+        onScroll={(e) => {
+          scrollProps.onScroll(e);
+          scroll.current.x = e.nativeEvent.contentOffset.x;
+        }}
       >
         {visible.map((dayPos) => {
           const day = days[dayPos];
@@ -55,14 +100,15 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
           return (
             <TouchableOpacity
               key={day.index}
-              style={styles.dayChip}
+              style={[styles.dayChip, chipWidth]}
               onPress={() => {
                 haptics.select();
                 setSelectedDay(day.index);
               }}
               onLayout={(e) => {
-                chipX.current.set(day.index, e.nativeEvent.layout.x);
-                if (active) scrollToDay(e.nativeEvent.layout.x);
+                const box = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width };
+                chipX.current.set(day.index, box);
+                if (active) scrollToDay(box);
               }}
               activeOpacity={0.7}
               accessibilityRole="button"
@@ -70,29 +116,34 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
               accessibilityLabel={`Day: ${chip.a11y}${isToday ? ' (today)' : ''}`}
             >
               <View style={[styles.dayChipBg, active && styles.dayChipBgActive]} pointerEvents="none" />
-              {isToday ? <View style={[styles.todayDot, active && styles.todayDotActive]} /> : null}
-              <Text
-                style={[styles.dayText, active && styles.dayTextActive]}
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
-                textBreakStrategy="simple"
-              >
-                {chip.label}
-              </Text>
-              {chip.date ? (
-                <Text
-                  style={[styles.dayText, styles.dayDate, active && styles.dayTextActive]}
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
-                  textBreakStrategy="simple"
-                >
-                  {chip.date + ' '}
-                </Text>
-              ) : null}
+              <View style={styles.dayChipContent} onLayout={(e) => measure(e.nativeEvent.layout.width)}>
+                <View style={styles.dayLine}>
+                  {isToday ? <View style={[styles.todayDot, active && styles.todayDotActive]} /> : null}
+                  <Text
+                    style={[styles.dayText, active && styles.dayTextActive]}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                    textBreakStrategy="simple"
+                  >
+                    {chip.short}
+                  </Text>
+                </View>
+                {chip.date ? (
+                  <Text
+                    style={[styles.dayText, styles.dayDate, active && styles.dayTextActive]}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                    textBreakStrategy="simple"
+                  >
+                    {chip.date + ' '}
+                  </Text>
+                ) : null}
+              </View>
             </TouchableOpacity>
           );
         })}
         {hiddenCount > 0 ? (
           <TouchableOpacity
             style={styles.dayChip}
+            onLayout={(e) => setHiddenW(e.nativeEvent.layout.width)}
             onPress={() => {
               haptics.select();
               setHiddenDays([]);
@@ -102,35 +153,48 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
             accessibilityLabel={`Show ${hiddenCount} hidden ${hiddenCount === 1 ? 'day' : 'days'}`}
           >
             <View style={styles.dayChipBg} pointerEvents="none" />
-            <Text style={styles.dayText} maxFontSizeMultiplier={MAX_FONT_SCALE} textBreakStrategy="simple">
-              +{hiddenCount} hidden
-            </Text>
+            <View style={styles.dayChipContent}>
+              <Text style={styles.dayText} maxFontSizeMultiplier={MAX_FONT_SCALE} textBreakStrategy="simple">
+                +{hiddenCount} hidden
+              </Text>
+            </View>
           </TouchableOpacity>
         ) : null}
       </ScrollView>
+      <EndFade side="left" visible={less} chevron />
+      <EndFade visible={more} chevron />
     </View>
   );
 }
 
 const useStyles = makeStyles((t: Tokens) => ({
   daysWrap: {
-    paddingVertical: t.spacing[3],
+    position: 'relative',
+    paddingTop: t.spacing[2],
+    paddingBottom: t.spacing[1],
   },
   daysContent: {
     paddingHorizontal: t.spacing[4],
     gap: t.spacing[2],
   },
   dayChip: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    // spacing[3]: the compact two-line chip ("Sat" over "Nov 28") still clears the pill's
+    // rounded edge (the bg-sibling stops the clip), and three chips fit a 320 dp row.
+    paddingHorizontal: t.spacing[3],
+    paddingVertical: t.spacing[1],
+    // WCAG 2.5.5 / 2.5.8 minimum 44x44px touch target (motor accessibility).
+    minHeight: 44,
+  },
+  // Sized to its text (the chip centres it), so its width is the chip's natural content width.
+  dayChipContent: {
+    alignItems: 'center',
+  },
+  dayLine: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
-    // spacing[6]: enough horizontal room that the longest day labels
-    // ("Saturday"/"Sunday") clear the pill's rounded edge comfortably — the
-    // bg-sibling stops the clip, this keeps the trailing glyph off the edge.
-    paddingHorizontal: t.spacing[6],
-    paddingVertical: t.spacing[3],
-    // WCAG 2.5.5 / 2.5.8 minimum 44x44px touch target (motor accessibility).
-    minHeight: 44,
   },
   // Visual (bg/border/radius) lives on this absolutely-positioned sibling,
   // painted behind the label — not on dayChip itself. A Text that's a CHILD of
@@ -153,9 +217,6 @@ const useStyles = makeStyles((t: Tokens) => ({
   },
   dayText: {
     ...typeStyle('label'),
-    // Android Fabric under-measures the final Space Grotesk glyph in these
-    // centered pills. The system face preserves the complete day label.
-    fontFamily: Platform.OS === 'android' ? undefined : typeStyle('label').fontFamily,
     color: t.colors.text.secondary,
   },
   dayDate: {

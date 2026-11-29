@@ -62,7 +62,7 @@ export default function PasswordSection() {
   if (identities?.hasPassword === false) return null;
 
   return (
-    <Card className="space-y-3">
+    <Card variant="section" className="space-y-3">
       <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
         <Lock className="w-4 h-4" aria-hidden="true" />
         Change Password
@@ -99,7 +99,7 @@ export default function PasswordSection() {
           {PASSWORD_RULES}
         </p>
         {newPassword.length > 0 && newPassword.length < 8 && (
-          <p id="pw-hint" className="text-xs text-accent-coral">
+          <p id="pw-hint" className="text-xs text-text-danger">
             {8 - newPassword.length} more character{8 - newPassword.length === 1 ? '' : 's'} needed
           </p>
         )}

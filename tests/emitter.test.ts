@@ -70,19 +70,21 @@ function crewStores(membersByCrew: Record<string, string[]>) {
 // ---------------------------------------------------------------------------
 
 describe('emitter: profileCreated', () => {
-  it('emits profile:created to the festival room', () => {
+  it('emits profile:created to the joiner and their crews, never the festival room', async () => {
     const io = makeIo();
-    const emitter = createSocketEmitter(defaultDeps({ io }));
+    const stores = crewStores({ c1: ['user-1', 'bob'] });
+    const emitter = createSocketEmitter(defaultDeps({ io, stores }));
 
-    emitter.profileCreated({
+    await emitter.profileCreated({
       festivalId: 'fest-1',
-      profile: { id: 'prof-1', name: 'Alice' },
+      profile: { id: 'prof-1', name: 'Alice', userId: 'user-1' },
       user: { avatarKey: 'abc' },
     });
 
     assert.equal(io.to.mock.callCount(), 1);
-    assert.deepEqual(io.to.mock.calls[0]!.arguments, ['fest-1']);
-    const emitted = io._rooms['fest-1'];
+    assert.deepEqual(io.to.mock.calls[0]!.arguments, [['user:user-1', 'crew:c1']]);
+    assert.equal(io._rooms['fest-1'], undefined);
+    const emitted = io._rooms['user:user-1,crew:c1'];
     assert.equal(emitted.length, 1);
     assert.equal(emitted[0][0], 'profile:created');
     assert.equal(emitted[0][1]._v, 1);
@@ -239,9 +241,52 @@ describe('emitter: profileUpdated', () => {
     assert.equal(calls[0].type, 'crew_update');
     assert.equal(calls[0].title, 'Crew update');
     assert.equal(calls[0].body, 'Alice9 updated their picks.');
+    // send() drops the push for a crewmate who blocked the picker.
+    assert.equal(calls[0].actorId, 'user-1');
     // Push links are absolute web URLs so one link opens on web and on mobile.
     assert.equal(calls[0].data.deepLink, 'https://festie.example/compare');
     assert.equal(calls[0].threadId, 'crew-fest-1');
+    emitter.flushAll();
+  });
+
+  it('toCrew leaves out the user rooms it is given, and sends to the whole room without them', () => {
+    const except = mock.fn((_rooms: string[]) => ({ emit: mock.fn() }));
+    const emit = mock.fn();
+    const io = { to: mock.fn(() => ({ emit, except })), emit: mock.fn() };
+    const emitter = createSocketEmitter(defaultDeps({ io }));
+    emitter.toCrew('c1', 'location:peer-update', { a: 1 }, ['u2', 'u3']);
+    assert.deepEqual(except.mock.calls[0]!.arguments[0], ['user:u2', 'user:u3']);
+    emitter.toCrew('c1', 'location:peer-update', { a: 1 });
+    assert.equal(except.mock.callCount(), 1);
+    assert.equal(emit.mock.callCount(), 1);
+  });
+
+  it('clearBlockCache drops the cached skip list on every socket of the user', async () => {
+    const sockets = [{ data: { blockedRooms: ['user:x'] } }, { data: { blockedRooms: [] } }];
+    const io = { to: mock.fn(), emit: mock.fn(), in: mock.fn(() => ({ fetchSockets: async () => sockets })) };
+    const emitter = createSocketEmitter(defaultDeps({ io }));
+    await emitter.clearBlockCache('u1');
+    assert.equal((io.in.mock.calls[0] as any).arguments[0], 'user:u1');
+    assert.ok(sockets.every((s) => !('blockedRooms' in s.data)));
+  });
+
+  it('queues the crew pick push without a provider but sends no silent sync', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const send = mock.fn(async (_a: any) => ({ sent: 0, reason: 'firebase_not_configured' }));
+    const sendSilentSync = mock.fn(async () => ({ sent: 0 }));
+    const stores = crewStores({ c1: ['user-1', 'user-2'] });
+    const emitter = createSocketEmitter(
+      defaultDeps({ notificationService: { isConfigured: false, send, sendSilentSync }, stores }),
+    );
+    emitter.profileUpdated({
+      profile: { festivalId: 'fest-1', id: 'prof-1', name: 'Alice', userId: 'user-1', picks: {} },
+      user: {},
+      changedFields: { picks: true },
+    });
+    t.mock.timers.tick(10 * 60 * 1000);
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    assert.deepEqual(send.mock.calls.map((c: any) => c.arguments[0].userId), ['user-2']);
+    assert.equal(sendSilentSync.mock.callCount(), 0);
     emitter.flushAll();
   });
 
@@ -527,6 +572,21 @@ describe('emitter: scheduleChanged', () => {
     });
   });
 
+  it('still sends the alert, which writes the inbox row, when no push provider is configured', async () => {
+    const send = mock.fn(async (_args: any) => ({ sent: 0, reason: 'firebase_not_configured' }));
+    const emitter = createSocketEmitter(defaultDeps({ notificationService: { isConfigured: false, send } }));
+
+    const result = await emitter.scheduleChanged({
+      festival,
+      changes: [{ kind: 'moved', setId: 'set-1', artist: 'Peggy Gou', before: slot('22:00'), after: slot('23:30') }],
+      pickersBySet: new Map([['set-1', ['u1']]]),
+    });
+
+    assert.equal(send.mock.callCount(), 1);
+    assert.equal(send.mock.calls[0]!.arguments[0].userId, 'u1');
+    assert.deepEqual(result, { ok: true });
+  });
+
   it('links a removal to /picks', async () => {
     const send = mock.fn(async (_args: any) => ({ sent: 1 }));
     const emitter = createSocketEmitter(defaultDeps({ notificationService: { isConfigured: true, send } }));
@@ -570,20 +630,6 @@ describe('emitter: festivalDeleted', () => {
     assert.equal(io.emit.mock.callCount(), 1);
     assert.equal(io._globalEmits[0][0], 'festival:deleted');
     assert.equal(io._globalEmits[0][1].id, 'fest-1');
-  });
-});
-
-describe('emitter: presenceUpdate', () => {
-  it('emits presence:update to the festival room', () => {
-    const io = makeIo();
-    const emitter = createSocketEmitter(defaultDeps({ io }));
-
-    emitter.presenceUpdate({ festivalId: 'fest-1', online: [{ userId: 'u1' }] });
-
-    assert.equal(io.to.mock.callCount(), 1);
-    const emitted = io._rooms['fest-1'];
-    assert.equal(emitted[0][0], 'presence:update');
-    assert.deepEqual(emitted[0][1].online, [{ userId: 'u1' }]);
   });
 });
 

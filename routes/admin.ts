@@ -31,6 +31,7 @@ import mountAdminUserRoutes from './admin-users.js';
 import mountAdminAuditRoutes from './admin-audit.js';
 import mountAdminBulkRoutes from './admin-bulk.js';
 import mountAdminPolicyNoticeRoutes from './admin-policy-notice.js';
+import mountAdminReportRoutes from './admin-reports.js';
 import * as spotify from '../lib/spotify.js';
 import { z } from 'zod';
 import { sanitizeLinkRecord, spotifyBackfillSchema } from '../lib/schemas.js';
@@ -82,10 +83,22 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
   const enrichAuditEntries = async (rows: any[]) => {
     const users = await getUsers();
     const usernameById = new Map<string, string>(users.map((u: any) => [u.id, u.username]));
+    // A row about an organization carries its id only; the admin reads the name.
+    const organizationIds = [
+      ...new Set<string>(rows.filter((r: any) => r.targetType === 'organization' && r.targetId && !r.details?.name).map((r: any) => r.targetId)),
+    ];
+    const organizationNames = organizationIds.length > 0 ? await stores.organizations.namesByIds(organizationIds) : new Map<string, string>();
     return rows.map((row: any) => ({
       ...row,
       actorUsername: usernameById.get(row.actorId) || row.actorId,
-      targetLabel: row.details?.targetUsername || row.details?.name || `${row.targetType} ${row.targetId ?? ''}`.trim(),
+      // The generic middleware writes targetType 'unknown' for routes it cannot name; a label would just say "unknown".
+      targetLabel:
+        row.targetType === 'unknown'
+          ? null
+          : row.details?.targetUsername ||
+            row.details?.name ||
+            (row.targetType === 'organization' && organizationNames.get(row.targetId)) ||
+            `${row.targetType} ${row.targetId ?? ''}`.trim(),
     }));
   };
 
@@ -158,6 +171,7 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
         targetType: a.targetType,
         targetId: a.targetId,
         details: a.details,
+        status: a.status,
         createdAt: a.createdAt,
       }));
 
@@ -214,6 +228,7 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
   mountAdminAuditRoutes({ router, deps, ctx }); // /audit
   mountAdminBulkRoutes({ router, deps, ctx }); // /bulk/*, /crews*
   mountAdminPolicyNoticeRoutes({ router, deps, ctx }); // /policy-notice
+  mountAdminReportRoutes({ router, deps, ctx }); // /reports
 
   // ── GET /ref-counts — anonymous sign-ups per ?ref= source (migration 070) ──
   router.get('/ref-counts', adminAuth, validateQuery(schemas.adminRefCountsQuery), async (req: Request, res: Response) => {

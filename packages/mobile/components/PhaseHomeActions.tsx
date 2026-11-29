@@ -21,10 +21,16 @@ const TARGETS: Record<Exclude<HomeActionKey, 'first-pick'>, ActionTarget> = {
   settle: { icon: 'wallet-outline', href: '/(tabs)/crew' },
 };
 
+const COMPACT_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
+
 interface PhaseHomeActionsProps {
   actions: HomeAction[];
   /** When set, a close button hides the band for this festival and phase. */
   onDismiss?: () => void;
+  /** Slim variant for the schedule status line: no band margin, small chips with hit slop. */
+  compact?: boolean;
+  /** With `compact`, return the chips bare so the caller's row lays them out (no wrapping wrapper). */
+  inline?: boolean;
 }
 
 /**
@@ -34,60 +40,75 @@ interface PhaseHomeActionsProps {
  * not empty. Tab destinations are not repeated here: the tab bar already
  * carries them. A `hint` renders as a plain chip, not a button.
  */
-export default function PhaseHomeActions({ actions, onDismiss }: PhaseHomeActionsProps) {
+export default function PhaseHomeActions({ actions, onDismiss, compact, inline }: PhaseHomeActionsProps) {
   const t = useTokens();
   const styles = useStyles();
   const router = useRouter();
 
-  return (
+  // The trailing no-break space absorbs Fabric's one-glyph under-measure of a Text after an icon sibling.
+  const content = (
+    <>
+      {actions.map((a) => {
+        if (a.kind === 'hint' || a.key === 'first-pick') {
+          return (
+            <View key={a.key} testID={`phase-action-${a.key}`} style={compact ? styles.chipCompact : styles.chip} accessibilityLabel={a.a11y}>
+              <Ionicons name="star-outline" size={t.iconSize.sm} color={t.colors.text.secondary} />
+              <Text style={styles.chipText} numberOfLines={1}>
+                {a.label + '\u00A0'}
+              </Text>
+            </View>
+          );
+        }
+        const target = TARGETS[a.key];
+        const iconColor = target.danger ? t.colors.accent.coral : t.colors.text.secondary;
+        return (
+          <TouchableOpacity
+            key={a.key}
+            testID={`phase-action-${a.key}`}
+            style={compact ? styles.chipCompact : styles.chip}
+            hitSlop={compact ? COMPACT_HIT_SLOP : undefined}
+            // Tab destinations switch tabs (navigate dedupes to the existing
+            // tab instance); the root-level pushed routes (Wrap) must
+            // PUSH so Back pops cleanly to the schedule with the festival
+            // context intact. router.navigate on those cross-navigator routes
+            // warps the stack and can pop the user out to the OS home screen.
+            onPress={() => (target.href.startsWith('/(tabs)') ? router.navigate(target.href) : router.push(target.href))}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={a.a11y}
+          >
+            <Ionicons name={target.icon} size={t.iconSize.sm} color={iconColor} />
+            <Text style={styles.chipText} numberOfLines={1}>
+              {a.label + '\u00A0'}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+      {onDismiss ? (
+        <TouchableOpacity
+          style={compact ? styles.dismissButtonCompact : styles.dismissButton}
+          hitSlop={compact ? COMPACT_HIT_SLOP : undefined}
+          onPress={onDismiss}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Hide these shortcuts"
+        >
+          <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.muted} />
+        </TouchableOpacity>
+      ) : null}
+    </>
+  );
+
+  // The compact chips wrap inside the status line row, so none is ever cut at the screen edge.
+  if (compact && inline) return content;
+  return compact ? (
+    <View style={styles.wrapCompact}>
+      <View style={styles.rowCompact}>{content}</View>
+    </View>
+  ) : (
     <View style={styles.wrap}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        {actions.map((a) => {
-          if (a.kind === 'hint' || a.key === 'first-pick') {
-            return (
-              <View key={a.key} testID={`phase-action-${a.key}`} style={styles.chip} accessibilityLabel={a.a11y}>
-                <Ionicons name="star-outline" size={16} color={t.colors.text.secondary} />
-                <Text style={styles.chipText} numberOfLines={1}>
-                  {a.label}
-                </Text>
-              </View>
-            );
-          }
-          const target = TARGETS[a.key];
-          const iconColor = target.danger ? t.colors.accent.coral : t.colors.text.secondary;
-          return (
-            <TouchableOpacity
-              key={a.key}
-              testID={`phase-action-${a.key}`}
-              style={styles.chip}
-              // Tab destinations switch tabs (navigate dedupes to the existing
-              // tab instance); the root-level pushed routes (Wrap) must
-              // PUSH so Back pops cleanly to the schedule with the festival
-              // context intact. router.navigate on those cross-navigator routes
-              // warps the stack and can pop the user out to the OS home screen.
-              onPress={() => (target.href.startsWith('/(tabs)') ? router.navigate(target.href) : router.push(target.href))}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel={a.a11y}
-            >
-              <Ionicons name={target.icon} size={16} color={iconColor} />
-              <Text style={styles.chipText} numberOfLines={1}>
-                {a.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-        {onDismiss ? (
-          <TouchableOpacity
-            style={styles.dismissButton}
-            onPress={onDismiss}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Hide these shortcuts"
-          >
-            <Ionicons name="close" size={18} color={t.colors.text.muted} />
-          </TouchableOpacity>
-        ) : null}
+        {content}
       </ScrollView>
     </View>
   );
@@ -99,6 +120,36 @@ const useStyles = makeStyles((t) => ({
     // Separate the band from the controls above it.
     marginTop: t.spacing[3],
     paddingBottom: t.spacing[2],
+  },
+  // Status-line slot: the chips sit beside the status chips when they fit and wrap whole
+  // to the next line when they do not. The compact chips are 32 pt tall; hitSlop restores
+  // the 44 pt target.
+  rowCompact: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.spacing[2],
+    alignItems: 'center',
+  },
+  wrapCompact: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  chipCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[1],
+    paddingHorizontal: t.spacing[2],
+    minHeight: 32,
+    borderRadius: t.radii.pill,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.secondary,
+  },
+  dismissButtonCompact: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 32,
+    minHeight: 32,
   },
   dismissButton: {
     alignItems: 'center',

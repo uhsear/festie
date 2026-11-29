@@ -8,7 +8,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
-  Linking,
   Modal,
   Pressable,
   type HostInstance,
@@ -16,7 +15,6 @@ import {
   AccessibilityInfo,
   findNodeHandle,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,22 +29,20 @@ import {
   type RegisterErrors,
   type RegisterField,
 } from '@festie/shared/utils';
-import { AUTH_COPY } from '@festie/shared/constants';
+import { AUTH_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
+import BrandWordmark from '../../components/BrandWordmark';
+import GuestLegalFooter, { openPage } from '../../components/GuestLegalFooter';
 import InviteCard from '../../components/InviteCard';
 import ProviderButtons from '../../components/ProviderButtons';
+import PasswordStrengthMeter from '../../components/PasswordStrengthMeter';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
-import { useReduceMotion } from '../../hooks/useReduceMotion';
-import { makeStyles, typeScaleCap, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
-
-// No in-app Terms route exists yet; open the canonical web Terms of Service,
-// mirroring how the privacy screen links out to it.
-const TERMS_URL = 'https://festie.us/terms.html';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 
 // Screen order; the first invalid field in this order takes focus.
-const FIELD_ORDER: RegisterField[] = ['username', 'email', 'password', 'confirmPassword', 'dateOfBirth', 'tosAccepted'];
+const FIELD_ORDER: RegisterField[] = ['username', 'email', 'password', 'dateOfBirth', 'tosAccepted'];
 
 const useStyles = makeStyles((t) => ({
   container: {
@@ -57,13 +53,6 @@ const useStyles = makeStyles((t) => ({
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: t.spacing[6],
-  },
-  title: {
-    // display-lg = Clash Display 700 — brand wordmark, first impression screen.
-    ...typeStyle('display-lg'),
-    color: t.colors.accent.coral,
-    textAlign: 'center',
-    marginBottom: t.spacing[1],
   },
   subtitle: {
     ...typeStyle('body'),
@@ -256,11 +245,11 @@ const useStyles = makeStyles((t) => ({
 export default function RegisterScreen() {
   const styles = useStyles();
   const t = useTokens();
+  const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [errors, setErrors] = useState<RegisterErrors>({});
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [tosAccepted, setTosAccepted] = useState(false);
   // null = not yet chosen; Date = the user's selection
   const [dob, setDob] = useState<Date | null>(null);
@@ -268,8 +257,6 @@ export default function RegisterScreen() {
   const [showPw, setShowPw] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  // R25: gate hero reveal on reduce-motion preference
-  const reduceMotion = useReduceMotion();
   const register = useAuthStore((s) => s.register);
   const isLoading = useAuthStore((s) => s.isLoading);
   const error = useAuthStore((s) => s.error);
@@ -287,11 +274,10 @@ export default function RegisterScreen() {
   const dobRef = useRef<HostInstance>(null);
   const tosRef = useRef<HostInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
-  const confirmRef = useRef<TextInputInstance>(null);
 
   // iOS lacks Android's input ripple, so give TextInputs an explicit focus
   // affordance: accent border + subtle aqua ring (paired per token note).
-  const [focusedField, setFocusedField] = useState<'username' | 'email' | 'password' | 'confirm' | null>(null);
+  const [focusedField, setFocusedField] = useState<'username' | 'email' | 'password' | null>(null);
   const onFocusOf = (field: NonNullable<typeof focusedField>) => () => setFocusedField(field);
   const onBlurOf = (field: NonNullable<typeof focusedField>) => () => setFocusedField((f) => (f === field ? null : f));
 
@@ -320,7 +306,7 @@ export default function RegisterScreen() {
   };
 
   const focusField = (field: RegisterField) => {
-    const inputs = { username: usernameRef, email: emailRef, password: passwordRef, confirmPassword: confirmRef };
+    const inputs = { username: usernameRef, email: emailRef, password: passwordRef };
     if (field in inputs) {
       inputs[field as keyof typeof inputs].current?.focus();
       return;
@@ -344,13 +330,19 @@ export default function RegisterScreen() {
     });
   };
 
+  // The password field's Next key lands here, so drop the keyboard before the picker opens over it.
+  const openDobPicker = () => {
+    Keyboard.dismiss();
+    if (Platform.OS === 'android') openAndroidPicker();
+    else setShowIosPicker(true);
+  };
+
   const handleRegister = async () => {
     Keyboard.dismiss();
     const found = validateRegister({
       username,
       email,
       password,
-      confirmPassword,
       dateOfBirth: dob ? toIso(dob) : '',
       tosAccepted,
     });
@@ -366,7 +358,8 @@ export default function RegisterScreen() {
         username: username.trim(),
         email: email.trim(),
         password,
-        confirmPassword,
+        // Kept for one release so a server rollback that still requires it cannot break sign-up.
+        confirmPassword: password,
         tosAccepted,
         dateOfBirth: toIso(dob!),
       });
@@ -404,28 +397,15 @@ export default function RegisterScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* R25: hero staggered reveal — brand word then subtitle, gated on reduceMotion */}
+        {/* Only the wordmark fades in (medium duration, no delay); BrandWordmark gates it on Reduce Motion. */}
         <BrandMark />
-        <Animated.Text
-          style={styles.title}
-          maxFontSizeMultiplier={typeScaleCap('display-lg')}
-          entering={reduceMotion ? undefined : FadeInDown.delay(300).duration(350)}>
-          {AUTH_COPY.wordmark}
-        </Animated.Text>
-        <Animated.Text
-          style={styles.subtitle}
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-          entering={reduceMotion ? undefined : FadeInDown.delay(360).duration(350)}
-        >
+        <BrandWordmark reveal />
+        <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {AUTH_COPY.tagline}
-        </Animated.Text>
-        <Animated.Text
-          style={styles.screenLine}
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-          entering={reduceMotion ? undefined : FadeInDown.delay(360).duration(350)}
-        >
+        </Text>
+        <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           Create your account
-        </Animated.Text>
+        </Text>
 
         <InviteCard code={getPendingInvite()} />
 
@@ -537,7 +517,7 @@ export default function RegisterScreen() {
             returnKeyType="next"
             onFocus={onFocusOf('password')}
             onBlur={onBlurOf('password')}
-            onSubmitEditing={() => confirmRef.current?.focus()}
+            onSubmitEditing={openDobPicker}
             blurOnSubmit={false}
           />
           <TouchableOpacity
@@ -546,7 +526,7 @@ export default function RegisterScreen() {
             accessibilityRole="button"
             accessibilityLabel={showPw ? 'Hide password' : 'Show password'}
           >
-            <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={t.colors.text.secondary} />
+            <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.md} color={t.colors.text.secondary} />
           </TouchableOpacity>
         </View>
         {errors.password ? (
@@ -554,40 +534,8 @@ export default function RegisterScreen() {
             {errors.password}
           </Text>
         ) : null}
+        <PasswordStrengthMeter password={password} username={username} email={email} />
         <Text style={styles.hint}>{AUTH_COPY.passwordHint}</Text>
-
-        <Text style={styles.label} accessible={false} importantForAccessibility="no">
-          Confirm password
-        </Text>
-        <TextInput
-          ref={confirmRef}
-          style={[
-            styles.input,
-            focusedField === 'confirm' && styles.inputFocused,
-            errors.confirmPassword ? styles.inputError : undefined,
-          ]}
-          placeholder="Confirm password"
-          placeholderTextColor={t.colors.text.placeholder}
-          accessibilityLabel="Confirm password"
-          accessibilityHint={errors.confirmPassword}
-          value={confirmPassword}
-          onChangeText={(v) => {
-            setConfirmPassword(v);
-            clearError('confirmPassword');
-          }}
-          secureTextEntry={!showPw}
-          autoComplete="password-new"
-          textContentType="newPassword"
-          returnKeyType="go"
-          onFocus={onFocusOf('confirm')}
-          onBlur={onBlurOf('confirm')}
-          onSubmitEditing={handleRegister}
-        />
-        {errors.confirmPassword ? (
-          <Text style={styles.fieldError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            {errors.confirmPassword}
-          </Text>
-        ) : null}
 
         {/* DOB — Android opens the system date picker imperatively; iOS renders
             a spinner inside a bottom-sheet modal to avoid the inline-picker
@@ -597,7 +545,7 @@ export default function RegisterScreen() {
         </Text>
         <Pressable
           ref={dobRef}
-          onPress={Platform.OS === 'android' ? openAndroidPicker : () => setShowIosPicker(true)}
+          onPress={openDobPicker}
           style={[
             styles.dobPressable,
             errors.dateOfBirth ? styles.dobPressableError : undefined,
@@ -605,19 +553,20 @@ export default function RegisterScreen() {
           accessibilityRole="button"
           accessibilityLabel={dobLabel ? `Date of birth: ${dobLabel}` : 'Date of birth, required'}
           accessibilityHint={
-            errors.dateOfBirth ? `${errors.dateOfBirth}. Opens a date picker.` : 'Opens a date picker. You must be 18 or older.'
+            errors.dateOfBirth ? `${errors.dateOfBirth}. Opens a date picker.` : `Opens a date picker. ${AUTH_COPY.dobHint}.`
           }
         >
           <Text style={dobLabel ? styles.dobText : styles.dobPlaceholder}>
             {dobLabel ?? 'Date of birth'}
           </Text>
-          <Ionicons name="calendar-outline" size={20} color={t.colors.text.secondary} />
+          <Ionicons name="calendar-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </Pressable>
         {errors.dateOfBirth ? (
           <Text style={styles.fieldError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
             {errors.dateOfBirth}
           </Text>
         ) : null}
+        <Text style={styles.hint}>{AUTH_COPY.dobHint}</Text>
 
         <View style={styles.tosRow}>
           <TouchableOpacity
@@ -635,7 +584,7 @@ export default function RegisterScreen() {
           >
             <Ionicons
               name={tosAccepted ? 'checkbox' : 'square-outline'}
-              size={20}
+              size={t.iconSize.md}
               color={tosAccepted ? t.colors.accent.aqua : t.colors.text.secondary}
             />
           </TouchableOpacity>
@@ -644,7 +593,7 @@ export default function RegisterScreen() {
               I agree to the{' '}
             </Text>
             <TouchableOpacity
-              onPress={() => void Linking.openURL(TERMS_URL)}
+              onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
               accessibilityRole="link"
               accessibilityLabel="Read the Terms of Service, opens in browser"
             >
@@ -706,6 +655,7 @@ export default function RegisterScreen() {
         >
           <Text style={styles.linkText}>Browse without an account</Text>
         </TouchableOpacity>
+        <GuestLegalFooter />
       </ScrollView>
 
       {/* iOS bottom-sheet date picker — only rendered on iOS */}
@@ -750,8 +700,7 @@ export default function RegisterScreen() {
                     clearError('dateOfBirth');
                   }
                 }}
-                // Ensure the spinner respects the dark background.
-                themeVariant="dark"
+                themeVariant={pickerTheme}
                 textColor={t.colors.text.primary}
               />
             </Pressable>

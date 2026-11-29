@@ -1,12 +1,13 @@
-import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import type { SetStatusResult } from '@festie/shared/utils';
 
 // Mock dependencies
 const clearPickMock = vi.fn();
+const clearInterestMock = vi.fn();
 const moveMock = vi.hoisted(() => ({ value: null as null | { chip: string; line: string; a11y: string } }));
 const pickSyncMock = { sync: undefined as { state: string; priority: string | null } | undefined, retry: vi.fn(() => Promise.resolve()) };
 vi.mock('@festie/shared/hooks', () => {
@@ -18,6 +19,7 @@ vi.mock('@festie/shared/hooks', () => {
   return {
     usePickSync: () => pickSyncMock,
     usePickClear: () => clearPickMock,
+    useInterestClear: () => clearInterestMock,
     useSetMove: () => moveMock.value,
     usePicks,
     // The per-set hooks read through the usePicks mock so each test seeds one place.
@@ -47,6 +49,9 @@ vi.mock('@festie/shared/services/api', () => ({
   api: { get: vi.fn() },
 }));
 
+const interestMock = vi.hoisted(() => ({ priority: null as string | null, setPriority: vi.fn(() => Promise.resolve()) }));
+vi.mock('@festie/shared/hooks/useInterest', () => ({ useInterest: () => interestMock }));
+
 vi.mock('@/hooks/useSetStatus', () => ({
   useSetStatus: vi.fn(() => ({ status: 'later', label: '3:00 PM', minutesUntil: 300, progress: 0 })),
 }));
@@ -73,7 +78,7 @@ import SetCard from './SetCard';
 import { useSetStatus } from '@/hooks/useSetStatus';
 import { api } from '@festie/shared/services/api';
 import { usePicks } from '@festie/shared/hooks';
-import { ensureWhiteContrast } from '../ui/StageBadge';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 
 // useSetStatus is overloaded; pin the single-set overload so mockReturnValue takes one result.
 const setStatusMock = vi.mocked(useSetStatus) as unknown as Mock<(set: FestivalSet) => SetStatusResult>;
@@ -113,6 +118,15 @@ describe('SetCard', () => {
     mockPicks(null);
   });
 
+  it('renders an 8-artist B2B set as eight name buttons in a wrapping line', () => {
+    const artists = ['Ana', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'].map((name) => ({ name }));
+    render(<SetCard {...defaultProps} set={makeSet({ artist: artists.map((a) => a.name).join(' b2b '), artists })} />);
+    const line = document.querySelector('.card-artist')!;
+    expect(line.querySelectorAll('button')).toHaveLength(8);
+    expect(line).toHaveTextContent('Ana b2b Bo b2b Cy b2b Di b2b Ed b2b Flo b2b Gus b2b Hal');
+    expect(line.className).toContain('break-words');
+  });
+
   it('shows the moved chip and reads the old slot in the accessible name', () => {
     moveMock.value = { chip: 'Moved', line: 'Moved from Sat 10:00 PM, Sahara', a11y: 'Moved from Saturday 10:00 PM, Sahara' };
     render(<SetCard {...defaultProps} />);
@@ -127,6 +141,42 @@ describe('SetCard', () => {
     expect(screen.getByText('Late')).toBeInTheDocument();
     rerender(<SetCard {...defaultProps} set={makeSet({ date: '2026-09-04' })} />);
     expect(screen.queryByText('Late')).toBeNull();
+  });
+
+  describe('artist name', () => {
+    beforeEach(() => useArtistSheetStore.setState({ target: null, isOpen: false }));
+
+    it('opens the artist sheet without opening the set, with or without set times', async () => {
+      for (const times of [{}, { startTime: '', endTime: '' }]) {
+        const onTap = vi.fn();
+        useArtistSheetStore.setState({ target: null, isOpen: false });
+        const { unmount } = render(
+          <SetCard {...defaultProps} onTap={onTap} set={makeSet({ artists: [{ name: 'Daft Punk', genres: ['house'] }], ...times })} />,
+        );
+        await userEvent.click(screen.getByRole('button', { name: 'Open Daft Punk' }));
+        expect(useArtistSheetStore.getState().isOpen).toBe(true);
+        expect(useArtistSheetStore.getState().target?.artists[0]).toMatchObject({ name: 'Daft Punk', genres: ['house'] });
+        expect(onTap).not.toHaveBeenCalled();
+        unmount();
+      }
+    });
+
+    it('still opens the set from the card body', async () => {
+      const onTap = vi.fn();
+      render(<SetCard {...defaultProps} onTap={onTap} />);
+      await userEvent.click(screen.getByRole('button', { name: /^Daft Punk — Main Stage/ }));
+      expect(onTap).toHaveBeenCalledTimes(1);
+      expect(useArtistSheetStore.getState().isOpen).toBe(false);
+    });
+
+    it('gives each B2B artist its own button and sheet', async () => {
+      const set = makeSet({ artist: 'Ana b2b Bo', artists: [{ name: 'Ana' }, { name: 'Bo', links: { spotify: 'https://open.spotify.com/b' } }] });
+      render(<SetCard {...defaultProps} set={set} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Open Bo' }));
+      expect(useArtistSheetStore.getState().target).toMatchObject({ title: 'Bo', artists: [{ name: 'Bo' }] });
+      await userEvent.click(screen.getByRole('button', { name: 'Open Ana' }));
+      expect(useArtistSheetStore.getState().target?.title).toBe('Ana');
+    });
   });
 
   it('hides the moved chip when the set has no fresh move', () => {
@@ -164,7 +214,33 @@ describe('SetCard', () => {
         set={makeSet({ startTime: undefined as unknown as string, endTime: undefined as unknown as string })}
       />,
     );
-    expect(screen.getByText('TBA')).toBeInTheDocument();
+    expect(screen.getByText('Time TBA')).toBeInTheDocument();
+  });
+
+  it('transitions the translate property the hover lift writes, with no will-change', () => {
+    render(<SetCard {...defaultProps} />);
+    const cls = screen.getByTestId('set-card').className;
+    expect(cls).toContain('transition-[background-color,box-shadow,translate]');
+    expect(cls).not.toContain('will-change');
+    expect(cls.match(/(^|\s)transition-/g)).toHaveLength(1);
+  });
+
+  it('moves the spotlight without a React render, only for a fine hover pointer', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const matchMedia = vi.fn((q: string) => ({ matches: true, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList);
+    vi.stubGlobal('matchMedia', matchMedia);
+    try {
+      render(<SetCard {...defaultProps} />);
+      const card = screen.getByTestId('set-card');
+      fireEvent.mouseMove(card, { clientX: 10, clientY: 20 });
+      expect(matchMedia).toHaveBeenCalledWith('(hover: hover) and (pointer: fine)');
+      frames.at(-1)!(0);
+      expect(card.style.getPropertyValue('--mx')).toBe('10px');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('has data-testid="set-card"', () => {
@@ -259,12 +335,67 @@ describe('SetCard', () => {
       expect(screen.queryByRole('button', { name: /\(selected\)/ })).not.toBeInTheDocument();
     });
 
+    it('draws a must pick as a coral outline, never a coral fill (filled coral is for SOS)', () => {
+      mockPicks('must');
+      render(<SetCard {...defaultProps} />);
+      const must = screen.getByRole('button', { name: 'Must See: Daft Punk' });
+      expect(must).toHaveClass('border-priority-must');
+      expect(must).not.toHaveClass('bg-accent-coral-strong');
+    });
+
     it('clears through usePickClear when the active priority is clicked', async () => {
       mockPicks('must');
       clearPickMock.mockClear();
       render(<SetCard {...defaultProps} />);
       await userEvent.click(screen.getByLabelText('Must See: Daft Punk'));
       expect(clearPickMock).toHaveBeenCalledWith('set-1', 'Daft Punk');
+    });
+  });
+
+  describe('compact pick control on a touch-first device', () => {
+    const touch = () => {
+      vi.mocked(window.matchMedia).mockImplementation(
+        (query: string) => ({ matches: query.includes('pointer: coarse'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList,
+      );
+    };
+    afterEach(() => {
+      vi.mocked(window.matchMedia).mockImplementation(
+        (query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList,
+      );
+    });
+
+    it('shows one control and no trio until it is tapped', () => {
+      touch();
+      render(<SetCard {...defaultProps} />);
+      expect(screen.getByRole('button', { name: 'Set priority for Daft Punk' })).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByLabelText('Must See: Daft Punk')).not.toBeInTheDocument();
+    });
+
+    it('sets Must in two taps and collapses to the chosen state', async () => {
+      touch();
+      const savePick = vi.fn();
+      vi.mocked(usePicks).mockReturnValue({ getMyPick: vi.fn(() => null), savePick, getMyNote: vi.fn(() => '') } as unknown as ReturnType<typeof usePicks>);
+      render(<SetCard {...defaultProps} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Set priority for Daft Punk' }));
+      await userEvent.click(screen.getByLabelText('Must See: Daft Punk'));
+      expect(savePick).toHaveBeenCalledWith('fest-1', 'set-1', 'must');
+      expect(screen.queryByLabelText('Must See: Daft Punk')).not.toBeInTheDocument();
+    });
+
+    it('names the chosen state on the collapsed control', () => {
+      touch();
+      mockPicks('want-to-see');
+      render(<SetCard {...defaultProps} />);
+      const toggle = screen.getByRole('button', { name: /^Want to See: Daft Punk\. Change priority$/ });
+      expect(toggle).toHaveTextContent('Want');
+    });
+
+    it('collapses on Escape', async () => {
+      touch();
+      render(<SetCard {...defaultProps} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Set priority for Daft Punk' }));
+      await userEvent.keyboard('{Escape}');
+      expect(screen.getByRole('button', { name: 'Set priority for Daft Punk' })).toHaveFocus();
     });
   });
 
@@ -286,11 +417,33 @@ describe('SetCard', () => {
       render(<SetCard {...defaultProps} clashLabel="Clashes with Chris Lake (30 min)" />);
       expect(screen.getByTestId('set-card').className).toContain('has-conflict');
       expect(screen.getByText('Clashes with Chris Lake (30 min)')).toBeInTheDocument();
+      expect(screen.getByTestId('set-card').querySelectorAll('[data-clash-hatch]')).toHaveLength(1);
+      expect(screen.getByTestId('set-card').querySelector('svg.lucide-triangle-alert')).toBeNull();
     });
 
     it('renders no badge when clashLabel is empty', () => {
       render(<SetCard {...defaultProps} clashLabel="" />);
       expect(screen.getByTestId('set-card').className).not.toContain('has-conflict');
+    });
+
+    it('shows the extra clash count in its own chip, so the label truncation never cuts it', () => {
+      render(<SetCard {...defaultProps} clashLabel="Clashes with Marsh Choir Collective (45 min)" clashMore={2} />);
+      const chip = screen.getByTestId('clash-more-chip');
+      expect(chip.textContent).toBe('+2 more');
+      expect(screen.getByText('Clashes with Marsh Choir Collective (45 min)').className).toContain('truncate');
+      expect(screen.getByText('Clashes with Marsh Choir Collective (45 min)').textContent).not.toContain('+');
+      expect(chip.className).toContain('shrink-0');
+    });
+
+    it('has no count chip when there is a single clash', () => {
+      render(<SetCard {...defaultProps} clashLabel="Clashes with A (10 min)" clashMore={0} />);
+      expect(screen.queryByTestId('clash-more-chip')).toBeNull();
+    });
+
+    it('re-renders when only clashMore changes', () => {
+      const { rerender } = render(<SetCard {...defaultProps} clashLabel="Clashes with A (10 min)" clashMore={1} />);
+      rerender(<SetCard {...defaultProps} clashLabel="Clashes with A (10 min)" clashMore={3} />);
+      expect(screen.getByTestId('clash-more-chip').textContent).toBe('+3 more');
     });
 
     it('re-renders when only clashLabel changes', () => {
@@ -474,24 +627,31 @@ describe('SetCard', () => {
     expect(screen.queryByLabelText('Has note')).not.toBeInTheDocument();
   });
 
-  it('applies stage color as background on the stage label', () => {
-    // StageBadge darkens bright colors so white text meets WCAG AA contrast,
-    // so the rendered background is the contrast-adjusted color, not the raw input.
+  it('paints the stage colour as a rail and names the stage in primary text', () => {
     render(<SetCard {...defaultProps} stageColor="#00ff00" />);
-    const stageEl = screen.getByText('Main Stage');
+    expect(screen.getByTestId('set-card-rail').style.background).toBe('rgb(0, 255, 0)');
+    expect(screen.getByText('Main Stage')).toHaveClass('text-text-primary');
+  });
 
-    // Compute the expected value via the same helper the component uses, so this
-    // assertion stays valid if the contrast math is later tuned.
-    const adjusted = ensureWhiteContrast('#00ff00');
-    const r = parseInt(adjusted.slice(1, 3), 16);
-    const g = parseInt(adjusted.slice(3, 5), 16);
-    const b = parseInt(adjusted.slice(5, 7), 16);
+  it('leads with the time in tabular numerals, above the stage and the artist', () => {
+    render(<SetCard {...defaultProps} />);
+    const time = screen.getByText('2:00 PM - 3:00 PM').parentElement!;
+    expect(time).toHaveClass('tabular-nums');
+    const order = [time, document.querySelector('.card-stage')!, document.querySelector('.card-artist')!];
+    order.slice(1).forEach((el, i) => expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+  });
 
-    expect(stageEl.style.background).toBe(`rgb(${r}, ${g}, ${b})`);
-    // Sanity: bright green is darkened (not the raw #00ff00 input).
-    expect(stageEl.style.background).not.toBe('rgb(0, 255, 0)');
-    expect(g).toBeGreaterThan(0);
-    expect(g).toBeLessThan(255);
+  it('makes the artist the largest line: 24px heading over a 14px time label', () => {
+    render(<SetCard {...defaultProps} />);
+    expect(document.querySelector('.card-artist')).toHaveClass('type-heading');
+    expect(document.querySelector('.card-time')).toHaveClass('type-label');
+    expect(document.querySelector('.card-time')).not.toHaveClass('type-title');
+  });
+
+  it('keeps Listen an icon button with its name', () => {
+    const spotify = makeSet({ artists: [{ name: 'Daft Punk', links: { spotify: 'https://open.spotify.com/artist/abc123' } }] } as unknown as Partial<FestivalSet>);
+    render(<SetCard {...defaultProps} set={spotify} />);
+    expect(screen.getByRole('button', { name: 'Listen to Daft Punk' })).not.toHaveTextContent('Listen');
   });
 
   describe('past-set dimming', () => {
@@ -516,7 +676,22 @@ describe('SetCard', () => {
       const { artist, stage } = renderPast();
       expect(artist).toHaveClass('text-text-secondary');
       expect(stage).toHaveClass('text-text-secondary');
-      expect(stage.style.background).toBe('');
+      expect(screen.getByTestId('set-card-rail').style.background).toBe('var(--color-overlay-3)');
+    });
+
+    it('marks an ended set with an Ended chip and swaps a pick for Rate while the festival is live', () => {
+      setPhase(-1, 1);
+      mockPicks('must');
+      renderPast();
+      expect(within(screen.getByTestId('set-card')).getByText('Ended')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Rate Daft Punk' })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: /Priority for/ })).not.toBeInTheDocument();
+    });
+
+    it('shows no Ended chip when the festival is not live', () => {
+      setPhase(-3, -2);
+      renderPast();
+      expect(screen.queryByText('Ended')).not.toBeInTheDocument();
     });
 
     it.each([
@@ -526,7 +701,8 @@ describe('SetCard', () => {
       setPhase(start, end);
       const { artist, stage } = renderPast();
       expect(artist).toHaveClass('text-text-primary');
-      expect(stage.style.background).not.toBe('');
+      expect(stage).toHaveClass('text-text-primary');
+      expect(screen.getByTestId('set-card-rail').style.background).toBe('rgb(255, 51, 102)');
     });
   });
 
@@ -554,5 +730,46 @@ describe('SetCard', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(pickSyncMock.retry).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('SetCard for an act with no set yet', () => {
+  const placeholder = makeFestivalSet({ id: 'lineup:lu-1', stageId: '', startTime: '', endTime: '', artist: 'Nova' });
+  beforeEach(() => {
+    interestMock.priority = null;
+    interestMock.setPriority.mockClear();
+    clearInterestMock.mockClear();
+  });
+
+  it('shows Stage TBA and Time TBA in the same card, with no NaN', () => {
+    const { container } = render(<SetCard set={placeholder} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    expect(screen.getByText('Stage TBA')).toBeInTheDocument();
+    expect(screen.getByText('Time TBA')).toBeInTheDocument();
+    expect(container.textContent).not.toContain('NaN');
+    expect(screen.getByRole('button', { name: 'Must See: Nova' })).toBeInTheDocument();
+  });
+
+  it('writes the pick row to the act mark, and a second tap clears it with Undo', async () => {
+    const { rerender } = render(<SetCard set={placeholder} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Must See: Nova' }));
+    expect(interestMock.setPriority).toHaveBeenLastCalledWith('must');
+    interestMock.priority = 'must';
+    rerender(<SetCard set={{ ...placeholder, updatedAt: 'x' }} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    expect(screen.getByRole('button', { name: 'Must See: Nova' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Must See: Nova' }));
+    expect(clearInterestMock).toHaveBeenCalledWith('lu-1', 'Nova');
+    expect(interestMock.setPriority).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no Listen button, because an act with no set has no player to open', () => {
+    const withSpotify = { ...placeholder, artists: [{ name: 'Nova', links: { spotify: 'https://open.spotify.com/artist/n1' } }] } as FestivalSet;
+    render(<SetCard set={withSpotify} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    expect(screen.queryByRole('button', { name: /Listen to/ })).not.toBeInTheDocument();
+  });
+
+  it('re-renders when an admin renames the act, though updatedAt stays', () => {
+    const { rerender } = render(<SetCard set={placeholder} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    rerender(<SetCard set={{ ...placeholder, displayName: 'Nova Sky' }} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    expect(screen.getAllByText('Nova Sky').length).toBeGreaterThan(0);
   });
 });

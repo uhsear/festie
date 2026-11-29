@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useNotificationPrefsStore } from '@festie/shared/stores';
 import { reminderDeliveryProblem, type ReminderPermission } from '@festie/shared/utils';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
+import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 
 interface Props {
@@ -23,7 +24,7 @@ const options: Array<[number, string]> = [
 ];
 
 const baseButtonClass =
-  'flex-1 py-2.5 min-h-[44px] rounded-full text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,transform] duration-200 ease-[var(--ease-standard)] text-text-primary touch-manipulation appearance-none hover:border-text-muted hover:bg-bg-card-hover active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
+  'flex-1 py-2.5 min-h-[44px] rounded-full text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,scale] duration-(--duration-med) ease-(--ease-standard) text-text-primary touch-manipulation appearance-none hover:border-text-muted hover:bg-bg-card-hover press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
 
 const problemLinkClass =
   'min-h-[44px] px-2 underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua';
@@ -35,6 +36,7 @@ export default function DetailReminderPicker({
   onReminderClick,
 }: Props) {
   const navigate = useNavigate();
+  const { toastError } = useToast();
   const { permissionState, unsupportedReason, requestPermission, registerToken } = usePushNotifications();
   const setRemindersPref = useNotificationPrefsStore((s) => s.prefs.setReminders);
   const loadPrefs = useNotificationPrefsStore((s) => s.loadPrefs);
@@ -53,8 +55,12 @@ export default function DetailReminderPicker({
 
   // Ask only from this button, after the user set a reminder; never on mount.
   const turnOn = async () => {
-    const result = await requestPermission();
-    if (result === 'granted') await registerToken();
+    try {
+      const result = await requestPermission();
+      if (result === 'granted') await registerToken();
+    } catch (e) {
+      toastError(e, "Couldn't turn on notifications. Try again.");
+    }
   };
 
   return (
@@ -98,7 +104,7 @@ export default function DetailReminderPicker({
         <div className={cn('text-xs text-text-secondary', problem ? 'mb-2' : 'mb-6')}>
           Default for must-see picks. Pick another time to change it, or{' '}
           <button type="button" className={problemLinkClass} onClick={() => void navigate({ to: '/account' })}>
-            turn it off in Account
+            turn it off in More
           </button>
           .
         </div>
@@ -114,14 +120,17 @@ export default function DetailReminderPicker({
             </>
           )}
           {problem === 'denied' &&
-            'Notifications are blocked for festie.us. Allow them in your browser settings to get this reminder.'}
+            `Notifications are blocked for ${window.location.host}. Allow them in your browser settings to get this reminder.`}
           {problem === 'ios-needs-install' && 'To get reminders on iPhone, add Festie to your Home Screen first.'}
-          {problem === 'unsupported' && "This browser can't show reminders. Use the Festie app or another browser."}
+          {problem === 'unsupported' &&
+            (unsupportedReason === 'not-configured'
+              ? "Reminders aren't set up on this server."
+              : "This browser can't show reminders. Use the Festie app or another browser.")}
           {problem === 'pref-off' && (
             <>
-              Set reminders are turned off in Account.{' '}
+              Set reminders are turned off in More.{' '}
               <button type="button" className={problemLinkClass} onClick={() => void navigate({ to: '/account' })}>
-                Turn on in Account
+                Turn on in More
               </button>
             </>
           )}

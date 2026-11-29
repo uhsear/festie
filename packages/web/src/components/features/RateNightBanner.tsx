@@ -24,7 +24,7 @@ export default function RateNightBanner() {
   if (count === 0) return null;
 
   return (
-    <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-border bg-bg-card p-4">
+    <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-border bg-bg-card p-4">
       <div className="min-w-0">
         <div className="text-sm font-semibold text-text-primary">
           {count} {count === 1 ? 'set' : 'sets'} to rate
@@ -34,7 +34,7 @@ export default function RateNightBanner() {
       <Link
         to="/rate"
         search={{ festival: festivalId }}
-        className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-accent-aqua px-4 text-sm font-semibold text-bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+        className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-accent-aqua px-4 text-sm font-semibold text-[var(--text-on-light-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
       >
         Rate now
       </Link>
