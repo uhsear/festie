@@ -1,10 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
 const script = join(__dirname, '..', 'ota.sh');
+const workflow = join(__dirname, '..', '..', '..', '.github', 'workflows', 'mobile-ota.yml');
+// The fake npx prints this first. A run that reaches the publish line without it
+// ran something other than the fake, so every publish run asserts it.
+const SENTINEL = 'FAKE_NPX_RAN';
 const hasBash = spawnSync('bash', ['-c', 'true']).status === 0;
 
 describe.skipIf(!hasBash)('ota.sh', () => {
@@ -13,7 +17,7 @@ describe.skipIf(!hasBash)('ota.sh', () => {
   beforeAll(() => {
     fakeBin = mkdtempSync(join(tmpdir(), 'ota-fake-npx-'));
     const fake = join(fakeBin, 'npx');
-    writeFileSync(fake, '#!/usr/bin/env bash\nprintf "%s\n" "$@"\n');
+    writeFileSync(fake, `#!/usr/bin/env bash\nprintf "%s\\n" ${SENTINEL} "$@"\n`);
     chmodSync(fake, 0o755);
   });
   afterAll(() => rmSync(fakeBin, { recursive: true, force: true }));
@@ -24,12 +28,18 @@ describe.skipIf(!hasBash)('ota.sh', () => {
       env: {
         ...process.env,
         PATH: `${fakeBin}${delimiter}${process.env.PATH}`,
+        // Fail closed: even if the real eas-cli ran, it would find no token and no login.
+        EXPO_TOKEN: '',
+        HOME: fakeBin,
+        USERPROFILE: fakeBin,
         FESTIE_APPLE_SIGNIN: '1',
         GOOGLE_IOS_URL_SCHEME: 'com.example.app',
         ...env,
       },
     });
-    return { code: r.status, out: r.stdout.split('\n'), err: r.stderr };
+    const out = r.stdout.split('\n');
+    if (r.status === 0 && !args.includes('--check')) expect(out[0]).toBe(SENTINEL);
+    return { code: r.status, out, err: r.stderr };
   };
   const flag = (out: string[], name: string) => out[out.indexOf(name) + 1];
 
@@ -60,6 +70,13 @@ describe.skipIf(!hasBash)('ota.sh', () => {
 
   it('rejects an unknown platform with exit 2', () => {
     expect(run(['--platform', 'web', 'staging', 'msg']).code).toBe(2);
+  });
+
+  it('mobile-ota.yml keeps the same branch-to-environment map as ota.sh', () => {
+    const yml = readFileSync(workflow, 'utf8');
+    expect(yml).toContain('production) ENVIRONMENT=production ;;');
+    expect(yml).toContain('staging|preview) ENVIRONMENT=preview ;;');
+    expect(yml).toContain('--environment "$ENVIRONMENT"');
   });
 
   it('rejects an unknown branch without --environment', () => {

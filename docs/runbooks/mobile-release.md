@@ -18,7 +18,7 @@ How to ship the Expo app in `packages/mobile`: when an over-the-air (OTA) update
 
 ## 3. Ship an OTA
 
-1. Run the `mobile-ota.yml` workflow with inputs `branch=staging` and a `message`. The workflow also accepts `crash_threshold`. It takes `FESTIE_APPLE_SIGNIN` and `GOOGLE_IOS_URL_SCHEME` from the repository secrets and runs `bash ota.sh --check`. That check blocks an update that would hide Apple or Google sign-in.
+1. Run the `mobile-ota.yml` workflow with inputs `branch=staging` and a `message`. The workflow also accepts `platform` (default `all`) and `crash_threshold`. It takes `FESTIE_APPLE_SIGNIN` and `GOOGLE_IOS_URL_SCHEME` from the repository secrets and runs `bash ota.sh --check`. That check blocks an update that would hide Apple or Google sign-in.
 2. To publish from your own shell instead, set both variables in that shell, then run `bash packages/mobile/ota.sh --check` and `bash packages/mobile/ota.sh <branch> "<message>"`. Never set them in the EAS environment: `ota.sh` explains why.
 3. Check the update on a staging-channel build (the `staging` profile in `packages/mobile/eas.json`).
 4. Promote with `eas update:republish --source-branch staging --destination-branch production`. This republishes the same bundle. The header of `mobile-ota.yml` has the full commands.
@@ -39,7 +39,7 @@ EAS builds cost credits. The owner approves each build and each submit.
 
 - Profiles in `packages/mobile/eas.json`: `production`, `staging`, `preview`, `qa-sim`. `appVersionSource` is `remote`. The `production` profile increments the build number itself.
 - `submit.production` targets the Android `internal` track as a draft. It also holds the iOS App Store Connect app id.
-- For one build, put `FESTIE_APPLE_SIGNIN` and `GOOGLE_IOS_URL_SCHEME` in the `env` block of that build profile in `packages/mobile/eas.json`, then revert the edit. Never create them as EAS environment variables: `ota.sh` publishes with `--environment production`, so they would reach OTAs for binaries that lack the URL scheme. Do not commit a secret value.
+- For one build, put `FESTIE_APPLE_SIGNIN` and `GOOGLE_IOS_URL_SCHEME` in the `env` block of that build profile in `packages/mobile/eas.json`, then revert the edit. Never create them as EAS environment variables: `ota.sh` and `mobile-ota.yml` publish with an `--environment` taken from the branch (`production` to `production`; `staging` and `preview` to `preview`), so they would reach OTAs for binaries that lack the URL scheme. Do not commit a secret value.
 - iOS without a Mac: see `docs/runbooks/ios-testing.md`.
 
 ## 6. Listing and privacy sources
