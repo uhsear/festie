@@ -14,7 +14,7 @@ export default function createActivityRoutes(deps: RouteDeps) {
       const crewId = sanitizeIdentifier(req.validatedParams.crewId);
       if (!crewId) return sendError(res, 400, 'Invalid crew ID', ErrorCodes.INVALID_INPUT);
       const { cursor, limit } = req.validatedQuery;
-      const result = await stores.activity.getByCrew(crewId, { cursor, limit });
+      const result = await stores.activity.getByCrew(crewId, { cursor, limit }, req.user.userId);
       return sendSuccess(res, { items: result.items, nextCursor: result.nextCursor });
     } catch (err: any) {
       log.error('get activity failed', { error: err.message });

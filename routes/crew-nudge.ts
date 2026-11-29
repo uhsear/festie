@@ -75,6 +75,13 @@ export default function createCrewNudgeRoutes(deps: RouteDeps) {
           return sendError(res, 404, 'That person is not in this crew.', ErrorCodes.NOT_FOUND);
         }
 
+        // A member who blocked the sender gets nothing, and the sender is not told. Checked before the
+        // recipient cap, so a blocked sender cannot use up the cap and lock out the rest of the crew.
+        if (await stores.moderation.hasBlocked(toId, fromId)) {
+          log.debug('crew-nudge:suppressed-blocked', { crewId });
+          return sendSuccess(res, { nudged: true });
+        }
+
         const key = `nudge:${crewId}:${fromId}:${toId}`;
         const inboxKey = `nudge-in:${toId}`;
         const now = Date.now();
@@ -107,6 +114,7 @@ export default function createCrewNudgeRoutes(deps: RouteDeps) {
           userIds: [toId],
           kind: 'member',
           type: 'crew_nudge',
+          actorId: fromId,
           text: `${req.user.username || 'A crewmate'} is looking for you.`,
         });
         return sendSuccess(res, { nudged: true });

@@ -30,6 +30,7 @@ import {
   useFestival,
   useSetMove,
   useCrew,
+  useUnblockedProfiles,
   useViewAs,
   useDebouncedNote,
   useSpotifyPreview,
@@ -173,7 +174,7 @@ export default function SetDetailScreen() {
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
   const currentProfile = useFestivalDataStore((s) => s.currentProfile);
   const myPicks = useFestivalDataStore(selectMyPicks);
-  const allProfiles = useFestivalDataStore((s) => s.allProfiles);
+  const allProfiles = useUnblockedProfiles();
   const days = useFestivalDataStore((s) => s.days);
   const stages = useFestivalDataStore((s) => s.stages);
 

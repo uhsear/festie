@@ -15,6 +15,7 @@ import createPollsStore from './stores/polls.js';
 import { createRatingsStore } from './stores/ratings.js';
 import { createExpensesStore } from './stores/expenses.js';
 import { createActivityStore } from './stores/activity.js';
+import { createModerationStore } from './stores/moderation.js';
 import { createCalendarTokensStore } from './stores/calendar-tokens.js';
 import { createShareLinksStore } from './stores/share-links.js';
 import { createEmailTokensStore } from './stores/email-tokens.js';
@@ -71,6 +72,7 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
   const ratings = createRatingsStore(pool);
   const expenses = createExpensesStore(pool);
   const activity = createActivityStore(pool);
+  const moderation = createModerationStore(pool);
   const calendarTokens = createCalendarTokensStore(pool);
   const shareLinks = createShareLinksStore(pool);
   const emailTokens = createEmailTokensStore(pool);
@@ -108,6 +110,7 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
     ratings,
     expenses,
     activity,
+    moderation,
     calendarTokens,
     shareLinks,
     refreshTokens,

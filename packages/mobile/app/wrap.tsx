@@ -9,6 +9,7 @@ import { fetchCrewWrap, fetchWrap } from '@festie/shared/services';
 import { useFestivalDataStore, useCrewStore, useAuthStore, useUIStore } from '@festie/shared/stores';
 import { artistOf, buildWrapCards, crewAwardRows, formatAmount, isWrapUnlocked, selectSetsToRate, sortRatingsForWrap, wrapByline, wrapCardShareText } from '@festie/shared/utils';
 import type { WrapRatedSet, WrapResponse } from '@festie/shared/types';
+import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import AppSwitch from '../components/AppSwitch';
@@ -178,6 +179,7 @@ export default function WrapScreen() {
           icon={CONCEPT_IONICON.wrap}
           title="Select a festival first"
           message="Your wrap appears here once a festival ends."
+          action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
         />
       );
     }

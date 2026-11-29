@@ -50,6 +50,28 @@ const CLAIMS: Claim[] = [
   { name: 'offline use', phrase: /offline/i, proofs: [
     { file: 'packages/mobile/app/plan-share.tsx', contains: 'export' },
     { file: 'packages/mobile/components/PlanQRScan.tsx', contains: 'export' },
+    { file: 'packages/shared/src/services/api.ts', contains: 'OFFLINE_ELIGIBLE_PATTERNS' },
+    { file: 'packages/shared/src/services/__tests__/offlineQueue.test.ts', contains: 'describe(' },
+  ] },
+  { name: 'works with no signal (offline write queue)', phrase: /no signal/i, proofs: [
+    { file: 'packages/shared/src/services/api.ts', contains: 'OFFLINE_ELIGIBLE_PATTERNS' },
+    { file: 'packages/shared/src/services/__tests__/offlineQueue.test.ts', contains: 'describe(' },
+  ] },
+  { name: 'crew expenses', phrase: /crew costs|who owes whom/i, proofs: [
+    { file: 'routes/expenses.ts', contains: 'simplifyDebts' },
+    { file: 'packages/shared/src/utils/expenseSplit.ts', contains: 'evenShares' },
+    { file: 'packages/shared/src/utils/expenseSplit.test.ts', contains: "describe('evenShares'" },
+  ] },
+  { name: 'no data sales', phrase: /no data sales/i, proofs: [
+    { file: 'public/privacy.html', contains: 'We do not sell your personal information' },
+  ] },
+  { name: 'no ad tracking', phrase: /no ad tracking/i, proofs: [
+    { file: 'public/privacy.html', contains: 'we do not use advertising IDs' },
+    { file: 'packages/mobile/app.json', contains: '"NSPrivacyTracking": false' },
+  ] },
+  { name: 'location goes to the crew only when shared', phrase: /location goes to your crew only when you share/i, proofs: [
+    { file: 'public/privacy.html', contains: 'Live location and status location go only to the crew you share them with' },
+    { file: 'packages/mobile/lib/backgroundShare.ts', contains: 'background' },
   ] },
   { name: 'offline map (narrow)', phrase: /offline maps?/i, proofs: [
     { file: 'packages/mobile/lib/basemapCache.ts', contains: 'MAX_INLINE_BYTES' },
@@ -61,6 +83,8 @@ const OVERCLAIMS = [
   /\boffline\b[^.\n]*\b(every|all|any)\b[^.\n]{0,20}festivals?/i,
   /\b(every|all|any)\b[^.\n]{0,20}festivals?\b[^.\n]*\boffline\b/i,
   /\b(full|complete)\b[^.\n]*offline maps?/i,
+  // O9 (Stay22 lodging card, first money train) may make Play "Contains ads" true. Say "no ad tracking", never "no ads".
+  /\bno ads\b/i,
 ];
 
 function listingTexts(): { source: string; text: string }[] {
@@ -106,7 +130,7 @@ describe('store claims', () => {
     }
   });
 
-  it('no listing or note claims a full offline map for every festival', () => {
+  it('no listing or note claims a full offline map for every festival or says no ads', () => {
     for (const { source, text } of [...listingTexts(), ...PROSE]) {
       for (const bad of OVERCLAIMS) expect(text, source).not.toMatch(bad);
     }
@@ -116,6 +140,8 @@ describe('store claims', () => {
     expect('Full offline map for every festival').toMatch(OVERCLAIMS[0]!);
     expect('Download any festival for an offline map').toMatch(OVERCLAIMS[1]!);
     expect('A complete offline map').toMatch(OVERCLAIMS[2]!);
+    expect('Free, no ads').toMatch(OVERCLAIMS[3]!);
+    expect('No ad tracking and no data sales').not.toMatch(OVERCLAIMS[3]!);
     for (const bad of ['Offline maps for all your festivals', 'Use the map offline at any festival', 'Works offline at every festival']) {
       expect(OVERCLAIMS.some((re) => re.test(bad)), bad).toBe(true);
     }

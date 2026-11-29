@@ -64,14 +64,21 @@ export function createSosRaiser({ stores, redis, emitter, notificationService, l
     await clearSosSeen(redis, crewId, userId);
     await markSosActive(redis, crewId, payload);
 
-    // Durable side-effect #2: crew-wide socket broadcast (primary delivery).
-    emitter.toCrew(crewId, 'sos:raised', payload);
+    // Durable side-effect #2: crew-wide socket broadcast (primary delivery). Members the raiser blocked do not
+    // get it (owner decision 3); the rest of the crew always does, so a failed lookup blocks no one.
+    let blockedIds: string[] = [];
+    try {
+      blockedIds = (await stores.moderation?.blockedIds(userId)) ?? [];
+    } catch (err: any) {
+      log.warn('sos block lookup failed, sending to the whole crew', { error: err?.message, crewId });
+    }
+    emitter.toCrew(crewId, 'sos:raised', payload, blockedIds);
 
     // Activity-feed fan-out, only when the row landed. Strictly AFTER the
     // primary broadcast: this is a feed nicety and must never preempt SOS.
     if (activityId) {
       try {
-        emitter.crewActivityLogged({ crewId, item: { id: activityId, crewId, userId, type: 'sos_raised', detail } });
+        emitter.crewActivityLogged({ crewId, item: { id: activityId, crewId, userId, type: 'sos_raised', detail }, exceptUserIds: blockedIds });
       } catch {
         // Feed nicety only. The SOS broadcast above is the primary delivery
         // and has already gone out; never fail the raise on a feed emit.
@@ -112,6 +119,7 @@ export function createSosRaiser({ stores, redis, emitter, notificationService, l
       recipients.map((m: any) =>
         notificationService.send({
           userId: m.userId,
+          actorId: raiserId,
           type: 'crew_sos',
           title: `${username} raised an SOS`,
           body: message || (position ? 'Tap to get directions to their last location.' : 'Tap to see their SOS.'),

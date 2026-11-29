@@ -129,7 +129,7 @@ export default function FestivalModeScreen() {
           icon="calendar-outline"
           title="No festival selected"
           message="Pick a festival to see what's on now, where your crew is, and where you meet."
-          action={{ label: 'Choose a festival', onPress: () => router.navigate(SCHEDULE_HREF) }}
+          action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
         />
       ) : (
         <ScrollView
