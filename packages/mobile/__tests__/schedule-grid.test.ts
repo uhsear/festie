@@ -49,7 +49,7 @@ describe('T17 mobile Grid (source-level guards)', () => {
     expect(chip).toContain('minHeight: 44');
     expect(chip).not.toContain("flexDirection: 'row'");
     expect(src).toContain('{chip.short}');
-    expect(src).toContain('width: Math.max(Math.ceil(contentMax) + 2 * t.spacing[3] + 2, share)');
+    expect(src).toContain('width: dayChipWidth(contentMax, share, t.spacing[3])');
     expect(src).toContain('style={[styles.dayChip, chipWidth]}');
     // The "+N hidden" chip keeps its own width, outside the equal share.
     expect(src.match(/style=\{\[styles\.dayChip, chipWidth\]\}/g)).toHaveLength(1);

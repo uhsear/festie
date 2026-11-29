@@ -8,6 +8,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import EndFade, { useScrollMore } from './EndFade';
+import { dayChipWidth } from '../lib/dayChipWidth';
 
 /**
  * Day selector row. Hidden days drop out; a trailing "+N hidden" chip restores them.
@@ -68,9 +69,7 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
   const gap = t.spacing[2];
   const share = (viewW - 2 * hPad - extra - gap * (visible.length - 1)) / visible.length;
   // First pass renders content-sized chips to measure them; then every chip takes one width.
-  // ceil + 2 dp slack: Yoga rounds boxes to the pixel grid, and a box narrower than its text clips the last glyph on Android.
-  const chipWidth =
-    contentMax > 0 && viewW > 0 ? { width: Math.max(Math.ceil(contentMax) + 2 * t.spacing[3] + 2, share) } : null;
+  const chipWidth = contentMax > 0 && viewW > 0 ? { width: dayChipWidth(contentMax, share, t.spacing[3]) } : null;
 
   if (days.length <= 1) return null;
 
