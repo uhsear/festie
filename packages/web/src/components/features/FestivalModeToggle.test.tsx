@@ -46,7 +46,8 @@ describe('FestivalModeToggle', () => {
 
   it('glows on /festival-mode only while the festival is on', () => {
     mockPathname = '/festival-mode';
-    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    // Local calendar date: festivalStatus reads a zoneless festival in device time, so a UTC date is tomorrow late in the evening west of UTC.
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('en-CA');
     const set = (offset: number) =>
       useFestivalStore.setState({ currentFestival: { id: 'f1', name: 'F' } as never, days: [{ id: 'd1', label: 'D', date: day(offset) }] as never });
     set(30);
