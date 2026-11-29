@@ -120,6 +120,7 @@
       "package": "us.festie.app",
       "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
+        "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
