@@ -624,6 +624,8 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
         if (updateCount >= MEMBERSHIP_RECHECK_EVERY_N || nowMs - lastChecked >= MEMBERSHIP_RECHECK_INTERVAL_MS) {
           socket.data.crewMembershipUpdateCount = 0;
           socket.data.crewMembershipCheckedAt = nowMs;
+          // Reload the blocked list on the same cadence, so a missed clearBlockCache never outlives one interval.
+          delete socket.data.blockedRooms;
           const stillMember = await stores.crews.getMember(crewId, userId);
           if (!stillMember) {
             // Tear down: tell peers, clear sharing state, drop registration.

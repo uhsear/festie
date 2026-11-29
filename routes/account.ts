@@ -617,8 +617,10 @@ export default function createAccountRoutes(deps: RouteDeps) {
       // clients add unknown rows, so a left crew would see the member's status again.
       const cleared: Array<{ crew_id: string; still_member: boolean }> =
         await stores.crewStatus.clearLocationsForUser(userId);
+      // Members this user blocked never get their status, as in PUT /crews/:crewId/status.
+      const blockedIds: string[] = cleared.length ? await stores.moderation.blockedIds(userId) : [];
       for (const { still_member: stillMember, ...status } of cleared) {
-        if (stillMember) emitter.toCrew(status.crew_id, 'crew:status-updated', { crewId: status.crew_id, status });
+        if (stillMember) emitter.toCrew(status.crew_id, 'crew:status-updated', { crewId: status.crew_id, status }, blockedIds);
       }
 
       log.info('account:stop-sharing', { userId, clearedStatusLocations: cleared.length });

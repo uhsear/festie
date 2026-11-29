@@ -276,7 +276,12 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
 
 
         // An SOS from a member who blocked the viewer stays hidden from the viewer (owner decision 3).
-        const [active, blockerIds] = await Promise.all([listActiveSos(redis, crewId, Date.now()), stores.moderation.blockerIds(req.user.userId)]);
+        // A failed block lookup shows every SOS, as sos-raise does: a database hiccup must never hide an emergency.
+        const blockerLookup = stores.moderation.blockerIds(req.user.userId).catch((err: Error) => {
+          log.warn('sos list block lookup failed, showing every SOS', { error: err.message, crewId });
+          return [] as string[];
+        });
+        const [active, blockerIds] = await Promise.all([listActiveSos(redis, crewId, Date.now()), blockerLookup]);
         const hidden = new Set(blockerIds);
         const entries = active.filter((entry: any) => !hidden.has(entry.userId));
         const sos = await Promise.all(

@@ -692,6 +692,18 @@ describe('routes/crew-sos.ts — GET /:crewId/sos', () => {
     assert.deepEqual(deps.stores.moderation.blockerIds.mock.calls[0].arguments, ['user-2']);
   });
 
+  test('a failed block lookup still lists every SOS', async () => {
+    const redis = makeFakeRedis();
+    await request((await buildApp({ redis })).app).post('/crew-1/sos').send({ message: 'help' });
+    const { app, deps } = await buildApp({ redis });
+    deps.stores.moderation.blockerIds = mock.fn(async () => {
+      throw new Error('db down');
+    });
+    const res = await request(app).get('/crew-1/sos');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.sos.length, 1);
+  });
+
   test('returns the stored entry with no-store caching', async () => {
     const redis = makeFakeRedis();
     const { app } = await buildApp({ redis });
