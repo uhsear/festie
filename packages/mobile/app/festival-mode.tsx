@@ -3,7 +3,7 @@ import { View, Text, ScrollView, BackHandler } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, Stack } from 'expo-router';
 import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
-import { useCrewDayOf, useFestival } from '@festie/shared/hooks';
+import { useCrewDayOf, useCrewPickLine, useFestival } from '@festie/shared/hooks';
 import { COPY } from '@festie/shared/constants';
 import type { FestivalSet } from '@festie/shared/types';
 import {
@@ -69,6 +69,7 @@ export default function FestivalModeScreen() {
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
   const expenseBalances = useCrewStore((s) => s.expenseBalances);
   const { getStageName, getStageColor } = useFestival();
+  const getCrewLine = useCrewPickLine();
   const nowMs = useNow(60_000);
 
   const timeZone = resolveFestivalTimeZone(currentFestival);
@@ -128,7 +129,7 @@ export default function FestivalModeScreen() {
           icon="calendar-outline"
           title="No festival selected"
           message="Pick a festival to see what's on now, where your crew is, and where you meet."
-          action={{ label: 'Choose a festival', onPress: () => router.navigate(SCHEDULE_HREF) }}
+          action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
         />
       ) : (
         <ScrollView
@@ -169,6 +170,7 @@ export default function FestivalModeScreen() {
             onBrowse={() => router.navigate(SCHEDULE_HREF)}
             onWrap={user ? () => router.push('/wrap') : undefined}
             walk={walk}
+            getCrewLine={getCrewLine}
           />
 
           {showsFestivalWeather(selection, nowMs) ? <WeatherStrip festivalId={currentFestival.id} nowMs={nowMs} /> : null}
@@ -227,6 +229,7 @@ export default function FestivalModeScreen() {
             b2bSeparator={currentFestival.b2bSeparator}
             getStageName={getStageName}
             onOpenSet={openSet}
+            getCrewLine={getCrewLine}
           />
 
           {/* Settings sit below the content: NOW comes first on this screen. */}

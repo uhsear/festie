@@ -11,6 +11,7 @@ export const AUTH_COPY = {
   browseAsGuest: 'Browse without an account',
   usernameHint: '2 to 30 characters: letters, numbers, spaces, hyphens or underscores.',
   usernameInvalid: 'Use 2 to 30 letters, numbers, spaces, hyphens or underscores.',
+  dobHint: 'You must be 18 or older',
   emailLabel: 'Email',
   emailHint: 'We use it to reset your password and to confirm your account.',
   emailRequired: 'Email is required to reset your password later.',

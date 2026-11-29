@@ -42,6 +42,8 @@ async function buildApp(overrides: any = {}) {
     schemas,
     stores: {
       crews: { getMembers: overrides.getMembers || mock.fn(async () => TWO_MEMBERS) },
+      // blockedPairs holds "blocker:blocked" strings.
+      moderation: { hasBlocked: mock.fn(async (blocker: string, blocked: string) => (overrides.blockedPairs || []).includes(`${blocker}:${blocked}`)) },
     },
     crewNotify: { toUsers: mock.fn(async () => {}) },
     redis: 'redis' in overrides ? overrides.redis : makeFakeRedis(),
@@ -73,7 +75,20 @@ describe('routes/crew-nudge.ts — POST /:crewId/members/:userId/nudge', () => {
     assert.equal(arg.type, 'crew_nudge');
     assert.equal(arg.crewId, 'crew-1');
     assert.equal(arg.text, 'testuser is looking for you.');
+    assert.equal(arg.actorId, 'user-1');
     assert.equal(deps.redis.ttls.get('nudge:crew-1:user-1:user-2'), 300_000);
+  });
+
+  test('a nudge to a member who blocked the sender answers the same, sends nothing and leaves the cap alone', async () => {
+    const { app, deps } = await buildApp({ blockedPairs: ['user-2:user-1'] });
+    for (let i = 0; i < 8; i++) {
+      const res = await request(app).post(URL).send({});
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body.data, { nudged: true });
+    }
+    assertNoPush(deps);
+    assert.equal(deps.redis.zsets.has('nudge-in:user-2'), false);
+    assert.deepEqual(deps.stores.moderation.hasBlocked.mock.calls[0].arguments, ['user-2', 'user-1']);
   });
 
   test('the push carries no location', async () => {

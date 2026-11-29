@@ -240,3 +240,10 @@ it('words the crew-full notice for owners and members', () => {
   expect(crewCopy.inviteCrewFull(true)).toBe('Crew is full. Remove a member to invite.');
   expect(crewCopy.inviteCrewFull(false)).toBe('Crew is full. Ask the owner to make room.');
 });
+
+describe('keepsPicks copy', () => {
+  it('appears in the hand-over body', () => {
+    expect(crewCopy.keepsPicks).toBe('Your picks and notes stay with you.');
+    expect(crewCopy.handOverBody).toContain(crewCopy.keepsPicks);
+  });
+});

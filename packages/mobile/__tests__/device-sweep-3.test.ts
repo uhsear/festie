@@ -70,9 +70,9 @@ describe('device sweep 3', () => {
     expect(read('app/wrap.tsx')).toContain("heroValue === 1 ? 'set' : 'sets'");
   });
 
-  it('picks empty state names the Lineup tab', () => {
+  it('picks empty state offers the Choose a festival action, not a Schedule tab hint', () => {
     const src = read('components/picks/PicksNoFestivalState.tsx');
-    expect(src).toContain('Lineup tab');
+    expect(src).toContain('COPY.festivalLoad.noneCta');
     expect(src).not.toContain('Schedule tab');
   });
 

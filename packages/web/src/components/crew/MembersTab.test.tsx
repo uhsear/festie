@@ -219,3 +219,19 @@ describe('MembersTab', () => {
     expect(screen.queryByRole('list', { name: /^Alice/ })).not.toBeInTheDocument();
   });
 });
+
+describe('MembersTab safety menu', () => {
+  it('shows the report and block menu on other members, not on the signed-in row', () => {
+    useCrewStore.setState({ activeCrew: { id: 'c1', festivalId: 'f1' } as never } as never);
+    render(<MembersTab {...makeProps()} />);
+    expect(screen.getByRole('button', { name: 'Report or block: Alice' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Report or block: Charlie' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Report or block: Bob/ })).not.toBeInTheDocument();
+  });
+
+  it('shows no safety menu while no crew is active', () => {
+    useCrewStore.setState({ activeCrew: null } as never);
+    render(<MembersTab {...makeProps()} />);
+    expect(screen.queryByRole('button', { name: /^Report or block/ })).not.toBeInTheDocument();
+  });
+});

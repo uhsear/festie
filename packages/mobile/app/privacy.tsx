@@ -91,6 +91,7 @@ const SECTIONS: PolicySection[] = [
           'Crews: the crews you create or join, and your role in each.',
           'Crew plans: which days you are coming, the meeting points you say you will be at, and the rides you join.',
           'What you post to a crew: statuses, expenses and payment reminders, polls and votes, packing items, rides and meeting points. Your crew sees them, and the crew activity feed records them.',
+          'Blocks and reports: the members you block, and each report you send about a member: the member, the crew, the reason and what you wrote.',
           'Sharing settings: whether your public schedule page is on, and the picks links you create.',
           'Calendar links: if you add a festival to your calendar, the private feed link for it.',
         ],
@@ -178,6 +179,8 @@ const SECTIONS: PolicySection[] = [
           'Anyone with a link: If you turn on your public schedule page, anyone with its link can see your picks. It is off by default. A picks link you send works the same way for one festival, until you reset your links in Account › Privacy. These pages tell search engines not to list them.',
           'Festival organizers: A verified organizer sees counts for its own festival, such as how many people picked a set or set a reminder. It never sees names or who picked what. We show counts only when at least 20 people joined the festival, and we hide any count below 5. Announcements from an organizer reach people who follow or joined its festival, under the "Schedule changes" notification switch.',
           'Our service providers: the companies in the next section, only to run Festie for us.',
+          'Festie support: If you report a member, we read the report, the reason, what you wrote and both usernames. The member you report is not told who reported them.',
+          'Members you block: You stop seeing their picks, notes, status, location, polls, rides, packing items and crew activity, and stop getting notifications they cause. You still see their SOS alerts, meeting points and shared expenses. They stop getting your live location, your status and your SOS alerts. They can still see your picks and your other crew posts.',
           'Police and courts: only when the law requires it.',
           'A new owner: If Festie is sold or merged, your data passes to the new owner under this policy, and we tell you first.',
         ],
@@ -333,6 +336,8 @@ const SECTIONS: PolicySection[] = [
       'Your account and what you post: until you delete your account, plus the 30-day grace period below.',
       'Live location: about two minutes on the server, and never in our database.',
       'SOS position: with the crew activity, until the crew or your account is deleted.',
+      'Reports: 12 months after you send them, even if either account is deleted.',
+      'Blocks: until you unblock the member or delete your account.',
       'Security log: up to one year.',
       'Sign-in sessions: A website session ends 24 hours after you sign in. The app renews its session with a refresh token that lasts up to 90 days.',
       'Notification history: 90 days. The inbox shows the newest 50. We keep a record that a news alert was sent for up to a year, so you do not get it twice.',
@@ -375,7 +380,7 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Right to data portability',
         paragraphs: [
-          'The file from Download my data is JSON, a common machine-readable format, so you can keep it or move it to another service.',
+          'The file from Download my data is JSON, a common machine-readable format, so you can keep it or move it to another service. The file also lists the members you blocked and the reports you sent.',
         ],
       },
       {

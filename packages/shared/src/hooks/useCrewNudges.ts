@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useFestivalStore } from '../stores/festivalStore';
 import { useCrewStore } from '../stores/crewStore';
 import { buildCrewNudges, CrewNudge } from '../utils/crewNudges';
+import { useUnblockedProfiles } from './useCrew';
 
 /**
  * React binding over the pure `buildCrewNudges` aggregation: surfaces sets the
@@ -19,7 +20,7 @@ export function useCrewNudges(): CrewNudge[] {
   const days = useFestivalStore((state) => state.days);
   const selectedDay = useFestivalStore((state) => state.selectedDay);
   const currentProfile = useFestivalStore((state) => state.currentProfile);
-  const allProfiles = useFestivalStore((state) => state.allProfiles);
+  const allProfiles = useUnblockedProfiles();
   const currentFestival = useFestivalStore((state) => state.currentFestival);
 
   const activeCrew = useCrewStore((state) => state.activeCrew);
