@@ -205,7 +205,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Festie to access your photos to set your avatar."
+          "photosPermission": "Allow Festie to access your photos to set your avatar.",
+          "microphonePermission": false
         }
       ],
       [
@@ -253,6 +254,7 @@
         "expo-camera",
         {
           "cameraPermission": "Festie uses the camera to scan a friend's plan QR code so they can join your festival plan offline.",
+          "microphonePermission": false,
           "recordAudioAndroid": false
         }
       ],

@@ -3,6 +3,7 @@
 
 import { z } from 'zod';
 import { identifier, password } from './primitives';
+import { blockedNameMsg, isAllowedName } from '../helpers/name-filter';
 import { authorizationCode, idToken, oauthNonce, providerName } from './auth';
 
 // ════════════════════════════════════════════════════════════════════════════════
@@ -93,7 +94,7 @@ export const topicSubscriptionSchema = z
 
 // ── Account schemas ───────────────────────────────────────────────
 export const usernameChangeSchema = z.object({
-  username: z.string().trim().min(1, 'Username required').max(40),
+  username: z.string().trim().min(1, 'Username required').max(40).refine(isAllowedName, blockedNameMsg),
 });
 
 // Names reach push and email templates as well as escaped pages, so refuse markup at the door.
@@ -102,7 +103,7 @@ export const noMarkupMsg = 'Names cannot contain < or >';
 
 // Editable display name (friendly name). Username stays the immutable @handle.
 export const displayNameChangeSchema = z.object({
-  displayName: z.string().trim().min(1, 'Display name required').max(50).refine(noMarkup, noMarkupMsg),
+  displayName: z.string().trim().min(1, 'Display name required').max(50).refine(noMarkup, noMarkupMsg).refine(isAllowedName, blockedNameMsg),
 });
 
 // Payment handles for settle-up deep links. All optional; an explicit empty

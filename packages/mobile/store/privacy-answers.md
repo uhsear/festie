@@ -23,7 +23,7 @@ Tracking: no. `NSPrivacyTracking` is `false` and `NSPrivacyTrackingDomains` is e
 | Device ID | `NSPrivacyCollectedDataTypeDeviceID` | Push token from the device | App Functionality | Yes | Yes | 60 days without use | `routes/notifications.ts`, `packages/mobile/hooks/useMobilePush.ts` |
 | Crash Data | `NSPrivacyCollectedDataTypeCrashData` | Sentry error reports | App Functionality | No | Required | Held by Sentry; not in our database | `packages/mobile/app/_layout.tsx` |
 | Performance Data | `NSPrivacyCollectedDataTypePerformanceData` | Sentry timings of a 5% sample of screens and requests (`tracesSampleRate` 0.05, `sendDefaultPii` false) | App Functionality | No | Required | Held by Sentry; not in our database | `packages/mobile/app/_layout.tsx` |
-| Other Data Types | `NSPrivacyCollectedDataTypeOtherDataTypes` | Date of birth (age check, 18 or older) and battery level (only if the user turns on Show my battery level) | App Functionality | Yes | Date of birth required, battery optional | Date of birth: until the account is deleted. Battery: sent with live location, not stored | `routes/auth.ts`, `lib/schemas/auth.ts`, `packages/mobile/lib/backgroundShare.ts` |
+| Other Data Types | `NSPrivacyCollectedDataTypeOtherDataTypes` | Date of birth (age check, 18 or older) and battery level (only if the user turns on Show my battery level) | App Functionality | Yes | Date of birth required, battery optional | Date of birth: until the account is deleted. Battery: sent with live location; when it is at or below 10% the percentage is stored in the crew feed as a `battery-low` activity row | `routes/auth.ts`, `lib/schemas/auth.ts`, `packages/mobile/lib/backgroundShare.ts` |
 
 Not collected: contacts, health, payment card or bank data, browsing history, search history, purchases, advertising data.
 Product Interaction (`NSPrivacyCollectedDataTypeProductInteraction`) is declared in `app.json` but the mobile app collects no usage events. Do not declare it in App Privacy. SR-37 removes it from the manifest.
@@ -48,7 +48,7 @@ Apple has no date-of-birth type. Owner choice recorded here: declare it under Ot
 | Device or other IDs | Push token | Yes | No | Yes | App functionality | 60 days without use | `routes/notifications.ts`, `packages/mobile/hooks/useMobilePush.ts` |
 
 Not collected: contacts, calendar, messages, audio, files, health, web history.
-Battery level (optional, live location only) is not a Play type. It is not stored, so leave it out of the form.
+Battery level (optional, live location only): when it is low, the percentage is stored in the crew feed (`lib/battery-low.ts`). Declare it in Play Data safety as "App info and performance" (optional), and in the Apple Other Data Types row above.
 Reports: Shared stays No. The notice mail to the support inbox carries only the report id and the reason (`lib/moderation-email.ts`); the rest stays in the admin queue.
 Backups: up to 13 weeks, encrypted. Security log (IP address with sign-ins): up to 1 year. Neither is an app-collected type, so the Play form needs no extra row.
 
