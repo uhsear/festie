@@ -27,7 +27,7 @@ export const MAX_INTEREST_SETS = 10;
 
 export interface InterestPlan {
   marks: Record<string, InterestMark>;
-  /** Picks to add: set id to 'want-to-see'. Never a set that is already picked. */
+  /** Picks to add: set id to the mark's priority (want-to-see by default). Never a set that is already picked. */
   added: Record<string, Priority>;
   changed: boolean;
 }
@@ -35,7 +35,7 @@ export interface InterestPlan {
 /**
  * What converting interest into picks does for one profile or one guest. A converted mark whose sets
  * are all gone reopens, then converts onto whatever covers the act now. An open mark on a covered,
- * non-cancelled act becomes `converted` with want-to-see picks on every covering set. A pick that
+ * non-cancelled act becomes `converted` with picks at the mark's priority (want-to-see by default) on every covering set. A pick that
  * already exists is never touched, so a `must` is never downgraded. An act that would take the picks
  * past `maxPicks` stays open. lib/lineup.ts (planInterestConversion) is the server copy of this rule.
  */
@@ -57,16 +57,16 @@ export function planInterestConversion(input: {
     if (!entryCover) continue;
     if (mark.state === 'converted') {
       if ((mark.sets ?? []).some((setId) => existingSetIds.has(setId))) continue;
-      next[entryId] = { state: 'open' };
+      next[entryId] = { state: 'open', ...(mark.priority ? { priority: mark.priority } : {}) };
       changed = true;
     }
     if (entryCover.state !== 'scheduled') continue;
     const setIds = entryCover.setIds.slice(0, MAX_INTEREST_SETS);
     const fresh = setIds.filter((setId) => !(setId in picks) && !(setId in added));
     if (pickCount + fresh.length > maxPicks) continue;
-    for (const setId of fresh) added[setId] = 'want-to-see';
+    for (const setId of fresh) added[setId] = mark.priority ?? 'want-to-see';
     pickCount += fresh.length;
-    next[entryId] = { state: 'converted', sets: setIds, added: fresh, at: now };
+    next[entryId] = { state: 'converted', sets: setIds, added: fresh, at: now, ...(mark.priority ? { priority: mark.priority } : {}) };
     changed = true;
   }
   return { marks: next, added, changed };

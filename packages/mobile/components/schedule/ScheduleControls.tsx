@@ -55,6 +55,8 @@ interface ScheduleControlsProps {
   dismissPhaseBand: (phase: FestivalPhase | null) => void;
   dismissedPhase: FestivalPhase | null;
   filteredSets: FestivalSet[];
+  /** Cards for acts with no set yet; Cards lists them as set cards, so the count includes them. */
+  entryCardCount?: number;
   filtersOpen: boolean;
   genreAttribution: { href: string } | null;
   genreChips: string[];
@@ -102,6 +104,7 @@ export default function ScheduleControls({
   dismissPhaseBand,
   dismissedPhase,
   filteredSets,
+  entryCardCount = 0,
   filtersOpen,
   genreAttribution,
   genreChips,
@@ -468,7 +471,7 @@ export default function ScheduleControls({
   {anyFilterActive ? (
     <ScheduleResultsRow
       summary={scheduleResultsSummary({
-        count: filteredSets.length,
+        count: filteredSets.length + (viewMode === 'cards' ? entryCardCount : 0),
         onlyMine: mineActive,
         activeStageCount: stageFilterActive ? activeStages.length : 0,
         activeGenreCount: activeGenres.length,

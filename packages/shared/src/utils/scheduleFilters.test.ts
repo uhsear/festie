@@ -7,6 +7,8 @@ import {
   hourBucketLabel,
   setTimesPending,
   hasAnyPick,
+  hasAnyPickOrMark,
+  pickOrMarkCount,
   sanitizeSchedulePrefs,
   scheduleEmptyCopy,
   scheduleEmptyReason,
@@ -61,6 +63,14 @@ describe('filterScheduleSets', () => {
     expect(filterScheduleSets(sets, { ...base, onlyMine: true, picks: undefined })).toHaveLength(4);
   });
   it('hasAnyPick ignores falsy values', () => expect(hasAnyPick({ x: null })).toBe(false));
+  it('counts picks plus open marks, so marks alone turn My picks on', () => {
+    const marks = { a: { state: 'open' }, b: { state: 'converted' } };
+    expect(pickOrMarkCount({ '1': 'must', '2': null }, marks)).toBe(2);
+    expect(pickOrMarkCount(null, null)).toBe(0);
+    expect(hasAnyPickOrMark(undefined, { b: { state: 'converted' } })).toBe(false);
+    expect(hasAnyPickOrMark(undefined, marks)).toBe(true);
+    expect(filterScheduleSets(sets, { ...base, onlyMine: true, picks: {}, marks })).toEqual([]);
+  });
   it('View as keeps only the viewed picks and ignores My picks', () => {
     const viewAsPicks = { '2': 'must' as const };
     expect(ids(filterScheduleSets(sets, { ...base, viewAsPicks }))).toEqual(['2']);

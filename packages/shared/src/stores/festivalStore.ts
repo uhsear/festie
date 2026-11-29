@@ -124,6 +124,7 @@ useFestivalStore.setState = (partial: Partial<FestivalStore>) => {
     'mergeGuestPicks',
     'mergeGuestInterests',
     'toggleInterest',
+    'setInterestPriority',
     'convertGuestInterests',
     'loadFestivals',
     'selectFestival',

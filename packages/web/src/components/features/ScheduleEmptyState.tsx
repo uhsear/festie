@@ -3,7 +3,7 @@ import { Filter, Music, SearchX, Star } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useViewAs } from '@festie/shared/hooks';
 import {
-  hasAnyPick,
+  hasAnyPickOrMark,
   isStageFilterActive,
   scheduleEmptyCopy,
   scheduleEmptyReason,
@@ -25,6 +25,7 @@ export default function ScheduleEmptyState({ dayLabel, otherDayMatches, dayFallb
   const activeStages = useFestivalStore((s) => s.activeStages);
   const stages = useFestivalStore((s) => s.stages);
   const picks = useFestivalStore((s) => s.currentProfile?.picks);
+  const marks = useFestivalStore((s) => s.currentProfile?.interests);
   const sets = useFestivalStore((s) => s.sets);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
   const setSearchQuery = useFestivalStore((s) => s.setSearchQuery);
@@ -38,7 +39,7 @@ export default function ScheduleEmptyState({ dayLabel, otherDayMatches, dayFallb
   const reason = scheduleEmptyReason({
     query: searchQuery,
     onlyMine,
-    hasAnyPick: hasAnyPick(picks),
+    hasAnyPick: hasAnyPickOrMark(picks, marks),
     stageFilterActive: isStageFilterActive(activeStages, stages.length),
     genreFilterActive: (activeGenres?.length ?? 0) > 0,
     viewAsName: target?.name,

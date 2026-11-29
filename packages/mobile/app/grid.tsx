@@ -15,7 +15,7 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { selectMyPicks, useFestivalDataStore, useFestivalStore, useCrewStore } from '@festie/shared/stores';
+import { selectMyInterests, selectMyPicks, useFestivalDataStore, useFestivalStore, useCrewStore } from '@festie/shared/stores';
 import { usePicks, useCanPick, useFestival, useDayClashes, useViewAs, useCrew } from '@festie/shared/hooks';
 import { COPY, DISCOVER_COPY, clashMinutes } from '@festie/shared/constants';
 import {
@@ -31,7 +31,7 @@ import {
   nextPickFromMenu,
   pickMenuItems,
   resolveFestivalTimeZone,
-  hasAnyPick,
+  hasAnyPickOrMark,
   isStageFilterActive,
   lineupReplacesEmptyState,
   scheduleEmptyCopy,
@@ -155,6 +155,7 @@ export default function GridScreen() {
   const setSearchQuery = useFestivalStore((s) => s.setSearchQuery);
   const setSelectedDay = useFestivalStore((s) => s.setSelectedDay);
   const picks = useFestivalDataStore(selectMyPicks) ?? undefined;
+  const interestMarks = useFestivalDataStore(selectMyInterests);
   const { getMyPick, getOtherPicks } = usePicks();
   const allSets = useFestivalDataStore((s) => s.sets);
   const { getStageColor, getStageName, getDays, getFilteredSets, getCurrentDaySets } = useFestival();
@@ -382,7 +383,7 @@ export default function GridScreen() {
   }
   const stageFilterActive = isStageFilterActive(activeStages, stages.length);
   const filterNarrows =
-    searchQuery.trim() !== '' || (onlyMine && hasAnyPick(picks)) ||
+    searchQuery.trim() !== '' || (onlyMine && hasAnyPickOrMark(picks, interestMarks)) ||
     stageFilterActive ||
     activeGenres.length > 0 ||
     viewAs.target !== null;
@@ -413,7 +414,7 @@ export default function GridScreen() {
     <ScheduleResultsRow
       summary={scheduleResultsSummary({
         count: timedSets.length,
-        onlyMine: onlyMine && hasAnyPick(picks),
+        onlyMine: onlyMine && hasAnyPickOrMark(picks, interestMarks),
         activeStageCount: stageFilterActive ? activeStages.length : 0,
         activeGenreCount: activeGenres.length,
         viewAsName: viewAs.target?.name,
@@ -463,7 +464,7 @@ export default function GridScreen() {
     const reason = scheduleEmptyReason({
       query: searchQuery,
       onlyMine,
-      hasAnyPick: hasAnyPick(picks),
+      hasAnyPick: hasAnyPickOrMark(picks, interestMarks),
       stageFilterActive,
       genreFilterActive: activeGenres.length > 0,
       viewAsName: viewAs.target?.name,

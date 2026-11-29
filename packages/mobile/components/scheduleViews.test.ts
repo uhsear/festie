@@ -25,15 +25,11 @@ describe('schedule view primitives (T18 MB0)', () => {
   });
 });
 
-describe('lineup flyer (DP-54)', () => {
-  it('the cards header shows the flyer and withholds the cards and the TBA banner while it is set', () => {
+describe('uniform cards with no set times', () => {
+  it('the cards list never withholds its rows, so every set keeps its card and pick row', () => {
     const src = read('schedule/ScheduleCardsView.tsx');
-    expect(src).toContain('<LineupFlyer model={flyer}');
-    expect(src).toContain('data={flyer ? [] : rows}');
-  });
-  it('the flyer has no pick controls', () => {
-    const src = read('LineupFlyer.tsx');
-    expect(src).not.toMatch(/SetCardMobile|PriorityButtons|onSavePick/);
-    expect(src).toContain('<FollowButton');
+    expect(src).toContain('data={rows}');
+    expect(src).toContain('<SetTimesBanner hPad={hPad} />');
+    expect(src).not.toMatch(/LineupFlyer|flyer/);
   });
 });

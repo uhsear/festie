@@ -19,7 +19,11 @@ import {
   selectLineupEntries,
   setTimesBannerKind,
   dayTimesNotOut,
+  lineupEntryCardSet,
+  unscheduledCardEntries,
 } from './lineup';
+import { formatSetTimeRange } from './scheduleFormat';
+import { filterScheduleSets, hasAnyPickOrMark } from './scheduleFilters';
 
 const entry = (id: string, names: string[], extra: Partial<LineupEntry> = {}): LineupEntry => ({
   id,
@@ -338,5 +342,59 @@ describe('parseLineupView', () => {
     expect(parseLineupView('nonsense')).toBe('poster');
     expect(parseLineupView(null)).toBe('poster');
     expect(parseLineupView(undefined)).toBe('poster');
+  });
+});
+
+describe('unscheduledCardEntries and lineupEntryCardSet', () => {
+  const festival = (lineup: LineupEntry[]) =>
+    ({ id: 'f', lineup, startDate: '2026-11-06', endDate: '2026-11-07' }) as Festival;
+  const BEFORE = Date.UTC(2026, 10, 1);
+  const lineup = [
+    entry('fri', ['Fri Act'], { dayDate: '2026-11-06' }),
+    entry('tba', ['Tba Act']),
+    entry('sat', ['Sat Act'], { dayDate: '2026-11-07' }),
+  ];
+  const model = (sets: FestivalSet[] = [], dayIndex = 0) => announcedLineupModel(festival(lineup), DAYS, sets, dayIndex, BEFORE);
+  const base = { query: '', narrowed: false, onlyMine: false, hasPicks: false, marks: null };
+  const ids = (entries: LineupEntry[]) => entries.map((e) => e.id);
+
+  it('lists the acts of the day with no set, then the Day TBA acts, and drops an act once a set covers it', () => {
+    expect(ids(unscheduledCardEntries(model(), base))).toEqual(['fri', 'tba']);
+    expect(ids(unscheduledCardEntries(model([], 1), base))).toEqual(['sat', 'tba']);
+    expect(ids(unscheduledCardEntries(model([set('s1', 'Fri Act', 0)]), base))).toEqual(['tba']);
+  });
+
+  it('lists every matching act during a search, and none under a stage, genre or View as filter', () => {
+    expect(ids(unscheduledCardEntries(model(), { ...base, query: 'sat' }))).toEqual(['sat']);
+    expect(unscheduledCardEntries(model(), { ...base, narrowed: true })).toEqual([]);
+  });
+
+  it('keeps only marked acts under My picks, once the viewer has a pick', () => {
+    const marks = { tba: { state: 'open' } };
+    expect(ids(unscheduledCardEntries(model(), { ...base, onlyMine: true, hasPicks: true, marks }))).toEqual(['tba']);
+    expect(ids(unscheduledCardEntries(model(), { ...base, onlyMine: true, hasPicks: false, marks }))).toEqual(['fri', 'tba']);
+  });
+
+  it('with marks only, My picks on shows only the marked acts and no set', () => {
+    const marks = { tba: { state: 'open' as const, priority: 'must' as const } };
+    const sets = [set('s1', 'Fri Act', 0, '20:00')];
+    const mine = { query: '', onlyMine: true, hasPicks: hasAnyPickOrMark(undefined, marks), marks, narrowed: false };
+    expect(ids(unscheduledCardEntries(model(sets), mine))).toEqual(['tba']);
+    const shownSets = filterScheduleSets(sets, { activeStages: [], stages: [], onlyMine: true, picks: undefined, marks, query: '' });
+    expect(shownSets).toEqual([]);
+  });
+
+  it('lists nothing after the festival', () => {
+    const over = announcedLineupModel(festival(lineup), DAYS, [], 0, Date.UTC(2026, 10, 20));
+    expect(unscheduledCardEntries(over, base)).toEqual([]);
+  });
+
+  it('builds a placeholder set with no stage and no time, so the card reads Time TBA and never NaN', () => {
+    const m = model();
+    const card = lineupEntryCardSet(lineup[0]!, m.cover.fri, 'f');
+    expect(card).toMatchObject({ id: 'lineup:fri', festivalId: 'f', stageId: '', startTime: '', endTime: '', dayIndex: 0 });
+    expect(card.artists).toEqual([{ name: 'Fri Act' }]);
+    expect(formatSetTimeRange(card)).toBe('');
+    expect(lineupEntryCardSet(lineup[1]!, m.cover.tba, 'f').dayIndex).toBeUndefined();
   });
 });

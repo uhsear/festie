@@ -5,27 +5,18 @@ import {
   type ListRenderItem,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  type AnnouncedLineupModel,
-  type FestivalPhase,
-  type LineupFlyerModel,
-} from '@festie/shared/utils';
+import { type FestivalPhase } from '@festie/shared/utils';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import SetTimesBanner from '../SetTimesBanner';
-import AnnouncedLineup from '../AnnouncedLineup';
-import LineupFlyer from '../LineupFlyer';
 import DiscoverRow from '../DiscoverRow';
 import type { ReactElement, RefObject } from 'react';
 import type { ListRow } from './listRow';
 import { useStyles } from './styles';
 
 interface ScheduleCardsViewProps {
-  announced: AnnouncedLineupModel;
   cardsEmpty: ReactElement | undefined;
   cardsSeparator: () => ReactElement;
   controls: ReactElement;
-  /** Set while no set has a time: the lineup flyer takes the place of the banner, the announced lineup and the cards. */
-  flyer: LineupFlyerModel | null;
   genreFilterActive: boolean;
   hPad: number;
   handleCardsScroll: (e: { nativeEvent: { contentOffset: { y: number; }; }; }) => void;
@@ -45,11 +36,9 @@ interface ScheduleCardsViewProps {
 }
 
 export default function ScheduleCardsView({
-  announced,
   cardsEmpty,
   cardsSeparator,
   controls,
-  flyer,
   genreFilterActive,
   hPad,
   handleCardsScroll,
@@ -74,19 +63,17 @@ export default function ScheduleCardsView({
       <FlatList
         ref={listRef}
         style={[styles.scrollBody, { marginBottom: scheduleViewportBottomInset }]}
-        data={flyer ? [] : rows}
+        data={rows}
         renderItem={renderRow}
         keyExtractor={keyExtractor}
         ListHeaderComponent={
           <>
             {controls}
-            {flyer ? <LineupFlyer model={flyer} hPad={hPad} /> : <SetTimesBanner hPad={hPad} />}
+            <SetTimesBanner hPad={hPad} />
             <DiscoverRow
               hPad={hPad}
               hidden={phase === 'post' || searchQuery.trim() !== '' || stageFilterActive || genreFilterActive}
             />
-            {/* A search lists the matching announced acts under the set results instead (footer). */}
-            {searchQuery.trim() || flyer ? null : <AnnouncedLineup model={announced} hPad={hPad} />}
           </>
         }
         // The controls already apply hPad themselves, so cancel the container's.
@@ -96,13 +83,8 @@ export default function ScheduleCardsView({
         ItemSeparatorComponent={cardsSeparator}
         // F2 — a failed festival load surfaces the error + retry rather than a
         // misleading "No sets" empty state (see cardsEmpty).
-        ListEmptyComponent={flyer ? undefined : cardsEmpty}
-        ListFooterComponent={
-          <>
-            {rows.length > 0 && !flyer ? otherDayMatches : null}
-            {searchQuery.trim() && !flyer ? <AnnouncedLineup model={announced} /> : null}
-          </>
-        }
+        ListEmptyComponent={cardsEmpty}
+        ListFooterComponent={rows.length > 0 ? otherDayMatches : undefined}
         // Perf for big lineups: cap the initial + per-batch render window so a
         // 200-set day paints fast and scrolls without a long first frame.
         initialNumToRender={8}

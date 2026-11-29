@@ -2,8 +2,7 @@ import { useEffect } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { LayoutGrid, Columns3 } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared';
-import { SCHEDULE_VIEWS, isScheduleView, lineupFlyerModel } from '@festie/shared/utils';
-import { useNow } from '../../hooks/useSetStatus';
+import { SCHEDULE_VIEWS, isScheduleView } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 
 /**
@@ -35,12 +34,9 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
   const scheduleView = useFestivalStore((s) => s.scheduleView);
   const setScheduleView = useFestivalStore((s) => s.setScheduleView);
 
-  const currentFestival = useFestivalStore((s) => s.currentFestival);
-  const days = useFestivalStore((s) => s.days);
-  const sets = useFestivalStore((s) => s.sets);
-  const nowMs = useNow();
-  // While no set has a time the lineup is a flyer that only Cards renders: a Grid link would open an empty box.
-  const views = lineupFlyerModel(currentFestival, days, sets, nowMs) ? VIEWS.filter((v) => v.key !== '/grid') : VIEWS;
+  const sets = useFestivalStore((s) => s.sets) ?? [];
+  // The grid lays sets out by time, so while no set has a time (or there is no set yet) only Cards shows every act.
+  const views = !sets.some((set) => set.startTime && set.endTime) ? VIEWS.filter((v) => v.key !== '/grid') : VIEWS;
 
   const activeKey = location.pathname === '/' ? '/cards' : location.pathname;
 

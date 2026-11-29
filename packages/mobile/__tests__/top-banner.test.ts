@@ -36,11 +36,11 @@ describe('native stack headers (FU-P56)', () => {
   });
 });
 
-describe('Timeline segment while the lineup flyer shows (FU-P56)', () => {
+describe('Timeline segment while no set has a time (FU-P56)', () => {
   it('disables the Timeline segment and the segment is inert', () => {
     const switcher = read('components/schedule/ScheduleViewSwitcher.tsx');
     expect(switcher).toContain("disabled: o.value === 'timeline'");
-    expect(read('app/(tabs)/index.tsx')).toContain('flyerShowing={!!flyer}');
+    expect(read('app/(tabs)/index.tsx')).toContain('timesNotOut={!festivalHasTimedSets}');
     const segmented = read('components/SegmentedControl.tsx');
     expect(segmented).toContain('disabled={option.disabled}');
     expect(segmented).toContain('disabled: !!option.disabled');

@@ -5,7 +5,7 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useFestival } from '@festie/shared/hooks';
 import {
   festivalStatus,
-  hasAnyPick,
+  hasAnyPickOrMark,
   toggleGenreFilter,
   toggleHiddenDay,
   toggleStageFilter,
@@ -130,7 +130,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   // Profile still loading for a signed-in user: hold the My picks chip's place so it does not pop in.
   const showMyPicksSkeleton =
     !festivalOnly && !!currentFestival && !!user && !currentProfile && isLoading && onSchedulePath;
-  const canFilterMine = hasAnyPick(currentProfile?.picks);
+  const canFilterMine = hasAnyPickOrMark(currentProfile?.picks, currentProfile?.interests);
   // CLS: while currentFestival is still loading, reserve the day-tab and
   // stage-chip rows' height with skeletons instead of letting them pop in
   // once data lands (was growing the sub-header 1 -> 2-3 rows post-paint).

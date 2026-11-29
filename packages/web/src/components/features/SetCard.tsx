@@ -1,7 +1,9 @@
 import React, { memo, useEffect, useRef, useState, useMemo } from 'react';
 import { Play, AlertTriangle, StickyNote, ArrowRightLeft } from 'lucide-react';
 import { FestivalSet, Priority } from '@festie/shared/types';
-import { useMyPick, useMyNote, usePickActions, usePickSync, usePickClear, useSetMove } from '@festie/shared/hooks';
+import { useMyPick, useMyNote, usePickActions, usePickSync, usePickClear, useInterestClear, useSetMove } from '@festie/shared/hooks';
+import { COPY } from '@festie/shared/constants';
+import { useInterest } from '@festie/shared/hooks/useInterest';
 import { formatTime, formatSetTimeRange, artistDisplayName, artistSubtitle, festivalPhase, isAfterMidnight, primarySpotifyArtist, PRIORITY_RANK } from '@festie/shared/utils';
 import { useFestivalStore, useCrewStore } from '@festie/shared/stores';
 import { useSetStatus } from '@/hooks/useSetStatus';
@@ -35,6 +37,11 @@ interface SetCardProps {
   /** Other clashing sets beyond the one `clashLabel` names; shown as its own chip so truncation never cuts it. */
   clashMore?: number;
   b2bSeparator?: string;
+  /**
+   * Set for an act with no set yet (`set` is then its lineupEntryCardSet placeholder). The pick row
+   * writes the act's interest mark, which becomes a real pick when a set covers the act.
+   */
+  entryId?: string;
 }
 
 const NO_PROFILES: ReturnType<typeof useFestivalStore.getState>['allProfiles'] = [];
@@ -58,8 +65,11 @@ function SetCard({
   clashLabel,
   clashMore = 0,
   b2bSeparator,
+  entryId,
 }: SetCardProps) {
-  const myPick = useMyPick(set.id);
+  const setPick = useMyPick(set.id);
+  const interest = useInterest(entryId ?? '');
+  const myPick = entryId ? interest.priority : setPick;
   const myNote = useMyNote(set.id);
   const { savePick } = usePickActions();
   const { sync: pickSync, retry: retryPick } = usePickSync(set.id);
@@ -71,7 +81,9 @@ function SetCard({
   const hasFriends = friendProfiles.length > 0;
   const allProfiles = useFestivalStore((state) => (hasFriends ? state.allProfiles : NO_PROFILES));
   const crewMembers = useCrewStore((state) => (hasFriends ? state.crewMembers : NO_MEMBERS));
-  const clearPick = usePickClear(useUndoNotifier());
+  const undoNotifier = useUndoNotifier();
+  const clearPick = usePickClear(undoNotifier);
+  const clearInterest = useInterestClear(undoNotifier);
   const { tap, select, warning } = useHaptics();
   const [saving, setSaving] = useState(false);
   const setStatus = useSetStatus(set);
@@ -155,6 +167,12 @@ function SetCard({
     // already optimistic (see festivalStore.savePick) so the star fills
     // instantly either way — haptic just reinforces the state change.
     select();
+    if (entryId) {
+      // Clearing offers Undo, as a set pick does. setInterestPriority rolls the mark back and sets the store error when the write fails.
+      if (currentlyActive) clearInterest(entryId, artistName);
+      else interest.setPriority(priority as Priority).catch(() => warning());
+      return;
+    }
     if (currentlyActive) {
       clearPick(set.id, artistName);
       return;
@@ -235,7 +253,8 @@ function SetCard({
       />
 
       {/* Listen: an icon button in the top-right corner, above the click target. Opens the set with the player open. */}
-      {primarySpotifyArtist(set) && (
+      {/* An act with no set has no player to open, so its card has no Listen button. */}
+      {primarySpotifyArtist(set) && !entryId && (
         <button
           className={cn(
             'card-preview-btn',
@@ -271,7 +290,7 @@ function SetCard({
         <div
           className={cn('card-time', 'type-label font-semibold tabular-nums', 'text-text-secondary')}
         >
-          <span>{formatSetTimeRange(set) || 'TBA'}</span>
+          <span>{formatSetTimeRange(set) || COPY.tba.time}</span>
           {isAfterMidnight(set, days) && (
             <span className="ml-2 text-[length:var(--font-size-12)] font-semibold uppercase tracking-wide text-text-muted">
               Late
@@ -443,6 +462,9 @@ function setCardPropsAreEqual(prev: Readonly<SetCardProps>, next: Readonly<SetCa
   if (prev.set.startTime !== next.set.startTime) return false;
   if (prev.set.endTime !== next.set.endTime) return false;
   if (prev.set.movedAt !== next.set.movedAt) return false;
+  // A placeholder for an act with no set keeps its updatedAt when an admin renames the act or changes its artists.
+  // Real sets bump updatedAt on any edit, so only placeholders compare these (a refetch makes new arrays).
+  if (next.entryId && (prev.set.artists !== next.set.artists || prev.set.displayName !== next.set.displayName)) return false;
 
   // Visual props
   if (prev.stageColor !== next.stageColor) return false;
@@ -450,6 +472,7 @@ function setCardPropsAreEqual(prev: Readonly<SetCardProps>, next: Readonly<SetCa
   if (prev.showPicks !== next.showPicks) return false;
   if (prev.picksLoading !== next.picksLoading) return false;
   if (prev.b2bSeparator !== next.b2bSeparator) return false;
+  if (prev.entryId !== next.entryId) return false;
 
   // friendProfiles — compare length + element identity
   const prevFriends = prev.friendProfiles ?? [];

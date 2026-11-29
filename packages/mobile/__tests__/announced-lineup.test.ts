@@ -83,13 +83,19 @@ describe('announced lineup wiring (source guards)', () => {
   const home = read('app/(tabs)/index.tsx');
   const component = read('components/AnnouncedLineup.tsx');
 
-  it('the home screen swaps the empty state in both views and moves the lineup under a search', () => {
+  it('the timeline swaps its empty state for the lineup, and Cards lists acts with no set as set cards', () => {
     expect(home).toContain('const lineupStandsIn = lineupReplacesEmptyState(announced, searchQuery);');
-    expect(home).toContain('lineupStandsIn ? undefined');
     expect(home).toContain('lineupStandsIn ? null');
-    expect(home).toContain('{searchQuery.trim() || flyer ? null : <AnnouncedLineup model={announced} hPad={hPad} />}');
-    expect(home).toContain('{searchQuery.trim() && !flyer ? <AnnouncedLineup model={announced} /> : null}');
     expect(home).toContain('<AnnouncedLineup model={announced} hPad={hPad} />');
+    expect(home).toContain('const entryCards = useUnscheduledCards(announced);');
+    expect(home).toContain("kind: 'entry' as const");
+    expect(home).toContain('stageName={COPY.tba.stage}');
+    expect(home).toContain('setInterestPriority(entry.id, priority)');
+    // Clearing an act's pick offers Undo, as a set pick does.
+    expect(home).toContain('if (priority === null) clearInterest(entry.id, name);');
+    // marks alone turn "My picks" on and count toward the home actions
+    expect(home).toContain('const canFilterMine = hasAnyPickOrMark(picks, myMarks);');
+    expect(home).toContain('const pickCount = pickOrMarkCount(myPicks, myMarks);');
   });
 
   it('the component takes every rule from shared and imports only declared dependencies', () => {
@@ -113,6 +119,9 @@ describe('announced lineup wiring (source guards)', () => {
     expect(host).toContain('artistLinkEntries(artist.links)');
     expect(host).toContain("from '@festie/shared/hooks/useInterest'");
     expect(host).toContain('Linking.openURL(link.url)');
+    // The sheet shows the card's Must, Want and Maybe control, so a Must or Maybe mark is never dropped there.
+    expect(host).toContain('<InterestPickRow entryId={shown.entryId} name={shown.title} />');
+    expect(host).not.toContain('<InterestToggle entryId={shown.entryId}');
   });
 
   it('a scheduled row opens its set and a cancelled one is struck through', () => {

@@ -28,12 +28,14 @@ vi.mock('@festie/shared/stores/uiStore', () => ({ useUIStore: select }));
 vi.mock('@festie/shared/stores/crewStore', () => ({ useCrewStore: select }));
 vi.mock('@festie/shared/stores/festivalDataStore', () => ({ useFestivalDataStore: select }));
 vi.mock('@festie/shared/services/api', () => ({ api: { get: vi.fn() } }));
+vi.mock('@festie/shared/hooks/useInterest', () => ({ useInterest: () => ({ priority: null, setPriority: vi.fn() }) }));
 vi.mock('@festie/shared/hooks', () => ({
   useFestivalCrew: () => activeCrew,
   useCrewHub: () => hubState.value,
   usePicks: () => ({ getMyPick: () => null, savePick: vi.fn(), getMyNote: () => '' }),
   usePickSync: () => ({ sync: undefined, retry: vi.fn() }),
   usePickClear: () => vi.fn(),
+  useInterestClear: () => vi.fn(),
   useSetMove: () => null,
   useMyPick: () => null,
   useMyNote: () => '',

@@ -41,6 +41,14 @@ describe('planInterestConversion', () => {
     expect(r.marks.a).toEqual({ state: 'converted', sets: ['s1', 's2'], added: ['s1', 's2'], at: NOW });
   });
 
+  it('converts a mark with a priority onto picks at that priority, and a reopened mark keeps it', () => {
+    const r = plan({ marks: { a: { state: 'open', priority: 'must' } }, cover: { a: cover('scheduled', ['s1']) }, existingSetIds: new Set(['s1']) });
+    expect(r.added).toEqual({ s1: 'must' });
+    expect(r.marks.a).toEqual({ state: 'converted', sets: ['s1'], added: ['s1'], at: NOW, priority: 'must' });
+    const reopened = plan({ marks: { a: { state: 'converted', sets: ['gone'], priority: 'maybe' } }, cover: { a: cover('announced') } });
+    expect(reopened.marks.a).toEqual({ state: 'open', priority: 'maybe' });
+  });
+
   it('leaves an act with no set or a cancelled act open', () => {
     const r = plan({
       marks: { a: { state: 'open' }, b: { state: 'open' } },

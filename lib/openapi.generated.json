@@ -2182,6 +2182,14 @@
                 },
                 "at": {
                   "type": "string"
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "must",
+                    "want-to-see",
+                    "maybe"
+                  ]
                 }
               },
               "required": [

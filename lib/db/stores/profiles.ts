@@ -318,7 +318,7 @@ export default function createProfilesStore(pool: Pool, utils: any) {
       fields: any,
       { expectedEtag, maxPicks }: { expectedEtag?: string; maxPicks?: number } = {},
     ) {
-      // fields: picks, pickRemove, pickDeltas, notes, reminders, interestAdd, interestRemove, userId, name, updatedAt
+      // fields: picks, pickRemove, pickDeltas, notes, reminders, interestAdd, interestRemove, interestPriority, userId, name, updatedAt
       // pickDeltas ({ set: {setId: priority}, remove: [setId] }) changes only the sets it names.
       // expectedEtag (the If-Match value) is checked under the row lock, so two writes that both
       // read the same version cannot both pass. A mismatch throws code VERSION_MISMATCH with the
@@ -374,10 +374,10 @@ export default function createProfilesStore(pool: Pool, utils: any) {
           values.push(serializeJson(fields.reminders));
           idx++;
         }
-        if (fields.interestAdd !== undefined || fields.interestRemove !== undefined) {
-          sets.push(`interests_json = ${interestDeltaSql(idx, idx + 1)}`);
-          values.push(fields.interestAdd ?? [], fields.interestRemove ?? []);
-          idx += 2;
+        if (fields.interestAdd !== undefined || fields.interestRemove !== undefined || fields.interestPriority !== undefined) {
+          sets.push(`interests_json = ${interestDeltaSql(idx, idx + 1, idx + 2)}`);
+          values.push(fields.interestAdd ?? [], fields.interestRemove ?? [], serializeJson(fields.interestPriority ?? {}));
+          idx += 3;
         }
         if (fields.userId !== undefined) {
           sets.push(`user_id = $${idx}`);

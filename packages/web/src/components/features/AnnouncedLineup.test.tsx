@@ -10,11 +10,25 @@ vi.mock('@festie/shared/stores', () => ({
 }));
 vi.mock('../../hooks/useSetStatus', () => ({ useNow: () => NOW }));
 // The viewer's marks come from shared hooks that read the real store; the tests drive them directly.
-const interest = { marks: {} as Record<string, unknown>, rows: [] as unknown[], toggle: vi.fn((_id: string) => Promise.resolve()) };
+const interest = {
+  marks: {} as Record<string, { state?: string; priority?: string }>,
+  rows: [] as unknown[],
+  toggle: vi.fn((_id: string) => Promise.resolve()),
+  setPriority: vi.fn((_id: string, _p: string | null) => Promise.resolve()),
+  clear: vi.fn(),
+};
 vi.mock('@festie/shared/hooks/useInterest', () => ({
-  useInterest: (id: string) => ({ mark: interest.marks[id], marked: id in interest.marks, toggle: () => interest.toggle(id) }),
+  useInterest: (id: string) => ({
+    mark: interest.marks[id],
+    marked: id in interest.marks,
+    priority: id in interest.marks ? (interest.marks[id]!.priority ?? 'want-to-see') : null,
+    toggle: () => interest.toggle(id),
+    setPriority: (p: string | null) => interest.setPriority(id, p),
+  }),
   useInterestedRows: () => interest.rows,
 }));
+vi.mock('@festie/shared/hooks/usePickClear', () => ({ useInterestClear: () => interest.clear }));
+vi.mock('../../hooks/useUndoNotifier', () => ({ useUndoNotifier: () => ({}) }));
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, params, children, ...rest }: { to: string; params: { setId: string }; children: React.ReactNode }) => (
     <a href={to.replace('$setId', params.setId)} {...rest}>
@@ -97,6 +111,8 @@ describe('AnnouncedLineup', () => {
     interest.marks = {};
     interest.rows = [];
     interest.toggle.mockClear();
+    interest.setPriority.mockClear();
+    interest.clear.mockClear();
   });
 
   it('renders nothing for a festival with no announced acts, or one that is over', () => {
@@ -242,20 +258,25 @@ describe('AnnouncedLineup interest marks', () => {
     ]);
   });
 
-  it('leaves the Interested toggle out of the artist sheet of a cancelled act', async () => {
+  it('leaves the pick row out of the artist sheet of a cancelled act', async () => {
     setFestival([entry('3', 'Gone Act', { status: 'cancelled' })]);
     render(<AnnouncedLineup />);
     await userEvent.click(screen.getByRole('button', { name: 'Open Gone Act' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).queryByRole('button', { name: 'Interested in Gone Act' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: /Gone Act/ })).toBeNull();
   });
 
-  it('puts the Interested toggle in the artist sheet of an announced act', async () => {
+  it('puts the Must, Want and Maybe row in the artist sheet of an announced act, so a Must is never lost there', async () => {
     setFestival([entry('1', 'Open Act')]);
+    interest.marks = { '1': { priority: 'must' } };
     render(<AnnouncedLineup />);
     await userEvent.click(screen.getByRole('button', { name: 'Open Open Act' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('button', { name: 'Interested in Open Act' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Interested in Open Act' })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Must See: Open Act' }));
+    expect(interest.clear).toHaveBeenCalledWith('1', 'Open Act');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Maybe: Open Act' }));
+    expect(interest.setPriority).toHaveBeenCalledWith('1', 'maybe');
   });
 
   it('a tap calls the store toggle for that act, and a filled toggle reads pressed', async () => {
@@ -342,7 +363,7 @@ describe('AnnouncedLineup interest marks', () => {
     expect(within(dialog).queryByText('Ana')).not.toBeInTheDocument();
   });
 
-  it('tapping an act without a set opens its sheet with links, an Interested toggle, and closes again', async () => {
+  it('tapping an act without a set opens its sheet with links, a pick row, and closes again', async () => {
     setFestival([
       entry('1', 'Open Act', {
         artists: [{ name: 'Open Act', genres: ['House'], links: { spotify: 'https://open.spotify.com/a', website: 'javascript:alert(1)' } }],
@@ -354,8 +375,8 @@ describe('AnnouncedLineup interest marks', () => {
     expect(within(dialog).getByText('House')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Open Act on Spotify' })).toHaveAttribute('href', 'https://open.spotify.com/a');
     expect(within(dialog).queryByRole('link', { name: 'Open Act on Website' })).not.toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Interested in Open Act' }));
-    expect(interest.toggle).toHaveBeenCalledWith('1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Want to See: Open Act' }));
+    expect(interest.setPriority).toHaveBeenCalledWith('1', 'want-to-see');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     // vaul keeps the panel mounted through its exit animation, which jsdom never finishes.
     await waitFor(() => expect(dialog).toHaveAttribute('data-state', 'closed'));

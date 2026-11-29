@@ -27,8 +27,8 @@ import {
   followTodayOnResume,
 } from '@festie/shared/stores';
 import { useOfflineMapStatus } from '../../hooks/useOfflineDownload';
-import { usePicks, useCanPick, useFestival, usePickClear, useFestivalReady, useViewAs } from '@festie/shared/hooks';
-import { DISCOVER_COPY } from '@festie/shared/constants';
+import { usePicks, useCanPick, useFestival, usePickClear, useInterestClear, useFestivalReady, useViewAs } from '@festie/shared/hooks';
+import { COPY, DISCOVER_COPY } from '@festie/shared/constants';
 import {
   artistDisplayName,
   detectConflicts,
@@ -45,7 +45,8 @@ import {
   dayTimesNotOut,
   groupScheduleSets,
   defaultScheduleView,
-  hasAnyPick,
+  hasAnyPickOrMark,
+  pickOrMarkCount,
   isStageFilterActive,
   festivalGenres,
   spotifyAttributionFor,
@@ -53,7 +54,7 @@ import {
   scheduleEmptyReason,
   visibleDayIndexes,
   lineupReplacesEmptyState,
-  lineupFlyerModel,
+  lineupEntryName,
 } from '@festie/shared/utils';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -63,7 +64,9 @@ import type { TimeBounds } from '../../hooks/useNowIndicator';
 import { useHaptics } from '../../hooks/useHaptics';
 import { undoNotifier } from '../../lib/undoNotifier';
 import { useNow } from '../../hooks/useNow';
-import { useAnnouncedLineup } from '@festie/shared/hooks/useAnnouncedLineup';
+import { useAnnouncedLineup, useUnscheduledCards } from '@festie/shared/hooks/useAnnouncedLineup';
+import { useMyInterests } from '@festie/shared/hooks/useInterest';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import OtherDayMatches from '../../components/OtherDayMatches';
 import SetCardMobile from '../../components/SetCardMobile';
@@ -161,13 +164,13 @@ export default function TimelineScreen() {
   const { getDays, getFilteredSets, getStageColor, getStageName } = useFestival();
   const { getMyPick, getOtherPicks, getMyNote, getMyReminder, savePick } = usePicks();
   const clearPick = usePickClear(undoNotifier);
+  const clearInterest = useInterestClear(undoNotifier);
   const lineupNowMs = useNow(60_000);
   const announced = useAnnouncedLineup(lineupNowMs);
-  // While no set has a time the lineup shows as a flyer, with no pick controls; the cards return when times publish.
-  const flyer = useMemo(
-    () => lineupFlyerModel(currentFestival, festivalDays, allSets, lineupNowMs),
-    [currentFestival, festivalDays, allSets, lineupNowMs],
-  );
+  // Acts with no set yet render as the same set card, with Stage TBA and Time TBA, in a last group.
+  const entryCards = useUnscheduledCards(announced);
+  const myMarks = useMyInterests();
+  const setInterestPriority = useFestivalStore((s) => s.setInterestPriority);
 
   // DC1 — search bar and the stage/my-picks + phase-action setup chrome fold
   // behind a compact icon row so the timeline owns the viewport on small
@@ -304,7 +307,7 @@ export default function TimelineScreen() {
   // Feeds the next-step band (`getHomeActions`); null when the festival has no
   // usable dates, in which case the band is empty.
   const phase = useMemo(() => festivalPhase(currentFestival, days, new Date(nowMs)), [currentFestival, days, nowMs]);
-  const pickCount = Object.keys(myPicks ?? {}).length;
+  const pickCount = pickOrMarkCount(myPicks, myMarks);
   const hasCrew = crews.some((c) => !c.festivalId || c.festivalId === currentFestival?.id);
   const homeActions = getHomeActions({ phase, signedIn: !!user, pickCount, hasCrew });
 
@@ -323,15 +326,15 @@ export default function TimelineScreen() {
 
   // The person's remembered view for this festival wins; otherwise Timeline on a
   // live day with timed sets, Cards. A stored 'grid' never reaches here because
-  // Grid is a pushed route that is not remembered. While the lineup flyer shows
-  // (no set has a time) only Cards can render it, whatever view was remembered.
-  const viewMode: 'cards' | 'timeline' = flyer
+  // Grid is a pushed route that is not remembered. While no set has a time the
+  // timeline has nothing to lay out, so Cards shows, whatever view was remembered.
+  const viewMode: 'cards' | 'timeline' = !festivalHasTimedSets
     ? 'cards'
     : scheduleView === 'cards' || scheduleView === 'timeline'
       ? scheduleView
       : defaultScheduleView({ hasTimedSets: festivalHasTimedSets, phase });
   const picks = myPicks ?? undefined;
-  const canFilterMine = hasAnyPick(picks);
+  const canFilterMine = hasAnyPickOrMark(picks, myMarks);
   const mineActive = onlyMine && canFilterMine;
   const stageFilterActive = isStageFilterActive(activeStages, stages.length);
   const genreFilterActive = activeGenres.length > 0;
@@ -417,6 +420,12 @@ export default function TimelineScreen() {
         },
         ...g.sets.map((set) => ({ kind: 'set' as const, key: set.id, set })),
       ]),
+      ...(entryCards.length > 0
+        ? [
+            { kind: 'groupHeader' as const, key: 'group-lineup-tba', label: COPY.tba.group },
+            ...entryCards.map((card) => ({ kind: 'entry' as const, key: card.set.id, entry: card.entry, set: card.set })),
+          ]
+        : []),
     ],
     [
       earlierSets.length,
@@ -429,6 +438,7 @@ export default function TimelineScreen() {
       currentFestival?.b2bSeparator,
       getStageColor,
       t.colors.text.muted,
+      entryCards,
     ],
   );
 
@@ -561,6 +571,26 @@ export default function TimelineScreen() {
           </TouchableOpacity>
         );
       }
+      if (item.kind === 'entry') {
+        const { entry, set } = item;
+        const mark = myMarks?.[entry.id];
+        const name = lineupEntryName(entry, currentFestival?.b2bSeparator);
+        return (
+          <SetCardMobile
+            set={set}
+            b2bSeparator={currentFestival?.b2bSeparator}
+            stageName={COPY.tba.stage}
+            stageColor={t.colors.text.muted}
+            myPick={mark ? (mark.priority ?? 'want-to-see') : null}
+            onPickChange={(priority) => {
+              // Clearing offers Undo, as a set pick does. setInterestPriority rolls the mark back and sets the store error when the write fails.
+              if (priority === null) clearInterest(entry.id, name);
+              else setInterestPriority(entry.id, priority).catch(() => haptics.warning());
+            }}
+            onPress={() => useArtistSheetStore.getState().open({ title: name, artists: entry.artists, entryId: entry.id })}
+          />
+        );
+      }
       const set = item.set;
       return (
         <SetCardMobile
@@ -598,6 +628,9 @@ export default function TimelineScreen() {
       t.colors.text.secondary,
       t.iconSize.sm,
       t.colors.text.muted,
+      myMarks,
+      setInterestPriority,
+      clearInterest,
     ],
   );
 
@@ -782,7 +815,7 @@ export default function TimelineScreen() {
     <ScheduleSkeleton />
   ) : scheduleLoadError ? (
     errorScheduleState
-  ) : lineupStandsIn ? undefined : emptyReason === 'search' ? (
+  ) : emptyReason === 'search' ? (
     searchEmptyState
   ) : emptyReason === 'viewAs' ||
     emptyReason === 'picks' ||
@@ -847,6 +880,7 @@ export default function TimelineScreen() {
       dismissPhaseBand={dismissPhaseBand}
       dismissedPhase={dismissedPhase}
       filteredSets={filteredSets}
+      entryCardCount={entryCards.length}
       filtersOpen={filtersOpen}
       genreAttribution={genreAttribution}
       genreChips={genreChips}
@@ -910,7 +944,7 @@ export default function TimelineScreen() {
           stage/phase filters fold inline below (in `controls`) only when their
           toggle is on or they carry active state, reclaiming vertical space. */}
       <ScheduleViewSwitcher
-        flyerShowing={!!flyer}
+        timesNotOut={!festivalHasTimedSets}
         festivalHasTimedSets={festivalHasTimedSets}
         filtersActive={filtersActive}
         filtersOpen={filtersOpen}
@@ -930,11 +964,9 @@ export default function TimelineScreen() {
           the full viewport, so scrolling past them shows the timeline full size. */}
       {viewMode === 'cards' ? (
         <ScheduleCardsView
-          announced={announced}
           cardsEmpty={cardsEmpty}
           cardsSeparator={cardsSeparator}
           controls={controls}
-          flyer={flyer}
           genreFilterActive={genreFilterActive}
           hPad={hPad}
           handleCardsScroll={handleCardsScroll}

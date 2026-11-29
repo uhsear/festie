@@ -4,7 +4,7 @@ import type { FestivalSet } from '@festie/shared/types';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const festivalState: Record<string, unknown> = {};
+const festivalState: Record<string, unknown> = { activeStages: [], activeGenres: [] };
 const ready = { visible: false };
 const authState: { user: unknown } = { user: null };
 const nowMs = Date.UTC(2026, 10, 7, 21, 0);
@@ -14,6 +14,7 @@ vi.mock('@festie/shared/stores', () => ({
   useAuthStore: (sel: (s: Record<string, unknown>) => unknown) => sel(authState),
   useCrewStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ crews: [] }),
   selectMyPicks: () => null,
+  selectMyInterests: () => null,
 }));
 vi.mock('@festie/shared/stores/uiStore', () => ({
   useUIStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ setDetailSet: vi.fn(), setDetailAutoSpotify: vi.fn() }),
@@ -34,6 +35,7 @@ vi.mock('@festie/shared/hooks', () => ({
   }),
 }));
 vi.mock('../hooks/useSetStatus', () => ({ useNow: () => nowMs }));
+vi.mock('@festie/shared/hooks/useViewAs', () => ({ useViewAs: () => ({ target: null }) }));
 // The announced lineup reads the viewer's marks from the real store, which this file's store mocks replace.
 vi.mock('@festie/shared/hooks/useInterest', () => ({
   useInterest: () => ({ mark: undefined, marked: false, toggle: () => Promise.resolve() }),
@@ -53,7 +55,6 @@ vi.mock('../components/features/ScheduleEmptyState', () => ({ default: () => <di
 vi.mock('../components/features/SetTimesBanner', () => ({ default: () => null }));
 vi.mock('../components/features/DiscoverRow', () => ({ default: () => null }));
 vi.mock('../components/features/FestivalReadyCard', () => ({ default: () => <div data-testid="ready-card" /> }));
-vi.mock('../components/features/LineupFlyer', () => ({ default: () => <div data-testid="lineup-flyer" /> }));
 vi.mock('../components/ui/skeletons/CardsSkeleton', () => ({ default: () => <div data-testid="cards-skeleton" /> }));
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -234,19 +235,21 @@ describe('CardsView announced lineup', () => {
     });
   });
 
-  it('shows the lineup instead of "No sets for this day" when the festival has no sets', () => {
+  const cardIds = () => screen.queryAllByTestId('set-card').map((card) => card.getAttribute('data-id'));
+
+  it('shows every announced act as a set card instead of "No sets for this day" when the festival has no sets', () => {
     render(<CardsView />);
-    expect(screen.getByText('2 acts announced · Set times TBA')).toBeInTheDocument();
-    expect(screen.getByText('Announced Act')).toBeInTheDocument();
+    expect(cardIds()).toEqual(['lineup:1', 'lineup:2']);
+    expect(screen.getByRole('heading', { name: 'Stage and time TBA' })).toBeInTheDocument();
     expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
   });
 
-  it('shows a day with no sets the acts for that day, and keeps the empty state when it has none', () => {
+  it('shows a day with no sets the cards for that day, and keeps the empty state when it has none', () => {
     festivalState.sets = [{ ...mkSet('s1', '20:00', '21:00'), artist: 'Announced Act' }];
     festivalState.selectedDay = 1;
     setLineup([entry('1', 'Announced Act'), entry('2', 'Saturday Act', { dayDate: '2026-11-21' })]);
     const { unmount } = render(<CardsView />);
-    expect(screen.getByText('Saturday Act')).toBeInTheDocument();
+    expect(cardIds()).toEqual(['lineup:2']);
     expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
     unmount();
 
@@ -256,25 +259,28 @@ describe('CardsView announced lineup', () => {
     expect(screen.getByTestId('empty-state')).toBeInTheDocument();
   });
 
+  it('lists an act with no set after the day\'s set cards, in the same grid', () => {
+    festivalState.sets = [mkSet('s1', '20:00', '21:00')];
+    render(<CardsView />);
+    expect(cardIds()).toEqual(['s1', 'lineup:1', 'lineup:2']);
+  });
+
   it('keeps the empty state when a filter emptied a day that has sets', () => {
     festivalState.sets = [mkSet('s1', '20:00', '21:00')];
     festivalState.hideAll = true;
+    festivalState.activeGenres = ['house'];
     render(<CardsView />);
     festivalState.hideAll = false;
-    // The lineup block stays above, as on any day; it must not take the filter's empty state with it.
+    festivalState.activeGenres = [];
+    // A genre filter hides acts with no set too, so the filter's empty state stays.
     expect(screen.getByTestId('empty-state')).toBeInTheDocument();
   });
 
-  it('lists the announced acts that match a search under the set results', () => {
+  it('shows the announced acts that match a search as cards with the set results', () => {
     festivalState.sets = [mkSet('s1', '20:00', '21:00')];
     festivalState.searchQuery = 'second';
-    const { container } = render(<CardsView />);
-    expect(screen.getByRole('heading', { name: 'Announced acts' })).toBeInTheDocument();
-    expect(screen.getByText('Second Act')).toBeInTheDocument();
-    expect(screen.queryByText('Announced Act')).not.toBeInTheDocument();
-    const grid = container.querySelector('[aria-label="Card view"]');
-    const heading = screen.getByRole('heading', { name: 'Announced acts' });
-    expect(grid && grid.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    render(<CardsView />);
+    expect(cardIds()).toEqual(['s1', 'lineup:2']);
   });
 
   it('keeps the empty state for a festival with no announced acts', () => {
@@ -285,7 +291,7 @@ describe('CardsView announced lineup', () => {
   });
 });
 
-describe('CardsView lineup flyer', () => {
+describe('CardsView sets with no times', () => {
   beforeEach(() => {
     Object.assign(festivalState, {
       currentProfile: null,
@@ -308,24 +314,9 @@ describe('CardsView lineup flyer', () => {
     });
   });
 
-  it('shows the flyer and no set cards, so no pick controls, while no set has a time', () => {
+  it('shows a card, with its pick row, for every set while no set has a time', () => {
     render(<CardsView />);
-    expect(screen.getByTestId('lineup-flyer')).toBeInTheDocument();
-    expect(screen.queryAllByTestId('set-card')).toHaveLength(0);
-  });
-
-  it('puts the flyer, which says times are not out, above the checklist', () => {
-    ready.visible = true;
-    render(<CardsView />);
-    ready.visible = false;
-    const flyer = screen.getByTestId('lineup-flyer');
-    expect(flyer.compareDocumentPosition(screen.getByTestId('ready-card')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('brings the cards back, and drops the flyer, once one set has a time', () => {
-    festivalState.sets = [mkSet('a', '', ''), mkSet('b', '20:00', '21:00')];
-    render(<CardsView />);
-    expect(screen.queryByTestId('lineup-flyer')).not.toBeInTheDocument();
-    expect(screen.getAllByTestId('set-card').length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId('set-card')).toHaveLength(2);
+    expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
   });
 });

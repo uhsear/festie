@@ -69,6 +69,8 @@ describe('BottomNav', () => {
 
   it('points Lineup at the remembered view', () => {
     mockFestival.scheduleView = 'grid';
+    // Grid needs a timed set: with none, Lineup goes to Cards.
+    mockFestival.sets = [{ id: 's', startTime: '20:00', endTime: '21:00' }] as never;
     render(<BottomNav />);
     expect(screen.getByLabelText('View Lineup')).toHaveAttribute('href', '/grid');
   });

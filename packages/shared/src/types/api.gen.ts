@@ -3386,6 +3386,8 @@ export type components = {
             interests?: {
                 [key: string]: {
                     at?: string;
+                    /** @enum {string} */
+                    priority?: "must" | "want-to-see" | "maybe";
                     sets?: string[];
                     /** @enum {string} */
                     state: "open" | "converted";

@@ -127,6 +127,23 @@ export function hasAnyPick(picks: Picks): boolean {
   return !!picks && Object.values(picks).some(Boolean);
 }
 
+type Marks = Record<string, { state: string }> | null | undefined;
+
+/**
+ * Picks plus open interest marks (the picks on acts with no set yet). A converted mark already
+ * counts as its picks. Every "has the viewer picked anything" check reads this, so "My picks" works
+ * on a festival whose acts have no sets.
+ */
+export function pickOrMarkCount(picks: Picks, marks: Marks): number {
+  const pickCount = picks ? Object.values(picks).filter(Boolean).length : 0;
+  const markCount = marks ? Object.values(marks).filter((mark) => mark.state === 'open').length : 0;
+  return pickCount + markCount;
+}
+
+export function hasAnyPickOrMark(picks: Picks, marks: Marks): boolean {
+  return pickOrMarkCount(picks, marks) > 0;
+}
+
 export function isStageFilterActive(activeStages: readonly string[], stageCount: number): boolean {
   return activeStages.length > 0 && activeStages.length < stageCount;
 }
@@ -174,7 +191,7 @@ export const viewAsButtonLabel = (name: string): string => `View as ${name}`;
 export const viewAsPicksLabel = (name: string): string => `${name}'s picks`;
 
 /**
- * Stage, genre, then "My picks" (only when a pick exists), then search. Does not filter by day.
+ * Stage, genre, then "My picks" (only when a pick or mark exists), then search. Does not filter by day.
  * `viewAsPicks` always filters, even when empty, and replaces "My picks".
  */
 export function filterScheduleSets(
@@ -184,6 +201,8 @@ export function filterScheduleSets(
     stages: readonly Stage[];
     onlyMine: boolean;
     picks: Picks;
+    /** The viewer's interest marks: with only marks, "My picks" still applies and keeps no set. */
+    marks?: Marks;
     query: string;
     /** Empty or missing means off. */
     genres?: readonly string[];
@@ -194,7 +213,7 @@ export function filterScheduleSets(
   const wantedGenres = new Set((o.genres ?? []).map((g) => g.toLocaleLowerCase()));
   const stageOn = isStageFilterActive(o.activeStages, o.stages.length);
   const viewAsOn = o.viewAsPicks !== undefined;
-  const mineOn = !viewAsOn && o.onlyMine && hasAnyPick(o.picks);
+  const mineOn = !viewAsOn && o.onlyMine && hasAnyPickOrMark(o.picks, o.marks);
   return sets.filter((set) => {
     if (stageOn && !o.activeStages.includes(set.stageId)) return false;
     if (wantedGenres.size > 0 && !setGenres(set).some((g) => wantedGenres.has(g.toLocaleLowerCase()))) return false;

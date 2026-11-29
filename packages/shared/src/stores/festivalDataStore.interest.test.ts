@@ -157,6 +157,44 @@ describe('the converted-marks toast', () => {
   });
 });
 
+describe('setInterestPriority', () => {
+  it('a guest priority stays on the device, and null clears the mark', async () => {
+    await store().setInterestPriority('lu-a', 'must');
+    expect(store().guestInterests).toEqual({ f1: { 'lu-a': { state: 'open', priority: 'must' } } });
+    await store().setInterestPriority('lu-a', null);
+    expect(store().guestInterests).toEqual({});
+    for (const fn of Object.values(api)) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('signed in, it sends a priority delta on the same clientId as the toggle, keeping the mark state', async () => {
+    useAuthStore.setState({ user });
+    useFestivalDataStore.setState({ currentProfile: profile({ 'lu-a': { state: 'open' } }) });
+    vi.mocked(api.put).mockResolvedValue({});
+    await store().setInterestPriority('lu-a', 'maybe');
+    expect(store().currentProfile?.interests).toEqual({ 'lu-a': { state: 'open', priority: 'maybe' } });
+    expect(api.put).toHaveBeenLastCalledWith(
+      '/profiles/prof-1',
+      { interestPriority: { 'lu-a': 'maybe' } },
+      { clientId: 'interest-prof-1-lu-a', offlineLabel: 'Update picks' },
+    );
+    await store().setInterestPriority('lu-a', null);
+    expect(store().currentProfile?.interests).toEqual({});
+    expect(api.put).toHaveBeenLastCalledWith(
+      '/profiles/prof-1',
+      { interestRemove: ['lu-a'] },
+      expect.objectContaining({ clientId: 'interest-prof-1-lu-a' }),
+    );
+  });
+
+  it('rolls the mark back when the write fails', async () => {
+    useAuthStore.setState({ user });
+    useFestivalDataStore.setState({ currentProfile: profile({ 'lu-a': { state: 'open' } }) });
+    vi.mocked(api.put).mockRejectedValueOnce(new Error('boom'));
+    await expect(store().setInterestPriority('lu-a', 'must')).rejects.toThrow('boom');
+    expect(store().currentProfile?.interests).toEqual({ 'lu-a': { state: 'open' } });
+  });
+});
+
 describe('mergeGuestInterests', () => {
   beforeEach(() => {
     useAuthStore.setState({ user });
@@ -185,6 +223,19 @@ describe('mergeGuestInterests', () => {
       { clientId: 'interest-merge-prof-1-0', offlineLabel: 'Update marks' },
     );
     expect(store().guestInterests).toEqual({});
+  });
+
+  it('carries the priority of a guest mark up with its interestAdd', async () => {
+    useFestivalDataStore.setState({ guestInterests: { f1: { 'lu-a': { state: 'open', priority: 'must' } } } });
+    vi.mocked(api.post).mockResolvedValueOnce(profile());
+    vi.mocked(api.put).mockResolvedValue({});
+    vi.mocked(api.get).mockResolvedValue([]);
+    await store().mergeGuestInterests();
+    expect(api.put).toHaveBeenCalledWith(
+      '/profiles/prof-1',
+      { interestAdd: ['lu-a'], interestPriority: { 'lu-a': 'must' } },
+      expect.objectContaining({ clientId: 'interest-merge-prof-1-0' }),
+    );
   });
 
   it('keeps the marks on a network error and clears a festival that returned 404', async () => {

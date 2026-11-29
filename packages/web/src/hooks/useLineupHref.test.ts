@@ -21,8 +21,15 @@ describe('useLineupHref', () => {
   });
 
   it('uses the stored view', () => {
-    setStore({ scheduleView: 'grid', sets: [], days: [], currentFestival: null });
+    setStore({ scheduleView: 'grid', sets: [timedSet], days: [], currentFestival: null });
     expect(renderHook(() => useLineupHref()).result.current).toBe('/grid');
+  });
+
+  it('goes to cards while no set has a time, whatever view was stored', () => {
+    setStore({ scheduleView: 'grid', sets: [], days, currentFestival: festival });
+    expect(renderHook(() => useLineupHref()).result.current).toBe('/cards');
+    setStore({ scheduleView: 'grid', sets: [{ id: 's2', startTime: '', endTime: '' }], days, currentFestival: festival });
+    expect(renderHook(() => useLineupHref()).result.current).toBe('/cards');
   });
 
   it('defaults to timeline when live with timed sets', () => {
