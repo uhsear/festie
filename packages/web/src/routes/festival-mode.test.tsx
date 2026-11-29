@@ -28,6 +28,7 @@ let crewDayOf: CrewDayOf = { crew: null, whereabouts: [], meet: null };
 vi.mock('@festie/shared/hooks', () => ({
   useFestival: () => ({ getStageName: () => 'Main Stage', getStageColor: () => '#112233' }),
   useCrewDayOf: () => crewDayOf,
+  useCrewPickLine: () => () => null,
 }));
 
 vi.mock('../components/festival-mode/WeatherStrip', () => ({ default: () => <div data-testid="weather-strip" /> }));

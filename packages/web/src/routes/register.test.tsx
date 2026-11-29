@@ -40,7 +40,6 @@ import { useAuth } from '@festie/shared';
 async function fillValid(user: ReturnType<typeof userEvent.setup>, opts: { email?: string } = {}) {
   await user.type(screen.getByLabelText('Username'), 'alice');
   await user.type(screen.getByLabelText('Password'), 'mosh-pit-2026');
-  await user.type(screen.getByLabelText('Confirm password'), 'mosh-pit-2026');
   fireEvent.change(screen.getByLabelText('Date of birth'), { target: { value: '1995-01-01' } });
   if (opts.email !== '') await user.type(screen.getByLabelText('Email'), opts.email ?? 'a@b.co');
   await user.click(screen.getByRole('checkbox'));
@@ -87,7 +86,8 @@ describe('RegisterPage', () => {
     render(<RegisterPage />);
     expect(screen.getByLabelText('Username')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
-    expect(screen.getByLabelText('Confirm password')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Confirm password')).not.toBeInTheDocument();
+    expect(screen.getByText('You must be 18 or older')).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
   });
 
@@ -147,16 +147,6 @@ describe('RegisterPage', () => {
     await user.type(screen.getByLabelText('Password'), 'short');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     expect(screen.getByText('Password must be at least 8 characters')).toBeInTheDocument();
-  });
-
-  it('shows "Passwords do not match" next to the confirm field', async () => {
-    const user = userEvent.setup();
-    render(<RegisterPage />);
-    await user.type(screen.getByLabelText('Password'), 'mosh-pit-2026');
-    await user.type(screen.getByLabelText('Confirm password'), 'different99');
-    await user.click(screen.getByRole('button', { name: 'Create account' }));
-    const confirm = screen.getByLabelText('Confirm password');
-    expect(document.getElementById(confirm.getAttribute('aria-describedby')!)).toHaveTextContent('Passwords do not match');
   });
 
   it('rejects an under-18 date of birth', async () => {
@@ -350,7 +340,6 @@ describe('RegisterPage', () => {
     expect(mockRegister).toHaveBeenCalledWith({
       username: 'alice',
       password: 'mosh-pit-2026',
-      confirmPassword: 'mosh-pit-2026',
       dateOfBirth: '1995-01-01',
       tosAccepted: true,
       email: 'a@b.co',

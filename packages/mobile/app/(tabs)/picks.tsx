@@ -660,6 +660,7 @@ export default function PicksScreen() {
     listenSection={listenSection}
     noPicks={noPicks}
     orderRow={orderRow}
+    pickCount={stats.total}
     searchField={searchField}
     setClashY={setClashY}
     summaryRow={summaryRow}

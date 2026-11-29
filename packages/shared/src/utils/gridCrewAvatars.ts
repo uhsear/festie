@@ -1,6 +1,9 @@
 import type { Priority } from '../types';
 import { PRIORITY_WEIGHT } from './crewNudges';
 
+/** Name shown when a crew member's profile is not cached. */
+export const GRID_CREW_FALLBACK_NAME = 'Crew member';
+
 /** Avatars drawn on one grid tile; the rest collapse into "+N". */
 export const GRID_CREW_AVATAR_MAX = 3;
 
@@ -49,7 +52,7 @@ export function buildGridCrewAvatars(
     if (seen && PRIORITY_WEIGHT[seen.priority] >= PRIORITY_WEIGHT[pick.priority]) continue;
     byHuman.set(key, {
       key,
-      name: profile?.name?.trim() || 'Crew member',
+      name: profile?.name?.trim() || GRID_CREW_FALLBACK_NAME,
       avatarUrl: profile?.avatarUrl,
       priority: pick.priority,
     });
@@ -99,4 +102,19 @@ export function buildGridCrewAvatarsBySet(
     }
   }
   return bySet;
+}
+
+/**
+ * One line for a Now & Next row: "Sam picked this", "Sam and Alex picked this",
+ * "Sam, Alex and 2 more picked this". Never prints the fallback name: when a
+ * name that would show is unknown it counts instead ("3 of your crew picked this").
+ * Null when nobody picked it or the entry is the no-crew count (no names).
+ */
+export function crewPickLine(avatars: GridCrewAvatars | null): string | null {
+  if (!avatars || avatars.total === 0 || avatars.shown.length === 0) return null;
+  const names = avatars.shown.slice(0, 2).map((a) => a.name);
+  if (names.includes(GRID_CREW_FALLBACK_NAME)) return `${avatars.total} of your crew picked this`;
+  const more = avatars.total - names.length;
+  if (more > 0) return `${names.join(', ')} and ${more} more picked this`;
+  return `${names.join(' and ')} picked this`;
 }

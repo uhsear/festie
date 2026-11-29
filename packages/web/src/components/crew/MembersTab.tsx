@@ -4,6 +4,7 @@ import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import MyDaysCard from './MyDaysCard';
 import MemberDayChips from './MemberDayChips';
+import MemberSafetyMenu from './MemberSafetyMenu';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { Users, UserPlus, Crown, ChevronDown, Trash2, LogOut } from 'lucide-react';
@@ -46,6 +47,7 @@ export default function MembersTab({
 }: MembersTabProps) {
   const [managingId, setManagingId] = useState<string | null>(null);
   const crewFestivalId = useCrewStore((s) => s.activeCrew?.festivalId);
+  const crewId = useCrewStore((s) => s.activeCrew?.id);
   // Day answers are positional, so they only map onto the crew's own festival's days.
   const festivalDays = useFestivalStore((s) => (s.currentFestival?.id === crewFestivalId ? s.days : NO_DAYS));
   return (
@@ -109,6 +111,9 @@ export default function MembersTab({
                         aria-hidden="true"
                       />
                     </Button>
+                  )}
+                  {m.userId !== currentUserId && crewId && (
+                    <MemberSafetyMenu crewId={crewId} userId={m.userId} displayName={displayName} />
                   )}
                 </div>
                 {canManage && open && (

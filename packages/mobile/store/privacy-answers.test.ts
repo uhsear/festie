@@ -18,6 +18,10 @@ describe('privacy answers', () => {
     for (const type of declared) expect(appleTable).toContain(`\`${type}\``);
   });
 
+  it('flags that the Play Contains ads answer changes when the Stay22 card ships', () => {
+    expect(md).toMatch(/Contains ads.*Stay22/);
+  });
+
   it('has no placeholders', () => {
     expect(md).not.toMatch(/TODO|TBD|FIXME/);
   });
