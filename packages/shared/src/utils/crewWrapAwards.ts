@@ -15,5 +15,5 @@ export function crewAwardRows(awards: CrewWrapData['awards'], myUserId: string |
     const label = crewAwardLabel(a.kind, a.count);
     if (label) rows.push({ userId: a.userId, name: a.userId === myUserId ? 'You' : a.name, label });
   }
-  return rows.sort((x, y) => Number(y.name === 'You') - Number(x.name === 'You'));
+  return rows.sort((x, y) => Number(y.userId === myUserId) - Number(x.userId === myUserId));
 }

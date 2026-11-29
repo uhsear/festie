@@ -29,6 +29,14 @@ describe('crewAwardRows', () => {
     ]);
   });
 
+  it('lifts only the viewer, not a member whose name is "You"', () => {
+    const rows = crewAwardRows([
+      { userId: 'a', name: 'You', kind: 'most_picks', count: 6 },
+      { userId: 'me', name: 'Sam', kind: 'polls', count: 2 },
+    ], 'me');
+    expect(rows.map((r) => r.userId)).toEqual(['me', 'a']);
+  });
+
   it('is empty when awards are absent or empty', () => {
     expect(crewAwardRows(undefined, 'me')).toEqual([]);
     expect(crewAwardRows([], 'me')).toEqual([]);

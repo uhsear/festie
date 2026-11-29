@@ -69,10 +69,10 @@ const CREW_AWARD_KINDS = [
 
 type CrewAwardKind = (typeof CREW_AWARD_KINDS)[number]['kind'];
 
-/** One per-member count behind an award. `most_loved` is not sent: it comes from the ratings. */
+/** One per-member count behind an award, from the crew- and festival-scoped counts query. */
 export interface CrewMemberCount {
   userId: string;
-  kind: Exclude<CrewAwardKind, 'most_loved'>;
+  kind: CrewAwardKind;
   count: number;
 }
 
@@ -251,13 +251,12 @@ export function aggregateCrewWrap(
     return { userId: m.userId, name: m.name, topSets: sets };
   });
 
-  // Award counts: the SQL counts plus the high ratings already folded above.
+  // Award counts come only from the counts query, which yields nothing for a crew of another festival.
   const counts = new Map<string, Map<CrewAwardKind, number>>();
   const countFor = (userId: string) => counts.get(userId) ?? counts.set(userId, new Map()).get(userId)!;
   for (const c of memberCounts) {
     if (nameOf.has(c.userId)) countFor(c.userId).set(c.kind, c.count);
   }
-  for (const [userId, sets] of setsByMember) countFor(userId).set('most_loved', sets.size);
 
   return {
     crewId,

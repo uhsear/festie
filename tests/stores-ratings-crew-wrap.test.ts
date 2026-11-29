@@ -214,9 +214,15 @@ describe('aggregateCrewWrap — crew awards', () => {
     assert.deepStrictEqual(awards.map((x) => x.userId), ['b']);
   });
 
-  it('derives most_loved from the high ratings and ignores counts from non-members', () => {
-    const loved: CrewHighRating[] = ['s1', 's2', 's3'].map((setId) => ({ userId: 'c', setId, artist: setId, rating: 4 }));
-    const awards = awardsFor([{ userId: 'zz', kind: 'rides', count: 9 }], loved);
+  it('takes most_loved from the counts, not the high ratings, and ignores counts from non-members', () => {
+    const loved: CrewHighRating[] = ['s1', 's2', 's3'].map((setId) => ({ userId: 'a', setId, artist: setId, rating: 4 }));
+    const awards = awardsFor(
+      [
+        { userId: 'zz', kind: 'rides', count: 9 },
+        { userId: 'c', kind: 'most_loved', count: 3 },
+      ],
+      loved,
+    );
     assert.deepStrictEqual(awards.map((x) => [x.userId, x.kind, x.count]), [['c', 'most_loved', 3]]);
   });
 
@@ -290,6 +296,7 @@ describe('createRatingsStore.getCrewWrap — SQL wiring', () => {
     // The counts query is parameterized and tied to this crew and festival.
     assert.deepStrictEqual(pool.queries[2].params, ['crew-1', 'fest-1']);
     assert.ok(pool.queries[2].sql.includes('c.festival_id = $2'));
+    assert.ok(pool.queries[2].sql.includes("'most_loved'"));
   });
 
   it('defaults expenses to empty when omitted', async () => {

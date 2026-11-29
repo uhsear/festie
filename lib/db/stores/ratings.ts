@@ -200,7 +200,7 @@ export function createRatingsStore(pool: Pool) {
         `,
           [crewId, festivalId],
         ),
-        // Per-member counts behind the crew awards: picks, must-picks and crew posts,
+        // Per-member counts behind the crew awards: picks, must-picks, 4+ ratings and crew posts,
         // all things the crew already sees. The crews join ties the crew to this festival, so a
         // mismatched pair gives no counts. Picks count distinct sets through the member's
         // profile for this festival. A packing claim counts only while it is held.
@@ -225,6 +225,11 @@ export function createRatingsStore(pool: Pool) {
             FROM pk WHERE priority = 'must' GROUP BY user_id
           UNION ALL
           SELECT user_id, 'most_picks', COUNT(DISTINCT set_id)::int FROM pk GROUP BY user_id
+          UNION ALL
+          SELECT r.user_id, 'most_loved', COUNT(DISTINCT r.set_id)::int
+            FROM set_ratings r JOIN m ON m.user_id = r.user_id
+              JOIN festival_sets s ON s.id = r.set_id AND s.festival_id = $2
+            WHERE r.rating >= 4 GROUP BY r.user_id
           UNION ALL
           SELECT mp.created_by, 'meeting_points', COUNT(*)::int
             FROM crew_meeting_points mp JOIN m ON m.user_id = mp.created_by
