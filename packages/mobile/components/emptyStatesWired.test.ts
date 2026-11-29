@@ -31,6 +31,7 @@ describe('empty states are wired to EmptyState with an illustration', () => {
     const src = read(file);
     expect(src).toContain('COPY.festivalLoad.noneCta');
     expect(src).toContain('router.navigate(SCHEDULE_HREF)');
+    expect(src).not.toMatch(/message="[^"]*Lineup tab/);
   });
 
   it('inbox load failure goes through LoadErrorState', () => {

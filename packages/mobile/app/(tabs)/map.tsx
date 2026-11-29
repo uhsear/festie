@@ -144,7 +144,7 @@ export default function MapScreen() {
           <EmptyState
             icon="map-outline"
             title={COPY.festivalLoad.noneTitle}
-            message="Pick a festival on the Lineup tab to see its map."
+            message="Pick a festival to see its map."
             action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
           />
         )}

@@ -330,7 +330,12 @@ export default function RegisterScreen() {
     });
   };
 
-  const openDobPicker = Platform.OS === 'android' ? openAndroidPicker : () => setShowIosPicker(true);
+  // The password field's Next key lands here, so drop the keyboard before the picker opens over it.
+  const openDobPicker = () => {
+    Keyboard.dismiss();
+    if (Platform.OS === 'android') openAndroidPicker();
+    else setShowIosPicker(true);
+  };
 
   const handleRegister = async () => {
     Keyboard.dismiss();
