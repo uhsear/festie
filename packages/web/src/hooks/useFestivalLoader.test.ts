@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({
   joinByCode: vi.fn(async () => {}),
   loadFestivals: vi.fn(async () => {}),
   selectFestival: vi.fn(async (_id: string) => {}),
-  festivals: [] as { id: string }[],
+  festivals: [] as { id: string; name?: string }[],
   state: {
     user: null as unknown,
     hydrated: true,
@@ -125,7 +125,7 @@ describe('useFestivalLoader default pick', () => {
     h.state.cachedFestival = null;
     h.state.currentFestivalId = null;
     h.state.isLoading = false;
-    h.festivals = [{ id: 'f1' }, { id: 'f2' }];
+    h.festivals = [{ id: 'f1', name: 'One' }, { id: 'f2', name: 'Two' }];
     window.history.pushState({}, '', '/');
   });
 
@@ -255,7 +255,7 @@ describe('useFestivalLoader ?ref capture', () => {
 describe('useFestivalLoader ?festival deep link', () => {
   beforeEach(() => {
     h.state.user = null;
-    h.festivals = [{ id: 'f1' }, { id: 'f2' }];
+    h.festivals = [{ id: 'f1', name: 'One' }, { id: 'f2', name: 'Two' }];
     h.selectFestival.mockClear();
   });
 

@@ -34,6 +34,6 @@ describe('T19 mobile schedule guards', () => {
   });
 
   it('FestivalList groups festivals with the shared helper', () => {
-    expect(read('components/FestivalList.tsx')).toContain('groupFestivalsByStatus(');
+    expect(read('components/FestivalList.tsx')).toContain('festivalPickerSections(');
   });
 });

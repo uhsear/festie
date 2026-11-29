@@ -3306,6 +3306,7 @@ export type components = {
             slug?: string | null;
             stageCount: number;
             startDate: string | null;
+            timeZone?: string | null;
         };
         FestivalSet: {
             artist: string | null;
