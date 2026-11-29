@@ -368,13 +368,15 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Audit frontend (pnpm, prod deps)
         working-directory: packages
-        # Advisory for now (won't block) — surfaces the React/Expo/RN graph that
-        # `npm audit` (backend-only) never reached. --prod skips dev-only deprecations.
+        # Advisory: security-audit.yml:34-35 is the failing pnpm audit gate.
         run: pnpm audit --prod --audit-level=high || true
 
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -396,6 +398,10 @@ jobs:
       # Launch-surface grounds must match the token, and the design ratchet's planted-offender tests must pass.
       - name: Ground colour and design ratchet
         run: npm run check:ground && npm run check:design
+      - name: Migration index churn and doc guards
+        run: npm run check:migrations && npm run check:docs
+      - name: Brand raster measurements
+        run: npm run check:brand-rasters
 
       # ── API schema drift gate ────────────────────────────────────────────────
       # Save the committed spec BEFORE regenerating so oasdiff can compare the
@@ -436,33 +442,43 @@ jobs:
           }
 
       - name: Install oasdiff (breaking-change detector)
-        # oasdiff is a Go binary; ubuntu-latest ships with Go. Non-blocking: oasdiff
-        # is a nice-to-have warn gate, so a flaky `go install` must never fail CI
-        # (the diff step below already guards a missing binary).
-        continue-on-error: true
-        run: go install github.com/tufin/oasdiff@v1.39.0
+        # oasdiff is a Go binary; ubuntu-latest ships with Go. Blocking: a failed
+        # install must fail CI, or the gate below silently compares nothing.
+        run: go install github.com/oasdiff/oasdiff@v1.39.0
 
-      - name: oasdiff — detect breaking API changes (non-blocking warn)
+      - name: oasdiff — block breaking API changes
         # Compares the base-branch committed spec (origin/main) versus the spec
-        # generated from this branch's Zod schemas.  Non-blocking: a breaking
-        # change surfaces as a workflow warning and is visible in the PR log, but
-        # it does NOT fail CI — the team decides intentional breaks are acceptable.
-        # Promote to blocking by removing `|| true` and dropping `continue-on-error`.
-        continue-on-error: true
+        # generated from this branch's Zod schemas. ERR-level changes fail the job
+        # unless the PR carries the `api-break-ok` label. The label is read live,
+        # because a job re-run reuses the original event payload.
+        env:
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if [ ! -x ~/go/bin/oasdiff ]; then
+            echo "::error::oasdiff binary missing"
+            exit 1
+          fi
           if [ -z "$BASE_SPEC" ]; then
             echo "::warning::oasdiff skipped — no base spec available"
             exit 0
           fi
-          BREAK_OUTPUT=$(~/go/bin/oasdiff breaking "$BASE_SPEC" lib/openapi.generated.json 2>&1 || true)
+          BREAK_OUTPUT=$(~/go/bin/oasdiff breaking "$BASE_SPEC" lib/openapi.generated.json --fail-on ERR 2>&1) && STATUS=0 || STATUS=$?
           if [ -n "$BREAK_OUTPUT" ]; then
-            echo "::warning::oasdiff detected breaking API changes vs origin/main:"
             echo "$BREAK_OUTPUT" | while IFS= read -r line; do
               echo "::warning::  $line"
             done
           else
             echo "oasdiff: no breaking changes detected vs origin/main"
           fi
+          [ "$STATUS" -eq 0 ] && exit 0
+          if [ "$EVENT" = pull_request ] && gh pr view "$PR" --json labels --jq '.labels[].name' | grep -qx 'api-break-ok'; then
+            echo "::warning::oasdiff found breaking changes; the api-break-ok label allows them"
+            exit 0
+          fi
+          echo "::error::oasdiff found breaking API changes. Fix them, or add the api-break-ok label if the break is intentional."
+          exit 1
       # ── End API schema drift gate ────────────────────────────────────────────
 
       - name: Typecheck (backend)
