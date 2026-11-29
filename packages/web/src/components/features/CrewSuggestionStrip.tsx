@@ -1,12 +1,15 @@
 import { useMemo, useState, useCallback } from 'react';
 import { X } from 'lucide-react';
 import { usePicks, useCrewNudges, useFestival } from '@festie/shared/hooks';
-import { useFestivalStore } from '@festie/shared/stores';
-import { addLabel, artistDisplayName, buildOverlapBreakdown, goingLabel, resolveStageColor } from '@festie/shared/utils';
+import { selectMyPicks, useFestivalStore } from '@festie/shared/stores';
+import { COPY } from '@festie/shared/constants';
+import type { FestivalSet, Priority } from '@festie/shared/types';
+import { addLabel, artistDisplayName, buildOverlapBreakdown, crewPickAddedMessage, goingLabel, resolveFestivalTimeZone, resolveStageColor } from '@festie/shared/utils';
 import StageBadge from '../ui/StageBadge';
 import CrewOverlapAvatars, { OverlapFriend } from './CrewOverlapAvatars';
 import { cn } from '@/lib/utils';
 import ArtistName from './ArtistName';
+import { useToast } from '../../lib/toastContext';
 
 /**
  * Stable per-set session-dismiss key so an added/dismissed suggestion never
@@ -25,7 +28,12 @@ function dismissKey(setId: string): string {
  */
 export default function CrewSuggestionStrip({ title = 'Your crew is seeing these' }: { title?: string } = {}) {
   const nudges = useCrewNudges();
-  const { savePick } = usePicks();
+  const { savePick, removePick } = usePicks();
+  const { toastUndo, toastError } = useToast();
+  const sets = useFestivalStore((state) => state.sets);
+  const days = useFestivalStore((state) => state.days);
+  const stages = useFestivalStore((state) => state.stages);
+  const myPicks = useFestivalStore(selectMyPicks);
   const { getStageColor: getStageColorRaw, getStageName } = useFestival();
   // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
   const getStageColor = (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-muted)');
@@ -59,15 +67,27 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
   const visible = useMemo(() => nudges.filter((n) => !dismissed.has(n.set.id)), [nudges, dismissed]);
 
   const handleAdd = useCallback(
-    (setId: string, priority: Parameters<typeof savePick>[2]) => {
+    (set: FestivalSet, priority: Priority) => {
       if (!currentFestival) return;
-      // savePick is optimistic + offline-queued; once it lands getMyPick(setId)
-      // is set so useCrewNudges drops this row on the next render. Swallow the
-      // rejection here — the store surfaces its own error and the offline queue
-      // retries; never throw out of a click handler.
-      savePick(currentFestival.id, setId, priority).catch(() => {});
+      const festivalId = currentFestival.id;
+      // The message is built from the picks as they are before the write.
+      const message = crewPickAddedMessage({
+        set,
+        priority,
+        sets: sets ?? [],
+        myPicks: myPicks ?? {},
+        days: days ?? [],
+        timeZone: resolveFestivalTimeZone(currentFestival),
+        stages,
+        b2bSeparator,
+      });
+      toastUndo(message, () => {
+        removePick(festivalId, set.id).catch((err: unknown) => toastError(err, COPY.crewPickAdded.undoFailed));
+      });
+      // savePick is optimistic and offline-queued; once it lands useCrewNudges drops this row.
+      savePick(festivalId, set.id, priority).catch((err: unknown) => toastError(err, COPY.crewPickAdded.failed));
     },
-    [currentFestival, savePick],
+    [currentFestival, savePick, removePick, toastUndo, toastError, sets, days, stages, myPicks, b2bSeparator],
   );
 
   if (visible.length === 0) return null;
@@ -117,7 +137,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
                   'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
                 )}
                 aria-label={addLabel(dn, nudge.count, breakdown)}
-                onClick={() => handleAdd(set.id, nudge.topPriority)}
+                onClick={() => handleAdd(set, nudge.topPriority)}
               >
                 Add
               </button>

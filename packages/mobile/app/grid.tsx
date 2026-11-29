@@ -373,8 +373,8 @@ export default function GridScreen() {
           <EmptyState
             icon="calendar-outline"
             title={COPY.festivalLoad.noneTitle}
-            message="Choose a festival on the Lineup tab to view the grid."
-            action={{ label: 'Choose a festival', onPress: () => router.navigate(SCHEDULE_HREF) }}
+            message="Choose a festival to view the grid."
+            action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
           />
         )}
       </View>

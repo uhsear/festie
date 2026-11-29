@@ -3,9 +3,11 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewNudges, usePicks, useFestival } from '@festie/shared/hooks';
-import { useFestivalDataStore, useUIStore } from '@festie/shared/stores';
+import { selectMyPicks, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
+import { COPY } from '@festie/shared/constants';
+import type { FestivalSet, Priority } from '@festie/shared/types';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { artistDisplayName, ensureWhiteContrast, goingLabel, addLabel, clusterLabel } from '@festie/shared/utils';
+import { artistDisplayName, crewPickAddedMessage, ensureWhiteContrast, resolveFestivalTimeZone, goingLabel, addLabel, clusterLabel } from '@festie/shared/utils';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -33,9 +35,13 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
   const styles = useStyles();
   const reduceMotion = useReduceMotion();
   const haptics = useHaptics();
-  const { savePick } = usePicks();
+  const { savePick, removePick } = usePicks();
   const { getStageColor, getStageName } = useFestival();
   const festival = useFestivalDataStore((s) => s.currentFestival);
+  const sets = useFestivalDataStore((s) => s.sets);
+  const days = useFestivalDataStore((s) => s.days);
+  const stages = useFestivalDataStore((s) => s.stages);
+  const myPicks = useFestivalDataStore(selectMyPicks);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
 
   const dismiss = useCallback(
@@ -47,19 +53,37 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
   );
 
   const handleAdd = useCallback(
-    (setId: string, priority: Parameters<typeof savePick>[2]) => {
+    (set: FestivalSet, priority: Priority) => {
       if (!festival) return;
+      const festivalId = festival.id;
+      const message = crewPickAddedMessage({
+        set,
+        priority,
+        sets: sets ?? [],
+        myPicks: myPicks ?? {},
+        days: days ?? [],
+        timeZone: resolveFestivalTimeZone(festival),
+        stages,
+        b2bSeparator: festival.b2bSeparator,
+      });
+      const toast = useUIStore.getState().showToast;
       haptics.success();
-      // Optimistic + offline-queued. This strip has no card chip, so a failed
-      // save gets a toast; the row vanishes once the pick lands.
-      savePick(festival.id, setId, priority).catch((err) => {
+      toast(message, {
+        kind: 'success',
+        onUndo: () => {
+          removePick(festivalId, set.id).catch((err) => {
+            haptics.warning();
+            toast(mapErrorToUserMessage(err, COPY.crewPickAdded.undoFailed), { kind: 'error' });
+          });
+        },
+      });
+      // Optimistic + offline-queued; the row vanishes once the pick lands.
+      savePick(festivalId, set.id, priority).catch((err) => {
         haptics.warning();
-        useUIStore
-          .getState()
-          .showToast(mapErrorToUserMessage(err, "Couldn't save your pick. Try again."), { kind: 'error' });
+        toast(mapErrorToUserMessage(err, COPY.crewPickAdded.failed), { kind: 'error' });
       });
     },
-    [festival, haptics, savePick],
+    [festival, haptics, savePick, removePick, sets, days, stages, myPicks],
   );
 
   const visible = nudges.filter((n) => !dismissed.has(n.set.id));
@@ -143,7 +167,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
                 label="Add"
                 size="sm"
                 variant="primary"
-                onPress={() => handleAdd(set.id, nudge.topPriority)}
+                onPress={() => handleAdd(set, nudge.topPriority)}
                 accessibilityLabel={addLabel(name, nudge.count, nudge.breakdown)}
               />
               <TouchableOpacity

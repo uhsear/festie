@@ -13,7 +13,6 @@ const valid: RegisterFields = {
   username: 'alice',
   email: 'a@b.co',
   password: 'mosh-pit-2026',
-  confirmPassword: 'mosh-pit-2026',
   dateOfBirth: '1995-01-01',
   tosAccepted: true,
 };
@@ -25,7 +24,7 @@ describe('validateRegister', () => {
 
   it('reports every missing field at once', () => {
     const errors = validateRegister(
-      { username: '', email: '', password: '', confirmPassword: '', dateOfBirth: '', tosAccepted: false },
+      { username: '', email: '', password: '', dateOfBirth: '', tosAccepted: false },
       NOW,
     );
     expect(Object.keys(errors).sort()).toEqual(['dateOfBirth', 'email', 'password', 'tosAccepted', 'username']);
@@ -34,13 +33,9 @@ describe('validateRegister', () => {
     expect(errors.tosAccepted).toBe('Accept the Terms of Service and Privacy Policy to continue');
   });
 
-  it('reports a mismatch only once the password itself is valid', () => {
-    const short = validateRegister({ ...valid, password: 'short', confirmPassword: 'other' }, NOW);
-    expect(short.password).toBe('Password must be at least 8 characters');
-    expect(short.confirmPassword).toBeUndefined();
-    const mismatch = validateRegister({ ...valid, confirmPassword: 'password124' }, NOW);
-    expect(mismatch.password).toBeUndefined();
-    expect(mismatch.confirmPassword).toBe('Passwords do not match');
+  it('checks the password policy and has no confirm field', () => {
+    expect(validateRegister({ ...valid, password: 'short' }, NOW).password).toBe('Password must be at least 8 characters');
+    expect(Object.keys(validateRegister(valid, NOW))).not.toContain('confirmPassword');
   });
 
   it('trims the username and checks its shape', () => {

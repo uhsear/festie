@@ -226,12 +226,12 @@ describe('uiStore', () => {
   });
 
   describe('wrap handle preference', () => {
-    it('defaults to true, flips with setWrapShowHandle and persists', () => {
-      expect(useUIStore.getState().wrapShowHandle).toBe(true);
-      useUIStore.getState().setWrapShowHandle(false);
+    it('defaults to false, flips with setWrapShowHandle and persists', () => {
       expect(useUIStore.getState().wrapShowHandle).toBe(false);
-      expect(JSON.parse(localStorage.getItem(THEME_STORAGE_KEY)!).state.wrapShowHandle).toBe(false);
       useUIStore.getState().setWrapShowHandle(true);
+      expect(useUIStore.getState().wrapShowHandle).toBe(true);
+      expect(JSON.parse(localStorage.getItem(THEME_STORAGE_KEY)!).state.wrapShowHandle).toBe(true);
+      useUIStore.getState().setWrapShowHandle(false);
     });
   });
 
@@ -243,7 +243,7 @@ describe('uiStore', () => {
       useUIStore.getState().showToast('not persisted');
       expect(useUIStore.getState().theme).toBe('daylight');
       const parsed = JSON.parse(localStorage.getItem(THEME_STORAGE_KEY)!);
-      expect(parsed.state).toEqual({ theme: 'daylight', followSystemTheme: false, hapticsEnabled: true, wrapShowHandle: true, crewBadgeSeen: {} });
+      expect(parsed.state).toEqual({ theme: 'daylight', followSystemTheme: false, hapticsEnabled: true, wrapShowHandle: false, crewBadgeSeen: {} });
       useUIStore.getState().setTheme('stage');
     });
 
@@ -283,7 +283,7 @@ describe('uiStore', () => {
       expect(useUIStore.getState().introReplay).toBe(true);
       useUIStore.getState().setTheme('daylight');
       const parsed = JSON.parse(localStorage.getItem(THEME_STORAGE_KEY)!);
-      expect(parsed.state).toEqual({ theme: 'daylight', followSystemTheme: false, hapticsEnabled: true, wrapShowHandle: true, crewBadgeSeen: {} });
+      expect(parsed.state).toEqual({ theme: 'daylight', followSystemTheme: false, hapticsEnabled: true, wrapShowHandle: false, crewBadgeSeen: {} });
       useUIStore.getState().setTheme('stage');
       useUIStore.getState().setIntroReplay(false);
     });

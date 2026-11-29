@@ -43,7 +43,7 @@ function makeDeps(overrides: any = {}) {
     },
   };
 
-  const stores: any = { ...storesBase };
+  const stores: any = { ...storesBase, moderation: { blockedIds: mock.fn(async () => overrides.blockedIds ?? []) } };
   if (overrides.stores) {
     stores.crews = { ...storesBase.crews, ...(overrides.stores.crews || {}) };
     stores.crewStatus = { ...storesBase.crewStatus, ...(overrides.stores.crewStatus || {}) };
@@ -102,12 +102,14 @@ async function buildApp(overrides: any = {}) {
 describe('routes/crew-status.js -- GET /:crewId/status', () => {
   test('returns the crew statuses for a member', async () => {
     const rows = [{ crew_id: 'crew-1', user_id: 'user-1', status: 'here', latitude: 41.85, longitude: -87.65 }];
-    const { app } = await buildApp({ stores: { crewStatus: { listByCrew: mock.fn(async () => rows) } } });
+    const listByCrew = mock.fn(async (_crewId: string, _viewerId?: string) => rows);
+    const { app } = await buildApp({ stores: { crewStatus: { listByCrew } } });
 
     const res = await request(app).get('/crew-1/status');
 
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.data.statuses, rows);
+    assert.deepEqual((listByCrew.mock.calls[0] as any).arguments, ['crew-1', 'user-1']);
   });
 
   test('returns 403 when not a crew member', async () => {
@@ -178,6 +180,14 @@ describe('routes/crew-status.js -- PUT /:crewId/status', () => {
     assert.equal(payload.crewId, 'crew-1');
     assert.ok(payload.status);
     assert.equal(payload.status.location_captured_at !== undefined, true);
+  });
+
+  test('the broadcast leaves out the members the author blocked', async () => {
+    const ioObj = makeIo();
+    const { app } = await buildApp({ io: ioObj, blockedIds: ['user-9'] });
+    await request(app).put('/crew-1/status').send({ status: 'here', position: { lat: 1, lng: 2 } });
+    assert.deepEqual((ioObj._except.mock.calls as any[])[0].arguments[0], ['user:user-9']);
+    assert.equal((ioObj._emit.mock.calls as any[])[0].arguments[0], 'crew:status-updated');
   });
 
   test('returns 403 when not a crew member', async () => {

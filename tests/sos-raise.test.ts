@@ -58,6 +58,44 @@ describe('createSosRaiser.raise', () => {
     assert.ok(events.findIndex((e) => e[0] === 'emit') < events.findIndex((e) => e[0] === 'feed'));
   });
 
+  it('leaves the members the raiser blocked out of the broadcast and the feed, and tags the push with the raiser', async () => {
+    const excepts: any[] = [];
+    const room = (name: string) => ({
+      emit: (event: string, p: any) => events.push(['emit', name, event, p]),
+      except: (rooms: string[]) => (excepts.push(rooms), room(name)),
+    });
+    const events: any[] = [];
+    const feeds: any[] = [];
+    const { raiser, sends } = setup({
+      stores: {
+        activity: { log: async () => 'act1' },
+        crews: { getMembers: async () => [{ userId: 'raiser' }, { userId: 'm1' }, { userId: 'm2' }] },
+        moderation: { blockedIds: async (id: string) => (id === 'raiser' ? ['m1'] : []) },
+      },
+      emitter: { ...ioEmitter({ to: room }), crewActivityLogged: (p: any) => feeds.push(p) },
+    });
+    await raiser.raise(input);
+    await flush();
+    assert.deepEqual(excepts, [['user:m1']]);
+    assert.equal(events[0][2], 'sos:raised');
+    assert.deepEqual(feeds[0].exceptUserIds, ['m1']);
+    // send() drops the push to m1 (owner decision 3); every push names the raiser.
+    assert.deepEqual(sends.map((p) => p.actorId), ['raiser', 'raiser']);
+  });
+
+  it('a failed block lookup still reaches the whole crew', async () => {
+    const { raiser, events, logs } = setup({
+      stores: {
+        activity: { log: async () => 'act1' },
+        crews: { getMembers: async () => [{ userId: 'm1' }] },
+        moderation: { blockedIds: async () => { throw new Error('db down'); } },
+      },
+    });
+    await raiser.raise(input);
+    assert.ok(events.some((e) => e[0] === 'emit' && e[2] === 'sos:raised'));
+    assert.ok(logs.warn.some((w: any[]) => w[0] === 'sos block lookup failed, sending to the whole crew'));
+  });
+
   it('caps the message at 280 chars and uses a null detail when empty', async () => {
     const a = setup();
     await a.raiser.raise({ ...input, message: 'x'.repeat(400) });

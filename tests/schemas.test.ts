@@ -69,6 +69,16 @@ describe('schemas: register', () => {
     assert.ok(!result.success);
   });
 
+  it('accepts a registration with no confirmPassword', () => {
+    const result = schemas.register.safeParse({
+      username: 'noconfirm',
+      password: 'Str0ngTest!Pw',
+      dateOfBirth: DOB,
+      tosAccepted: true, email: 'noconfirm@example.com',
+    });
+    assert.ok(result.success);
+  });
+
   it('rejects mismatched passwords', () => {
     const result = schemas.register.safeParse({
       username: 'user',
