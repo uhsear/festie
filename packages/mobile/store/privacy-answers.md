@@ -86,7 +86,7 @@ SR-37 applies this list. SR-32 does not edit `app.json`.
 | Other Data Types (date of birth, battery) | No | Yes | missing from manifest: add `NSPrivacyCollectedDataTypeOtherDataTypes`, linked, App Functionality |
 | Performance Data | No | Yes, Sentry traces at 5% | missing from manifest: add `NSPrivacyCollectedDataTypePerformanceData`, not linked, App Functionality |
 | Other Financial Info | No | Yes, payment handles | missing from manifest: add `NSPrivacyCollectedDataTypeOtherFinancialInfo`, linked, App Functionality |
-| Product Interaction | Yes, analytics | No. The mobile app sends no usage events. Web page-speed and install-prompt counts are web only | extra in manifest: remove in SR-37 |
+| Product Interaction | Yes, analytics | No. The mobile app sends no usage events. Web page-speed and install-prompt counts are web only. We delete the install-prompt counts after 90 days. | extra in manifest: remove in SR-37 |
 
 Tracking stays `false`. The accessed-API list (UserDefaults `CA92.1`, FileTimestamp `C617.1`, DiskSpace `E174.1`) is out of scope here.
 

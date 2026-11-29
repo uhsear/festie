@@ -122,7 +122,7 @@ const SECTIONS: PolicySection[] = [
           'IP address: We also use it to limit how fast requests can arrive and to block abuse. These counters are short-lived.',
           'Sign-in sessions: a session token, when the session started and when it was last used, and a device name worked out from your browser or app, so you can tell your sessions apart. We store only a hash of each token.',
           'Error reports: When Festie hits an error, Sentry receives the error details, timings of a small sample of screens and requests, and the app or browser version. Reports from our server also carry your user ID, but never your cookies or sign-in token.',
-          'Usage counts: The website reports page-speed measurements. It also counts when the install prompt is shown, accepted or dismissed, with the user-agent text that your browser sends. None of this is linked to your account.',
+          'Usage counts: The website reports page-speed measurements. It also counts when the install prompt is shown, accepted or dismissed, with the user-agent text that your browser sends. None of this is linked to your account. We delete the install-prompt counts after 90 days.',
           'Sign-up source: Links that Festie\'s share buttons create carry a source tag in the address, such as share-festival, share-wrap, share-picks or crew-invite. If you sign up from a link with a source tag, we add one to a daily count for that tag. The count holds nothing about you.',
         ],
       },
@@ -342,6 +342,7 @@ const SECTIONS: PolicySection[] = [
       'Security log: up to one year.',
       'Sign-in sessions: A website session ends 24 hours after you sign in. The app renews its session with a refresh token that lasts up to 90 days.',
       'Notification history: 90 days. The inbox shows the newest 50. We keep a record that a news alert was sent for up to a year, so you do not get it twice.',
+      'Install-prompt counts: 90 days.',
       'Backups: up to 13 weeks. Data you delete leaves the backups when the last backup that holds it is deleted, within 13 weeks. Copies that leave our server are encrypted first.',
     ],
     subsections: [
