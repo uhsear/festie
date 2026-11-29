@@ -7,7 +7,7 @@ import {
   unscheduledCardEntries,
   type AnnouncedLineupModel,
 } from '../utils/lineup';
-import { hasAnyPick, isStageFilterActive } from '../utils/scheduleFilters';
+import { hasAnyPickOrMark, isStageFilterActive } from '../utils/scheduleFilters';
 import { useViewAs } from './useViewAs';
 
 /**
@@ -52,7 +52,7 @@ export function useUnscheduledCards(model: AnnouncedLineupModel): UnscheduledCar
         query: searchQuery,
         narrowed: isStageFilterActive(activeStages, stages.length) || activeGenres.length > 0 || target !== null,
         onlyMine,
-        hasPicks: hasAnyPick(picks),
+        hasPicks: hasAnyPickOrMark(picks, marks),
         marks,
       }).map((entry) => ({ entry, set: lineupEntryCardSet(entry, model.cover[entry.id], festivalId) })),
     [model, searchQuery, activeStages, stages.length, activeGenres.length, target, onlyMine, picks, marks, festivalId],

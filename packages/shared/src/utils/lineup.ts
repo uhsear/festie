@@ -341,7 +341,7 @@ export function lineupEntryCardSet(entry: LineupEntry, cover: LineupCover | unde
  * The acts with no set that show as cards under the selected day's sets: the day's acts and the
  * "Day TBA" acts, or every matching act during a search. A stage, genre or "View as" filter hides them
  * (they have no stage or genre, and a crew mate's marks are private). "My picks" keeps the marked ones,
- * under the same rule as sets: it applies only once the viewer has a pick.
+ * under the same rule as sets: it applies only once the viewer has a pick or a mark.
  */
 export function unscheduledCardEntries(
   model: AnnouncedLineupModel,

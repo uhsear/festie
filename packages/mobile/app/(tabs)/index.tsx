@@ -27,8 +27,8 @@ import {
   followTodayOnResume,
 } from '@festie/shared/stores';
 import { useOfflineMapStatus } from '../../hooks/useOfflineDownload';
-import { usePicks, useCanPick, useFestival, usePickClear, useFestivalReady, useViewAs } from '@festie/shared/hooks';
-import { DISCOVER_COPY } from '@festie/shared/constants';
+import { usePicks, useCanPick, useFestival, usePickClear, useInterestClear, useFestivalReady, useViewAs } from '@festie/shared/hooks';
+import { COPY, DISCOVER_COPY } from '@festie/shared/constants';
 import {
   artistDisplayName,
   detectConflicts,
@@ -45,7 +45,8 @@ import {
   dayTimesNotOut,
   groupScheduleSets,
   defaultScheduleView,
-  hasAnyPick,
+  hasAnyPickOrMark,
+  pickOrMarkCount,
   isStageFilterActive,
   festivalGenres,
   spotifyAttributionFor,
@@ -163,6 +164,7 @@ export default function TimelineScreen() {
   const { getDays, getFilteredSets, getStageColor, getStageName } = useFestival();
   const { getMyPick, getOtherPicks, getMyNote, getMyReminder, savePick } = usePicks();
   const clearPick = usePickClear(undoNotifier);
+  const clearInterest = useInterestClear(undoNotifier);
   const lineupNowMs = useNow(60_000);
   const announced = useAnnouncedLineup(lineupNowMs);
   // Acts with no set yet render as the same set card, with Stage TBA and Time TBA, in a last group.
@@ -305,7 +307,7 @@ export default function TimelineScreen() {
   // Feeds the next-step band (`getHomeActions`); null when the festival has no
   // usable dates, in which case the band is empty.
   const phase = useMemo(() => festivalPhase(currentFestival, days, new Date(nowMs)), [currentFestival, days, nowMs]);
-  const pickCount = Object.keys(myPicks ?? {}).length;
+  const pickCount = pickOrMarkCount(myPicks, myMarks);
   const hasCrew = crews.some((c) => !c.festivalId || c.festivalId === currentFestival?.id);
   const homeActions = getHomeActions({ phase, signedIn: !!user, pickCount, hasCrew });
 
@@ -332,7 +334,7 @@ export default function TimelineScreen() {
       ? scheduleView
       : defaultScheduleView({ hasTimedSets: festivalHasTimedSets, phase });
   const picks = myPicks ?? undefined;
-  const canFilterMine = hasAnyPick(picks);
+  const canFilterMine = hasAnyPickOrMark(picks, myMarks);
   const mineActive = onlyMine && canFilterMine;
   const stageFilterActive = isStageFilterActive(activeStages, stages.length);
   const genreFilterActive = activeGenres.length > 0;
@@ -420,7 +422,7 @@ export default function TimelineScreen() {
       ]),
       ...(entryCards.length > 0
         ? [
-            { kind: 'groupHeader' as const, key: 'group-lineup-tba', label: 'Stage and time TBA' },
+            { kind: 'groupHeader' as const, key: 'group-lineup-tba', label: COPY.tba.group },
             ...entryCards.map((card) => ({ kind: 'entry' as const, key: card.set.id, entry: card.entry, set: card.set })),
           ]
         : []),
@@ -577,12 +579,13 @@ export default function TimelineScreen() {
           <SetCardMobile
             set={set}
             b2bSeparator={currentFestival?.b2bSeparator}
-            stageName="Stage TBA"
+            stageName={COPY.tba.stage}
             stageColor={t.colors.text.muted}
             myPick={mark ? (mark.priority ?? 'want-to-see') : null}
             onPickChange={(priority) => {
-              // setInterestPriority rolls the mark back and sets the store error when the write fails.
-              setInterestPriority(entry.id, priority).catch(() => haptics.warning());
+              // Clearing offers Undo, as a set pick does. setInterestPriority rolls the mark back and sets the store error when the write fails.
+              if (priority === null) clearInterest(entry.id, name);
+              else setInterestPriority(entry.id, priority).catch(() => haptics.warning());
             }}
             onPress={() => useArtistSheetStore.getState().open({ title: name, artists: entry.artists, entryId: entry.id })}
           />
@@ -627,6 +630,7 @@ export default function TimelineScreen() {
       t.colors.text.muted,
       myMarks,
       setInterestPriority,
+      clearInterest,
     ],
   );
 
@@ -876,6 +880,7 @@ export default function TimelineScreen() {
       dismissPhaseBand={dismissPhaseBand}
       dismissedPhase={dismissedPhase}
       filteredSets={filteredSets}
+      entryCardCount={entryCards.length}
       filtersOpen={filtersOpen}
       genreAttribution={genreAttribution}
       genreChips={genreChips}

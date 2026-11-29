@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { useFestivalStore, useAuthStore, useCrewStore, selectMyPicks } from '@festie/shared/stores';
+import { useFestivalStore, useAuthStore, useCrewStore, selectMyPicks, selectMyInterests } from '@festie/shared/stores';
+import { COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { staggerDelay } from '@festie/shared/tokens';
 import { usePicks, useFestival, useCanPick, useFestivalReady } from '@festie/shared/hooks';
@@ -15,6 +16,7 @@ import {
   resolveStageColor,
   searchOtherDays,
   lineupEntryName,
+  pickOrMarkCount,
 } from '@festie/shared/utils';
 import { useNow } from '../hooks/useSetStatus';
 import { useAnnouncedLineup, useUnscheduledCards } from '@festie/shared/hooks/useAnnouncedLineup';
@@ -60,6 +62,7 @@ function CardsViewInner() {
   const currentFestival = useFestivalStore((state) => state.currentFestival);
   const days = useFestivalStore((state) => state.days);
   const myPicks = useFestivalStore(selectMyPicks);
+  const myMarks = useFestivalStore(selectMyInterests);
   const user = useAuthStore((state) => state.user);
   const crews = useCrewStore((state) => state.crews);
   const sets = useFestivalStore((state) => state.sets);
@@ -119,7 +122,7 @@ function CardsViewInner() {
   const groups = useMemo(() => {
     const setGroups = groupScheduleSets(visibleSets, groupBy, stages, currentFestival?.b2bSeparator);
     if (entryCards.length === 0) return setGroups;
-    return [...setGroups, { key: 'lineup-tba', label: 'Stage and time TBA', sets: entryCards.map((card) => card.set) }];
+    return [...setGroups, { key: 'lineup-tba', label: COPY.tba.group, sets: entryCards.map((card) => card.set) }];
   }, [visibleSets, groupBy, stages, currentFestival?.b2bSeparator, entryCards]);
   const openArtistSheet = useArtistSheetStore((s) => s.open);
   const columnCounts = stageColumnCounts(groups.length);
@@ -168,7 +171,7 @@ function CardsViewInner() {
   const actions = getHomeActions({
     phase,
     signedIn: !!user,
-    pickCount: Object.keys(myPicks ?? {}).length,
+    pickCount: pickOrMarkCount(myPicks, myMarks),
     hasCrew,
   });
 
@@ -296,7 +299,7 @@ function CardsViewInner() {
                 const idx = renderIndex.get(set.id) ?? 0;
                 const entry = entryBySetId.get(set.id);
                 const sc = entry ? 'var(--color-overlay-3)' : getStageColor(set.stageId);
-                const sn = entry ? 'Stage TBA' : getStageName(set.stageId) || 'Unknown';
+                const sn = entry ? COPY.tba.stage : getStageName(set.stageId) || 'Unknown';
                 const others = entry ? [] : getOtherPicks(set.id);
                 const open = entry
                   ? () =>
@@ -334,7 +337,7 @@ function CardsViewInner() {
                       set={set}
                       entryId={entry?.id}
                       onTap={open ?? (() => setDetailSet(set))}
-                      onPreview={open ?? (() => handlePreview(set))}
+                      onPreview={entry ? undefined : () => handlePreview(set)}
                       showPicks={canPick}
                       stageName={sn}
                       stageColor={sc}

@@ -44,6 +44,11 @@ vi.mock('@festie/shared/stores', () => ({
   useAuthStore: (selector: (s: typeof authState) => unknown) => selector(authState),
 }));
 
+vi.mock('@festie/shared/hooks/useAnnouncedLineup', () => ({
+  useAnnouncedLineup: () => ({}),
+  useUnscheduledCards: () => [],
+}));
+
 vi.mock('@festie/shared/hooks', () => ({
   useFestival: () => ({ getStageColor: () => '#00e8d0', getFilteredSets: () => [] }),
   useSaveStatus: () => ({ kind: 'saved', label: 'Saved' }),

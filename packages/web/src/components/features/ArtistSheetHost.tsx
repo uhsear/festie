@@ -2,12 +2,16 @@ import { useMemo } from 'react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useInterest } from '@festie/shared/hooks/useInterest';
+import { useInterestClear } from '@festie/shared/hooks/usePickClear';
+import type { Priority } from '@festie/shared/types';
 import { artistLinkEntries, spotifyAttributionFor } from '@festie/shared/utils';
 import { enrichArtistTarget } from '@festie/shared/utils/artistSheet';
 import { genreChipLabel } from '@festie/shared/constants';
 import Avatar from '../ui/Avatar';
 import Sheet from '../ui/Sheet';
 import SpotifyAttribution from './SpotifyAttribution';
+import SetPickControl from './SetPickControl';
+import { useUndoNotifier } from '../../hooks/useUndoNotifier';
 import { cn } from '../../lib/utils';
 
 export const sheetButtonClass =
@@ -38,7 +42,22 @@ export function InterestToggle({ entryId, name, onMarked }: { entryId: string; n
 }
 
 /**
- * The one artist sheet: each artist's photo, genres and links, plus the Interested toggle for an announced
+ * Must, Want or Maybe on an act with no set yet: the same control and the same mark as its card, so the
+ * sheet never turns a Must into Want or drops it. Clearing offers Undo, as on the card.
+ */
+export function InterestPickRow({ entryId, name }: { entryId: string; name: string }) {
+  const { priority, setPriority } = useInterest(entryId);
+  const clearInterest = useInterestClear(useUndoNotifier());
+  const select = (next: Priority, currentlyActive: boolean) => {
+    if (currentlyActive) clearInterest(entryId, name);
+    // setInterestPriority rolls the mark back and sets the store error when the write fails.
+    else setPriority(next).catch(() => {});
+  };
+  return <SetPickControl artistName={name} myPick={priority} onSelect={select} />;
+}
+
+/**
+ * The one artist sheet: each artist's photo, genres and links, plus the pick row for an announced
  * act. Mounted once in AppShell. Every artist name in the app opens it through useArtistSheetStore.
  */
 export default function ArtistSheetHost() {
@@ -79,7 +98,7 @@ export default function ArtistSheetHost() {
           ))}
           {shown.entryId && (
             <div>
-              <InterestToggle entryId={shown.entryId} name={shown.title} />
+              <InterestPickRow entryId={shown.entryId} name={shown.title} />
             </div>
           )}
         </div>

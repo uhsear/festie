@@ -35,8 +35,8 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
   const setScheduleView = useFestivalStore((s) => s.setScheduleView);
 
   const sets = useFestivalStore((s) => s.sets) ?? [];
-  // The grid lays sets out by time, so while the festival has sets but none has a time it would be an empty box.
-  const views = sets.length > 0 && !sets.some((set) => set.startTime) ? VIEWS.filter((v) => v.key !== '/grid') : VIEWS;
+  // The grid lays sets out by time, so while no set has a time (or there is no set yet) only Cards shows every act.
+  const views = !sets.some((set) => set.startTime && set.endTime) ? VIEWS.filter((v) => v.key !== '/grid') : VIEWS;
 
   const activeKey = location.pathname === '/' ? '/cards' : location.pathname;
 

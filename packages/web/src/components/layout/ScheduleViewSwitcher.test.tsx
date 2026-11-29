@@ -24,12 +24,19 @@ describe('ScheduleViewSwitcher', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     for (const name of Object.keys(storeState)) delete storeState[name];
+    storeState.sets = [{ id: 't', startTime: '20:00', endTime: '21:00' }];
   });
 
-  it('drops the Grid link while the festival has sets but none has a time', () => {
+  it('drops the Grid link while no set has a time, and when the festival has no set at all', () => {
     storeState.currentFestival = { id: 'f', name: 'Hush', status: 'published', lineup: [] };
     storeState.days = [{ id: 'd', date: '2026-12-27', dayIndex: 0 }];
     storeState.sets = [{ id: 's', festivalId: 'f', stageId: 'st', artist: 'Ada', dayIndex: 0 }];
+    render(<ScheduleViewSwitcher />);
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Cards']);
+  });
+
+  it('drops the Grid link for a festival with only a lineup', () => {
+    storeState.sets = [];
     render(<ScheduleViewSwitcher />);
     expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Cards']);
   });

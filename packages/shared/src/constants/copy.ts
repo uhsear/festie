@@ -119,6 +119,8 @@ export const COPY = {
   status: { playing: 'Playing', playingA11y: 'Playing now', liveLocation: 'Live' },
   session: { signedOut: 'You were signed out on this device. Sign in again to continue.' },
   boot: { offline: 'Opening your saved plan', restoring: 'Restoring your saved data', waiting: 'Getting Festie ready' },
+  /** A set card with no stage or time yet, and the group that holds the cards for acts with no set. */
+  tba: { stage: 'Stage TBA', time: 'Time TBA', group: 'Stage and time TBA' },
 } as const;
 
 export const FESTIVAL_STATUS_LABEL: Record<FestivalStatus, string> = {

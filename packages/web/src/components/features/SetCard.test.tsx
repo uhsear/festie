@@ -7,6 +7,7 @@ import type { SetStatusResult } from '@festie/shared/utils';
 
 // Mock dependencies
 const clearPickMock = vi.fn();
+const clearInterestMock = vi.fn();
 const moveMock = vi.hoisted(() => ({ value: null as null | { chip: string; line: string; a11y: string } }));
 const pickSyncMock = { sync: undefined as { state: string; priority: string | null } | undefined, retry: vi.fn(() => Promise.resolve()) };
 vi.mock('@festie/shared/hooks', () => {
@@ -18,6 +19,7 @@ vi.mock('@festie/shared/hooks', () => {
   return {
     usePickSync: () => pickSyncMock,
     usePickClear: () => clearPickMock,
+    useInterestClear: () => clearInterestMock,
     useSetMove: () => moveMock.value,
     usePicks,
     // The per-set hooks read through the usePicks mock so each test seeds one place.
@@ -736,6 +738,7 @@ describe('SetCard for an act with no set yet', () => {
   beforeEach(() => {
     interestMock.priority = null;
     interestMock.setPriority.mockClear();
+    clearInterestMock.mockClear();
   });
 
   it('shows Stage TBA and Time TBA in the same card, with no NaN', () => {
@@ -746,7 +749,7 @@ describe('SetCard for an act with no set yet', () => {
     expect(screen.getByRole('button', { name: 'Must See: Nova' })).toBeInTheDocument();
   });
 
-  it('writes the pick row to the act mark, and a second tap clears it', async () => {
+  it('writes the pick row to the act mark, and a second tap clears it with Undo', async () => {
     const { rerender } = render(<SetCard set={placeholder} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
     await userEvent.click(screen.getByRole('button', { name: 'Must See: Nova' }));
     expect(interestMock.setPriority).toHaveBeenLastCalledWith('must');
@@ -754,6 +757,19 @@ describe('SetCard for an act with no set yet', () => {
     rerender(<SetCard set={{ ...placeholder, updatedAt: 'x' }} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
     expect(screen.getByRole('button', { name: 'Must See: Nova' })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Must See: Nova' }));
-    expect(interestMock.setPriority).toHaveBeenLastCalledWith(null);
+    expect(clearInterestMock).toHaveBeenCalledWith('lu-1', 'Nova');
+    expect(interestMock.setPriority).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no Listen button, because an act with no set has no player to open', () => {
+    const withSpotify = { ...placeholder, artists: [{ name: 'Nova', links: { spotify: 'https://open.spotify.com/artist/n1' } }] } as FestivalSet;
+    render(<SetCard set={withSpotify} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    expect(screen.queryByRole('button', { name: /Listen to/ })).not.toBeInTheDocument();
+  });
+
+  it('re-renders when an admin renames the act, though updatedAt stays', () => {
+    const { rerender } = render(<SetCard set={placeholder} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    rerender(<SetCard set={{ ...placeholder, displayName: 'Nova Sky' }} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    expect(screen.getAllByText('Nova Sky').length).toBeGreaterThan(0);
   });
 });

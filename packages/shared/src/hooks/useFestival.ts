@@ -47,6 +47,7 @@ export function useFestival(): UseFestivalReturn {
         stages,
         onlyMine,
         picks: currentProfile?.picks,
+        marks: currentProfile?.interests,
         query: searchQuery,
         viewAsPicks: target?.picks,
       }),

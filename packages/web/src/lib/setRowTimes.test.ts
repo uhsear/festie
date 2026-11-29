@@ -35,6 +35,7 @@ vi.mock('@festie/shared/hooks', () => ({
   usePicks: () => ({ getMyPick: () => null, savePick: vi.fn(), getMyNote: () => '' }),
   usePickSync: () => ({ sync: undefined, retry: vi.fn() }),
   usePickClear: () => vi.fn(),
+  useInterestClear: () => vi.fn(),
   useSetMove: () => null,
   useMyPick: () => null,
   useMyNote: () => '',

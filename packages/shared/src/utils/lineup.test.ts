@@ -23,6 +23,7 @@ import {
   unscheduledCardEntries,
 } from './lineup';
 import { formatSetTimeRange } from './scheduleFormat';
+import { filterScheduleSets, hasAnyPickOrMark } from './scheduleFilters';
 
 const entry = (id: string, names: string[], extra: Partial<LineupEntry> = {}): LineupEntry => ({
   id,
@@ -372,6 +373,15 @@ describe('unscheduledCardEntries and lineupEntryCardSet', () => {
     const marks = { tba: { state: 'open' } };
     expect(ids(unscheduledCardEntries(model(), { ...base, onlyMine: true, hasPicks: true, marks }))).toEqual(['tba']);
     expect(ids(unscheduledCardEntries(model(), { ...base, onlyMine: true, hasPicks: false, marks }))).toEqual(['fri', 'tba']);
+  });
+
+  it('with marks only, My picks on shows only the marked acts and no set', () => {
+    const marks = { tba: { state: 'open' as const, priority: 'must' as const } };
+    const sets = [set('s1', 'Fri Act', 0, '20:00')];
+    const mine = { query: '', onlyMine: true, hasPicks: hasAnyPickOrMark(undefined, marks), marks, narrowed: false };
+    expect(ids(unscheduledCardEntries(model(sets), mine))).toEqual(['tba']);
+    const shownSets = filterScheduleSets(sets, { activeStages: [], stages: [], onlyMine: true, picks: undefined, marks, query: '' });
+    expect(shownSets).toEqual([]);
   });
 
   it('lists nothing after the festival', () => {
