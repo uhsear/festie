@@ -26,3 +26,5 @@ export * from './liveLocation';
 export * from './account';
 export * from './nudge';
 export * from './sessionLost';
+export * from './moderation';
+export * from './adminReports';

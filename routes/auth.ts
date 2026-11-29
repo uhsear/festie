@@ -180,7 +180,7 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
     if (pwError) {
       return { error: pwError };
     }
-    if (password !== confirmPassword) {
+    if (confirmPassword !== undefined && password !== confirmPassword) {
       return { error: 'Passwords do not match' };
     }
     return { cleanUsername, cleanEmail: rawEmail ? String(rawEmail).trim().toLowerCase() : null };

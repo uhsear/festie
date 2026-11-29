@@ -36,7 +36,7 @@ describe('Map tab SOS FAB and empty states', () => {
     expect(map).toContain('festivalLoadState({ currentFestival, festivals');
     expect(map).toContain('COPY.festivalLoad.errorTitle');
     expect(map).toContain('<LoadingState />');
-    expect(map).toContain("label: 'Choose a festival'");
+    expect(map).toContain('label: COPY.festivalLoad.noneCta');
   });
 });
 
