@@ -499,7 +499,7 @@ export const FESTIVAL_READY_COPY = {
   },
   /** The picks item when the festival has an announced lineup: a mark counts too. */
   markOrPickLabel: 'Mark acts or pick sets',
-  markOrPickHint: 'Tap Interested on an announced act, or Must See, Want to See or Maybe on a set.',
+  markOrPickHint: 'Tap Pick, then Must See, Want to See or Maybe, on any act or set below.',
 } as const;
 
 /** Guest sign-in prompts, single-sourced so web and mobile teasers match. */
