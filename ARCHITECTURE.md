@@ -23,7 +23,7 @@ server.ts ─── orchestrator
   lib/socket-setup.ts  Socket.IO server + Redis adapter
   lib/shutdown.ts ──── graceful shutdown
   lib/background-tasks.ts ─ leader-only background jobs (timers)
-  routes/*.ts ──────── 51 API route modules (factory pattern)
+  routes/*.ts ──────── 57 API route modules (factory pattern)
 ```
 
 `server.ts` calls `createAppContext()` to build the dependency injection container, applies middleware, mounts routes, starts Socket.IO, and registers shutdown handlers. It validates startup configuration (PUBLIC_ORIGIN, SESSION_SECRET, webhook keys) before any initialization runs.
@@ -101,7 +101,7 @@ Push notification subsystem (FCM for Android, APNs for iOS, Web Push for browser
 
 ### Data Access: `lib/db/stores/`
 
-35 store modules, each exporting CRUD functions that accept a `pool` (pg Pool) parameter. All queries use parameterized SQL (`$1, $2`).
+36 store modules, each exporting CRUD functions that accept a `pool` (pg Pool) parameter. All queries use parameterized SQL (`$1, $2`).
 
 | Store | Tables |
 |-------|--------|
@@ -130,6 +130,7 @@ Push notification subsystem (FCM for Android, APNs for iOS, Web Push for browser
 | `festival-lock.ts` | Festival row locks shared by the artist and lineup-import stores |
 | `time-releases.ts` | `festival_time_releases` -- per-date "set times are out" claims |
 | `organizations.ts` | `organizations`, `organization_members`, `organization_pending_members` -- organizations, members and by-email invitations; a member counts only with a confirmed email |
+| `moderation.ts` | `user_blocks`, `user_reports` -- one-way member blocks and member reports; the crew read stores use its `notBlockedBy` predicate |
 | `festival-review.ts` | An organizer's publish request (two columns on `festivals`) and `festival_held_schedule_changes`, the attendee alerts held for admin review |
 | `artist-suggestions.ts` | `artist_suggestions` -- the rules for an organizer's artist edit and the suggestion rows, called inside the artist store's transaction |
 | `analytics.ts` | Read-only admin reports over festivals, crews and picks |
@@ -145,7 +146,7 @@ Push notification subsystem (FCM for Android, APNs for iOS, Web Push for browser
 
 ### Routes: `routes/`
 
-55 route modules, each a factory function receiving the `deps` object and returning an Express Router. The types live in `lib/types/`.
+57 route modules, each a factory function receiving the `deps` object and returning an Express Router. The types live in `lib/types/`.
 
 ```ts
 import { Router } from 'express';
@@ -215,6 +216,8 @@ export function createFeatureRoutes({ stores, log, sendSuccess, sendError }: Rou
 | `manage.ts` | The organizer router at `/api/v1/manage`: the only place an organization member gets a role. It lists the paths it forwards to other routers |
 | `organizations.ts` | Admin organizations at `/api/v1/admin/organizations`: create, activate, verify, suspend, members, and the review queue for publish requests and held alerts |
 | `admin-policy-notice.ts` | Admin policy-notice email: dry-run count, batched send, once per user |
+| `moderation.ts` | Report and block another crew member at `/api/v1/moderation`; online only, never queued offline |
+| `admin-reports.ts` | Admin report queue: list reports and resolve one |
 
 ---
 
@@ -288,7 +291,7 @@ TypeScript package imported by the web and mobile apps via workspace aliases (`@
 
 ### Hooks
 
-About 48 React hooks in `packages/shared/src/hooks/` bridge Zustand stores and services to components. Examples: `useAuth`, `useFestival`, `useCrew`, `usePicks`, `useSocket`, `useOffline`. Realtime event routing lives in `packages/shared/src/realtime/`.
+About 50 React hooks in `packages/shared/src/hooks/` bridge Zustand stores and services to components. Examples: `useAuth`, `useFestival`, `useCrew`, `usePicks`, `useSocket`, `useOffline`. Realtime event routing lives in `packages/shared/src/realtime/`.
 
 ### Types
 
@@ -298,9 +301,9 @@ About 48 React hooks in `packages/shared/src/hooks/` bridge Zustand stores and s
 
 ## Database
 
-PostgreSQL 16 with connection pooling (pg, min 2 / max 20). 106 SQL files in `migrations/`, numbered from `004_postgresql_baseline.sql` through `123_refresh_token_family_login_ip_failures.sql` with gaps. The app applies them at boot and they follow an additive, idempotent convention.
+PostgreSQL 16 with connection pooling (pg, min 2 / max 20). 108 SQL files in `migrations/`, numbered from `004_postgresql_baseline.sql` through `126_install_events_retention.sql` with gaps. The app applies them at boot and they follow an additive, idempotent convention.
 
-Key tables: `users`, `user_sessions`, `festivals`, `festival_stages`, `festival_days`, `festival_sets`, `festival_profiles`, `crews`, `crew_members`, `crew_activity`, `crew_polls`, `crew_expenses`, `device_tokens`, `audit_log`, `user_roles`, `organizations`, `organization_members`, `organization_pending_members`, `artists`, `artist_suggestions`, `artist_match_reviews`, `refresh_tokens`, `login_failure_ips`.
+Key tables: `users`, `user_sessions`, `festivals`, `festival_stages`, `festival_days`, `festival_sets`, `festival_profiles`, `crews`, `crew_members`, `crew_activity`, `crew_polls`, `crew_expenses`, `device_tokens`, `audit_log`, `user_roles`, `organizations`, `organization_members`, `organization_pending_members`, `artists`, `artist_suggestions`, `artist_match_reviews`, `refresh_tokens`, `login_failure_ips`, `user_blocks`, `user_reports`.
 
 ---
 
@@ -408,14 +411,14 @@ In production the server refuses to start without `PUBLIC_ORIGIN`, `DATABASE_URL
 
 ## Testing
 
-Tests use Node's built-in test runner (`node:test` + `node:assert`). 309 backend test files in `tests/*.test.ts` covering:
+Tests use Node's built-in test runner (`node:test` + `node:assert`). 319 backend test files in `tests/*.test.ts` covering:
 
 - Unit tests (`tests/unit.test.ts`)
 - Integration tests (`tests/integration-*.test.ts`) -- auth, festivals, picks, crews, notifications, admin, export, sockets
 - Critical path tests (`tests/critical-paths.test.ts`) -- end-to-end user journeys
 - Hardening tests (`tests/hardening.test.ts`) -- security, rate limits, session edge cases
 - Feature tests -- email-auth, crew-features, lineup-import, share, profiles, ratings, notifications
-- E2E tests (`tests/e2e/*.spec.ts`, 17 specs) -- Playwright browser automation
+- E2E tests (`tests/e2e/*.spec.ts`, 18 specs) -- Playwright browser automation
 - Web, shared and mobile packages use vitest (`pnpm --filter <package> test`)
 
 ```bash
