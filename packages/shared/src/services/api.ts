@@ -1,7 +1,7 @@
 import { API_BASE, TRUSTED_MUTATION_HEADER } from '../constants/config';
-import { ApiError } from '../types/api';
 import { useUIStore } from '../stores/uiStore';
 import { canQueueOnEdgeError } from './errors';
+import { ApiClientError } from './apiError';
 import { legacyPickBody } from './pickDeltas';
 import { enqueueMutation, drainQueue } from './offlineQueue';
 import { getOfflineQueue } from './offlineQueueRegistry';
@@ -274,32 +274,9 @@ async function maybeQueueOffline<T>(path: string, method: string, options: ApiOp
   }
 }
 
-export class ApiClientError extends Error implements ApiError {
-  status: number;
-  code?: string;
-  message: string;
-  retryAfter?: number | string | null;
-  isNetworkError?: boolean;
-  /** The whole `error` object from the response body (e.g. `removal`, `preview`). */
-  details?: Record<string, unknown>;
-
-  constructor(
-    message: string,
-    status: number,
-    code?: string,
-    retryAfter?: number | string | null,
-    isNetworkError?: boolean,
-    details?: Record<string, unknown>,
-  ) {
-    super(message);
-    this.message = message;
-    this.status = status;
-    this.code = code;
-    this.retryAfter = retryAfter;
-    this.isNetworkError = isNetworkError;
-    this.details = details;
-  }
-}
+// ApiClientError lives in ./apiError, a leaf module: offlineQueue imports it there,
+// because reading it through this module's api <-> offlineQueue cycle crashed Expo web.
+export { ApiClientError } from './apiError';
 
 // Error-classification helpers live in ./errors (type-only dependency on this
 // module) so store tests that mock '../services/api' don't clobber them.
