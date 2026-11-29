@@ -74,7 +74,7 @@ vi.mock('../components/features/PickConflicts', () => ({
 }));
 
 vi.mock('../components/features/GuestPicksBanner', () => ({
-  default: () => <div data-testid="guest-picks-banner" />,
+  default: ({ pickCount }: { pickCount: number }) => <div data-testid="guest-picks-banner" data-pick-count={pickCount} />,
 }));
 
 // SharePicksDialog has its own test (it needs router, crew store and QR mocks).
@@ -166,6 +166,13 @@ describe('PicksView', () => {
     render(<PicksView />);
     expect(screen.getByTestId('guest-picks-banner')).toBeInTheDocument();
     expect(screen.getByTestId('plan-row')).toHaveTextContent('Daft Punk');
+  });
+
+  it('counts guest picks from the lineup, not from picks on removed sets', () => {
+    setStoreState({ user: null, profile: null, sets: [makeSet('s1', 'Daft Punk')] });
+    useFestivalStore.setState({ guestPicks: { f1: { s1: 'must', 'removed-set': 'want-to-see' } } } as never);
+    render(<PicksView />);
+    expect(screen.getByTestId('guest-picks-banner')).toHaveAttribute('data-pick-count', '1');
   });
 
   it('gives a guest with picks the calendar file and the image, and a Share button that asks them to sign in', async () => {

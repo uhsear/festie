@@ -241,10 +241,33 @@ describe('emitter: profileUpdated', () => {
     assert.equal(calls[0].type, 'crew_update');
     assert.equal(calls[0].title, 'Crew update');
     assert.equal(calls[0].body, 'Alice9 updated their picks.');
+    // send() drops the push for a crewmate who blocked the picker.
+    assert.equal(calls[0].actorId, 'user-1');
     // Push links are absolute web URLs so one link opens on web and on mobile.
     assert.equal(calls[0].data.deepLink, 'https://festie.example/compare');
     assert.equal(calls[0].threadId, 'crew-fest-1');
     emitter.flushAll();
+  });
+
+  it('toCrew leaves out the user rooms it is given, and sends to the whole room without them', () => {
+    const except = mock.fn((_rooms: string[]) => ({ emit: mock.fn() }));
+    const emit = mock.fn();
+    const io = { to: mock.fn(() => ({ emit, except })), emit: mock.fn() };
+    const emitter = createSocketEmitter(defaultDeps({ io }));
+    emitter.toCrew('c1', 'location:peer-update', { a: 1 }, ['u2', 'u3']);
+    assert.deepEqual(except.mock.calls[0]!.arguments[0], ['user:u2', 'user:u3']);
+    emitter.toCrew('c1', 'location:peer-update', { a: 1 });
+    assert.equal(except.mock.callCount(), 1);
+    assert.equal(emit.mock.callCount(), 1);
+  });
+
+  it('clearBlockCache drops the cached skip list on every socket of the user', async () => {
+    const sockets = [{ data: { blockedRooms: ['user:x'] } }, { data: { blockedRooms: [] } }];
+    const io = { to: mock.fn(), emit: mock.fn(), in: mock.fn(() => ({ fetchSockets: async () => sockets })) };
+    const emitter = createSocketEmitter(defaultDeps({ io }));
+    await emitter.clearBlockCache('u1');
+    assert.equal((io.in.mock.calls[0] as any).arguments[0], 'user:u1');
+    assert.ok(sockets.every((s) => !('blockedRooms' in s.data)));
   });
 
   it('queues the crew pick push without a provider but sends no silent sync', async (t) => {

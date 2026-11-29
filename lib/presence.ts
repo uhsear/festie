@@ -24,6 +24,8 @@ export interface SocketData {
   sharingUntil?: number;
   crewMembershipCheckedAt?: number;
   crewMembershipUpdateCount?: number;
+  /** `user:<id>` rooms of the members this sharer blocked; unset means "load it again". */
+  blockedRooms?: string[];
 }
 
 /** A connected socket; `authenticated` is set once it has joined a festival room. */

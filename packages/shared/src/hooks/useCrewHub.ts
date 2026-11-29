@@ -19,6 +19,7 @@ import type { CrewWhereabout } from '../utils/dayOf';
 import { isFestivalOver, resolveFestivalTimeZone } from '../utils/festivalTime';
 import { isAttending } from '../utils/crewDays';
 import { useCrewDaysIndex } from './useCrewDaysIndex';
+import { useUnblockedProfiles } from './useCrew';
 import { useCrewDayOf } from './useDayOf';
 
 export interface CrewHub {
@@ -50,7 +51,7 @@ export function useCrewHub(nowMs: number): CrewHub {
   const polls = useCrewStore((s) => s.polls);
   const sets = useFestivalStore((s) => s.sets) as FestivalSet[];
   const days = useFestivalStore((s) => s.days) as FestivalDay[];
-  const allProfiles = useFestivalStore((s) => s.allProfiles) as Profile[];
+  const allProfiles = useUnblockedProfiles() as Profile[];
   const currentProfile = useFestivalStore((s) => s.currentProfile) as Profile | null;
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const festivals = useFestivalStore((s) => s.festivals);

@@ -32,7 +32,8 @@ function nextUserId() {
 
 function makeIo() {
   const emitFn = mock.fn(() => {});
-  return { to: mock.fn(() => ({ emit: emitFn })), _emit: emitFn };
+  const except = mock.fn(() => ({ emit: emitFn }));
+  return { to: mock.fn(() => ({ emit: emitFn, except })), _emit: emitFn, _except: except };
 }
 
 /** Fake ioredis: a pipeline that records hset, and a recorded hdel. */
@@ -90,7 +91,11 @@ function makeDeps(overrides: any = {}) {
     redis,
     pool,
     emitter: { crewActivityLogged: mock.fn(() => {}), ...ioEmitter(io) },
-    stores: { crews, activity: { log: mock.fn(async () => 'act-1') } },
+    stores: {
+      crews,
+      activity: { log: mock.fn(async () => 'act-1') },
+      moderation: { blockedIds: overrides.blockedIds || mock.fn(async () => []) },
+    },
   };
   return { deps, io, redis, pool, crews, userId };
 }
@@ -127,6 +132,16 @@ function assertNoWrites(pool: any, crews: any) {
 }
 
 describe('POST /:crewId/live-location', () => {
+  test('a fix never reaches the members the sharer blocked', async () => {
+    const blockedIds = mock.fn(async () => ['blocked-1']);
+    const { app, io, userId } = await buildApp({ blockedIds });
+    const res = await request(app).post('/crew-1/live-location').send(fix());
+    assert.equal(res.status, 200);
+    assert.deepEqual(blockedIds.mock.calls[0]!.arguments, [userId]);
+    assert.deepEqual((io._except.mock.calls as any[])[0].arguments[0], ['user:blocked-1']);
+    assert.equal((io._emit.mock.calls as any[])[0].arguments[0], 'location:peer-update');
+  });
+
   test('relays the fix to the crew room and the cache', async () => {
     const { app, io, redis, pool, crews, userId } = await buildApp();
     const body = fix({ capturedAt: new Date(Date.now() - 10 * 60_000).toISOString() });

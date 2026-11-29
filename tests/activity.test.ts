@@ -214,8 +214,9 @@ describe('activity: GET /crews/:crewId/activity', () => {
 
     assert.equal(res._status, 200);
     assert.equal(getByCrewMock.mock.callCount(), 1);
-    const [crewId, opts] = (getByCrewMock.mock.calls[0] as any).arguments;
+    const [crewId, opts, viewerId] = (getByCrewMock.mock.calls[0] as any).arguments;
     assert.equal(crewId, 'crew-1');
+    assert.equal(viewerId, 'user-1');
     assert.equal(opts.cursor, 'cursor-1');
     assert.equal(opts.limit, 25);
     assert.equal(res._sent.data.nextCursor, 'cursor-2');
@@ -262,6 +263,19 @@ describe('activity store: getByCrew cursor', () => {
     const store = createActivityStore({ query } as any);
     await store.getByCrew('crew-1', { cursor: 'old-style-id', limit: 5 });
     assert.deepEqual((query.mock.calls as any[])[0].arguments[1], ['crew-1', 6]);
+  });
+
+  it('adds the block predicate after the cursor params when a viewer is given', async () => {
+    const query = mock.fn(async (_sql: string, _params: any[]) => ({ rows: [] }));
+    const store = createActivityStore({ query } as any);
+    await store.getByCrew('crew-1', { cursor: '2026-06-01T10:00:00.000Z|b', limit: 1 }, 'viewer-1');
+    const [sql, params] = (query.mock.calls as any[])[0].arguments;
+    assert.match(sql, /ub\.blocker_id = \$5 AND ub\.blocked_id = a\.user_id/);
+    assert.deepEqual(params, ['crew-1', 2, '2026-06-01T10:00:00.000Z', 'b', 'viewer-1']);
+    await store.getByCrew('crew-1', { limit: 1 }, 'viewer-1');
+    const [sql2, params2] = (query.mock.calls as any[])[1].arguments;
+    assert.match(sql2, /ub\.blocker_id = \$3 /);
+    assert.deepEqual(params2, ['crew-1', 2, 'viewer-1']);
   });
 });
 
