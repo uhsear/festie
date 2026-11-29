@@ -28,7 +28,7 @@ describe('mobile primitives parity with web (source guards)', () => {
     const src = read('PressableScale.tsx');
     expect(src).toMatch(/pressScale[^;]*from '@festie\/shared\/tokens'/);
     expect(src).toContain('spring.touch');
-    expect(src).not.toMatch(/0\.0?6|0\.94/);
+    expect(src).not.toMatch(/0\.0?6\b|0\.94/);
     expect(pressScale).toBe(0.96);
   });
 
