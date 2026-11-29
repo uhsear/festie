@@ -3,7 +3,7 @@ import { useNavigate, useLocation, Link } from '@tanstack/react-router';
 import { useAuth } from '@festie/shared';
 import { isApiClientError, mapErrorToUserMessage } from '@festie/shared/services/api';
 import { AUTH_COPY, PROVIDER_COPY } from '@festie/shared/constants';
-import { REGISTER_COPY, isAtLeast18, registerErrorField, safeReturnPath, usernameError } from '@festie/shared/utils';
+import { REGISTER_COPY, isAtLeast18, localIsoDate, registerErrorField, safeReturnPath, usernameError } from '@festie/shared/utils';
 import type { ProviderSignupPayload } from '@festie/shared/types';
 import { useToast } from '../lib/toastContext';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
@@ -23,7 +23,7 @@ const FIELD_IDS: Record<FieldName, string> = {
 };
 const FIELD_ORDER: FieldName[] = ['username', 'dateOfBirth', 'tosAccepted'];
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => localIsoDate();
 
 const linkClass =
   'text-accent-aqua underline underline-offset-2 hover:text-[var(--color-accent-aqua-hover)] rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';

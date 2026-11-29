@@ -149,6 +149,22 @@ describe('RegisterPage', () => {
     expect(screen.getByText('Password must be at least 8 characters')).toBeInTheDocument();
   });
 
+  it('caps the date-of-birth picker at the local date, not the UTC date', () => {
+    const previousTz = process.env.TZ;
+    // UTC is the CI default, where the local and UTC dates match and the old bug cannot show.
+    process.env.TZ = 'America/Los_Angeles';
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 5, 15, 23, 30));
+    try {
+      render(<RegisterPage />);
+      expect(screen.getByLabelText('Date of birth')).toHaveAttribute('max', '2026-06-15');
+    } finally {
+      vi.useRealTimers();
+      if (previousTz === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTz;
+    }
+  });
+
   it('rejects an under-18 date of birth', async () => {
     const user = userEvent.setup();
     render(<RegisterPage />);

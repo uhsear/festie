@@ -227,7 +227,7 @@ function attemptToken(): string {
  */
 export function ensureBasemapCached(pmtilesUrl: string): Promise<string | null> {
   if (typeof pmtilesUrl !== 'string' || !/^https:\/\//i.test(pmtilesUrl)) return Promise.resolve(null);
-  removedByUser.delete(pmtilesUrl);
+  setRemoved(pmtilesUrl, false);
   return ensurer.ensure(pmtilesUrl);
 }
 
@@ -235,12 +235,36 @@ export function ensureBasemapCached(pmtilesUrl: string): Promise<string | null> 
 // the same promise instead of racing two transfers for the same archive.
 const ensurer = createBasemapEnsurer(downloadOnce);
 
-// shortcut: the "user deleted this" flag lives in memory, so a restart may download the map again
-// on the next open. Persist it if that proves to cost people mobile data.
-const removedByUser = new Set<string>();
+// The "user deleted this" flag is an empty `<key>.removed` marker beside the archive, so it survives a
+// restart (a sync check keeps OfflineMap's call sites unchanged).
+// shortcut: the OS may evict the cache dir and the marker with it, so a download can repeat after that;
+// move the marker to the document directory if that proves to cost people mobile data.
+const removedMarker = (url: string) => new File(basemapCacheDir(), `${basemapCacheKey(url)}.removed`);
+
+function setRemoved(url: string, removed: boolean): void {
+  try {
+    const marker = removedMarker(url);
+    if (!removed) {
+      if (marker.exists) marker.delete();
+      return;
+    }
+    const dir = basemapCacheDir();
+    if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+    if (!marker.exists) marker.create();
+  } catch (e) {
+    console.warn('basemapCache: could not update the deleted-map marker', e);
+  }
+}
 
 /** True after the user deleted this download, until an explicit download asks for it again. */
-export const isBasemapRemoved = (url: string | null | undefined): boolean => !!url && removedByUser.has(url);
+export function isBasemapRemoved(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    return removedMarker(url).exists;
+  } catch {
+    return false;
+  }
+}
 
 /** Runs after any archive attempt settles, so every mounted download hook re-reads the disk. */
 export const subscribeBasemapCache = ensurer.subscribe;
@@ -298,7 +322,7 @@ async function downloadOnce(pmtilesUrl: string): Promise<string | null> {
  * refresh). Never throws. Returns true if a file was removed.
  */
 export function clearBasemapCache(pmtilesUrl: string): boolean {
-  removedByUser.add(pmtilesUrl);
+  setRemoved(pmtilesUrl, true);
   try {
     const file = basemapCacheFile(pmtilesUrl);
     if (file.exists) {
