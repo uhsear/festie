@@ -42,11 +42,41 @@ describe('T17 mobile Grid (source-level guards)', () => {
     expect(timeline).toContain('mark ? styles.setBlockClashed : null');
   });
 
-  it('day chips leave room for two chips inside the gutter at font scale 1.3', () => {
+  it('day chips are compact two-line pills that share one width, so three fit a 320 dp row', () => {
     const src = read('components/ScheduleDayChips.tsx');
-    const chip = src.slice(src.indexOf('  dayChip: {'), src.indexOf('  dayChipBg: {'));
-    expect(chip).toContain('paddingHorizontal: t.spacing[4]');
-    expect(chip).not.toContain('paddingHorizontal: t.spacing[6]');
+    const chip = src.slice(src.indexOf('  dayChip: {'), src.indexOf('  dayChipContent: {'));
+    expect(chip).toContain('paddingHorizontal: t.spacing[3]');
+    expect(chip).toContain('minHeight: 44');
+    expect(chip).not.toContain("flexDirection: 'row'");
+    expect(src).toContain('{chip.short}');
+    expect(src).toContain('width: dayChipWidth(contentMax, share, t.spacing[3])');
+    expect(src).toContain('style={[styles.dayChip, chipWidth]}');
+    // The "+N hidden" chip keeps its own width, outside the equal share.
+    expect(src.match(/style=\{\[styles\.dayChip, chipWidth\]\}/g)).toHaveLength(1);
+    expect(src).toContain('onLayout={(e) => setHiddenW(e.nativeEvent.layout.width)}');
+  });
+
+  it('day chips and the filter rows show a fade and chevron on each side with hidden chips', () => {
+    const chips = read('components/ScheduleDayChips.tsx');
+    expect(chips).toContain('<EndFade side="left" visible={less} chevron />');
+    expect(chips).toContain('<EndFade visible={more} chevron />');
+    const controls = read('components/schedule/ScheduleControls.tsx');
+    // Filter rows, "Days I'm going" and the Timeline status row; none relies on Android's fadingEdgeLength.
+    expect(controls.match(/<FadeScrollRow\s/g)).toHaveLength(3);
+    expect(controls).not.toContain('fadingEdgeLength');
+    const fade = read('components/EndFade.tsx');
+    expect(fade).toContain('setLess(view > 0 && x > 1);');
+    expect(fade).toContain('importantForAccessibility="no-hide-descendants"');
+  });
+
+  it('stage chips paint their pill on a background sibling, so Android cannot clip the label', () => {
+    const controls = read('components/schedule/ScheduleControls.tsx');
+    expect(controls.match(/<View style=\{\[styles\.stageChipBg, /g)).toHaveLength(2);
+    expect(controls.match(/style=\{styles\.stageChip\}/g)).toHaveLength(2);
+    const styles = read('components/schedule/styles.ts');
+    const chip = styles.slice(styles.indexOf('stageChip: {'), styles.indexOf('stageChipBg: {'));
+    expect(chip).not.toContain('borderRadius');
+    expect(chip).not.toContain('backgroundColor');
   });
 
   it('grid time gutter widens at large text so "12PM" keeps clear of the screen edge', () => {

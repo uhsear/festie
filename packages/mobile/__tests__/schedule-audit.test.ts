@@ -30,7 +30,9 @@ describe('Schedule tab audit fixes', () => {
   it('scrolls the selected day chip into view', () => {
     const src = read('../components/ScheduleDayChips.tsx');
     expect(src).toMatch(/ref=\{scrollRef\}/);
-    expect(src).toMatch(/scrollRef\.current\?\.scrollTo\(\{ x: Math\.max\(0, x - hPad\)/);
+    expect(src).toMatch(/scrollRef\.current\?\.scrollTo\(\{ x: Math\.max\(0, target\)/);
+    // Only when the chip is outside the view, and clear of the edge fade.
+    expect(src).toContain('if (chip.x - edge < x) target = chip.x - edge;');
     expect(src).toMatch(/chipX\.current\.set\(day\.index/);
   });
   it('unfolds Earlier today for a search or when nothing is left to come', () => {

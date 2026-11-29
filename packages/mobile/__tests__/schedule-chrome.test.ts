@@ -36,8 +36,7 @@ describe('Lineup controls', () => {
   });
 
   it('keeps the Timeline status chips on one scrolling line and wraps them on Cards', () => {
-    expect(controls).toMatch(/viewMode === 'timeline' \? \(\s*<ScrollView\s+horizontal/);
-    expect(controls).toContain('fadingEdgeLength');
+    expect(controls).toMatch(/viewMode === 'timeline' \? \(\s*<FadeScrollRow\s/);
     expect(controls).toMatch(/<View style=\{\[styles\.freshnessRow, \{ paddingHorizontal: hPad \}\]\}>\{statusItems\}<\/View>/);
     expect(controls).toContain('inline={timeline}');
     expect(read('components/PhaseHomeActions.tsx')).toContain('if (compact && inline) return content;');

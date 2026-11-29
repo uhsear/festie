@@ -22,16 +22,14 @@ import {
   setTimesPending,
 } from '@festie/shared/utils';
 import { getStageBadgeStyle } from '../ui/StageBadge';
-import type { FestivalDay } from '@festie/shared/types/domain';
-import { useSwipeDays } from '../../hooks/useSwipeDays';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useNow } from '../../hooks/useSetStatus';
-import { useScrollFade } from '../../hooks/useScrollFade';
 import { Filter, X } from 'lucide-react';
 import { DISCOVER_COPY, FESTIVAL_STATUS_LABEL, genreChipLabel } from '@festie/shared/constants';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import { cn } from '../../lib/utils';
 import Input from '../ui/Input';
+import ScrollRow from '../ui/ScrollRow';
 import LowPowerIndicator from '../features/LowPowerIndicator';
 import ScheduleStatusLine from '../features/ScheduleStatusLine';
 import SpotifyAttribution from '../features/SpotifyAttribution';
@@ -88,12 +86,6 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   // Below md the search box and every filter fold behind one Filters button; md+ folds only genres and Days I'm going.
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
-  const { ref: stageScrollRef, canScrollLeft, canScrollRight } = useScrollFade<HTMLDivElement>();
-  const {
-    ref: dayScrollRef,
-    canScrollLeft: dayCanScrollLeft,
-    canScrollRight: dayCanScrollRight,
-  } = useScrollFade<HTMLDivElement>();
 
   const { pathname } = useLocation();
   const onSchedulePath = isSchedulePath(pathname);
@@ -101,12 +93,6 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const visibleDays = onSchedulePath
     ? visibleDayIndexes(days.length, hiddenDays, selectedDay)
     : days.map((_, i) => i);
-
-  const { bind: swipeDaysBind } = useSwipeDays({
-    days: visibleDays.flatMap((i) => (days[i] ? [days[i] as FestivalDay] : [])),
-    selectedDay: visibleDays.indexOf(selectedDay),
-    onSelectDay: (pos) => setSelectedDay(visibleDays[pos] ?? selectedDay),
-  });
 
   const handleDaySelect = useCallback(
     (dayIndex: number) => {
@@ -277,7 +263,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
             aria-hidden="true"
           >
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="skeleton-shimmer h-[44px] w-[84px] rounded-full shrink-0" />
+              <div key={i} className="skeleton-shimmer h-[44px] w-[72px] rounded-full shrink-0" />
             ))}
           </div>
         )}
@@ -292,20 +278,18 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               // From md up the rail asks for the width of its whole chip set, so it wraps to a row of its own before a chip is cut,
               // and scrolls (with a fade) only when the set is wider than the nav itself.
               'md:flex-[1_1_auto]',
-              dayCanScrollLeft && 'fade-left',
-              dayCanScrollRight && 'fade-right',
             )}
           >
-            <div
-              ref={dayScrollRef}
-              className={cn(
-                'day-tabs hover-scroll',
-                'flex gap-[var(--space-3)] snap-x snap-mandatory scroll-smooth touch-pan-y overflow-x-auto scrollbar-hide min-w-0 max-w-full',
-              )}
-              role="group"
-              aria-label="Festival days"
-              {...swipeDaysBind()}
+            <ScrollRow
+              label="Festival days"
+              selectedKey={selectedDay}
+              className="max-w-full max-md:w-full"
+              trackClassName="snap-x snap-proximity scroll-smooth"
             >
+              {/* w-max sizes the row to its chips; below md min-w-full stretches a row that fits across the rail. */}
+              <div className="flex gap-[var(--space-3)] w-max max-md:min-w-full">
+              {/* Equal cells: every column takes the widest day chip's width, or an even share of the stretched row. */}
+              <div className="day-chip-grid grid grid-flow-col auto-cols-fr gap-[var(--space-3)] flex-1">
               {visibleDays.map((i) => {
                 const day = days[i];
                 if (!day) return null;
@@ -317,8 +301,8 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                     key={day.id || i}
                     className={cn(
                       'day-tab-underline',
-                      'py-2 px-4 rounded-full text-[length:var(--font-size-14)] font-semibold cursor-pointer',
-                      'shrink-0 whitespace-nowrap snap-center min-h-[44px] inline-flex items-center gap-1.5',
+                      'py-1.5 px-3 rounded-full cursor-pointer leading-tight',
+                      'whitespace-nowrap snap-center min-h-[44px] min-w-[64px] inline-flex flex-col items-center justify-center',
                       'transition-[background,color,border-color,box-shadow,scale] duration-(--duration-med) ease-(--ease-out)',
                       'press-scale',
                       'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2 focus-visible:border-accent-aqua',
@@ -335,32 +319,37 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                     aria-pressed={isActive}
                     onClick={() => handleDaySelect(i)}
                   >
-                    {isToday && (
-                      <span
-                        className={cn(
-                          'inline-block w-1.5 h-1.5 rounded-full',
-                          isActive ? 'bg-[var(--text-on-light-accent)]' : 'bg-accent-aqua',
-                        )}
-                        aria-hidden="true"
-                      />
-                    )}
-                    {chip.label}
+                    <span className="inline-flex items-center gap-1.5 text-[length:var(--font-size-14)] font-semibold">
+                      {isToday && (
+                        <span
+                          className={cn(
+                            'inline-block w-1.5 h-1.5 rounded-full',
+                            isActive ? 'bg-[var(--text-on-light-accent)]' : 'bg-accent-aqua',
+                          )}
+                          aria-hidden="true"
+                        />
+                      )}
+                      {chip.short}
+                    </span>
+                    {/* The space keeps the accessible name "Sat Nov 28", the visible text; a flex column does not render it. */}
                     {chip.date && (
                       <>
                         {' '}
-                        <span className="font-medium">{chip.date}</span>
+                        <span className="text-[length:var(--font-size-12)] font-medium">{chip.date}</span>
                       </>
                     )}
                     {isToday && <span className="sr-only">, today</span>}
                   </button>
                 );
               })}
+              </div>
+              {/* Outside the equal-width share, so its longer label does not widen every day chip. */}
               {onSchedulePath && hiddenDays.length > 0 && (
                 <button
                   type="button"
                   className={cn(
-                    'py-2 px-4 rounded-full text-[length:var(--font-size-14)] font-semibold cursor-pointer',
-                    'shrink-0 whitespace-nowrap snap-center min-h-[44px] inline-flex items-center',
+                    'py-1.5 px-3 rounded-full text-[length:var(--font-size-14)] font-semibold cursor-pointer',
+                    'shrink-0 whitespace-nowrap snap-center min-h-[44px] min-w-[64px] inline-flex items-center justify-center',
                     'bg-bg-card border border-border-light text-text-secondary',
                     'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
                   )}
@@ -373,7 +362,8 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                   {`+${hiddenDays.length} hidden`}
                 </button>
               )}
-            </div>
+              </div>
+            </ScrollRow>
             {timeLabel && <span className="shrink-0 whitespace-nowrap text-xs text-text-muted">{timeLabel}</span>}
           </div>
         )}
@@ -524,22 +514,12 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
         )}
 
         {showStageFilter && (
-          <div
-            className={cn(
-              'stage-filter-scroll relative min-w-0 w-full md:order-2 md:max-xl:order-4 md:w-auto md:flex-[1_1_8rem]',
-              canScrollLeft && 'fade-left',
-              canScrollRight && 'fade-right',
-            )}
+          <ScrollRow
+            label="Filter by stage"
+            selectedKey={activeStages.join(',')}
+            className="stage-filter-scroll w-full md:order-2 md:max-xl:order-4 md:w-auto md:flex-[1_1_8rem]"
+            trackClassName="filter-stage flex gap-[var(--space-3)] flex-nowrap"
           >
-            <div
-              ref={stageScrollRef}
-              className={cn(
-                'filter-stage hover-scroll',
-                'flex gap-[var(--space-3)] flex-nowrap overflow-x-auto scrollbar-hide',
-              )}
-              role="group"
-              aria-label="Filter by stage"
-            >
               <button
                 type="button"
                 aria-pressed={activeStages.length === 0}
@@ -568,7 +548,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                     key={stage.id}
                     className={cn(
                       'inline-flex items-center justify-center rounded-full px-3 py-2 text-xs font-semibold',
-                      'min-h-[44px] min-w-[44px] max-w-[16rem]',
+                      'min-h-[44px] min-w-[44px] shrink-0 whitespace-nowrap',
                       'cursor-pointer border-2 border-transparent transition-[border-color,background-color,color] duration-(--duration-med)',
                       isActive && 'border-current',
                     )}
@@ -578,12 +558,11 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                     title={stage.name}
                     onClick={() => handleStageToggle(stage.id)}
                   >
-                    <span className="truncate">{stage.name}</span>
+                    {stage.name}
                   </button>
                 );
               })}
-            </div>
-          </div>
+          </ScrollRow>
         )}
 
         {showGenreFilter && (
@@ -593,10 +572,10 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               !filtersOpen && 'md:hidden',
             )}
           >
-            <div
-              className="filter-genre hover-scroll flex gap-[var(--space-3)] flex-nowrap overflow-x-auto scrollbar-hide md:min-w-0 md:flex-1"
-              role="group"
-              aria-label={DISCOVER_COPY.genres.groupA11y}
+            <ScrollRow
+              label={DISCOVER_COPY.genres.groupA11y}
+              className="md:flex-1"
+              trackClassName="filter-genre flex gap-[var(--space-3)] flex-nowrap"
             >
               <button
                 type="button"
@@ -640,7 +619,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                   </button>
                 );
               })}
-            </div>
+            </ScrollRow>
             {genreAttribution && <SpotifyAttribution href={genreAttribution.href} className="md:shrink-0" />}
           </div>
         )}

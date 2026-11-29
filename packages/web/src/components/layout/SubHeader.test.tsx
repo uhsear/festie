@@ -60,10 +60,6 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
-vi.mock('../../hooks/useSwipeDays', () => ({
-  useSwipeDays: () => ({ bind: () => ({}) }),
-}));
-
 vi.mock('../../hooks/useHaptics', () => ({
   useHaptics: () => ({ select: vi.fn() }),
 }));
@@ -82,6 +78,9 @@ function getNav() {
 afterEach(() => {
   vi.clearAllMocks();
 });
+
+/** The day rail wrapper that owns the row layout (order, width, flex). */
+const dayRail = () => screen.getByRole('group', { name: 'Festival days' }).closest<HTMLElement>('.day-tabs-scroll')!;
 
 describe('SubHeader layout density', () => {
   it('renders the festival selector and view controls nav', () => {
@@ -122,7 +121,7 @@ describe('SubHeader layout density', () => {
   it('keeps day tabs visible with consistent space-3 gap', () => {
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
     const tabs = screen.getByRole('group', { name: 'Festival days' });
-    expect(tabs.className).toContain('gap-[var(--space-3)]');
+    expect(tabs.querySelector('.day-chip-grid')!.className).toContain('gap-[var(--space-3)]');
     expect(screen.getByRole('button', { name: 'Fri May 29' })).toBeInTheDocument();
   });
 
@@ -308,6 +307,8 @@ describe('SubHeader guarded My picks and hidden days', () => {
     const { unmount } = render(<SubHeader dayOnly={false} festivalOnly={false} />);
     expect(screen.queryByRole('button', { name: 'Fri May 29' })).not.toBeInTheDocument();
     expect(screen.getByText('+1 hidden')).toBeInTheDocument();
+    // Outside the equal-width grid, so its longer label does not widen every day chip.
+    expect(screen.getByText('+1 hidden').closest('.day-chip-grid')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '+1 hidden day, show all' }));
     expect(storeState.setHiddenDays).toHaveBeenCalledWith([]);
     unmount();
@@ -546,7 +547,7 @@ describe('SubHeader desktop row plan', () => {
     storeState.stages = mkStages(stageCount);
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
 
-    const rail = screen.getByRole('group', { name: 'Festival days' }).parentElement!;
+    const rail = dayRail();
     const search = screen.getByRole('search');
     const views = screen.getByRole('navigation', { name: 'Schedule view' });
     const groupBy = screen.getByRole('group', { name: 'Group by' });
@@ -585,15 +586,34 @@ describe('SubHeader desktop row plan', () => {
     expect(screen.queryByTestId('subheader-row-break')).toBeNull();
   });
 
-  it('sizes the day rail to its whole chip set and never shrinks a chip, so a chip is never cut to its first letters', () => {
+  it('sizes the day rail to its whole chip set and gives every chip one width, so a chip is never cut to its first letters', () => {
     storeState.days = mkDays(3);
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
-    const rail = screen.getByRole('group', { name: 'Festival days' }).parentElement!;
+    const rail = dayRail();
     // Basis auto: the rail wraps to a row of its own before it clips, and scrolls only when the set is wider than the nav.
     expect(rail.className).toContain('md:flex-[1_1_auto]');
     expect(rail.className).not.toContain('8rem');
+    // Equal grid cells sized to the widest chip; below md a row that fits stretches across the rail.
+    const grid = screen.getByRole('group', { name: 'Festival days' }).querySelector('.day-chip-grid')!;
+    expect(grid).toHaveClass('grid', 'auto-cols-fr', 'flex-1');
+    expect(grid.parentElement).toHaveClass('w-max', 'max-md:min-w-full');
     for (const chip of within(screen.getByRole('group', { name: 'Festival days' })).getAllByRole('button')) {
-      expect(chip).toHaveClass('shrink-0', 'whitespace-nowrap');
+      expect(chip).toHaveClass('whitespace-nowrap', 'min-w-[64px]', 'min-h-[44px]');
+    }
+  });
+
+  it('shortens a weekday label to three letters on the chip, so three days fit a phone', () => {
+    storeState.days = [{ id: 'd1', label: 'Saturday', date: '2026-11-28' }];
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    expect(screen.getByRole('button', { name: 'Sat Nov 28' })).toBeInTheDocument();
+  });
+
+  it('never truncates a stage name, so a long stage scrolls instead of being cut', () => {
+    storeState.stages = mkStages(3);
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    for (const chip of within(screen.getByRole('group', { name: 'Filter by stage' })).getAllByRole('button')) {
+      expect(chip.className).not.toMatch(/max-w-|truncate/);
+      expect(chip.querySelector('.truncate')).toBeNull();
     }
   });
 
@@ -612,7 +632,7 @@ describe('SubHeader desktop row plan', () => {
 describe('SubHeader phone path', () => {
   it('puts the phone chrome on three rows: picker, day chips, then Filters with the view switch and status', () => {
     render(<SubHeader dayOnly={false} festivalOnly={false} />);
-    const rail = screen.getByRole('group', { name: 'Festival days' }).parentElement!;
+    const rail = dayRail();
     const views = screen.getByRole('navigation', { name: 'Schedule view' });
     const status = screen.getByTestId('schedule-status-line');
     const phoneOrder = (el: Element) => {

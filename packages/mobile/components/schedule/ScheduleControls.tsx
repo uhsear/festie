@@ -3,9 +3,7 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
-  ScrollView,
   ActivityIndicator,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -31,6 +29,7 @@ import PhaseHomeActions from '../PhaseHomeActions';
 import FestivalReadyCard from '../FestivalReadyCard';
 import SegmentedControl from '../SegmentedControl';
 import ScheduleDayChips from '../ScheduleDayChips';
+import { FadeScrollRow } from '../EndFade';
 import ScheduleResultsRow from '../ScheduleResultsRow';
 import ScheduleStatusLine from '../ScheduleStatusLine';
 import OfflineStatusChip from '../OfflineStatusChip';
@@ -209,16 +208,13 @@ export default function ScheduleControls({
       scrolling line (the right edge fades) so the day tabs and the timeline start in the
       upper half of the screen. Cards wrap them, because its page scrolls as one list. */}
   {viewMode === 'timeline' ? (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
+    <FadeScrollRow
       style={styles.statusScroll}
       contentContainerStyle={[styles.statusScrollContent, { paddingHorizontal: hPad }]}
       keyboardShouldPersistTaps="handled"
-      fadingEdgeLength={Platform.OS === 'android' ? 32 : 0}
     >
       {statusItems}
-    </ScrollView>
+    </FadeScrollRow>
   ) : (
     <View style={[styles.freshnessRow, { paddingHorizontal: hPad }]}>{statusItems}</View>
   )}
@@ -269,14 +265,8 @@ export default function ScheduleControls({
   {filtersOpen && (currentProfile || stages.length > 1 || days.length > 1 || genreChips.length > 0 || showGroupBy) ? (
     <View style={styles.filterRow}>
       {currentProfile || stages.length > 1 || genreChips.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.filterContent, { paddingHorizontal: hPad }]}
-          // Android-native right-edge fade — signals scrollable overflow without
-          // requiring expo-linear-gradient. No-op on iOS (ignored silently).
-          fadingEdgeLength={Platform.OS === 'android' ? 32 : 0}
-        >
+        // Fade plus chevron on each side with hidden chips, on iOS and Android alike.
+        <FadeScrollRow contentContainerStyle={[styles.filterContent, { paddingHorizontal: hPad }]}>
           {currentProfile ? (
             // R3 single-accent-fill-per-screen: the SegmentedControl already
             // holds the solid-aqua primary fill. The My picks chip uses the
@@ -315,7 +305,7 @@ export default function ScheduleControls({
           {stages.length > 1 ? (
             <>
               <TouchableOpacity
-                style={[styles.filterChip, activeStages.length === 0 && styles.filterChipActiveTinted]}
+                style={styles.stageChip}
                 onPress={() => {
                   haptics.select();
                   setActiveStages([]);
@@ -325,9 +315,9 @@ export default function ScheduleControls({
                 accessibilityState={{ selected: activeStages.length === 0 }}
                 accessibilityLabel="All stages"
               >
+                <View style={[styles.stageChipBg, activeStages.length === 0 && styles.filterChipActiveTinted]} pointerEvents="none" />
                 <Text
                   style={[styles.filterChipText, activeStages.length === 0 && styles.filterChipTextTinted]}
-                  numberOfLines={1}
                   maxFontSizeMultiplier={MAX_FONT_SCALE}
                 >
                   All stages
@@ -341,7 +331,7 @@ export default function ScheduleControls({
                 return (
                   <TouchableOpacity
                     key={st.id}
-                    style={[styles.filterChip, on && styles.filterChipActiveTinted]}
+                    style={styles.stageChip}
                     onPress={() => {
                       haptics.select();
                       setActiveStages(toggleStageFilter(activeStages, allStageIds, st.id));
@@ -351,10 +341,10 @@ export default function ScheduleControls({
                     accessibilityState={{ selected: on }}
                     accessibilityLabel={st.name}
                   >
+                    <View style={[styles.stageChipBg, on && styles.filterChipActiveTinted]} pointerEvents="none" />
                     <View style={[styles.stageDotSmall, { backgroundColor: resolveStageColor(st.id) }]} />
                     <Text
                       style={[styles.filterChipText, on && styles.filterChipTextTinted]}
-                      numberOfLines={1}
                       maxFontSizeMultiplier={MAX_FONT_SCALE}
                     >
                       {st.name}
@@ -413,18 +403,14 @@ export default function ScheduleControls({
               {genreAttribution ? <SpotifyAttribution href={genreAttribution.href} /> : null}
             </View>
           ) : null}
-        </ScrollView>
+        </FadeScrollRow>
       ) : null}
       {days.length > 1 ? (
         <>
           <Text style={[styles.daysGoingLabel, { paddingHorizontal: hPad }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             Days I&apos;m going
           </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[styles.filterContent, { paddingHorizontal: hPad }]}
-          >
+          <FadeScrollRow contentContainerStyle={[styles.filterContent, { paddingHorizontal: hPad }]}>
             {days.map((day) => {
               const shown = !hiddenDays.includes(day.index);
               const onlyShown = shown && visibleDays.length === 1;
@@ -452,7 +438,7 @@ export default function ScheduleControls({
                 </TouchableOpacity>
               );
             })}
-          </ScrollView>
+          </FadeScrollRow>
         </>
       ) : null}
       {showGroupBy ? (
