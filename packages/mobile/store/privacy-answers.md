@@ -57,7 +57,7 @@ Backups: up to 13 weeks, encrypted. Security log (IP address with sign-ins): up 
 | Question | Answer | Source |
 |---|---|---|
 | Data encrypted in transit | Yes, HTTPS | policy section 13 |
-| Way to request deletion | Yes. In the app (Account, Delete account) and at `https://festie.us/delete-account` | `public/delete-account.html`, policy sections 8 and 14 |
+| Way to request deletion | Yes. In the app (More, Delete account) and at `https://festie.us/delete-account` | `public/delete-account.html`, policy sections 8 and 14 |
 | Data deleted on request | Yes. Account returns for 30 days, then deletion; backups age out within 13 weeks | policy section 8 |
 | Ads | None today. Play "Contains ads" becomes Yes when the Stay22 "Where to stay" card ships (O9); change the answer and review the listing then. Listings say "no ad tracking", never "no ads" | policy section 3 |
 | Data sold | No | policy section 4 |
@@ -86,7 +86,7 @@ SR-37 applies this list. SR-32 does not edit `app.json`.
 | Other Data Types (date of birth, battery) | No | Yes | missing from manifest: add `NSPrivacyCollectedDataTypeOtherDataTypes`, linked, App Functionality |
 | Performance Data | No | Yes, Sentry traces at 5% | missing from manifest: add `NSPrivacyCollectedDataTypePerformanceData`, not linked, App Functionality |
 | Other Financial Info | No | Yes, payment handles | missing from manifest: add `NSPrivacyCollectedDataTypeOtherFinancialInfo`, linked, App Functionality |
-| Product Interaction | Yes, analytics | No. The mobile app sends no usage events. Web page-speed and install-prompt counts are web only | extra in manifest: remove in SR-37 |
+| Product Interaction | Yes, analytics | No. The mobile app sends no usage events. Web page-speed and install-prompt counts are web only. We delete the install-prompt counts after 90 days. | extra in manifest: remove in SR-37 |
 
 Tracking stays `false`. The accessed-API list (UserDefaults `CA92.1`, FileTimestamp `C617.1`, DiskSpace `E174.1`) is out of scope here.
 

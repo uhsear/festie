@@ -75,12 +75,9 @@ export default function createCrewNudgeRoutes(deps: RouteDeps) {
           return sendError(res, 404, 'That person is not in this crew.', ErrorCodes.NOT_FOUND);
         }
 
-        // A member who blocked the sender gets nothing, and the sender is not told. Checked before the
-        // recipient cap, so a blocked sender cannot use up the cap and lock out the rest of the crew.
-        if (await stores.moderation.hasBlocked(toId, fromId)) {
-          log.debug('crew-nudge:suppressed-blocked', { crewId });
-          return sendSuccess(res, { nudged: true });
-        }
+        // A member who blocked the sender gets nothing, and the sender is not told: a blocked sender
+        // gets the same answers, 429s included, but never adds to the recipient cap or sends a push.
+        const blocked = await stores.moderation.hasBlocked(toId, fromId);
 
         const key = `nudge:${crewId}:${fromId}:${toId}`;
         const inboxKey = `nudge-in:${toId}`;
@@ -94,7 +91,7 @@ export default function createCrewNudgeRoutes(deps: RouteDeps) {
             return sendError(res, 429, "They've had several of these in the last hour. Try a message instead.", ErrorCodes.RATE_LIMITED);
           }
           ok = await redis.set(key, '1', 'PX', LIMIT_MS, 'NX');
-          if (ok === 'OK') {
+          if (ok === 'OK' && !blocked) {
             await redis.zadd(inboxKey, now, `${fromId}:${now}`);
             await redis.pexpire(inboxKey, RECIPIENT_WINDOW_MS);
           }
@@ -106,6 +103,10 @@ export default function createCrewNudgeRoutes(deps: RouteDeps) {
         if (ok !== 'OK') {
           res.set('Retry-After', String(Math.max(1, Math.ceil((Number.isFinite(pttl) ? pttl : 0) / 1000))));
           return sendError(res, 429, 'You sent this in the last 5 minutes.', ErrorCodes.RATE_LIMITED);
+        }
+        if (blocked) {
+          log.debug('crew-nudge:suppressed-blocked', { crewId });
+          return sendSuccess(res, { nudged: true });
         }
 
         // Fire-and-forget: a slow push transport must not hold the request.

@@ -22,6 +22,9 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
+const nowNextFocus = vi.hoisted(() => vi.fn<() => unknown>(() => null));
+vi.mock('./NowNextStrip', () => ({ useNowNextFocus: nowNextFocus }));
+
 vi.mock('../../hooks/useHaptics', () => ({
   useHaptics: () => ({
     tap: vi.fn(),
@@ -35,7 +38,14 @@ vi.mock('../../hooks/useHaptics', () => ({
 describe('FestivalDayBanner', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    nowNextFocus.mockReturnValue(null);
     sessionStorage.clear();
+  });
+
+  it('steps aside while the Now & Next strip is on screen, since it opens the same page', () => {
+    nowNextFocus.mockReturnValue({ focus: { set: { id: 's1' } } });
+    render(<FestivalDayBanner />);
+    expect(screen.queryByTestId('festival-day-banner')).not.toBeInTheDocument();
   });
 
   it('renders the banner with festival day text', () => {
