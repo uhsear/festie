@@ -147,6 +147,12 @@ describe('share page previews', () => {
     assert.ok(!res.text.includes('Compare picks with your crew on Festie'));
   });
 
+  test('a viewer can report the page by mail, with the page address in the subject', async () => {
+    const res = await request(await buildApp()).get('/s/tok123');
+    const subject = encodeURIComponent('Report a shared page: http://localhost:3000/s/tok123');
+    assert.ok(res.text.includes(`href="mailto:support@festie.us?subject=${subject}">Report this page`));
+  });
+
   test('vanity page links use u/<username> as the ref', async () => {
     const app = await buildApp({ user: { id: 'u1', username: 'testuser', publicSchedule: true } });
     const res = await request(app).get('/s/u/TestUser');

@@ -17,6 +17,7 @@ Tracking: no. `NSPrivacyTracking` is `false` and `NSPrivacyTrackingDomains` is e
 | Name | `NSPrivacyCollectedDataTypeName` | Display name (optional). The username is also shown to others | App Functionality | Yes | Yes | Until the account is deleted | `routes/account.ts` |
 | Photos or Videos | `NSPrivacyCollectedDataTypePhotosorVideos` | Profile photo upload | App Functionality | Yes | Yes | Until removed or the account is deleted | `routes/account.ts`, `packages/mobile/components/AccountIdentityCard.tsx` |
 | Other User Content | `NSPrivacyCollectedDataTypeOtherUserContent` | Picks, notes, ratings, crew posts, statuses, polls, packing items, rides | App Functionality | Yes | Yes | Until the account is deleted; crew content until the crew is deleted | `routes/crews.ts`, `routes/crew-members.ts` |
+| Other User Content (reports and blocks) | `NSPrivacyCollectedDataTypeOtherUserContent` | Reports a user sends about a crew member (reason and optional text) and the members a user blocks | App Functionality | Yes | Yes | Reports: 12 months, also after account deletion. Blocks: until unblocked or the account is deleted | `routes/moderation.ts`, `lib/db/stores/moderation.ts` |
 | Other Financial Info | `NSPrivacyCollectedDataTypeOtherFinancialInfo` | Venmo, Cash App and PayPal names that the user adds. Festie never moves money | App Functionality | Yes | Yes | Until the account is deleted | `routes/account.ts`, `routes/expenses.ts` |
 | User ID | `NSPrivacyCollectedDataTypeUserID` | Username, Apple and Google account IDs, sign-in sessions | App Functionality | Yes | Required (username) | Account: until deleted. Sessions: app refresh token up to 90 days. Security log: up to 1 year | `routes/auth.ts`, `routes/oauth.ts` |
 | Device ID | `NSPrivacyCollectedDataTypeDeviceID` | Push token from the device | App Functionality | Yes | Yes | 60 days without use | `routes/notifications.ts`, `packages/mobile/hooks/useMobilePush.ts` |
@@ -41,12 +42,14 @@ Apple has no date-of-birth type. Owner choice recorded here: declare it under Ot
 | Financial info: Other financial info | Venmo, Cash App and PayPal names that the user adds. Festie never moves money | Yes | No | Yes | App functionality | Until the account is deleted | `routes/account.ts`, `routes/expenses.ts` |
 | Photos and videos: Photos | Profile photo | Yes | No | Yes | App functionality | Until removed or the account is deleted | `routes/account.ts` |
 | App activity: Other user-generated content | Picks, notes, ratings, crew posts, statuses | Yes | No | Yes | App functionality | Until the account is deleted | `routes/crews.ts`, `routes/crew-members.ts` |
+| App activity: Other user-generated content (reports and blocks) | Reports a user sends about a crew member and the members a user blocks | Yes | No | Yes | App functionality | Reports: 12 months, also after account deletion. Blocks: until unblocked or the account is deleted | `routes/moderation.ts`, `lib/db/stores/moderation.ts` |
 | App info and performance: Crash logs | Sentry error reports | Yes | No | Required | Analytics, App functionality | Held by Sentry | `packages/mobile/app/_layout.tsx` |
 | App info and performance: Diagnostics | Sentry timings of a 5% sample | Yes | No | Required | Analytics | Held by Sentry | `packages/mobile/app/_layout.tsx` |
 | Device or other IDs | Push token | Yes | No | Yes | App functionality | 60 days without use | `routes/notifications.ts`, `packages/mobile/hooks/useMobilePush.ts` |
 
 Not collected: contacts, calendar, messages, audio, files, health, web history.
 Battery level (optional, live location only) is not a Play type. It is not stored, so leave it out of the form.
+Reports: Shared stays No. The notice mail to the support inbox carries only the report id and the reason (`lib/moderation-email.ts`); the rest stays in the admin queue.
 Backups: up to 13 weeks, encrypted. Security log (IP address with sign-ins): up to 1 year. Neither is an app-collected type, so the Play form needs no extra row.
 
 ### Answers that are not data types
@@ -54,9 +57,9 @@ Backups: up to 13 weeks, encrypted. Security log (IP address with sign-ins): up 
 | Question | Answer | Source |
 |---|---|---|
 | Data encrypted in transit | Yes, HTTPS | policy section 13 |
-| Way to request deletion | Yes. In the app (Account, Delete account) and at `https://festie.us/delete-account` | `public/delete-account.html`, policy sections 8 and 14 |
+| Way to request deletion | Yes. In the app (More, Delete account) and at `https://festie.us/delete-account` | `public/delete-account.html`, policy sections 8 and 14 |
 | Data deleted on request | Yes. Account returns for 30 days, then deletion; backups age out within 13 weeks | policy section 8 |
-| Ads | None | policy section 3 |
+| Ads | None today. Play "Contains ads" becomes Yes when the Stay22 "Where to stay" card ships (O9); change the answer and review the listing then. Listings say "no ad tracking", never "no ads" | policy section 3 |
 | Data sold | No | policy section 4 |
 | Families policy | Not applicable. Festie is 18+ | policy section 12 |
 
@@ -89,4 +92,4 @@ Tracking stays `false`. The accessed-API list (UserDefaults `CA92.1`, FileTimest
 
 ## Open rows
 
-After the reports and blocks feature (SR-68) merges, add a row to both tables: reports and blocks, user content, linked, optional.
+None. The reports and blocks rows (SR-68) are in both tables. They need no new `app.json` type.

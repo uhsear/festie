@@ -1,4 +1,4 @@
-import React, { Fragment, useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useFestivalStore, useAuthStore, useCrewStore, selectMyPicks } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { staggerDelay } from '@festie/shared/tokens';
@@ -35,6 +35,8 @@ import { useOfflineDownload } from '../hooks/useOfflineDownload';
 import CardsSkeleton from '../components/ui/skeletons/CardsSkeleton';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { cn } from '../lib/utils';
+import { stageColumnCounts, stageRowSpans } from '../lib/stageColumns';
 
 export default function CardsView() {
   return (
@@ -70,6 +72,7 @@ function CardsViewInner() {
   const dismissedPhase = useFestivalStore((state) => state.dismissedPhase);
   const dismissPhaseBand = useFestivalStore((state) => state.dismissPhaseBand);
   const groupBy = useFestivalStore((state) => state.scheduleGroupBy) ?? 'time';
+  const stageColumns = groupBy === 'stage';
 
   const setDetailSet = useUIStore((state) => state.setDetailSet);
   const setDetailAutoSpotify = useUIStore((state) => state.setDetailAutoSpotify);
@@ -115,6 +118,8 @@ function CardsViewInner() {
     () => groupScheduleSets(visibleSets, groupBy, stages, currentFestival?.b2bSeparator),
     [visibleSets, groupBy, stages, currentFestival?.b2bSeparator],
   );
+  const columnCounts = stageColumnCounts(groups.length);
+  const rowSpans = stageRowSpans(groups.map((group) => group.sets.length));
   // Position in render order, for the stagger entrance.
   const renderIndex = useMemo(() => new Map(groups.flatMap((g) => g.sets).map((set, i) => [set.id, i])), [groups]);
 
@@ -168,23 +173,32 @@ function CardsViewInner() {
     hasCrew,
   });
 
+  const shortcutsShown = !ready.visible && actions.length > 0 && !!phase && dismissedPhase !== phase;
+
   return (
     <>
+      {/* A flyer says why there are no sets (times are not out) and offers Follow, so it leads the checklist. */}
+      {flyer ? <LineupFlyer model={flyer} /> : null}
+
       {/* Before the festival the Festival ready checklist takes the band's place until it is done or hidden. */}
       {/* Next useful steps for this phase; empty (hidden) when there is nothing to do or dismissed. */}
       {ready.visible ? (
         <FestivalReadyCard ready={ready} />
       ) : actions.length > 0 && phase && dismissedPhase !== phase ? (
-        <PhaseHomeActions actions={actions} onDismiss={() => dismissPhaseBand(phase)} />
+        <PhaseHomeActions
+          actions={actions}
+          onDismiss={() => dismissPhaseBand(phase)}
+          trailing={user ? <OfflineStatusChip remind compact /> : null}
+        />
       ) : null}
 
       {flyer ? null : <SetTimesBanner />}
       <DiscoverRow />
-      {flyer ? <LineupFlyer model={flyer} /> : null}
       {/* A search lists the matching announced acts under the set results instead (below). */}
       {q || flyer ? null : <AnnouncedLineup model={announced} />}
 
-      {user ? <OfflineStatusChip className="mb-[var(--space-4)]" remind /> : null}
+      {/* With the shortcut band showing, the chip rides its row instead (above), so the lineup starts sooner. */}
+      {user && !shortcutsShown ? <OfflineStatusChip className="mb-[var(--space-4)]" remind /> : null}
 
       {/* Card grid */}
       {flyer ? null : filteredSets.length === 0 ? (
@@ -211,34 +225,48 @@ function CardsViewInner() {
       ) : (
         <div
           // `card-grid` is kept for its behavioral hooks (scroll-container
-          // detection, focus-visible, priority-button styling) — layout below
-          // is driven by tokens to match the mobile FlatList rhythm.
-          className="card-grid grid w-full mx-auto max-w-[1440px] md:[--cards-gap:var(--space-4)]"
-          // Auto-fill grid + token gap set inline so the mobile single-column →
-          // calm multi-col rhythm wins over the legacy (unlayered) `.card-grid`
-          // desktop overrides in pages.css. Gap steps from spacing[3] (12px,
-          // tight mobile-list rhythm) to spacing[4] (16px) past the md
-          // breakpoint. Top/side padding is intentionally NOT set here — the
-          // shell `#main-content` (`px-6 py-4`) owns the single top/side inset
-          // for every route, so the grid (and the empty-state branch above)
-          // share one origin instead of stacking an extra grid pad on top.
-          style={{
-            // 300px keeps the Must/Want/Maybe row inside the card; 260px clipped Maybe.
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
-            gap: 'var(--cards-gap, var(--space-3))',
-          }}
+          // detection, focus-visible, priority-button styling).
+          // Layout: one column on a phone. From md up, stage groups are side-by-side columns (one column of
+          // cards per stage), and time or A-Z groups flow down balanced columns, so a group of one to three
+          // cards no longer leaves most of a 1440px page blank. Top/side padding is intentionally NOT set
+          // here: the shell `#main-content` (`px-6 py-4`) owns the single inset for every route.
+          className={cn(
+            'card-grid w-full mx-auto max-w-[1440px] md:[--cards-gap:var(--space-4)]',
+            stageColumns
+              ? [
+                  'grid items-start',
+                  // One column on a phone. From md up the counts are explicit (see stageColumnCounts) so the last stage never wraps alone.
+                  // 300px keeps the Must/Want/Maybe row inside the card; 260px clipped Maybe.
+                  '[grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]',
+                  'md:[grid-template-columns:repeat(var(--cols-md),minmax(0,1fr))]',
+                  'lg:[grid-template-columns:repeat(var(--cols-lg),minmax(0,1fr))]',
+                  'xl:[grid-template-columns:repeat(var(--cols-xl),minmax(0,1fr))]',
+                ]
+              : 'flex flex-col gap-[var(--cards-gap,var(--space-3))] md:block md:[column-width:300px] md:[column-gap:var(--space-4)]',
+          )}
+          style={
+            stageColumns
+              ? ({
+                  gap: 'var(--cards-gap, var(--space-3))',
+                  '--cols-md': columnCounts.md,
+                  '--cols-lg': columnCounts.lg,
+                  '--cols-xl': columnCounts.xl,
+                } as React.CSSProperties)
+              : undefined
+          }
           role="region"
           aria-label="Card view"
         >
           {earlier.length > 0 && !earlierForced && (
             <button
               type="button"
-              className="col-span-full inline-flex items-center justify-center gap-1.5 min-h-11 rounded-lg border border-glass-border bg-bg-card text-sm font-medium text-text-secondary cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
+              className="col-span-full [column-span:all] mb-3 inline-flex w-full items-center justify-center gap-1.5 min-h-11 rounded-lg border border-glass-border bg-bg-card text-sm font-medium text-text-secondary cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
               aria-expanded={showEarlier}
               aria-label={showEarlier ? undefined : `Earlier today (${earlier.length}), show sets that ended earlier`}
               onClick={() => setShowEarlier((v) => !v)}
             >
-              {showEarlier ? 'Hide earlier sets' : `Earlier today (${earlier.length})`}
+              {/* One label in both states: the count stays and the chevron says which way it goes. */}
+              {`Earlier today (${earlier.length})`}
               {showEarlier ? (
                 <ChevronUp className="w-4 h-4" aria-hidden="true" />
               ) : (
@@ -246,9 +274,30 @@ function CardsViewInner() {
               )}
             </button>
           )}
-          {groups.map((group) => (
-            <Fragment key={group.key || 'other'}>
-              <h2 className="col-span-full mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary">
+          {groups.map((group, groupIndex) => (
+            <section
+              key={group.key || 'other'}
+              className={cn(
+                'min-w-0 flex flex-col gap-[var(--cards-gap,var(--space-3))]',
+                stageColumns
+                  ? [
+                      // From md the section lays its heading and cards on rows it shares with its neighbours (see stageRowSpans).
+                      'md:grid md:items-start md:[grid-template-rows:subgrid]',
+                      'md:[grid-row:span_var(--span-md)] lg:[grid-row:span_var(--span-lg)] xl:[grid-row:span_var(--span-xl)]',
+                    ]
+                  : 'md:mb-4 md:break-inside-avoid',
+              )}
+              style={
+                stageColumns
+                  ? ({
+                      '--span-md': rowSpans[groupIndex]?.md,
+                      '--span-lg': rowSpans[groupIndex]?.lg,
+                      '--span-xl': rowSpans[groupIndex]?.xl,
+                    } as React.CSSProperties)
+                  : undefined
+              }
+            >
+              <h2 className="mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary">
                 {group.label}
               </h2>
               {group.sets.map((set) => {
@@ -265,7 +314,9 @@ function CardsViewInner() {
                     // off-screen cards, with contain-intrinsic-size reserving an
                     // approximate box so the scrollbar stays stable. Cuts render cost
                     // on long single-day lineups without virtualization machinery.
-                    className="[content-visibility:auto] [contain-intrinsic-size:auto_240px]"
+                    className={cn(
+                      '[content-visibility:auto] [contain-intrinsic-size:auto_240px]',
+                    )}
                     // Softened stagger entrance on the motion tokens
                     // (duration.med + easing.out). Skipped entirely when the user
                     // prefers reduced motion.
@@ -286,13 +337,14 @@ function CardsViewInner() {
                       stageName={sn}
                       stageColor={sc}
                       friendProfiles={others}
-                      clashLabel={clashBadges.get(set.id)?.label}
+                      clashLabel={clashBadges.get(set.id)?.base}
+                      clashMore={clashBadges.get(set.id)?.more}
                       b2bSeparator={currentFestival?.b2bSeparator}
                     />
                   </div>
                 );
               })}
-            </Fragment>
+            </section>
           ))}
         </div>
       )}

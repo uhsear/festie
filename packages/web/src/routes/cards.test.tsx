@@ -5,11 +5,13 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const festivalState: Record<string, unknown> = {};
+const ready = { visible: false };
+const authState: { user: unknown } = { user: null };
 const nowMs = Date.UTC(2026, 10, 7, 21, 0);
 
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (sel: (s: Record<string, unknown>) => unknown) => sel(festivalState),
-  useAuthStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ user: null }),
+  useAuthStore: (sel: (s: Record<string, unknown>) => unknown) => sel(authState),
   useCrewStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ crews: [] }),
   selectMyPicks: () => null,
 }));
@@ -17,7 +19,7 @@ vi.mock('@festie/shared/stores/uiStore', () => ({
   useUIStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ setDetailSet: vi.fn(), setDetailAutoSpotify: vi.fn() }),
 }));
 vi.mock('@festie/shared/hooks', () => ({
-  useFestivalReady: () => ({ visible: false, items: [], doneCount: 0, total: 4, progressLabel: '', hide: vi.fn() }),
+  useFestivalReady: () => ({ visible: ready.visible, items: [], doneCount: 0, total: 4, progressLabel: '', hide: vi.fn() }),
   useCanPick: () => true,
   usePicks: () => ({ getMyPick: () => null, getOtherPicks: () => [] }),
   useFestival: () => ({
@@ -41,13 +43,16 @@ vi.mock('../components/ui/Avatar', () => ({ default: () => null }));
 vi.mock('../components/features/SetCard', () => ({
   default: ({ set }: { set: { id: string } }) => <div data-testid="set-card" data-id={set.id} />,
 }));
-vi.mock('../components/features/PhaseHomeActions', () => ({ default: () => <div data-testid="band" /> }));
+vi.mock('../components/features/PhaseHomeActions', () => ({
+  default: ({ trailing }: { trailing?: React.ReactNode }) => <div data-testid="band">{trailing}</div>,
+}));
 vi.mock('../components/features/OtherDayMatches', () => ({ default: () => null }));
 vi.mock('../hooks/useOfflineDownload', () => ({ useOfflineDownload: () => ({ mapStatus: null }) }));
-vi.mock('../components/features/OfflineStatusChip', () => ({ default: () => null }));
+vi.mock('../components/features/OfflineStatusChip', () => ({ default: () => <div data-testid="offline-chip" /> }));
 vi.mock('../components/features/ScheduleEmptyState', () => ({ default: () => <div data-testid="empty-state" /> }));
 vi.mock('../components/features/SetTimesBanner', () => ({ default: () => null }));
 vi.mock('../components/features/DiscoverRow', () => ({ default: () => null }));
+vi.mock('../components/features/FestivalReadyCard', () => ({ default: () => <div data-testid="ready-card" /> }));
 vi.mock('../components/features/LineupFlyer', () => ({ default: () => <div data-testid="lineup-flyer" /> }));
 vi.mock('../components/ui/skeletons/CardsSkeleton', () => ({ default: () => <div data-testid="cards-skeleton" /> }));
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
@@ -96,6 +101,25 @@ describe('CardsView order and earlier row', () => {
     expect(screen.queryByTestId('cards-skeleton')).not.toBeInTheDocument();
   });
 
+  it('puts the offline chip in the shortcut band row when the band shows, so the lineup starts sooner', () => {
+    authState.user = { id: 'u1' };
+    render(<CardsView />);
+    authState.user = null;
+    const band = screen.getByTestId('band');
+    expect(band).toContainElement(screen.getByTestId('offline-chip'));
+    expect(screen.getAllByTestId('offline-chip')).toHaveLength(1);
+  });
+
+  it('keeps the offline chip on its own line when the band is replaced by the checklist', () => {
+    authState.user = { id: 'u1' };
+    ready.visible = true;
+    render(<CardsView />);
+    ready.visible = false;
+    authState.user = null;
+    expect(screen.queryByTestId('band')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('offline-chip')).toHaveLength(1);
+  });
+
   it('folds ended sets into one collapsed row and keeps time order', () => {
     render(<CardsView />);
     expect(screen.getByRole('button', { name: 'Earlier today (2), show sets that ended earlier' })).toHaveTextContent(
@@ -107,12 +131,45 @@ describe('CardsView order and earlier row', () => {
   it('expands and collapses the earlier sets', async () => {
     render(<CardsView />);
     await userEvent.click(screen.getByRole('button', { name: /Earlier today \(2\), show/ }));
-    const toggle = screen.getByRole('button', { name: 'Hide earlier sets' });
+    // One label with its count in both states; aria-expanded and the chevron carry the direction.
+    const toggle = screen.getByRole('button', { name: 'Earlier today (2)' });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(toggle).toHaveTextContent('Hide earlier sets');
     expect(ids()).toEqual(['early', 'mid', 'now', 'late']);
     await userEvent.click(toggle);
     expect(ids()).toEqual(['now', 'late']);
+  });
+
+  it('flows time groups down balanced columns from md up, and stage groups as side-by-side columns', () => {
+    const { unmount } = render(<CardsView />);
+    const region = screen.getByRole('region', { name: 'Card view' });
+    expect(region.className).toContain('md:[column-width:300px]');
+    expect(region.classList.contains('grid')).toBe(false);
+    unmount();
+    festivalState.scheduleGroupBy = 'stage';
+    render(<CardsView />);
+    const stageRegion = screen.getByRole('region', { name: 'Card view' });
+    expect(stageRegion.classList.contains('grid')).toBe(true);
+    expect(stageRegion.className).not.toContain('column-width');
+    delete festivalState.scheduleGroupBy;
+  });
+
+  it('lays stage groups on explicit columns and lets cards stack at their own height, with no min-height tail', () => {
+    festivalState.scheduleGroupBy = 'stage';
+    render(<CardsView />);
+    const region = screen.getByRole('region', { name: 'Card view' });
+    expect(region.className).toContain('md:[grid-template-columns:repeat(var(--cols-md),minmax(0,1fr))]');
+    expect(region.className).toContain('lg:[grid-template-columns:repeat(var(--cols-lg),minmax(0,1fr))]');
+    expect(region.className).toContain('xl:[grid-template-columns:repeat(var(--cols-xl),minmax(0,1fr))]');
+    // The fixture has one stage, so one column at every width.
+    expect(region.style.getPropertyValue('--cols-md')).toBe('1');
+    // Each stage section lays its cards on rows shared with its neighbours, so card tops line up across columns.
+    const section = region.querySelector('section')!;
+    expect(section.className).toContain('md:[grid-template-rows:subgrid]');
+    expect(section.className).toContain('xl:[grid-row:span_var(--span-xl)]');
+    expect(section.style.getPropertyValue('--span-xl')).toBe(String(1 + region.querySelectorAll('section > div').length));
+    const wrapper = screen.getAllByTestId('set-card')[0]!.parentElement!;
+    expect(wrapper.className).not.toContain('min-h');
+    delete festivalState.scheduleGroupBy;
   });
 
   it('shows ended sets, with no fold row, when nothing is left today', () => {
@@ -255,6 +312,14 @@ describe('CardsView lineup flyer', () => {
     render(<CardsView />);
     expect(screen.getByTestId('lineup-flyer')).toBeInTheDocument();
     expect(screen.queryAllByTestId('set-card')).toHaveLength(0);
+  });
+
+  it('puts the flyer, which says times are not out, above the checklist', () => {
+    ready.visible = true;
+    render(<CardsView />);
+    ready.visible = false;
+    const flyer = screen.getByTestId('lineup-flyer');
+    expect(flyer.compareDocumentPosition(screen.getByTestId('ready-card')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('brings the cards back, and drops the flyer, once one set has a time', () => {

@@ -1,0 +1,151 @@
+import { useState } from 'react';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { Flag } from 'lucide-react';
+import { MODERATION_COPY } from '@festie/shared/constants';
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { fetchAdminReports, resolveAdminReport } from '@festie/shared/services/adminReports';
+import type { UserReport } from '@festie/shared/types';
+import { useToast } from '../../lib/toastContext';
+import Button from '../ui/Button';
+import EmptyState from '../ui/EmptyState';
+import { INPUT_CLASS } from './adminStyles';
+import { useAdminSearch } from './useAdminSearch';
+
+const REPORTS_KEY = ['admin', 'reports'] as const;
+
+const smallButton =
+  'inline-flex items-center justify-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+
+interface RowProps {
+  report: UserReport;
+  busy: boolean;
+  onResolve: (report: UserReport, status: 'actioned' | 'dismissed', note: string) => void;
+  onOpenCrews: () => void;
+}
+
+function ReportRow({ report, busy, onResolve, onOpenCrews }: RowProps) {
+  const [note, setNote] = useState('');
+  const noteId = `report-${report.id}-note`;
+  return (
+    <li className="rounded-xl border border-glass-border p-3 space-y-2">
+      <p className="font-semibold text-text-primary break-words">
+        {MODERATION_COPY.reasonLabels[report.reason] ?? report.reason}
+      </p>
+      <p className="text-sm text-text-secondary break-words">
+        Reported: {report.reportedUsername} · By: {report.reporterUsername} · Crew: {report.crewName}
+      </p>
+      <p className="text-xs text-text-muted">{new Date(report.createdAt).toLocaleString()}</p>
+      {report.details && <p className="text-sm text-text-primary whitespace-pre-wrap break-words">{report.details}</p>}
+      <div className="space-y-1">
+        <label htmlFor={noteId} className="text-xs text-text-muted">
+          Resolution note (optional)
+        </label>
+        <input
+          id={noteId}
+          className={INPUT_CLASS}
+          value={note}
+          maxLength={500}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={smallButton}
+          disabled={busy}
+          onClick={() => onResolve(report, 'actioned', note)}
+          aria-label={`Resolve report about ${report.reportedUsername} as actioned`}
+        >
+          Actioned
+        </button>
+        <button
+          type="button"
+          className={smallButton}
+          disabled={busy}
+          onClick={() => onResolve(report, 'dismissed', note)}
+          aria-label={`Resolve report about ${report.reportedUsername} as dismissed`}
+        >
+          Dismissed
+        </button>
+        <button type="button" className={smallButton} onClick={onOpenCrews}>
+          Open Crews to remove a member
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/** Admin, web only: the open member reports. Report text is user input and renders as text only. */
+export default function AdminReports() {
+  const queryClient = useQueryClient();
+  const { toast, toastError } = useToast();
+  const [, setAdminSearch] = useAdminSearch();
+  const [busy, setBusy] = useState(false);
+  const reports = useInfiniteQuery({
+    queryKey: REPORTS_KEY,
+    queryFn: ({ pageParam }) => fetchAdminReports('open', pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  const items = reports.data?.pages.flatMap((p) => p.items) ?? [];
+
+  const resolve = async (report: UserReport, status: 'actioned' | 'dismissed', note: string) => {
+    setBusy(true);
+    try {
+      await resolveAdminReport(report.id, status, note.trim() || undefined);
+      toast(status === 'actioned' ? 'Report marked actioned.' : 'Report dismissed.', 'success');
+    } catch (err) {
+      toastError(err, mapErrorToUserMessage(err, "Couldn't resolve the report. Try again."));
+    } finally {
+      // Refetch on failure too: a 409 means another admin closed the report, so the row is stale.
+      await queryClient.invalidateQueries({ queryKey: REPORTS_KEY });
+      setBusy(false);
+    }
+  };
+
+  let body;
+  if (reports.isPending) {
+    body = <p className="text-text-muted">Loading…</p>;
+  } else if (reports.isError) {
+    body = (
+      <EmptyState
+        icon={<Flag className="h-9 w-9" aria-hidden="true" />}
+        title="Could not load reports."
+        description={mapErrorToUserMessage(reports.error, 'Check your connection and try again.')}
+      />
+    );
+  } else if (items.length === 0) {
+    body = <EmptyState icon={<Flag className="h-9 w-9" aria-hidden="true" />} title="No open reports." />;
+  } else {
+    body = (
+      <ul className="list-none p-0 space-y-3">
+        {items.map((report) => (
+          <ReportRow
+            key={report.id}
+            report={report}
+            busy={busy}
+            onResolve={resolve}
+            onOpenCrews={() => setAdminSearch({ tab: 'crews' })}
+          />
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <section className="space-y-4">
+      <h2 className="type-heading text-text-primary">Member reports</h2>
+      {body}
+      {reports.hasNextPage && (
+        <Button
+          variant="secondary"
+          className="min-h-11"
+          isLoading={reports.isFetchingNextPage}
+          onClick={() => void reports.fetchNextPage()}
+        >
+          Load more
+        </Button>
+      )}
+    </section>
+  );
+}

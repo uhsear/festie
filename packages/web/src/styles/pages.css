@@ -28,11 +28,20 @@
   overflow-anchor: none;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  min-height: calc(100dvh - 180px);
 }
-/* The map fills the space the shell gives it; a floor taller than that clips the bottom of the page. */
-#main-content:has(.map-page) {
-  min-height: 0;
+/* The SOS dock floats over the bottom-right corner, so the page area ends above it instead of letting rows
+   scroll under it (the dock hid the trailing time or status of the last visible row). The margin goes on the
+   shell wrapper, not on #main-content: on the lineup cards the wrapper is the scroller and #main-content
+   is a plain child, so a margin there would only add room at the very end. SosDock publishes the band it
+   needs; it is 0 while the dock is hidden. #main-content must stay free to shrink to what the wrapper
+   leaves: a min-height floor there once pushed its bottom edge below the wrapper's, which clips it, so
+   the last row on Picks and Festival mode could not scroll above the dock. */
+.main-content {
+  margin-bottom: var(--sos-band-h, 0px);
+}
+/* The map runs under the dock; its overlays offset themselves by --sos-dock-h and --sos-dock-w. */
+.main-content:has(.map-page) {
+  margin-bottom: 0;
 }
 /* Phones: the map runs edge to edge. The shell's px-6 comes off here, and the map box cancels the page's px-4. */
 @media (max-width: 639px) {
@@ -142,6 +151,21 @@
   flex: 1;
   min-height: 0;
   overflow: auto !important;
+}
+/* The grid is its own scroller, so it runs to the bottom of the page and keeps the SOS band as padding inside
+   the scroll area: the last row still scrolls clear of the dock, with no empty strip under the grid. */
+.main-content:has(.timeline-view) {
+  margin-bottom: 0;
+}
+.timeline-view [data-scroll-sentinel] {
+  padding-bottom: var(--sos-band-h, 0px);
+}
+/* Below lg the Jump to now button and the zoom and share pill float over the grid (fixed, bottom corners). The grid scroller
+   ends 3.25rem further down than the SOS band alone, so the last blocks and the right column scroll up clear of them. */
+@media (max-width: 1023px) {
+  .timeline-view .timeline-scroll {
+    padding-bottom: calc(var(--sos-band-h, 0px) + 3.25rem);
+  }
 }
 
 /* ── Viewport-fill routes (mobile) ───────────────────────────────────── */
@@ -264,16 +288,16 @@
   mask-image: none;
 }
 .day-tabs-scroll.fade-right:not(.fade-left) .day-tabs {
-  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 40px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 40px), transparent 100%);
 }
 .day-tabs-scroll.fade-left:not(.fade-right) .day-tabs {
-  -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 28px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 40px), transparent 100%);
+  mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 40px), transparent 100%);
 }
 .day-tabs-scroll.fade-left.fade-right .day-tabs {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
 }
 
 /* ── SubHeader scroll rows: visible scrollbar on hover for mouse users ──
@@ -349,26 +373,6 @@
 }
 .content-area p.text-text-muted {
   color: var(--color-text-secondary) !important;
-}
-
-/* ── Responsive card grid columns ────────────────────────────────────── */
-@media (min-width: 768px) and (max-width: 1024px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  }
-}
-@media (min-width: 1025px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    /* Gap is token-driven via --cards-gap on the grid element (space-3 → space-4
-       past md). The old `gap: var(--space-8)` here jumped to 32px at desktop,
-       fighting the token rhythm; removed so the grid gap stays predictable. */
-  }
-}
-@media (min-width: 1441px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  }
 }
 
 /* ── Accessibility media queries ─────────────────────────────────────── */

@@ -241,12 +241,13 @@ function GridViewInner() {
     return (
       <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
         <div
-          className="relative overflow-auto h-full [-webkit-overflow-scrolling:touch] overscroll-contain"
+          className="relative flex flex-col overflow-auto h-full [-webkit-overflow-scrolling:touch] overscroll-contain"
           role="region"
           aria-label={COPY.grid.regionLabel}
           data-scroll-sentinel
         >
           <TBASection
+            className="flex-1 mb-5"
             allTba={timesNotOut}
             sets={timelessSets}
             stages={stages}
@@ -259,7 +260,7 @@ function GridViewInner() {
             onSavePick={handleSavePick}
             onOpenDetail={setDetailSet}
           />
-          <AnnouncedLineup model={announced} className="mt-5" />
+          <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" />
         </div>
       </RefreshableView>
     );
@@ -275,7 +276,7 @@ function GridViewInner() {
           aria-label={COPY.grid.regionLabel}
           data-scroll-sentinel
         >
-          <AnnouncedLineup model={announced} className="mt-5" />
+          <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" />
         </div>
       </RefreshableView>
     );
@@ -311,7 +312,7 @@ function GridViewInner() {
           />
         )}
         {/* A search lists the matching announced acts under the set results, even when no set matches. */}
-        {!allDaySets.length && searchQuery.trim() ? <AnnouncedLineup model={announced} className="mt-5" /> : null}
+        {!allDaySets.length && searchQuery.trim() ? <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" /> : null}
       </RefreshableView>
     );
   }
@@ -429,7 +430,7 @@ function GridViewInner() {
               onOpenDetail={setDetailSet}
             />
           )}
-          <AnnouncedLineup model={announced} className="mt-5" />
+          <AnnouncedLineup model={announced} className="mt-5 max-md:mx-6" />
         </div>
       </div>
     </RefreshableView>

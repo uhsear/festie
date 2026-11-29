@@ -30,6 +30,7 @@ import {
   useFestival,
   useSetMove,
   useCrew,
+  useUnblockedProfiles,
   useViewAs,
   useDebouncedNote,
   useSpotifyPreview,
@@ -173,7 +174,7 @@ export default function SetDetailScreen() {
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
   const currentProfile = useFestivalDataStore((s) => s.currentProfile);
   const myPicks = useFestivalDataStore(selectMyPicks);
-  const allProfiles = useFestivalDataStore((s) => s.allProfiles);
+  const allProfiles = useUnblockedProfiles();
   const days = useFestivalDataStore((s) => s.days);
   const stages = useFestivalDataStore((s) => s.stages);
 
@@ -715,7 +716,7 @@ export default function SetDetailScreen() {
                             onPress={() => router.push('/(tabs)/account')}
                             accessibilityRole="button"
                           >
-                            <Text style={styles.statusActionText}>Turn off in Account</Text>
+                            <Text style={styles.statusActionText}>Turn off in More</Text>
                           </TouchableOpacity>
                         </View>
                       ) : null}
@@ -751,7 +752,7 @@ export default function SetDetailScreen() {
                           <Text style={styles.statusWarn}>
                             {deliveryProblem === 'denied'
                               ? "Notifications are off for Festie, so this reminder can't reach you."
-                              : 'Set reminders are turned off in Account.'}
+                              : 'Set reminders are turned off in More.'}
                           </Text>
                           <TouchableOpacity
                             style={styles.statusAction}

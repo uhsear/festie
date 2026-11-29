@@ -4,6 +4,7 @@ import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import MyDaysCard from './MyDaysCard';
 import MemberDayChips from './MemberDayChips';
+import MemberSafetyMenu from './MemberSafetyMenu';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { Users, UserPlus, Crown, ChevronDown, Trash2, LogOut } from 'lucide-react';
@@ -46,10 +47,11 @@ export default function MembersTab({
 }: MembersTabProps) {
   const [managingId, setManagingId] = useState<string | null>(null);
   const crewFestivalId = useCrewStore((s) => s.activeCrew?.festivalId);
+  const crewId = useCrewStore((s) => s.activeCrew?.id);
   // Day answers are positional, so they only map onto the crew's own festival's days.
   const festivalDays = useFestivalStore((s) => (s.currentFestival?.id === crewFestivalId ? s.days : NO_DAYS));
   return (
-    <div className="space-y-1.5 px-4">
+    <div className="space-y-1.5">
       {isAdmin && (
         <div className="py-1.5 px-2 rounded-md border border-border bg-bg-card flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs text-text-secondary">
@@ -63,11 +65,10 @@ export default function MembersTab({
       )}
       {members.length > 0 ? (
         <>
-        <div className="flex items-baseline justify-between px-1 pb-1">
+        <div className="flex items-baseline justify-between pb-1">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Members</h3>
           <span className="text-xs text-text-secondary">{memberCountLabel(members.length, maxMembers)}</span>
         </div>
-        <MyDaysCard currentUserId={currentUserId} />
         <div className="space-y-0.5">
           {members.map((m, index) => {
             const rowIsOwner = memberIsOwner(m, ownerId);
@@ -81,19 +82,19 @@ export default function MembersTab({
                 className="stagger-item motion-reduce:!animate-none"
                 style={{ '--i': index } as React.CSSProperties}
               >
-                <div className="crew-member-row relative py-2 px-2.5 rounded-md bg-bg-card border border-glass-border flex items-center gap-2.5">
+                <div className="crew-member-row relative min-h-14 py-2 px-2.5 rounded-md bg-bg-card border border-glass-border flex items-center gap-2.5">
                   <Avatar name={displayName} image={memberAvatarUrl(m)} size="sm" />
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-text-primary truncate">
                       {m.userId === currentUserId ? `${displayName} (you)` : displayName}
                     </div>
                     <MemberDayChips userId={m.userId} name={displayName} days={festivalDays} />
-                    {rowIsOwner && (
-                      <div className="text-xs text-text-secondary inline-flex items-center gap-1">
-                        <Crown className="w-4 h-4" aria-hidden="true" /> Owner
-                      </div>
-                    )}
                   </div>
+                  {rowIsOwner && (
+                    <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs text-text-secondary">
+                      <Crown className="w-4 h-4" aria-hidden="true" /> Owner
+                    </span>
+                  )}
                   {canManage && (
                     <Button
                       variant="secondary"
@@ -109,6 +110,9 @@ export default function MembersTab({
                         aria-hidden="true"
                       />
                     </Button>
+                  )}
+                  {m.userId !== currentUserId && crewId && (
+                    <MemberSafetyMenu crewId={crewId} userId={m.userId} displayName={displayName} />
                   )}
                 </div>
                 {canManage && open && (
@@ -132,6 +136,7 @@ export default function MembersTab({
             );
           })}
         </div>
+        <MyDaysCard currentUserId={currentUserId} />
         </>
       ) : (
         <EmptyState

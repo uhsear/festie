@@ -18,12 +18,19 @@ Festie is a festival crew-coordination app. These notes explain the features App
 - The user turns it on for one crew at a time and picks when it stops.
 - Sharing stops at the chosen time.
 - Background location is used only when the user keeps sharing with the phone locked.
-- To stop everything at once, open Account, then Privacy, then Stop all sharing.
+- To stop everything at once, open More, then Privacy and sharing, then Stop all sharing.
 
 ## SOS
 
 - The SOS button sends one rough position, rounded to about 11 m, to the user's crew only.
 - Server code: `routes/crew-sos.ts`.
+
+## Report and block
+
+- Open Crew, then Members, then tap Report or block next to a member.
+- A report goes to an admin queue, and the support inbox gets a notice with the report id and reason.
+- A blocked member's picks, notes, status, location, polls, rides and packing items are hidden from the user who blocked them.
+- There is no word filter: content is visible only to members of a crew the user joined by invite.
 
 ## Camera
 
@@ -36,8 +43,8 @@ Festie is a festival crew-coordination app. These notes explain the features App
 
 ## Account deletion
 
-- Open Account, then Delete account.
+- Open More, then Delete account.
 
 ## Push notifications
 
-- Push notifications are opt-in. The user can turn each type off in Account.
+- Push notifications are opt-in. The user can turn each type off in More.

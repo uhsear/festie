@@ -61,6 +61,16 @@ describe('T33 privacy policy copy (source-level guards)', () => {
     expect(src).not.toContain('[YOUR NAME]');
   });
 
+  it('both copies carry the previous-policy line and the same effective date', () => {
+    const webDate = WEB.match(/Effective Date: ([A-Z][a-z]+ \d{1,2}, \d{4})\./)?.[1];
+    const mobileDate = MOBILE.match(/const EFFECTIVE_DATE = '([^']+)';/)?.[1];
+    expect(webDate).toBeDefined();
+    expect(mobileDate).toBe(webDate);
+    expect(webText).toContain(`The previous policy applies until ${webDate}.`);
+    expect(MOBILE).toContain('const PREVIOUS_POLICY_NOTE = `The previous policy applies until ${EFFECTIVE_DATE}.`;');
+    expect(MOBILE).toContain('Effective {EFFECTIVE_DATE}. {PREVIOUS_POLICY_NOTE}');
+  });
+
   it('the privacy screen opens Terms the same way', () => {
     expect(MOBILE).toContain('openPage(GUEST_LEGAL_COPY.termsPath)');
   });

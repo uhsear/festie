@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import type { Pool } from 'pg';
+import { notBlockedBy } from './moderation';
 
 // Safe JSON parse — returns fallback on any error
 function safeParseJson(value: any, fallback: any) {
@@ -40,13 +41,15 @@ export default function createPollsStore(pool: Pool, _utils: any) {
     },
 
     // Every open poll plus the 10 most recently ended. `votes` has one entry per chosen option.
-    async listByCrew(crewId: string) {
+    async listByCrew(crewId: string, viewerId?: string) {
+      const params = viewerId ? [crewId, viewerId] : [crewId];
+      const hide = viewerId ? ` AND ${notBlockedBy('created_by', '$2')}` : '';
       const result = await pool.query(
         `
         WITH picked AS (
-          (SELECT id FROM crew_polls WHERE crew_id = $1 AND closed = FALSE AND (closes_at IS NULL OR closes_at > NOW()))
+          (SELECT id FROM crew_polls WHERE crew_id = $1 AND closed = FALSE AND (closes_at IS NULL OR closes_at > NOW())${hide})
           UNION ALL
-          (SELECT id FROM crew_polls WHERE crew_id = $1 AND (closed = TRUE OR closes_at <= NOW())
+          (SELECT id FROM crew_polls WHERE crew_id = $1 AND (closed = TRUE OR closes_at <= NOW())${hide}
            ORDER BY COALESCE(closed_at, closes_at, created_at) DESC LIMIT 10)
         )
         SELECT p.*, COUNT(DISTINCT v.user_id) AS vote_count,
@@ -59,7 +62,7 @@ export default function createPollsStore(pool: Pool, _utils: any) {
         GROUP BY p.id
         ORDER BY p.created_at DESC
       `,
-        [crewId],
+        params,
       );
       return result.rows.map((row: any) => ({
         ...row,

@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { notBlockedBy, notBlockerOf } from './moderation';
 
 export function createCrewStatusStore(pool: Pool) {
   // M5: Crew member status store — last-synced "on my way / ETA to [point]".
@@ -84,7 +85,8 @@ export function createCrewStatusStore(pool: Pool) {
       return result.rows[0] || null;
     },
 
-    async listByCrew(crewId: string) {
+    async listByCrew(crewId: string, viewerId?: string) {
+      const params = viewerId ? [crewId, viewerId] : [crewId];
       const result = await pool.query(
         `
         SELECT
@@ -110,10 +112,11 @@ export function createCrewStatusStore(pool: Pool) {
           AND m.user_id = s.user_id
         WHERE
           s.crew_id = $1
+          ${viewerId ? `AND ${notBlockedBy('s.user_id', '$2')} AND ${notBlockerOf('s.user_id', '$2')}` : ''}
         ORDER BY
           s.updated_at DESC
       `,
-        [crewId],
+        params,
       );
       return result.rows;
     },

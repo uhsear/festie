@@ -6,7 +6,7 @@ export type ConceptIconKey =
 
 /** One name per concept, shared by web and mobile. See docs/design/copy-voice.md. */
 export const COPY = {
-  nowNext: { name: 'Now & Next', open: 'Open Now & Next', icon: 'nowNext' },
+  nowNext: { name: 'Now & Next', open: 'Open Now & Next', comingUp: 'Coming up', icon: 'nowNext' },
   jumpToNow: { label: 'Jump to now', a11y: 'Jump to now, scroll to the current time', icon: 'jumpToNow' },
   picks: {
     tab: 'Picks', title: 'My picks', filterA11y: 'Show only my picks',
@@ -50,10 +50,19 @@ export const COPY = {
     creatingAccount: 'Creating account…', signOut: 'Sign out',
     signOutConfirm: 'Are you sure you want to sign out?', signInRequired: 'Sign in required',
   },
+  crewPickAdded: {
+    added: (name: string): string => `Added ${name}.`,
+    addedClash: (name: string, others: string[]): string => `Added ${name}. ${clashesWith(others)}.`,
+    failed: "Couldn't add the pick. Try again.",
+    undoFailed: "Couldn't undo. Try again.",
+  },
   clash: {
     one: 'Schedule clash', badge: 'Clash', filter: 'Clashes', none: 'No clashes',
     gridHint: 'Clashes with another of your picks',
     tight: 'Tight change', suggested: 'Suggested', split: 'Split',
+    chooseKeep: 'Choose which to keep',
+    /** Header meta for a clash of three or more sets: the overlap is the longest pair, not the whole group. */
+    manyOverlap: (count: number, longest: string) => `${count} sets overlap, up to ${longest}`,
     splitPlanned: 'Split planned', clearPlan: 'Clear plan', undo: 'Undo',
     failed: "Couldn't update your picks. Try again.",
     noneBody: "None of your picks clash. You're all set.",
@@ -94,7 +103,8 @@ export const COPY = {
     gone: 'That other set is no longer free. Pick another fix.',
   },
   setContext: {
-    stageHeading: (stage: string) => (stage ? `On ${stage} that night` : 'On this stage that night'),
+    // 'That night' was wrong for a 6 AM set, and the section lists the stage's neighbouring sets, not the night.
+    stageHeading: (stage: string) => (stage ? `Also on ${stage}` : 'Also on this stage'),
     before: 'Before',
     after: 'After',
     overlapHeading: 'Playing at the same time',
@@ -104,10 +114,11 @@ export const COPY = {
   },
   festivalLoad: {
     errorTitle: "Couldn't load festivals", errorBody: 'Check your connection, then try again.',
-    retry: 'Try again', noneTitle: 'No festival selected',
+    retry: 'Try again', noneTitle: 'No festival selected', noneCta: 'Choose a festival',
   },
   status: { playing: 'Playing', playingA11y: 'Playing now', liveLocation: 'Live' },
   session: { signedOut: 'You were signed out on this device. Sign in again to continue.' },
+  boot: { offline: 'Opening your saved plan', restoring: 'Restoring your saved data', waiting: 'Getting Festie ready' },
 } as const;
 
 export const FESTIVAL_STATUS_LABEL: Record<FestivalStatus, string> = {
@@ -125,6 +136,25 @@ export const clashChipA11y = (n: number): string =>
 export const planBLine = (text: string): string => `If we lose each other: ${text}`;
 export const meetingPointEditedBy = (name: string, was: string): string => `Edited by ${name}, was ${was}`;
 export const meetingPointEditedNoName = (was: string): string => `Edited, was ${was}`;
+/**
+ * Crew award wording. The server sends the kind and the count, never the words, so web and
+ * mobile cannot drift. Positive phrasing only: no rank, no "least".
+ */
+const CREW_AWARD_COPY: Record<string, { title: string; one: string; many: string }> = {
+  most_must_sees: { title: 'Most must-sees', one: 'must-see', many: 'must-sees' },
+  most_picks: { title: 'Planned the most sets', one: 'set', many: 'sets' },
+  most_loved: { title: 'Loved the most sets', one: 'set', many: 'sets' },
+  meeting_points: { title: 'Set the meeting points', one: 'meeting point', many: 'meeting points' },
+  polls: { title: 'Ran the polls', one: 'poll', many: 'polls' },
+  packing: { title: 'Packed for the crew', one: 'item', many: 'items' },
+  rides: { title: 'Offered rides', one: 'ride', many: 'rides' },
+};
+
+/** "Planned the most sets, 31 sets". Null for a kind this app does not know, so a newer server cannot crash an older app. */
+export function crewAwardLabel(kind: string, count: number): string | null {
+  const copy = Object.hasOwn(CREW_AWARD_COPY, kind) ? CREW_AWARD_COPY[kind] : undefined;
+  return copy ? `${copy.title}, ${count} ${count === 1 ? copy.one : copy.many}` : null;
+}
 export const clashesWith = (names: string[]): string => `Clashes with ${names.join(', ')}`;
 
 /** Inline clash prompt copy, shared by web and mobile ClashPrompt. */
@@ -160,7 +190,7 @@ export function meetingPointKind(type: string) {
 
 /** The calendar subscription link is a bearer link: web and mobile show the same warning. */
 export const CALENDAR_LINK_COPY = {
-  privacy: 'Anyone with this calendar link can see your picks. If it leaks, reset your links in Account.',
+  privacy: 'Anyone with this calendar link can see your picks. If it leaks, reset your links in More.',
 } as const;
 
 /** Share a festival's public page (T50), shared by the web picker and the mobile festival card. */
