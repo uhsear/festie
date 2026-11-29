@@ -49,8 +49,11 @@ describe('T17 mobile Grid (source-level guards)', () => {
     expect(chip).toContain('minHeight: 44');
     expect(chip).not.toContain("flexDirection: 'row'");
     expect(src).toContain('{chip.short}');
-    expect(src).toContain('width: Math.max(contentMax + 2 * t.spacing[3], share)');
+    expect(src).toContain('width: Math.max(Math.ceil(contentMax) + 2 * t.spacing[3] + 2, share)');
     expect(src).toContain('style={[styles.dayChip, chipWidth]}');
+    // The "+N hidden" chip keeps its own width, outside the equal share.
+    expect(src.match(/style=\{\[styles\.dayChip, chipWidth\]\}/g)).toHaveLength(1);
+    expect(src).toContain('onLayout={(e) => setHiddenW(e.nativeEvent.layout.width)}');
   });
 
   it('day chips and the filter rows show a fade and chevron on each side with hidden chips', () => {
@@ -58,12 +61,22 @@ describe('T17 mobile Grid (source-level guards)', () => {
     expect(chips).toContain('<EndFade side="left" visible={less} chevron />');
     expect(chips).toContain('<EndFade visible={more} chevron />');
     const controls = read('components/schedule/ScheduleControls.tsx');
-    expect(controls.match(/<FadeScrollRow /g)).toHaveLength(2);
-    // Only the Timeline status row keeps the Android-only fading edge.
-    expect(controls.match(/fadingEdgeLength/g)).toHaveLength(1);
+    // Filter rows, "Days I'm going" and the Timeline status row; none relies on Android's fadingEdgeLength.
+    expect(controls.match(/<FadeScrollRow\s/g)).toHaveLength(3);
+    expect(controls).not.toContain('fadingEdgeLength');
     const fade = read('components/EndFade.tsx');
     expect(fade).toContain('setLess(view > 0 && x > 1);');
     expect(fade).toContain('importantForAccessibility="no-hide-descendants"');
+  });
+
+  it('stage chips paint their pill on a background sibling, so Android cannot clip the label', () => {
+    const controls = read('components/schedule/ScheduleControls.tsx');
+    expect(controls.match(/<View style=\{\[styles\.stageChipBg, /g)).toHaveLength(2);
+    expect(controls.match(/style=\{styles\.stageChip\}/g)).toHaveLength(2);
+    const styles = read('components/schedule/styles.ts');
+    const chip = styles.slice(styles.indexOf('stageChip: {'), styles.indexOf('stageChipBg: {'));
+    expect(chip).not.toContain('borderRadius');
+    expect(chip).not.toContain('backgroundColor');
   });
 
   it('grid time gutter widens at large text so "12PM" keeps clear of the screen edge', () => {

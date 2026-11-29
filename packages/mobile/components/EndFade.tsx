@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -6,8 +6,7 @@ import {
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  type StyleProp,
-  type ViewStyle,
+  type ScrollViewProps,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -81,18 +80,11 @@ export default function EndFade({
 }
 
 /** A horizontal ScrollView with a fade and chevron on each side that has hidden content. */
-export function FadeScrollRow({
-  contentContainerStyle,
-  children,
-}: {
-  contentContainerStyle?: StyleProp<ViewStyle>;
-  children: ReactNode;
-}) {
+export function FadeScrollRow(props: ScrollViewProps) {
   const { more, less, scrollProps } = useScrollMore();
   return (
     <View style={styles.wrap}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={contentContainerStyle} {...scrollProps}>
-        {children}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} {...props} {...scrollProps}>
       </ScrollView>
       <EndFade side="left" visible={less} chevron />
       <EndFade visible={more} chevron />

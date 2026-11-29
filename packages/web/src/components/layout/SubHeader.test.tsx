@@ -60,10 +60,6 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
-vi.mock('../../hooks/useSwipeDays', () => ({
-  useSwipeDays: () => ({ bind: () => ({}) }),
-}));
-
 vi.mock('../../hooks/useHaptics', () => ({
   useHaptics: () => ({ select: vi.fn() }),
 }));
@@ -311,6 +307,8 @@ describe('SubHeader guarded My picks and hidden days', () => {
     const { unmount } = render(<SubHeader dayOnly={false} festivalOnly={false} />);
     expect(screen.queryByRole('button', { name: 'Fri May 29' })).not.toBeInTheDocument();
     expect(screen.getByText('+1 hidden')).toBeInTheDocument();
+    // Outside the equal-width grid, so its longer label does not widen every day chip.
+    expect(screen.getByText('+1 hidden').closest('.day-chip-grid')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '+1 hidden day, show all' }));
     expect(storeState.setHiddenDays).toHaveBeenCalledWith([]);
     unmount();
@@ -597,7 +595,8 @@ describe('SubHeader desktop row plan', () => {
     expect(rail.className).not.toContain('8rem');
     // Equal grid cells sized to the widest chip; below md a row that fits stretches across the rail.
     const grid = screen.getByRole('group', { name: 'Festival days' }).querySelector('.day-chip-grid')!;
-    expect(grid).toHaveClass('grid', 'auto-cols-fr', 'w-max', 'max-md:min-w-full');
+    expect(grid).toHaveClass('grid', 'auto-cols-fr', 'flex-1');
+    expect(grid.parentElement).toHaveClass('w-max', 'max-md:min-w-full');
     for (const chip of within(screen.getByRole('group', { name: 'Festival days' })).getAllByRole('button')) {
       expect(chip).toHaveClass('whitespace-nowrap', 'min-w-[64px]', 'min-h-[44px]');
     }

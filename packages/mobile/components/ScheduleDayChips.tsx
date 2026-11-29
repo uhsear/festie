@@ -57,16 +57,20 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
   const hiddenCount = hiddenDays.length;
 
   // Widest chip content, measured per label set and font scale (a new set re-measures from zero).
-  const sig = `${visible.map((i) => formatDayChip(days[i] ?? { date: '' }).short).join('|')}|${hiddenCount}|${fontScale}`;
+  const sig = `${visible.map((i) => formatDayChip(days[i] ?? { date: '' }).short).join('|')}|${fontScale}`;
   const [measured, setMeasured] = useState({ sig: '', w: 0 });
   const contentMax = measured.sig === sig ? measured.w : 0;
   const measure = (w: number) =>
     setMeasured((m) => (m.sig !== sig ? { sig, w } : w > m.w ? { sig, w } : m));
-  const count = visible.length + (hiddenCount > 0 ? 1 : 0);
+  // The "+N hidden" chip keeps its own width outside the share, so its longer label does not widen every day.
+  const [hiddenW, setHiddenW] = useState(0);
+  const extra = hiddenCount > 0 ? hiddenW + t.spacing[2] : 0;
   const gap = t.spacing[2];
-  const share = (viewW - 2 * hPad - gap * (count - 1)) / count;
+  const share = (viewW - 2 * hPad - extra - gap * (visible.length - 1)) / visible.length;
   // First pass renders content-sized chips to measure them; then every chip takes one width.
-  const chipWidth = contentMax > 0 && viewW > 0 ? { width: Math.max(contentMax + 2 * t.spacing[3], share) } : null;
+  // ceil + 2 dp slack: Yoga rounds boxes to the pixel grid, and a box narrower than its text clips the last glyph on Android.
+  const chipWidth =
+    contentMax > 0 && viewW > 0 ? { width: Math.max(Math.ceil(contentMax) + 2 * t.spacing[3] + 2, share) } : null;
 
   if (days.length <= 1) return null;
 
@@ -139,7 +143,8 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
         })}
         {hiddenCount > 0 ? (
           <TouchableOpacity
-            style={[styles.dayChip, chipWidth]}
+            style={styles.dayChip}
+            onLayout={(e) => setHiddenW(e.nativeEvent.layout.width)}
             onPress={() => {
               haptics.select();
               setHiddenDays([]);
@@ -149,7 +154,7 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
             accessibilityLabel={`Show ${hiddenCount} hidden ${hiddenCount === 1 ? 'day' : 'days'}`}
           >
             <View style={styles.dayChipBg} pointerEvents="none" />
-            <View style={styles.dayChipContent} onLayout={(e) => measure(e.nativeEvent.layout.width)}>
+            <View style={styles.dayChipContent}>
               <Text style={styles.dayText} maxFontSizeMultiplier={MAX_FONT_SCALE} textBreakStrategy="simple">
                 +{hiddenCount} hidden
               </Text>

@@ -3,9 +3,7 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
-  ScrollView,
   ActivityIndicator,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -210,16 +208,13 @@ export default function ScheduleControls({
       scrolling line (the right edge fades) so the day tabs and the timeline start in the
       upper half of the screen. Cards wrap them, because its page scrolls as one list. */}
   {viewMode === 'timeline' ? (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
+    <FadeScrollRow
       style={styles.statusScroll}
       contentContainerStyle={[styles.statusScrollContent, { paddingHorizontal: hPad }]}
       keyboardShouldPersistTaps="handled"
-      fadingEdgeLength={Platform.OS === 'android' ? 32 : 0}
     >
       {statusItems}
-    </ScrollView>
+    </FadeScrollRow>
   ) : (
     <View style={[styles.freshnessRow, { paddingHorizontal: hPad }]}>{statusItems}</View>
   )}
@@ -310,7 +305,7 @@ export default function ScheduleControls({
           {stages.length > 1 ? (
             <>
               <TouchableOpacity
-                style={[styles.filterChip, activeStages.length === 0 && styles.filterChipActiveTinted]}
+                style={styles.stageChip}
                 onPress={() => {
                   haptics.select();
                   setActiveStages([]);
@@ -320,9 +315,9 @@ export default function ScheduleControls({
                 accessibilityState={{ selected: activeStages.length === 0 }}
                 accessibilityLabel="All stages"
               >
+                <View style={[styles.stageChipBg, activeStages.length === 0 && styles.filterChipActiveTinted]} pointerEvents="none" />
                 <Text
                   style={[styles.filterChipText, activeStages.length === 0 && styles.filterChipTextTinted]}
-                  numberOfLines={1}
                   maxFontSizeMultiplier={MAX_FONT_SCALE}
                 >
                   All stages
@@ -336,7 +331,7 @@ export default function ScheduleControls({
                 return (
                   <TouchableOpacity
                     key={st.id}
-                    style={[styles.filterChip, on && styles.filterChipActiveTinted]}
+                    style={styles.stageChip}
                     onPress={() => {
                       haptics.select();
                       setActiveStages(toggleStageFilter(activeStages, allStageIds, st.id));
@@ -346,10 +341,10 @@ export default function ScheduleControls({
                     accessibilityState={{ selected: on }}
                     accessibilityLabel={st.name}
                   >
+                    <View style={[styles.stageChipBg, on && styles.filterChipActiveTinted]} pointerEvents="none" />
                     <View style={[styles.stageDotSmall, { backgroundColor: resolveStageColor(st.id) }]} />
                     <Text
                       style={[styles.filterChipText, on && styles.filterChipTextTinted]}
-                      numberOfLines={1}
                       maxFontSizeMultiplier={MAX_FONT_SCALE}
                     >
                       {st.name}

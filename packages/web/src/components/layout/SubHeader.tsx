@@ -22,8 +22,6 @@ import {
   setTimesPending,
 } from '@festie/shared/utils';
 import { getStageBadgeStyle } from '../ui/StageBadge';
-import type { FestivalDay } from '@festie/shared/types/domain';
-import { useSwipeDays } from '../../hooks/useSwipeDays';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useNow } from '../../hooks/useSetStatus';
 import { Filter, X } from 'lucide-react';
@@ -95,12 +93,6 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   const visibleDays = onSchedulePath
     ? visibleDayIndexes(days.length, hiddenDays, selectedDay)
     : days.map((_, i) => i);
-
-  const { bind: swipeDaysBind } = useSwipeDays({
-    days: visibleDays.flatMap((i) => (days[i] ? [days[i] as FestivalDay] : [])),
-    selectedDay: visibleDays.indexOf(selectedDay),
-    onSelectDay: (pos) => setSelectedDay(visibleDays[pos] ?? selectedDay),
-  });
 
   const handleDaySelect = useCallback(
     (dayIndex: number) => {
@@ -292,11 +284,12 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               label="Festival days"
               selectedKey={selectedDay}
               className="max-w-full max-md:w-full"
-              trackClassName="snap-x snap-proximity scroll-smooth touch-pan-y"
-              trackProps={swipeDaysBind()}
+              trackClassName="snap-x snap-proximity scroll-smooth"
             >
-              {/* Equal cells: w-max sizes every column to the widest chip; below md min-w-full stretches a row that fits across the rail. */}
-              <div className="day-chip-grid grid grid-flow-col auto-cols-fr gap-[var(--space-3)] w-max max-md:min-w-full">
+              {/* w-max sizes the row to its chips; below md min-w-full stretches a row that fits across the rail. */}
+              <div className="flex gap-[var(--space-3)] w-max max-md:min-w-full">
+              {/* Equal cells: every column takes the widest day chip's width, or an even share of the stretched row. */}
+              <div className="day-chip-grid grid grid-flow-col auto-cols-fr gap-[var(--space-3)] flex-1">
               {visibleDays.map((i) => {
                 const day = days[i];
                 if (!day) return null;
@@ -349,12 +342,14 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
                   </button>
                 );
               })}
+              </div>
+              {/* Outside the equal-width share, so its longer label does not widen every day chip. */}
               {onSchedulePath && hiddenDays.length > 0 && (
                 <button
                   type="button"
                   className={cn(
                     'py-1.5 px-3 rounded-full text-[length:var(--font-size-14)] font-semibold cursor-pointer',
-                    'whitespace-nowrap snap-center min-h-[44px] min-w-[64px] inline-flex items-center justify-center',
+                    'shrink-0 whitespace-nowrap snap-center min-h-[44px] min-w-[64px] inline-flex items-center justify-center',
                     'bg-bg-card border border-border-light text-text-secondary',
                     'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
                   )}
@@ -521,6 +516,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
         {showStageFilter && (
           <ScrollRow
             label="Filter by stage"
+            selectedKey={activeStages.join(',')}
             className="stage-filter-scroll w-full md:order-2 md:max-xl:order-4 md:w-auto md:flex-[1_1_8rem]"
             trackClassName="filter-stage flex gap-[var(--space-3)] flex-nowrap"
           >

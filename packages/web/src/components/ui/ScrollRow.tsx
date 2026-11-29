@@ -15,8 +15,6 @@ interface ScrollRowProps {
   trackClassName?: string;
   /** Change it to scroll the `aria-pressed="true"` chip fully into view. */
   selectedKey?: string | number;
-  /** Extra props for the scroller, such as gesture handlers. */
-  trackProps?: React.HTMLAttributes<HTMLDivElement>;
   children: React.ReactNode;
 }
 
@@ -24,8 +22,10 @@ interface ScrollRowProps {
  * A horizontal chip row that scrolls when its chips do not fit, with an edge fade and a
  * chevron on each side that has hidden chips. Both cues update as the row scrolls.
  */
-export default function ScrollRow({ label, className, trackClassName, selectedKey, trackProps, children }: ScrollRowProps) {
+export default function ScrollRow({ label, className, trackClassName, selectedKey, children }: ScrollRowProps) {
   const { ref, el, canScrollLeft, canScrollRight } = useScrollFade<HTMLDivElement>();
+  // Flips only when the row starts or stops overflowing (first layout, a folded panel opening, a resize), never on a user scroll.
+  const overflows = canScrollLeft || canScrollRight;
 
   useLayoutEffect(() => {
     if (!el || selectedKey === undefined || el.scrollWidth <= el.clientWidth) return;
@@ -36,13 +36,12 @@ export default function ScrollRow({ label, className, trackClassName, selectedKe
     const r = chip.getBoundingClientRect();
     if (r.left < box.left + EDGE) el.scrollBy({ left: r.left - box.left - EDGE });
     else if (r.right > box.right - EDGE) el.scrollBy({ left: r.right - box.right + EDGE });
-  }, [el, selectedKey]);
+  }, [el, selectedKey, overflows]);
 
   const chevron = 'pointer-events-none absolute top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary';
   return (
     <div className={cn('scroll-row relative min-w-0', canScrollLeft && 'fade-left', canScrollRight && 'fade-right', className)}>
       <div
-        {...trackProps}
         ref={ref}
         role="group"
         aria-label={label}

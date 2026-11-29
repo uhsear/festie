@@ -42,7 +42,10 @@ export function useScrollFade<T extends HTMLElement = HTMLDivElement>() {
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(check);
       resizeObserver.observe(el);
+      // A full-width scroller keeps its size when its chips widen (late web font, new label), so watch the content too.
+      if (el.firstElementChild) resizeObserver.observe(el.firstElementChild);
     }
+    void document.fonts?.ready.then(check);
 
     return () => {
       cancelAnimationFrame(rafId);

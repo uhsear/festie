@@ -195,6 +195,27 @@ export const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
   },
+  // Stage chips: layout only. The pill paints on stageChipBg, a sibling behind the label,
+  // because Android clips a Text that is a child of a rounded, bordered View.
+  stageChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[1],
+    paddingHorizontal: t.spacing[3],
+    paddingVertical: t.spacing[3],
+    minHeight: 44,
+  },
+  stageChipBg: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: t.radii.pill,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.secondary,
+  },
   // R3 outlined-secondary variant for the "My picks" chip. The SegmentedControl
   // already holds the solid-aqua primary fill; a second solid aqua fill (the
   // old filterChipActive) violates the single-accent-fill-per-screen rule.
