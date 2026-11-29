@@ -1,6 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { useState } from 'react';
+import { renderHook, act, render, screen, fireEvent } from '@testing-library/react';
 import { useScrollFade } from './useScrollFade';
+
+function mkEl(scrollLeft: number, clientWidth: number, scrollWidth: number): HTMLDivElement {
+  const el = document.createElement('div');
+  Object.defineProperty(el, 'scrollLeft', { configurable: true, value: scrollLeft });
+  Object.defineProperty(el, 'clientWidth', { configurable: true, value: clientWidth });
+  Object.defineProperty(el, 'scrollWidth', { configurable: true, value: scrollWidth });
+  return el;
+}
 
 describe('useScrollFade', () => {
   let _rafCallback: FrameRequestCallback | null = null;
@@ -34,19 +43,8 @@ describe('useScrollFade', () => {
     const { result } = renderHook(() => useScrollFade<HTMLDivElement>());
 
     // Simulate a DOM element with overflow
-    const mockEl = {
-      scrollLeft: 0,
-      clientWidth: 200,
-      scrollWidth: 500,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    } as unknown as HTMLDivElement;
-
-    // Manually assign the ref
-    Object.defineProperty(result.current.ref, 'current', {
-      writable: true,
-      value: mockEl,
-    });
+    const mockEl = mkEl(0, 200, 500);
+    act(() => result.current.ref(mockEl));
 
     act(() => {
       result.current.check();
@@ -59,18 +57,9 @@ describe('useScrollFade', () => {
   it('detects left scroll availability when scrolled right', () => {
     const { result } = renderHook(() => useScrollFade<HTMLDivElement>());
 
-    const mockEl = {
-      scrollLeft: 100,
-      clientWidth: 200,
-      scrollWidth: 500,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    } as unknown as HTMLDivElement;
+    const mockEl = mkEl(100, 200, 500);
 
-    Object.defineProperty(result.current.ref, 'current', {
-      writable: true,
-      value: mockEl,
-    });
+    act(() => result.current.ref(mockEl));
 
     act(() => {
       result.current.check();
@@ -83,18 +72,9 @@ describe('useScrollFade', () => {
   it('reports no scrolling when content fits within container', () => {
     const { result } = renderHook(() => useScrollFade<HTMLDivElement>());
 
-    const mockEl = {
-      scrollLeft: 0,
-      clientWidth: 500,
-      scrollWidth: 500,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    } as unknown as HTMLDivElement;
+    const mockEl = mkEl(0, 500, 500);
 
-    Object.defineProperty(result.current.ref, 'current', {
-      writable: true,
-      value: mockEl,
-    });
+    act(() => result.current.ref(mockEl));
 
     act(() => {
       result.current.check();
@@ -108,18 +88,9 @@ describe('useScrollFade', () => {
     const { result } = renderHook(() => useScrollFade<HTMLDivElement>());
 
     // scrollLeft of 1 should NOT trigger canScrollLeft (below 2px threshold)
-    const mockEl = {
-      scrollLeft: 1,
-      clientWidth: 200,
-      scrollWidth: 203, // difference of 2 — at threshold, should be false
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    } as unknown as HTMLDivElement;
+    const mockEl = mkEl(1, 200, 203);
 
-    Object.defineProperty(result.current.ref, 'current', {
-      writable: true,
-      value: mockEl,
-    });
+    act(() => result.current.ref(mockEl));
 
     act(() => {
       result.current.check();
@@ -132,18 +103,9 @@ describe('useScrollFade', () => {
   it('detects scroll when past the 2px threshold', () => {
     const { result } = renderHook(() => useScrollFade<HTMLDivElement>());
 
-    const mockEl = {
-      scrollLeft: 5,
-      clientWidth: 200,
-      scrollWidth: 500,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    } as unknown as HTMLDivElement;
+    const mockEl = mkEl(5, 200, 500);
 
-    Object.defineProperty(result.current.ref, 'current', {
-      writable: true,
-      value: mockEl,
-    });
+    act(() => result.current.ref(mockEl));
 
     act(() => {
       result.current.check();
@@ -161,5 +123,23 @@ describe('useScrollFade', () => {
     });
     expect(result.current.canScrollLeft).toBe(false);
     expect(result.current.canScrollRight).toBe(false);
+  });
+
+  it('attaches to a scroller that mounts after a skeleton, so a cold load still gets the fade', () => {
+    function Rail() {
+      const [ready, setReady] = useState(false);
+      const { ref, canScrollRight } = useScrollFade<HTMLDivElement>();
+      return ready ? (
+        <div ref={ref} data-testid="track" data-right={String(canScrollRight)} />
+      ) : (
+        <button type="button" onClick={() => setReady(true)}>load</button>
+      );
+    }
+    const spy = vi.spyOn(HTMLElement.prototype, 'addEventListener');
+    render(<Rail />);
+    fireEvent.click(screen.getByText('load'));
+    const track = screen.getByTestId('track');
+    expect(spy.mock.calls.some(([type], i) => type === 'scroll' && spy.mock.contexts[i] === track)).toBe(true);
+    spy.mockRestore();
   });
 });

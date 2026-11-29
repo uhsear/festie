@@ -259,45 +259,23 @@
   }
 }
 
-/* ── Stage filter scroll fade masks ──────────────────────────────────── */
-.stage-filter-scroll {
-  position: relative;
-  min-width: 0;
-  width: 100%;
-}
-.stage-filter-scroll .filter-stage {
+/* ── ScrollRow edge fades (components/ui/ScrollRow.tsx) ─────────────────
+   Each side with hidden chips fades over 32px; the chevron sits in that band. */
+.scroll-row .scroll-row-track {
   -webkit-mask-image: none;
   mask-image: none;
 }
-.stage-filter-scroll.fade-right:not(.fade-left) .filter-stage {
-  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+.scroll-row.fade-right:not(.fade-left) .scroll-row-track {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 32px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 32px), transparent 100%);
 }
-.stage-filter-scroll.fade-left:not(.fade-right) .filter-stage {
-  -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 28px), transparent 100%);
+.scroll-row.fade-left:not(.fade-right) .scroll-row-track {
+  -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 32px), transparent 100%);
+  mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 32px), transparent 100%);
 }
-.stage-filter-scroll.fade-left.fade-right .filter-stage {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
-}
-
-/* ── Day-tabs scroll fade masks (same pattern as stage-filter-scroll) ───── */
-.day-tabs-scroll .day-tabs {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-.day-tabs-scroll.fade-right:not(.fade-left) .day-tabs {
-  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 40px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 40px), transparent 100%);
-}
-.day-tabs-scroll.fade-left:not(.fade-right) .day-tabs {
-  -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 40px), transparent 100%);
-  mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 40px), transparent 100%);
-}
-.day-tabs-scroll.fade-left.fade-right .day-tabs {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
+.scroll-row.fade-left.fade-right .scroll-row-track {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 32px, #000 calc(100% - 32px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 32px, #000 calc(100% - 32px), transparent 100%);
 }
 
 /* ── SubHeader scroll rows: visible scrollbar on hover for mouse users ──
