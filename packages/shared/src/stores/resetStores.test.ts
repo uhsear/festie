@@ -9,6 +9,7 @@ import { useLiveLocationStore } from './liveLocationStore';
 import { useInboxStore } from './inboxStore';
 import { useOfflineReadinessStore } from './offlineReadinessStore';
 import { useNotificationPrefsStore, DEFAULT_NOTIFICATION_PREFS } from './notificationPrefsStore';
+import { useModerationStore } from './moderationStore';
 
 describe('resetAllStores', () => {
   beforeEach(() => {
@@ -56,6 +57,7 @@ describe('resetAllStores', () => {
     useLiveLocationStore.getState().startSharing('crew-1');
     useLiveLocationStore.getState().beginShare('crew-1', '2026-06-06T14:00:00.000Z', false);
     useFestivalModeStore.setState({ lowPowerMode: true });
+    useModerationStore.setState({ blockedUserIds: ['u9'], loaded: true });
     useOfflineReadinessStore.setState({
       byFestival: {
         'fest-1': {
@@ -156,6 +158,12 @@ describe('resetAllStores', () => {
     expect(state.prefs).toEqual(DEFAULT_NOTIFICATION_PREFS);
     expect(state.loaded).toBe(false);
     expect(state.error).toBeNull();
+  });
+
+  it('clears the blocked-user list so the next account does not inherit it', () => {
+    resetAllStores();
+    expect(useModerationStore.getState().blockedUserIds).toEqual([]);
+    expect(useModerationStore.getState().loaded).toBe(false);
   });
 
   it('clears crewBadgeSeen and the inbox', () => {

@@ -272,6 +272,8 @@ export interface InterestMark {
   sets?: string[];
   added?: string[];
   at?: string;
+  /** The priority the act's picks get when it converts; want-to-see when absent. */
+  priority?: Priority;
 }
 
 // SINGLE-SOURCING NOTE (Phase 3): NOT aliased to api.gen.ts

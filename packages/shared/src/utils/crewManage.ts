@@ -1,9 +1,11 @@
 import { MAX_CREWS_PER_FESTIVAL, MAX_OPEN_POLLS_PER_CREW } from '../constants/config';
 import type { Crew, CrewMember, Festival } from '../types/domain';
-import { festivalStatus, type FestivalStatus } from './festivalTime';
+import { festivalStatus, sortFestivalsForPicker, type FestivalStatus } from './festivalTime';
 
 // Shared crew-management logic and copy. Web and mobile both render these
 // strings and decisions, so they stay in one place.
+
+const KEEPS_PICKS = 'Your picks and notes stay with you.';
 
 /** Strings both apps show for crew management. */
 export const crewCopy = {
@@ -19,7 +21,8 @@ export const crewCopy = {
   added: (username: string) => `Added ${username}`,
   noUserCalled: (q: string) => `No user called "${q}". Check the spelling.`,
   handOverTitle: (crew: string) => `Who should own ${crew}?`,
-  handOverBody: 'Pick a new owner. Then you leave the crew.',
+  keepsPicks: KEEPS_PICKS,
+  handOverBody: `Pick a new owner. Then you leave the crew. ${KEEPS_PICKS}`,
   handOverConfirm: 'Hand over and leave',
   handedOverAndLeft: (crew: string, name: string) => `You left ${crew}. ${name} owns it now.`,
   handOverPartial: (crew: string, name: string) =>
@@ -45,11 +48,22 @@ export const crewCopy = {
       : `You're the only member of ${n} crews. They are deleted with your account after 30 days.`,
 };
 
-/** Adds the start year to a festival name that has none, so two years of one festival differ. */
-export function festivalLabel(f: Pick<Festival, 'name' | 'startDate'>): string {
-  if (/\b(19|20)\d{2}\b/.test(f.name)) return f.name;
-  if (/^\d{4}/.test(f.startDate ?? '')) return `${f.name} ${f.startDate.slice(0, 4)}`;
-  return f.name;
+type LabelledFestival = Pick<Festival, 'name' | 'startDate'> & { id?: string };
+
+const YEAR_IN_NAME = /\b(19|20)\d{2}\b/;
+const nameWithoutYear = (name: string): string =>
+  name.replace(/\b(19|20)\d{2}\b/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * The one festival label for every crew surface: the plain name, as the header and the picker show it.
+ * The start year is added only when another festival in `all` has the same name once years are ignored,
+ * so two editions of one festival stay apart.
+ */
+export function festivalLabel(f: LabelledFestival, all: readonly LabelledFestival[] = []): string {
+  if (YEAR_IN_NAME.test(f.name) || !/^\d{4}/.test(f.startDate ?? '')) return f.name;
+  const key = nameWithoutYear(f.name);
+  const clashes = all.some((other) => other !== f && other.id !== f.id && nameWithoutYear(other.name) === key);
+  return clashes ? `${f.name} ${f.startDate.slice(0, 4)}` : f.name;
 }
 
 export interface CrewFestivalGroup {
@@ -80,8 +94,6 @@ export function remindedUserIdsToday(
   );
 }
 
-const byStart = (a: Festival, b: Festival) => (a.startDate ?? '').localeCompare(b.startDate ?? '');
-
 export function groupCrewsByFestival(
   crews: Crew[],
   festivals: Festival[],
@@ -104,40 +116,41 @@ export function groupCrewsByFestival(
     const festival = known.get(id)!;
     return {
       festivalId: id,
-      label: festivalLabel(festival),
+      label: festivalLabel(festival, festivals),
       status: festivalStatus(festival, null, now),
       isCurrent: id === currentFestivalId,
       crews: list,
     };
   });
-  const festivalOf = (g: CrewFestivalGroup) => known.get(g.festivalId!)!;
-  const current = groups.filter((g) => g.isCurrent);
-  const upcoming = groups
-    .filter((g) => !g.isCurrent && g.status !== 'past')
-    .sort((a, b) => byStart(festivalOf(a), festivalOf(b)));
-  const past = groups
-    .filter((g) => !g.isCurrent && g.status === 'past')
-    .sort((a, b) => byStart(festivalOf(b), festivalOf(a)));
-  const ordered = [...current, ...upcoming, ...past];
+  // The picker order: upcoming, then undated, then past (most recently ended first).
+  const rank = new Map(sortFestivalsForPicker([...buckets.keys()].map((id) => known.get(id)!), now).map((f, i) => [f.id, i]));
+  const byRank = (a: CrewFestivalGroup, b: CrewFestivalGroup) => rank.get(a.festivalId!)! - rank.get(b.festivalId!)!;
+  // A past current festival is not pinned: it sorts with the other past ones.
+  const current = groups.filter((g) => g.isCurrent && g.status !== 'past');
+  const rest = groups.filter((g) => !current.includes(g)).sort(byRank);
+  const ordered = [...current, ...rest];
   if (unknown.length) {
     ordered.push({ festivalId: null, label: null, status: null, isCurrent: false, crews: unknown });
   }
   return ordered;
 }
 
-/** Festivals a new crew can belong to: not past, plus the current one. Current first. */
+/**
+ * Festivals a new crew can belong to: not past, plus the current one, in picker order.
+ * The current festival comes first unless it is past; a past current festival goes last.
+ */
 export function crewFestivalChoices(
   festivals: Festival[],
   currentFestivalId: string | null | undefined,
   now: Date = new Date(),
 ): Festival[] {
-  return festivals
-    .filter((f) => f.id === currentFestivalId || festivalStatus(f, null, now) !== 'past')
-    .sort((a, b) => {
-      if (a.id === currentFestivalId) return -1;
-      if (b.id === currentFestivalId) return 1;
-      return byStart(a, b);
-    });
+  const choices = sortFestivalsForPicker(
+    festivals.filter((f) => f.id === currentFestivalId || festivalStatus(f, null, now) !== 'past'),
+    now,
+  );
+  const i = choices.findIndex((f) => f.id === currentFestivalId && festivalStatus(f, null, now) !== 'past');
+  if (i > 0) choices.unshift(...choices.splice(i, 1));
+  return choices;
 }
 
 export function crewCapState(

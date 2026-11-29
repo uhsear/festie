@@ -10,7 +10,7 @@
 
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
-import { fontFamily, letterSpacing } from '../packages/shared/src/tokens/typography';
+import { fontFamily, letterSpacing, wordSpacing } from '../packages/shared/src/tokens/typography';
 
 type Palette = typeof colors | typeof colorsDaylight;
 
@@ -66,7 +66,7 @@ export const fontFaceCss = [
 export const baseCss = `* { box-sizing: border-box; }
 body { margin: 0; background: var(--ds-bg); color: var(--ds-text); font-family: ${FONT_BODY}; line-height: 1.5; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 h1, h2, h3, h4, h5, h6 { font-weight: 600; line-height: 1.2; text-wrap: balance; }
-h1 { font-family: ${FONT_DISPLAY}; font-weight: 700; letter-spacing: ${letterSpacing.display}em; }
+h1 { font-family: ${FONT_DISPLAY}; font-weight: 700; letter-spacing: ${letterSpacing.display}em; word-spacing: ${wordSpacing.display}em; }
 p, li { text-wrap: pretty; }
 time, .ds-time { font-variant-numeric: tabular-nums; }`;
 

@@ -30,6 +30,20 @@ describe('planInterestConversion', () => {
     assert.equal(result.changed, true);
   });
 
+  test('a mark with a priority converts to picks at that priority, and a reopened mark keeps it', () => {
+    const result = plan({
+      marks: { a: { state: 'open', priority: 'must' } },
+      picks: { s2: 'maybe' },
+      cover: { a: cover('scheduled', ['s1', 's2']) },
+      existingSetIds: new Set(['s1', 's2']),
+    });
+    // The existing maybe pick is never touched.
+    assert.deepEqual(result.added, { s1: 'must' });
+    assert.deepEqual(result.marks.a, { state: 'converted', sets: ['s1', 's2'], added: ['s1'], at: NOW, priority: 'must' });
+    const reopened = plan({ marks: { a: { state: 'converted', sets: ['gone'], priority: 'maybe' } }, cover: { a: cover('announced') } });
+    assert.deepEqual(reopened.marks.a, { state: 'open', priority: 'maybe' });
+  });
+
   test('a mark lists as `added` only the picks conversion made, not ones the profile already had', () => {
     const result = plan({
       marks: { a: { state: 'open' } },

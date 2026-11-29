@@ -423,6 +423,7 @@ describe('POST /crews/:crewId/expenses/settle — payee push', () => {
     assert.equal(push.body, 'cara marked $20.00 paid to you. Open Festie to confirm you got it.');
     assert.equal(push.data.crewId, 'crew-1');
     assert.equal(push.data.expenseId, 'exp-new');
+    assert.equal(push.actorId, 'user-c');
     assert.equal(push.data.deepLink, 'https://festie.us/crew?tab=money');
     assert.equal(push.threadId, 'crew-money-crew-1');
   });
@@ -464,6 +465,7 @@ describe('POST /crews/:crewId/expenses/:expenseId/confirm', () => {
     assert.equal(pushes[0][0].userId, 'user-c');
     assert.equal(pushes[0][0].title, 'Payment not received');
     assert.equal(pushes[0][0].body, "sam99 says your $20.00 payment hasn't arrived. Check with them.");
+    assert.equal(pushes[0][0].actorId, 'user-b');
   });
 
   test('"received" logs a confirmation and sends no push', async () => {
@@ -528,6 +530,8 @@ describe('POST /crews/:crewId/expenses/remind', () => {
     assert.equal(pushes[0][0].userId, 'user-b');
     assert.equal(pushes[0][0].title, 'Settle-up reminder');
     assert.equal(pushes[0][0].body, 'alex sent a reminder: you owe them $12.40.');
+    // send() drops it when the debtor blocked the creditor.
+    assert.equal(pushes[0][0].actorId, 'user-a');
     assert.equal(deps.stores.activity.log.mock.callCount(), 0, 'a nudge is private');
 
     deps.stores.expenses.recordReminder = mock.fn(async () => false);

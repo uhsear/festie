@@ -34,6 +34,10 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
   const scheduleView = useFestivalStore((s) => s.scheduleView);
   const setScheduleView = useFestivalStore((s) => s.setScheduleView);
 
+  const sets = useFestivalStore((s) => s.sets) ?? [];
+  // The grid lays sets out by time, so while no set has a time (or there is no set yet) only Cards shows every act.
+  const views = !sets.some((set) => set.startTime && set.endTime) ? VIEWS.filter((v) => v.key !== '/grid') : VIEWS;
+
   const activeKey = location.pathname === '/' ? '/cards' : location.pathname;
 
   // Remember the view the person chose. `/` is an alias nobody chose, so it is not recorded.
@@ -45,7 +49,7 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
   return (
     <nav className={cn('ml-auto shrink-0', className)} aria-label="Schedule view">
       <div className="flex gap-0.5 p-0.5 rounded-full bg-bg-secondary">
-        {VIEWS.map(({ key, label, Icon }) => {
+        {views.map(({ key, label, Icon }) => {
           const active = key === activeKey;
           return (
             <Link

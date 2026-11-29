@@ -125,6 +125,7 @@
       "package": "us.festie.app",
       "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
+        "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
@@ -209,7 +210,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Festie to access your photos to set your avatar."
+          "photosPermission": "Allow Festie to access your photos to set your avatar.",
+          "microphonePermission": false
         }
       ],
       [
@@ -257,6 +259,7 @@
         "expo-camera",
         {
           "cameraPermission": "Festie uses the camera to scan a friend's plan QR code so they can join your festival plan offline.",
+          "microphonePermission": false,
           "recordAudioAndroid": false
         }
       ],

@@ -5,6 +5,7 @@ import {
   groupFestivalsByStatus,
   festivalTimeLabel,
   festivalLoadState,
+  festivalPickerSections,
   isFestivalOver,
   hasSetStarted,
   isValidTimeZone,
@@ -268,6 +269,64 @@ describe('groupFestivalsByStatus', () => {
   });
 });
 
+describe('festivalPickerSections', () => {
+  it('lists a past edition last, under Past, even when a later edition of its series is upcoming', () => {
+    const sections = festivalPickerSections(
+      [
+        fest({ id: 'fk-2026', name: 'Forbidden Kingdom 2026', startDate: '2026-03-06', endDate: '2026-03-08', seriesId: 'fk' }),
+        fest({ id: 'fk-2027', name: 'Forbidden Kingdom 2027', startDate: '2027-03-05', endDate: '2027-03-07', seriesId: 'fk' }),
+        fest({ id: 'tba', name: 'Cyclops Cove', startDate: '', endDate: '' }),
+        fest({ id: 'edc', name: 'EDC Orlando 2026', startDate: '2026-11-06', endDate: '2026-11-08' }),
+        fest({ id: 'live', name: 'Night Circus', startDate: '2026-11-28', endDate: '2026-11-30' }),
+        fest({ id: 'nc-2026', name: 'North Coast 2026', startDate: '2026-12-04', endDate: '2026-12-05' }),
+      ],
+      new Date('2026-11-29T12:00:00'),
+    );
+    expect(sections.map((s) => [s.key, s.heading, s.items.map((f) => f.id)])).toEqual([
+      ['live', 'Live now', ['live']],
+      ['upcoming', 'Upcoming', ['nc-2026', 'fk-2027']],
+      ['undated', 'Dates to come', ['tba']],
+      ['past', 'Past', ['edc', 'fk-2026']],
+    ]);
+  });
+
+  it('leaves out empty sections', () => {
+    const sections = festivalPickerSections(
+      [fest({ id: 'old', startDate: '2026-05-01', endDate: '2026-05-02' })],
+      new Date('2026-11-29T12:00:00'),
+    );
+    expect(sections.map((s) => s.key)).toEqual(['past']);
+    expect(festivalPickerSections([], new Date('2026-11-29T12:00:00'))).toEqual([]);
+  });
+});
+
+describe('groupFestivalsByStatus picker order', () => {
+  it('orders past by end date, most recent first', () => {
+    const g = groupFestivalsByStatus(
+      [
+        fest({ id: 'short', startDate: '2026-05-01', endDate: '2026-05-02' }),
+        fest({ id: 'long', startDate: '2026-05-01', endDate: '2026-05-10' }),
+      ],
+      new Date('2026-11-29T12:00:00'),
+    );
+    expect(g.past.map((x) => x.id)).toEqual(['long', 'short']);
+  });
+
+  it('honours the festival time zone when deciding past', () => {
+    // 09:30 UTC = 01:30 in Los Angeles: still the last night there, past in UTC+ zones.
+    const now = new Date('2026-11-29T09:30:00Z');
+    const g = groupFestivalsByStatus(
+      [
+        fest({ id: 'la', startDate: '2026-11-27', endDate: '2026-11-28', timeZone: 'America/Los_Angeles' }),
+        fest({ id: 'tokyo', startDate: '2026-11-27', endDate: '2026-11-28', timeZone: 'Asia/Tokyo' }),
+      ],
+      now,
+    );
+    expect(g.live.map((x) => x.id)).toEqual(['la']);
+    expect(g.past.map((x) => x.id)).toEqual(['tokyo']);
+  });
+});
+
 describe('sortFestivalsForPicker / pickDefaultFestival', () => {
   const now = new Date(2026, 8, 5, 12, 0); // 2026-09-05 12:00 local
   const live = fest({ id: 'live', startDate: '2026-09-04', endDate: '2026-09-06' });
@@ -279,6 +338,28 @@ describe('sortFestivalsForPicker / pickDefaultFestival', () => {
   it('orders live, then soonest upcoming, then most recent past', () => {
     const sorted = sortFestivalsForPicker([oldPast, later, recentPast, live, soon], now);
     expect(sorted.map((f) => f.id)).toEqual(['live', 'soon', 'later', 'recent', 'old']);
+  });
+
+  it('puts undated festivals after dated upcoming ones and before past ones', () => {
+    const undated = fest({ id: 'tba', startDate: '', endDate: '' });
+    const sorted = sortFestivalsForPicker([recentPast, undated, soon], now);
+    expect(sorted.map((f) => f.id)).toEqual(['soon', 'tba', 'recent']);
+  });
+
+  it('orders undated festivals by name, as the main pickers do', () => {
+    const zed = fest({ id: 'zed', name: 'Zed', startDate: '', endDate: '' });
+    const abe = fest({ id: 'abe', name: 'Abe', startDate: '', endDate: '' });
+    expect(sortFestivalsForPicker([zed, abe], now).map((f) => f.id)).toEqual(['abe', 'zed']);
+  });
+
+  it('orders past by end date, most recent first', () => {
+    const shortRun = fest({ id: 'short', startDate: '2026-05-01', endDate: '2026-05-02' });
+    const longRun = fest({ id: 'long', startDate: '2026-05-01', endDate: '2026-05-10' });
+    expect(sortFestivalsForPicker([shortRun, longRun], now).map((f) => f.id)).toEqual(['long', 'short']);
+  });
+
+  it('opens the soonest dated festival over an undated one', () => {
+    expect(pickDefaultFestival([fest({ id: 'tba', startDate: '', endDate: '' }), later, soon], now)?.id).toBe('soon');
   });
 
   it('picks the live festival by default', () => {

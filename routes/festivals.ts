@@ -367,6 +367,8 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
             scheduleProgress: scheduleProgress(festival),
             startDate: dates[0] || null,
             endDate: dates[dates.length - 1] || null,
+            // Lets clients decide upcoming/past in the festival's own zone, not the device's.
+            timeZone: festival.timeZone ?? null,
             slug: festival.slug ?? null,
             seriesId: festival.seriesId ?? null,
             published: !!festival.publishedAt,

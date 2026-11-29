@@ -4,6 +4,7 @@ import { Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native'
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useInterest } from '@festie/shared/hooks/useInterest';
+import { useInterestClear } from '@festie/shared/hooks/usePickClear';
 import { artistLinkEntries, spotifyAttributionFor } from '@festie/shared/utils';
 import { enrichArtistTarget } from '@festie/shared/utils/artistSheet';
 import { genreChipLabel } from '@festie/shared/constants';
@@ -11,6 +12,8 @@ import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import Avatar from './Avatar';
 import SheetShell from './SheetShell';
 import SpotifyAttribution from './SpotifyAttribution';
+import { PickControl } from './SetCardMobile';
+import { undoNotifier } from '../lib/undoNotifier';
 
 /** The filled or empty "Interested" toggle on one act. A guest's mark stays on the device. */
 export function InterestToggle({ entryId, name }: { entryId: string; name: string }) {
@@ -34,7 +37,28 @@ export function InterestToggle({ entryId, name }: { entryId: string; name: strin
 }
 
 /**
- * The one artist sheet: each artist's photo, genres and links, plus the Interested toggle for an announced
+ * Must, Want or Maybe on an act with no set yet: the same control and the same mark as its card, so the
+ * sheet never turns a Must into Want or drops it. Clearing offers Undo, as on the card.
+ */
+export function InterestPickRow({ entryId, name }: { entryId: string; name: string }) {
+  const { priority, setPriority } = useInterest(entryId);
+  const clearInterest = useInterestClear(undoNotifier);
+  return (
+    <PickControl
+      artistName={name}
+      myPick={priority}
+      pending={null}
+      onPick={(next) => {
+        if (next === null) clearInterest(entryId, name);
+        // setInterestPriority rolls the mark back and sets the store error when the write fails.
+        else setPriority(next).catch(() => {});
+      }}
+    />
+  );
+}
+
+/**
+ * The one artist sheet: each artist's photo, genres and links, plus the pick row for an announced
  * act. Every artist name in the app opens it through useArtistSheetStore. The root layout mounts it for
  * ordinary screens. The set screen is a native form sheet, and iOS cannot present a second modal from the
  * root while that sheet is up, so the set screen mounts its own copy with `inSetSheet`. Only the copy that
@@ -91,7 +115,7 @@ export default function ArtistSheetHost({ inSetSheet = false }: { inSetSheet?: b
           </ScrollView>
           {shown.entryId ? (
             <View style={styles.sheetFooter}>
-              <InterestToggle entryId={shown.entryId} name={shown.title} />
+              <InterestPickRow entryId={shown.entryId} name={shown.title} />
             </View>
           ) : null}
         </>

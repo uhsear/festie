@@ -30,6 +30,14 @@ describe('PhaseHomeActions', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('puts a trailing chip in the same row as the shortcuts, before the dismiss button', () => {
+    const actions = [{ key: 'crew', kind: 'link', label: 'Invite your crew', a11y: 'Open crew' }] as const;
+    render(<PhaseHomeActions actions={[...actions]} onDismiss={() => {}} trailing={<button type="button">Download for offline</button>} />);
+    const row = screen.getByRole('button', { name: 'Open crew' }).parentElement!;
+    const buttons = [...row.querySelectorAll('button')].map((b) => b.textContent || b.getAttribute('aria-label'));
+    expect(buttons).toEqual(['Invite your crew', 'Download for offline', 'Hide these shortcuts']);
+  });
+
   it('renders a dismiss button only when onDismiss is given', () => {
     const onDismiss = vi.fn();
     const actions = [{ key: 'crew', kind: 'link', label: 'Invite your crew', a11y: 'Open crew' }] as const;

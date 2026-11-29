@@ -286,6 +286,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 |---|---|---|---|
 | `cn` | `packages/web/src/lib/utils.ts:4` | clsx + merge class helper used by all ui/ components. | `packages/web/src/components/ui/Switch.tsx:1` |
 | `downloadExport` | `packages/web/src/lib/downloadExport.ts` | Saves the account export JSON. | `packages/web/src/components/account/DataExportSection.tsx:6` |
+| `ScrollRow / useScrollFade` | `packages/web/src/components/ui/ScrollRow.tsx` | Horizontal chip row that scrolls when it overflows. It shows an edge fade and a chevron on each side with hidden chips, and scrolls the pressed chip into view. | `packages/web/src/components/layout/SubHeader.tsx` |
 
 ## Add a mobile screen
 
@@ -324,6 +325,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `AdminFields (LabeledTextInput, ModalSelect, TimeField, isValidTime)` | `packages/mobile/components/admin/AdminFields.tsx` | Admin form primitives that are core-RN only so they stay OTA-able. They cover text input, option picker, time and hex fields. | `packages/mobile/app/admin/festival-edit.tsx:870` |
 | `sanitizeAmountInput / parseHomeBaseTime` | `packages/mobile/lib/expenseView.ts` | Input sanitising and validation for money and clock text fields. parseHomeBaseTime is in lib/homeBaseTime.ts. | `packages/mobile/components/CrewHomeBase.tsx:57` |
 | `Sheet pattern (to be BottomSheet)` | `packages/mobile/components/FestivalChoiceSheet.tsx` | The reference bottom sheet: Modal slide, shade[9] backdrop, paddingBottom spacing[5]+insets.bottom. Copy this shape until a shared BottomSheet exists. Do not copy the OfflineBanner sheet. | `packages/mobile/components/FestivalChoiceSheet.tsx:21` |
+| `FadeScrollRow / EndFade / useScrollMore` | `packages/mobile/components/EndFade.tsx` | Horizontal ScrollView with a fade and chevron on each side with hidden content. Use EndFade with useScrollMore when the row needs its own ScrollView ref. | `packages/mobile/components/schedule/ScheduleControls.tsx` |
 | `ConfirmDialog` | `packages/mobile/components/admin/ConfirmDialog.tsx` | Centred confirm or cancel dialog on core Modal, with a sibling backdrop for a11y. | `packages/mobile/app/admin/users.tsx:520` |
 | `useReauthPrompt / ReauthDialog` | `packages/mobile/components/admin/ReauthDialog.tsx` | Re-authentication prompt. useReauthPrompt() returns ask() and a reauthDialog node to render once. | `packages/mobile/components/AccountDangerSection.tsx:57` |
 

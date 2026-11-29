@@ -328,6 +328,8 @@ export const festivalListItemResponseSchema = z.object({
   scheduleProgress: z.enum(['times', 'days', 'lineup']).nullable().optional(),
   startDate: z.string().nullable(),
   endDate: z.string().nullable(),
+  /** IANA zone the festival runs in; null when unset. */
+  timeZone: z.string().nullable().optional(),
   slug: z.string().nullable().optional(),
   // Admin list only; the public list leaves it out.
   seriesId: z.string().nullable().optional(),
@@ -368,6 +370,7 @@ const interestMarkResponseSchema = z.object({
   state: z.enum(['open', 'converted']),
   sets: z.array(z.string()).optional(),
   at: z.string().optional(),
+  priority: pickPriorityResponseSchema.optional(),
 });
 
 export const profileResponseSchema = z.object({

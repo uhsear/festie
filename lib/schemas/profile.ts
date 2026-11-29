@@ -35,6 +35,13 @@ export const profileUpdateSchema = z
     // Interest marks travel as deltas, never as a whole map, so two devices cannot erase each other's marks.
     interestAdd: z.array(identifier).max(50).optional(),
     interestRemove: z.array(identifier).max(50).optional(),
+    // The priority the act's picks get when it converts. An id with no mark gets an open mark.
+    interestPriority: z
+      .record(identifier, pickValue)
+      .refine((d) => Object.keys(d).length > 0 && Object.keys(d).length <= 50, {
+        message: 'interestPriority needs 1 to 50 acts',
+      })
+      .optional(),
   })
   .refine((d) => Object.keys(d).some((k) => (d as Record<string, unknown>)[k] !== undefined), {
     message: 'At least one field required',

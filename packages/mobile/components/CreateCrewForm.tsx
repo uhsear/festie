@@ -46,7 +46,8 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
     () => crewFestivalChoices(festivals, currentFestival?.id),
     [festivals, currentFestival?.id],
   );
-  const chosen = choices.find((f) => f.id === pickedId) ?? choices.find((f) => f.id === currentFestival?.id) ?? choices[0];
+  // choices puts the current festival first unless it is past, as on web.
+  const chosen = choices.find((f) => f.id === pickedId) ?? choices[0];
   const cap = crewCapState(crews, chosen?.id);
   const trimmed = name.trim();
   const canSubmit = !!chosen && !cap.atCap && !!trimmed && !busy;
@@ -90,7 +91,7 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
       {chosen ? (
         <View style={styles.festivalRow}>
           <Text style={styles.festivalText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {crewCopy.createFor(festivalLabel(chosen))}
+            {crewCopy.createFor(festivalLabel(chosen, festivals))}
           </Text>
           {choices.length >= 2 ? (
             <TouchableOpacity
@@ -133,7 +134,7 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
       <FestivalChoiceSheet
         visible={choosing}
         title="Choose a festival"
-        options={choices.map((f) => ({ id: f.id, label: festivalLabel(f) }))}
+        options={choices.map((f) => ({ id: f.id, label: festivalLabel(f, festivals) }))}
         onSelect={(id) => {
           setPickedId(id);
           setChoosing(false);

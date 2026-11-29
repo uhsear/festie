@@ -37,8 +37,21 @@ const past = fest('past', 'Lost Lands 2026', '2026-09-18');
 const oldPast = fest('old', 'Tomorrowland', '2025-07-18');
 
 describe('festivalLabel', () => {
-  it('adds the start year when the name has none', () => {
-    expect(festivalLabel({ name: 'EDC Orlando', startDate: '2026-11-06' })).toBe('EDC Orlando 2026');
+  it('keeps the plain name when no other festival shares it', () => {
+    expect(festivalLabel({ name: 'EDC Orlando', startDate: '2026-11-06' })).toBe('EDC Orlando');
+    expect(festivalLabel(current, [current, upcoming, past])).toBe('EDC Orlando');
+  });
+  it('adds the start year only when two festivals share a name', () => {
+    const a = { id: 'a', name: 'Sunfest', startDate: '2026-05-01' };
+    const b = { id: 'b', name: 'Sunfest', startDate: '2027-05-01' };
+    expect(festivalLabel(a, [a, b])).toBe('Sunfest 2026');
+    expect(festivalLabel(b, [a, b])).toBe('Sunfest 2027');
+  });
+  it('matches names ignoring a year and case', () => {
+    const a = { id: 'a', name: 'Fest', startDate: '2026-05-01' };
+    const b = { id: 'b', name: 'FEST 2027', startDate: '2027-05-01' };
+    expect(festivalLabel(a, [a, b])).toBe('Fest 2026');
+    expect(festivalLabel(b, [a, b])).toBe('FEST 2027');
   });
   it('keeps a name that has a year', () => {
     expect(festivalLabel({ name: 'Lost Lands 2026', startDate: '2026-09-18' })).toBe('Lost Lands 2026');
@@ -58,6 +71,7 @@ describe('groupCrewsByFestival', () => {
     expect(groups[0]!.isCurrent).toBe(true);
     expect(groups[2]!.status).toBe('past');
     expect(groups[3]!.label).toBeNull();
+    expect(groups[0]!.label).toBe('EDC Orlando');
     expect(groups[3]!.crews.map((c) => c.id)).toEqual(['d', 'e']);
   });
 
@@ -65,6 +79,14 @@ describe('groupCrewsByFestival', () => {
     const crews = [crew('a', 'old'), crew('b', 'past'), crew('c', 'later'), crew('d', 'up')];
     const groups = groupCrewsByFestival(crews, festivals, null, NOW);
     expect(groups.map((g) => g.festivalId)).toEqual(['up', 'later', 'past', 'old']);
+  });
+
+  it('puts undated festivals after dated upcoming ones and sorts a past current festival with past', () => {
+    const tba = fest('tba', 'Cyclops Cove', '');
+    const crews = [crew('a', 'tba'), crew('b', 'old'), crew('c', 'up'), crew('d', 'past')];
+    const groups = groupCrewsByFestival(crews, [...festivals, tba], 'past', NOW);
+    expect(groups.map((g) => g.festivalId)).toEqual(['up', 'tba', 'past', 'old']);
+    expect(groups[2]!.isCurrent).toBe(true);
   });
 
   it('keeps server order inside a group and puts optimistic crews with unknown festivals last', () => {
@@ -91,9 +113,14 @@ describe('crewFestivalChoices', () => {
     const out = crewFestivalChoices([later, past, upcoming, current], 'cur', NOW);
     expect(out.map((f) => f.id)).toEqual(['cur', 'up', 'later']);
   });
-  it('keeps the current festival when it is past', () => {
-    const out = crewFestivalChoices([upcoming, past], 'past', NOW);
-    expect(out.map((f) => f.id)).toEqual(['past', 'up']);
+  it('keeps a past current festival but lists it last', () => {
+    const out = crewFestivalChoices([past, upcoming], 'past', NOW);
+    expect(out.map((f) => f.id)).toEqual(['up', 'past']);
+  });
+  it('puts undated festivals after dated upcoming ones', () => {
+    const tba = fest('tba', 'Cyclops Cove', '');
+    const out = crewFestivalChoices([tba, later, upcoming], null, NOW);
+    expect(out.map((f) => f.id)).toEqual(['up', 'later', 'tba']);
   });
   it('returns an empty list for no festivals', () => {
     expect(crewFestivalChoices([], 'cur', NOW)).toEqual([]);
@@ -239,4 +266,11 @@ describe('remindedUserIdsToday', () => {
 it('words the crew-full notice for owners and members', () => {
   expect(crewCopy.inviteCrewFull(true)).toBe('Crew is full. Remove a member to invite.');
   expect(crewCopy.inviteCrewFull(false)).toBe('Crew is full. Ask the owner to make room.');
+});
+
+describe('keepsPicks copy', () => {
+  it('appears in the hand-over body', () => {
+    expect(crewCopy.keepsPicks).toBe('Your picks and notes stay with you.');
+    expect(crewCopy.handOverBody).toContain(crewCopy.keepsPicks);
+  });
 });

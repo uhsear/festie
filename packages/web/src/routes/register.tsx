@@ -34,14 +34,13 @@ export default function RegisterPage() {
 const FIELD_IDS: Record<RegisterField, string> = {
   username: 'register-username',
   password: 'register-password',
-  confirmPassword: 'register-confirm-password',
   dateOfBirth: 'register-dob',
   email: 'register-email',
   tosAccepted: 'authTos',
 };
 
 // Screen order; the first invalid field in this order takes focus.
-const FIELD_ORDER: RegisterField[] = ['username', 'email', 'password', 'confirmPassword', 'dateOfBirth', 'tosAccepted'];
+const FIELD_ORDER: RegisterField[] = ['username', 'email', 'password', 'dateOfBirth', 'tosAccepted'];
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -53,7 +52,6 @@ function RegisterPageInner() {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [email, setEmail] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [tosAccepted, setTosAccepted] = useState(false);
@@ -66,7 +64,7 @@ function RegisterPageInner() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
-    const found = validateRegister({ username, password, confirmPassword, email, dateOfBirth, tosAccepted });
+    const found = validateRegister({ username, password, email, dateOfBirth, tosAccepted });
     setErrors(found);
     const first = firstInvalidField(found, FIELD_ORDER);
     if (first) {
@@ -78,7 +76,6 @@ function RegisterPageInner() {
       const { emailVerificationSent } = await register({
         username,
         password,
-        confirmPassword,
         dateOfBirth,
         tosAccepted,
         email: email.trim(),
@@ -113,7 +110,7 @@ function RegisterPageInner() {
     <AuthLayout phoneSample>
       <InviteBanner />
 
-      <AuthTabs active="register" variant="split" />
+      <AuthTabs active="register" />
 
       <form
         className="w-full max-w-[360px] relative z-[1] text-left"
@@ -179,27 +176,11 @@ function RegisterPageInner() {
 
         <div className="mb-3">
           <Input
-            id={FIELD_IDS.confirmPassword}
-            label="Confirm password"
-            isPassword
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(e) => {
-              setConfirmPassword(e.target.value);
-              clearError('confirmPassword');
-            }}
-            disabled={isLoading}
-            error={errors.confirmPassword}
-          />
-        </div>
-
-        <div className="mb-3">
-          <Input
             id={FIELD_IDS.dateOfBirth}
             label="Date of birth"
             type="date"
             max={todayIso()}
-            helperText="You must be 18 or older"
+            helperText={AUTH_COPY.dobHint}
             value={dateOfBirth}
             onChange={(e) => {
               setDateOfBirth(e.target.value);

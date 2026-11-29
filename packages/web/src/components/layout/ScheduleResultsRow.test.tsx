@@ -33,6 +33,12 @@ vi.mock('@festie/shared/hooks', () => ({
   }),
 }));
 
+let entryCards: unknown[] = [];
+vi.mock('@festie/shared/hooks/useAnnouncedLineup', () => ({
+  useAnnouncedLineup: () => ({}),
+  useUnscheduledCards: () => entryCards,
+}));
+
 vi.mock('@tanstack/react-router', () => ({
   useLocation: () => ({ pathname: '/cards' }),
 }));
@@ -41,10 +47,19 @@ afterEach(() => {
   storeState.activeStages = [];
   storeState.activeGenres = [];
   viewAs = null;
+  entryCards = [];
+  storeState.searchQuery = '';
   vi.clearAllMocks();
 });
 
 describe('ScheduleResultsRow', () => {
+  it('counts the cards for acts with no set on Cards, so a search reads the cards on screen', () => {
+    storeState.searchQuery = 'ada';
+    entryCards = [{}, {}, {}];
+    render(<ScheduleResultsRow />);
+    expect(screen.getByText('5 sets')).toBeInTheDocument();
+  });
+
   it('renders nothing with no filter', () => {
     const { container } = render(<ScheduleResultsRow />);
     expect(container).toBeEmptyDOMElement();
@@ -59,6 +74,13 @@ describe('ScheduleResultsRow', () => {
     expect(storeState.setOnlyMine).toHaveBeenCalledWith(false);
     expect(storeState.setActiveStages).toHaveBeenCalledWith([]);
     expect(storeState.setHiddenDays).not.toHaveBeenCalled();
+  });
+
+  it('sits on the page gutter at every width, in line with the toolbar above it', () => {
+    storeState.activeStages = ['s1'];
+    const { container } = render(<ScheduleResultsRow />);
+    expect(container.firstElementChild).toHaveClass('px-6');
+    expect((container.firstElementChild as HTMLElement).className).not.toContain('px-[var(--space-3)]');
   });
 
   it('shows for a genre filter alone and Clear all clears genres', () => {

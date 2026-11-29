@@ -2,7 +2,7 @@ import type { FestivalSet, Stage, Priority, Profile } from '../types/domain';
 import type { FestivalPhase } from './festivalTime';
 import { foldLetters, setMatchesSearch } from './setSearch';
 import { byStartTime } from './scheduleFormat';
-import { artistDisplayName, formatTime } from './format';
+import { artistDisplayName } from './format';
 import { setGenres } from './discover';
 
 export type ScheduleView = 'cards' | 'timeline' | 'grid';
@@ -71,6 +71,16 @@ function groupRuns(
   return groups;
 }
 
+/** '4-5 PM' (en dash): a bucket of start hours, so it never reads as the time of a 4:30 set. */
+export function hourBucketLabel(hour: number): string {
+  const end = (hour + 1) % 24;
+  const h12 = (h: number) => h % 12 || 12;
+  const ap = (h: number) => (h < 12 ? 'AM' : 'PM');
+  return ap(hour) === ap(end)
+    ? `${h12(hour)}–${h12(end)} ${ap(hour)}`
+    : `${h12(hour)} ${ap(hour)}–${h12(end)} ${ap(end)}`;
+}
+
 /**
  * Cards sections. Time: by start hour in festival-day order, so after-midnight
  * sets stay at the end of their festival day (T1); TBA sets last. Stage: festival
@@ -107,7 +117,7 @@ export function groupScheduleSets(
   return groupRuns(
     sorted,
     (s) => (s.startTime ? s.startTime.slice(0, 2) : 'tba'),
-    (key) => (key === 'tba' ? 'TBA' : formatTime(`${key}:00`)),
+    (key) => (key === 'tba' ? 'TBA' : hourBucketLabel(Number(key))),
   );
 }
 
@@ -115,6 +125,23 @@ type Picks = Record<string, Priority | null | undefined> | null | undefined;
 
 export function hasAnyPick(picks: Picks): boolean {
   return !!picks && Object.values(picks).some(Boolean);
+}
+
+type Marks = Record<string, { state: string }> | null | undefined;
+
+/**
+ * Picks plus open interest marks (the picks on acts with no set yet). A converted mark already
+ * counts as its picks. Every "has the viewer picked anything" check reads this, so "My picks" works
+ * on a festival whose acts have no sets.
+ */
+export function pickOrMarkCount(picks: Picks, marks: Marks): number {
+  const pickCount = picks ? Object.values(picks).filter(Boolean).length : 0;
+  const markCount = marks ? Object.values(marks).filter((mark) => mark.state === 'open').length : 0;
+  return pickCount + markCount;
+}
+
+export function hasAnyPickOrMark(picks: Picks, marks: Marks): boolean {
+  return pickOrMarkCount(picks, marks) > 0;
 }
 
 export function isStageFilterActive(activeStages: readonly string[], stageCount: number): boolean {
@@ -164,7 +191,7 @@ export const viewAsButtonLabel = (name: string): string => `View as ${name}`;
 export const viewAsPicksLabel = (name: string): string => `${name}'s picks`;
 
 /**
- * Stage, genre, then "My picks" (only when a pick exists), then search. Does not filter by day.
+ * Stage, genre, then "My picks" (only when a pick or mark exists), then search. Does not filter by day.
  * `viewAsPicks` always filters, even when empty, and replaces "My picks".
  */
 export function filterScheduleSets(
@@ -174,6 +201,8 @@ export function filterScheduleSets(
     stages: readonly Stage[];
     onlyMine: boolean;
     picks: Picks;
+    /** The viewer's interest marks: with only marks, "My picks" still applies and keeps no set. */
+    marks?: Marks;
     query: string;
     /** Empty or missing means off. */
     genres?: readonly string[];
@@ -184,7 +213,7 @@ export function filterScheduleSets(
   const wantedGenres = new Set((o.genres ?? []).map((g) => g.toLocaleLowerCase()));
   const stageOn = isStageFilterActive(o.activeStages, o.stages.length);
   const viewAsOn = o.viewAsPicks !== undefined;
-  const mineOn = !viewAsOn && o.onlyMine && hasAnyPick(o.picks);
+  const mineOn = !viewAsOn && o.onlyMine && hasAnyPickOrMark(o.picks, o.marks);
   return sets.filter((set) => {
     if (stageOn && !o.activeStages.includes(set.stageId)) return false;
     if (wantedGenres.size > 0 && !setGenres(set).some((g) => wantedGenres.has(g.toLocaleLowerCase()))) return false;
@@ -283,6 +312,11 @@ export function searchHiddenByFilters(
   stages: readonly Stage[],
 ): boolean {
   return query.trim() !== '' && daySets.some((s) => setMatchesSearch(s, query, stages as Stage[]));
+}
+
+/** True when the festival has sets but none has a start time yet (a days-only festival): nothing can be timed or downloaded. */
+export function setTimesPending(sets: readonly FestivalSet[] | null | undefined): boolean {
+  return !!sets && sets.length > 0 && sets.every((s) => !s.startTime);
 }
 
 /** True when any set on the day has a start and end time, whatever the filters hide. */

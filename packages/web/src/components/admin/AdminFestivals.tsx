@@ -41,6 +41,7 @@ import {
   describeDeleteImpact,
   describeScheduleNotice,
   SELECTION_LIMIT_MESSAGE,
+  sortFestivalsForPicker,
   sortLineup,
   summarizeBulkResults,
   toggleSelection,
@@ -528,8 +529,9 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   };
 
   const needle = searchQuery.trim().toLowerCase();
-  const filteredFestivals = festivals.filter(
-    (f) => f.name.toLowerCase().includes(needle) || (f.location ?? '').toLowerCase().includes(needle),
+  // Upcoming first and past last, the order every festival picker uses.
+  const filteredFestivals = sortFestivalsForPicker(
+    festivals.filter((f) => f.name.toLowerCase().includes(needle) || (f.location ?? '').toLowerCase().includes(needle)),
   );
 
   if (previewId) return <AdminFestivalPreview festivalId={previewId} scope={scope} />;

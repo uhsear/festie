@@ -208,7 +208,7 @@ interface PickControlProps {
  * One compact pick control. At rest it shows the chosen state with icon and label (or "Pick").
  * One tap expands the Must, Want and Maybe trio in place, and the next tap picks and collapses it.
  */
-function PickControl({ artistName, myPick, pending, onPick }: PickControlProps) {
+export function PickControl({ artistName, myPick, pending, onPick }: PickControlProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -298,7 +298,7 @@ function SetCardMobileImpl({
 
   const artistName = artistDisplayName(set, b2bSeparator);
   const subtitle = artistSubtitle(set, b2bSeparator);
-  const timeLabel = formatSetTimeRange(set) || 'TBA';
+  const timeLabel = formatSetTimeRange(set) || COPY.tba.time;
   const lateNight = isAfterMidnight(set, days);
 
   // R19: live state drives the aqua border AND the coral "now" progress bar.

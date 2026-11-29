@@ -66,6 +66,17 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
   const router = Router({ mergeParams: true });
   const sosRaiser = createSosRaiser(deps);
 
+  // Members the raiser blocked never learn about the SOS (owner decision 3). A failed
+  // lookup returns [] so the rest of the crew still gets every clear and ack.
+  async function raiserBlockedIds(crewId: string, raiserId: string): Promise<string[]> {
+    try {
+      return (await stores.moderation?.blockedIds(raiserId)) ?? [];
+    } catch (err: any) {
+      log.warn('sos block lookup failed, sending to the whole crew', { error: err?.message, crewId });
+      return [];
+    }
+  }
+
   // ── POST /:crewId/sos — raise an SOS ─────────────────────────────
   router.post(
     '/:crewId/sos',
@@ -172,6 +183,13 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
         // When Redis is unavailable (`unknown`) we fail-open and proceed — a
         // safety-critical "I'm safe" must never be silently swallowed by a
         // degraded cache.
+        // A member the raiser blocked gets the same answer as for no SOS, so the
+        // response does not reveal that the raiser has an active one.
+        const blockedIds = await raiserBlockedIds(crewId, raiserId);
+        if (raiserId !== userId && blockedIds.includes(userId)) {
+          return sendError(res, 409, 'No active SOS to clear', ErrorCodes.ALREADY_EXISTS);
+        }
+
         const cleared = await clearSosActive(redis, crewId, raiserId);
         if (cleared.wasActive === false) {
           return sendError(res, 409, 'No active SOS to clear', ErrorCodes.ALREADY_EXISTS);
@@ -200,7 +218,7 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
             clearedBy: username,
             activityId: activityId || undefined,
             clearedAt,
-          });
+          }, blockedIds);
         }
 
         if (activityId) {
@@ -208,6 +226,7 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
             emitter.crewActivityLogged({
               crewId,
               item: { id: activityId, crewId, userId, type: 'sos_cleared', detail },
+              exceptUserIds: blockedIds,
             });
           } catch {
             // As above: the clear is already broadcast; the feed must not fail it.
@@ -244,13 +263,15 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
         // The raiser never counts as a viewer of their own SOS.
         if (raiserId === userId) return sendSuccess(res, { seenBy: await listSosSeen(redis, crewId, raiserId) });
 
+        // A member the raiser blocked gets the same 404 as for an inactive SOS.
+        const blockedIds = await raiserBlockedIds(crewId, raiserId);
         // `null` = Redis down: carry on so the raiser still hears the ack live.
-        if ((await isSosActive(redis, crewId, raiserId)) === false) {
+        if (blockedIds.includes(userId) || (await isSosActive(redis, crewId, raiserId)) === false) {
           return sendError(res, 404, 'That SOS is no longer active.', ErrorCodes.NOT_FOUND);
         }
 
         const seenBy = (await markSosSeen(redis, crewId, raiserId, { userId, username })) ?? [{ userId, username }];
-        if (emitter) emitter.toCrew(crewId, 'sos:seen', { _v: 1, crewId, raiserId, seenBy });
+        if (emitter) emitter.toCrew(crewId, 'sos:seen', { _v: 1, crewId, raiserId, seenBy }, blockedIds);
         return sendSuccess(res, { seenBy });
       } catch (err) {
         log.error('sos seen failed', { error: (err as Error).message, crewId: (req.validatedParams as any)?.crewId });
@@ -275,7 +296,15 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
         const crewId = sanitizeIdentifier(params.crewId);
 
 
-        const entries = await listActiveSos(redis, crewId, Date.now());
+        // An SOS from a member who blocked the viewer stays hidden from the viewer (owner decision 3).
+        // A failed block lookup shows every SOS, as sos-raise does: a database hiccup must never hide an emergency.
+        const blockerLookup = stores.moderation.blockerIds(req.user.userId).catch((err: Error) => {
+          log.warn('sos list block lookup failed, showing every SOS', { error: err.message, crewId });
+          return [] as string[];
+        });
+        const [active, blockerIds] = await Promise.all([listActiveSos(redis, crewId, Date.now()), blockerLookup]);
+        const hidden = new Set(blockerIds);
+        const entries = active.filter((entry: any) => !hidden.has(entry.userId));
         const sos = await Promise.all(
           entries.map(async (entry: any) => ({ ...entry, seenBy: await listSosSeen(redis, crewId, entry.userId) })),
         );

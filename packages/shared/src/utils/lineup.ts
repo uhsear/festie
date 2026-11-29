@@ -312,3 +312,48 @@ export function setTimesBannerKind(
   );
   return lineupHasDay ? 'times' : 'days';
 }
+
+/** The prefix on a placeholder set's id, so it can never collide with a real set id. */
+export const LINEUP_CARD_ID_PREFIX = 'lineup:';
+
+/**
+ * A set-shaped placeholder for an act that has no set yet, so it renders in the same set card as a
+ * timed set: no stage and no time, which the card shows as "Stage TBA" and "Time TBA". It is never sent
+ * to the server: the card picks it through the act's interest mark, which becomes a real pick when a
+ * set covers the act.
+ */
+export function lineupEntryCardSet(entry: LineupEntry, cover: LineupCover | undefined, festivalId: string): FestivalSet {
+  return {
+    id: `${LINEUP_CARD_ID_PREFIX}${entry.id}`,
+    festivalId,
+    stageId: '',
+    startTime: '',
+    endTime: '',
+    dayIndex: cover && cover.state !== 'scheduled' && cover.dayIndex >= 0 ? cover.dayIndex : undefined,
+    artists: entry.artists,
+    displayName: entry.displayName ?? undefined,
+    createdAt: entry.announcedAt,
+    updatedAt: entry.announcedAt,
+  };
+}
+
+/**
+ * The acts with no set that show as cards under the selected day's sets: the day's acts and the
+ * "Day TBA" acts, or every matching act during a search. A stage, genre or "View as" filter hides them
+ * (they have no stage or genre, and a crew mate's marks are private). "My picks" keeps the marked ones,
+ * under the same rule as sets: it applies only once the viewer has a pick or a mark.
+ */
+export function unscheduledCardEntries(
+  model: AnnouncedLineupModel,
+  o: {
+    query: string;
+    narrowed: boolean;
+    onlyMine: boolean;
+    hasPicks: boolean;
+    marks: Record<string, unknown> | null | undefined;
+  },
+): LineupEntry[] {
+  if (!model.visible || o.narrowed) return [];
+  const entries = o.query.trim() ? searchLineupEntries(model.lineup, model.cover, o.query) : model.selection.active;
+  return o.onlyMine && o.hasPicks ? entries.filter((entry) => !!o.marks?.[entry.id]) : entries;
+}

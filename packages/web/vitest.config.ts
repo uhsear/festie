@@ -24,7 +24,6 @@ const domTests = [
   'src/hooks/useOfflineQueue.test.ts',
   'src/hooks/usePushNotifications.test.ts',
   'src/hooks/useRealtimeSync.test.ts',
-  'src/hooks/useScrollFade.test.ts',
   'src/hooks/useScrollReset.test.ts',
   'src/hooks/useSetStatus.test.ts',
   'src/hooks/useTimelineFilters.test.ts',

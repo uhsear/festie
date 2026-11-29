@@ -274,19 +274,23 @@ export interface InterestMark {
   added?: string[];
   /** When the server converted it (ISO). The converted-pick guard reads it. */
   at?: string;
+  /** The priority its picks get at conversion; want-to-see when absent. */
+  priority?: PickPriority;
 }
+
+type PickPriority = 'must' | 'want-to-see' | 'maybe';
 
 export interface InterestPlan {
   marks: Record<string, InterestMark>;
-  /** Picks to insert: set id to 'want-to-see'. Never a set the profile already picked. */
-  added: Record<string, 'want-to-see'>;
+  /** Picks to insert: set id to the mark's priority. Never a set the profile already picked. */
+  added: Record<string, PickPriority>;
   changed: boolean;
 }
 
 /**
  * What conversion does for one profile. A converted mark whose sets are all gone reopens (an organizer
  * who fixes a slot deletes and re-adds the set, which makes a new id). An open mark on a covered,
- * non-cancelled entry becomes `converted` with want-to-see picks on every covering set. A pick the
+ * non-cancelled entry becomes `converted` with picks at the mark's priority (want-to-see by default) on every covering set. A pick the
  * profile already has stays as it is. An entry that would take the profile past maxPicks stays open.
  */
 export function planInterestConversion(input: {
@@ -299,7 +303,7 @@ export function planInterestConversion(input: {
 }): InterestPlan {
   const { marks, picks, cover, existingSetIds, maxPicks, now } = input;
   const next: Record<string, InterestMark> = { ...marks };
-  const added: Record<string, 'want-to-see'> = {};
+  const added: Record<string, PickPriority> = {};
   let pickCount = Object.keys(picks).length;
   let changed = false;
   for (const [entryId, mark] of Object.entries(marks)) {
@@ -307,16 +311,16 @@ export function planInterestConversion(input: {
     if (!entryCover) continue;
     if (mark.state === 'converted') {
       if ((mark.sets ?? []).some((setId) => existingSetIds.has(setId))) continue;
-      next[entryId] = { state: 'open' };
+      next[entryId] = { state: 'open', ...(mark.priority ? { priority: mark.priority } : {}) };
       changed = true;
     }
     if (entryCover.state !== 'scheduled') continue;
     const setIds = entryCover.setIds.slice(0, MAX_INTEREST_SETS);
     const fresh = setIds.filter((setId) => !(setId in picks) && !(setId in added));
     if (pickCount + fresh.length > maxPicks) continue;
-    for (const setId of fresh) added[setId] = 'want-to-see';
+    for (const setId of fresh) added[setId] = mark.priority ?? 'want-to-see';
     pickCount += fresh.length;
-    next[entryId] = { state: 'converted', sets: setIds, added: fresh, at: now };
+    next[entryId] = { state: 'converted', sets: setIds, added: fresh, at: now, ...(mark.priority ? { priority: mark.priority } : {}) };
     changed = true;
   }
   return { marks: next, added, changed };
@@ -399,9 +403,9 @@ export function createInterestConversion({ pool, stores, emitter, log, config }:
       if (addedIds.length > 0) {
         await client.query(
           `INSERT INTO festival_profile_picks (profile_id, set_id, priority)
-           SELECT $1, s, 'want-to-see' FROM unnest($2::text[]) AS s
+           SELECT $1, s, p FROM unnest($2::text[], $3::text[]) AS u(s, p)
            ON CONFLICT (profile_id, set_id) DO NOTHING`,
-          [row.id, addedIds],
+          [row.id, addedIds, addedIds.map((id) => plan.added[id])],
         );
       }
       // The new picks go first, so a pick the mirror already holds keeps its priority.

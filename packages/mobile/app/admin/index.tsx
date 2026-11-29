@@ -21,6 +21,7 @@ import type {
 } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import {
+  sortFestivalsForPicker,
   timeAgoFromIso,
   auditActionLabel,
   dashboardStatRows,
@@ -130,7 +131,8 @@ export default function AdminScreen() {
       setStats(dashboard?.stats ?? null);
       setHealth(dashboard?.health ?? null);
       setActivity(Array.isArray(dashboard?.recentActivity) ? dashboard.recentActivity : []);
-      setFestivals(Array.isArray(festivalList) ? festivalList : []);
+      // Upcoming first and past last, the order every festival picker uses.
+      setFestivals(Array.isArray(festivalList) ? sortFestivalsForPicker(festivalList) : []);
     } catch {
       setError(true);
     }
@@ -885,7 +887,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.accent.amber,
   },
   restoreBtn: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: t.spacing[3],
     borderRadius: t.radii.default,
     alignItems: 'center',

@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import type { SetStatusResult } from '@festie/shared/utils';
 
 // Mock dependencies
 const clearPickMock = vi.fn();
+const clearInterestMock = vi.fn();
 const moveMock = vi.hoisted(() => ({ value: null as null | { chip: string; line: string; a11y: string } }));
 const pickSyncMock = { sync: undefined as { state: string; priority: string | null } | undefined, retry: vi.fn(() => Promise.resolve()) };
 vi.mock('@festie/shared/hooks', () => {
@@ -18,6 +19,7 @@ vi.mock('@festie/shared/hooks', () => {
   return {
     usePickSync: () => pickSyncMock,
     usePickClear: () => clearPickMock,
+    useInterestClear: () => clearInterestMock,
     useSetMove: () => moveMock.value,
     usePicks,
     // The per-set hooks read through the usePicks mock so each test seeds one place.
@@ -46,6 +48,9 @@ vi.mock('@festie/shared/stores', () => ({
 vi.mock('@festie/shared/services/api', () => ({
   api: { get: vi.fn() },
 }));
+
+const interestMock = vi.hoisted(() => ({ priority: null as string | null, setPriority: vi.fn(() => Promise.resolve()) }));
+vi.mock('@festie/shared/hooks/useInterest', () => ({ useInterest: () => interestMock }));
 
 vi.mock('@/hooks/useSetStatus', () => ({
   useSetStatus: vi.fn(() => ({ status: 'later', label: '3:00 PM', minutesUntil: 300, progress: 0 })),
@@ -209,7 +214,7 @@ describe('SetCard', () => {
         set={makeSet({ startTime: undefined as unknown as string, endTime: undefined as unknown as string })}
       />,
     );
-    expect(screen.getByText('TBA')).toBeInTheDocument();
+    expect(screen.getByText('Time TBA')).toBeInTheDocument();
   });
 
   it('transitions the translate property the hover lift writes, with no will-change', () => {
@@ -421,6 +426,26 @@ describe('SetCard', () => {
       expect(screen.getByTestId('set-card').className).not.toContain('has-conflict');
     });
 
+    it('shows the extra clash count in its own chip, so the label truncation never cuts it', () => {
+      render(<SetCard {...defaultProps} clashLabel="Clashes with Marsh Choir Collective (45 min)" clashMore={2} />);
+      const chip = screen.getByTestId('clash-more-chip');
+      expect(chip.textContent).toBe('+2 more');
+      expect(screen.getByText('Clashes with Marsh Choir Collective (45 min)').className).toContain('truncate');
+      expect(screen.getByText('Clashes with Marsh Choir Collective (45 min)').textContent).not.toContain('+');
+      expect(chip.className).toContain('shrink-0');
+    });
+
+    it('has no count chip when there is a single clash', () => {
+      render(<SetCard {...defaultProps} clashLabel="Clashes with A (10 min)" clashMore={0} />);
+      expect(screen.queryByTestId('clash-more-chip')).toBeNull();
+    });
+
+    it('re-renders when only clashMore changes', () => {
+      const { rerender } = render(<SetCard {...defaultProps} clashLabel="Clashes with A (10 min)" clashMore={1} />);
+      rerender(<SetCard {...defaultProps} clashLabel="Clashes with A (10 min)" clashMore={3} />);
+      expect(screen.getByTestId('clash-more-chip').textContent).toBe('+3 more');
+    });
+
     it('re-renders when only clashLabel changes', () => {
       const { rerender } = render(<SetCard {...defaultProps} clashLabel="Clashes with A (10 min)" />);
       rerender(<SetCard {...defaultProps} clashLabel="Clashes with B (20 min)" />);
@@ -616,6 +641,13 @@ describe('SetCard', () => {
     order.slice(1).forEach((el, i) => expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
   });
 
+  it('makes the artist the largest line: 24px heading over a 14px time label', () => {
+    render(<SetCard {...defaultProps} />);
+    expect(document.querySelector('.card-artist')).toHaveClass('type-heading');
+    expect(document.querySelector('.card-time')).toHaveClass('type-label');
+    expect(document.querySelector('.card-time')).not.toHaveClass('type-title');
+  });
+
   it('keeps Listen an icon button with its name', () => {
     const spotify = makeSet({ artists: [{ name: 'Daft Punk', links: { spotify: 'https://open.spotify.com/artist/abc123' } }] } as unknown as Partial<FestivalSet>);
     render(<SetCard {...defaultProps} set={spotify} />);
@@ -645,6 +677,21 @@ describe('SetCard', () => {
       expect(artist).toHaveClass('text-text-secondary');
       expect(stage).toHaveClass('text-text-secondary');
       expect(screen.getByTestId('set-card-rail').style.background).toBe('var(--color-overlay-3)');
+    });
+
+    it('marks an ended set with an Ended chip and swaps a pick for Rate while the festival is live', () => {
+      setPhase(-1, 1);
+      mockPicks('must');
+      renderPast();
+      expect(within(screen.getByTestId('set-card')).getByText('Ended')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Rate Daft Punk' })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: /Priority for/ })).not.toBeInTheDocument();
+    });
+
+    it('shows no Ended chip when the festival is not live', () => {
+      setPhase(-3, -2);
+      renderPast();
+      expect(screen.queryByText('Ended')).not.toBeInTheDocument();
     });
 
     it.each([
@@ -683,5 +730,46 @@ describe('SetCard', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(pickSyncMock.retry).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('SetCard for an act with no set yet', () => {
+  const placeholder = makeFestivalSet({ id: 'lineup:lu-1', stageId: '', startTime: '', endTime: '', artist: 'Nova' });
+  beforeEach(() => {
+    interestMock.priority = null;
+    interestMock.setPriority.mockClear();
+    clearInterestMock.mockClear();
+  });
+
+  it('shows Stage TBA and Time TBA in the same card, with no NaN', () => {
+    const { container } = render(<SetCard set={placeholder} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    expect(screen.getByText('Stage TBA')).toBeInTheDocument();
+    expect(screen.getByText('Time TBA')).toBeInTheDocument();
+    expect(container.textContent).not.toContain('NaN');
+    expect(screen.getByRole('button', { name: 'Must See: Nova' })).toBeInTheDocument();
+  });
+
+  it('writes the pick row to the act mark, and a second tap clears it with Undo', async () => {
+    const { rerender } = render(<SetCard set={placeholder} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Must See: Nova' }));
+    expect(interestMock.setPriority).toHaveBeenLastCalledWith('must');
+    interestMock.priority = 'must';
+    rerender(<SetCard set={{ ...placeholder, updatedAt: 'x' }} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    expect(screen.getByRole('button', { name: 'Must See: Nova' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Must See: Nova' }));
+    expect(clearInterestMock).toHaveBeenCalledWith('lu-1', 'Nova');
+    expect(interestMock.setPriority).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no Listen button, because an act with no set has no player to open', () => {
+    const withSpotify = { ...placeholder, artists: [{ name: 'Nova', links: { spotify: 'https://open.spotify.com/artist/n1' } }] } as FestivalSet;
+    render(<SetCard set={withSpotify} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    expect(screen.queryByRole('button', { name: /Listen to/ })).not.toBeInTheDocument();
+  });
+
+  it('re-renders when an admin renames the act, though updatedAt stays', () => {
+    const { rerender } = render(<SetCard set={placeholder} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    rerender(<SetCard set={{ ...placeholder, displayName: 'Nova Sky' }} entryId="lu-1" onTap={vi.fn()} stageName="Stage TBA" />);
+    expect(screen.getAllByText('Nova Sky').length).toBeGreaterThan(0);
   });
 });

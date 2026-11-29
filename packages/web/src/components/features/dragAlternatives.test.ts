@@ -34,12 +34,6 @@ describe('drag gestures keep a button alternative', () => {
     expect(install).toContain('onCloseClick');
   });
 
-  it('day strip swipe has day buttons', () => {
-    const src = read('layout/SubHeader.tsx');
-    expect(src).toContain('useSwipeDays');
-    expect(src).toContain('handleDaySelect');
-  });
-
   it('every file with a Drawer.Root is checked above', () => {
     const found = tsxFiles(srcRoot)
       .filter((f) => !f.endsWith('.test.tsx') && readFileSync(f, 'utf8').includes('Drawer.Root'))

@@ -499,7 +499,7 @@ export const FESTIVAL_READY_COPY = {
   },
   /** The picks item when the festival has an announced lineup: a mark counts too. */
   markOrPickLabel: 'Mark acts or pick sets',
-  markOrPickHint: 'Tap Interested on an announced act, or Must See, Want to See or Maybe on a set.',
+  markOrPickHint: 'Tap Pick, then Must See, Want to See or Maybe, on any act or set below.',
 } as const;
 
 /** Guest sign-in prompts, single-sourced so web and mobile teasers match. */
@@ -512,7 +512,10 @@ export const GUEST_PROMPT_COPY = {
     message: 'Create a free account to hear when the lineup and set times are out.',
   },
   guestPicks: {
-    title: 'Your picks are saved on this device',
+    title: (count: number): string =>
+      count === 0
+        ? 'Your picks are saved on this device'
+        : `Your ${count} ${count === 1 ? 'pick is' : 'picks are'} saved on this device only`,
     body: 'Create a free account to keep them on every device and plan with your crew.',
     cta: 'Create free account',
     signIn: 'I have an account',

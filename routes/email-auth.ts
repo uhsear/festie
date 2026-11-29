@@ -300,7 +300,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
             res,
             200,
             'You are unsubscribed',
-            'We turned off Festie lineup, crew re-form and wrap-up emails and alerts for you. You can turn them back on in Account, under Notifications.',
+            'We turned off Festie lineup, crew re-form and wrap-up emails and alerts for you. You can turn them back on in More, under Notifications.',
           )
         : sendSuccess(res, { unsubscribed: true });
     } catch (error: any) {

@@ -16,7 +16,7 @@ describe('interest marks in the checklist', () => {
     const interestCount = countOpenInterests({ 'lu-a': { state: 'open' } }, lineup);
     expect(interestCount).toBe(1);
     const r = getFestivalReadyChecklist({ ...none, interestCount, hasLineup: true });
-    expect(r.items[0]).toMatchObject({ key: 'picks', done: true, label: 'Mark acts or pick sets' });
+    expect(r.items[0]).toMatchObject({ key: 'picks', done: true, label: 'Mark acts or pick sets', hint: 'Tap Pick, then Must See, Want to See or Maybe, on any act or set below.' });
   });
 
   it('a mark on an id missing from the lineup, or a converted mark, does not count', () => {
@@ -49,6 +49,12 @@ describe('getFestivalReadyChecklist', () => {
     const r = getFestivalReadyChecklist({ ...none, ...patch });
     expect(r.doneCount).toBe(1);
     expect(r.items.filter((i) => i.done).map((i) => i.key)).toEqual([key]);
+  });
+
+  it('leaves out picking and downloading while no set has a time', () => {
+    const r = getFestivalReadyChecklist({ ...none, timesPending: true });
+    expect(r.items.map((i) => i.key)).toEqual(['crew', 'reminders']);
+    expect(r.total).toBe(2);
   });
 
   it('writes a11y strings', () => {

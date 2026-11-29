@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRatingsStore } from '../lib/db/stores/ratings.js';
 import { aggregateCrewWrap } from '../lib/db/stores/ratings-crew-wrap.js';
-import type { CrewWrapMember, CrewHighRating, CrewWrapExpense } from '../lib/db/stores/ratings-crew-wrap.js';
+import type { CrewWrapMember, CrewHighRating, CrewWrapExpense, CrewMemberCount } from '../lib/db/stores/ratings-crew-wrap.js';
 
 // ---------------------------------------------------------------------------
 // aggregateCrewWrap — pure superlative math (no DB)
@@ -175,6 +175,66 @@ describe('aggregateCrewWrap — graceful degradation', () => {
   });
 });
 
+describe('aggregateCrewWrap — crew awards', () => {
+  const roster: CrewWrapMember[] = [
+    { userId: 'a', name: 'Alice' },
+    { userId: 'b', name: 'Bob' },
+    { userId: 'c', name: 'Cara' },
+  ];
+  const awardsFor = (counts: CrewMemberCount[], ratings: CrewHighRating[] = []) =>
+    aggregateCrewWrap('crew-1', 'fest-1', roster, ratings, [], counts).awards;
+
+  it('gives each member at most one award and each kind to at most one member', () => {
+    const awards = awardsFor([
+      { userId: 'a', kind: 'most_must_sees', count: 6 },
+      { userId: 'a', kind: 'most_picks', count: 20 },
+      { userId: 'b', kind: 'most_picks', count: 9 },
+      { userId: 'b', kind: 'rides', count: 2 },
+    ]);
+    assert.deepStrictEqual(
+      awards.map((x) => [x.userId, x.kind, x.count]),
+      [
+        ['a', 'most_must_sees', 6],
+        ['b', 'most_picks', 9],
+      ],
+    );
+    assert.strictEqual(new Set(awards.map((x) => x.userId)).size, awards.length);
+  });
+
+  it('skips a kind nobody reaches the threshold for, and awards nothing for no data', () => {
+    assert.deepStrictEqual(awardsFor([{ userId: 'a', kind: 'most_must_sees', count: 2 }]), []);
+    assert.deepStrictEqual(awardsFor([]), []);
+  });
+
+  it('breaks a tie toward the name that sorts first', () => {
+    const awards = awardsFor([
+      { userId: 'c', kind: 'polls', count: 3 },
+      { userId: 'b', kind: 'polls', count: 3 },
+    ]);
+    assert.deepStrictEqual(awards.map((x) => x.userId), ['b']);
+  });
+
+  it('takes most_loved from the counts, not the high ratings, and ignores counts from non-members', () => {
+    const loved: CrewHighRating[] = ['s1', 's2', 's3'].map((setId) => ({ userId: 'a', setId, artist: setId, rating: 4 }));
+    const awards = awardsFor(
+      [
+        { userId: 'zz', kind: 'rides', count: 9 },
+        { userId: 'c', kind: 'most_loved', count: 3 },
+      ],
+      loved,
+    );
+    assert.deepStrictEqual(awards.map((x) => [x.userId, x.kind, x.count]), [['c', 'most_loved', 3]]);
+  });
+
+  it('gives a one-member and an empty crew no awards without throwing', () => {
+    assert.deepStrictEqual(
+      aggregateCrewWrap('c', 'f', [{ userId: 'a', name: 'Alice' }], [], [], []).awards,
+      [],
+    );
+    assert.deepStrictEqual(aggregateCrewWrap('c', 'f', [], [], [], []).awards, []);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // getCrewWrap — store wiring (mock pool)
 // ---------------------------------------------------------------------------
@@ -233,6 +293,10 @@ describe('createRatingsStore.getCrewWrap — SQL wiring', () => {
     assert.deepStrictEqual(pool.queries[0].params, ['crew-1']);
     assert.deepStrictEqual(pool.queries[1].params, ['crew-1', 'fest-1']);
     assert.ok(pool.queries[1].sql.includes('r.rating >= 4'));
+    // The counts query is parameterized and tied to this crew and festival.
+    assert.deepStrictEqual(pool.queries[2].params, ['crew-1', 'fest-1']);
+    assert.ok(pool.queries[2].sql.includes('c.festival_id = $2'));
+    assert.ok(pool.queries[2].sql.includes("'most_loved'"));
   });
 
   it('defaults expenses to empty when omitted', async () => {

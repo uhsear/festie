@@ -2086,6 +2086,10 @@
             "nullable": true,
             "type": "string"
           },
+          "timeZone": {
+            "nullable": true,
+            "type": "string"
+          },
           "slug": {
             "nullable": true,
             "type": "string"
@@ -2178,6 +2182,14 @@
                 },
                 "at": {
                   "type": "string"
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "must",
+                    "want-to-see",
+                    "maybe"
+                  ]
                 }
               },
               "required": [
@@ -3015,7 +3027,8 @@
                     "maxLength": 200
                   },
                   "confirmPassword": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 200
                   },
                   "email": {
                     "type": "string",
@@ -3042,7 +3055,6 @@
                 "required": [
                   "username",
                   "password",
-                  "confirmPassword",
                   "email",
                   "dateOfBirth",
                   "tosAccepted"
@@ -4362,6 +4374,262 @@
         }
       }
     },
+    "/api/v1/moderation/reports": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "Report a member of a crew you are in (online only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reportedUserId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "crewId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "harassment",
+                      "inappropriate",
+                      "spam",
+                      "impersonation",
+                      "safety",
+                      "other"
+                    ]
+                  },
+                  "details": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reportedUserId",
+                  "crewId",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "An open report of this member in this crew already exists; its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Report stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body, or reporting yourself"
+          },
+          "403": {
+            "description": "You or the member are not in the crew"
+          },
+          "404": {
+            "description": "Member not found"
+          }
+        }
+      }
+    },
+    "/api/v1/moderation/blocks": {
+      "get": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "List the members you blocked (newest 200)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Blocked members",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "blocks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "userId",
+                          "username",
+                          "name",
+                          "createdAt"
+                        ],
+                        "properties": {
+                          "userId": {
+                            "type": "string"
+                          },
+                          "username": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "Block a member (idempotent, online only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "userId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Blocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "blocked"
+                  ],
+                  "properties": {
+                    "blocked": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Blocking yourself"
+          },
+          "404": {
+            "description": "Member not found"
+          }
+        }
+      }
+    },
+    "/api/v1/moderation/blocks/{userId}": {
+      "delete": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "Unblock a member (idempotent, online only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unblocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "blocked"
+                  ],
+                  "properties": {
+                    "blocked": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/tokens": {
       "post": {
         "tags": [
@@ -5586,6 +5854,10 @@
     {
       "name": "Notifications",
       "description": "Push notifications and preferences"
+    },
+    {
+      "name": "Moderation",
+      "description": "Report and block crew members"
     },
     {
       "name": "Admin",

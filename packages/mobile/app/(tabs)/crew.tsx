@@ -40,6 +40,7 @@ import {
   openPollCount,
   hasUnsettledBalance,
   balanceCents,
+  crewFestivalChoices,
 } from '@festie/shared/utils';
 import type { Crew, CrewMember, CrewOverlap, FestivalSet } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -477,7 +478,8 @@ export default function CrewScreen() {
   const handleReform = useCallback(
     (sourceCrewId: string, sourceFestivalId: string | undefined) => {
       const open = () => {
-        const options = festivals.filter((f) => f.id !== sourceFestivalId);
+        // Past festivals are no reform target; the rest come in picker order.
+        const options = crewFestivalChoices(festivals.filter((f) => f.id !== sourceFestivalId), null);
         if (options.length === 0) {
           Alert.alert('No other festivals', 'There are no other festivals to reform this crew for yet.');
           return;
@@ -711,8 +713,9 @@ export default function CrewScreen() {
   const isOwner = isCrewOwner(crew, members, user.id);
   const crewFestival = festivalForCrew(crew, currentFestival);
   const inviteExpiry = formatInviteExpiry(crew.inviteExpiresAt);
-  const countText = memberCountLabel(members.length, crew.maxMembers);
-  const headerSubtitle = crewFestival ? `${festivalLabel(crewFestival)} · ${countText}` : countText;
+  // NBSP glues the number to its noun so the 2-line subtitle wraps before "5", never between "5" and "members".
+  const countText = memberCountLabel(members.length, crew.maxMembers).replace(/(\d+) (members?)/, '$1\u00A0$2');
+  const headerSubtitle = crewFestival ? `${festivalLabel(crewFestival, festivals)} · ${countText}` : countText;
 
   const overlapEntries: CrewOverlap[] = Object.values(crewOverlap)
     .filter((o) => o.memberCount > 0)

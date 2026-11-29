@@ -1,4 +1,5 @@
-import { api, ApiClientError } from './api';
+import { api } from './api';
+import { ApiClientError } from './apiError';
 import { classifyReplayFailure, parseRetryAfterMs, MAX_RETRIES, MAX_EDGE_RETRIES } from './errors';
 import { getStorage } from '../platform/storage';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';

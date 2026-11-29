@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useFestivalStore, useFestivalDataStore, selectMyInterests, selectMyPicks } from '../stores/festivalStore';
-import type { InterestMark } from '../types';
+import type { InterestMark, Priority } from '../types';
 import { lineupDays } from '../utils/lineup';
 import { coverLineup } from '../utils/lineupCover';
 import { interestedRows, type InterestRow } from '../utils/lineupInterest';
@@ -8,12 +8,21 @@ import { interestedRows, type InterestRow } from '../utils/lineupInterest';
 /**
  * One announced act's "Interested" mark for the viewer (the profile's, else a guest's). Re-renders only
  * when this act's mark changes. `toggle` marks or unmarks it, and a guest's mark stays on the device.
+ * `priority` is the pick the act becomes (a mark without one is want-to-see); `setPriority` sets or clears it.
  */
-export function useInterest(entryId: string): { mark: InterestMark | undefined; marked: boolean; toggle: () => Promise<void> } {
+export function useInterest(entryId: string): {
+  mark: InterestMark | undefined;
+  marked: boolean;
+  priority: Priority | null;
+  toggle: () => Promise<void>;
+  setPriority: (priority: Priority | null) => Promise<void>;
+} {
   const mark = useFestivalStore((state) => selectMyInterests(state)?.[entryId]);
   const toggleInterest = useFestivalDataStore((state) => state.toggleInterest);
+  const setInterestPriority = useFestivalDataStore((state) => state.setInterestPriority);
   const toggle = useCallback(() => toggleInterest(entryId), [toggleInterest, entryId]);
-  return { mark, marked: mark !== undefined, toggle };
+  const setPriority = useCallback((priority: Priority | null) => setInterestPriority(entryId, priority), [setInterestPriority, entryId]);
+  return { mark, marked: mark !== undefined, priority: mark ? (mark.priority ?? 'want-to-see') : null, toggle, setPriority };
 }
 
 /** The viewer's whole marks map, for views that list every mark. */

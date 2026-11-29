@@ -75,7 +75,7 @@ describe('server pages carry the shared mark inline', () => {
   };
 
   it('invite join and error pages use the stacked lockup', () => {
-    for (const html of [renderInviteJoinPage(invite), renderInviteErrorPage('https://example.test', 'No.')]) {
+    for (const html of [renderInviteJoinPage(invite), renderInviteErrorPage('No.')]) {
       assertSharedMark(html, 'invite');
       assert.ok(html.includes('ds-brand-stacked') && html.includes(`d="${FESTIE_WORDMARK_PATH}"`));
       assert.ok(html.includes('.ds-brand-stacked'), 'the page carries brandCss');

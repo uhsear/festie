@@ -26,9 +26,14 @@ const SCHEDULE_PUSH_CHUNK = 20;
 export const SILENT_SYNC_COALESCE_MS = 60_000;
 
 /** The slice of the Socket.IO `Server` the emitter uses; tests pass a fake. */
+interface EmitterBroadcast {
+  emit(event: string, payload: unknown): unknown;
+  except(room: string | string[]): EmitterBroadcast;
+}
 interface EmitterIo {
   emit(event: string, payload: unknown): unknown;
-  to(room: string | string[]): { emit(event: string, payload: unknown): unknown };
+  to(room: string | string[]): EmitterBroadcast;
+  in(room: string): { fetchSockets(): Promise<{ data: unknown }[]> };
 }
 
 /** The store methods the emitter calls; every use is guarded, so a partial store is valid. */
@@ -101,6 +106,7 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
     await Promise.all([...recipients].map((uid) =>
       notificationService.send!({
         userId: uid,
+        actorId: userId,
         type: 'crew_update',
         title: 'Crew update',
         body: `${name} updated their picks.`,
@@ -377,13 +383,25 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
   function crewExpenseUpdated({ crewId, expense }: { crewId: string; expense?: Record<string, unknown> }) {
     io.to('crew:' + crewId).emit('crew:expense-updated', { _v: EVENT_VERSION, crewId, expense });
   }
-  function crewActivityLogged({ crewId, item }: { crewId: string; item: Record<string, unknown> }) {
-    io.to('crew:' + crewId).emit('crew:activity', { _v: EVENT_VERSION, crewId, item });
+  function crewActivityLogged({ crewId, item, exceptUserIds }: { crewId: string; item: Record<string, unknown>; exceptUserIds?: string[] }) {
+    crewRoom(crewId, exceptUserIds).emit('crew:activity', { _v: EVENT_VERSION, crewId, item });
+  }
+
+  /** The crew room minus the sockets of `exceptUserIds` (each socket also sits in its `user:<id>` room). */
+  function crewRoom(crewId: string, exceptUserIds: string[] = []) {
+    const room = io.to('crew:' + crewId);
+    return exceptUserIds.length ? room.except(exceptUserIds.map((id) => 'user:' + id)) : room;
   }
 
   // Generic fan-out for events whose payload the caller already shaped; payloads go out unchanged (no _v added).
-  function toCrew(crewId: string, event: string, payload: unknown) {
-    io.to('crew:' + crewId).emit(event, payload);
+  // `exceptUserIds` leaves out members who must not get it, such as the members a sharer blocked.
+  function toCrew(crewId: string, event: string, payload: unknown, exceptUserIds?: string[]) {
+    crewRoom(crewId, exceptUserIds).emit(event, payload);
+  }
+
+  /** A block or unblock changed who this user's live location skips: drop the list cached on their sockets. */
+  async function clearBlockCache(userId: string) {
+    for (const s of await io.in('user:' + userId).fetchSockets()) delete (s.data as { blockedRooms?: string[] }).blockedRooms;
   }
   function toRoom(room: string | string[], event: string, payload: unknown) {
     io.to(room).emit(event, payload);
@@ -395,6 +413,7 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
   return {
     EVENT_VERSION,
     toCrew,
+    clearBlockCache,
     toRoom,
     broadcast,
     profileCreated,

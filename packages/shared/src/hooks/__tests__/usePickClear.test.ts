@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { usePickClear } from '../usePickClear';
+import { usePickClear, useInterestClear } from '../usePickClear';
 import { useFestivalStore } from '../../stores/festivalStore';
 import { api } from '../../services/api';
 import { UNDO_WINDOW_MS } from '../../utils/crewWrites';
@@ -95,5 +95,35 @@ describe('usePickClear', () => {
     await flush();
     expect(notify.undo).not.toHaveBeenCalled();
     expect(api.put).not.toHaveBeenCalled();
+  });
+});
+
+describe('useInterestClear', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.put).mockResolvedValue(undefined);
+  });
+
+  it('clears the mark at once, offers Undo, and Undo writes the old priority back', async () => {
+    useFestivalStore.setState({
+      currentFestivalId: 'f1',
+      currentProfile: {
+        id: 'p1', userId: 'u1', festivalId: 'f1', picks: {}, notes: {}, reminders: {},
+        interests: { e1: { state: 'open', priority: 'must' } }, updatedAt: '2026-01-01T00:00:00Z',
+      },
+    });
+    const { notify, tapUndo } = makeNotify();
+    const { result } = renderHook(() => useInterestClear(notify));
+
+    act(() => result.current('e1', 'X'));
+    expect(notify.undo).toHaveBeenCalledWith('Removed X', expect.any(Function), UNDO_WINDOW_MS);
+    await flush();
+    expect(useFestivalStore.getState().currentProfile!.interests).toEqual({});
+
+    tapUndo();
+    await flush();
+    const bodies = vi.mocked(api.put).mock.calls.map(([, body]) => body);
+    expect(bodies).toEqual([{ interestRemove: ['e1'] }, { interestPriority: { e1: 'must' } }]);
+    expect(useFestivalStore.getState().currentProfile!.interests).toEqual({ e1: { state: 'open', priority: 'must' } });
   });
 });
