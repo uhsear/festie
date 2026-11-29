@@ -51,7 +51,7 @@ export default function createCrewPollRoutes(deps: RouteDeps) {
     async (req: Request, res: Response) => {
       try {
         const crewId = sanitizeIdentifier((req.validatedParams as Params).crewId);
-        const polls = await stores.polls.listByCrew(crewId);
+        const polls = await stores.polls.listByCrew(crewId, req.user.userId);
         return sendSuccess(res, { polls });
       } catch (err) {
         log.error('get polls error', { error: (err as NodeJS.ErrnoException).message, crewId: (req.validatedParams as Params)?.crewId });
@@ -223,6 +223,7 @@ export default function createCrewPollRoutes(deps: RouteDeps) {
           crewId,
           userIds,
           kind: 'poll',
+          actorId: userId,
           text: `${req.user.username} is waiting for your vote: ${poll.question.slice(0, 80)}`,
         });
         return sendSuccess(res, { nudged: userIds.length });

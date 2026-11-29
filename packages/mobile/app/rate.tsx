@@ -3,12 +3,13 @@ import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'rea
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchWrap, isApiClientError, markCaught } from '@festie/shared/services';
-import { WRAP_STATE_COPY } from '@festie/shared/constants';
+import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
 import { useFestival } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
 import type { WrapFestival, WrapPlannedSet } from '@festie/shared/types';
 import EmptyState from '../components/EmptyState';
+import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import LoadErrorState from '../components/LoadErrorState';
 import Button from '../components/Button';
 import RatingButtons from '../components/RatingButtons';
@@ -124,6 +125,7 @@ export default function RateScreen() {
           icon="musical-notes-outline"
           title="Nothing to rate right now"
           message="Sets you picked show up here after they end."
+          action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
         />
       </View>
     );

@@ -5,6 +5,7 @@ import { useCrewStore } from '../../stores/crewStore';
 import { useAuthStore } from '../../stores/authStore';
 import { useFestivalDataStore } from '../../stores/festivalDataStore';
 import { useLiveLocationStore } from '../../stores/liveLocationStore';
+import { useModerationStore } from '../../stores/moderationStore';
 import type { Crew } from '../../types';
 
 vi.mock('../../services/api', () => ({
@@ -55,6 +56,7 @@ function setup(nowIso: string) {
     loadMeetingPoints: vi.fn().mockResolvedValue(undefined),
   } as never);
   useLiveLocationStore.setState({ peers: {} } as never);
+  useModerationStore.setState({ blockedUserIds: [], loaded: false });
   useFestivalDataStore.setState({
     currentFestival: { id: 'f1', name: 'Fest' } as never,
     festivals: [{ id: 'f1', name: 'Fest' }] as never,
@@ -87,6 +89,13 @@ describe('useCrewHub', () => {
     expect(result.current.upNext[0]!.groups[0]!.names).toEqual(['u1', 'u2']);
     expect(result.current.festivalName).toBe('Fest');
     expect(result.current.isOwner).toBe(true);
+  });
+
+  it('the crew plan leaves out the picks of a member the user blocked (owner decision 6)', () => {
+    const nowMs = setup('2026-08-01T12:00:00');
+    useModerationStore.setState({ blockedUserIds: ['u2'] });
+    const { result } = renderHook(() => useCrewHub(nowMs));
+    expect(result.current.upNext[0]!.groups[0]!.names).toEqual(['u1']);
   });
 
   it('leaves an absent member out of the mix on their day only', () => {
