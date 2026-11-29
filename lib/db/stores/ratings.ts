@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { takePage } from '../../pagination';
 import { aggregateCrewWrap } from './ratings-crew-wrap.js';
-import type { CrewHighRating, CrewWrap, CrewWrapExpense, CrewWrapMember } from './ratings-crew-wrap.js';
+import type { CrewHighRating, CrewMemberCount, CrewWrap, CrewWrapExpense, CrewWrapMember } from './ratings-crew-wrap.js';
 
 // One row per performer of the set `s` (key = artist id, else lower-cased name).
 // jsonb_typeof guards a null or scalar `artists`: jsonb_array_elements raises on
@@ -160,7 +160,7 @@ export function createRatingsStore(pool: Pool) {
         expenses?: CrewWrapExpense[];
       } = {},
     ): Promise<CrewWrap> {
-      const [memberRes, ratingRes] = await Promise.all([
+      const [memberRes, ratingRes, countRes] = await Promise.all([
         // Roster: prefer display name, fall back to username. deleted users
         // are excluded so a removed account doesn't leak a stale row.
         pool.query(
@@ -201,6 +201,55 @@ export function createRatingsStore(pool: Pool) {
         `,
           [crewId, festivalId],
         ),
+        // Per-member counts behind the crew awards: picks, must-picks, 4+ ratings and crew posts,
+        // all things the crew already sees. The crews join ties the crew to this festival, so a
+        // mismatched pair gives no counts. Picks count distinct sets through the member's
+        // profile for this festival. A packing claim counts only while it is held.
+        // Seam for the block filter: narrow CTE m to members the viewer has not blocked.
+        pool.query(
+          `
+          WITH
+            m AS (
+              SELECT cm.user_id
+              FROM crew_members cm
+                JOIN crews c ON c.id = cm.crew_id AND c.id = $1 AND c.festival_id = $2
+                JOIN users u ON u.id = cm.user_id AND u.deleted_at IS NULL
+            ),
+            pk AS (
+              SELECT fp.user_id, fpp.set_id, fpp.priority
+              FROM festival_profiles fp
+                JOIN m ON m.user_id = fp.user_id
+                JOIN festival_profile_picks fpp ON fpp.profile_id = fp.id
+              WHERE fp.festival_id = $2 AND fp.deleted_at IS NULL
+            )
+          SELECT user_id AS "userId", 'most_must_sees' AS kind, COUNT(DISTINCT set_id)::int AS count
+            FROM pk WHERE priority = 'must' GROUP BY user_id
+          UNION ALL
+          SELECT user_id, 'most_picks', COUNT(DISTINCT set_id)::int FROM pk GROUP BY user_id
+          UNION ALL
+          SELECT r.user_id, 'most_loved', COUNT(DISTINCT r.set_id)::int
+            FROM set_ratings r JOIN m ON m.user_id = r.user_id
+              JOIN festival_sets s ON s.id = r.set_id AND s.festival_id = $2
+            WHERE r.rating >= 4 GROUP BY r.user_id
+          UNION ALL
+          SELECT mp.created_by, 'meeting_points', COUNT(*)::int
+            FROM crew_meeting_points mp JOIN m ON m.user_id = mp.created_by
+            WHERE mp.crew_id = $1 GROUP BY mp.created_by
+          UNION ALL
+          SELECT p.created_by, 'polls', COUNT(*)::int
+            FROM crew_polls p JOIN m ON m.user_id = p.created_by
+            WHERE p.crew_id = $1 GROUP BY p.created_by
+          UNION ALL
+          SELECT pi.brought_by, 'packing', COUNT(*)::int
+            FROM crew_packing_items pi JOIN m ON m.user_id = pi.brought_by
+            WHERE pi.crew_id = $1 AND pi.claimed GROUP BY pi.brought_by
+          UNION ALL
+          SELECT ro.created_by, 'rides', COUNT(*)::int
+            FROM crew_ride_offers ro JOIN m ON m.user_id = ro.created_by
+            WHERE ro.crew_id = $1 GROUP BY ro.created_by
+        `,
+          [crewId, festivalId],
+        ),
       ]);
 
       return aggregateCrewWrap(
@@ -209,6 +258,7 @@ export function createRatingsStore(pool: Pool) {
         memberRes.rows as CrewWrapMember[],
         ratingRes.rows as CrewHighRating[],
         expenses,
+        countRes.rows as CrewMemberCount[],
       );
     },
 

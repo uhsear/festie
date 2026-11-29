@@ -36,6 +36,7 @@ vi.mock('@festie/shared/stores', () => {
   return { useAuthStore: hook, useFestivalStore: hook, useCrewStore: hook, useUIStore: hook };
 });
 vi.mock('@festie/shared/utils', async (orig) => ({
+  ...(await orig<typeof import('@festie/shared/utils')>()),
   artistOf: (await orig<typeof import('@festie/shared/utils')>()).artistOf,
   sortRatingsForWrap: (await orig<typeof import('@festie/shared/utils')>()).sortRatingsForWrap,
   buildWrapCards: () => mocks.cards,
@@ -150,5 +151,41 @@ describe('WrapPage', () => {
     fireEvent.click(screen.getAllByRole('tab')[0]!);
     expect(await screen.findByText('carousel')).toBeTruthy();
     expect(screen.getByRole('tablist', { name: 'Wrap view' })).toBe(tabs);
+  });
+
+  describe('Crew awards', () => {
+    const crewWrap = (awards?: unknown) => ({
+      wrap: {
+        crewId: 'c1', festivalId: 'past1', memberCount: 3, members: [], topOverlap: null, overlapMatrix: [],
+        setsSeenTogether: [], totalSplit: 0, biggestSpender: null, perMember: [], awards,
+      },
+    });
+    const openCrewTab = async (awards?: unknown) => {
+      mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
+      mocks.get.mockImplementation((a: string, b: string | null) =>
+        Promise.resolve(b === 'past1' ? crewWrap(awards) : { ...response, crew: { id: 'c1', name: 'Sunset' } }),
+      );
+      const view = renderPage();
+      fireEvent.click((await screen.findAllByRole('tab'))[1]!);
+      return view;
+    };
+
+    it('lists the viewer first as You, skips kinds it cannot word, and is accessible', async () => {
+      const { container } = await openCrewTab([
+        { userId: 'u2', name: 'Amy', kind: 'most_picks', count: 6 },
+        { userId: 'u3', name: 'Bo', kind: 'future_kind', count: 2 },
+        { userId: 'u1', name: 'asir', kind: 'polls', count: 2 },
+      ]);
+      const list = await screen.findByRole('list');
+      const items = Array.from(list.querySelectorAll('li')).map((li) => li.textContent);
+      expect(items).toEqual(['YouRan the polls, 2 polls', 'AmyPlanned the most sets, 6 sets']);
+      await expect(container).toBeAccessible();
+    });
+
+    it('shows no section when awards are absent or empty', async () => {
+      await openCrewTab(undefined);
+      await screen.findByText('Most-overlapping taste');
+      expect(screen.queryByText('Crew awards')).toBeNull();
+    });
   });
 });

@@ -17,6 +17,14 @@ export interface CrewWrapSeenTogether {
   count: number;
 }
 
+/** One crew award: a member, the kind, and the count behind it. Words come from crewAwardLabel. */
+export interface CrewWrapAward {
+  userId: string;
+  name: string;
+  kind: string;
+  count: number;
+}
+
 export interface CrewWrapMemberSummary {
   userId: string;
   name: string;
@@ -39,6 +47,8 @@ export interface CrewWrapData {
   totalSplit: number;
   biggestSpender: { userId: string; name: string; amount: number } | null;
   perMember: CrewWrapMemberSummary[];
+  /** Absent on an old server: treat as none. */
+  awards?: CrewWrapAward[];
   /** The crew's currency label (ISO 4217). Absent on old servers: treat as USD. */
   currency?: string;
 }

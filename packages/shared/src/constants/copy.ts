@@ -50,6 +50,12 @@ export const COPY = {
     creatingAccount: 'Creating account…', signOut: 'Sign out',
     signOutConfirm: 'Are you sure you want to sign out?', signInRequired: 'Sign in required',
   },
+  crewPickAdded: {
+    added: (name: string): string => `Added ${name}.`,
+    addedClash: (name: string, others: string[]): string => `Added ${name}. ${clashesWith(others)}.`,
+    failed: "Couldn't add the pick. Try again.",
+    undoFailed: "Couldn't undo. Try again.",
+  },
   clash: {
     one: 'Schedule clash', badge: 'Clash', filter: 'Clashes', none: 'No clashes',
     gridHint: 'Clashes with another of your picks',
@@ -126,6 +132,25 @@ export const clashChipA11y = (n: number): string =>
 export const planBLine = (text: string): string => `If we lose each other: ${text}`;
 export const meetingPointEditedBy = (name: string, was: string): string => `Edited by ${name}, was ${was}`;
 export const meetingPointEditedNoName = (was: string): string => `Edited, was ${was}`;
+/**
+ * Crew award wording. The server sends the kind and the count, never the words, so web and
+ * mobile cannot drift. Positive phrasing only: no rank, no "least".
+ */
+const CREW_AWARD_COPY: Record<string, { title: string; one: string; many: string }> = {
+  most_must_sees: { title: 'Most must-sees', one: 'must-see', many: 'must-sees' },
+  most_picks: { title: 'Planned the most sets', one: 'set', many: 'sets' },
+  most_loved: { title: 'Loved the most sets', one: 'set', many: 'sets' },
+  meeting_points: { title: 'Set the meeting points', one: 'meeting point', many: 'meeting points' },
+  polls: { title: 'Ran the polls', one: 'poll', many: 'polls' },
+  packing: { title: 'Packed for the crew', one: 'item', many: 'items' },
+  rides: { title: 'Offered rides', one: 'ride', many: 'rides' },
+};
+
+/** "Planned the most sets, 31 sets". Null for a kind this app does not know, so a newer server cannot crash an older app. */
+export function crewAwardLabel(kind: string, count: number): string | null {
+  const copy = Object.hasOwn(CREW_AWARD_COPY, kind) ? CREW_AWARD_COPY[kind] : undefined;
+  return copy ? `${copy.title}, ${count} ${count === 1 ? copy.one : copy.many}` : null;
+}
 export const clashesWith = (names: string[]): string => `Clashes with ${names.join(', ')}`;
 
 /** Inline clash prompt copy, shared by web and mobile ClashPrompt. */

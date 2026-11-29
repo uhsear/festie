@@ -7,7 +7,7 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { Ionicons } from '@expo/vector-icons';
 import { fetchCrewWrap, fetchWrap } from '@festie/shared/services';
 import { useFestivalDataStore, useCrewStore, useAuthStore, useUIStore } from '@festie/shared/stores';
-import { artistOf, buildWrapCards, formatAmount, isWrapUnlocked, selectSetsToRate, sortRatingsForWrap, wrapByline, wrapCardShareText } from '@festie/shared/utils';
+import { artistOf, buildWrapCards, crewAwardRows, formatAmount, isWrapUnlocked, selectSetsToRate, sortRatingsForWrap, wrapByline, wrapCardShareText } from '@festie/shared/utils';
 import type { WrapRatedSet, WrapResponse } from '@festie/shared/types';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
@@ -593,10 +593,12 @@ function CrewWrapTab({
     };
   }, [crewId, festivalId, reloadKey]);
 
+  const myUserId = useAuthStore((s) => s.user?.id);
+  const awardRows = crewAwardRows(wrap?.awards, myUserId);
   const hasData =
     !!wrap &&
     wrap.memberCount > 0 &&
-    (wrap.topOverlap !== null || wrap.setsSeenTogether.length > 0 || wrap.totalSplit > 0);
+    (wrap.topOverlap !== null || wrap.setsSeenTogether.length > 0 || wrap.totalSplit > 0 || awardRows.length > 0);
 
   const shareText = async () => {
     if (!wrap) return;
@@ -705,6 +707,19 @@ function CrewWrapTab({
             <Text style={styles.superSub}>fronted {formatAmount(wrap.biggestSpender.amount, wrap.currency)}</Text>
           ) : null}
         </View>
+
+        {awardRows.length > 0 ? (
+          <View>
+            <SectionLabel>Crew awards</SectionLabel>
+            <View accessibilityRole="list" accessibilityLabel="Crew awards" style={styles.superlative}>
+              {awardRows.map((row) => (
+                <Text key={row.userId} style={styles.superSub} accessibilityLabel={`${row.name}, ${row.label}`}>
+                  <Text style={styles.superValue}>{row.name}</Text> {row.label}
+                </Text>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         <CrewPhotoLink crewId={crewId} photoAlbumUrl={photoAlbumUrl} onSaved={onSaved} />
 
