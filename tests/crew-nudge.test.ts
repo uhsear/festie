@@ -81,14 +81,27 @@ describe('routes/crew-nudge.ts — POST /:crewId/members/:userId/nudge', () => {
 
   test('a nudge to a member who blocked the sender answers the same, sends nothing and leaves the cap alone', async () => {
     const { app, deps } = await buildApp({ blockedPairs: ['user-2:user-1'] });
-    for (let i = 0; i < 8; i++) {
-      const res = await request(app).post(URL).send({});
-      assert.equal(res.status, 200);
-      assert.deepEqual(res.body.data, { nudged: true });
-    }
+    const first = await request(app).post(URL).send({});
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.body.data, { nudged: true });
+    // The repeat is 429, exactly as for a sender who is not blocked, so the answers do not reveal the block.
+    const again = await request(app).post(URL).send({});
+    assert.equal(again.status, 429);
+    assert.equal(again.body.error.message, 'You sent this in the last 5 minutes.');
+    assert.equal(Number(again.headers['retry-after']), 300);
     assertNoPush(deps);
     assert.equal(deps.redis.zsets.has('nudge-in:user-2'), false);
     assert.deepEqual(deps.stores.moderation.hasBlocked.mock.calls[0].arguments, ['user-2', 'user-1']);
+  });
+
+  test('a blocked sender meets the same recipient cap as everyone else', async () => {
+    const { app, deps } = await buildApp({ blockedPairs: ['user-2:user-1'] });
+    const now = Date.now();
+    for (let i = 0; i < 6; i++) await deps.redis.zadd('nudge-in:user-2', now - i, `user-${10 + i}:${now - i}`);
+    const res = await request(app).post(URL).send({});
+    assert.equal(res.status, 429);
+    assert.equal(res.headers['retry-after'], '600');
+    assertNoPush(deps);
   });
 
   test('the push carries no location', async () => {

@@ -15,6 +15,12 @@ describe('crew UX sweep guards', () => {
     expect(src).not.toContain('AccessibilityInfo');
     expect(src).toMatch(/useEffect\(\(\) => \{\s*setError\(null\);/);
   });
+  it('crew header keeps the member count and its noun together', () => {
+    const src = read('app/(tabs)/crew.tsx');
+    expect(src).toContain(String.raw`.replace(/(\d+) (members?)/, '$1\u00A0$2')`);
+    expect('5 members'.replace(/(\d+) (members?)/, '$1\u00A0$2')).toBe('5\u00A0members');
+    expect(src).toContain('(crewFestival)} · ${countText}');
+  });
   it('crew tab clears a stale store error on focus', () => {
     const src = read('app/(tabs)/crew.tsx');
     expect(src).toMatch(/useCallback\(\(\) => \{[^}]*?setError\(null\);\s*if \(sectionsFailed\)/s);
@@ -48,6 +54,9 @@ describe('crew UX sweep guards', () => {
     expect(read('components/CrewSuggestionStrip.tsx')).toMatch(/styles\.artist\} numberOfLines=\{2\}/);
     expect(read('components/CrewSuggestionStrip.tsx')).toMatch(/titleRow: \{\s*flexDirection: 'row',\s*flexWrap: 'wrap'/);
     expect(read('components/CrewHomeBase.tsx')).toContain('styles.cardLocation} numberOfLines={3}');
+  });
+  it('suggestion strip wraps the going summary instead of ellipsizing it', () => {
+    expect(read('components/CrewSuggestionStrip.tsx')).toMatch(/<Text style=\{styles\.going\} maxFontSizeMultiplier/);
   });
   it('confirm and alert copy: Make owner, mapped nudge error, shared end-poll copy, reform without a zero', () => {
     const crew = read('app/(tabs)/crew.tsx');
