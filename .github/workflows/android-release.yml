@@ -187,8 +187,13 @@ jobs:
             SENTRY_AUTH_TOKEN=$(printf '%s' "$SENTRY_AUTH_TOKEN" | tr -d '[:space:]')
             echo "::add-mask::$SENTRY_AUTH_TOKEN"
             export SENTRY_AUTH_TOKEN
-            if ! ../node_modules/.bin/sentry-cli info >/dev/null 2>&1; then
-              echo "::warning::Sentry rejected SENTRY_AUTH_TOKEN; building without the source-map upload. Reset the secret to fix."
+            # --no-defaults: org and project reach the build only via sentry.properties,
+            # so without it a valid token still fails the default-org check.
+            if [ ! -x ../node_modules/.bin/sentry-cli ]; then
+              echo "::warning::sentry-cli not found at packages/mobile/node_modules/.bin; building without the source-map upload."
+              export SENTRY_DISABLE_AUTO_UPLOAD=true
+            elif ! ../node_modules/.bin/sentry-cli info --no-defaults; then
+              echo "::warning::Sentry rejected SENTRY_AUTH_TOKEN (see the sentry-cli output above); building without the source-map upload. Reset the secret to fix."
               export SENTRY_DISABLE_AUTO_UPLOAD=true
             fi
           fi
