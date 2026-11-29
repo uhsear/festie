@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, SectionList, Text, TextInput, View } from 'react-native';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { api, fetchWrap, isApiClientError, markCaught, mapErrorToUserMessage } from '@festie/shared/services';
-import { WRAP_STATE_COPY, ratingCaption } from '@festie/shared/constants';
+import { COPY, WRAP_STATE_COPY, ratingCaption } from '@festie/shared/constants';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import {
   applyCaughtMark,
@@ -20,6 +20,7 @@ import {
 import type { ChecklistRow } from '@festie/shared/utils';
 import type { FestivalDay, FestivalSet, Stage, WrapCaughtSet, WrapResponse } from '@festie/shared/types';
 import EmptyState from '../components/EmptyState';
+import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import LoadErrorState from '../components/LoadErrorState';
 import Button from '../components/Button';
 import RatingButtons from '../components/RatingButtons';
@@ -41,6 +42,7 @@ const SAVE_ERROR = "Couldn't save that. Try again.";
  * through markCaught so they queue offline. Ratings stay online-only on mobile.
  */
 export default function CaughtScreen() {
+  const router = useRouter();
   const styles = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
@@ -164,7 +166,9 @@ export default function CaughtScreen() {
     return (
       <View style={styles.screen}>
         {header}
-        <EmptyState icon="musical-notes-outline" title="Nothing to check off yet" message="Choose a festival first." />
+        <EmptyState icon="musical-notes-outline" title="Nothing to check off yet" message="Choose a festival first."
+          action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
+        />
       </View>
     );
   }

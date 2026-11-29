@@ -39,7 +39,7 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
     async (req: any, res: any) => {
       try {
         const crewId = sanitizeIdentifier(req.validatedParams.crewId);
-        const offers = await stores.crewRides.listByCrew(crewId);
+        const offers = await stores.crewRides.listByCrew(crewId, req.user.userId);
         return sendSuccess(res, { offers });
       } catch (err: any) {
         log.error('get rides error', { error: err.message, crewId: req.validatedParams?.crewId });

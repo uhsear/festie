@@ -3,7 +3,7 @@ import { CalendarClock } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { useFestival, useClashResolver } from '@festie/shared/hooks';
+import { useFestival, useClashResolver, useUnblockedProfiles } from '@festie/shared/hooks';
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { Priority } from '@festie/shared/types';
 import ClashHatch from '../ui/ClashHatch';
@@ -56,7 +56,7 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
   const selectedDay = useFestivalStore((state) => state.selectedDay);
   const currentProfile = useFestivalStore((state) => state.currentProfile);
   const currentFestival = useFestivalStore((state) => state.currentFestival);
-  const allProfiles = useFestivalStore((state) => state.allProfiles);
+  const allProfiles = useUnblockedProfiles();
   const stages = useFestivalStore((state) => state.stages);
 
   const activeCrew = useCrewStore((state) => state.activeCrew);

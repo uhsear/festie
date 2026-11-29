@@ -143,6 +143,7 @@ import { createRatingsRoutes } from './routes/ratings';
 import { createWeatherRoutes } from './routes/weather';
 import createExpenseRoutes from './routes/expenses';
 import createActivityRoutes from './routes/activity';
+import createModerationRoutes from './routes/moderation';
 import createCalendarSyncRoutes, { createCalendarFeedRoute } from './routes/calendar-sync';
 import createAnalyticsInstallRoutes from './routes/analytics-install';
 import createClientMetricsRoutes from './routes/client-metrics';
@@ -262,6 +263,7 @@ function mountRoutes(app: Express, ctx: AppContext, deps: RouteDeps) {
   const weatherRoutes = createWeatherRoutes(deps);
   const expenseRoutes = createExpenseRoutes(deps);
   const activityRoutes = createActivityRoutes(deps);
+  const moderationRoutes = createModerationRoutes(deps);
   const calendarSyncRoutes = createCalendarSyncRoutes(deps);
   const analyticsInstallRoutes = createAnalyticsInstallRoutes(deps);
   const clientMetricsRoutes = createClientMetricsRoutes(deps);
@@ -289,6 +291,7 @@ function mountRoutes(app: Express, ctx: AppContext, deps: RouteDeps) {
   app.use('/api/v1/weather', weatherRoutes);
   app.use('/api/v1', expenseRoutes);
   app.use('/api/v1', activityRoutes);
+  app.use('/api/v1/moderation', moderationRoutes);
   app.use('/api/v1', calendarSyncRoutes);
   app.use('/api/v1/analytics', analyticsInstallRoutes);
   // The beacon parser's size error gets the same coded 413 as the JSON parser's.

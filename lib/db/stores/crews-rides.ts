@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { notBlockedBy } from './moderation';
 import { withTransaction } from '../connection';
 import { buildUpdate } from '../utils';
 
@@ -74,7 +75,8 @@ export function createCrewRidesStore(pool: Pool) {
       return result.rows[0] || null;
     },
 
-    async listByCrew(crewId: string) {
+    async listByCrew(crewId: string, viewerId?: string) {
+      const params = viewerId ? [crewId, viewerId] : [crewId];
       const result = await pool.query(
         `
         SELECT
@@ -97,10 +99,11 @@ export function createCrewRidesStore(pool: Pool) {
           AND u.deleted_at IS NULL
         WHERE
           ro.crew_id = $1
+          ${viewerId ? `AND ${notBlockedBy('ro.created_by', '$2')}` : ''}
         ORDER BY
           ro.created_at ASC
       `,
-        [crewId],
+        params,
       );
       return result.rows;
     },

@@ -21,6 +21,7 @@ import type { Socket } from '../services/socket';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { useAuthStore } from '../stores/authStore';
 import { useCrewStore } from '../stores/crewStore';
+import { useModerationStore } from '../stores/moderationStore';
 import {
   routeHomeBaseUpdated,
   routeMeetingPointUpsert,
@@ -128,6 +129,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     };
 
     const handlePollCreated = (data: CrewPollCreatedPayload) => {
+      if (useModerationStore.getState().isBlocked(data?.createdBy)) return;
       const intent = routePollCreated(data, getActiveCrewId());
       if (!intent) return;
       // Reload-style: the payload lacks the full poll shape. Debounce so a burst
@@ -189,6 +191,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     // ── Live Location + SOS handlers (applied IMMEDIATELY — full payloads, no
     // debounce; the 300ms debounce is only for reload-style intents above). ───
     const handleLocationPeerUpdate = (data: LocationPeerUpdatePayload) => {
+      if (useModerationStore.getState().isBlocked(data?.userId)) return;
       const intent = routeLocationPeerUpdate(data, getActiveCrewId(), useAuthStore.getState().user?.id ?? null);
       if (intent) sink.onLocationPeerUpdate(intent.crewId, intent.peer);
     };
@@ -243,6 +246,11 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     // Join on connect AND immediately (the socket may already be connected when
     // this effect runs, in which case 'connect' won't fire again).
     const joinId = getActiveCrewId();
+    // The blocked ids must be known before the first peer event. A no-op for guests.
+    // A failed load is retried on every reconnect until it succeeds, and logged, never swallowed.
+    const loadBlocks = () =>
+      useModerationStore.getState().load().catch((err) => console.warn('[moderation] block list load failed', err));
+    if (joinId) void loadBlocks();
     // A 'connect' on a socket that was connected before is a reconnect: crew
     // events sent during the drop are lost, so the sink re-reads the lists.
     let connectedBefore = socket.connected;
@@ -250,6 +258,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       if (!joinRoom) return;
       const id = getActiveCrewId();
       if (id) {
+        if (!useModerationStore.getState().loaded) void loadBlocks();
         socket.emit('join:crew', { _v: 1, crewId: id }, () => {});
         sink.onSosResync?.(id);
         if (connectedBefore) sink.onReconnectResync?.(id);
