@@ -31,6 +31,7 @@ import PhaseHomeActions from '../PhaseHomeActions';
 import FestivalReadyCard from '../FestivalReadyCard';
 import SegmentedControl from '../SegmentedControl';
 import ScheduleDayChips from '../ScheduleDayChips';
+import { FadeScrollRow } from '../EndFade';
 import ScheduleResultsRow from '../ScheduleResultsRow';
 import ScheduleStatusLine from '../ScheduleStatusLine';
 import OfflineStatusChip from '../OfflineStatusChip';
@@ -269,14 +270,8 @@ export default function ScheduleControls({
   {filtersOpen && (currentProfile || stages.length > 1 || days.length > 1 || genreChips.length > 0 || showGroupBy) ? (
     <View style={styles.filterRow}>
       {currentProfile || stages.length > 1 || genreChips.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.filterContent, { paddingHorizontal: hPad }]}
-          // Android-native right-edge fade — signals scrollable overflow without
-          // requiring expo-linear-gradient. No-op on iOS (ignored silently).
-          fadingEdgeLength={Platform.OS === 'android' ? 32 : 0}
-        >
+        // Fade plus chevron on each side with hidden chips, on iOS and Android alike.
+        <FadeScrollRow contentContainerStyle={[styles.filterContent, { paddingHorizontal: hPad }]}>
           {currentProfile ? (
             // R3 single-accent-fill-per-screen: the SegmentedControl already
             // holds the solid-aqua primary fill. The My picks chip uses the
@@ -413,18 +408,14 @@ export default function ScheduleControls({
               {genreAttribution ? <SpotifyAttribution href={genreAttribution.href} /> : null}
             </View>
           ) : null}
-        </ScrollView>
+        </FadeScrollRow>
       ) : null}
       {days.length > 1 ? (
         <>
           <Text style={[styles.daysGoingLabel, { paddingHorizontal: hPad }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             Days I&apos;m going
           </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[styles.filterContent, { paddingHorizontal: hPad }]}
-          >
+          <FadeScrollRow contentContainerStyle={[styles.filterContent, { paddingHorizontal: hPad }]}>
             {days.map((day) => {
               const shown = !hiddenDays.includes(day.index);
               const onlyShown = shown && visibleDays.length === 1;
@@ -452,7 +443,7 @@ export default function ScheduleControls({
                 </TouchableOpacity>
               );
             })}
-          </ScrollView>
+          </FadeScrollRow>
         </>
       ) : null}
       {showGroupBy ? (

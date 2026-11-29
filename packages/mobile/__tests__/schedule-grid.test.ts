@@ -42,11 +42,28 @@ describe('T17 mobile Grid (source-level guards)', () => {
     expect(timeline).toContain('mark ? styles.setBlockClashed : null');
   });
 
-  it('day chips leave room for two chips inside the gutter at font scale 1.3', () => {
+  it('day chips are compact two-line pills that share one width, so three fit a 320 dp row', () => {
     const src = read('components/ScheduleDayChips.tsx');
-    const chip = src.slice(src.indexOf('  dayChip: {'), src.indexOf('  dayChipBg: {'));
-    expect(chip).toContain('paddingHorizontal: t.spacing[4]');
-    expect(chip).not.toContain('paddingHorizontal: t.spacing[6]');
+    const chip = src.slice(src.indexOf('  dayChip: {'), src.indexOf('  dayChipContent: {'));
+    expect(chip).toContain('paddingHorizontal: t.spacing[3]');
+    expect(chip).toContain('minHeight: 44');
+    expect(chip).not.toContain("flexDirection: 'row'");
+    expect(src).toContain('{chip.short}');
+    expect(src).toContain('width: Math.max(contentMax + 2 * t.spacing[3], share)');
+    expect(src).toContain('style={[styles.dayChip, chipWidth]}');
+  });
+
+  it('day chips and the filter rows show a fade and chevron on each side with hidden chips', () => {
+    const chips = read('components/ScheduleDayChips.tsx');
+    expect(chips).toContain('<EndFade side="left" visible={less} chevron />');
+    expect(chips).toContain('<EndFade visible={more} chevron />');
+    const controls = read('components/schedule/ScheduleControls.tsx');
+    expect(controls.match(/<FadeScrollRow /g)).toHaveLength(2);
+    // Only the Timeline status row keeps the Android-only fading edge.
+    expect(controls.match(/fadingEdgeLength/g)).toHaveLength(1);
+    const fade = read('components/EndFade.tsx');
+    expect(fade).toContain('setLess(view > 0 && x > 1);');
+    expect(fade).toContain('importantForAccessibility="no-hide-descendants"');
   });
 
   it('grid time gutter widens at large text so "12PM" keeps clear of the screen edge', () => {
