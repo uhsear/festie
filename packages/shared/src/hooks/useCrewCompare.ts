@@ -10,6 +10,7 @@ import { buildCrewSplits, type CrewSplit, type CrewTogether } from '../utils/pic
 import { isAttending } from '../utils/crewDays';
 import { byStartTime } from '../utils/scheduleFormat';
 import { useCrewDaysIndex } from './useCrewDaysIndex';
+import { useUnblockedProfiles } from './useCrew';
 
 export interface CrewCompareColumn {
   profileId: string;
@@ -57,7 +58,7 @@ export function useCrewCompare(sort: 'time' | 'mix', ready = false): CrewCompare
   const crew = useCrewStore((s) => s.activeCrew);
   const sets = useFestivalStore((s) => s.sets) as FestivalSet[];
   const days = useFestivalStore((s) => s.days) as FestivalDay[];
-  const allProfiles = useFestivalStore((s) => s.allProfiles) as Profile[];
+  const allProfiles = useUnblockedProfiles() as Profile[];
   const currentProfile = useFestivalStore((s) => s.currentProfile) as Profile | null;
   const selectedDay = useFestivalStore((s) => s.selectedDay);
   const timeZone = useFestivalStore((s) => resolveFestivalTimeZone(s.currentFestival));

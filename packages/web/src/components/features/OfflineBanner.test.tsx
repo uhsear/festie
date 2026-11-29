@@ -25,6 +25,7 @@ vi.mock('@festie/shared/stores/uiStore', () => {
   const mockStore = vi.fn((selector: (s: typeof storeState) => unknown) => selector(storeState));
   // getState() backs the imperative addFailedSync/dismiss calls in the sheet.
   (mockStore as unknown as { getState: () => unknown }).getState = () => storeState;
+  (mockStore as unknown as { subscribe: () => () => void }).subscribe = () => () => {};
   return { useUIStore: mockStore };
 });
 

@@ -1,0 +1,141 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { MoreVertical } from 'lucide-react';
+import { MODERATION_COPY } from '@festie/shared/constants';
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { blockUser, unblockUser } from '@festie/shared/services/moderation';
+import { useModerationStore } from '@festie/shared/stores/moderationStore';
+import { useToast } from '../../lib/toastContext';
+import ConfirmDialog from '../ui/ConfirmDialog';
+import IconButton from '../ui/IconButton';
+import ReportMemberDialog from './ReportMemberDialog';
+
+interface Props {
+  crewId: string;
+  userId: string;
+  displayName: string;
+}
+
+const itemClass =
+  'w-full text-left min-h-11 px-3 text-sm text-text-primary hover:bg-bg-card focus-visible:outline-2 focus-visible:outline-accent-aqua';
+
+/** Report and block controls for another member's row. The caller must not render it for the signed-in user. */
+export default function MemberSafetyMenu({ crewId, userId, displayName }: Props) {
+  const { toast, toastError } = useToast();
+  const blocked = useModerationStore((s) => s.blockedUserIds.includes(userId));
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [confirmingBlock, setConfirmingBlock] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = () => setMenuOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (!wrapRef.current?.contains(target) && !panelRef.current?.contains(target)) close();
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [menuOpen]);
+
+  const toggleMenu = () => {
+    if (!menuOpen && wrapRef.current) {
+      const rect = wrapRef.current.getBoundingClientRect();
+      setAnchor({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
+    }
+    setMenuOpen((o) => !o);
+  };
+
+  const setBlocked = async (block: boolean) => {
+    setBusy(true);
+    try {
+      await (block ? blockUser(userId, crewId) : unblockUser(userId, crewId));
+      toast(block ? MODERATION_COPY.blockDone : MODERATION_COPY.unblockDone, 'success');
+      setConfirmingBlock(false);
+    } catch (err) {
+      toastError(err, mapErrorToUserMessage(err, block ? MODERATION_COPY.blockFailed : MODERATION_COPY.unblockFailed));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const label = `${MODERATION_COPY.menuLabel}: ${displayName}`;
+  return (
+    <div ref={wrapRef} className="relative flex items-center gap-1.5">
+      {blocked && <span className="text-xs text-text-secondary">{MODERATION_COPY.blockedBadge}</span>}
+      <IconButton
+        label={label}
+        icon={<MoreVertical className="w-5 h-5" aria-hidden="true" />}
+        aria-expanded={menuOpen}
+        aria-controls={menuOpen ? panelId : undefined}
+        onClick={toggleMenu}
+      />
+      {menuOpen && anchor && createPortal(
+        // Portal to <body>: member rows keep a transform from the stagger animation, so each row is its own
+        // stacking context and an in-row menu would paint under the next row.
+        <div
+          ref={panelRef}
+          id={panelId}
+          role="group"
+          aria-label={label}
+          style={{ top: anchor.top, right: anchor.right }}
+          className="fixed z-(--z-dropdown) min-w-36 rounded-md border border-border-light bg-bg-secondary shadow-2xl py-1"
+        >
+          <button
+            type="button"
+            className={itemClass}
+            onClick={() => {
+              setMenuOpen(false);
+              setReporting(true);
+            }}
+          >
+            {MODERATION_COPY.reportAction}
+          </button>
+          <button
+            type="button"
+            className={itemClass}
+            onClick={() => {
+              setMenuOpen(false);
+              if (blocked) void setBlocked(false);
+              else setConfirmingBlock(true);
+            }}
+          >
+            {blocked ? MODERATION_COPY.unblockAction : MODERATION_COPY.blockAction}
+          </button>
+        </div>,
+        document.body,
+      )}
+      <ReportMemberDialog
+        open={reporting}
+        onOpenChange={setReporting}
+        crewId={crewId}
+        userId={userId}
+        displayName={displayName}
+      />
+      <ConfirmDialog
+        open={confirmingBlock}
+        onOpenChange={setConfirmingBlock}
+        title={MODERATION_COPY.blockTitle}
+        description={MODERATION_COPY.blockBody}
+        confirmLabel={MODERATION_COPY.blockConfirm}
+        destructive
+        busy={busy}
+        onConfirm={() => setBlocked(true)}
+      />
+    </div>
+  );
+}

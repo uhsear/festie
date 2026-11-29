@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { useCrewDayOf, useFestival } from '@festie/shared/hooks';
+import { useCrewDayOf, useCrewPickLine, useFestival } from '@festie/shared/hooks';
 import {
   festivalLoadState,
   festivalTimeLabel,
@@ -54,6 +54,7 @@ function FestivalModeViewInner() {
   const picks = useFestivalStore((s) => s.currentProfile?.picks);
   const setDetailSet = useUIStore((s) => s.setDetailSet);
   const { getStageName, getStageColor: getStageColorRaw } = useFestival();
+  const getCrewLine = useCrewPickLine();
   const getStageColor = (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-primary)');
   const navigate = useNavigate();
 
@@ -146,6 +147,7 @@ function FestivalModeViewInner() {
               onBrowse={() => navigate({ to: '/cards' })}
               onWrap={user ? () => navigate({ to: '/wrap' }) : undefined}
               walk={walk}
+              getCrewLine={getCrewLine}
             />
           </div>
           {showsFestivalWeather(selection, nowMs) ? (
@@ -173,6 +175,7 @@ function FestivalModeViewInner() {
               b2bSeparator={currentFestival.b2bSeparator}
               getStageName={getStageName}
               onOpenSet={setDetailSet}
+              getCrewLine={getCrewLine}
             />
           </div>
         </div>

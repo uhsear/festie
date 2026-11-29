@@ -24,6 +24,7 @@ import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import { designCss, festieLockupHtml, headSnippet } from '../lib/design-css.js';
 import { dayHeadingDate } from '../lib/festival-page.js';
 import { escapeHtml } from '../lib/helpers/sanitize.js';
+import { SUPPORT_INBOX } from '../lib/moderation-email.js';
 import {
   buildEventJsonLd,
   getStageColorById,
@@ -230,6 +231,8 @@ export default function createShareRoutes(deps: RouteDeps) {
       compareUrl: escapeHtml(compareUrl),
       addUrl: escapeHtml(`${compareUrl}#add`),
       appUrl: escapeHtml(`festie://friend-picks?from=${encodeURIComponent(shareRef)}`),
+      // A viewer outside the crew has no in-app report path; a plain mail link stores nothing.
+      reportUrl: escapeHtml(`mailto:${SUPPORT_INBOX}?subject=${encodeURIComponent(`Report a shared page: ${shareUrl}`)}`),
     }));
   }
 
@@ -407,7 +410,7 @@ ${SHARE_STYLE}
 </html>`;
 }
 
-export function renderSharePage({ username, avatarUrl, festivalName, festivalLocation, days, totalPicks, mustCount, wantCount, maybeCount, origin, shareUrl, ogUrl, ogAlt, jsonLd, compareUrl, addUrl, appUrl }: any) {
+export function renderSharePage({ username, avatarUrl, festivalName, festivalLocation, days, totalPicks, mustCount, wantCount, maybeCount, origin, shareUrl, ogUrl, ogAlt, jsonLd, compareUrl, addUrl, appUrl, reportUrl }: any) {
   const dayHtml = days.map((day: any) => `
     <section class="share-day">
       <h2>${day.label}${day.date ? ` <span class="share-date">${day.date}</span>` : ''}</h2>
@@ -476,6 +479,7 @@ ${SHARE_STYLE}
       <a class="ds-cta ds-cta-outline" href="${addUrl}">Add their picks to my plan</a>
       <p>Have the Festie app? <a class="share-link" href="${appUrl}">Open in the app</a></p>
       <p><a class="share-link" href="${origin}/?ref=share-picks">New to Festie? Plan your own schedule</a></p>
+      ${reportUrl ? `<p><a class="share-link" href="${reportUrl}">Report this page</a></p>` : ''}
     </div>
   </main>
 </body>

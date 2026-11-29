@@ -53,7 +53,8 @@ export type LoginRequest = RequestBody<'/api/v1/auth/login', 'post'>;
 export interface RegisterRequest {
   username: string;
   password: string;
-  confirmPassword: string;
+  /** Optional since the sign-up form dropped the confirm field. When sent, the server checks it matches. */
+  confirmPassword?: string;
   /** YYYY-MM-DD. Required by the backend 18+ age gate at registration. */
   dateOfBirth?: string;
   tosAccepted: boolean;
