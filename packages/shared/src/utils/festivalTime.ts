@@ -118,21 +118,25 @@ export function festivalStatus(
   return 'upcoming';
 }
 
+/** A festival's last date for past ordering: endDate, else startDate, else ''. */
+const lastDate = (f: { startDate?: string | null; endDate?: string | null }) => f.endDate || f.startDate || '';
+
 /**
  * Order festivals for a picker: live first, then upcoming (soonest first), then
- * past (most recent first). A festival with no usable dates sorts with upcoming.
+ * undated, then past (most recently ended first). Past sits last so a finished
+ * edition never outranks one that has not happened yet.
  */
 export function sortFestivalsForPicker<T extends Festival>(festivals: readonly T[], now: Date = new Date()): T[] {
   // Rank each festival once instead of re-deriving its status per comparison.
   const ranked = festivals.map((f) => {
     const s = festivalStatus(f, null, now);
-    const r = s === 'ongoing' ? 0 : s === 'past' ? 2 : 1;
-    return { f, r, start: f.startDate || '' };
+    const r = s === 'ongoing' ? 0 : s === 'upcoming' ? 1 : s === null ? 2 : 3;
+    return { f, r, start: f.startDate || '', end: lastDate(f) };
   });
   ranked.sort((a, b) => {
     if (a.r !== b.r) return a.r - b.r;
-    // ISO date strings sort lexicographically. Past = most recent first.
-    return a.r === 2 ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start);
+    // ISO date strings sort lexicographically.
+    return a.r === 3 ? b.end.localeCompare(a.end) : a.start.localeCompare(b.start);
   });
   return ranked.map(({ f }) => f);
 }
@@ -292,7 +296,7 @@ export function timeZoneChoices(current?: string | null): { main: Array<{ value:
 
 /**
  * Group festivals for a picker. Live and upcoming: soonest start first. Past:
- * most recent start first. Undated (no usable dates): name order.
+ * most recently ended first. Undated (no usable dates): name order.
  */
 export function groupFestivalsByStatus<F extends Festival & { startDate?: string | null; endDate?: string | null }>(
   festivals: F[],
@@ -306,7 +310,7 @@ export function groupFestivalsByStatus<F extends Festival & { startDate?: string
   const start = (f: F) => f.startDate ?? '';
   groups.live.sort((a, b) => start(a).localeCompare(start(b)));
   groups.upcoming.sort((a, b) => start(a).localeCompare(start(b)));
-  groups.past.sort((a, b) => start(b).localeCompare(start(a)));
+  groups.past.sort((a, b) => lastDate(b).localeCompare(lastDate(a)));
   groups.undated.sort((a, b) => a.name.localeCompare(b.name));
   return groups;
 }

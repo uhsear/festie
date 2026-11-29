@@ -5,7 +5,7 @@ import * as Sentry from '@sentry/react-native';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import { COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
-import { buildFestivalPageUrl, formatFestivalDateRange, festivalStatus, groupFestivalsByStatus, partitionSeriesBlocks, splitBySeries, type FestivalStatus } from '@festie/shared/utils';
+import { buildFestivalPageUrl, formatFestivalDateRange, festivalStatus, groupFestivalsByStatus, type FestivalStatus } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
@@ -300,7 +300,7 @@ function ListSeparator() {
 }
 
 type ListRow =
-  | { kind: 'series'; key: string; label: string }
+  | { kind: 'heading'; key: string; label: string }
   | { kind: 'festival'; key: string; festival: Festival };
 
 interface FestivalListProps {
@@ -320,29 +320,19 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
   const haptics = useHaptics();
 
-  // Order: live first, then upcoming (soonest first), then past (most recent
-  // first), so the festivals a user is most likely choosing sit at the top.
-  // Editions of one recurring festival sit together under the series name. A series with an edition
-  // that has not ended goes ahead of the rest, under an "Other festivals" heading for the rest; a series
-  // whose editions are all over goes last.
+  // Order: live first, then upcoming (soonest first), then festivals with dates to come, then past
+  // (most recently ended first) under a "Past" heading, so a finished edition never sits above one
+  // that has not happened yet.
   const listRows = useMemo<ListRow[]>(() => {
     const g = groupFestivalsByStatus(festivals);
-    const { series, standalone } = splitBySeries([...g.live, ...g.upcoming, ...g.past, ...g.undated]);
-    const { current, ended } = partitionSeriesBlocks(series);
-    const rest = groupFestivalsByStatus(standalone);
     const festivalRow = (festival: Festival): ListRow => ({ kind: 'festival', key: festival.id, festival });
-    const blockRows = (block: (typeof series)[number]): ListRow[] => [
-      { kind: 'series', key: `series-${block.key}`, label: block.label },
-      ...block.editions.map(festivalRow),
-    ];
-    const standaloneRows = [...rest.live, ...rest.upcoming, ...rest.past, ...rest.undated].map(festivalRow);
+    const current = [...g.live, ...g.upcoming, ...g.undated].map(festivalRow);
     return [
-      ...current.flatMap(blockRows),
-      ...(current.length > 0 && standaloneRows.length > 0
-        ? [{ kind: 'series' as const, key: 'heading-other-festivals', label: 'Other festivals' }]
+      ...current,
+      ...(current.length > 0 && g.past.length > 0
+        ? [{ kind: 'heading' as const, key: 'heading-past', label: 'Past' }]
         : []),
-      ...standaloneRows,
-      ...ended.flatMap(blockRows),
+      ...g.past.map(festivalRow),
     ];
   }, [festivals]);
 
@@ -368,7 +358,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
 
   const renderItem = useCallback(
     ({ item }: { item: ListRow }) =>
-      item.kind === 'series' ? (
+      item.kind === 'heading' ? (
         <Text style={styles.seriesHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {item.label}
         </Text>

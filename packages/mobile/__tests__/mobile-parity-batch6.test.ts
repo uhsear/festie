@@ -3,8 +3,8 @@ import type { FestivalDay, FestivalSet, LineupEntry, Stage } from '@festie/share
 import {
   LINEUP_VIEW_KEY,
   interestedRows,
+  groupFestivalsByStatus,
   markedWithoutSet,
-  splitBySeries,
   type LineupCover,
 } from '@festie/shared/utils';
 import { read } from './read-source';
@@ -78,25 +78,27 @@ describe('one lineup view key and hook', () => {
   });
 });
 
-describe('festival picker series', () => {
-  it('FK 2026 and FK 2027 land in one series block, newest first', () => {
-    const { series, standalone } = splitBySeries([
-      { id: 'fk-2026', name: 'Forbidden Kingdom 2026', startDate: '2026-08-01' },
-      { id: 'nc-2026', name: 'North Coast 2026', startDate: '2026-09-01' },
-      { id: 'fk-2027', name: 'Forbidden Kingdom 2027', startDate: '2027-08-01' },
-    ]);
-    expect(series.map((s) => [s.label, s.editions.map((f) => f.id)])).toEqual([
-      ['Forbidden Kingdom', ['fk-2027', 'fk-2026']],
-    ]);
-    expect(standalone.map((f) => f.id)).toEqual(['nc-2026']);
+describe('festival picker order', () => {
+  it('FK 2026 (over) sits under past while FK 2027 stays upcoming', () => {
+    const fest = (id: string, name: string, startDate: string, endDate: string) =>
+      ({ id, name, startDate, endDate, createdAt: '', updatedAt: '' });
+    const g = groupFestivalsByStatus(
+      [
+        fest('fk-2026', 'Forbidden Kingdom 2026', '2026-03-06', '2026-03-08'),
+        fest('nc-2026', 'Night Circus 2026', '2026-12-04', '2026-12-05'),
+        fest('fk-2027', 'Forbidden Kingdom 2027', '2027-03-05', '2027-03-07'),
+      ],
+      new Date('2026-11-29T12:00:00'),
+    );
+    expect(g.upcoming.map((f) => f.id)).toEqual(['nc-2026', 'fk-2027']);
+    expect(g.past.map((f) => f.id)).toEqual(['fk-2026']);
   });
 
-  it('the mobile list renders the series block', () => {
+  it('the mobile list puts past festivals last under a Past heading', () => {
     const list = read('components/FestivalList.tsx');
-    expect(list).toContain('splitBySeries(');
-    expect(list).toContain("kind: 'series'");
-    expect(list).toContain('partitionSeriesBlocks(');
-    expect(list).toContain('Other festivals');
+    expect(list).toContain('groupFestivalsByStatus(');
+    expect(list).toContain("key: 'heading-past', label: 'Past'");
+    expect(list).not.toContain('splitBySeries(');
   });
 });
 
