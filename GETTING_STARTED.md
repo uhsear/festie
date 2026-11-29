@@ -152,7 +152,7 @@ The backend reads all env vars through `lib/config.ts`. Create a `.env` file in 
 |----------|---------|
 | `BACKUP_GPG_PASSPHRASE` | Read by `scripts/backup-*.sh` and `scripts/lib/backup-gpg.sh`, never by the server. `backup-pg.sh` refuses to run without it. Set it in `.env` on the backup host. |
 
-`lib/config.ts` holds the full list (150 variables).
+`lib/config.ts` holds the full list.
 
 ### Development minimum `.env`
 

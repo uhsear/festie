@@ -37,7 +37,7 @@ How to ship the Expo app in `packages/mobile`: when an over-the-air (OTA) update
 
 EAS builds cost credits. The owner approves each build and each submit.
 
-- Profiles in `packages/mobile/eas.json`: `production`, `staging`, `preview`, `qa-sim`. `appVersionSource` is `remote`. The `production` profile increments the build number itself.
+- Profiles in `packages/mobile/eas.json`: `development`, `preview`, `staging`, `production`, `qa-sim`, `e2e-test`. `appVersionSource` is `remote`. The `staging` and `production` profiles increment the build number themselves.
 - `submit.production` targets the Android `internal` track as a draft. It also holds the iOS App Store Connect app id.
 - For one build, put `FESTIE_APPLE_SIGNIN` and `GOOGLE_IOS_URL_SCHEME` in the `env` block of that build profile in `packages/mobile/eas.json`, then revert the edit. Never create them as EAS environment variables: `ota.sh` publishes with `--environment production`, so they would reach OTAs for binaries that lack the URL scheme. Do not commit a secret value.
 - iOS without a Mac: see `docs/runbooks/ios-testing.md`.
@@ -48,11 +48,13 @@ EAS builds cost credits. The owner approves each build and each submit.
 |------|--------|
 | Play listing text | `packages/mobile/store/play/listing.en-US.json`, checked by `listing.test.ts` |
 | Play listing upload | `packages/mobile/store/play/publish.py`. It reads the service-account key path from the `FESTIE_PLAY_SA_KEY` variable. |
-| Privacy answers (Data safety, App Privacy) | The privacy answers file that the store-prep change adds under `packages/mobile/store/`. Until it merges, use `public/privacy.html` and `privacyManifests` in `packages/mobile/app.json`. |
+| Privacy answers (Data safety, App Privacy) | `packages/mobile/store/privacy-answers.md`, checked against `privacyManifests` by `privacy-answers.test.ts` |
 | Apple privacy manifest | `privacyManifests` in `packages/mobile/app.json` |
 | Public privacy policy | `public/privacy.html` |
-| App Review notes | The review notes file that the store-prep change adds under `packages/mobile/store/`. |
-| iOS listing text | The iOS listing folder that the iOS listing change adds under `packages/mobile/store/`. |
+| App Review notes | `packages/mobile/store/review-notes.md` |
+| Release notes | `packages/mobile/store/release-notes/` (`apple.en-US.txt`, `play.en-US.txt`) |
+| iOS listing text | `packages/mobile/store/ios/listing.en-US.json`, checked by `listing.test.ts` in the same folder |
+| Store claims | `packages/mobile/store/claims.test.ts` ties each listing and note claim to code |
 
 Every console answer must match the privacy policy and the privacy manifest. Change all three together.
 
