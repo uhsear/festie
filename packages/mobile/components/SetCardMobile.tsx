@@ -298,7 +298,7 @@ function SetCardMobileImpl({
 
   const artistName = artistDisplayName(set, b2bSeparator);
   const subtitle = artistSubtitle(set, b2bSeparator);
-  const timeLabel = formatSetTimeRange(set) || 'TBA';
+  const timeLabel = formatSetTimeRange(set) || 'Time TBA';
   const lateNight = isAfterMidnight(set, days);
 
   // R19: live state drives the aqua border AND the coral "now" progress bar.

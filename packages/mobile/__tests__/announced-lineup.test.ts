@@ -83,13 +83,14 @@ describe('announced lineup wiring (source guards)', () => {
   const home = read('app/(tabs)/index.tsx');
   const component = read('components/AnnouncedLineup.tsx');
 
-  it('the home screen swaps the empty state in both views and moves the lineup under a search', () => {
+  it('the timeline swaps its empty state for the lineup, and Cards lists acts with no set as set cards', () => {
     expect(home).toContain('const lineupStandsIn = lineupReplacesEmptyState(announced, searchQuery);');
-    expect(home).toContain('lineupStandsIn ? undefined');
     expect(home).toContain('lineupStandsIn ? null');
-    expect(home).toContain('{searchQuery.trim() || flyer ? null : <AnnouncedLineup model={announced} hPad={hPad} />}');
-    expect(home).toContain('{searchQuery.trim() && !flyer ? <AnnouncedLineup model={announced} /> : null}');
     expect(home).toContain('<AnnouncedLineup model={announced} hPad={hPad} />');
+    expect(home).toContain('const entryCards = useUnscheduledCards(announced);');
+    expect(home).toContain("kind: 'entry' as const");
+    expect(home).toContain('stageName="Stage TBA"');
+    expect(home).toContain('setInterestPriority(entry.id, priority)');
   });
 
   it('the component takes every rule from shared and imports only declared dependencies', () => {

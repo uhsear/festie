@@ -2,6 +2,7 @@ import React, { memo, useEffect, useRef, useState, useMemo } from 'react';
 import { Play, AlertTriangle, StickyNote, ArrowRightLeft } from 'lucide-react';
 import { FestivalSet, Priority } from '@festie/shared/types';
 import { useMyPick, useMyNote, usePickActions, usePickSync, usePickClear, useSetMove } from '@festie/shared/hooks';
+import { useInterest } from '@festie/shared/hooks/useInterest';
 import { formatTime, formatSetTimeRange, artistDisplayName, artistSubtitle, festivalPhase, isAfterMidnight, primarySpotifyArtist, PRIORITY_RANK } from '@festie/shared/utils';
 import { useFestivalStore, useCrewStore } from '@festie/shared/stores';
 import { useSetStatus } from '@/hooks/useSetStatus';
@@ -35,6 +36,11 @@ interface SetCardProps {
   /** Other clashing sets beyond the one `clashLabel` names; shown as its own chip so truncation never cuts it. */
   clashMore?: number;
   b2bSeparator?: string;
+  /**
+   * Set for an act with no set yet (`set` is then its lineupEntryCardSet placeholder). The pick row
+   * writes the act's interest mark, which becomes a real pick when a set covers the act.
+   */
+  entryId?: string;
 }
 
 const NO_PROFILES: ReturnType<typeof useFestivalStore.getState>['allProfiles'] = [];
@@ -58,8 +64,11 @@ function SetCard({
   clashLabel,
   clashMore = 0,
   b2bSeparator,
+  entryId,
 }: SetCardProps) {
-  const myPick = useMyPick(set.id);
+  const setPick = useMyPick(set.id);
+  const interest = useInterest(entryId ?? '');
+  const myPick = entryId ? interest.priority : setPick;
   const myNote = useMyNote(set.id);
   const { savePick } = usePickActions();
   const { sync: pickSync, retry: retryPick } = usePickSync(set.id);
@@ -155,6 +164,11 @@ function SetCard({
     // already optimistic (see festivalStore.savePick) so the star fills
     // instantly either way — haptic just reinforces the state change.
     select();
+    if (entryId) {
+      // setInterestPriority rolls the mark back and sets the store error when the write fails.
+      interest.setPriority(currentlyActive ? null : (priority as Priority)).catch(() => warning());
+      return;
+    }
     if (currentlyActive) {
       clearPick(set.id, artistName);
       return;
@@ -271,7 +285,7 @@ function SetCard({
         <div
           className={cn('card-time', 'type-label font-semibold tabular-nums', 'text-text-secondary')}
         >
-          <span>{formatSetTimeRange(set) || 'TBA'}</span>
+          <span>{formatSetTimeRange(set) || 'Time TBA'}</span>
           {isAfterMidnight(set, days) && (
             <span className="ml-2 text-[length:var(--font-size-12)] font-semibold uppercase tracking-wide text-text-muted">
               Late
@@ -450,6 +464,7 @@ function setCardPropsAreEqual(prev: Readonly<SetCardProps>, next: Readonly<SetCa
   if (prev.showPicks !== next.showPicks) return false;
   if (prev.picksLoading !== next.picksLoading) return false;
   if (prev.b2bSeparator !== next.b2bSeparator) return false;
+  if (prev.entryId !== next.entryId) return false;
 
   // friendProfiles — compare length + element identity
   const prevFriends = prev.friendProfiles ?? [];

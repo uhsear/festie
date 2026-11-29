@@ -14,11 +14,11 @@ import {
   groupScheduleSets,
   resolveStageColor,
   searchOtherDays,
-  lineupReplacesEmptyState,
-  lineupFlyerModel,
+  lineupEntryName,
 } from '@festie/shared/utils';
 import { useNow } from '../hooks/useSetStatus';
-import { useAnnouncedLineup } from '@festie/shared/hooks/useAnnouncedLineup';
+import { useAnnouncedLineup, useUnscheduledCards } from '@festie/shared/hooks/useAnnouncedLineup';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import SetCard from '../components/features/SetCard';
 import PhaseHomeActions from '../components/features/PhaseHomeActions';
@@ -27,8 +27,6 @@ import FestivalReadyCard from '../components/features/FestivalReadyCard';
 import OtherDayMatches from '../components/features/OtherDayMatches';
 import ScheduleEmptyState from '../components/features/ScheduleEmptyState';
 import SetTimesBanner from '../components/features/SetTimesBanner';
-import AnnouncedLineup from '../components/features/AnnouncedLineup';
-import LineupFlyer from '../components/features/LineupFlyer';
 import DiscoverRow from '../components/features/DiscoverRow';
 import FestivalLoadError from '../components/features/FestivalLoadError';
 import { useOfflineDownload } from '../hooks/useOfflineDownload';
@@ -114,10 +112,16 @@ function CardsViewInner() {
   const earlierForced = rest.length === 0 || searchQuery.trim() !== '';
   const visibleSets = showEarlier || earlierForced ? filteredSets : rest;
   // Sections for the remembered "Group by" (Time, Stage or A-Z).
-  const groups = useMemo(
-    () => groupScheduleSets(visibleSets, groupBy, stages, currentFestival?.b2bSeparator),
-    [visibleSets, groupBy, stages, currentFestival?.b2bSeparator],
-  );
+  const announced = useAnnouncedLineup(nowMs);
+  // Acts with no set yet render as the same set card, with Stage TBA and Time TBA, in a last group.
+  const entryCards = useUnscheduledCards(announced);
+  const entryBySetId = useMemo(() => new Map(entryCards.map((card) => [card.set.id, card.entry])), [entryCards]);
+  const groups = useMemo(() => {
+    const setGroups = groupScheduleSets(visibleSets, groupBy, stages, currentFestival?.b2bSeparator);
+    if (entryCards.length === 0) return setGroups;
+    return [...setGroups, { key: 'lineup-tba', label: 'Stage and time TBA', sets: entryCards.map((card) => card.set) }];
+  }, [visibleSets, groupBy, stages, currentFestival?.b2bSeparator, entryCards]);
+  const openArtistSheet = useArtistSheetStore((s) => s.open);
   const columnCounts = stageColumnCounts(groups.length);
   const rowSpans = stageRowSpans(groups.map((group) => group.sets.length));
   // Position in render order, for the stagger entrance.
@@ -134,9 +138,6 @@ function CardsViewInner() {
     return map;
   }, [getDays]);
   const q = searchQuery.trim();
-  const announced = useAnnouncedLineup(nowMs);
-  // While no set has a time the lineup shows as a flyer, with no pick controls; the cards return when times publish.
-  const flyer = useMemo(() => lineupFlyerModel(currentFestival, days, sets, nowMs), [currentFestival, days, sets, nowMs]);
 
   // Per-set badge naming the other set it clashes with and the overlap.
   const clashBadges = useMemo(
@@ -164,8 +165,6 @@ function CardsViewInner() {
   }
 
   const hasCrew = crews.some((c) => !c.festivalId || c.festivalId === currentFestival.id);
-  // The announced lineup stands in for "No sets for this day" only when the day has no sets at all.
-  const lineupStandsIn = lineupReplacesEmptyState(announced, q);
   const actions = getHomeActions({
     phase,
     signedIn: !!user,
@@ -177,9 +176,6 @@ function CardsViewInner() {
 
   return (
     <>
-      {/* A flyer says why there are no sets (times are not out) and offers Follow, so it leads the checklist. */}
-      {flyer ? <LineupFlyer model={flyer} /> : null}
-
       {/* Before the festival the Festival ready checklist takes the band's place until it is done or hidden. */}
       {/* Next useful steps for this phase; empty (hidden) when there is nothing to do or dismissed. */}
       {ready.visible ? (
@@ -192,18 +188,15 @@ function CardsViewInner() {
         />
       ) : null}
 
-      {flyer ? null : <SetTimesBanner />}
+      <SetTimesBanner />
       <DiscoverRow />
-      {/* A search lists the matching announced acts under the set results instead (below). */}
-      {q || flyer ? null : <AnnouncedLineup model={announced} />}
 
       {/* With the shortcut band showing, the chip rides its row instead (above), so the lineup starts sooner. */}
       {user && !shortcutsShown ? <OfflineStatusChip className="mb-[var(--space-4)]" remind /> : null}
 
       {/* Card grid */}
-      {flyer ? null : filteredSets.length === 0 ? (
-        lineupStandsIn ? null : (
-          <ScheduleEmptyState
+      {filteredSets.length === 0 && entryCards.length === 0 ? (
+        <ScheduleEmptyState
             dayLabel={dayLabels[selectedDay] ?? 'this day'}
             dayFallback={{
               title: 'No sets for this day',
@@ -221,7 +214,6 @@ function CardsViewInner() {
               ) : undefined
             }
           />
-        )
       ) : (
         <div
           // `card-grid` is kept for its behavioral hooks (scroll-container
@@ -302,9 +294,18 @@ function CardsViewInner() {
               </h2>
               {group.sets.map((set) => {
                 const idx = renderIndex.get(set.id) ?? 0;
-                const sc = getStageColor(set.stageId);
-                const sn = getStageName(set.stageId) || 'Unknown';
-                const others = getOtherPicks(set.id);
+                const entry = entryBySetId.get(set.id);
+                const sc = entry ? 'var(--color-overlay-3)' : getStageColor(set.stageId);
+                const sn = entry ? 'Stage TBA' : getStageName(set.stageId) || 'Unknown';
+                const others = entry ? [] : getOtherPicks(set.id);
+                const open = entry
+                  ? () =>
+                      openArtistSheet({
+                        title: lineupEntryName(entry, currentFestival?.b2bSeparator),
+                        artists: entry.artists,
+                        entryId: entry.id,
+                      })
+                  : undefined;
 
                 return (
                   <div
@@ -331,8 +332,9 @@ function CardsViewInner() {
                   >
                     <SetCard
                       set={set}
-                      onTap={() => setDetailSet(set)}
-                      onPreview={() => handlePreview(set)}
+                      entryId={entry?.id}
+                      onTap={open ?? (() => setDetailSet(set))}
+                      onPreview={open ?? (() => handlePreview(set))}
                       showPicks={canPick}
                       stageName={sn}
                       stageColor={sc}
@@ -348,7 +350,7 @@ function CardsViewInner() {
           ))}
         </div>
       )}
-      {q && !flyer && filteredSets.length > 0 && (
+      {q && filteredSets.length > 0 && (
         <OtherDayMatches
           groups={otherDayGroups}
           dayLabels={dayLabels}
@@ -357,7 +359,6 @@ function CardsViewInner() {
           onSelectDay={setSelectedDay}
         />
       )}
-      {q && !flyer ? <AnnouncedLineup model={announced} /> : null}
     </>
   );
 }
