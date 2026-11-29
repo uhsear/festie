@@ -38,6 +38,7 @@ vi.mock('@festie/shared/stores/uiStore', () => ({
 
 vi.mock('@festie/shared/hooks', () => ({
   useClashResolver: () => resolver,
+  useUnblockedProfiles: () => [],
   useFestival: vi.fn(() => ({
     getStageName: vi.fn((id: string) => (id === 'st1' ? 'Main Stage' : 'Sahara')),
     getStageColor: vi.fn(() => '#00e8d0'),
