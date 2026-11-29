@@ -15,7 +15,17 @@ import { cn } from '../../lib/utils';
 const PILL =
   'inline-flex items-center gap-1.5 px-3 rounded-full text-xs font-medium bg-text-secondary/10 text-text-secondary';
 
-function Chip({ festivalId, className, remind }: { festivalId: string; className?: string; remind: boolean }) {
+function Chip({
+  festivalId,
+  className,
+  remind,
+  compact,
+}: {
+  festivalId: string;
+  className?: string;
+  remind: boolean;
+  compact: boolean;
+}) {
   const { summary, download, isDownloading, hasMap } = useOfflineDownload(festivalId);
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const days = useFestivalStore((s) => s.days);
@@ -58,38 +68,63 @@ function Chip({ festivalId, className, remind }: { festivalId: string; className
       : null;
   const showReminder = remindAt !== null && Date.now() >= remindAt;
 
+  const button = (
+    <button
+      type="button"
+      onClick={() => void download()}
+      disabled={busy}
+      aria-busy={busy || undefined}
+      className={cn(
+        PILL,
+        'min-h-11 shrink-0 hover:text-text-primary disabled:opacity-60 disabled:cursor-not-allowed',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
+      )}
+    >
+      <Download className="w-4 h-4" aria-hidden="true" />
+      {label}
+    </button>
+  );
+
+  // The reminder and its button are one neutral row. Amber is for a real fault, and this is a plain to-do.
   return (
     <div className={cn('flex flex-wrap items-center gap-2 text-xs tabular-nums', className)}>
       {showReminder ? (
-        <p className="basis-full rounded-lg border border-accent-amber/30 bg-accent-amber/10 px-3 py-2 text-sm text-accent-amber">
-          {offlineReminderText(hasMap)}
-        </p>
-      ) : null}
-      <button
-        type="button"
-        onClick={() => void download()}
-        disabled={busy}
-        aria-busy={busy || undefined}
-        className={cn(
-          PILL,
-          'min-h-11 hover:text-text-primary disabled:opacity-60 disabled:cursor-not-allowed',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
-        )}
-      >
-        <Download className="w-4 h-4" aria-hidden="true" />
-        {label}
-      </button>
+        // Compact (the chip shares a row with other chips): below sm the box and its sentence give way to the button
+        // alone. The sentence stays for screen readers. Standing alone, the sentence is the reminder, so it stays visible.
+        <div
+          className={cn(
+            'flex items-center gap-x-3 gap-y-1',
+            compact
+              ? 'sm:basis-full sm:flex-wrap sm:justify-between sm:rounded-lg sm:border sm:border-border sm:bg-bg-secondary sm:px-3 sm:py-1'
+              : 'basis-full flex-wrap justify-between rounded-lg border border-border bg-bg-secondary px-3 py-1',
+          )}
+        >
+          <p className={cn('min-w-0 flex-1 text-sm text-text-secondary', compact && 'max-sm:sr-only')}>{offlineReminderText(hasMap)}</p>
+          {button}
+        </div>
+      ) : (
+        button
+      )}
     </div>
   );
 }
 
 /**
  * One-line offline status for a screen header. Renders nothing for guests or a hidden summary.
- * With `remind`, it also shows the day-before offline banner; pass it on the festival home only.
+ * With `remind`, it also shows the day-before offline banner; pass it on the festival home only. With `compact`, the banner
+ * shrinks to its button below sm so the chip can share a row.
  */
-export default function OfflineStatusChip({ className, remind = false }: { className?: string; remind?: boolean }) {
+export default function OfflineStatusChip({
+  className,
+  remind = false,
+  compact = false,
+}: {
+  className?: string;
+  remind?: boolean;
+  compact?: boolean;
+}) {
   const user = useAuthStore((s) => s.user);
   const festivalId = useFestivalStore((s) => s.currentFestival?.id ?? null);
   if (!user || !festivalId) return null;
-  return <Chip festivalId={festivalId} className={className} remind={remind} />;
+  return <Chip festivalId={festivalId} className={className} remind={remind} compact={compact} />;
 }
