@@ -42,6 +42,7 @@ export const AUDIT_ACTIONS = {
   ARTIST_SUGGESTION_DECIDED: 'artist.suggestion.decided',
   ARTIST_REVIEW_IMPORTED: 'artist.review.imported',
   ARTIST_REVIEW_DECIDED: 'artist.review.decided',
+  REPORT_RESOLVED: 'report.resolved',
   POLICY_NOTICE_STARTED: 'policy_notice.started',
   POLICY_NOTICE_SENT: 'policy_notice.sent',
   USER_ROLE_GRANTED: 'user.role.granted',

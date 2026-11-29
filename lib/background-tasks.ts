@@ -230,6 +230,10 @@ export function createBackgroundTasks(ctx: any, { io }: any) {
       // Organization invitations by email expire after 90 days and are deleted after 120 (the owner sees them as expired in between); the address goes with the row.
       const expiredInvites = await stores.organizations.purgeExpiredPending();
       if (expiredInvites > 0) log.info('retention: expired organization invitations deleted', { count: expiredInvites });
+      // The policy keeps a member report 12 months. An open one that old means nobody read the queue.
+      const reports = await stores.moderation.purgeExpiredReports(365);
+      if (reports.closed > 0) log.info('retention: expired member reports deleted', { count: reports.closed });
+      if (reports.open > 0) log.warn('retention: open member reports deleted unread after 12 months', { count: reports.open });
       recordJobRun('retention_cleanup', true);
     } catch (err: any) {
       recordJobRun('retention_cleanup', false);

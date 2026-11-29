@@ -1,0 +1,73 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ApiClientError } from '@festie/shared/services/api';
+import { useModerationStore } from '@festie/shared/stores/moderationStore';
+import MemberSafetyMenu from './MemberSafetyMenu';
+
+const toast = vi.fn();
+const toastError = vi.fn();
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError }) }));
+
+const svc = vi.hoisted(() => ({ reportUser: vi.fn(), blockUser: vi.fn(), unblockUser: vi.fn() }));
+vi.mock('@festie/shared/services/moderation', () => svc);
+
+const renderMenu = () => render(<MemberSafetyMenu crewId="c1" userId="u2" displayName="Bob" />);
+const openMenu = () => userEvent.click(screen.getByRole('button', { name: 'Report or block: Bob' }));
+
+describe('MemberSafetyMenu', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useModerationStore.setState({ blockedUserIds: [] });
+  });
+
+  it('offers Report and Block for an unblocked member', async () => {
+    renderMenu();
+    await openMenu();
+    expect(screen.getByRole('button', { name: 'Report' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Block' })).toBeInTheDocument();
+    expect(screen.queryByText('Blocked')).not.toBeInTheDocument();
+  });
+
+  it('renders the panel outside the member row so later rows cannot cover it', async () => {
+    const { container } = renderMenu();
+    await openMenu();
+    const panel = screen.getByRole('group', { name: 'Report or block: Bob' });
+    expect(container.contains(panel)).toBe(false);
+    expect(screen.getByRole('button', { name: 'Report or block: Bob' })).toHaveAttribute('aria-controls', panel.id);
+  });
+
+  it('asks for confirmation, then blocks and shows a toast', async () => {
+    svc.blockUser.mockResolvedValue(undefined);
+    renderMenu();
+    await openMenu();
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+    expect(svc.blockUser).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Block' }));
+    expect(svc.blockUser).toHaveBeenCalledWith('u2', 'c1');
+    expect(toast).toHaveBeenCalledWith('Member blocked', 'success');
+  });
+
+  it('shows Blocked and Unblock for a blocked member', async () => {
+    useModerationStore.setState({ blockedUserIds: ['u2'] });
+    svc.unblockUser.mockResolvedValue(undefined);
+    renderMenu();
+    expect(screen.getByText('Blocked')).toBeInTheDocument();
+    await openMenu();
+    await userEvent.click(screen.getByRole('button', { name: 'Unblock' }));
+    expect(svc.unblockUser).toHaveBeenCalledWith('u2', 'c1');
+    expect(toast).toHaveBeenCalledWith('Member unblocked', 'success');
+  });
+
+  it('shows an error toast when the block fails', async () => {
+    svc.blockUser.mockRejectedValue(new ApiClientError('nope', 500));
+    renderMenu();
+    await openMenu();
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Block' }));
+    expect(toastError).toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+  });
+});
