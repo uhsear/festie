@@ -1,12 +1,12 @@
 import { AUTH_COPY } from '../constants/authCopy';
 import { isValidEmail } from './email';
-import { usernameError, validateNewPassword } from './authValidation';
+import { usernameError } from './authValidation';
+import { passwordPolicyError } from './passwordPolicy';
 
 export interface RegisterFields {
   username: string;
   email: string;
   password: string;
-  confirmPassword: string;
   /** 'YYYY-MM-DD', or '' when not picked */
   dateOfBirth: string;
   tosAccepted: boolean;
@@ -39,7 +39,8 @@ export function validateRegister(f: RegisterFields, now: Date = new Date()): Reg
   const email = f.email.trim();
   if (!email) errors.email = AUTH_COPY.emailRequired;
   else if (!isValidEmail(email)) errors.email = REGISTER_COPY.emailInvalid;
-  Object.assign(errors, validateNewPassword(f.password, f.confirmPassword, { username, email }));
+  const passwordMessage = passwordPolicyError(f.password, { username, email });
+  if (passwordMessage) errors.password = passwordMessage;
   if (!f.dateOfBirth) errors.dateOfBirth = REGISTER_COPY.dobRequired;
   else if (!isAtLeast18(f.dateOfBirth, now)) errors.dateOfBirth = REGISTER_COPY.under18;
   if (!f.tosAccepted) errors.tosAccepted = REGISTER_COPY.tosRequired;

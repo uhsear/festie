@@ -1309,6 +1309,15 @@ describe('createRatingsStore', () => {
     assert.strictEqual(pool.queries[0].params[3], 'r5');
   });
 
+  it('getCrewRatings never selects the private rating note', async () => {
+    const pool = mockPool([{ rows: [] }]);
+    const store = createRatingsStore(pool);
+
+    await store.getCrewRatings('c1', 'f1');
+
+    assert.doesNotMatch(pool.queries[0].sql, /\bnote\b/);
+  });
+
   it('getCrewRatings detects hasMore', async () => {
     const rows = [{ id: 'r1' }, { id: 'r2' }, { id: 'r3' }];
     const pool = mockPool([{ rows }]);

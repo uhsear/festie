@@ -1,9 +1,11 @@
+import { useRouter } from 'expo-router';
 import { festivalLoadState } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import EmptyState from '../EmptyState';
 import LoadErrorState from '../LoadErrorState';
 import LoadingState from '../LoadingState';
 import type { Festival } from '@festie/shared/types';
+import { SCHEDULE_HREF } from '../../lib/dayOfRoutes';
 
 interface PicksNoFestivalStateProps {
   currentFestival: Festival | null;
@@ -20,7 +22,7 @@ export default function PicksNoFestivalState({
   isLoading,
   loadFestivals,
 }: PicksNoFestivalStateProps) {
-
+  const router = useRouter();
   const loadState = festivalLoadState({ currentFestival, festivals, isLoading, error });
   return (
 loadState === 'error' ? (
@@ -35,7 +37,8 @@ loadState === 'error' ? (
   <EmptyState
     icon="calendar-outline"
     title={COPY.festivalLoad.noneTitle}
-    message="Choose a festival from the Lineup tab to start saving picks."
+    message="Choose a festival to start saving picks."
+    action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
   />
 )
   );

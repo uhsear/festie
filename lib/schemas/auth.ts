@@ -37,13 +37,13 @@ export const registerSchema = z
   .object({
     username,
     password,
-    confirmPassword: z.string(),
+    confirmPassword: z.string().max(200).optional(),
     email: requiredEmail,
     dateOfBirth,
     tosAccepted,
     ref: signupRef,
   })
-  .refine((d) => d.password === d.confirmPassword, {
+  .refine((d) => d.confirmPassword === undefined || d.password === d.confirmPassword, {
     message: 'Passwords do not match',
     path: ['confirmPassword'],
   })

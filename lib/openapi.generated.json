@@ -3015,7 +3015,8 @@
                     "maxLength": 200
                   },
                   "confirmPassword": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 200
                   },
                   "email": {
                     "type": "string",
@@ -3042,7 +3043,6 @@
                 "required": [
                   "username",
                   "password",
-                  "confirmPassword",
                   "email",
                   "dateOfBirth",
                   "tosAccepted"
