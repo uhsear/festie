@@ -368,6 +368,7 @@ const interestMarkResponseSchema = z.object({
   state: z.enum(['open', 'converted']),
   sets: z.array(z.string()).optional(),
   at: z.string().optional(),
+  priority: pickPriorityResponseSchema.optional(),
 });
 
 export const profileResponseSchema = z.object({

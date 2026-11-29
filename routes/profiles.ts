@@ -226,6 +226,11 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         ids === undefined ? undefined : [...new Set(ids)].filter((id) => lineupIds.has(id));
       const interestAdd = interestIds(req.validatedBody?.interestAdd);
       const interestRemove = interestIds(req.validatedBody?.interestRemove);
+      const rawPriority: Record<string, string> | undefined = req.validatedBody?.interestPriority;
+      const interestPriority =
+        rawPriority === undefined
+          ? undefined
+          : Object.fromEntries(Object.entries(rawPriority).filter(([id]) => lineupIds.has(id)));
 
       // Build update fields
       const updateFields: any = {};
@@ -236,6 +241,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       if (nextReminders !== undefined) updateFields.reminders = nextReminders;
       if (interestAdd !== undefined) updateFields.interestAdd = interestAdd;
       if (interestRemove !== undefined) updateFields.interestRemove = interestRemove;
+      if (interestPriority !== undefined) updateFields.interestPriority = interestPriority;
 
       // Update profile
       const profile = await stores.profiles.update(profileId, updateFields, {
@@ -250,7 +256,7 @@ export default function createProfilesRoutes(deps: RouteDeps) {
         user: await getUserById(profile.userId),
         changedFields: {
           picks: nextPicks !== undefined || pickDeltas !== undefined,
-          interests: interestAdd !== undefined || interestRemove !== undefined,
+          interests: interestAdd !== undefined || interestRemove !== undefined || interestPriority !== undefined,
         },
       });
 
@@ -258,10 +264,11 @@ export default function createProfilesRoutes(deps: RouteDeps) {
       if (profile.updatedAt) res.setHeader('ETag', `"${profile.updatedAt}"`);
       sendSuccess(res, serializeOwnProfile(profile, await getUserById(profile.userId)));
       // A mark on an act that sets already cover converts at once, after the response.
-      if (interestAdd?.length && festival) {
+      const marked = [...(interestAdd ?? []), ...Object.keys(interestPriority ?? {})];
+      if (marked.length && festival) {
         const cover = coverLineup(festival.lineup, festival.days || [], festival.b2bSeparator || 'b2b');
         // Nothing to convert when every scheduled act the writer added is already converted.
-        const needsConversion = interestAdd.some((id) => cover[id]?.state === 'scheduled' && profile.interests?.[id]?.state !== 'converted');
+        const needsConversion = marked.some((id) => cover[id]?.state === 'scheduled' && profile.interests?.[id]?.state !== 'converted');
         if (needsConversion) await deps.interestConversion?.convert(festival.id);
       }
       return;
