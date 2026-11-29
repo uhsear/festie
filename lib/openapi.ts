@@ -37,6 +37,7 @@ import {
   crewDaysSchema,
   meetingPointComingSchema,
 } from './schemas';
+import { blockCreateSchema, reportCreateSchema } from './schemas/moderation';
 import { responseSchemas } from './responseSchemas';
 
 /**
@@ -138,6 +139,24 @@ const crewMemberDays = {
     properties: { userId: { type: 'string' }, dayIndex: { type: 'integer' }, answer: { type: 'string', enum: ['going', 'maybe', 'no'] } },
   },
 };
+
+/** One member the caller blocked (GET /moderation/blocks). */
+const blockedMember = {
+  type: 'object',
+  required: ['userId', 'username', 'name', 'createdAt'],
+  properties: {
+    userId: { type: 'string' },
+    username: { type: 'string' },
+    name: { type: 'string', nullable: true },
+    createdAt: { type: 'string', format: 'date-time' },
+  },
+};
+
+/** `{ id }` of a new or an already open report. */
+const reportId = { type: 'object', required: ['id'], properties: { id: { type: 'string' } } };
+
+/** `{ blocked }` after a block or an unblock; both are idempotent. */
+const blockedFlag = { type: 'object', required: ['blocked'], properties: { blocked: { type: 'boolean' } } };
 
 /** The `crewId` path parameter shared by every crew sub-resource route. */
 const crewIdPathParam = { name: 'crewId', in: 'path', required: true, schema: { type: 'string' } };
@@ -342,6 +361,16 @@ export function generateOpenAPISpec(config: any) {
       '/api/v1/crews/{crewId}/activity': {
         get: { tags: ['Crews'], summary: 'Crew activity feed (cursor-paginated)', security: [{ bearerAuth: [] }], parameters: [crewIdPathParam], responses: { 200: { description: 'Activity entries', ...jsonResponseWrapper({ items: arrayOf('CrewActivityEntry'), nextCursor: { type: 'string', nullable: true } }) } } },
       },
+      '/api/v1/moderation/reports': {
+        post: { tags: ['Moderation'], summary: 'Report a member of a crew you are in (online only)', security: [{ bearerAuth: [] }], requestBody: jsonBody(reportCreateSchema), responses: { 201: { description: 'Report stored', content: { 'application/json': { schema: reportId } } }, 200: { description: 'An open report of this member in this crew already exists; its id', content: { 'application/json': { schema: reportId } } }, 400: { description: 'Invalid body, or reporting yourself' }, 403: { description: 'You or the member are not in the crew' }, 404: { description: 'Member not found' } } },
+      },
+      '/api/v1/moderation/blocks': {
+        get: { tags: ['Moderation'], summary: 'List the members you blocked (newest 200)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Blocked members', ...jsonResponseWrapper({ blocks: { type: 'array', items: blockedMember } }) } } },
+        post: { tags: ['Moderation'], summary: 'Block a member (idempotent, online only)', security: [{ bearerAuth: [] }], requestBody: jsonBody(blockCreateSchema), responses: { 200: { description: 'Blocked', content: { 'application/json': { schema: blockedFlag } } }, 400: { description: 'Blocking yourself' }, 404: { description: 'Member not found' } } },
+      },
+      '/api/v1/moderation/blocks/{userId}': {
+        delete: { tags: ['Moderation'], summary: 'Unblock a member (idempotent, online only)', security: [{ bearerAuth: [] }], parameters: [{ name: 'userId', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Unblocked', content: { 'application/json': { schema: blockedFlag } } } } },
+      },
       '/api/v1/notifications/tokens': {
         post: { tags: ['Notifications'], summary: 'Register FCM push token', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Token registered' } } },
       },
@@ -430,6 +459,7 @@ export function generateOpenAPISpec(config: any) {
       { name: 'Crews', description: 'Crew management, invites, overlap' },
       { name: 'Export', description: 'Calendar and data export' },
       { name: 'Notifications', description: 'Push notifications and preferences' },
+      { name: 'Moderation', description: 'Report and block crew members' },
       { name: 'Admin', description: 'Admin operations' },
       { name: 'Health', description: 'Health checks and metrics' },
       { name: 'Deep Links', description: 'Universal link / deep link handlers' },

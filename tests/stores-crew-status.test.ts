@@ -185,6 +185,17 @@ describe('lib/db/stores/crews.ts — crewStatus sub-store', () => {
       assert.ok(sql.includes('longitude'));
       assert.ok(sql.includes('location_captured_at'));
       assert.deepStrictEqual((call.arguments as any[])[1], ['crew-1']);
+      assert.ok(!sql.includes('user_blocks'));
+    });
+
+    it('hides blocked authors when a viewer is given', async () => {
+      const { store, pool } = makeStore([{ rows: [] }]);
+
+      await store.listByCrew('crew-1', 'viewer-1');
+
+      const [sql, params] = (pool.query.mock.calls[0]!.arguments as any[]);
+      assert.match(sql, /ub\.blocker_id = \$2 AND ub\.blocked_id = s\.user_id/);
+      assert.deepStrictEqual(params, ['crew-1', 'viewer-1']);
     });
   });
 });
