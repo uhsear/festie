@@ -106,6 +106,8 @@ interface HeroProps {
   onBrowse: () => void;
   onWrap?: () => void;
   walk?: StageWalk | null;
+  /** Which crewmates picked a set; null or absent hides the line. */
+  getCrewLine?: (setId: string) => string | null;
 }
 
 export function NowHero({
@@ -121,6 +123,7 @@ export function NowHero({
   onBrowse,
   onWrap,
   walk,
+  getCrewLine,
 }: HeroProps) {
   const t = useTokens();
   const s = useStyles();
@@ -139,19 +142,21 @@ export function NowHero({
     body = current.map(({ set, end }) => {
       const stage = getStageName(set.stageId) || '';
       const endingSoon = end - nowMs <= ENDING_SOON_MIN * 60_000;
+      const crewLine = getCrewLine?.(set.id);
       return (
         <SetChangeEnter key={set.id}>
         <AppPressable
           style={[s.card, s.liveCard]}
           onPress={() => onOpenSet(set)}
           accessibilityRole="button"
-          accessibilityLabel={`${name(set)} playing now${stage ? ` at ${stage}` : ''}, ${fmtTimeLeft(end, nowMs)}. Open details`}
+          accessibilityLabel={`${name(set)} playing now${stage ? ` at ${stage}` : ''}, ${fmtTimeLeft(end, nowMs)}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
           {...artistOpenActions(set, b2bSeparator)}
         >
           {stageRail(set.stageId)}
           <Text style={s.artist}>
             <ArtistNameRuns set={set} separator={b2bSeparator} displayFontSize={s.artist.fontSize} />
           </Text>
+          {crewLine ? <Text style={s.secondary} testID="fm-crew-line">{crewLine}</Text> : null}
           <View style={s.liveRow}>
             <Text style={[s.secondary, s.flex]}>{`${stage ? `${stage} · ` : ''}until ${fmtZonedClock(end, timeZone)}`}</Text>
             <Text style={[s.leadCountdown, endingSoon && s.countdownImminent]} testID="fm-lead-countdown">
@@ -196,6 +201,7 @@ export function NowHero({
     const startsIn = fmtStartsIn(next.start, nowMs, timeZone);
     // Past 12 hours the countdown is already a weekday and clock, so a second clock would repeat it.
     const relative = startsInIsRelative(next.start, nowMs);
+    const crewLine = getCrewLine?.(next.set.id);
     const walkA11y = walk ? `, ${walk.minutes} minute walk${walk.late ? ', leave now' : ''}` : '';
     body = (
       <SetChangeEnter key={next.set.id}>
@@ -203,7 +209,7 @@ export function NowHero({
         style={[s.card, s.railCard]}
         onPress={() => onOpenSet(next.set)}
         accessibilityRole="button"
-        accessibilityLabel={`Next: ${name(next.set)}${stage ? ` at ${stage}` : ''}, ${startsIn}${walkA11y}. Open details`}
+        accessibilityLabel={`Next: ${name(next.set)}${stage ? ` at ${stage}` : ''}, ${startsIn}${walkA11y}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
         {...artistOpenActions(next.set, b2bSeparator)}
       >
         {stageRail(next.set.stageId)}
@@ -211,6 +217,7 @@ export function NowHero({
         <Text style={s.artist}>
           <ArtistNameRuns set={next.set} separator={b2bSeparator} displayFontSize={s.artist.fontSize} />
         </Text>
+        {crewLine ? <Text style={s.secondary} testID="fm-crew-line">{crewLine}</Text> : null}
         <View style={s.nextRow}>
           {stage ? (
             <View style={s.walk}>
@@ -435,6 +442,7 @@ export function UpNext({
   b2bSeparator,
   getStageName,
   onOpenSet,
+  getCrewLine,
 }: {
   items: NowNextSelection['upcoming'];
   nowMs: number;
@@ -442,6 +450,7 @@ export function UpNext({
   b2bSeparator?: string;
   getStageName: (stageId: string) => string | undefined;
   onOpenSet: (set: FestivalSet) => void;
+  getCrewLine?: (setId: string) => string | null;
 }) {
   const t = useTokens();
   const s = useStyles();
@@ -457,13 +466,14 @@ export function UpNext({
           const name = artistDisplayName(set, b2bSeparator);
           const stage = getStageName(set.stageId) || '';
           const startsIn = fmtStartsIn(start, nowMs, timeZone);
+          const crewLine = getCrewLine?.(set.id);
           return (
             <AppPressable
               key={set.id}
               style={[s.nextItem, i > 0 && s.divider]}
               onPress={() => onOpenSet(set)}
               accessibilityRole="button"
-              accessibilityLabel={`${name}${stage ? ` at ${stage}` : ''}, ${startsIn}. Open details`}
+              accessibilityLabel={`${name}${stage ? ` at ${stage}` : ''}, ${startsIn}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
               {...artistOpenActions(set, b2bSeparator)}
             >
               <Text style={[s.figure, s.timeCol]}>{fmtZonedClock(start, timeZone)}</Text>
@@ -476,6 +486,7 @@ export function UpNext({
                     {stage}
                   </Text>
                 ) : null}
+                {crewLine ? <Text style={s.rowMeta} testID="fm-crew-line">{crewLine}</Text> : null}
               </View>
               <Text style={s.startsIn}>{startsIn}</Text>
             </AppPressable>

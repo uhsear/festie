@@ -30,7 +30,7 @@ const useStyles = makeStyles((t) => ({
 }));
 
 /** Tells a guest their picks live on this device and offers the account that keeps them. */
-export default function GuestPicksBanner() {
+export default function GuestPicksBanner({ pickCount }: { pickCount: number }) {
   const styles = useStyles();
   const router = useRouter();
   const { title, body, cta, signIn } = GUEST_PROMPT_COPY.guestPicks;
@@ -40,7 +40,7 @@ export default function GuestPicksBanner() {
   };
   return (
     <View style={styles.card} accessibilityRole="summary">
-      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.title}>{title(pickCount)}</Text>
       <Text style={styles.body}>{body}</Text>
       <View style={styles.actions}>
         <Button label={cta} onPress={() => go('/(auth)/register')} />

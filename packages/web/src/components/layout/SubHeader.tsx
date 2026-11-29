@@ -415,7 +415,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
             ref={searchBoxRef}
             className={cn(
               // From md up a fixed width of at least 15rem, which shows the whole placeholder; below md it folds behind Filters.
-              'search-box w-full min-w-0 sm:w-auto sm:flex-1 md:order-2 md:flex-none md:w-[clamp(15rem,18vw,16.25rem)]',
+              'search-box w-full min-w-0 sm:w-auto sm:min-w-56 sm:flex-1 md:order-2 md:flex-none md:w-[clamp(15rem,18vw,16.25rem)]',
             )}
             role="search"
           >

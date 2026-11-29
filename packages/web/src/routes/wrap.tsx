@@ -7,6 +7,7 @@ import { COPY } from '@festie/shared/constants';
 import type { CrewWrapResponse, WrapResponse } from '@festie/shared/types';
 import {
   buildWrapCards,
+  crewAwardRows,
   formatAmount,
   isWrapUnlocked,
   artistOf,
@@ -353,6 +354,7 @@ function CrewWrapTab({
   const slug = useFestivalStore((s) => s.festivals.find((f) => f.id === festivalId)?.slug);
   const [sharing, setSharing] = useState(false);
   const [showMoney, setShowMoney] = useState(false);
+  const myUserId = useAuthStore((s) => s.user?.id);
 
   const { data, isLoading, isError, error, refetch } = useQuery<CrewWrapResponse>({
     queryKey: ['crew-wrap', crewId, festivalId],
@@ -417,9 +419,10 @@ function CrewWrapTab({
     );
   }
 
+  const awardRows = crewAwardRows(wrap.awards, myUserId);
   const hasData =
     wrap.memberCount > 0 &&
-    (wrap.topOverlap !== null || wrap.biggestSpender !== null || wrap.setsSeenTogether.length > 0 || wrap.totalSplit > 0);
+    (wrap.topOverlap !== null || wrap.biggestSpender !== null || wrap.setsSeenTogether.length > 0 || wrap.totalSplit > 0 || awardRows.length > 0);
 
   return (
     <div className="max-w-lg mx-auto flex flex-col gap-4 pt-4 pb-6">
@@ -496,6 +499,26 @@ function CrewWrapTab({
             </>
           )}
         </Card>
+      )}
+
+      {awardRows.length > 0 && (
+        <section aria-labelledby="crew-awards-title">
+          <h2
+            id="crew-awards-title"
+            className="flex items-center gap-2 text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3"
+          >
+            <span className="w-2 h-2 rounded-full bg-accent-amber" aria-hidden="true" />
+            Crew awards
+          </h2>
+          <ul className="list-none m-0 rounded-lg bg-bg-card border border-border p-4 space-y-2">
+            {awardRows.map((row) => (
+              <li key={row.userId} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                <span className="font-bold text-text-primary break-words [overflow-wrap:anywhere]">{row.name}</span>
+                <span className="text-text-secondary">{row.label}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <CrewPhotosCard crewId={crewId} currentUrl={photoAlbumUrl} onSaved={onPhotosSaved} />

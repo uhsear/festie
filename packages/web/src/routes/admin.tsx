@@ -6,7 +6,7 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import AdminCommandPalette, { openAdminPalette } from '../components/admin/AdminCommandPalette';
 import { useReviewQueue } from '../components/admin/adminQueries';
 import { ADMIN_TABS, useAdminSearch, type AdminTab } from '../components/admin/useAdminSearch';
-import { LayoutDashboard, Tent, Users, UsersRound, ClipboardList, TrendingUp, Search, DatabaseZap, Building2, ListChecks } from 'lucide-react';
+import { LayoutDashboard, Tent, Users, UsersRound, ClipboardList, TrendingUp, Search, DatabaseZap, Building2, ListChecks, Flag } from 'lucide-react';
 
 const AdminDashboard = lazy(() => import('../components/admin/AdminDashboard'));
 const AdminFestivals = lazy(() => import('../components/admin/AdminFestivals'));
@@ -17,6 +17,7 @@ const AdminAnalytics = lazy(() => import('../components/admin/AdminAnalytics'));
 const AdminArtistBackfill = lazy(() => import('../components/admin/AdminArtistBackfill'));
 const AdminArtistReview = lazy(() => import('../components/admin/AdminArtistReview'));
 const AdminOrganizations = lazy(() => import('../components/admin/AdminOrganizations'));
+const AdminReports = lazy(() => import('../components/admin/AdminReports'));
 
 const IS_MAC = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
 
@@ -62,6 +63,7 @@ function AdminPanelInner() {
     { id: 'organizations', label: waiting ? `Organizations (${waiting})` : 'Organizations', icon: <Building2 /> },
     { id: 'backfill', label: 'Artist backfill', icon: <DatabaseZap /> },
     { id: 'review', label: 'Artist review', icon: <ListChecks /> },
+    { id: 'reports', label: 'Reports', icon: <Flag /> },
   ].filter((t) => t.id !== 'organizations' || user.organizerPlatform !== false) as Array<{
     id: AdminTab;
     label: string;
@@ -86,6 +88,8 @@ function AdminPanelInner() {
         return <AdminArtistBackfill />;
       case 'review':
         return <AdminArtistReview />;
+      case 'reports':
+        return <AdminReports />;
       case 'analytics':
         return <AdminAnalytics />;
       default:

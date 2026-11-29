@@ -221,3 +221,26 @@ describe('NowHero lead object', () => {
     expect(screen.queryByText(/Bonnaroo/)).not.toBeInTheDocument();
   });
 });
+
+describe('NowHero crew line', () => {
+  const heroProps = {
+    selection,
+    nowMs: NOW,
+    timeZone: 'UTC',
+    lineupMode: false,
+    getStageName: () => 'Main',
+    onOpenSet: vi.fn(),
+    onBrowse: vi.fn(),
+  };
+
+  it('shows the line on the next card and in its accessible name', () => {
+    render(<NowHero {...heroProps} getCrewLine={(id) => (id === 's2' ? 'Amy picked this' : null)} />);
+    expect(screen.getByTestId('fm-crew-line')).toHaveTextContent('Amy picked this');
+    expect(screen.getByRole('button', { name: /Amy picked this\. Open details$/ })).toBeInTheDocument();
+  });
+
+  it('shows no line when getCrewLine returns null', () => {
+    render(<NowHero {...heroProps} getCrewLine={() => null} />);
+    expect(screen.queryByTestId('fm-crew-line')).not.toBeInTheDocument();
+  });
+});

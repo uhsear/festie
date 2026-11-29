@@ -208,7 +208,7 @@ function PicksViewInner() {
     </div>
   ) : null;
 
-  const guestBanner = user ? null : <GuestPicksBanner />;
+  const guestBanner = user ? null : <GuestPicksBanner pickCount={pickedSets.length} />;
 
   const loadState = useFestivalStore((s) => festivalLoadState(s));
   if (!currentFestival) {

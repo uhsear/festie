@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useFestivalStore, useFestivalDataStore, selectMyPicks } from '../stores/festivalStore';
 import type { PickSyncEntry } from '../stores/festivalDataStore';
 import { Priority, SavePickRequest, SaveNoteRequest, SaveReminderRequest } from '../types';
+import { useUnblockedProfiles } from './useCrew';
 
 export type { PickSyncEntry } from '../stores/festivalDataStore';
 
@@ -88,7 +89,7 @@ export function usePicks(): UsePicksReturn {
   const myPicks = useFestivalStore(selectMyPicks);
   const myNotes = useFestivalStore((state) => state.currentProfile?.notes ?? null);
   const myReminders = useFestivalStore((state) => state.currentProfile?.reminders ?? null);
-  const allProfiles = useFestivalStore((state) => state.allProfiles);
+  const allProfiles = useUnblockedProfiles();
   const pickCounts = useFestivalStore((state) => state.pickCounts);
   const savePick = useFestivalStore((state) => state.savePick);
   const removePick = useFestivalStore((state) => state.removePick);

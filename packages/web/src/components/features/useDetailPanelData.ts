@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { FestivalSet, Priority } from '@festie/shared/types';
-import { usePicks, useFestival, useCrew, useCurrentFestivalCrew } from '@festie/shared/hooks';
+import { usePicks, useFestival, useCrew, useCurrentFestivalCrew, useUnblockedProfiles } from '@festie/shared/hooks';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import { useNotificationPrefsStore } from '@festie/shared/stores';
 import {
@@ -28,7 +28,7 @@ export function useDetailPanelData(set: FestivalSet) {
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const festivalDays = useFestivalStore((s) => s.days);
   const currentProfile = useFestivalStore((s) => s.currentProfile);
-  const allProfiles = useFestivalStore((s) => s.allProfiles);
+  const allProfiles = useUnblockedProfiles();
   const sets = useFestivalStore((s) => s.sets);
   // Another festival's crew has no say about this set; its name must not head the list.
   const activeCrew = useCurrentFestivalCrew();

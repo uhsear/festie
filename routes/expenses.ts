@@ -41,12 +41,14 @@ export default function createExpenseRoutes(deps: RouteDeps) {
   const crewMember = crewMembership(deps);
 
   // Best-effort money push to one member. Never blocks or fails the response.
-  function pushMoney(userId: string, crewId: string, title: string, body: string, expenseId?: string) {
+  // actorId is the member whose action caused the push: a recipient who blocked them gets nothing.
+  function pushMoney(userId: string, actorId: string, crewId: string, title: string, body: string, expenseId?: string) {
     if (!notificationService?.send) return;
     Promise.resolve()
       .then(() =>
         notificationService.send({
           userId,
+          actorId,
           type: 'crew_update',
           title,
           body,
@@ -425,6 +427,7 @@ export default function createExpenseRoutes(deps: RouteDeps) {
         emitter.crewExpenseAdded({ crewId, expense: settlement });
         pushMoney(
           toUserId,
+          req.user.userId,
           crewId,
           'Payment marked as paid',
           `${req.user.username || 'A crewmate'} marked ${money} paid to you. Open Festie to confirm you got it.`,
@@ -482,6 +485,7 @@ export default function createExpenseRoutes(deps: RouteDeps) {
         if (!received) {
           pushMoney(
             existing.paid_by,
+            req.user.userId,
             crewId,
             'Payment not received',
             `${req.user.username || 'A crewmate'} says your ${money} payment hasn't arrived. Check with them.`,
@@ -527,6 +531,7 @@ export default function createExpenseRoutes(deps: RouteDeps) {
         }
         pushMoney(
           userId,
+          req.user.userId,
           crewId,
           'Settle-up reminder',
           `${req.user.username || 'A crewmate'} sent a reminder: you owe them ${formatMoney(transfer.amountCents, currency)}.`,

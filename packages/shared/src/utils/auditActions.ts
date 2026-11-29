@@ -37,6 +37,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'artist.suggestion.decided': 'Artist suggestion decided',
   'artist.review.imported': 'Artist review batch imported',
   'artist.review.decided': 'Artist review decided',
+  'report.resolved': 'User report resolved',
   'policy_notice.started': 'Policy notice send started',
   'policy_notice.sent': 'Policy notice emailed',
   'user.role.granted': 'Role granted',
