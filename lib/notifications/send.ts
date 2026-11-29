@@ -97,6 +97,9 @@ interface SendStores {
   topicSubscriptions?: {
     getUnsubscribedUsers?(festivalId: string, topic: string): Promise<Set<string>>;
   };
+  moderation?: {
+    hasBlocked(blockerId: string, blockedId: string): Promise<boolean>;
+  };
 }
 
 interface PushContent {
@@ -897,6 +900,21 @@ export function createSendService({
     });
   }
 
+  /**
+   * A push from a member the recipient blocked is dropped before the inbox row. An SOS is the exception: it
+   * still reaches a member who blocked the raiser, but never a member the raiser blocked (owner decision 3).
+   * A failed lookup delivers, so a database hiccup never hides an emergency.
+   */
+  async function blockedBetween(userId: string, actorId: string | null, isCritical: boolean) {
+    if (!actorId || actorId === userId || !stores.moderation?.hasBlocked) return false;
+    try {
+      return isCritical ? await stores.moderation.hasBlocked(actorId, userId) : await stores.moderation.hasBlocked(userId, actorId);
+    } catch (err) {
+      log.warn('push block check failed, sending anyway', { error: (err as Failure).message });
+      return false;
+    }
+  }
+
   async function send({
     userId,
     type,
@@ -904,6 +922,7 @@ export function createSendService({
     body,
     data = {},
     threadId = null,
+    actorId = null,
   }: {
     userId: string;
     type: string;
@@ -911,14 +930,18 @@ export function createSendService({
     body?: string;
     data?: Record<string, unknown>;
     threadId?: string | null;
+    /** The user whose action caused this push. Owner and system pushes pass none. */
+    actorId?: string | null;
   }) {
     if (!ALLOWED_NOTIFICATION_TYPES.has(type)) {
       log.warn('invalid notification type rejected', { type, userId });
       return { sent: 0, reason: 'invalid_type' };
     }
 
-    const { safeTitle, safeBody, safeData } = enforcePayloadLimits(title, body, data);
     const isCritical = CRITICAL_TYPES.has(type);
+    if (await blockedBetween(userId, actorId, isCritical)) return { sent: 0, reason: 'blocked' };
+
+    const { safeTitle, safeBody, safeData } = enforcePayloadLimits(title, body, data);
     // DC7: critical types override channel; non-critical types may have a per-type
     // channel (e.g. crew_* → 'crew'); everything else falls back to 'updates'.
     const { channelId: criticalChannelId, category = 'CREW_UPDATE' } = CRITICAL_CHANNEL[type] || {};

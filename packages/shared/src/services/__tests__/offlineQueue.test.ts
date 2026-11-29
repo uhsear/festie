@@ -92,6 +92,17 @@ describe('offlineQueue', () => {
     });
   });
 
+  describe('crew pick Add then Undo while offline', () => {
+    it('keeps one queued write per pick key, so Undo replaces the Add', async () => {
+      const clientId = 'pick-prof-1-set-9';
+      await enqueueMutation({ clientId, url: '/profiles/prof-1', method: 'PUT', body: { picks: { 'set-9': 'must' } } });
+      await enqueueMutation({ clientId, url: '/profiles/prof-1', method: 'PUT', body: { picks: { 'set-9': null } } });
+      const queued = readPersisted();
+      expect(queued).toHaveLength(1);
+      expect(queued[0]!.body).toEqual({ picks: { 'set-9': null } });
+    });
+  });
+
   describe('corrupt stored queue', () => {
     it.each(['{not json', '{"a":1}'])('keeps %s in a backup key before the next write replaces it', async (raw) => {
       getStorage().setItem(QUEUE_KEY, raw);

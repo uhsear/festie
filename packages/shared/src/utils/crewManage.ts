@@ -5,6 +5,8 @@ import { festivalStatus, type FestivalStatus } from './festivalTime';
 // Shared crew-management logic and copy. Web and mobile both render these
 // strings and decisions, so they stay in one place.
 
+const KEEPS_PICKS = 'Your picks and notes stay with you.';
+
 /** Strings both apps show for crew management. */
 export const crewCopy = {
   joined: (crew: string) => `You joined ${crew}`,
@@ -19,7 +21,8 @@ export const crewCopy = {
   added: (username: string) => `Added ${username}`,
   noUserCalled: (q: string) => `No user called "${q}". Check the spelling.`,
   handOverTitle: (crew: string) => `Who should own ${crew}?`,
-  handOverBody: 'Pick a new owner. Then you leave the crew.',
+  keepsPicks: KEEPS_PICKS,
+  handOverBody: `Pick a new owner. Then you leave the crew. ${KEEPS_PICKS}`,
   handOverConfirm: 'Hand over and leave',
   handedOverAndLeft: (crew: string, name: string) => `You left ${crew}. ${name} owns it now.`,
   handOverPartial: (crew: string, name: string) =>

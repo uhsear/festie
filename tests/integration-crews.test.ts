@@ -9,6 +9,7 @@ import {
   loginAdmin,
   connectSocket,
   waitForEvent,
+  markTrustedMutation,
 } from './_integration-helpers';
 
 const servers: any[] = [];
@@ -103,6 +104,33 @@ describe('Integration — Crews (membership + realtime)', { concurrency: 1 }, ()
 });
 
 describe('Crew System', { concurrency: 1 }, () => {
+  test("leaving a crew keeps the leaver's picks and notes", async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const alice = await registerUser(server, 'alice');
+    const bob = await registerUser(server, 'bob');
+    await joinFestivalProfile(server, alice.token, 'fest-1');
+    const bobProfile = await joinFestivalProfile(server, bob.token, 'fest-1');
+
+    const crew = (
+      await server.request.post('/api/v1/crews').set('x-user-token', alice.token).send({ name: 'Keepers', festivalId: 'fest-1' }).expect(201)
+    ).body.data;
+    await server.request.post('/api/v1/crews/join').set('x-user-token', bob.token).send({ inviteCode: crew.inviteCode }).expect(200);
+
+    await markTrustedMutation(server.request.put(`/api/v1/profiles/${bobProfile.id}`))
+      .set('x-user-token', bob.token)
+      .send({ picks: { 'set-a': 'must' }, notes: { 'set-a': 'front left' } })
+      .expect(200);
+
+    await server.request.delete(`/api/v1/crews/${crew.id}/leave`).set('x-user-token', bob.token).expect(200);
+
+    const profiles = await server.request.get('/api/v1/profiles/fest-1').set('x-user-token', bob.token).expect(200);
+    const own = profiles.body.data.find((p: { id: string }) => p.id === bobProfile.id);
+    assert.equal(own.picks['set-a'], 'must');
+    assert.equal(own.notes['set-a'], 'front left');
+  });
+
   test('crew lifecycle: create, invite, join, overlap, transfer, leave, kick, delete', async () => {
     const server = await startServer();
     servers.push(server);

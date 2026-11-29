@@ -8,6 +8,7 @@
  *             userIds that are still members, else to every member; never the actor.
  *   toUsers() instant, to named users (removed member, deleted crew, poll reminder,
  *             "Looking for you" with type `crew_nudge`).
+ * A push caused by a member skips recipients who blocked that member (send() checks actorId).
  * Title is the crew name. queue() and toUsers() send type `crew_update` unless
  * toUsers() is given a type. Quiet hours and the opt-out are enforced again by
  * notificationService.send.
@@ -51,6 +52,15 @@ export function createCrewNotifier({ stores, notificationService, log, windowMs 
     }
   }
 
+  async function blockedBy(userId: string): Promise<Set<string>> {
+    try {
+      return new Set((await stores.moderation?.blockedIds?.(userId)) ?? []);
+    } catch (err: any) {
+      warn('crew digest block lookup failed', err, { userId });
+      return new Set();
+    }
+  }
+
   async function sendAll(userIds: string[], build: (userId: string) => any) {
     const results = await Promise.allSettled(userIds.map((userId) => notificationService.send(build(userId))));
     results.forEach((r, i) => {
@@ -76,8 +86,10 @@ export function createCrewNotifier({ stores, notificationService, log, windowMs 
       const textsByUser = new Map<string, string[]>();
       for (const m of members) {
         const texts: string[] = [];
+        // A digest mixes actors, so send() cannot filter it: drop the items from members this one blocked.
+        const blocked = await blockedBy(m.userId);
         for (const item of entry.items) {
-          if (item.actorId === m.userId) continue;
+          if (item.actorId === m.userId || (item.actorId && blocked.has(item.actorId))) continue;
           if (await allows(m.userId, item.kind)) texts.push(item.text);
         }
         if (texts.length) textsByUser.set(m.userId, texts);
@@ -160,6 +172,7 @@ export function createCrewNotifier({ stores, notificationService, log, windowMs 
       }
       await sendAll(recipients, (userId) => ({
         userId,
+        actorId: item.actorId,
         type: 'crew_meeting_point',
         title: crew.name,
         body,
@@ -178,12 +191,15 @@ export function createCrewNotifier({ stores, notificationService, log, windowMs 
     text: string;
     kind: 'member' | 'poll';
     type?: 'crew_update' | 'crew_nudge';
+    /** The member who caused the push. Owner removals and crew deletion pass none. */
+    actorId?: string | null;
   }) {
     if (!enabled()) return;
     try {
       const title = item.crewName || (await stores.crews.getById(item.crewId))?.name || 'Festie';
       await sendAll(item.userIds, (userId) => ({
         userId,
+        actorId: item.actorId ?? null,
         type: item.type ?? 'crew_update',
         title,
         body: item.text,

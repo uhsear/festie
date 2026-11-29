@@ -333,6 +333,41 @@ describe('Integration — Live Location (ephemeral sockets)', { concurrency: 1 }
     bobSocket.close();
   });
 
+  // SR-68 two-way location block: a block made while the sharer is live reaches the cached skip list.
+  test('after Alice blocks Bob mid-share, her next fix reaches Carol and never Bob', async () => {
+    const { server, alice, bob, crewId } = await setupCrew();
+    const carol = await registerUser(server, 'carol');
+    await joinFestivalProfile(server, carol.token);
+    const crew = await server.request.get(`/api/v1/crews/${crewId}`).set('x-user-token', alice.token).expect(200);
+    await server.request.post('/api/v1/crews/join').set('x-user-token', carol.token).send({ inviteCode: crew.body.data.inviteCode }).expect(200);
+
+    const aliceSocket = await joinedCrewSocket(server, server.baseUrl, alice.token, crewId);
+    const bobSocket = await joinedCrewSocket(server, server.baseUrl, bob.token, crewId);
+    const carolSocket = await joinedCrewSocket(server, server.baseUrl, carol.token, crewId);
+    await emitWithAck(aliceSocket, 'location:share', { crewId });
+
+    await server.request
+      .post('/api/v1/moderation/blocks')
+      .set('x-user-token', alice.token)
+      .set('x-festie-request', '1')
+      .send({ userId: bob.user.id })
+      .expect(200);
+
+    let bobGotFix = false;
+    bobSocket.on('location:peer-update', (p: any) => {
+      if (p.userId === alice.user.id) bobGotFix = true;
+    });
+    const carolFix = waitForEvent(carolSocket, 'location:peer-update', (p: any) => p.userId === alice.user.id);
+    aliceSocket.emit('location:update', { crewId, ...VALID_FIX });
+    assert.equal(((await carolFix) as any).lat, VALID_FIX.lat);
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(bobGotFix, false, 'a member the sharer blocked gets no position');
+
+    aliceSocket.close();
+    bobSocket.close();
+    carolSocket.close();
+  });
+
   // The battery line needs Redis for its once-only key; this server runs with
   // REDIS_ENABLED 'false', so a 9% fix must post nothing (fail closed).
   test('a 9% battery fix writes no battery-low row without Redis, and no row holds a coordinate', async () => {

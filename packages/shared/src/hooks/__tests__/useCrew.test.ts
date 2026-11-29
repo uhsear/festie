@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { useCrew } from '../useCrew';
 import { useCrewStore } from '../../stores/crewStore';
 import { useFestivalStore } from '../../stores/festivalStore';
+import { useModerationStore } from '../../stores/moderationStore';
 
 vi.mock('../../services/api', () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
@@ -17,6 +18,7 @@ vi.mock('../../stores/resetStores', () => ({
 }));
 
 function resetStores() {
+  useModerationStore.setState({ blockedUserIds: [], loaded: false });
   useCrewStore.setState({
     crews: [],
     activeCrew: null,
@@ -110,6 +112,21 @@ describe('useCrew hook', () => {
       const others = result.current.getCrewScopedOtherPicks('set-1');
       expect(others).toHaveLength(1);
       expect(others[0]).toEqual({ profileId: 'p2', priority: 'maybe' });
+    });
+
+    it('leaves out the picks of a member the user blocked (owner decision 6)', () => {
+      const profile = (id: string, userId: string) => ({
+        id, userId, festivalId: 'f1', picks: { 'set-1': 'must' as const }, notes: {}, updatedAt: '2026-01-01T00:00:00Z',
+      });
+      useCrewStore.setState({ crewMembers: [{ userId: 'u1' }, { userId: 'u2' }, { userId: 'u3' }] } as never);
+      useFestivalStore.setState({
+        currentProfile: profile('p1', 'u1'),
+        allProfiles: [profile('p1', 'u1'), profile('p2', 'u2'), profile('p3', 'u3')],
+      } as never);
+      useModerationStore.setState({ blockedUserIds: ['u2'] });
+      const { result } = renderHook(() => useCrew());
+      expect(result.current.getCrewScopedOtherPicks('set-1').map((p) => p.profileId)).toEqual(['p3']);
+      expect(result.current.getCrewScopedProfiles().map((p) => p.userId)).toEqual(['u1', 'u3']);
     });
 
     it('returns empty when crew member has no pick for the set', () => {
