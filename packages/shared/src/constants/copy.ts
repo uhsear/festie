@@ -104,7 +104,7 @@ export const COPY = {
   },
   festivalLoad: {
     errorTitle: "Couldn't load festivals", errorBody: 'Check your connection, then try again.',
-    retry: 'Try again', noneTitle: 'No festival selected',
+    retry: 'Try again', noneTitle: 'No festival selected', noneCta: 'Choose a festival',
   },
   status: { playing: 'Playing', playingA11y: 'Playing now', liveLocation: 'Live' },
   session: { signedOut: 'You were signed out on this device. Sign in again to continue.' },

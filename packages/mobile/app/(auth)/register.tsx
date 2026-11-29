@@ -42,7 +42,7 @@ import { setReturnTo } from '../../lib/returnTo';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 
 // Screen order; the first invalid field in this order takes focus.
-const FIELD_ORDER: RegisterField[] = ['username', 'email', 'password', 'confirmPassword', 'dateOfBirth', 'tosAccepted'];
+const FIELD_ORDER: RegisterField[] = ['username', 'email', 'password', 'dateOfBirth', 'tosAccepted'];
 
 const useStyles = makeStyles((t) => ({
   container: {
@@ -250,7 +250,6 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [errors, setErrors] = useState<RegisterErrors>({});
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [tosAccepted, setTosAccepted] = useState(false);
   // null = not yet chosen; Date = the user's selection
   const [dob, setDob] = useState<Date | null>(null);
@@ -275,11 +274,10 @@ export default function RegisterScreen() {
   const dobRef = useRef<HostInstance>(null);
   const tosRef = useRef<HostInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
-  const confirmRef = useRef<TextInputInstance>(null);
 
   // iOS lacks Android's input ripple, so give TextInputs an explicit focus
   // affordance: accent border + subtle aqua ring (paired per token note).
-  const [focusedField, setFocusedField] = useState<'username' | 'email' | 'password' | 'confirm' | null>(null);
+  const [focusedField, setFocusedField] = useState<'username' | 'email' | 'password' | null>(null);
   const onFocusOf = (field: NonNullable<typeof focusedField>) => () => setFocusedField(field);
   const onBlurOf = (field: NonNullable<typeof focusedField>) => () => setFocusedField((f) => (f === field ? null : f));
 
@@ -308,7 +306,7 @@ export default function RegisterScreen() {
   };
 
   const focusField = (field: RegisterField) => {
-    const inputs = { username: usernameRef, email: emailRef, password: passwordRef, confirmPassword: confirmRef };
+    const inputs = { username: usernameRef, email: emailRef, password: passwordRef };
     if (field in inputs) {
       inputs[field as keyof typeof inputs].current?.focus();
       return;
@@ -332,13 +330,19 @@ export default function RegisterScreen() {
     });
   };
 
+  // The password field's Next key lands here, so drop the keyboard before the picker opens over it.
+  const openDobPicker = () => {
+    Keyboard.dismiss();
+    if (Platform.OS === 'android') openAndroidPicker();
+    else setShowIosPicker(true);
+  };
+
   const handleRegister = async () => {
     Keyboard.dismiss();
     const found = validateRegister({
       username,
       email,
       password,
-      confirmPassword,
       dateOfBirth: dob ? toIso(dob) : '',
       tosAccepted,
     });
@@ -354,7 +358,8 @@ export default function RegisterScreen() {
         username: username.trim(),
         email: email.trim(),
         password,
-        confirmPassword,
+        // Kept for one release so a server rollback that still requires it cannot break sign-up.
+        confirmPassword: password,
         tosAccepted,
         dateOfBirth: toIso(dob!),
       });
@@ -512,7 +517,7 @@ export default function RegisterScreen() {
             returnKeyType="next"
             onFocus={onFocusOf('password')}
             onBlur={onBlurOf('password')}
-            onSubmitEditing={() => confirmRef.current?.focus()}
+            onSubmitEditing={openDobPicker}
             blurOnSubmit={false}
           />
           <TouchableOpacity
@@ -532,39 +537,6 @@ export default function RegisterScreen() {
         <PasswordStrengthMeter password={password} username={username} email={email} />
         <Text style={styles.hint}>{AUTH_COPY.passwordHint}</Text>
 
-        <Text style={styles.label} accessible={false} importantForAccessibility="no">
-          Confirm password
-        </Text>
-        <TextInput
-          ref={confirmRef}
-          style={[
-            styles.input,
-            focusedField === 'confirm' && styles.inputFocused,
-            errors.confirmPassword ? styles.inputError : undefined,
-          ]}
-          placeholder="Confirm password"
-          placeholderTextColor={t.colors.text.placeholder}
-          accessibilityLabel="Confirm password"
-          accessibilityHint={errors.confirmPassword}
-          value={confirmPassword}
-          onChangeText={(v) => {
-            setConfirmPassword(v);
-            clearError('confirmPassword');
-          }}
-          secureTextEntry={!showPw}
-          autoComplete="password-new"
-          textContentType="newPassword"
-          returnKeyType="go"
-          onFocus={onFocusOf('confirm')}
-          onBlur={onBlurOf('confirm')}
-          onSubmitEditing={handleRegister}
-        />
-        {errors.confirmPassword ? (
-          <Text style={styles.fieldError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            {errors.confirmPassword}
-          </Text>
-        ) : null}
-
         {/* DOB — Android opens the system date picker imperatively; iOS renders
             a spinner inside a bottom-sheet modal to avoid the inline-picker
             height collapse issue on Expo SDK 56. */}
@@ -573,7 +545,7 @@ export default function RegisterScreen() {
         </Text>
         <Pressable
           ref={dobRef}
-          onPress={Platform.OS === 'android' ? openAndroidPicker : () => setShowIosPicker(true)}
+          onPress={openDobPicker}
           style={[
             styles.dobPressable,
             errors.dateOfBirth ? styles.dobPressableError : undefined,
@@ -581,7 +553,7 @@ export default function RegisterScreen() {
           accessibilityRole="button"
           accessibilityLabel={dobLabel ? `Date of birth: ${dobLabel}` : 'Date of birth, required'}
           accessibilityHint={
-            errors.dateOfBirth ? `${errors.dateOfBirth}. Opens a date picker.` : 'Opens a date picker. You must be 18 or older.'
+            errors.dateOfBirth ? `${errors.dateOfBirth}. Opens a date picker.` : `Opens a date picker. ${AUTH_COPY.dobHint}.`
           }
         >
           <Text style={dobLabel ? styles.dobText : styles.dobPlaceholder}>
@@ -594,6 +566,7 @@ export default function RegisterScreen() {
             {errors.dateOfBirth}
           </Text>
         ) : null}
+        <Text style={styles.hint}>{AUTH_COPY.dobHint}</Text>
 
         <View style={styles.tosRow}>
           <TouchableOpacity

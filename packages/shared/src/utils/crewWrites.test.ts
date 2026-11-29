@@ -6,6 +6,7 @@ import {
   createSettleUpFlow,
   payOptionsFor,
   isPending,
+  leaveCrewConfirmMessage,
   rowSyncState,
   scheduleUndoable,
   writeOutcomeMessage,
@@ -167,5 +168,13 @@ describe('exitBalanceNotice', () => {
       "The crew has $20.00 unsettled. Deleting the crew clears every member's balance.",
     );
     expect(pick([bal('a', 0), bal('s', 0)], { action: 'delete', name: null })).toBe('');
+  });
+});
+
+describe('leaveCrewConfirmMessage', () => {
+  it('says picks stay, before the rejoin line', () => {
+    const msg = leaveCrewConfirmMessage('Alpha');
+    expect(msg).toContain('Your picks and notes stay with you.');
+    expect(msg.indexOf('stay with you')).toBeLessThan(msg.indexOf('To rejoin'));
   });
 });

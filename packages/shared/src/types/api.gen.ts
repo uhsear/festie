@@ -1255,7 +1255,7 @@ export type paths = {
             requestBody?: {
                 content: {
                     "application/json": {
-                        confirmPassword: string;
+                        confirmPassword?: string;
                         dateOfBirth: string;
                         /** Format: email */
                         email: string;
