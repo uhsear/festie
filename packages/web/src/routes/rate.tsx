@@ -4,12 +4,13 @@ import { Link, useSearch } from '@tanstack/react-router';
 import { useReducedMotion } from 'motion/react';
 import { fetchWrap, isApiClientError, markCaught } from '@festie/shared/services';
 import { useFestival } from '@festie/shared/hooks';
-import { useAuthStore } from '@festie/shared/stores';
+import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { WrapPlannedSet, WrapResponse } from '@festie/shared/types';
 import { WRAP_STATE_COPY } from '@festie/shared/constants';
-import { formatTime, isWrapUnlocked, isWrapUpcoming, resolveStageColor, selectSetsToRate } from '@festie/shared/utils';
+import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, resolveStageColor, selectSetsToRate } from '@festie/shared/utils';
 import { CheckCircle2, Music } from 'lucide-react';
 import EmptyState from '../components/ui/EmptyState';
+import FestivalLoadError from '../components/features/FestivalLoadError';
 import Skeleton from '../components/ui/Skeleton';
 import RatingButtons from '../components/features/RatingButtons';
 import SeenToggle from '../components/features/SeenToggle';
@@ -41,7 +42,9 @@ export default function RatePage() {
 function RatePageInner() {
   const search = useSearch({ from: '/rate' });
   const festivalId = useRouteFestivalId(search.festival);
+  const loadState = useFestivalStore((s) => festivalLoadState(s));
   if (!festivalId) {
+    if (loadState === 'error') return <FestivalLoadError />;
     return (
       <EmptyState
         headingLevel={1}

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   wrap: null as unknown,
   fail: false as boolean | 'notFound',
   current: { id: 'f1' } as { id: string } | null,
+  loadState: 'ready',
   search: { festival: 'f1' } as { festival?: string },
   markCaught: vi.fn(async () => ({})),
 }));
@@ -31,6 +32,11 @@ vi.mock('@festie/shared/stores', () => {
     user: { id: 'u1' },
     get currentFestival() {
       return mocks.current;
+    },
+    festivals: [] as unknown[],
+    isLoading: false,
+    get error() {
+      return mocks.loadState === 'error' ? 'boom' : null;
     },
     sets: [
       { id: 'x1', artist: 'Zebra Band', stageId: 'st1', dayIndex: 0, date: '2020-04-24', startTime: '20:00', endTime: '21:00' },
@@ -66,6 +72,7 @@ vi.mock('../components/ui/EmptyState', () => ({
     </div>
   ),
 }));
+vi.mock('../components/features/FestivalLoadError', () => ({ default: () => <p>load-error</p> }));
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -94,6 +101,7 @@ describe('CaughtPage', () => {
   beforeEach(() => {
     mocks.fail = false;
     mocks.current = { id: 'f1' };
+    mocks.loadState = 'ready';
     mocks.search = { festival: 'f1' };
     mocks.markCaught.mockClear();
     mocks.wrap = {
@@ -194,6 +202,15 @@ describe('CaughtPage', () => {
     renderPage();
     expect(await screen.findByText("Couldn't load your sets")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('shows the festival load error with no festival when the list failed to load', () => {
+    mocks.search = {};
+    mocks.current = null;
+    mocks.loadState = 'error';
+    renderPage();
+    expect(screen.getByText('load-error')).toBeInTheDocument();
+    expect(screen.queryByText('Choose a festival first.')).toBeNull();
   });
 
   it('asks for a festival when none is chosen', () => {
