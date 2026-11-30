@@ -19,7 +19,7 @@
         "dark": "./assets/icon-dark.png",
         "tinted": "./assets/icon-tinted.png"
       },
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "us.festie.app",
       "associatedDomains": [
         "applinks:festie.us",
