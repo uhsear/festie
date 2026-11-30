@@ -11,20 +11,23 @@ export function resolveSpaIndex(config: { WEB_DIST?: string; PUBLIC_DIR: string 
 
 /**
  * Express decodes route params while matching, so a malformed escape (`/join/%E0%A4%A`) throws a
- * URIError before any handler runs. For a browser page navigation, answer with the SPA shell (which
- * renders its not-found page) instead of the JSON error. API paths and non-HTML clients keep JSON.
- * Returns true when it sent the response.
+ * URIError (status 400) before any handler runs. For a browser page navigation, answer with the SPA
+ * shell (which renders its not-found page) instead of the JSON error. API paths and non-HTML clients
+ * keep JSON. Returns true when it sent the response.
  */
 export function serveSpaForMalformedUrl(
   error: any,
   req: { path: string; accepts: (types: string[]) => string | false },
   res: any,
-  config: { WEB_DIST?: string; PUBLIC_DIR: string },
+  spaIndex: string,
 ): boolean {
-  if (!(error instanceof URIError) && !String(error?.message).startsWith('Failed to decode param')) return false;
+  if (error?.status !== 400 || !(error instanceof URIError)) return false;
+  if (res.headersSent) return false;
   if (req.path.startsWith('/api/') || req.path === '/api') return false;
   if (req.accepts(['json', 'html']) !== 'html') return false;
   res.status(404).setHeader('Cache-Control', 'no-store');
-  res.sendFile(resolveSpaIndex(config));
+  res.sendFile(spaIndex, (err: Error | null) => {
+    if (err && !res.headersSent) res.type('text/plain').send('Not found');
+  });
   return true;
 }

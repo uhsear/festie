@@ -4,7 +4,6 @@
  */
 import crypto from 'crypto';
 import path from 'path';
-import { resolveSpaIndex } from '../lib/malformed-url';
 
 import sharp from 'sharp';
 
@@ -13,6 +12,7 @@ import { buildFestivalOgSvg } from '../lib/helpers/share-og-image.js';
 import { renderInviteJoinPage, renderInviteErrorPage, renderInviteIcs, INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
 import { loadInvitePreview } from '../lib/invite-preview.js';
 import { actsDayCoverage } from '../lib/lineup.js';
+import { resolveSpaIndex } from '../lib/malformed-url';
 import type { RouteDeps } from '../lib/types';
 
 // Public festival page slug (migration 094). Checked before any query; upper case fails too.

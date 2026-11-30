@@ -10,12 +10,18 @@ import { serveSpaForMalformedUrl } from '../lib/malformed-url';
 describe('malformed percent-encoding in a page URL', () => {
   const dir = fs.mkdtempSync(path.join(process.cwd(), 'tests', 'spa-'));
   fs.writeFileSync(path.join(dir, 'index.html'), '<div id="root"></div>');
-  const config = { PUBLIC_DIR: dir, WEB_DIST: dir };
+  const spaIndex = path.join(dir, 'index.html');
 
   const app = express();
   app.get('/join/:code', (_req, res) => res.send('ok'));
+  app.get('/api/x/:id', (_req, res) => res.send('ok'));
+  app.get('/gone/:id', (_req, res) => res.send('ok'));
+  app.get('/boom/:id', () => {
+    throw new URIError('not a router decode error');
+  });
   app.use(((error: any, req: any, res: any, _next: any) => {
-    if (serveSpaForMalformedUrl(error, req, res, config)) return;
+    const index = req.path.startsWith('/gone/') ? path.join(dir, 'missing.html') : spaIndex;
+    if (serveSpaForMalformedUrl(error, req, res, index)) return;
     res.status(error.status || 500).json({ error: { message: error.message } });
   }) as any);
 
@@ -44,9 +50,27 @@ describe('malformed percent-encoding in a page URL', () => {
     assert.match(r.body, /id="root"/);
   });
 
-  it('keeps JSON for non-HTML clients and API paths', async () => {
+  it('keeps JSON for non-HTML clients', async () => {
     const json = await get('/join/%E0%A4%A', 'application/json');
     assert.equal(json.status, 400);
     assert.match(json.type, /application\/json/);
+  });
+
+  it('keeps JSON for API paths even with an HTML Accept header', async () => {
+    const r = await get('/api/x/%E0%A4%A', 'text/html');
+    assert.equal(r.status, 400);
+    assert.match(r.type, /application\/json/);
+  });
+
+  it('does not swallow a URIError a handler throws itself', async () => {
+    const r = await get('/boom/1', 'text/html');
+    assert.equal(r.status, 500);
+    assert.match(r.type, /application\/json/);
+  });
+
+  it('answers a plain 404 when the SPA file is missing', async () => {
+    const r = await get('/gone/%E0%A4%A', 'text/html');
+    assert.equal(r.status, 404);
+    assert.match(r.type, /text\/plain/);
   });
 });

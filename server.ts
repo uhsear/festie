@@ -114,7 +114,7 @@ import { createAnnouncer } from './lib/announcements';
 import { createReengagementTriggers } from './lib/notifications/reengagement';
 import { createReengagementQueue } from './lib/notifications/reengagement-queue';
 import createPageRoutes from './routes/pages';
-import { serveSpaForMalformedUrl } from './lib/malformed-url';
+import { resolveSpaIndex, serveSpaForMalformedUrl } from './lib/malformed-url';
 import { createLogger } from './lib/logger';
 import { redactInviteCodePath } from './lib/helpers/sanitize';
 import { isLeader, getWorkerId } from './lib/process-role';
@@ -361,8 +361,12 @@ function installErrorHandling(app: Express, ctx: AppContext) {
 
   sentry.setupExpressErrorHandler(app);
 
+  const spaIndex = resolveSpaIndex(config);
   app.use(((error: any, req: Request, res: Response, _next: NextFunction) => {
-    if (serveSpaForMalformedUrl(error, req, res, config)) return;
+    if (serveSpaForMalformedUrl(error, req, res, spaIndex)) {
+      log.warn('request error', { error: error.message, method: req.method, path: redactInviteCodePath(req.path), reqId: (req as any).id, status: 404 });
+      return;
+    }
     const status = error.status || error.statusCode || 500;
 
     if (status >= 500) {
