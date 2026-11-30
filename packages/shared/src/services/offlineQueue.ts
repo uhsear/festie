@@ -366,7 +366,7 @@ export function rewriteChildUrl(url: string, tempId: string, realId: string): st
 }
 
 /** Replace every occurrence of the temp id in a string, or in any string inside a JSON body. */
-function remapTempId<T>(value: T, tempId: string, realId: string): T {
+export function remapTempId<T>(value: T, tempId: string, realId: string): T {
   if (typeof value === 'string') return rewriteChildUrl(value, tempId, realId) as T;
   if (Array.isArray(value)) return value.map((v) => remapTempId(v, tempId, realId)) as T;
   if (value && typeof value === 'object') {
