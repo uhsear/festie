@@ -78,6 +78,8 @@ so it does not read as the aqua press colour.
 1. **Horizontal lockup** on OG images, email, server pages and the poster footers (`PosterLockup`).
 2. **Stacked lockup** where the space is square, such as store art.
 3. **Mark with wordmark** in product chrome: the web header draws `BrandMark` beside `BrandWordmark`, with a cap height of 14 to 16 px.
+   Below 480 px the header shows the wordmark alone, at a 14 px cap height, so the whole name fits beside the controls.
+   Below 390 px the Now & Next button also drops its label, so the signed-in header keeps the whole wordmark.
 4. **Mark alone** where the app already shows the name beside it, or in a square slot.
 
 The server OG cards (`lib/helpers/share-og-image.ts`) and the share posters draw the horizontal lockup from

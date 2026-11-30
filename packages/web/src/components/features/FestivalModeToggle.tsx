@@ -36,8 +36,8 @@ export default function FestivalModeToggle() {
     >
       <div className="flex items-center gap-1.5">
         <NowNextIcon className="w-5 h-5" aria-hidden="true" />
-        {/* Icon only below 360px so the header keeps the whole logo; aria-label keeps the name. */}
-        <span className="text-sm font-semibold max-[359px]:hidden">{COPY.nowNext.name}</span>
+        {/* Icon only below 390px so the signed-in header keeps the whole wordmark; aria-label keeps the name. */}
+        <span className="text-sm font-semibold max-[389px]:hidden">{COPY.nowNext.name}</span>
       </div>
     </Link>
   );

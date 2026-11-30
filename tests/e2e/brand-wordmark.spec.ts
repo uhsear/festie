@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 // DP-72: the header wordmark has one rendered height at every breakpoint.
 const BASE_URL = process.env.BASE_URL || 'http://localhost:4000';
@@ -14,3 +14,43 @@ test('header wordmark has one height at 380, 480 and 1440 px', async ({ page }) 
   }
   expect(new Set(heights).size).toBe(1);
 });
+
+// Review of #634: on phones the header hides the mark so the whole wordmark fits beside the
+// right-hand controls. A new header button that clips the name back to "FES" fails here.
+async function expectWholeWordmark(page: Page) {
+  const header = page.locator('header');
+  await expect(header.getByTestId('brand-mark')).toBeHidden();
+  const word = await header.getByTestId('brand-wordmark').locator('svg').boundingBox();
+  const left = await header.locator('> div').first().boundingBox();
+  expect(word).not.toBeNull();
+  expect(left).not.toBeNull();
+  expect(word!.x + word!.width).toBeLessThanOrEqual(left!.x + left!.width + 0.5);
+}
+
+for (const width of [360, 375, 390]) {
+  test(`guest header shows the whole wordmark without the mark at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(new URL('/', BASE_URL).toString());
+    await expectWholeWordmark(page);
+  });
+
+  test(`signed-in header shows the whole wordmark without the mark at ${width} px`, async ({ page }) => {
+    const username = `brandhdr${width}_${Date.now()}`;
+    const res = await page.request.post(new URL('/api/v1/auth/register', BASE_URL).toString(), {
+      headers: { 'content-type': 'application/json', 'x-festie-request': '1' },
+      data: {
+        username,
+        password: 'Brand-header-check-1',
+        confirmPassword: 'Brand-header-check-1',
+        dateOfBirth: '1995-01-01',
+        tosAccepted: true,
+        email: `${username}@example.com`,
+      },
+    });
+    expect(res.ok(), `registration failed (${res.status()})`).toBe(true);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(new URL('/', BASE_URL).toString());
+    await expect(page.getByTestId('profile-badge')).toBeVisible();
+    await expectWholeWordmark(page);
+  });
+}
