@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFileSync(join(here, rel), 'utf8');
-type Listing = Record<'language' | 'name' | 'subtitle' | 'promotionalText' | 'description' | 'keywords' | 'supportUrl' | 'marketingUrl' | 'privacyUrl', string>;
+type Listing = Record<'language' | 'name' | 'subtitle' | 'promotionalText' | 'description' | 'keywords' | 'supportUrl' | 'marketingUrl' | 'privacyUrl' | 'primaryCategory' | 'secondaryCategory' | 'copyright' | 'price', string>;
 const listing = JSON.parse(read('listing.en-US.json')) as Listing;
 // App Store Connect limits, in characters.
 const LIMITS = { name: 30, subtitle: 30, promotionalText: 170, description: 4000, keywords: 100 } as const;
@@ -35,6 +35,23 @@ describe('App Store listing', () => {
 
   it.each(['supportUrl', 'marketingUrl', 'privacyUrl'] as const)('%s is an https URL', (field) => {
     expect(new URL(listing[field]).protocol).toBe('https:');
+  });
+
+  it('gives App Review a support URL with contact details, not the bare home page', () => {
+    expect(new URL(listing.supportUrl).pathname).not.toBe('/');
+    expect(listing.supportUrl).toBe(listing.privacyUrl);
+    expect(readFileSync(join(here, '..', '..', '..', '..', 'public', 'privacy.html'), 'utf8')).toContain('mailto:privacy@festie.us');
+  });
+
+  it('records the category, copyright and price answers', () => {
+    expect(listing.primaryCategory).not.toBe(listing.secondaryCategory);
+    expect(listing.copyright).toMatch(/^\d{4} \S/);
+    expect(listing.price).toBe('Free');
+  });
+
+  it('does not promise the Wrap before the festival ends', () => {
+    expect(listing.description).not.toMatch(/day after/i);
+    expect(listing.description).toMatch(/widget/i);
   });
 
   it('keeps the background-location sentence the Play listing carries', () => {
