@@ -68,6 +68,25 @@ describe('ensureFestivalProfile', () => {
     assert.deepEqual((profileCreated.mock.calls[0] as any).arguments[0], { festivalId: 'fest-1', profile: created, user: USER });
   });
 
+  it('reuses the winner profile when a concurrent create hits the unique index', async () => {
+    const winner = { id: 'prof-winner', userId: 'user-1', festivalId: 'fest-1' };
+    const { deps, create, profileCreated } = makeDeps();
+    create.mock.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('duplicate key'), { code: '23505' });
+    });
+    deps.getUserFestivalProfile.mock.mockImplementationOnce(async () => winner, 1);
+    assert.deepEqual(await ensureFestivalProfile(deps, REQ_USER, 'fest-1'), { profile: winner, user: USER });
+    assert.equal(profileCreated.mock.callCount(), 0);
+  });
+
+  it('rethrows other create errors', async () => {
+    const { deps, create } = makeDeps();
+    create.mock.mockImplementationOnce(async () => {
+      throw new Error('boom');
+    });
+    await assert.rejects(ensureFestivalProfile(deps, REQ_USER, 'fest-1'), /boom/);
+  });
+
   it('returns festival-unavailable for a draft, even when the profile already exists', async () => {
     const existing = { id: 'prof-1', userId: 'user-1', festivalId: 'fest-1' };
     const { deps, create } = makeDeps({ published: false, existing });
