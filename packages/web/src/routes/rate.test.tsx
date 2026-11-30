@@ -43,14 +43,16 @@ vi.mock('@festie/shared/services', () => ({
 }));
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toastError: vi.fn() }) }));
 vi.mock('@festie/shared/stores', () => ({
-  useFestivalStore: (sel: (s: unknown) => unknown) => sel({ currentFestival: mocks.current }),
+  useFestivalStore: (sel: (s: unknown) => unknown) =>
+    sel({ currentFestival: mocks.current, festivals: [], isLoading: false, error: mocks.loadState === 'error' ? 'boom' : null }),
   useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: { id: 'u1' } }),
 }));
 vi.mock('@festie/shared/utils', () => ({
   selectSetsToRate: () => mocks.toRate,
   isWrapUnlocked: () => mocks.unlocked,
   isWrapUpcoming: () => mocks.upcoming,
-  festivalLoadState: () => mocks.loadState,
+  festivalLoadState: (s: { currentFestival: unknown; error: string | null }) =>
+    s.currentFestival ? 'ready' : s.error ? 'error' : 'none',
   formatTime: (t: string) => t,
   resolveStageColor: (c: string | null | undefined, fallback: string) => (!c || c === 'fallback' ? fallback : c),
 }));
