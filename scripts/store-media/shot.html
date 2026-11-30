@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- Store screenshot template. compose.mjs opens this file and calls render() once per shot and canvas. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face {
+    font-family: 'Space Grotesk';
+    font-weight: 400 700;
+    src: url('../../packages/web/public/fonts/space-grotesk/space-grotesk-latin.woff2') format('woff2');
+  }
+  html, body { margin: 0; background: #0a0a0a; overflow: hidden; }
+  #canvas {
+    position: relative; width: var(--w); height: var(--h); background: #0a0a0a;
+    font-family: 'Space Grotesk'; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
+  }
+  #text { position: absolute; left: var(--margin); bottom: calc(var(--h) - var(--cap-y) + var(--gap)); }
+  #caption {
+    margin: 0; font-weight: 600; font-size: var(--font); line-height: 1.05; letter-spacing: -0.02em;
+    color: #eaeaf2; white-space: pre;
+  }
+  #disclosure { margin: calc(var(--font) * 0.36) 0 0; font-weight: 500; font-size: calc(var(--font) * 40 / 84); line-height: 1.2; color: #9999bb; }
+  #disclosure:empty { display: none; }
+  #capture {
+    position: absolute; left: var(--cap-x); top: var(--cap-y); width: var(--cap-w); height: var(--cap-h);
+    overflow: hidden; border-radius: var(--radius) var(--radius) 0 0;
+  }
+  #capture img { display: block; width: 100%; height: 100%; }
+  /* The app's border token, so the capture edge does not vanish on stage black. */
+  #capture::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.10); border-bottom: 0; border-left-width: var(--side); border-right-width: var(--side);
+  }
+</style>
+</head>
+<body>
+<div id="canvas">
+  <div id="text"><p id="caption" data-id="caption"></p><p id="disclosure" data-id="disclosure"></p></div>
+  <div id="capture" data-id="capture"><img alt=""></div>
+</div>
+<script>
+  const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
+  window.render = async (p) => {
+    const vars = { w: p.width, h: p.height, margin: p.margin, gap: p.gap, font: p.font, radius: p.radius, side: p.side,
+      'cap-x': p.capture.x, 'cap-y': p.capture.y, 'cap-w': p.capture.w, 'cap-h': p.capture.h };
+    for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(`--${k}`, `${v}px`);
+    document.getElementById('caption').textContent = p.caption;
+    document.getElementById('disclosure').textContent = p.disclosure || '';
+    const img = document.querySelector('#capture img');
+    img.src = p.image;
+    await img.decode();
+    await document.fonts.load(`600 ${p.font}px 'Space Grotesk'`);
+    await document.fonts.ready;
+    return { fontLoaded: document.fonts.check(`600 ${p.font}px 'Space Grotesk'`), caption: box('caption'), text: box('text'), capture: box('capture') };
+  };
+</script>
+</body>
+</html>

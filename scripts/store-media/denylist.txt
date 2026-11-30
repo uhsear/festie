@@ -1,0 +1,92 @@
+# Words and claims that must not appear in any caption or added text.
+# One term per line, matched as a whole word or phrase, case-insensitive.
+# A line of the form /pattern/ is a regular expression.
+
+# Safety claims: Festie does not contact emergency services.
+911
+112
+999
+/emergency (service|services|call|calls|dispatch|responders?)/
+SOS
+
+# Store text rules (Apple 2.3.7, Play metadata policy).
+Free
+Best
+New
+#1
+No. 1
+Download now
+Install now
+/[$€£]\s?\d/
+/\b(19|20)\d\d\b/
+/\bno ads\b/
+
+# Other platforms and stores: both listings share the captions.
+Android
+Google
+Play Store
+App Store
+Apple
+iPhone
+iOS
+TestFlight
+
+# Not in 1.6.0 (FESTIE_LIVE_ACTIVITY is 0).
+Live Activity
+widget
+
+# Voice: say Clash, never conflict.
+conflict
+conflicts
+
+# Competitors and other apps.
+Festival Dust
+Humble
+MapFestivals
+Woov
+Clashfinder
+Radiate
+Splitwise
+Venmo
+Spotify
+WhatsApp
+Life360
+Find My
+
+# Real festivals and promoters.
+EDC
+Electric Daisy
+Insomniac
+Forbidden Kingdom
+Wasteland
+Coachella
+Tomorrowland
+Lollapalooza
+Burning Man
+Bonnaroo
+Glastonbury
+
+# Real artists. Add every real name that a lineup import brings in.
+Skrillex
+Tiesto
+Excision
+Subtronics
+Illenium
+Zedd
+Marshmello
+deadmau5
+Kaskade
+Rezz
+
+# Old demo seed names, replaced by owner decision D1.
+Moonlit Orchard
+Hush Harbor
+Lantern Stage
+Moth Garden
+Tidepool
+Copper Tent
+Velvet Lanterns
+Nova Lemonade
+Static Orchard
+Marsh Choir
+Orchard Crew
