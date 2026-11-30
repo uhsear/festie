@@ -119,6 +119,18 @@ describe('zonedWallTimeToMs (festival-zone anchoring)', () => {
   it('returns NaN for an unparseable date', () => {
     expect(Number.isNaN(zonedWallTimeToMs('not-a-date', 12, 0, 'UTC'))).toBe(true);
   });
+
+  it('shifts a wall time inside the spring-forward gap forward, not back', () => {
+    // 2026-03-08 02:00 does not exist in New York; 02:00 EST-equivalent is 07:00Z = 03:00 EDT.
+    expect(zonedWallTimeToMs('2026-03-08', 2, 0, 'America/New_York')).toBe(Date.UTC(2026, 2, 8, 7, 0, 0));
+    // Zone east of UTC: 2026-03-29 02:30 does not exist in Berlin; shifts to 03:30 CEST = 01:30Z.
+    expect(zonedWallTimeToMs('2026-03-29', 2, 30, 'Europe/Berlin')).toBe(Date.UTC(2026, 2, 29, 1, 30, 0));
+  });
+
+  it('keeps the first occurrence for a fall-back ambiguous wall time', () => {
+    // 2026-11-01 01:30 happens twice in New York; first is EDT = 05:30Z.
+    expect(zonedWallTimeToMs('2026-11-01', 1, 30, 'America/New_York')).toBe(Date.UTC(2026, 10, 1, 5, 30, 0));
+  });
 });
 
 describe('getSetTimeBounds with a festival timeZone', () => {
