@@ -42,7 +42,12 @@ describe('HomeBaseCard', () => {
     renderCard(long);
     const time = screen.getByText(long);
     expect(time).toHaveClass('truncate');
-    expect(time.parentElement).not.toHaveClass('flex-shrink-0');
+    expect(time.parentElement).toHaveClass('max-w-[50%]');
+  });
+
+  it('never lets the time shrink when the location is long', () => {
+    render(<HomeBaseCard crewId="c1" currentLocation={'H'.repeat(200)} currentTime="18:00" isOwner />);
+    expect(screen.getByText('6:00 PM').parentElement).toHaveClass('flex-shrink-0');
   });
 
   it('shows a legacy free-text time as typed and keeps it when saved untouched', async () => {

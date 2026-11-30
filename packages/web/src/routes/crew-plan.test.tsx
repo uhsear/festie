@@ -242,7 +242,9 @@ describe('CrewPlanView', () => {
     const title = screen.getByRole('heading', { level: 1 });
     expect(title).toHaveClass('break-words');
     expect(title.parentElement).toHaveClass('min-w-0');
-    for (const el of screen.getAllByText(long)) expect(el).toHaveClass('break-words');
+    const els = screen.getAllByText(long);
+    expect(els).toHaveLength(4);
+    for (const el of els) expect(el).toHaveClass('break-words');
   });
 
   it('keeps the Up next link free of nested buttons', () => {

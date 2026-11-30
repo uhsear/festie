@@ -150,7 +150,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-text-primary truncate">{currentLocation}</span>
               {currentTime && (
-                <span className="text-xs text-accent-aqua min-w-0 max-w-[50%] inline-flex items-center gap-1">
+                <span className="text-xs text-accent-aqua flex-shrink-0 max-w-[50%] inline-flex items-center gap-1">
                   <Clock className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                   <span className="truncate">{formatTimeOrRaw(currentTime)}</span>
                 </span>
