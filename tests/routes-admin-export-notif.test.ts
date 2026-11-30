@@ -159,6 +159,7 @@ function makeDeps(overrides: any = {}) {
     hashPassword: mock.fn(async () => 'hashed-password'),
     invalidateUserSessions: mock.fn(async () => {}),
     requireRecentAuth: (_req: any, _res: any, next: any) => next(),
+    hasRecentAuth: () => true,
     disconnectUserSockets: mock.fn(),
     removeAvatarFile: mock.fn(async () => {}),
     removeProfileSockets: mock.fn(),

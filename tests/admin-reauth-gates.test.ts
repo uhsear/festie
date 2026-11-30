@@ -35,6 +35,7 @@ function makeDeps(recent: { ok: boolean }) {
     createAuditLog: (action: string) => ({ action }),
     getRequestIp: () => '127.0.0.1',
     getUserById: async () => ({ id: 'user-2', username: 'bob' }),
+    hasRecentAuth: () => recent.ok,
     requireRecentAuth: (_req: any, res: any, next: any) =>
       recent.ok ? next() : res.status(403).json({ data: null, error: { code: 'REAUTH_REQUIRED' } }),
     state: { _adminResetTokens: new Map() },
@@ -69,12 +70,12 @@ describe('admin reauth gates', () => {
     const res = await request(app).post('/users/user-2/reset-link').expect(403);
     assert.equal(res.body.error.code, 'REAUTH_REQUIRED');
     assert.equal(query.mock.callCount(), 0);
-    assert.equal(insert.mock.callCount(), 0);
+    assert.equal(insert.mock.callCount(), 1);
     recent.ok = true;
     const ok = await request(app).post('/users/user-2/reset-link').expect(200);
     assert.match(ok.body.data.resetUrl, /\/reset\//);
     assert.equal(query.mock.callCount(), 1);
-    assert.equal(insert.mock.callCount(), 1);
+    assert.equal(insert.mock.callCount(), 2);
   });
 
   test('admin crew delete answers 403 REAUTH_REQUIRED and deletes nothing without a recent password', async () => {
@@ -88,5 +89,24 @@ describe('admin reauth gates', () => {
     await request(app).delete('/crews/crew-1').expect(200);
     assert.equal(del.mock.callCount(), 1);
     assert.equal(insert.mock.callCount(), 1);
+  });
+
+  test('a refused user-admin write is audited as a failure named for the attempted action', async () => {
+    const cases: Array<[string, string, string]> = [
+      ['post', '/users/user-2/roles', 'user.role.granted'],
+      ['delete', '/users/user-2/roles/admin', 'user.role.revoked'],
+      ['post', '/users/user-2/reset-link', 'user.password_reset_link.created'],
+      ['put', '/users/user-2/reset-password', 'user.password.reset'],
+      ['delete', '/users/user-2', 'user.deleted'],
+    ];
+    for (const [method, path, action] of cases) {
+      const { app, insert } = await build({ ok: false });
+      await (request(app) as any)[method](path).expect(403);
+      assert.equal(insert.mock.callCount(), 1, path);
+      const row = (insert.mock.calls[0] as any).arguments[0];
+      assert.equal(row.action, action, path);
+      assert.equal(row.status, 'failure', path);
+      assert.equal(row.targetId, 'user-2', path);
+    }
   });
 });
