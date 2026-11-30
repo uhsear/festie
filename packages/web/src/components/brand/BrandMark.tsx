@@ -4,7 +4,7 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 
 /**
  * The Festie mark (Trail F), drawn inline from the shared path data in the active theme's token colours.
- * Under 24 px it draws the small master. Decorative: the wordmark or the surrounding link names the app.
+ * Under 32 px it draws the small master. Decorative: the wordmark or the surrounding link names the app.
  */
 export default function BrandMark({ size, className }: { size: number; className?: string }) {
   const theme = useUIStore((s) => s.theme);

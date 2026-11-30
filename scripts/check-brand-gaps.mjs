@@ -7,7 +7,7 @@
  *   - two different parts sit next to each other in a row or column with no uncovered pixel between them,
  *   - no gap between two parts exists at all.
  * Cases: mark-small.svg at 16 and 32 px (the favicon sizes), mark.svg at 32 and 512 px, and both Daylight
- * masters. The main mark is not tested at 16 px: under 24 px the small master is the rule.
+ * masters. The main mark is not tested at 16 px: under 32 px the small master is the rule.
  * Parts are the <path> elements in file order; their fills are not read.
  */
 import { readFileSync } from 'node:fs';
@@ -70,6 +70,6 @@ for (const [file, sizes] of CASES) {
   }
 }
 if (failed) {
-  console.error('A gap between mark parts is not a pure ground pixel. Use mark-small.svg under 24 px or redraw on the grid.');
+  console.error('A gap between mark parts is not a pure ground pixel. Use mark-small.svg under 32 px or redraw on the grid.');
   process.exit(1);
 }

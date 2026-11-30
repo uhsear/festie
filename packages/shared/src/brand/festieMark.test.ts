@@ -33,8 +33,12 @@ const contrast = (a: string, b: string) => {
 const allPaths = [...Object.values(FESTIE_MARK_PATHS), ...Object.values(FESTIE_MARK_SMALL_PATHS), FESTIE_WORDMARK_PATH];
 
 describe('festie mark path data', () => {
-  it('is plain move and line commands only', () => {
-    for (const d of allPaths) expect(d).toMatch(/^M[\d\s.ZM-]+Z$/);
+  it('is absolute move, line, arc and close commands only', () => {
+    for (const d of allPaths) expect(d).toMatch(/^M[\d\s.MHVAZ]+Z$/);
+  });
+
+  it('draws the head as a full circle of radius 36 on the centre of the art box', () => {
+    expect(FESTIE_MARK_PATHS.head).toBe('M220 256A36 36 0 1 0 292 256A36 36 0 1 0 220 256Z');
   });
 
   it('has no mask, filter, transform, text or font in the shared markup', () => {
@@ -91,6 +95,20 @@ describe('contrast on the ground', () => {
     for (const fill of Object.values(festieMarkFills(palette))) expect(contrast(fill, palette.bg.primary)).toBeGreaterThan(3);
   });
 
+  it.each([
+    ['Stage', colors],
+    ['Daylight', colorsDaylight],
+  ])('adjacent %s age steps sit at least 1.8:1 apart', (_name, palette) => {
+    const { old, mid, new: now } = festieMarkFills(palette);
+    expect(contrast(old, mid)).toBeGreaterThanOrEqual(1.8);
+    expect(contrast(mid, now)).toBeGreaterThanOrEqual(1.8);
+  });
+
+  it('the middle step is an alias of a text token', () => {
+    expect(colors.brand.trailMid).toBe(colors.text.secondary);
+    expect(colorsDaylight.brand.trailMid).toBe(colorsDaylight.text.muted);
+  });
+
   it('the Daylight ground is #f4f4f7', () => {
     expect(colorsDaylight.bg.primary).toBe('#f4f4f7');
   });
@@ -110,8 +128,8 @@ describe('festieMarkParts', () => {
     ]);
   });
 
-  it('uses the small master under 24 px and the main mark from 24 px', () => {
-    expect(festieMarkParts(colors, 23).map((p) => p.d)).toEqual(Object.values(FESTIE_MARK_SMALL_PATHS));
-    expect(festieMarkParts(colors, 24).map((p) => p.d)).toEqual(Object.values(FESTIE_MARK_PATHS));
+  it('uses the small master under 32 px and the main mark from 32 px', () => {
+    expect(festieMarkParts(colors, 31).map((p) => p.d)).toEqual(Object.values(FESTIE_MARK_SMALL_PATHS));
+    expect(festieMarkParts(colors, 32).map((p) => p.d)).toEqual(Object.values(FESTIE_MARK_PATHS));
   });
 });
