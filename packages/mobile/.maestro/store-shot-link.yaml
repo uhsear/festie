@@ -1,0 +1,14 @@
+# Store-screenshot helper (ios-store-shots.yml): open one deep link in the signed-in app and wait
+# until it has settled. The workflow takes the screenshot afterwards, so the status bar override applies.
+# Env: LINK (deep link), WAIT (text regex that proves the screen loaded).
+appId: us.festie.app
+---
+- openLink: "${LINK}"
+- tapOn:
+    text: "^Open$"
+    optional: true
+- extendedWaitUntil:
+    visible: "${WAIT}"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 6000

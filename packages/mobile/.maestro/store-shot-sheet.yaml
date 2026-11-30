@@ -1,0 +1,19 @@
+# Store-screenshot helper (ios-store-shots.yml): open the lineup cards and the set sheet of one demo act.
+appId: us.festie.app
+---
+- openLink: "festie://cards"
+- tapOn:
+    text: "^Open$"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "set-card-demo-moonlit-orchard-nova-lemonade"
+    timeout: 60000
+- tapOn:
+    id: "set-card-demo-moonlit-orchard-nova-lemonade"
+- extendedWaitUntil:
+    visible:
+      id: "set-sheet"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 6000
