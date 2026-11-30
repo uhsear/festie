@@ -330,7 +330,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
       const respond = withAckTimeout(typeof ack === 'function' ? ack : null, log, connectionId);
       try {
         // Schema validation for join:festival event
-        const eventData = { _v: data._v || 1, festivalId, userToken: data.userToken || null };
+        const eventData = { _v: data?._v || 1, festivalId, userToken: data?.userToken || null };
         const validation = joinFestivalEventSchema.safeParse(eventData);
         if (!validation.success) {
           log.debug('join:festival schema validation failed', { connectionId, errors: validation.error.issues });

@@ -816,6 +816,11 @@ describe('Integration — Sockets', { concurrency: 1 }, () => {
     assert.deepEqual(crew, { ok: false, error: 'SCHEMA_MISMATCH', code: 'SCHEMA_MISMATCH' });
     const restore = await new Promise<any>((resolve) => socket.emit('reconnect:restore', null, resolve));
     assert.deepEqual(restore, { ok: false, error: 'SCHEMA_MISMATCH', code: 'SCHEMA_MISMATCH', requiredVersion: 1 });
+    const festival = await new Promise<any>((resolve) => socket.emit('join:festival', 'fest-1', null, resolve));
+    assert.notEqual(festival?.code, 'SERVER_ERROR');
+    socket.emit('leave:crew', null);
+    const afterLeave = await new Promise<any>((resolve) => socket.emit('join:crew', null, resolve));
+    assert.equal(afterLeave.code, 'SCHEMA_MISMATCH');
     socket.close();
   });
 
