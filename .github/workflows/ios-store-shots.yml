@@ -215,7 +215,6 @@ jobs:
               -configuration Release \
               -arch arm64 \
               -derivedDataPath build \
-              SWIFT_VERSION=5.0 \
               CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
               build | tee "$GITHUB_WORKSPACE/xcodebuild.log"
           }
