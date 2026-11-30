@@ -223,11 +223,8 @@ export function validateFestivalIssues(config: any, body: any): FestivalIssue[] 
     for (const stageEntries of stageSchedules.values()) {
       const sorted = stageEntries
         .map((entry: any) => {
-          const start = entry.start.split(':').map((part: any) => Number.parseInt(part, 10));
-          const end = entry.end.split(':').map((part: any) => Number.parseInt(part, 10));
-          const startMinutes = (start[0] * 60) + start[1];
-          let endMinutes = (end[0] * 60) + end[1];
-          if (endMinutes <= startMinutes) endMinutes += 24 * 60;
+          // 6 AM day rule: a 00:30 start sorts after a 23:00 set, so wrapped sets meet post-midnight ones.
+          const { start: startMinutes, end: endMinutes } = setMinuteRange({ startTime: entry.start, endTime: entry.end })!;
           return { ...entry, startMinutes, endMinutes };
         })
         .sort((left: any, right: any) => left.startMinutes - right.startMinutes);

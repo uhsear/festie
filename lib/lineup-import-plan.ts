@@ -26,6 +26,7 @@ import type { LineupImportRowInput } from './schemas';
 import { sanitizeString } from './helpers/sanitize';
 import { dayRunsLate, formatSetLength, setTimeFlags, validateColor, validateTime } from './helpers/validation';
 import { artistNameKey } from './artist-key';
+import { setMinuteRange } from './time-zone';
 import { ARTIST_LINK_LABELS, detectPlatform, normalizeArtistLink, type ArtistLinkPlatform } from './artist-links';
 import { MAX_LINEUP_ENTRIES, lineupEntryKey, lineupFoldKey, lineupNameKey, todayInZone } from './lineup';
 
@@ -223,11 +224,6 @@ function editDistance(a: string, b: string): number {
     prev = cur;
   }
   return prev[b.length]!;
-}
-
-function toMinutes(time: string): number {
-  const [h, m] = time.split(':').map(Number) as [number, number];
-  return h * 60 + m;
 }
 
 interface DayInfo {
@@ -1034,17 +1030,11 @@ function addOverlapErrors(ctx: Ctx) {
   }
 }
 
-// Same minute math as validateFestival: an end at or before the start runs past midnight.
+// Same minute math as validateFestival: the 6 AM day rule, so a 00:30 set follows a 23:00 one.
 function overlaps(a: ScheduleEntry, b: ScheduleEntry): boolean {
-  const span = (e: ScheduleEntry) => {
-    const s = toMinutes(e.start!);
-    let end = toMinutes(e.end!);
-    if (end <= s) end += 24 * 60;
-    return [s, end] as const;
-  };
-  const [as, ae] = span(a);
-  const [bs, be] = span(b);
-  return as < be && bs < ae;
+  const ra = setMinuteRange({ startTime: a.start, endTime: a.end })!;
+  const rb = setMinuteRange({ startTime: b.start, endTime: b.end })!;
+  return ra.start < rb.end && rb.start < ra.end;
 }
 
 /** The import-size limits this import would break, as messages for the plan. */

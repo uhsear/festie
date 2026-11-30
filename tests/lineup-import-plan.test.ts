@@ -257,6 +257,15 @@ describe('planLineupImport: matching', () => {
     assert.equal(p.rows[0]!.errors[0]!.message, 'Overlaps "DJ Alpha" on Main Stage (20:00–21:00).');
   });
 
+  it('reports an overlap between a wrapped overnight row and a post-midnight row', () => {
+    const { plan: p } = plan([
+      row(2, { artist: 'Late', stage: 'Main Stage', day: 'Friday', startTime: '23:00', endTime: '01:00' }),
+      row(3, { artist: 'Later', stage: 'Main Stage', day: 'Friday', startTime: '00:30', endTime: '02:00' }),
+    ]);
+    assert.equal(p.rows[0]!.status, 'error');
+    assert.equal(p.rows[1]!.errors[0]!.message, 'Overlaps "Late" on Main Stage (23:00–01:00).');
+  });
+
   it('ignores overlaps between two existing sets', () => {
     const f = withSets([
       { day: 0, set: alpha },

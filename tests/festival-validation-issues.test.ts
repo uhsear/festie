@@ -122,6 +122,17 @@ describe('validateFestivalIssues targets', () => {
     assert.equal(issueOf(body, 'set_artist_required').message, 'Every set requires an artist name');
   });
 
+  test('stage_overlap catches a wrapped overnight set against a post-midnight set', () => {
+    const body = {
+      name: 'F',
+      stages: [stage('a')],
+      days: [{ sets: [set('a1', 'A', 'a', '23:00', '01:00'), set('b1', 'B', 'a', '00:30', '02:00')] }],
+    };
+    const issue = issueOf(body, 'stage_overlap');
+    assert.equal(issue.message, 'Stage overlap on "B" and "A"');
+    assert.deepEqual(issue.target, { kind: 'set', field: 'startTime', dayIndex: 0, setIndex: 1, setId: 'b1', relatedSetId: 'a1' });
+  });
+
   test('stage_overlap names the later set and the earlier one', () => {
     const body = {
       name: 'F',
@@ -318,7 +329,7 @@ describe('publishChecklist', () => {
     });
   });
 
-  test('warns, without blocking, about a same-stage overlap past midnight', () => {
+  test('blocks and warns about a same-stage overlap past midnight', () => {
     const festival = {
       name: 'Late',
       timeZone: 'UTC',
@@ -330,7 +341,8 @@ describe('publishChecklist', () => {
       }],
     };
     const map = byKey(publishChecklist(config, festival));
-    assert.equal(map.errors.status, 'done');
+    assert.equal(map.errors.status, 'todo');
+    assert.match(map.errors.label, /Stage overlap on "Later" and "Late"/);
     assert.deepEqual(map.overlaps, { key: 'overlaps', status: 'warn', label: 'Late and Later overlap on Main, Sun 12:30 AM.' });
   });
 
