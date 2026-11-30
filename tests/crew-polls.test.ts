@@ -14,6 +14,7 @@ import express from 'express';
 import request from 'supertest';
 import { makeIo } from './_make-io';
 import { ioEmitter } from './_io-emitter';
+import { validate, schemas } from '../lib/schemas.js';
 
 // ── Shared helpers ───────────────────────────────────────────────────
 
@@ -95,7 +96,7 @@ function makePollDeps(overrides: any = {}) {
       INTERNAL_ERROR: 'INTERNAL_ERROR',
     },
     rateLimit: overrides.rateLimit || ((_max: any, _key: any) => (_req: any, _res: any, next: any) => next()),
-    schemas: {
+    schemas: overrides.schemas || {
       crewIdParams: {},
       crewIdPollIdParams: {},
       pollCreate: {},
@@ -216,6 +217,27 @@ describe('routes/crew-polls.js — GET /:crewId/polls', () => {
 //  POST /:crewId/polls — Create a poll
 // =====================================================================
 describe('routes/crew-polls.js — POST /:crewId/polls', () => {
+
+  test('returns 400 VALIDATION_ERROR when two options repeat the same text', async () => {
+    const createFn = mock.fn(async () => ({}));
+    const { app } = await buildPollApp({
+      schemas: { ...schemas, crewIdParams: {}, crewIdPollIdParams: {} },
+      validate,
+      stores: {
+        crews: { getMember: mock.fn(async () => ({ userId: 'user-1', role: 'member' })) },
+        polls: { create: createFn },
+      },
+    });
+
+    const res = await request(app)
+      .post('/crew-1/polls')
+      .send({ question: 'Where to camp?', options: ['North', ' north '] });
+
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+    assert.equal(res.body.error.message, 'options: Options must be different');
+    assert.equal(createFn.mock.calls.length, 0);
+  });
 
   // ── Happy path ────────────────────────────────────────────────────
   test('creates a poll successfully', async () => {
