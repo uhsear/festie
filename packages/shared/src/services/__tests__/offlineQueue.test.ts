@@ -380,6 +380,67 @@ describe('offlineQueue', () => {
       expect(api.put).not.toHaveBeenCalled(); // still backing off
     });
 
+    it('holds a child of a create that failed transiently, then replays it against the real id', async () => {
+      const t = Date.now();
+      seed([
+        makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/packing', body: {}, createdAt: t }),
+        makeMutation({ clientId: 'kid', method: 'PUT', url: '/crews/c1/packing/tmp1', body: { claimed: true }, createdAt: t + 1 }),
+      ]);
+      vi.mocked(api.post).mockRejectedValueOnce(new ApiClientError('boom', 500));
+      vi.mocked(api.put).mockResolvedValue({});
+
+      await drainQueue();
+
+      expect(api.put).not.toHaveBeenCalled();
+      expect(useUIStore.getState().failedSync).toHaveLength(0);
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['tmp1', 'kid']);
+
+      vi.mocked(api.post).mockResolvedValue({ id: 'real1' });
+      await drainQueue();
+
+      expect(vi.mocked(api.put).mock.calls[0]![0]).toBe('/crews/c1/packing/real1');
+      expect(readPersisted()).toHaveLength(0);
+    });
+
+    it.each([
+      ['429', () => new ApiClientError('Slow down', 429), {}],
+      ['a notBefore window', null, { notBefore: Date.now() + 60_000 }],
+    ])('holds a child of a create that is unsent because of %s', async (_n, mkErr, extra) => {
+      const t = Date.now();
+      seed([
+        makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/packing', body: {}, createdAt: t, ...extra }),
+        makeMutation({ clientId: 'kid', method: 'PUT', url: '/crews/c1/packing/tmp1', body: {}, createdAt: t + 1 }),
+      ]);
+      if (mkErr) vi.mocked(api.post).mockRejectedValueOnce(mkErr());
+
+      await drainQueue();
+
+      expect(api.put).not.toHaveBeenCalled();
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['tmp1', 'kid']);
+    });
+
+    it('holds a child of a create that failed permanently, so Retry of the parent still remaps it', async () => {
+      const t = Date.now();
+      seed([
+        makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/packing', body: {}, createdAt: t }),
+        makeMutation({ clientId: 'kid', method: 'PUT', url: '/crews/c1/packing/tmp1', body: {}, createdAt: t + 1 }),
+      ]);
+      vi.mocked(api.post).mockRejectedValueOnce(new ApiClientError('bad', 400));
+      vi.mocked(api.put).mockResolvedValue({});
+
+      await drainQueue();
+
+      expect(api.put).not.toHaveBeenCalled();
+      expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['tmp1']);
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['kid']);
+
+      vi.mocked(api.post).mockResolvedValue({ id: 'real1' });
+      await retryFailed(useUIStore.getState().failedSync[0]!);
+
+      expect(vi.mocked(api.put).mock.calls[0]![0]).toBe('/crews/c1/packing/real1');
+      expect(readPersisted()).toHaveLength(0);
+    });
+
     it('network timeouts never consume MAX_RETRIES and never surface as failed', async () => {
       seed([makeMutation({ clientId: 'a' })]);
       vi.mocked(api.put).mockRejectedValue(new ApiClientError('Request timed out', 0, undefined, undefined, true));

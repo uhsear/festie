@@ -474,6 +474,57 @@ describe('useOfflineQueue — localStorage fallback', () => {
   });
 });
 
+describe('useOfflineQueue — unsent parent', () => {
+  it('holds a child of a create that failed with a 500, then replays it against the real id', async () => {
+    const { result } = renderHook(() => useOfflineQueue());
+    await act(async () => {
+      await result.current.queueMutation({ clientId: 'tmp-item-1', type: 'api', url: '/crews/abc/packing', method: 'POST', body: {} });
+      await result.current.queueMutation({ clientId: 'claim-1', type: 'api', url: '/crews/abc/packing/tmp-item-1', method: 'PUT', body: { claimed: true } });
+    });
+    const failing = vi.fn().mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 500 }));
+    vi.useFakeTimers();
+    await act(async () => {
+      const p = result.current.processQueue(failing);
+      await vi.runAllTimersAsync();
+      await p;
+    });
+    vi.useRealTimers();
+    expect(failing).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toHaveLength(2);
+
+    const apiFn = vi.fn().mockResolvedValueOnce({ id: 'real-1' }).mockResolvedValueOnce({});
+    await act(async () => {
+      await result.current.processQueue(apiFn);
+    });
+    expect(apiFn).toHaveBeenNthCalledWith(2, '/crews/abc/packing/real-1', expect.objectContaining({ method: 'PUT' }));
+    expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toEqual([]);
+  });
+});
+
+describe('useOfflineQueue — unsent parent, other outcomes', () => {
+  it.each([
+    ['429', 429],
+    ['a permanent 400', 400],
+  ])('holds a child of a create that failed with %s', async (_n, status) => {
+    const { result } = renderHook(() => useOfflineQueue());
+    await act(async () => {
+      await result.current.queueMutation({ clientId: 'tmp-item-1', type: 'api', url: '/crews/abc/packing', method: 'POST', body: {} });
+      await result.current.queueMutation({ clientId: 'claim-1', type: 'api', url: '/crews/abc/packing/tmp-item-1', method: 'PUT', body: {} });
+    });
+    const failing = vi.fn().mockRejectedValueOnce(Object.assign(new Error('nope'), { status }));
+    vi.useFakeTimers();
+    await act(async () => {
+      const p = result.current.processQueue(failing);
+      await vi.runAllTimersAsync();
+      await p;
+    });
+    vi.useRealTimers();
+    expect(failing).toHaveBeenCalledTimes(1);
+    const left = (JSON.parse(localStorage.getItem(LS_KEY) || '[]') as { clientId: string }[]).map((q) => q.clientId);
+    expect(left).toContain('claim-1');
+  });
+});
+
 describe('useOfflineQueue — IndexedDB path', () => {
   it('after a POST replay returns { id: real-1 }, a queued child URL that contains the parent clientId is sent with real-1', async () => {
     const rows = installFakeIDB();
