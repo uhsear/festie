@@ -1392,6 +1392,20 @@ describe('routes/admin-bulk.js', () => {
     );
   });
 
+  test('POST /bulk/archive-festivals leaves crew rooms alone because the crews are kept for restore', async () => {
+    const deps = makeDeps();
+    const emit = mock.fn();
+    deps.io = { in: mock.fn(() => ({ fetchSockets: async () => [] })), to: mock.fn(() => ({ emit })) };
+    deps.stores.crews = { listByFestival: mock.fn(async () => [{ id: 'c-1' }]) };
+    const { default: mountAdminBulkRoutes } = await import('../routes/admin-bulk.js');
+    const router = express.Router();
+    mountAdminBulkRoutes({ router, deps, ctx: { adminWriteLimit: (req: any, res: any, next: any) => next() } });
+    await request(buildApp(router)).post('/bulk/archive-festivals').send({ festivalIds: ['f1'] }).expect(200);
+    assert.equal(deps.stores.festivals.softDelete.mock.callCount(), 1);
+    assert.equal(deps.io.in.mock.callCount(), 0);
+    assert.equal(emit.mock.callCount(), 0);
+  });
+
   test('POST /bulk/archive-festivals still succeeds when the audit insert fails, and the generic row is written', async () => {
     const deps = makeDeps();
     const inserts: any[] = [];
