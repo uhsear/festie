@@ -525,10 +525,10 @@ describe('day dates', () => {
     assert.equal(schemas.festivalCreate.safeParse(withDays('2028-02-29')).success, true);
   });
 
-  test('issues name an invalid, repeated or descending day date', () => {
+  test('issues name an invalid or repeated day date', () => {
     assert.deepEqual(issueOf(withDays('2026-02-30'), 'day_date_invalid').target, { kind: 'day', field: 'date', dayIndex: 0 });
     assert.equal(issueOf(withDays('2026-11-28', '2026-11-28'), 'day_date_duplicate').target.dayIndex, 1);
-    assert.equal(issueOf(withDays('2026-11-29', '2026-11-28'), 'day_date_order').target.dayIndex, 1);
+    assert.deepEqual(validateFestivalIssues(config, withDays('2026-11-29', '2026-11-28')), []); // reordering days is allowed
     assert.deepEqual(validateFestivalIssues(config, withDays('2026-11-28', '2026-11-29')), []);
   });
 

@@ -175,7 +175,6 @@ export function validateFestivalIssues(config: any, body: any): FestivalIssue[] 
   }
   const setIds = new Set();
   let dayIndex = 0;
-  let previousDate = '';
   const seenDates = new Set<string>();
   for (const day of body.days || []) {
     const dayDate = typeof day?.date === 'string' ? day.date : '';
@@ -185,12 +184,8 @@ export function validateFestivalIssues(config: any, body: any): FestivalIssue[] 
         add('day_date_invalid', `Day ${dayIndex + 1} has an invalid date: ${dayDate}`, target);
       } else if (seenDates.has(dayDate)) {
         add('day_date_duplicate', `Day ${dayIndex + 1} repeats the date ${dayDate}`, target);
-      } else if (previousDate && dayDate < previousDate) {
-        add('day_date_order', `Day ${dayIndex + 1} (${dayDate}) is earlier than the day before it`, target);
-      }
-      if (isCalendarDate(dayDate)) {
+      } else {
         seenDates.add(dayDate);
-        previousDate = dayDate;
       }
     }
     if (day.sets && !Array.isArray(day.sets)) {
