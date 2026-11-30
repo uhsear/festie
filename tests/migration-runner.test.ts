@@ -171,8 +171,8 @@ describe('runPostgresMigrations against Postgres', { skip }, () => {
   });
 });
 
-// CI applies every migrations/*.sql with psql before the app boots. Migrations
-// that record themselves leave ledger rows; the rest leave none. The runner
+// A database preloaded outside the runner (for example by a manual psql loop)
+// leaves ledger rows only for migrations that record themselves. The runner
 // must boot on that state, not throw on the gaps.
 describe('runPostgresMigrations on a database preloaded outside the runner', { skip }, () => {
   const PRELOADED_DB = 'festie_migration_runner_preloaded';

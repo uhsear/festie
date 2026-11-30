@@ -149,7 +149,7 @@ function checksumOf(fullPath: string) {
  * the newest applied one only WARNs: databases whose ledger has gaps (self-
  * recording migrations, or files applied outside the runner, as with a manual psql
  * loop) always look like this, and a throw would crash-loop the boot. The
- * runner still applies it, forward, in order; migrations are idempotent.
+ * runner still applies it, forward, in order; re-applying a migration whose objects a later file dropped re-creates them.
  */
 async function verifyLedger(client: any, onDisk: any[], applied: Set<number>, log: any) {
   const res = await client.query('SELECT version, checksum FROM schema_migrations');
