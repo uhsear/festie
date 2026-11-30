@@ -8,11 +8,9 @@
 // change reaches these pages with no second edit. The build bundles the shared
 // sources imported by relative path.
 
-import { FESTIE_MARK_VIEWBOX, festieMarkSvgBody } from '../packages/shared/src/brand/festieMark';
 import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import { fontFamily, letterSpacing, wordSpacing } from '../packages/shared/src/tokens/typography';
-import { escapeHtml } from './helpers/sanitize.js';
 
 type Palette = typeof colors | typeof colorsDaylight;
 
@@ -28,8 +26,6 @@ function themeVars(c: Palette): Record<string, string> {
     '--ds-danger': c.text.danger,
     '--ds-accent': c.accent.aqua,
     '--ds-accent-ink': c.text.onLightAccent,
-    '--ds-mark-pin': c.accent.aqua,
-    '--ds-mark-tent': c.accent.coral,
   };
 }
 
@@ -79,21 +75,10 @@ export const ctaCss = `.ds-cta { display: inline-flex; align-items: center; just
 .ds-cta:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 3px; }`;
 
 const lockupCss = `.ds-lockup { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ds-text); text-decoration: none; }
-.ds-lockup svg { width: 2rem; height: 2rem; }
-.ds-wordmark { font-family: ${FONT_DISPLAY}; font-weight: 700; font-size: 1.5rem; letter-spacing: ${letterSpacing.display}em; word-spacing: ${wordSpacing.display}em; }`;
+.ds-lockup svg { width: 2rem; height: 2rem; }`;
 
 /** Everything a server page needs inside one `<style>`: tokens, fonts, base rules, CTA and lockup. */
 export const designCss = [stageRootCss, daylightCss, fontFaceCss, baseCss, ctaCss, lockupCss].join('\n');
-
-/** The inline mark. The colours follow the page theme through the `--ds-mark-*` properties. */
-export function festieMarkSvg(): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${FESTIE_MARK_VIEWBOX}" role="img" aria-label="Festie">${festieMarkSvgBody('var(--ds-mark-pin)', 'var(--ds-mark-tent)')}</svg>`;
-}
-
-/** Mark beside the mixed-case "Festie" wordmark (OD-2 option C): the server-page lockup. */
-export function festieLockupHtml(href = '/'): string {
-  return `<a class="ds-lockup" href="${escapeHtml(href)}">${festieMarkSvg()}<span class="ds-wordmark">Festie</span></a>`;
-}
 
 /** Icons and the browser-bar colour, one per scheme, for the `<head>` of every server page. */
 export const headSnippet = [

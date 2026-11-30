@@ -137,6 +137,16 @@ describe('EmptyState', () => {
     const { container } = render(<EmptyState title="Empty" illustration="noCrew" />);
     expect(container.querySelector('.empty-state-fallback-icon svg')).not.toBeNull();
   });
+
+  it.each([
+    ['offline', '#ffb020'],
+    ['loadError', '#00e8d0'],
+  ] as const)('draws the %s accent from the tokens', (illustration, accent) => {
+    const { container } = render(<EmptyState title="Empty" illustration={illustration} />);
+    const src = decodeURIComponent(container.querySelector('img')?.getAttribute('src') ?? '');
+    expect(src).toContain(accent);
+    expect(src).not.toContain('currentAccent');
+  });
 });
 
 describe('EmptyState ghost row', () => {

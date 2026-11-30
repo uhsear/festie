@@ -88,7 +88,7 @@ describe('RouteErrorBoundary', () => {
   it('renders the mark, one heading, one sentence and one Retry button for generic errors', () => {
     const error = new Error('Crash');
     const { container } = render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    expect(container.querySelector('img[src$="favicon.svg"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="brand-mark"]')).not.toBeNull();
     expect(screen.getAllByRole('heading')).toHaveLength(1);
     expect(container.querySelectorAll('p')).toHaveLength(1);
     expect(screen.getAllByRole('button')).toHaveLength(1);

@@ -1,3 +1,9 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lockup-horizontal.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/brand/lockup-horizontal-daylight.svg">
+  <img alt="Festie" src="docs/brand/lockup-horizontal-daylight.svg" width="320">
+</picture>
+
 # Festie
 
 Festival crew coordination. Live at [festie.us](https://festie.us). The iOS and Android apps are in testing.

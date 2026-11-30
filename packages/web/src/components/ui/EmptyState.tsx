@@ -1,7 +1,7 @@
 import React from 'react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { illustrationDataUri, illustrationSlot, type IllustrationName } from '@festie/shared/illustrations';
-import { Heart, Inbox, Users, WifiOff, type LucideIcon } from 'lucide-react';
+import { illustrationAccent, illustrationDataUri, illustrationSlot, type IllustrationName } from '@festie/shared/illustrations';
+import { AlertCircle, Compass, Heart, Inbox, Users, WifiOff, type LucideIcon } from 'lucide-react';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
 import Button from './Button';
 import GhostRow from './GhostRow';
@@ -14,6 +14,8 @@ const FALLBACK_ICON: Record<IllustrationName, LucideIcon> = {
   noCrew: Users,
   emptyList: Inbox,
   offline: WifiOff,
+  loadError: AlertCircle,
+  notFound: Compass,
 };
 
 interface EmptyStateProps {
@@ -53,7 +55,10 @@ export default function EmptyState({
   const Heading = `h${headingLevel}` as const;
   // Read the ink from the tokens, not the DOM: data-theme is applied in a later effect.
   const theme = useUIStore((s) => s.theme);
-  const ink = (theme === 'daylight' ? colorsDaylight : colors).text.secondary;
+  const palette = theme === 'daylight' ? colorsDaylight : colors;
+  const ink = palette.text.secondary;
+  const accentRole = illustration ? illustrationAccent[illustration] : null;
+  const accent = accentRole ? palette.accent[accentRole] : ink;
   return (
     <div
       className={cn(
@@ -74,7 +79,7 @@ export default function EmptyState({
             <img
               alt=""
               aria-hidden="true"
-              src={illustrationDataUri(illustration, ink)}
+              src={illustrationDataUri(illustration, ink, accent)}
               style={{ width: illustrationSlot.width, height: illustrationSlot.height }}
               className="empty-state-illustration object-contain"
             />

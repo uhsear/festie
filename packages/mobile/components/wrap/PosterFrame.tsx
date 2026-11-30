@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { POSTER } from '@festie/shared/tokens';
 import { posterBand } from '@festie/shared/utils';
 import { posterFont } from '../../hooks/useTokens';
+import PosterLockup from './PosterLockup';
 
 interface Props {
   festivalName: string;
@@ -12,7 +13,6 @@ interface Props {
 }
 
 const { width: W, height: H, padding, colors: C, font: F, layout: L } = POSTER;
-const MARK = require('../../assets/splash-icon.png');
 
 /**
  * Shared 1080x1920 share-poster frame: one festival-hue band, a left-aligned header with the
@@ -27,8 +27,7 @@ export default function PosterFrame({ festivalName, kicker, byline, children }: 
       <View style={[s.band, { backgroundColor: posterBand(festivalName).colour }]} />
       <View style={s.header}>
         <View style={s.brand}>
-          <Image source={MARK} style={s.mark} accessible={false} />
-          <Text allowFontScaling={false} style={s.wordmark}>FESTIE</Text>
+          <PosterLockup height={L.markSize} />
         </View>
         <Text allowFontScaling={false} style={s.kicker}>{kicker}</Text>
         <Text allowFontScaling={false} style={s.festival} numberOfLines={2}>{festivalName}</Text>
@@ -44,15 +43,7 @@ const s = StyleSheet.create({
   poster: { width: W, height: H, backgroundColor: C.ground, overflow: 'hidden' },
   band: { position: 'absolute', top: 0, left: 0, width: W, height: POSTER.band.height },
   header: { position: 'absolute', top: L.headerTop, left: padding, width: W - 2 * padding, height: L.headerHeight },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 20, height: L.markSize },
-  mark: { width: L.markSize, height: L.markSize },
-  wordmark: {
-    ...posterFont(POSTER.weight, true),
-    fontSize: F.wordmark,
-    letterSpacing: 6,
-    color: C.text,
-    lineHeight: F.wordmark + 8,
-  },
+  brand: { height: L.markSize },
   kicker: {
     ...posterFont(400),
     fontSize: F.kicker,

@@ -38,7 +38,8 @@ describe('static page design', () => {
       const html = read(file);
       assert.match(html, /<link rel="stylesheet" href="\/legal\.css">/);
       assert.doesNotMatch(html, /<style/);
-      assert.match(html, /<a class="ds-lockup" href="\/">/);
+      assert.match(html, /<a class="ds-lockup" href="\/"><!-- design-mark:begin -->\n<svg[^>]*aria-label="Festie"/);
+      assert.doesNotMatch(html, /<img|<picture/);
     });
   }
 

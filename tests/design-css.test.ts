@@ -19,8 +19,6 @@ import {
   daylightVars,
   designCss,
   emailColors,
-  festieLockupHtml,
-  festieMarkSvg,
   fontFaceCss,
   headSnippet,
   stageRootCss,
@@ -47,8 +45,6 @@ describe('design-css token parity', () => {
       assert.equal(vars['--ds-danger'], palette.text.danger);
       assert.equal(vars['--ds-accent'], palette.accent.aqua);
       assert.equal(vars['--ds-accent-ink'], palette.text.onLightAccent);
-      assert.equal(vars['--ds-mark-pin'], palette.accent.aqua);
-      assert.equal(vars['--ds-mark-tent'], palette.accent.coral);
       for (const [prop, value] of Object.entries(vars)) assert.ok(css.includes(`${prop}: ${value};`), prop);
     });
 
@@ -79,10 +75,6 @@ describe('design-css token parity', () => {
     assert.match(baseCss, /-webkit-font-smoothing: antialiased/);
     assert.match(ctaCss, /min-height: 44px/);
     assert.match(ctaCss, /border-radius: 999px/);
-    assert.match(festieMarkSvg(), /^<svg[^>]*viewBox="0 0 512 512"/);
-    assert.ok(!festieMarkSvg().includes('<mask'));
-    assert.match(festieLockupHtml('/x'), /href="\/x".*Festie<\/span><\/a>$/);
-    assert.match(festieLockupHtml('/x"><script>'), /href="\/x&quot;&gt;&lt;script&gt;"/);
     assert.match(headSnippet, /favicon-daylight\.svg/);
     assert.equal((headSnippet.match(/name="theme-color"/g) || []).length, 2);
     assert.ok(designCss.includes(fontFaceCss));

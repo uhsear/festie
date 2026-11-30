@@ -5,6 +5,7 @@ import { useInboxStore, selectInboxUnread } from '@festie/shared/stores/inboxSto
 import { APP_SECTIONS, badgeA11yLabel } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { INBOX_COPY, inboxBadgeLabel } from '@festie/shared/constants/inboxCopy';
+import BrandMark from '../brand/BrandMark';
 import BrandWordmark from '../brand/BrandWordmark';
 import { cn } from '@/lib/utils';
 import UserMenu from './UserMenu';
@@ -74,12 +75,8 @@ export default function Header() {
               /* dot is anchored to the brand row so it annotates FESTIE at
                  every breakpoint instead of floating between the two util rows */
               'flex items-center gap-2',
-              'text-base',
               /* logo link touch target */
               '[&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11 [&_a]:py-1.5',
-              /* size steps only; weight is fixed in BrandWordmark */
-              'max-md:text-sm max-md:leading-none',
-              'max-[380px]:text-[length:var(--font-size-12)]',
             )}
           >
             {user && !connected && (
@@ -92,8 +89,10 @@ export default function Header() {
                 <span className="type-micro text-accent-amber max-[480px]:hidden">Offline</span>
               </>
             )}
-            <Link to="/" aria-label="FESTIE home" className="text-[inherit] no-underline">
-              <BrandWordmark markSize={24} />
+            {/* Cap height 14 px (docs/brand/README.md). Under 480 px the right-hand controls leave under 100 px, so the mark drops and the name stays whole. */}
+            <Link to="/" aria-label="FESTIE home" className="text-[inherit] no-underline gap-2">
+              <BrandMark size={24} className="shrink-0 max-[480px]:hidden" />
+              <BrandWordmark height={20} />
             </Link>
           </div>
           <div
@@ -142,7 +141,7 @@ export default function Header() {
         {/* Primary nav tabs — desktop only (lg+). Tablet and mobile use the
             bottom nav (BottomNav is `max-lg:block`), so the handoff is a clean
             single switch at the lg breakpoint: no double-nav, no gap. */}
-        <nav aria-label="Main navigation">
+        <nav aria-label="Main navigation" className="max-lg:hidden">
           <div className="hidden lg:flex gap-1 ml-6">
             {desktopTabs.map((tab) => {
               const active = current === tab.key;

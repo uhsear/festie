@@ -26,6 +26,20 @@ describe('Play store listing', () => {
       expect(existsSync(join(here, 'images', 'en-US', rel))).toBe(true);
     },
   );
+
+  // PNG IHDR: width and height at bytes 16-23, colour type at byte 25 (2 = RGB, 6 = RGBA).
+  const ihdr = (rel: string) => {
+    const png = readFileSync(join(here, 'images', 'en-US', rel));
+    return { width: png.readUInt32BE(16), height: png.readUInt32BE(20), colorType: png[25] };
+  };
+
+  it('feature graphic is 1024 by 500 with no alpha channel', () => {
+    expect(ihdr('featureGraphic/featureGraphic.png')).toEqual({ width: 1024, height: 500, colorType: 2 });
+  });
+
+  it('icon is 512 by 512 with 32-bit colour', () => {
+    expect(ihdr('icon/icon.png')).toEqual({ width: 512, height: 512, colorType: 6 });
+  });
 });
 
 // Screenshot set checks (SV-04, SV-18). Play rules: PNG or JPEG, each side 320 to 3,840 px, the long side at most twice the short.

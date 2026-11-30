@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "file": "tests/share-preview.test.ts",
+      "rule": "old-mark",
+      "max": 1,
+      "reason": "Asserts the share preview no longer paints the retired ground colour."
+    }
+  ]
+}

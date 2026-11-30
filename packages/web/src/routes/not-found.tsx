@@ -8,7 +8,7 @@ export default function NotFoundPage() {
   return (
     <div data-testid="not-found">
       <EmptyState
-        illustration="emptyList"
+        illustration="notFound"
         icon={<Compass aria-hidden="true" />}
         headingLevel={1}
         title="Page not found"

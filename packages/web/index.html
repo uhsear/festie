@@ -26,7 +26,7 @@
     <meta property="og:image:type" content="image/png" />
     <meta
       property="og:image:alt"
-      content="Festie logo — a coral tent under an aqua map pin — with the tagline Plan festivals with your crew, in real time"
+      content="Festie logo, an F drawn as two crew paths that fade with age and end in an aqua head, above the line Crew planning for multi-day festivals"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Festie — Festival Planner" />
@@ -37,10 +37,11 @@
     <meta name="twitter:image" content="https://festie.us/og-image.png" />
     <meta
       name="twitter:image:alt"
-      content="Festie logo — a coral tent under an aqua map pin — with the tagline Plan festivals with your crew, in real time"
+      content="Festie logo, an F drawn as two crew paths that fade with age and end in an aqua head, above the line Crew planning for multi-day festivals"
     />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-daylight.svg" media="(prefers-color-scheme: light)" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- Body face (Space Grotesk, SIL OFL) is self-hosted: no visit contacts Google.
          The stylesheet is small and comes from our own origin. Preload the latin
@@ -132,6 +133,13 @@
         width: 64px;
         height: 64px;
       }
+      .boot-shell .boot-mark-daylight,
+      :root[data-theme='daylight'] .boot-shell .boot-mark-stage {
+        display: none;
+      }
+      :root[data-theme='daylight'] .boot-shell .boot-mark-daylight {
+        display: block;
+      }
       .boot-shell[role='alert'] {
         padding: 24px;
         text-align: center;
@@ -167,7 +175,8 @@
   <body>
     <div id="root">
       <div class="boot-shell" role="status">
-        <img src="/favicon.svg" alt="" width="64" height="64" />
+        <img class="boot-mark-stage" src="/mark.svg" alt="" width="64" height="64" />
+        <img class="boot-mark-daylight" src="/mark-daylight.svg" alt="" width="64" height="64" />
         <span>Loading Festie…</span>
       </div>
     </div>

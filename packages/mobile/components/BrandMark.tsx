@@ -1,32 +1,34 @@
-import { Image } from 'react-native';
-import { useUIStore } from '@festie/shared/stores';
-import { makeStyles, useLargeText } from '../hooks/useTokens';
+import Svg, { Path } from 'react-native-svg';
+import { FESTIE_MARK_VIEWBOX, festieMarkParts } from '@festie/shared/brand';
+import { makeStyles, useLargeText, useTokens } from '../hooks/useTokens';
+
+const SIZE = 64;
 
 const useStyles = makeStyles((t) => ({
   mark: {
-    width: 64,
-    height: 64,
     alignSelf: 'center',
     marginBottom: t.spacing[3],
   },
 }));
 
-const MARK_STAGE = require('../assets/splash-icon.png');
-const MARK_DAYLIGHT = require('../assets/splash-icon-daylight.png');
-
-/** Transparent brand mark (same art as web favicon.svg, Daylight pin and tent on the light theme); decorative, the wordmark beside it names the app. */
+/** The Trail F mark, drawn from the shared path data in the active theme's token colours; decorative, the wordmark beside it names the app. */
 export default function BrandMark() {
   const styles = useStyles();
   const largeText = useLargeText();
-  const theme = useUIStore((s) => s.theme);
+  const { colors } = useTokens();
   if (largeText) return null;
   return (
-    <Image
-      source={theme === 'daylight' ? MARK_DAYLIGHT : MARK_STAGE}
+    <Svg
+      width={SIZE}
+      height={SIZE}
+      viewBox={FESTIE_MARK_VIEWBOX}
       style={styles.mark}
       accessible={false}
       importantForAccessibility="no"
-      accessibilityIgnoresInvertColors
-    />
+    >
+      {festieMarkParts(colors, SIZE).map((part) => (
+        <Path key={part.d} fill={part.fill} fillRule="evenodd" d={part.d} />
+      ))}
+    </Svg>
   );
 }

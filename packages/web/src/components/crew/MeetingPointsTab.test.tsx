@@ -12,6 +12,7 @@ vi.mock('lucide-react', () => ({
   Inbox: () => <span />,
   Users: () => <span />,
   WifiOff: () => <span />,
+  Compass: () => <span />,
   MapPin: () => <span data-testid="map-pin-icon" />,
   Plus: () => <span data-testid="plus-icon" />,
   Trash2: () => <span data-testid="trash-icon" />,

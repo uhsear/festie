@@ -1,12 +1,12 @@
-import { View, Text, Image, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { colors, POSTER as POSTER_TOKENS } from '@festie/shared/tokens';
 import { PRIORITY_LABEL } from '@festie/shared/constants';
 import { SCHEDULE_IMAGE_LAYOUT, SCHEDULE_POSTER_METRICS as M, fitScheduleRowHeight, posterBand } from '@festie/shared/utils';
 import { posterFont } from '../hooks/useTokens';
+import PosterLockup from './wrap/PosterLockup';
 import type { ScheduleImageFormat, ScheduleImageModel } from '@festie/shared/utils';
 
 const SHARED = POSTER_TOKENS.colors;
-const MARK = require('../assets/splash-icon.png');
 const POSTER = {
   bg: SHARED.ground,
   text: SHARED.text,
@@ -97,8 +97,7 @@ export default function ScheduleImagePoster({ model, format }: Props) {
         <Text allowFontScaling={false} style={s.footer} numberOfLines={1}>
           {model.footer}
         </Text>
-        <Image source={MARK} style={s.footerMark} accessible={false} />
-        <Text allowFontScaling={false} style={s.footerLockup}>FESTIE</Text>
+        <PosterLockup height={M.footerLine} />
       </View>
     </View>
   );
@@ -127,6 +126,4 @@ const s = StyleSheet.create({
   priority: { fontWeight: '700' },
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: M.footerGapTop },
   footer: { flex: 1, color: POSTER.muted, fontSize: M.footerSize, lineHeight: M.footerLine },
-  footerMark: { width: M.footerLine, height: M.footerLine },
-  footerLockup: { ...posterFont(POSTER_TOKENS.weight, true), color: POSTER.text, fontSize: M.footerSize },
 });

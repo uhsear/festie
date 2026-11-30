@@ -40,4 +40,15 @@ describe('index.html boot shell', () => {
   it('tells a no-JavaScript visitor to turn it on instead of showing the spinner', () => {
     expect(html).toMatch(/<noscript>[\s\S]*\.boot-shell\s*\{\s*display: none;[\s\S]*needs JavaScript[\s\S]*<\/noscript>/);
   });
+
+  it('keeps the F visible in both schemes: scheme-matched icons and a Stage and a Daylight boot mark', () => {
+    expect(html).toContain('href="/favicon.svg" media="(prefers-color-scheme: dark)"');
+    expect(html).toContain('href="/favicon-daylight.svg" media="(prefers-color-scheme: light)"');
+    expect(html).toContain('class="boot-mark-stage" src="/mark.svg"');
+    expect(html).toContain('class="boot-mark-daylight" src="/mark-daylight.svg"');
+    for (const name of ['mark.svg', 'mark-daylight.svg']) {
+      const master = readFileSync(resolve(__dirname, '../../../docs/brand', name), 'utf8');
+      expect(readFileSync(resolve(__dirname, '../public', name), 'utf8')).toBe(master);
+    }
+  });
 });

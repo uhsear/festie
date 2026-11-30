@@ -8,7 +8,8 @@
 // is escaped here, inside the renderer, so no caller can forget.
 
 import { shownSetName } from './artist-key.js';
-import { designCss, festieLockupHtml, headSnippet } from './design-css.js';
+import { brandCss, brandLinkHtml } from './brand-html.js';
+import { designCss, headSnippet } from './design-css.js';
 import {
   buildEventJsonLd,
   getStageColorById,
@@ -289,13 +290,14 @@ export function renderFestivalPage({
   <link rel="canonical" href="${escapeHtml(pageUrl)}">
   <script type="application/ld+json">${buildEventJsonLd(festival, { shareUrl: pageUrl, ogUrl, description })}</script>
   <style>${designCss}
+${brandCss}
 ${PAGE_STYLE}
   </style>
 </head>
 <body>
   <main class="fp-container">
     <header class="fp-header">
-      ${festieLockupHtml('/')}
+      ${brandLinkHtml('horizontal', '/')}
       <h1>${escapeHtml(name)}</h1>
 ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}      <a class="ds-cta" href="${escapeHtml(appUrl)}">Plan your days in Festie</a>
       <p class="fp-hint">Pick sets, see clashes and plan with your crew. You can start without an account.</p>
@@ -321,12 +323,13 @@ export function renderFestivalNotFoundPage(_origin: string) {
   <meta name="robots" content="noindex">
   ${headSnippet}
   <style>${designCss}
+${brandCss}
 ${PAGE_STYLE}
   </style>
 </head>
 <body>
   <main class="fp-container fp-error">
-    ${festieLockupHtml('/')}
+    ${brandLinkHtml('horizontal', '/')}
     <h1>Festival not found</h1>
     <p>We couldn't find this festival. It may not be published yet, or the link may be wrong.</p>
     <a class="fp-link" href="${escapeHtml('/')}">Open Festie</a>

@@ -3,7 +3,7 @@ import type { ScheduleImageFormat, ScheduleImageModel } from '@festie/shared/uti
 import { PRIORITY_LABEL } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import { POSTER } from '@festie/shared/tokens';
-import PosterMark from '../wrap/PosterMark';
+import PosterLockup from '../wrap/PosterLockup';
 
 /**
  * Literal hex only: the poster is captured to a PNG by html-to-image, where CSS custom
@@ -130,8 +130,7 @@ export default function ScheduleImagePoster({
         <div style={{ flex: 1, minWidth: 0, fontSize: M.footerSize, lineHeight: `${M.footerLine}px`, color: COLORS.muted, ...ONE_LINE }}>
           {model.footer}
         </div>
-        <PosterMark size={M.footerLine} />
-        <div style={{ fontFamily: CLASH, fontSize: M.footerSize, fontWeight: POSTER.weight, color: COLORS.text }}>FESTIE</div>
+        <PosterLockup height={M.footerLine} />
       </div>
     </div>
   );

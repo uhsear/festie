@@ -328,7 +328,7 @@ function CrewViewInner() {
         ) : status === 'joining' ? (
           <Card padding="lg" className="space-y-4">
             <EmptyState
-              illustration="noCrew"
+              illustration="offline"
               title="Joining when you're back online"
               description="Your join is saved on this device. The crew opens once you reconnect."
             />
@@ -336,7 +336,7 @@ function CrewViewInner() {
         ) : status === 'error' ? (
           <Card padding="lg" className="space-y-4">
             <EmptyState
-              illustration="noCrew"
+              illustration="loadError"
               title="Couldn't load your crew"
               description="Check your connection, then try again."
               cta={{ label: 'Try again', onClick: retry }}
