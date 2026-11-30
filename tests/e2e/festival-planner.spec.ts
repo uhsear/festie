@@ -222,7 +222,8 @@ test.describe('festival planner browser regression', () => {
     // Alpha (10:00-11:00, Main) and Beta (10:30-11:30, Forest) overlap.
     for (const artist of ['Alpha', 'Beta']) {
       const card = page.locator(`[data-testid="set-card"][data-artist="${artist}"]`);
-      await card.hover();
+      // Focus (not hover) reveals the pick trio: a card that shifts under the cursor drops :hover.
+      await card.getByRole('button', { name: new RegExp(`^${artist} — `) }).focus();
       const want = card.getByRole('button', { name: /^Want to See/ });
       await want.click();
       await expect(want).toHaveAttribute('aria-pressed', 'true');
