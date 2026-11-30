@@ -452,7 +452,7 @@ export function createRatingsStore(pool: Pool) {
     },
 
     /**
-     * Hours and stages count the sets marked caught = true once the user has
+     * Days, hours and stages count the sets marked caught = true once the user has
      * any caught row for this festival. Otherwise they count rated sets, so
      * festivals from before caught marks existed keep their numbers.
      */
@@ -466,21 +466,21 @@ export function createRatingsStore(pool: Pool) {
           WHERE r.user_id = $1 AND s.festival_id = $2
         ),
         marks AS (
-          SELECT c.caught, s.stage_id, ${SET_HOURS_EXPR} AS hours
+          SELECT c.caught, s.stage_id, s.day_index, ${SET_HOURS_EXPR} AS hours
           FROM set_caught c
           JOIN festival_sets s ON s.id = c.set_id
           WHERE c.user_id = $1 AND s.festival_id = $2
         ),
         counted AS (
-          SELECT stage_id, hours FROM marks WHERE caught
+          SELECT stage_id, day_index, hours FROM marks WHERE caught
           UNION ALL
-          SELECT stage_id, hours FROM rated WHERE NOT EXISTS (SELECT 1 FROM marks)
+          SELECT stage_id, day_index, hours FROM rated WHERE NOT EXISTS (SELECT 1 FROM marks)
         )
         SELECT
           (SELECT COUNT(*)::int FROM rated) AS "totalRated",
           (SELECT ROUND(AVG(rating), 1)::float FROM rated) AS "avgRating",
           (SELECT COUNT(DISTINCT stage_id)::int FROM counted) AS "stagesVisited",
-          (SELECT COUNT(DISTINCT day_index)::int FROM rated) AS "daysAttended",
+          (SELECT COUNT(DISTINCT day_index)::int FROM counted) AS "daysAttended",
           (SELECT COALESCE(SUM(hours), 0)::float FROM counted) AS "totalHours"
       `,
         [userId, festivalId],
