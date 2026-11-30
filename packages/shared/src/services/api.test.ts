@@ -11,6 +11,7 @@ import {
   setOnUnauthorized,
 } from './api';
 import { classifyReplayFailure } from './errors';
+import { useUIStore } from '../stores/uiStore';
 
 // Mock global fetch
 const mockFetch = vi.fn();
@@ -44,6 +45,16 @@ describe('api service', () => {
       expect(err).toBeInstanceOf(ApiClientError);
       expect(err.isNetworkError).toBeFalsy();
       expect(err.status).toBe(200);
+      expect(useUIStore.getState().offlineMode).not.toBe(true);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a body-read network failure as a network error', async () => {
+      const res = new Response('{}', { status: 200 });
+      vi.spyOn(res, 'json').mockRejectedValueOnce(new TypeError('terminated'));
+      mockFetch.mockResolvedValueOnce(res);
+      const err = (await api.get('/profiles/abc').catch((e: unknown) => e)) as ApiClientError;
+      expect(err.isNetworkError).toBe(true);
     });
   });
 
