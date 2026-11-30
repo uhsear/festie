@@ -183,6 +183,19 @@ describe('POST /crews/:crewId/expenses — paid by and uneven shares', () => {
     assert.equal(res.body.error.message, 'The person who paid must be in the crew.');
   });
 
+  test('a whitespace-only description is refused on create', async () => {
+    const deps = buildDeps();
+    const app = await mount(deps);
+
+    for (const description of ['', '  ', '\t\n']) {
+      await request(app)
+        .post('/crews/crew-1/expenses')
+        .send({ description, amount: 10, splitWith: ['user-a'] })
+        .expect(400);
+    }
+    assert.equal(deps.stores.expenses.create.mock.callCount(), 0);
+  });
+
   test('an amount with more than two decimals is refused, not rounded', async () => {
     const deps = buildDeps();
     const app = await mount(deps);
