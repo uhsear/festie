@@ -283,7 +283,7 @@ jobs:
             xcrun simctl io "$UDID" screenshot "$GITHUB_WORKSPACE/shots/$name.png"
           }
           run_flow store-shots-login.yaml -e SHOTS_USERNAME="$SHOTS_USERNAME" -e SHOTS_PASSWORD="$SHOTS_PASSWORD"
-          shoot 01-lineup store-shot-link.yaml -e LINK=festie://cards -e 'WAIT=^Must See.*'
+          shoot 01-lineup store-shot-link.yaml -e LINK=festie://cards -e 'WAIT=Earlier today.*'
           shoot 02-set-sheet store-shot-sheet.yaml
           shoot 03-timeline store-shot-link.yaml -e LINK=festie://timeline -e 'WAIT=Marsh Choir Collective'
           shoot 04-grid store-shot-link.yaml -e LINK=festie://grid -e 'WAIT=.*· Grid'
