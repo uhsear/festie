@@ -22,7 +22,7 @@ function retryItem(item: FailedSyncItem, q: OfflineQueueBridge | null): Promise<
         method: item.method,
         body: item.body,
         clientId: item.clientId,
-        idempotencyKey: freshIdempotencyKey(item.clientId),
+        idempotencyKey: freshIdempotencyKey(),
         label: item.label,
       }),
     )

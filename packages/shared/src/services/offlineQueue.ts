@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, randomId } from './api';
 import { ApiClientError } from './apiError';
 import { classifyReplayFailure, parseRetryAfterMs, MAX_RETRIES, MAX_EDGE_RETRIES } from './errors';
 import { getStorage } from '../platform/storage';
@@ -465,7 +465,11 @@ export async function drainQueue(): Promise<void> {
             const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
             await writeQueue(queue);
           });
-          recordFailed(m, shortError(err));
+          // A definite 4xx means no write was applied under this key, so Retry may mint a fresh one;
+          // maybeSent then only stays set for ambiguous outcomes (edge or retry exhaustion).
+          const status = (err as { status?: number } | null)?.status;
+          const definite = typeof status === 'number' && status >= 400 && status < 500;
+          recordFailed(definite ? { ...m, maybeSent: false } : m, shortError(err));
         } else {
           await patchQueued(m.clientId, { retries: (m.retries ?? 0) + 1 });
         }
@@ -479,24 +483,24 @@ export async function drainQueue(): Promise<void> {
 /**
  * A new Idempotency-Key for a user-initiated retry. The server caches every <500
  * response under the old key for 5 minutes, so reusing it would replay the earlier
- * 4xx verdict even after its cause is fixed.
+ * 4xx verdict even after its cause is fixed. A bare UUID: the server ignores keys over
+ * 128 characters, and crew-scoped POST clientIds are already ~100.
  */
-export function freshIdempotencyKey(clientId: string): string {
-  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-  return `${clientId}:${c?.randomUUID ? c.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`}`;
+export function freshIdempotencyKey(): string {
+  return randomId();
 }
 
 /**
  * Re-enqueue a previously-failed item (the UI's "retry" button) and clear it
  * from failedSync. The next drain (or reconnect) will replay it. A fresh key is
  * minted unless the earlier attempt may have reached the server (maybeSent): then
- * the old key still dedups a duplicate.
+ * the old key still dedups a duplicate. A definite 4xx clears maybeSent in drain.
  */
 export async function retryFailed(item: FailedSyncRecord): Promise<void> {
   const method = String(item.method).toUpperCase() as QueuedMethod;
   await enqueueMutation({
     clientId: item.clientId,
-    idempotencyKey: item.maybeSent ? item.idempotencyKey : freshIdempotencyKey(item.clientId),
+    idempotencyKey: item.maybeSent ? item.idempotencyKey : freshIdempotencyKey(),
     maybeSent: item.maybeSent,
     url: item.url,
     method,

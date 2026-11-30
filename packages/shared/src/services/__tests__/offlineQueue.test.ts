@@ -16,6 +16,7 @@ vi.mock('../api', () => {
   return {
     api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
     ApiClientError,
+    randomId: () => 'rand-' + Math.random().toString(36).slice(2),
   };
 });
 
@@ -526,9 +527,9 @@ describe('offlineQueue', () => {
       expect(readPersisted()).toHaveLength(0);
     });
 
-    it('keeps the idempotency key and maybeSent flag across a retry', async () => {
-      seed([makeMutation({ clientId: 'a', idempotencyKey: 'key-1', maybeSent: true })]);
-      vi.mocked(api.put).mockRejectedValueOnce(new ApiClientError('Bad request', 400));
+    it('keeps the idempotency key and maybeSent flag when the edge retries ran out', async () => {
+      seed([makeMutation({ clientId: 'a', idempotencyKey: 'key-1', maybeSent: true, edgeRetries: MAX_EDGE_RETRIES - 1 })]);
+      vi.mocked(api.put).mockRejectedValueOnce(new ApiClientError('Bad gateway', 502));
       await drainQueue();
       await flush();
       useUIStore.setState({ offlineMode: true });
@@ -536,6 +537,22 @@ describe('offlineQueue', () => {
       await retryFailed(useUIStore.getState().failedSync[0]!);
 
       expect(readPersisted()[0]).toMatchObject({ idempotencyKey: 'key-1', maybeSent: true });
+    });
+
+    it('mints a fresh key after a definite 4xx even when an earlier attempt was held', async () => {
+      const clientId = `POST:/crews/crew-${'0'.repeat(36)}/expenses:${'1'.repeat(36)}`;
+      seed([makeMutation({ clientId, idempotencyKey: 'key-1', maybeSent: true })]);
+      vi.mocked(api.put).mockRejectedValueOnce(new ApiClientError('Forbidden', 403));
+      await drainQueue();
+      await flush();
+      useUIStore.setState({ offlineMode: true });
+
+      await retryFailed(useUIStore.getState().failedSync[0]!);
+
+      const key = readPersisted()[0]!.idempotencyKey!;
+      expect(key).not.toBe('key-1');
+      expect(key.length).toBeLessThanOrEqual(128);
+      expect(readPersisted()[0]!.maybeSent).toBeFalsy();
     });
 
     it('mints a fresh idempotency key on retry unless the attempt may have been sent', async () => {
@@ -548,7 +565,7 @@ describe('offlineQueue', () => {
       await retryFailed(useUIStore.getState().failedSync[0]!);
 
       const key = readPersisted()[0]!.idempotencyKey;
-      expect(key).toMatch(/^a:/);
+      expect(key).toBeTruthy();
       expect(key).not.toBe('key-1');
     });
 
