@@ -128,6 +128,7 @@ describe('crewRealtimeSink: onReconnectResync', () => {
     'loadRides',
     'loadActivity',
     'loadCrewDays',
+    'loadStatuses',
   ] as const;
   const makeApi = (activeId: string | null) => {
     const loaders = Object.fromEntries(LOADERS.map((k) => [k, vi.fn().mockResolvedValue(undefined)]));
@@ -139,7 +140,7 @@ describe('crewRealtimeSink: onReconnectResync', () => {
     useUIStore.setState({ pendingSync: 0 });
   });
 
-  it('reloads the seven crew lists for the active crew', () => {
+  it('reloads the eight crew lists for the active crew', () => {
     const { loaders, sink } = makeApi('c1');
     sink.onReconnectResync?.('c1');
     for (const k of LOADERS) expect(loaders[k]).toHaveBeenCalledWith('c1');

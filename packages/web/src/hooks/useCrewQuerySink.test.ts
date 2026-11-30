@@ -299,6 +299,7 @@ describe('buildCrewQuerySink reconnect resync', () => {
   const loaders = () => ({
     loadPacking: vi.fn().mockResolvedValue(undefined),
     loadRides: vi.fn().mockResolvedValue(undefined),
+    loadStatuses: vi.fn().mockResolvedValue(undefined),
   });
   afterEach(() => {
     useUIStore.setState({ pendingSync: 0 });
@@ -306,6 +307,7 @@ describe('buildCrewQuerySink reconnect resync', () => {
       activeCrew: null,
       loadPacking: real.loadPacking,
       loadRides: real.loadRides,
+      loadStatuses: real.loadStatuses,
     });
   });
 
@@ -323,6 +325,7 @@ describe('buildCrewQuerySink reconnect resync', () => {
     expect(invalidate).toHaveBeenCalledTimes(6);
     expect(l.loadPacking).toHaveBeenCalledWith('c1');
     expect(l.loadRides).toHaveBeenCalledWith('c1');
+    expect(l.loadStatuses).toHaveBeenCalledWith('c1');
   });
 
   it('does nothing while offline writes are still queued', () => {
@@ -337,5 +340,6 @@ describe('buildCrewQuerySink reconnect resync', () => {
     expect(invalidate).not.toHaveBeenCalled();
     expect(l.loadPacking).not.toHaveBeenCalled();
     expect(l.loadRides).not.toHaveBeenCalled();
+    expect(l.loadStatuses).not.toHaveBeenCalled();
   });
 });

@@ -35,6 +35,7 @@ export interface CrewStoreSinkApi {
     applyPollClosed: (pollId: string) => void;
     loadMeetingPoints: (crewId: string) => Promise<void>;
     loadCrewDays: (crewId: string) => Promise<void>;
+    loadStatuses: (crewId: string) => Promise<void>;
     loadPolls: (crewId: string) => Promise<void>;
     loadExpenses: (crewId: string) => Promise<void>;
     loadPacking: (crewId: string) => Promise<void>;
@@ -202,6 +203,7 @@ export function createStoreSink(
         s.loadRides,
         s.loadActivity,
         s.loadCrewDays,
+        s.loadStatuses,
       ]) {
         void load(crewId).catch((e: unknown) => console.warn('crew resync failed', e));
       }
