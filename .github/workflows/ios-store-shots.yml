@@ -186,7 +186,9 @@ jobs:
           echo "Using workspace=$WORKSPACE scheme=$SCHEME"
 
       # Release build for the simulator SDK, no code signing. EXPO_PUBLIC_API_ORIGIN (job env) is
-      # inlined into the JS bundle here.
+      # inlined into the JS bundle here. SWIFT_VERSION=5.0 compiles every pod in the Swift 5 language
+      # mode: expo-modules-jsi 58.0.24 fails Swift 6.2.4 region isolation ("sending 'slot' risks
+      # causing data races") in JavaScriptObject.swift.
       - name: Build .app for the simulator
         working-directory: packages/mobile/ios
         # Expo's @ExpoModule scan has a fixed 5 s limit and times out on a busy runner.
@@ -201,6 +203,7 @@ jobs:
               -configuration Release \
               -arch arm64 \
               -derivedDataPath build \
+              SWIFT_VERSION=5.0 \
               CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
               build | tee "$GITHUB_WORKSPACE/xcodebuild.log"
           }
