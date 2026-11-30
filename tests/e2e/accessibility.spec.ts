@@ -40,6 +40,8 @@ async function waitForShell(page: Page) {
 type BaselineEntry = { rule: string; nodeHtml: RegExp };
 
 async function expectNoGatingViolations(page: Page, label: string, baseline: readonly BaselineEntry[] = []) {
+  // Axe reads the colour a node has at that instant, so a fade-in caught mid-way reports a false contrast failure (flaky in the nightly).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
