@@ -148,7 +148,7 @@ export function isOfflineEligible(path: string): boolean {
 }
 
 /** UUID for clientIds; falls back to a random hex string where crypto is absent. */
-function randomId(): string {
+export function randomId(): string {
   const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
   if (c?.randomUUID) return c.randomUUID();
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
