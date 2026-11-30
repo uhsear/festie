@@ -374,6 +374,11 @@ export default function createCrewRoutes(deps: RouteDeps) {
         const membership = await stores.crews.getMember(sourceCrewId, req.user.userId);
         if (!membership) return sendError(res, 403, 'Not a member of this crew', ErrorCodes.FORBIDDEN);
 
+        // Reform moves a crew to ANOTHER festival; the same one would duplicate it.
+        if (targetFestivalId === sourceCrew.festivalId) {
+          return sendError(res, 400, 'Choose a different festival to reform this crew into', ErrorCodes.INVALID_INPUT);
+        }
+
         // Target festival must exist (and not be deleted).
         const { rows: festivalRows } = await pool.query(
           'SELECT 1 FROM festivals WHERE id = $1 AND deleted_at IS NULL AND published_at IS NOT NULL',
