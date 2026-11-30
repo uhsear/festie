@@ -190,6 +190,9 @@ export default function createPageRoutes(deps: RouteDeps) {
 
   // Static page routes (serve HTML files without .html extension)
   router.get('/privacy', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'privacy.html')));
+  router.get('/privacy-previous', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'privacy-previous.html')));
+  // Support page: the App Store Support URL. Public, readable without signing in.
+  router.get('/support', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'support.html')));
   router.get('/terms', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'terms.html')));
   router.get('/dmca', (req: any, res: any) => res.sendFile(path.join(config.PUBLIC_DIR, 'dmca.html')));
   // Account deletion instructions for the App Store and Google Play. Public: readable without signing in.

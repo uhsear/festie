@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // DP-16: the legal pages, the offline page and the export template use the brand face and the token colours.
 const BASE_URL = process.env.BASE_URL || 'http://localhost:4000';
-const PAGES = ['/terms', '/privacy', '/dmca', '/delete-account', '/security-whitepaper', '/offline.html'];
+const PAGES = ['/terms', '/privacy', '/privacy-previous', '/support', '/dmca', '/delete-account', '/security-whitepaper', '/offline.html'];
 const RETIRED = ['rgb(168, 216, 234)', 'rgb(0, 229, 160)'];
 
 for (const scheme of ['dark', 'light'] as const) {

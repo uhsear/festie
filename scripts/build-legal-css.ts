@@ -89,7 +89,7 @@ export function replaceBlock(html: string, name: Block, content: string): string
   return `${html.slice(0, from + begin(name).length)}\n${content}\n${html.slice(to)}`;
 }
 
-export const LEGAL_PAGES = ['terms.html', 'privacy.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html'];
+export const LEGAL_PAGES = ['terms.html', 'privacy.html', 'privacy-previous.html', 'support.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html'];
 
 /** Expected full text of every generated file, keyed by file name under public/. */
 export function buildAll(read: (file: string) => string): Record<string, string> {

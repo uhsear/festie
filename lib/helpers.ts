@@ -23,6 +23,8 @@ const INLINE_HASH_FILES = [
   'index.html',
   'export-template.html',
   'privacy.html',
+  'privacy-previous.html',
+  'support.html',
   'terms.html',
   'dmca.html',
   'delete-account.html',

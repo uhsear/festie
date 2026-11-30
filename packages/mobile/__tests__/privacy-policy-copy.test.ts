@@ -67,8 +67,20 @@ describe('T33 privacy policy copy (source-level guards)', () => {
     expect(webDate).toBeDefined();
     expect(mobileDate).toBe(webDate);
     expect(webText).toContain(`The previous policy applies until ${webDate}.`);
-    expect(MOBILE).toContain('const PREVIOUS_POLICY_NOTE = `The previous policy applies until ${EFFECTIVE_DATE}.`;');
-    expect(MOBILE).toContain('Effective {EFFECTIVE_DATE}. {PREVIOUS_POLICY_NOTE}');
+    expect(WEB).toContain('<a href="/privacy-previous.html">The previous policy</a> applies until');
+    expect(MOBILE).toContain("const PREVIOUS_POLICY_PATH = '/privacy-previous.html';");
+    expect(MOBILE).toContain('openPage(PREVIOUS_POLICY_PATH)');
+    expect(MOBILE).toContain('applies until {EFFECTIVE_DATE}.');
+  });
+
+  it.each([
+    ['public/privacy.html', WEB],
+    ['app/privacy.tsx', MOBILE],
+  ])('%s says email is required and states the 90-day security log', (_name, src) => {
+    expect(src).toContain('Email address (required)');
+    expect(src).not.toContain('Email address (optional)');
+    expect(src).toContain('We keep these records for up to 90 days.');
+    expect(src).not.toContain('up to one year');
   });
 
   it('the privacy screen opens Terms the same way', () => {

@@ -175,7 +175,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
         onOpenChange={(o) => !busy && setOpen(o)}
         icon={<AlertCircle className="w-5 h-5 text-accent-coral" aria-hidden="true" />}
         title="Send an SOS to your crew?"
-        description="Everyone in this crew gets an alert with your last location so they can find you. Use this for emergencies."
+        description="Everyone in this crew gets an alert with your last location so they can find you. Use this for emergencies. It alerts your crew only. It does not contact 911 or festival staff."
         closeDisabled={busy}
       >
         <textarea

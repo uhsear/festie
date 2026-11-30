@@ -15,6 +15,9 @@ describe('t41 native config source guards', () => {
     const prefixes = expo.android.intentFilters[0].data.map((d: { pathPrefix: string }) => d.pathPrefix);
     expect(prefixes).toEqual(expect.arrayContaining(['/set', '/reset-password', '/join', '/crew']));
   });
+  it('ships iPhone only: ios.supportsTablet is false', () => {
+    expect(expo.ios.supportsTablet).toBe(false);
+  });
   it('expo-location plugin enables background location', () => {
     const entry = expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'expo-location');
     expect(entry[1]).toMatchObject({
