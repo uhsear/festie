@@ -525,6 +525,12 @@ describe('day dates', () => {
     assert.equal(schemas.festivalCreate.safeParse(withDays('2028-02-29')).success, true);
   });
 
+  test('schema rejects a lineup entry on an impossible day date', () => {
+    const lineup = (dayDate: string) => ({ ...withDays('2026-11-28'), lineup: [{ artists: [{ name: 'A' }], dayDate }] });
+    assert.equal(schemas.festivalCreate.safeParse(lineup('2026-02-30')).success, false);
+    assert.equal(schemas.festivalCreate.safeParse(lineup('2026-11-28')).success, true);
+  });
+
   test('issues name an invalid or repeated day date', () => {
     assert.deepEqual(issueOf(withDays('2026-02-30'), 'day_date_invalid').target, { kind: 'day', field: 'date', dayIndex: 0 });
     assert.equal(issueOf(withDays('2026-11-28', '2026-11-28'), 'day_date_duplicate').target.dayIndex, 1);
