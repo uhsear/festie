@@ -1,4 +1,4 @@
-import type { Pool, QueryResultRow } from 'pg';
+import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { withTransaction } from '../connection';
 import { buildUpdate } from '../utils';
 import { createLogger } from '../../logger.js';
@@ -14,15 +14,17 @@ const log = createLogger('db:crews');
 // Serializes one user's crew joins/creates in one festival, so the per-festival
 // crew cap holds under concurrent requests that lock different crew rows.
 async function crewCapReached(
-  client: { query: (sql: string, params: unknown[]) => Promise<{ rows: any[] }> },
+  client: PoolClient,
   userId: string,
   festivalId: string,
   max: number,
+  excludeCrewId?: string,
 ) {
   await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`crew-cap:${userId}:${festivalId}`]);
+  // A crew the user already belongs to is not a new seat, so a duplicate join stays idempotent.
   const res = await client.query(
-    'SELECT COUNT(*)::int AS count FROM crew_members cm JOIN crews c ON c.id = cm.crew_id WHERE cm.user_id = $1 AND c.festival_id = $2',
-    [userId, festivalId],
+    'SELECT COUNT(*)::int AS count FROM crew_members cm JOIN crews c ON c.id = cm.crew_id WHERE cm.user_id = $1 AND c.festival_id = $2 AND cm.crew_id IS DISTINCT FROM $3',
+    [userId, festivalId, excludeCrewId ?? null],
   );
   return (res.rows[0]?.count ?? 0) >= max;
 }
@@ -351,7 +353,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
           if (typeof opts?.maxCrewsPerFestival === 'number') {
             const crewRes = await client.query('SELECT festival_id FROM crews WHERE id = $1', [data.crewId]);
             const festivalId = crewRes.rows[0]?.festival_id;
-            if (festivalId && (await crewCapReached(client, data.userId, festivalId, opts.maxCrewsPerFestival))) {
+            if (festivalId && (await crewCapReached(client, data.userId, festivalId, opts.maxCrewsPerFestival, data.crewId))) {
               return 'crew-limit';
             }
           }

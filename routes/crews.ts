@@ -422,8 +422,12 @@ export default function createCrewRoutes(deps: RouteDeps) {
           }
           const newCrewId = createOpaqueId('crew');
           const inviteCode = await generateUniqueInviteCode(stores);
+          const findReformed = async () =>
+            ((await stores.crews.listByUserAndFestival(req.user.userId, targetFestivalId)) || []).find(
+              (c: any) => c.reformedFrom === sourceCrewId && c.createdBy === req.user.userId,
+            );
           try {
-            await persistCrew({
+            const persisted = await persistCrew({
               id: newCrewId,
               festivalId: targetFestivalId,
               name: sanitizeString(sourceCrew.name, 60) || sourceCrew.name,
@@ -433,7 +437,13 @@ export default function createCrewRoutes(deps: RouteDeps) {
               maxMembers: sourceCrew.maxMembers || DEFAULT_CREW_MAX_MEMBERS,
               reformedFrom: sourceCrewId,
             });
-            newCrew = await stores.crews.getById(newCrewId);
+            if (persisted === 'crew-limit') {
+              // A concurrent reform may have filled the cap with this very crew: reuse it.
+              newCrew = await findReformed();
+              if (!newCrew) return sendError(res, 400, CREW_CAP_MESSAGE, ErrorCodes.MAX_LIMIT_REACHED);
+            } else {
+              newCrew = await stores.crews.getById(newCrewId);
+            }
           } catch (persistErr) {
             // Lost the reform race: a concurrent/retried request already inserted
             // the crew for this (createdBy, festivalId, reformedFrom) and won the
@@ -445,10 +455,7 @@ export default function createCrewRoutes(deps: RouteDeps) {
             // e.g. an unrelated unique collision) is unexpected — rethrow to the
             // outer 500 handler.
             if ((persistErr as NodeJS.ErrnoException)?.code !== '23505') throw persistErr;
-            const raced = await stores.crews.listByUserAndFestival(req.user.userId, targetFestivalId);
-            newCrew = (raced || []).find(
-              (c: any) => c.reformedFrom === sourceCrewId && c.createdBy === req.user.userId,
-            );
+            newCrew = await findReformed();
             if (!newCrew) throw persistErr;
           }
           if (!newCrew) {
