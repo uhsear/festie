@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
+import { AMENITY_MIN_ZOOM } from '@festie/shared/utils';
 import { buildMapHtml } from './mapDocument';
 import {
   MAPLIBRE_CSS_SRC,
@@ -134,6 +135,23 @@ describe('map document place taps and camera padding', () => {
       expect(body(name)).toContain('stopPropagation');
       expect(body(name)).not.toContain('setPopup');
     }
+  });
+
+  it('hides amenity markers below the shared zoom threshold and never gates stages', () => {
+    expect(html).toContain(`var AMENITY_MIN_ZOOM = ${AMENITY_MIN_ZOOM};`);
+    expect(html).toContain('.festie-amenity.festie-amenity-hidden { display: none; }');
+    expect(html).toContain("map.on('zoom', function () { applyAmenityZoom(map); });");
+    expect(body('renderMapData')).toContain('applyAmenityZoom(map);');
+    expect(body('applyAmenityZoom')).toContain("classList.contains('festie-amenity')");
+  });
+
+  it('keeps amenities visible at every zoom while authoring is armed', () => {
+    expect(html).toContain('var AUTHORING_ON = false;');
+    expect(body('applyAmenityZoom')).toContain('!AUTHORING_ON && isFinite(zoom) && zoom < AMENITY_MIN_ZOOM');
+    const setter = html.slice(html.indexOf('window.__festieSetAuthoring'));
+    const setterBody = setter.slice(0, setter.indexOf('map.on('));
+    expect(setterBody).toContain("AUTHORING_ON = AUTHORING !== 'off';");
+    expect(setterBody).toContain('applyAmenityZoom(map);');
   });
 
   it('keeps pursue-select and the popup on live markers', () => {

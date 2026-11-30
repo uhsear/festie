@@ -5,6 +5,7 @@ import { useSosMarkers } from './crew-map/useSosMarkers';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { usePeerMarkers } from './crew-map/usePeerMarkers';
 import { useStageMarkers } from './crew-map/useStageMarkers';
+import { AMENITY_MIN_ZOOM } from '@festie/shared/utils';
 import { useAmenityMarkers } from './crew-map/useAmenityMarkers';
 import type { GlRefObject, MapRefObject, GlMarker } from './crew-map/mapDom';
 
@@ -741,7 +742,7 @@ describe('useAmenityMarkers keyboard order', () => {
         return this;
       }
     }
-    const mapRef = { current: {} } as unknown as MapRefObject;
+    const mapRef = { current: { getZoom: () => 15, on: vi.fn(), off: vi.fn() } } as unknown as MapRefObject;
     const glRef = { current: { Marker: FakeMarker } } as unknown as GlRefObject;
     const markersRef = { current: [] as GlMarker[] };
     renderHook(() =>
@@ -749,6 +750,61 @@ describe('useAmenityMarkers keyboard order', () => {
     );
     expect(made[0]!.getAttribute('tabindex')).toBe('0');
     expect(made[0]!.getAttribute('role')).toBe('button');
+  });
+
+  it('toggles festie-amenity-hidden as the map zoom crosses AMENITY_MIN_ZOOM', () => {
+    const made: HTMLElement[] = [];
+    class FakeMarker {
+      constructor(opts: { element: HTMLElement }) {
+        made.push(opts.element);
+      }
+      setLngLat() {
+        return this;
+      }
+      addTo() {
+        return this;
+      }
+    }
+    let zoom = AMENITY_MIN_ZOOM - 1;
+    let onZoom: () => void = () => {};
+    const map = {
+      getZoom: () => zoom,
+      on: vi.fn((_evt: string, fn: () => void) => {
+        onZoom = fn;
+      }),
+      off: vi.fn(),
+    };
+    const mapRef = { current: map } as unknown as MapRefObject;
+    const glRef = { current: { Marker: FakeMarker } } as unknown as GlRefObject;
+    const markersRef = { current: [] as GlMarker[] };
+    renderHook(() =>
+      useAmenityMarkers(mapRef, glRef, 'ready', [amenity('a1', 'water', 'Water')] as never, 'a1', markersRef, vi.fn() as never),
+    );
+    expect(made[0]!.classList.contains('festie-amenity-hidden')).toBe(true);
+    zoom = AMENITY_MIN_ZOOM;
+    onZoom();
+    expect(made[0]!.classList.contains('festie-amenity-hidden')).toBe(false);
+  });
+
+  it('never hides amenity markers while authoring (no onSelectPlace)', () => {
+    const made: HTMLElement[] = [];
+    class FakeMarker {
+      constructor(opts: { element: HTMLElement }) {
+        made.push(opts.element);
+      }
+      setLngLat() {
+        return this;
+      }
+      addTo() {
+        return this;
+      }
+    }
+    const map = { getZoom: () => AMENITY_MIN_ZOOM - 1, on: vi.fn(), off: vi.fn() };
+    const mapRef = { current: map } as unknown as MapRefObject;
+    const glRef = { current: { Marker: FakeMarker } } as unknown as GlRefObject;
+    const markersRef = { current: [] as GlMarker[] };
+    renderHook(() => useAmenityMarkers(mapRef, glRef, 'ready', [amenity('a1', 'water', 'Water')] as never, 'a1', markersRef));
+    expect(made[0]!.classList.contains('festie-amenity-hidden')).toBe(false);
   });
 });
 
