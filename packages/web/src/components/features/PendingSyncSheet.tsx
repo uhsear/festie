@@ -2,7 +2,7 @@ import React from 'react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { FailedSyncItem } from '@festie/shared/stores/uiStore';
 import { timeAgo } from '@festie/shared/utils';
-import { clearPersistedFailed, dismissFailed } from '@festie/shared/services';
+import { clearPersistedFailed, dismissFailed, freshIdempotencyKey } from '@festie/shared/services';
 import type { OfflineQueueBridge } from '@festie/shared/services';
 import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
 import Sheet from '../ui/Sheet';
@@ -22,6 +22,7 @@ function retryItem(item: FailedSyncItem, q: OfflineQueueBridge | null): Promise<
         method: item.method,
         body: item.body,
         clientId: item.clientId,
+        idempotencyKey: freshIdempotencyKey(item.clientId),
         label: item.label,
       }),
     )

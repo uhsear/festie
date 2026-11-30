@@ -538,6 +538,20 @@ describe('offlineQueue', () => {
       expect(readPersisted()[0]).toMatchObject({ idempotencyKey: 'key-1', maybeSent: true });
     });
 
+    it('mints a fresh idempotency key on retry unless the attempt may have been sent', async () => {
+      seed([makeMutation({ clientId: 'a', idempotencyKey: 'key-1' })]);
+      vi.mocked(api.put).mockRejectedValueOnce(new ApiClientError('Forbidden', 403));
+      await drainQueue();
+      await flush();
+      useUIStore.setState({ offlineMode: true });
+
+      await retryFailed(useUIStore.getState().failedSync[0]!);
+
+      const key = readPersisted()[0]!.idempotencyKey;
+      expect(key).toMatch(/^a:/);
+      expect(key).not.toBe('key-1');
+    });
+
     it('caps persisted failed items and serializes concurrent writes', async () => {
       for (let i = 0; i < 60; i++) {
         surfaceFailedSync({ clientId: `c${i}`, label: 'l', method: 'POST', url: '/x', error: 'e', at: i });

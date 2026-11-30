@@ -477,14 +477,26 @@ export async function drainQueue(): Promise<void> {
 }
 
 /**
+ * A new Idempotency-Key for a user-initiated retry. The server caches every <500
+ * response under the old key for 5 minutes, so reusing it would replay the earlier
+ * 4xx verdict even after its cause is fixed.
+ */
+export function freshIdempotencyKey(clientId: string): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  return `${clientId}:${c?.randomUUID ? c.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`}`;
+}
+
+/**
  * Re-enqueue a previously-failed item (the UI's "retry" button) and clear it
- * from failedSync. The next drain (or reconnect) will replay it.
+ * from failedSync. The next drain (or reconnect) will replay it. A fresh key is
+ * minted unless the earlier attempt may have reached the server (maybeSent): then
+ * the old key still dedups a duplicate.
  */
 export async function retryFailed(item: FailedSyncRecord): Promise<void> {
   const method = String(item.method).toUpperCase() as QueuedMethod;
   await enqueueMutation({
     clientId: item.clientId,
-    idempotencyKey: item.idempotencyKey,
+    idempotencyKey: item.maybeSent ? item.idempotencyKey : freshIdempotencyKey(item.clientId),
     maybeSent: item.maybeSent,
     url: item.url,
     method,
