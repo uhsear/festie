@@ -1,66 +1,51 @@
-# App Review notes
+App Review notes
 
-Festie is a festival crew-coordination app. These notes explain the features App Review may check.
+Festie is a festival crew-coordination app for people aged 18 or older. These notes explain the features App Review may check.
 
-## Sign-in
-
-- Sign in with a username and password, with Sign in with Apple, or with Sign in with Google.
-- A demo account is in App Store Connect under App Review Information. It signs in with a username and password.
-- Sign in with Apple and Sign in with Google are optional ways to sign in. The demo account does not use them.
-
-## Age
-
-- Festie is for people aged 18 or older.
+SIGN-IN
+- Use the demo account in App Review Information (username and password).
+- Continue with Apple and Continue with Google are optional ways to sign in. The demo account does not use them.
 - Registration asks for a date of birth and blocks anyone under 18.
 
-## Crew location sharing
+LIVE SCREENS, WIDGET AND LIVE ACTIVITY
+- Now & Next, the Home Screen widget and the Live Activity show the user's current or next picked set. They are active from about an hour before the user's first pick to shortly after the last. Outside that window the widget is blank and the Live Activity is not shown.
+- The demo account has picks on the festival named in the line at the top of these notes, so these screens have content on those dates.
+- Festival Wrap unlocks when the festival ends. Before that it shows a pending message.
 
-- Location sharing is off by default.
-- The user turns it on for one crew at a time and picks when it stops.
-- Sharing stops at the chosen time.
+CREW LOCATION SHARING
+- Location sharing is off by default. The user turns it on for one crew at a time and picks when it stops. Sharing stops at that time.
 - Background location is used only when the user keeps sharing with the phone locked.
-- To try background sharing: sign in with the demo account, open Crew, start live location, choose to keep sharing, pick an end time, then lock the phone. The blue location indicator shows while it runs.
+- To try background sharing: sign in with the demo account, open Crew, then Find, turn on Share my live location, turn on Keep sharing when my phone is locked, pick an end time and allow Always. Lock the phone. The blue location indicator shows while it runs.
 - To stop everything at once, open More, then Privacy and sharing, then Stop all sharing.
 
-## Live screens and widget
-
-- Now & Next, the Home Screen widget, the Live Activity and Festival Wrap fill only during a festival. Wrap opens once a festival ends. Outside the festival dates they show an empty state, not an error.
-- The widget and Live Activity show the user's current and next set from their picks. The app starts the Live Activity while a festival is on.
-
-## SOS
-
+SOS
 - SOS alerts the user's crew only. It does not contact emergency services.
-- The SOS button sends one rough position, rounded to about 11 m, to the user's crew only.
-- Server code: `routes/crew-sos.ts`.
+- It sends one rough position, rounded to about 11 m, to the user's crew.
 
-## Report and block
-
-- The demo crew has a second member. Open Crew, then Members, then tap Report or block next to a member.
+REPORT AND BLOCK
+- The demo crew has a second member. Open Crew, then Members, tap the three-dot button next to that member, then Report or block.
 - A report goes to an admin queue, and the support inbox gets a notice with the report id and reason.
 - A blocked member's picks, notes, status, location, polls, rides and packing items are hidden from the user who blocked them.
-- Usernames, display names and crew names are checked against a word filter when they are set, and a name with a blocked word is rejected with a message. Other content is visible only to members of a crew the user joined by invite, and members can report or block each other as above.
+- Usernames, display names and crew names are checked against a word filter when they are set. Crew content is visible only to members who joined by invite. Public schedule pages are off by default and show only picks and the display name.
+- Our Terms ban objectionable content and abuse, and we may remove content and members after a report.
 
-## Crew costs
+CONTENT
+- Festie is an unofficial guide. It uses public lineup and set-time information and is not affiliated with any festival (Terms). Some artist photos and genres come from Spotify (see Terms).
 
+CREW COSTS
 - Crew costs records real-world expenses. Festie processes no payments and sells no digital goods. Payment handles only name the member's own Venmo, Cash App or PayPal.
 
-## Camera
-
+CAMERA
 - The camera is used only to scan a plan QR code.
-- App code: `components/PlanQRScan.tsx`.
 
-## Offline maps
-
+OFFLINE MAPS
 - A festival can provide a downloadable offline map. Festivals without one show a pin list.
 
-## Account deletion
+ACCOUNT DELETION
+- Open More, scroll to Danger zone, tap Delete account and confirm.
 
-- Open More, then Delete account.
-
-## Privacy policy date
-
+PRIVACY POLICY DATE
 - The Privacy Policy page shows an effective date of January 10, 2027. The previous policy applies until then.
 
-## Push notifications
-
+PUSH NOTIFICATIONS
 - Push notifications are opt-in. The user can turn each type off in More.

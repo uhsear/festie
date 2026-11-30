@@ -1,6 +1,6 @@
 Festie 1.6.0 brings a fresh look and a Now & Next widget.
 
 - Redesigned SOS, schedule, set card, crew, account and map screens.
-- Home Screen widget and Live Activity show your current and next set during a festival.
+- Home Screen widget and Live Activity show your current or next picked set on festival days.
 - Offline maps open from a downloaded archive where a festival provides one. Other festivals show a pin list.
 - Fixes and polish across the app.

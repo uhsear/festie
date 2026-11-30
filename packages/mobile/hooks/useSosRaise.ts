@@ -61,7 +61,7 @@ export function useSosRaise(crewId: string | null) {
     if (!crewId) return;
     Alert.alert(
       'Send an SOS to your crew?',
-      'Everyone in this crew gets an alert with your last location so they can find you. Use this for emergencies.',
+      'Everyone in this crew gets an alert with your last location so they can find you. Use this for emergencies. It alerts your crew only. It does not contact 911 or festival staff.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Send SOS', style: 'destructive', onPress: () => void doRaise() },

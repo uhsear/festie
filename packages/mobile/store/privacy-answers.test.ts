@@ -7,8 +7,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '..', '..', '..');
 const md = readFileSync(join(here, 'privacy-answers.md'), 'utf8');
 const appJson = JSON.parse(readFileSync(join(here, '..', 'app.json'), 'utf8')) as {
-  expo: { ios: { privacyManifests: { NSPrivacyCollectedDataTypes: { NSPrivacyCollectedDataType: string }[] } } };
-};
+  expo: { ios: { infoPlist: Record<string, string>; privacyManifests: { NSPrivacyCollectedDataTypes: { NSPrivacyCollectedDataType: string; NSPrivacyCollectedDataTypeLinked: boolean; NSPrivacyCollectedDataTypePurposes: string[] }[]; NSPrivacyAccessedAPITypes: { NSPrivacyAccessedAPITypeReasons: string[] }[] } } } };
 const declared = appJson.expo.ios.privacyManifests.NSPrivacyCollectedDataTypes.map((t) => t.NSPrivacyCollectedDataType);
 const appleTable = (md.split('## Apple App Privacy')[1] ?? '').split('## Google Play Data safety')[0] ?? '';
 
@@ -37,6 +36,31 @@ describe('privacy answers', () => {
     const rows = appleTable.split('\n').filter((l) => /Analytics/.test(l.split('|')[4] ?? ''));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toContain('NSPrivacyCollectedDataTypeOtherUserContent');
+  });
+
+  it('ships a manifest that matches the Apple table: 13 types, same linked flag, App Functionality only', () => {
+    const types = appJson.expo.ios.privacyManifests.NSPrivacyCollectedDataTypes;
+    expect(types).toHaveLength(13);
+    for (const t of types) {
+      const row = appleTable.split('\n').find((l) => l.includes(`\`${t.NSPrivacyCollectedDataType}\``));
+      expect(row, t.NSPrivacyCollectedDataType).toBeDefined();
+      expect(row!.split('|')[5]!.trim() === 'Yes', t.NSPrivacyCollectedDataType).toBe(t.NSPrivacyCollectedDataTypeLinked);
+      expect(t.NSPrivacyCollectedDataTypePurposes).toEqual(['NSPrivacyCollectedDataTypePurposeAppFunctionality']);
+    }
+  });
+
+  it('declares the app-group UserDefaults reason and the photo-library add purpose string', () => {
+    const reasons = appJson.expo.ios.privacyManifests.NSPrivacyAccessedAPITypes.flatMap((a) => a.NSPrivacyAccessedAPITypeReasons);
+    expect(reasons).toContain('1C8F.1');
+    expect(appJson.expo.ios.infoPlist.NSPhotoLibraryAddUsageDescription).toMatch(/Save Image/);
+  });
+
+  it('gives the Play rows the same scope as the Apple rows', () => {
+    const play = md.split('## Google Play Data safety')[1] ?? '';
+    expect(play).toMatch(/Analytics \(aggregate pick counts/);
+    expect(play).toContain('install ids of the Sentry and Expo Updates SDKs');
+    expect(play).toContain('amounts and splits of crew expenses');
+    expect(play).toContain('full name Apple shares');
   });
 
   it('declares Product Interaction because of the security log', () => {

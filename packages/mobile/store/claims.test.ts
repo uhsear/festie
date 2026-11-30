@@ -178,4 +178,11 @@ describe('store review notes', () => {
     expect(notes).toContain('January 10, 2027');
     expect(notes).toContain('processes no payments');
   });
+  it('uses the labels the app shows and plain text only', () => {
+    const notes = read('review-notes.md');
+    for (const label of ['Continue with Apple', 'Continue with Google', 'Share my live location', 'Keep sharing when my phone is locked', 'Danger zone', 'Report or block']) {
+      expect(notes, label).toContain(label);
+    }
+    expect(notes).not.toMatch(/Sign in with (Apple|Google)|`|^#/m);
+  });
 });
