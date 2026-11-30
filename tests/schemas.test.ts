@@ -962,6 +962,8 @@ describe('schemas: one password max length (100) and one message', () => {
     const pw = 'a'.repeat(101);
     const r = schemas.resetPasswordPublic.safeParse({ token: 't', newPassword: pw, confirmPassword: pw });
     assert.ok(messages(r).length > 0 && messages(r).every((m) => m === MSG));
+    const paths = r.success ? [] : r.error.issues.map((i) => i.path[0]);
+    assert.ok(paths.includes('newPassword') && paths.includes('confirmPassword'));
   });
 
   it('reset-password accepts exactly 100 chars', () => {
