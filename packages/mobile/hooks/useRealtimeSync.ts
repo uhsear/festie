@@ -72,7 +72,7 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
   useCrewRealtime({ socket: liveSocket, getActiveCrewId, sink: crewSink, joinRoom: true });
 
   // ── Authorization revocation ────────────────────────────────────────────
-  // session:revoked / crew:access-revoked / crew:member-kicked. State teardown
+  // session:revoked / crew:access-revoked / crew:member-kicked / festival:deleted / festival:access-revoked. State teardown
   // lives in @festie/shared; only the route-out is mobile-specific (mirrors the
   // account screen's sign-out, which also router.replace's to the auth stack).
   const router = useRouter();

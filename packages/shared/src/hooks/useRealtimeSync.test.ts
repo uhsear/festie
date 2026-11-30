@@ -280,6 +280,9 @@ describe('useRealtimeStoreSync: festival:created', () => {
   it('reloads the festival picker list', () => {
     mount();
     socket.fire('festival:created', { id: 'f9', name: 'New' });
+    socket.fire('festival:created', { id: 'f10', name: 'Newer' });
+    expect(loadFestivals).not.toHaveBeenCalled();
+    flush();
     expect(loadFestivals).toHaveBeenCalledTimes(1);
   });
 });
