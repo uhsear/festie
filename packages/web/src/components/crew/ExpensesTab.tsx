@@ -19,10 +19,9 @@ import {
   confirmPaidMessage,
   settlementPayments,
   describePayment,
-  formatCents,
   paymentsToConfirm,
   expenseTrailLine,
-  expenseShareCents,
+  expenseShareLine,
   actualExpenses as selectActualExpenses,
   plannedExpenses as selectPlannedExpenses,
   sumExpenseAmounts,
@@ -489,7 +488,6 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
         <div className="space-y-2">
           {visibleExpenses.map((e, i) => {
             const cat = expenseCategoryFor(e.category);
-            const shareCents = expenseShareCents(e, currentUserId, memberIds);
             const mayRemove = e.paid_by === currentUserId || e.created_by === currentUserId || isOwner;
             return (
               <ExpenseItem
@@ -506,7 +504,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
                 optimistic={e._optimistic}
                 currency={currency}
                 shareLine={
-                  e.planned ? null : shareCents === null ? 'Not in your split' : `Your share ${formatCents(shareCents, currency)}`
+                  expenseShareLine(e, currentUserId, memberIds, currency)
                 }
                 trailLine={expenseTrailLine(e, members)}
                 canEdit={!e._optimistic}

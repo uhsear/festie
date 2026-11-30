@@ -3,6 +3,7 @@ import {
   balanceSentence,
   evenShares,
   expenseShareCents,
+  expenseShareLine,
   expenseTrailLine,
   paymentStatusLine,
   paymentsToConfirm,
@@ -229,5 +230,17 @@ describe('expenseTrailLine', () => {
     expect(expenseTrailLine(e, members)).toBe('Added by Alex · Edited by sam 2h ago');
     expect(expenseTrailLine(expense({ created_by: 'a' }), members)).toBeNull();
     expect(expenseTrailLine(expense({ paid_by: 's', created_by: 'a' }), members)).toBe('Added by Alex');
+  });
+});
+
+describe('expenseShareLine', () => {
+  const e = expense({ amount: '10.00', paid_by: 'a', split_with: ['a', 'b', 'c'] });
+  it('says the payer left instead of "Not in your split"', () => {
+    expect(expenseShareLine(e, 'b', ['b', 'c'])).toBe('Not counted: the payer left the crew');
+  });
+  it('keeps the share and not-in-split lines', () => {
+    expect(expenseShareLine(e, 'b', ['a', 'b', 'c'])).toBe('Your share $3.33');
+    expect(expenseShareLine(e, 'd', ['a', 'b', 'c', 'd'])).toBe('Not in your split');
+    expect(expenseShareLine({ ...e, planned: true }, 'b', ['a', 'b', 'c'])).toBeNull();
   });
 });
