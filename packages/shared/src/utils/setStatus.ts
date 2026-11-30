@@ -214,14 +214,16 @@ export function getSetTimeBounds(
   let endMs: number;
   if (set.endTime) {
     const [endHh = 0, endMm = 0] = set.endTime.split(':').map((x) => parseInt(x, 10));
+    // Compare wall clocks, not instants: a start shifted out of a DST gap can land at or after the end instant.
+    const runsPastMidnight = endHh * 60 + endMm <= startHh * 60 + startMm;
     if (timeZone) {
       endMs = zonedWallTimeToMs(anchorKey, endHh, endMm, timeZone);
       // End at/before start means the set runs past midnight — push to next day.
-      if (endMs <= startMs) endMs = zonedWallTimeToMs(addDaysToDateKey(anchorKey, 1), endHh, endMm, timeZone);
+      if (runsPastMidnight) endMs = zonedWallTimeToMs(addDaysToDateKey(anchorKey, 1), endHh, endMm, timeZone);
     } else {
       const endDate = createDateInLocalFrame(anchorKey, endHh, endMm);
       // End at/before start means the set runs past midnight — push to next day.
-      if (endDate.getTime() <= startMs) {
+      if (runsPastMidnight) {
         endDate.setDate(endDate.getDate() + 1);
       }
       endMs = endDate.getTime();

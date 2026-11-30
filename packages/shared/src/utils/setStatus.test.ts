@@ -123,11 +123,12 @@ describe('zonedWallTimeToMs (festival-zone anchoring)', () => {
   it('shifts a wall time inside the spring-forward gap forward, not back', () => {
     // 2026-03-08 02:00 does not exist in New York; 02:00 EST-equivalent is 07:00Z = 03:00 EDT.
     expect(zonedWallTimeToMs('2026-03-08', 2, 0, 'America/New_York')).toBe(Date.UTC(2026, 2, 8, 7, 0, 0));
-    // Zone east of UTC: 2026-03-29 02:30 does not exist in Berlin; shifts to 03:30 CEST = 01:30Z.
+    // Guards the east-of-UTC branch of Math.min (not a repro: this passed before the fix).
+    // 2026-03-29 02:30 does not exist in Berlin; shifts to 03:30 CEST = 01:30Z.
     expect(zonedWallTimeToMs('2026-03-29', 2, 30, 'Europe/Berlin')).toBe(Date.UTC(2026, 2, 29, 1, 30, 0));
   });
 
-  it('keeps the first occurrence for a fall-back ambiguous wall time', () => {
+  it('keeps the first occurrence for a New York fall-back ambiguous wall time', () => {
     // 2026-11-01 01:30 happens twice in New York; first is EDT = 05:30Z.
     expect(zonedWallTimeToMs('2026-11-01', 1, 30, 'America/New_York')).toBe(Date.UTC(2026, 10, 1, 5, 30, 0));
   });
@@ -145,6 +146,31 @@ describe('getSetTimeBounds with a festival timeZone', () => {
     expect(bounds!.startMs).toBe(Date.UTC(2026, 8, 4, 23, 30, 0));
     expect(bounds!.endMs).toBe(Date.UTC(2026, 8, 5, 1, 0, 0));
     expect(bounds!.endMs).toBeGreaterThan(bounds!.startMs);
+  });
+});
+
+describe('getSetTimeBounds across the New York spring-forward gap', () => {
+  const NY = 'America/New_York';
+  const bounds = (startTime: string, endTime: string) =>
+    getSetTimeBounds(makeSet({ startTime, endTime, date: '2026-03-07', dayIndex: undefined }), [], NY);
+
+  it('does not roll a 02:00-03:00 set to 24 hours', () => {
+    // The wall hour 02:00-03:00 does not exist, so both ends resolve to 07:00Z.
+    const b = bounds('02:00', '03:00');
+    expect(b!.startMs).toBe(Date.UTC(2026, 2, 8, 7, 0, 0));
+    expect(b!.endMs).toBe(Date.UTC(2026, 2, 8, 7, 0, 0));
+  });
+
+  it('does not roll a 01:00-02:00 set to 24 hours', () => {
+    const b = bounds('01:00', '02:00');
+    expect(b!.startMs).toBe(Date.UTC(2026, 2, 8, 6, 0, 0));
+    expect(b!.endMs).toBe(Date.UTC(2026, 2, 8, 7, 0, 0));
+  });
+
+  it('resolves 02:00-02:45 inside the gap to 07:00Z-07:45Z', () => {
+    const b = bounds('02:00', '02:45');
+    expect(b!.startMs).toBe(Date.UTC(2026, 2, 8, 7, 0, 0));
+    expect(b!.endMs).toBe(Date.UTC(2026, 2, 8, 7, 45, 0));
   });
 });
 
