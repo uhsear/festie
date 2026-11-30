@@ -26,7 +26,11 @@ const signupRef = z.string().trim().toLowerCase().regex(SIGNUP_REF_PATTERN).opti
 const dateOfBirth = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your date of birth')
-  .refine((s) => !Number.isNaN(Date.parse(s)), 'Invalid date of birth');
+  // Date.parse rolls 02-31 over to March, so require the parsed date to round-trip.
+  .refine((s) => {
+    const d = new Date(`${s}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+  }, 'Invalid date of birth');
 const tosAccepted = z.literal(true, { error: 'You must accept the Terms of Service' });
 const adultRule = {
   message: 'You must be at least 18 to use Festie',
