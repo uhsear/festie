@@ -8,11 +8,14 @@ const mocks = vi.hoisted(() => ({
   unlocked: true,
   fail: false as boolean | 'notFound',
   upcoming: false,
+  current: { id: 'f1' } as { id: string } | null,
+  search: { festival: 'f1' } as { festival?: string },
+  loadState: 'ready',
   markCaught: vi.fn(async () => ({})),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-  useSearch: () => ({ festival: 'f1' }),
+  useSearch: () => mocks.search,
   Link: ({
     to,
     search,
@@ -40,13 +43,14 @@ vi.mock('@festie/shared/services', () => ({
 }));
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toastError: vi.fn() }) }));
 vi.mock('@festie/shared/stores', () => ({
-  useFestivalStore: (sel: (s: unknown) => unknown) => sel({ currentFestival: { id: 'f1' } }),
+  useFestivalStore: (sel: (s: unknown) => unknown) => sel({ currentFestival: mocks.current }),
   useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: { id: 'u1' } }),
 }));
 vi.mock('@festie/shared/utils', () => ({
   selectSetsToRate: () => mocks.toRate,
   isWrapUnlocked: () => mocks.unlocked,
   isWrapUpcoming: () => mocks.upcoming,
+  festivalLoadState: () => mocks.loadState,
   formatTime: (t: string) => t,
   resolveStageColor: (c: string | null | undefined, fallback: string) => (!c || c === 'fallback' ? fallback : c),
 }));
@@ -68,6 +72,7 @@ vi.mock('../components/ui/EmptyState', () => ({
     </div>
   ),
 }));
+vi.mock('../components/features/FestivalLoadError', () => ({ default: () => <p>load-error</p> }));
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -87,7 +92,19 @@ describe('RatePage', () => {
     mocks.unlocked = true;
     mocks.fail = false;
     mocks.upcoming = false;
+    mocks.current = { id: 'f1' };
+    mocks.search = { festival: 'f1' };
+    mocks.loadState = 'ready';
     mocks.markCaught.mockClear();
+  });
+
+  it('shows the festival load error with no festival when the list failed to load', () => {
+    mocks.current = null;
+    mocks.search = {};
+    mocks.loadState = 'error';
+    renderPage();
+    expect(screen.getByText('load-error')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing to rate right now')).toBeNull();
   });
 
   it('shows the first set with progress and meta', async () => {
