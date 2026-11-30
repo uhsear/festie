@@ -7,13 +7,22 @@ set -euo pipefail
 # app.config.js bakes extra.appleSignIn and extra.googleSignIn into the update
 # manifest from FESTIE_APPLE_SIGNIN and GOOGLE_IOS_URL_SCHEME. If either is unset
 # in the shell that runs `eas update`, the OTA turns Apple or Google sign-in off on
-# builds that have it. Set them in the shell, never in EAS env.
+# builds that have it. --check verifies the shell values. --environment also loads
+# the EAS variables of that environment. The Expo docs do not say which side wins
+# when both set the same name, so keep these two flags out of the EAS environment
+# or confirm the winner with a staging publish before relying on either.
 #
 # Usage:
-#   bash ota.sh --check                      check the flags only (dry run)
-#   bash ota.sh <branch> "<update message>"  check the flags, then publish
+#   bash ota.sh --check                                  check the flags only (dry run)
+#   bash ota.sh [--platform ios|android|all] [--environment production|preview|development] <branch> "<update message>"
+#                                                        check the flags, then publish
 #
-# mobile-ota.yml runs `bash ota.sh --check` before it publishes.
+# --platform defaults to all. --environment defaults from the branch, matching
+# eas.json: production -> production; staging and preview -> preview. Any other
+# branch needs an explicit --environment. check_flags runs for every platform.
+#
+# mobile-ota.yml runs `bash ota.sh --check` before it publishes, then derives the
+# same environment itself and calls `eas update` directly.
 
 check_flags() {
   local missing=0
@@ -28,18 +37,47 @@ check_flags() {
   return "$missing"
 }
 
-case "${1:-}" in
-  --check)
-    check_flags
-    echo "OK: sign-in flags are set"
-    ;;
-  "")
-    echo "Usage: bash ota.sh --check | bash ota.sh <branch> \"<message>\"" >&2
-    exit 2
-    ;;
-  *)
-    [ -n "${2:-}" ] || { echo "Usage: bash ota.sh <branch> \"<message>\"" >&2; exit 2; }
-    check_flags
-    exec npx eas-cli update --branch "$1" --message "$2" --non-interactive
-    ;;
+usage='Usage: bash ota.sh --check | bash ota.sh [--platform ios|android|all] [--environment production|preview|development] <branch> "<message>"'
+
+if [ "${1:-}" = "--check" ]; then
+  check_flags
+  echo "OK: sign-in flags are set"
+  exit 0
+fi
+
+platform=all
+environment=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --platform) platform="${2:-}"; shift 2 || { echo "$usage" >&2; exit 2; } ;;
+    --environment) environment="${2:-}"; shift 2 || { echo "$usage" >&2; exit 2; } ;;
+    *) break ;;
+  esac
+done
+
+case "$platform" in
+  ios|android|all) ;;
+  *) echo "ERROR: --platform must be ios, android or all (got '$platform')." >&2; exit 2 ;;
 esac
+
+branch="${1:-}"
+message="${2:-}"
+if [ -z "$branch" ] || [ -z "$message" ]; then
+  echo "$usage" >&2
+  exit 2
+fi
+
+if [ -z "$environment" ]; then
+  case "$branch" in
+    production) environment=production ;;
+    staging|preview) environment=preview ;;
+    *) echo "ERROR: no default environment for branch '$branch'. Pass --environment production|preview|development." >&2; exit 2 ;;
+  esac
+fi
+case "$environment" in
+  production|preview|development) ;;
+  *) echo "ERROR: --environment must be production, preview or development (got '$environment')." >&2; exit 2 ;;
+esac
+
+check_flags
+exec npx eas-cli update --branch "$branch" --message "$message" --platform "$platform" --environment "$environment" --non-interactive
