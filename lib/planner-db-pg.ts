@@ -147,7 +147,7 @@ function checksumOf(fullPath: string) {
  * Refuse to boot when an applied migration's file body changed. Backfills the
  * checksum of legacy rows that have none. An unapplied migration numbered below
  * the newest applied one only WARNs: databases whose ledger has gaps (self-
- * recording migrations, or files applied outside the runner, as in CI's psql
+ * recording migrations, or files applied outside the runner, as with a manual psql
  * loop) always look like this, and a throw would crash-loop the boot. The
  * runner still applies it, forward, in order; migrations are idempotent.
  */
