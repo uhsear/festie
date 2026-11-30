@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   setOnUnauthorized: vi.fn(),
   noticeSignedOut: vi.fn(),
   clearOfflineQueue: vi.fn(),
+  clearPersistedFailed: vi.fn(),
   clear: vi.fn(),
   render: vi.fn(),
   sentryInit: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('@festie/shared/services', async (orig) => ({
   ...(await orig<typeof import('@festie/shared/services')>()),
   setOnUnauthorized: m.setOnUnauthorized,
   noticeSignedOut: m.noticeSignedOut,
+  clearPersistedFailed: m.clearPersistedFailed,
 }));
 vi.mock('./hooks/useOfflineQueue', () => ({ clearOfflineQueue: m.clearOfflineQueue }));
 vi.mock('@sentry/react', async (orig) => ({
@@ -51,6 +53,8 @@ describe('main.tsx wiring', { timeout: 30000 }, () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.clearOfflineQueue.mockResolvedValue(undefined);
+    m.clearPersistedFailed.mockResolvedValue(undefined);
+    localStorage.clear();
   });
 
   it('refreshes the token on 401 and reports success', async () => {
@@ -101,6 +105,26 @@ describe('main.tsx wiring', { timeout: 30000 }, () => {
     useAuthStore.setState({ user: user('u2') });
     expect(m.clear).toHaveBeenCalledTimes(1);
     expect(m.clearOfflineQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the previous owner queue and failed list when a different user signs in on a fresh load', async () => {
+    localStorage.setItem('festie-offline-owner', 'u1');
+    const { useAuthStore } = await loadMain();
+    const { useUIStore } = await import('@festie/shared/stores/uiStore');
+    useUIStore.setState({ failedSync: [{ clientId: 'c1' }] as never });
+    useAuthStore.setState({ user: user('u2') });
+    expect(m.clearOfflineQueue).toHaveBeenCalledTimes(1);
+    expect(m.clearPersistedFailed).toHaveBeenCalledTimes(1);
+    expect(useUIStore.getState().failedSync).toEqual([]);
+    expect(localStorage.getItem('festie-offline-owner')).toBe('u2');
+  });
+
+  it('keeps the queue and failed list when the same user signs in on a fresh load', async () => {
+    localStorage.setItem('festie-offline-owner', 'u1');
+    const { useAuthStore } = await loadMain();
+    useAuthStore.setState({ user: user('u1') });
+    expect(m.clearOfflineQueue).not.toHaveBeenCalled();
+    expect(m.clearPersistedFailed).not.toHaveBeenCalled();
   });
 
   it('clears on sign-out but not on first sign-in', async () => {
