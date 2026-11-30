@@ -417,8 +417,8 @@ export default function AccountScreen() {
 
   return (
     // iOS: automaticallyAdjustKeyboardInsets on the ScrollView lifts the focused field (it is iOS-only).
-    // Android is edge-to-edge, so the window does not resize; behavior='height' shrinks the list
-    // above the keyboard so the focused field scrolls into view (same as the sign-in screens).
+    // Android is edge-to-edge, so the window does not resize; behavior='height' is meant to shrink the
+    // list above the keyboard (as the sign-in screens do). Not yet verified on-device under NativeTabs.
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'android' ? 'height' : undefined} testID="account-screen">
       <ScreenHeader title={ACCOUNT_COPY.title} subtitle={ACCOUNT_COPY.subtitle} icon="person-circle-outline" />
 
