@@ -11,7 +11,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useCrewStore } from './crewStore';
 import { drainQueue, type QueuedMutation } from '../services/offlineQueue';
 import { useUIStore } from '../stores/uiStore';
+import { useAuthStore } from './authStore';
 import { getStorage } from '../platform/storage';
+import { expenseShareLine } from '../utils/expenseSplit';
 import { isPending, QUEUED_WRITE_MESSAGE, writeOutcomeMessage } from '../utils/crewWrites';
 
 const QUEUE_KEY = 'festie-offline-queue';
@@ -59,6 +61,7 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
     getStorage().removeItem(QUEUE_KEY);
     vi.clearAllMocks();
     useUIStore.setState({ offlineMode: false, pendingSync: 0, failedSync: [] });
+    useAuthStore.setState({ user: null });
     // Native queue path (no web bridge) so offlineQueue handles enqueue/drain.
     Object.defineProperty(navigator, 'onLine', { writable: true, value: true });
     fetchSpy = vi.fn();
@@ -148,6 +151,35 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
       expect(result).toBeDefined();
       expect(result.label).toBe('New gate');
       expect(result.location).toBe('North');
+    });
+
+    it('addExpense optimistic row names the signed-in user as payer (QA-038)', async () => {
+      useUIStore.setState({ offlineMode: true });
+      useAuthStore.setState({ user: { id: 'u1', username: 'alice', createdAt: '', updatedAt: '' } });
+      useCrewStore.setState({ crewMembers: [{ userId: 'u2', name: 'Bob' }] });
+
+      await useCrewStore.getState().addExpense('crew-1', {
+        description: 'Dinner',
+        amount: 30,
+        splitWith: ['u1', 'u2'],
+        category: 'food',
+      });
+
+      const e = useCrewStore.getState().expenses[0]!;
+      expect(e.paid_by).toBe('u1');
+      expect(e.paid_by_name).toBe('alice');
+
+      await useCrewStore.getState().addExpense('crew-1', {
+        description: 'Taxi',
+        amount: 10,
+        splitWith: ['u1', 'u2'],
+        category: 'travel',
+        paidBy: 'u2',
+      });
+      const taxi = useCrewStore.getState().expenses[0]!;
+      expect(taxi.paid_by).toBe('u2');
+      expect(taxi.paid_by_name).toBe('Bob');
+      expect(expenseShareLine(taxi, 'u1', ['u1', 'u2'])).not.toMatch(/Not counted/);
     });
 
     it('addExpense inserts an optimistic expense offline WITHOUT recomputing balances or refetching', async () => {
