@@ -78,7 +78,10 @@ describe('admin reports', () => {
     assert.equal(row.targetId, 'user-2');
     const second = await request(app).post('/api/v1/admin/reports/rep-1/resolve').set('x-who', 'admin').send({ status: 'dismissed' });
     assert.equal(second.status, 409);
-    assert.equal(insert.mock.callCount(), 1);
+    assert.equal(insert.mock.callCount(), 2);
+    const failed = insert.mock.calls[1]!.arguments[0];
+    assert.equal(failed.action, AUDIT_ACTIONS.REPORT_RESOLVED);
+    assert.equal(failed.status, 'failure');
   });
 
   test('resolve rejects a status other than actioned or dismissed', async () => {

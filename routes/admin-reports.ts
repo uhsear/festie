@@ -29,7 +29,10 @@ export default function mountAdminReportRoutes({ router, deps, ctx }: AdminMount
       const { id } = req.validatedParams;
       const { status, note } = req.validatedBody;
       const resolved: any = await stores.moderation.resolveReport({ id, status, note: note ?? null, adminId: req.user.userId });
-      if (!resolved) return sendError(res, 409, 'That report is missing or already resolved.', ErrorCodes.ALREADY_EXISTS);
+      if (!resolved) {
+        await writeAdminAudit(req, res, { action: AUDIT_ACTIONS.REPORT_RESOLVED, targetType: 'report', targetId: id, details: { reportId: id, status }, status: 'failure' });
+        return sendError(res, 409, 'That report is missing or already resolved.', ErrorCodes.ALREADY_EXISTS);
+      }
       await writeAdminAudit(req, res, {
         action: AUDIT_ACTIONS.REPORT_RESOLVED,
         targetType: 'user',

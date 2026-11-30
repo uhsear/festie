@@ -110,14 +110,14 @@ describe('admin audit log', { skip, concurrency: 1 }, () => {
       await authed(api.post('/api/v1/auth/reauth')).send({ password: ADMIN_PASSWORD }).expect(200);
       await grant().expect(200);
       await new Promise((r) => setTimeout(r, 300));
-      assert.equal(await countRows("action = 'user.role.granted' AND target_id = $1 AND actor_type = 'admin'", [targetId]), 1);
+      assert.equal(await countRows("action = 'user.role.granted' AND target_id = $1 AND actor_type = 'admin' AND status = 'success'", [targetId]), 1);
       // The successful grant has no generic duplicate; the refused attempt stays on record as a failure.
       assert.equal(await countRows("target_id = $1 AND action <> 'user.role.granted' AND status = 'success'", [targetId]), 0);
-      assert.equal(await countRows("target_id = $1 AND status = 'failure' AND actor_type = 'admin'", [targetId]), 1);
+      assert.equal(await countRows("action = 'user.role.granted' AND target_id = $1 AND status = 'failure' AND actor_type = 'admin'", [targetId]), 1);
 
       // The grant row records the roles before and after.
       const grantRow: any = await withPool((pool) =>
-        pool.query("SELECT details_json FROM audit_log WHERE action = 'user.role.granted' AND target_id = $1", [targetId]),
+        pool.query("SELECT details_json FROM audit_log WHERE action = 'user.role.granted' AND target_id = $1 AND status = 'success'", [targetId]),
       );
       const grantDetails =
         typeof grantRow.rows[0].details_json === 'string' ? JSON.parse(grantRow.rows[0].details_json) : grantRow.rows[0].details_json;

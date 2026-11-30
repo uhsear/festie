@@ -43,6 +43,7 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
     createAuditLog,
     invalidateUserCache,
     requireRecentAuth,
+    hasRecentAuth,
   } = deps;
   const { adminWriteLimit, passwordResetRateLimit, crypto, parsePageParams, paginateArray, enrichAuditEntries } = ctx;
 
@@ -50,6 +51,23 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
 
   function writeAudit(req: any, res: any, action: string, targetId: string, details: Record<string, unknown>) {
     return writeAdminAudit(req, res, { action, targetType: 'user', targetId, details });
+  }
+
+  // Mounted before requireRecentAuth. Records a refused attempt as a failure row named for the action, so the
+  // audit trail does not fall back to a method-derived name such as 'users.deleted'. Awaited before the 403.
+  function auditRefusedReauth(action: string) {
+    return async (req: any, res: any, next: any) => {
+      if (!hasRecentAuth(req)) {
+        await writeAdminAudit(req, res, {
+          action,
+          targetType: 'user',
+          targetId: req.params.id,
+          details: { reason: 'reauth_required' },
+          status: 'failure',
+        });
+      }
+      return next();
+    };
   }
 
   // ── GET /users — list users with roles and optional search ────────────
@@ -221,6 +239,7 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
     '/users/:id/roles',
     adminAuth,
     adminWriteLimit,
+    auditRefusedReauth(AUDIT_ACTIONS.USER_ROLE_GRANTED),
     requireRecentAuth,
     validateParams(schemas.genericIdParams),
     validate(schemas.adminAddRole),
@@ -266,6 +285,7 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
     '/users/:id/roles/:role',
     adminAuth,
     adminWriteLimit,
+    auditRefusedReauth(AUDIT_ACTIONS.USER_ROLE_REVOKED),
     requireRecentAuth,
     validateParams(schemas.idRoleParams),
     async (req: any, res: any) => {
@@ -311,6 +331,7 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
     '/users/:id/reset-link',
     adminAuth,
     adminWriteLimit,
+    auditRefusedReauth(AUDIT_ACTIONS.USER_RESET_LINK_CREATED),
     requireRecentAuth,
     passwordResetRateLimit,
     validateParams(schemas.genericIdParams),
@@ -361,6 +382,7 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
     '/users/:id/reset-password',
     adminAuth,
     adminWriteLimit,
+    auditRefusedReauth(AUDIT_ACTIONS.USER_PASSWORD_RESET),
     requireRecentAuth,
     passwordResetRateLimit,
     validateParams(schemas.genericIdParams),
@@ -408,6 +430,7 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
     '/users/:id',
     adminAuth,
     adminWriteLimit,
+    auditRefusedReauth(AUDIT_ACTIONS.USER_DELETED),
     requireRecentAuth,
     validateParams(schemas.genericIdParams),
     async (req: any, res: any) => {
