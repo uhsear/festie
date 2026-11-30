@@ -25,6 +25,9 @@ function makeDeps(overrides: any = {}) {
   const storesBase = {
     crews: {
       getMember: mock.fn(async () => ({ userId: 'user-1', role: 'member' })),
+      meetingPoints: {
+        getById: mock.fn(async (id: string) => (id === 'mp-1' ? { id, crew_id: 'crew-1', active: false } : null)),
+      },
     },
     crewStatus: {
       listByCrew: mock.fn(async () => []),
@@ -65,6 +68,7 @@ function makeDeps(overrides: any = {}) {
     ErrorCodes: {
       FORBIDDEN: 'FORBIDDEN',
       INTERNAL_ERROR: 'INTERNAL_ERROR',
+      NOT_FOUND: 'NOT_FOUND',
     },
     rateLimit: overrides.rateLimit || (() => (_req: any, _res: any, next: any) => next()),
     validate:
@@ -124,6 +128,31 @@ describe('routes/crew-status.js -- GET /:crewId/status', () => {
 //  PUT /:crewId/status — 055 offline presence breadcrumb
 // =====================================================================
 describe('routes/crew-status.js -- PUT /:crewId/status', () => {
+  test('rejects a targetMeetingPointId that does not exist with 404 and does not upsert', async () => {
+    const upsert = mock.fn(async () => ({}));
+    const { app } = await buildApp({ stores: { crewStatus: { upsert } } });
+    const res = await request(app).put('/crew-1/status').send({ status: 'on-my-way', targetMeetingPointId: 'nope' });
+    assert.equal(res.status, 404);
+    assert.equal(res.body.error.code, 'NOT_FOUND');
+    assert.equal(upsert.mock.callCount(), 0);
+  });
+
+  test('rejects a targetMeetingPointId that belongs to another crew', async () => {
+    const upsert = mock.fn(async () => ({}));
+    const { app } = await buildApp({ stores: { crewStatus: { upsert } } });
+    const res = await request(app).put('/crew-2/status').send({ status: 'on-my-way', targetMeetingPointId: 'mp-1' });
+    assert.equal(res.status, 404);
+    assert.equal(upsert.mock.callCount(), 0);
+  });
+
+  test('accepts an existing (even deactivated) meeting point of this crew', async () => {
+    const upsert = mock.fn(async (data: any) => ({ target_meeting_point_id: data.targetMeetingPointId }));
+    const { app } = await buildApp({ stores: { crewStatus: { upsert } } });
+    const res = await request(app).put('/crew-1/status').send({ status: 'on-my-way', targetMeetingPointId: 'mp-1' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.status.target_meeting_point_id, 'mp-1');
+  });
+
   test('maps position {lat,lng,capturedAt} to latitude/longitude/locationCapturedAt', async () => {
     const upsert = mock.fn(async (data: any) => ({ crew_id: data.crewId, user_id: data.userId }));
     const { app } = await buildApp({ stores: { crewStatus: { upsert } } });
