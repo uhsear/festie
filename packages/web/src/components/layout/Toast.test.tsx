@@ -163,6 +163,8 @@ describe('Toast', () => {
     expect(container.querySelector('[aria-live]')).toBeNull();
     // The landmark region is not a live role.
     expect(container.querySelector('[role]:not([role="region"])')).toBeNull();
+    expect(container.firstElementChild).toHaveAttribute('role', 'region');
+    expect(container.firstElementChild).not.toHaveAttribute('aria-live');
   });
 
   it('hides the close icon from assistive tech and drops the solid-white hover', () => {
