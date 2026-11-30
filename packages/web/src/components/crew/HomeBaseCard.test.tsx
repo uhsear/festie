@@ -37,6 +37,14 @@ describe('HomeBaseCard', () => {
     expect(screen.getByText('6:00 PM')).toBeInTheDocument();
   });
 
+  it('lets a long unbroken time shrink instead of overflowing the card', () => {
+    const long = 'T'.repeat(100);
+    renderCard(long);
+    const time = screen.getByText(long);
+    expect(time).toHaveClass('truncate');
+    expect(time.parentElement).not.toHaveClass('flex-shrink-0');
+  });
+
   it('shows a legacy free-text time as typed and keeps it when saved untouched', async () => {
     const user = userEvent.setup();
     renderCard('6:00 PM');
