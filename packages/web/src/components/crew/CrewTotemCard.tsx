@@ -120,7 +120,6 @@ export default function CrewTotemCard({ crewId, totemName, totemEmoji, isOwner, 
       type="button"
       onClick={() => (isOwner ? setEditing(true) : undefined)}
       disabled={!isOwner}
-      aria-label={hasTotem ? `Crew totem: ${totemName ?? totemEmoji}${isOwner ? ', tap to edit' : ''}` : undefined}
       data-testid="crew-totem-card"
       className={`w-full py-2 px-3 min-h-11 rounded-xl bg-bg-card border text-left transition-colors ${
         hasTotem ? 'border-accent-aqua/40' : 'border-dashed border-border hover:border-border-light'

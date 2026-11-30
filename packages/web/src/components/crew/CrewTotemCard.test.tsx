@@ -60,7 +60,14 @@ describe('CrewTotemCard', () => {
 
   it('names the empty-state button by its visible text (WCAG 2.5.3)', () => {
     render(<CrewTotemCard crewId="c1" totemName={null} totemEmoji={null} isOwner />);
-    expect(screen.getByTestId('crew-totem-card')).not.toHaveAttribute('aria-label');
+    expect(screen.getByRole('button', { name: /^Add a crew totem/ })).toBe(screen.getByTestId('crew-totem-card'));
+  });
+
+  it('names the button by its visible text when the crew has a totem (WCAG 2.5.3)', () => {
+    render(<CrewTotemCard crewId="c1" totemName="Flamingo Flag" totemEmoji="🦩" isOwner />);
+    expect(screen.getByRole('button', { name: /^Find your crew\s*Flamingo Flag/ })).toBe(
+      screen.getByTestId('crew-totem-card'),
+    );
   });
 
   it('saves totemName + totemEmoji via updateCrew when an owner edits', async () => {
