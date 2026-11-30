@@ -183,6 +183,10 @@ describe('schemas: meeting point coordinates', () => {
   });
   it('rejects half a coordinate on update, accepts a pair', () => {
     assert.equal(schemas.meetingPointUpdate.safeParse({ latitude: 0 }).success, false);
+    assert.equal(schemas.meetingPointUpdate.safeParse({ latitude: null }).success, false);
+    assert.equal(schemas.meetingPointUpdate.safeParse({ latitude: 1, longitude: null }).success, false);
+    const r = schemas.meetingPointCreate.safeParse({ ...mp, latitude: 0 });
+    assert.deepEqual(r.success ? null : r.error.issues[0].path, ['longitude']);
     assert.equal(schemas.meetingPointUpdate.safeParse({ latitude: 1, longitude: 2 }).success, true);
     assert.equal(schemas.meetingPointUpdate.safeParse({ latitude: null, longitude: null }).success, true);
   });
