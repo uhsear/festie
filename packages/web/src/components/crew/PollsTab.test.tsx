@@ -129,3 +129,14 @@ describe('PollsTab end poll', () => {
     expect(screen.queryByText(/becomes a meeting point/)).not.toBeInTheDocument();
   });
 });
+
+describe('PollsTab composer limits', () => {
+  it('caps the question at 500 and each option at 200 characters, matching the server schema', async () => {
+    apiGet.mockResolvedValue({ polls: [] });
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: /Create poll/ }));
+    expect(screen.getByLabelText('Question')).toHaveAttribute('maxLength', '500');
+    expect(screen.getByLabelText('Poll option 1')).toHaveAttribute('maxLength', '200');
+    expect(screen.getByLabelText('Poll option 2')).toHaveAttribute('maxLength', '200');
+  });
+});
