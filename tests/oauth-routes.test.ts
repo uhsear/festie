@@ -363,6 +363,14 @@ describe('provider sign-in routes (database)', { skip, concurrency: 1 }, () => {
     assert.equal(row.email_verified_at, null);
   });
 
+  test('complete rejects a 38-char username instead of truncating it to 30', async () => {
+    const s = await server();
+    const { data } = await startGoogleSignup(s);
+    const res = await complete(s, { signupToken: data.signupToken, username: 'x'.repeat(38) });
+    assert.equal(res.status, 400);
+    assert.match(res.body.error.message, /2-30 characters/);
+  });
+
   test('complete refuses an expired or reused sign-up, a taken name, a minor and missing Terms', async () => {
     const s = await server();
     const taken = uniqueName('t');

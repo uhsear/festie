@@ -42,7 +42,9 @@ describe('Integration — register without confirmPassword', { concurrency: 1 },
       .send({ ...body('mismatch'), confirmPassword: 'something-else-99' })
       .expect(400);
   });
+});
 
+describe('Integration — register username length', { concurrency: 1 }, () => {
   test('rejects a 38-char username instead of truncating it to 30', async () => {
     const server = await startServer();
     servers.push(server);
