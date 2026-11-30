@@ -607,4 +607,17 @@ describe('useOfflineQueue — cross-tab drain lock', () => {
     expect(queue[0].clientId).toBe('after-corrupt');
     localStorage.removeItem('festie-offline-queue-corrupt');
   });
+
+  it('swaps a parent clientId inside a queued child body too, not only its URL', async () => {
+    const { result } = renderHook(() => useOfflineQueue());
+    await act(async () => {
+      await result.current.queueMutation({ clientId: 'tmp-mp-1', type: 'api', url: '/crews/abc/meeting-points', method: 'POST', body: {} });
+      await result.current.queueMutation({ clientId: 'st-1', type: 'api', url: '/crews/abc/status', method: 'PUT', body: { status: 'on-my-way', targetMeetingPointId: 'tmp-mp-1' } });
+    });
+    const apiFn = vi.fn().mockResolvedValueOnce({ id: 'real-mp' }).mockResolvedValueOnce({});
+    await act(async () => {
+      await result.current.processQueue(apiFn);
+    });
+    expect(apiFn).toHaveBeenNthCalledWith(2, '/crews/abc/status', expect.objectContaining({ body: { status: 'on-my-way', targetMeetingPointId: 'real-mp' } }));
+  });
 });

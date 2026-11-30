@@ -137,6 +137,20 @@ describe('routes/crew-status.js -- PUT /:crewId/status', () => {
     assert.equal(upsert.mock.callCount(), 0);
   });
 
+  test('returns 500 INTERNAL_ERROR when the meeting point lookup throws', async () => {
+    const upsert = mock.fn(async () => ({}));
+    const { app } = await buildApp({
+      stores: {
+        crewStatus: { upsert },
+        crews: { meetingPoints: { getById: mock.fn(async () => { throw new Error('db down'); }) } },
+      },
+    });
+    const res = await request(app).put('/crew-1/status').send({ status: 'on-my-way', targetMeetingPointId: 'mp-1' });
+    assert.equal(res.status, 500);
+    assert.equal(res.body.error.code, 'INTERNAL_ERROR');
+    assert.equal(upsert.mock.callCount(), 0);
+  });
+
   test('rejects a targetMeetingPointId that belongs to another crew', async () => {
     const upsert = mock.fn(async () => ({}));
     const { app } = await buildApp({ stores: { crewStatus: { upsert } } });

@@ -6,6 +6,7 @@ import {
   parseRetryAfterMs,
   classifyReplayFailure,
   rewriteChildUrl,
+  remapTempId,
   hydrateFailedSync,
   surfaceFailedSync,
   readQueueRaw,
@@ -257,6 +258,15 @@ async function updateMutation(id: number, updates: Partial<QueuedMutation>): Pro
   }
 }
 
+/** Swap a parent's temp id for its real id in a queued write's URL and body. */
+function remapChild(m: QueuedMutation, fromId: string, toId: string): QueuedMutation {
+  return {
+    ...m,
+    ...(m.url ? { url: rewriteChildUrl(m.url, fromId, toId) } : {}),
+    ...(m.body ? { body: remapTempId(m.body, fromId, toId) } : {}),
+  };
+}
+
 /**
  * Point queued child writes at a parent's real server id once its create has
  * replayed (e.g. a vote queued against an offline poll's optimistic clientId).
@@ -269,8 +279,8 @@ async function rewritePendingUrls(fromId: string, toId: string): Promise<void> {
     try {
       const all = await idbRequest<QueuedMutation[]>(store.getAll());
       for (const m of all) {
-        if (m.status === 'pending' && m.url?.includes(fromId)) {
-          await idbRequest(store.put({ ...m, url: rewriteChildUrl(m.url, fromId, toId) }));
+        if (m.status === 'pending' && (m.url?.includes(fromId) || JSON.stringify(m.body ?? '').includes(fromId))) {
+          await idbRequest(store.put(remapChild(m, fromId, toId)));
         }
       }
     } catch (err) {
@@ -281,7 +291,7 @@ async function rewritePendingUrls(fromId: string, toId: string): Promise<void> {
     try {
       const queue: QueuedMutation[] = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
       const patched = queue.map((m) =>
-        m.status === 'pending' && m.url?.includes(fromId) ? { ...m, url: rewriteChildUrl(m.url, fromId, toId) } : m,
+        m.status === 'pending' ? remapChild(m, fromId, toId) : m,
       );
       localStorage.setItem('festie-offline-queue', JSON.stringify(patched));
     } catch (err) {
@@ -495,8 +505,10 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         const realIds = new Map<string, string>();
 
         for (const mutation of pending) {
-          if (mutation.url) {
-            for (const [fromId, toId] of realIds) mutation.url = mutation.url.replace(fromId, toId);
+          for (const [fromId, toId] of realIds) {
+            const next = remapChild(mutation, fromId, toId);
+            mutation.url = next.url;
+            mutation.body = next.body;
           }
           try {
             if (mutation.type === 'api' && mutation.url) {

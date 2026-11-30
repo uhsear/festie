@@ -75,7 +75,8 @@ export default function createCrewStatusRoutes(deps: RouteDeps) {
 
         // The column has no FK (a point deactivated later may dangle), but a new
         // reference must name a point that belongs to THIS crew. Inactive points
-        // pass so an offline replay of a since-deactivated target still lands.
+        // pass so an offline replay of a since-deactivated target still lands. Known limit: a point hard-deleted
+        // with its creator, or whose queued create failed, now 404s a replay.
         if (targetMeetingPointId) {
           const point = await stores.crews.meetingPoints.getById(targetMeetingPointId);
           if (!point || point.crew_id !== crewId) {
