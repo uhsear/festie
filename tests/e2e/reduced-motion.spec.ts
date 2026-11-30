@@ -93,6 +93,8 @@ for (const route of ['/cards', '/crew', '/festival-mode']) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(`${app.baseUrl}${route}`);
     await expect(page.locator('#app')).toBeVisible();
+    // Settle first: a loading skeleton mounted this instant has not drawn its first frame, so it still reads opacity 0.
+    await page.waitForLoadState('networkidle');
     await page.waitForTimeout(50);
 
     const { hidden, loops } = await page.evaluate(() => {
