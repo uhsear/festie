@@ -77,6 +77,26 @@ describe('ensureFestivalProfile', () => {
     deps.getUserFestivalProfile.mock.mockImplementationOnce(async () => winner, 1);
     assert.deepEqual(await ensureFestivalProfile(deps, REQ_USER, 'fest-1'), { profile: winner, user: USER });
     assert.equal(profileCreated.mock.callCount(), 0);
+    assert.equal(create.mock.callCount(), 1);
+    assert.equal(deps.getUserFestivalProfile.mock.callCount(), 2);
+  });
+
+  it('rethrows the unique violation when the re-read finds no profile', async () => {
+    const { deps, create } = makeDeps();
+    create.mock.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('duplicate key'), { code: '23505' });
+    });
+    await assert.rejects(ensureFestivalProfile(deps, REQ_USER, 'fest-1'), /duplicate key/);
+  });
+
+  it('returns user-missing when the winner profile user is gone', async () => {
+    const winner = { id: 'prof-winner', userId: 'user-1', festivalId: 'fest-1' };
+    const { deps, create } = makeDeps({ user: null });
+    create.mock.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('duplicate key'), { code: '23505' });
+    });
+    deps.getUserFestivalProfile.mock.mockImplementationOnce(async () => winner, 1);
+    assert.deepEqual(await ensureFestivalProfile(deps, REQ_USER, 'fest-1'), { error: 'user-missing' });
   });
 
   it('rethrows other create errors', async () => {

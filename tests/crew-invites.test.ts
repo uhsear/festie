@@ -196,6 +196,29 @@ describe('routes/crew-invites.js — POST /join', () => {
     assert.equal((addMember.mock.calls as any[])[0].arguments[0].role, 'member');
   });
 
+  test('reports alreadyMember without side effects when a concurrent join won the insert', async () => {
+    const toCrew = mock.fn();
+    const log = mock.fn(async () => 'act-1');
+    const { app } = await buildInviteApp({
+      io: { to: () => ({ emit: toCrew }), emit: toCrew },
+      activity: { log },
+      stores: {
+        crews: {
+          getByInviteCode: mock.fn(async () => ({ ...DEFAULT_CREW })),
+          getMember: mock.fn(async () => null),
+          addMember: mock.fn(async () => 'already'),
+        },
+      },
+    });
+
+    const res = await request(app).post('/join').send({ inviteCode: 'ABC123' });
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.alreadyMember, true);
+    assert.equal(log.mock.callCount(), 0);
+    assert.equal(toCrew.mock.callCount(), 0);
+  });
+
   test('normalizes invite code to uppercase and trims whitespace', async () => {
     const getByInviteCode = mock.fn(async (code: any) => {
       if (code === 'ABC123') return { ...DEFAULT_CREW };

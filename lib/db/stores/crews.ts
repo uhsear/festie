@@ -308,7 +308,8 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
      * ATOMICALLY: the parent crews row is locked so concurrent joins serialize,
      * the count is re-read under the lock, and the insert is skipped if the crew
      * is full — closing the count-then-insert race in the join/admin-add routes.
-     * Returns 'full' if the cap was reached (no insert), otherwise 'added'.
+     * Returns 'full' if the cap was reached (no insert), 'already' if the user
+     * was already a member (a concurrent join won; no insert), otherwise 'added'.
      * With `opts.inviteJoin` (the invite-code join) a locked crew returns
      * 'locked' (no insert), read under the same row lock so a lock flip cannot
      * race the join. Admin force-add and reform pass no opts and ignore the lock.
@@ -318,7 +319,7 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
       data: NewCrewMember,
       maxMembers?: number,
       opts?: { inviteJoin?: boolean },
-    ): Promise<'added' | 'full' | 'locked'> {
+    ): Promise<'added' | 'full' | 'locked' | 'already'> {
       if (typeof maxMembers === 'number') {
         return withTransaction(pool, async (client) => {
           // Lock the crew row; all capped joiners for this crew serialize here.
@@ -328,11 +329,11 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
             data.crewId,
           ]);
           if ((countRes.rows[0]?.count ?? 0) >= maxMembers) return 'full';
-          await client.query(
+          const insertRes = await client.query(
             'INSERT INTO crew_members (crew_id, user_id, role, joined_at) VALUES ($1, $2, $3, NOW()) ON CONFLICT (crew_id, user_id) DO NOTHING',
             [data.crewId, data.userId, data.role],
           );
-          return 'added';
+          return insertRes.rowCount === 0 ? 'already' : 'added';
         });
       }
       await pool.query(
