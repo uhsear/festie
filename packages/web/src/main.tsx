@@ -135,8 +135,12 @@ useAuthStore.subscribe((state) => {
   if (userChanged || otherOwner) {
     if (userChanged) queryClient.clear();
     clearOfflineQueue().catch(() => {});
-    clearPersistedFailed().catch(() => {});
-    useUIStore.getState().clearFailedSync();
+    // A session that ends (newId undefined) keeps its failed list: the same owner can retry after
+    // signing back in, and a different owner is caught by otherOwner at that sign-in.
+    if (newId) {
+      clearPersistedFailed().catch(() => {});
+      useUIStore.getState().clearFailedSync();
+    }
   }
   if (newId && newId !== owner) {
     try {

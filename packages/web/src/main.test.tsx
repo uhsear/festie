@@ -122,9 +122,35 @@ describe('main.tsx wiring', { timeout: 30000 }, () => {
   it('keeps the queue and failed list when the same user signs in on a fresh load', async () => {
     localStorage.setItem('festie-offline-owner', 'u1');
     const { useAuthStore } = await loadMain();
+    const { useUIStore } = await import('@festie/shared/stores/uiStore');
+    useUIStore.setState({ failedSync: [{ clientId: 'c1' }] as never });
     useAuthStore.setState({ user: user('u1') });
     expect(m.clearOfflineQueue).not.toHaveBeenCalled();
     expect(m.clearPersistedFailed).not.toHaveBeenCalled();
+    expect(useUIStore.getState().failedSync).toEqual([{ clientId: 'c1' }]);
+    expect(localStorage.getItem('festie-offline-owner')).toBe('u1');
+  });
+
+  it('clears the failed list when the user switches in-session', async () => {
+    const { useAuthStore } = await loadMain();
+    const { useUIStore } = await import('@festie/shared/stores/uiStore');
+    useAuthStore.setState({ user: user('u1') });
+    useUIStore.setState({ failedSync: [{ clientId: 'c1' }] as never });
+    useAuthStore.setState({ user: user('u2') });
+    expect(m.clearPersistedFailed).toHaveBeenCalledTimes(1);
+    expect(useUIStore.getState().failedSync).toEqual([]);
+  });
+
+  it('keeps the failed list and owner when the session ends, so the same user can retry', async () => {
+    const { useAuthStore } = await loadMain();
+    const { useUIStore } = await import('@festie/shared/stores/uiStore');
+    useAuthStore.setState({ user: user('u1') });
+    useUIStore.setState({ failedSync: [{ clientId: 'c1' }] as never });
+    useAuthStore.setState({ user: null });
+    expect(m.clearOfflineQueue).toHaveBeenCalledTimes(1);
+    expect(m.clearPersistedFailed).not.toHaveBeenCalled();
+    expect(useUIStore.getState().failedSync).toEqual([{ clientId: 'c1' }]);
+    expect(localStorage.getItem('festie-offline-owner')).toBe('u1');
   });
 
   it('clears on sign-out but not on first sign-in', async () => {
