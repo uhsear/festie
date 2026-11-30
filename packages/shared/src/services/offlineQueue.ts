@@ -377,6 +377,14 @@ function remapTempId<T>(value: T, tempId: string, realId: string): T {
   return value;
 }
 
+/** True when the entry's URL or body mentions any of the given clientIds (a child of an unsent create). */
+export function referencesClientId(m: { url?: string; body?: unknown }, ids: ReadonlySet<string>): boolean {
+  if (ids.size === 0) return false;
+  const haystack = `${m.url ?? ''}${m.body === undefined ? '' : JSON.stringify(m.body)}`;
+  for (const id of ids) if (haystack.includes(id)) return true;
+  return false;
+}
+
 let _draining = false;
 
 /**
@@ -397,10 +405,17 @@ export async function drainQueue(): Promise<void> {
   _draining = true;
   try {
     const snapshot = (await withQueueLock(() => readQueue())).sort((a, b) => a.createdAt - b.createdAt);
+    // Entries that stay queued after a transient or rate-limited failure. Their children still
+    // carry the temp id, so replaying them now would 404 permanently: hold them for the next drain.
+    const unsent = new Set<string>();
     for (const queued of snapshot) {
       // Re-read: an earlier entry's temp-id remap may have rewritten this one since the snapshot.
       const m = (await withQueueLock(() => readQueue())).find((q) => q.clientId === queued.clientId) ?? queued;
-      if ((m.notBefore ?? 0) > Date.now()) continue;
+      if ((m.notBefore ?? 0) > Date.now()) {
+        unsent.add(m.clientId);
+        continue;
+      }
+      if (referencesClientId(m, unsent)) continue;
       try {
         const serverResponse = await replay(m);
         await withQueueLock(async () => {
@@ -444,6 +459,7 @@ export async function drainQueue(): Promise<void> {
           // Transient: wait out Retry-After, no retry consumed (7-day age-out still bounds it).
           const waitMs = parseRetryAfterMs((err as { retryAfter?: number | string | null }).retryAfter) ?? DEFAULT_RATE_LIMIT_WAIT_MS;
           await patchQueued(m.clientId, { notBefore: Date.now() + waitMs });
+          unsent.add(m.clientId);
         } else if (outcome === 'hold-network' || outcome === 'hold-edge') {
           // Weak signal, not a server verdict (an edge 5xx means the origin is down): keep the
           // entry, retry next drain, and without burning MAX_RETRIES. The attempt may have
@@ -468,6 +484,7 @@ export async function drainQueue(): Promise<void> {
           recordFailed(m, shortError(err));
         } else {
           await patchQueued(m.clientId, { retries: (m.retries ?? 0) + 1 });
+          unsent.add(m.clientId);
         }
       }
     }
