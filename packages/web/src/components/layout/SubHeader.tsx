@@ -155,7 +155,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   // Now & Next carries no controls: the festival name is its page title, so the lead object owns the surface.
   if (pathname === FESTIVAL_MODE_PATH) {
     return currentFestival ? (
-      <div className="px-6 py-2 border-b border-border bg-[var(--color-bg-chrome)] shrink-0 min-w-0">
+      <section aria-label="Festival title and clock" className="px-6 py-2 border-b border-border bg-[var(--color-bg-chrome)] shrink-0 min-w-0">
         {/* Same column as the page below (festival-mode PAGE), so the title and the content share one left edge. */}
         <div className="flex w-full min-w-0 max-w-[560px] lg:max-w-5xl mx-auto items-center justify-between gap-3">
           <h1 className="type-title text-text-primary break-words min-w-0" data-testid="festival-mode-title">
@@ -171,7 +171,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
             </div>
           </div>
         </div>
-      </div>
+      </section>
     ) : null;
   }
 
