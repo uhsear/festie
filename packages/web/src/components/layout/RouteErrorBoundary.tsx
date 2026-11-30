@@ -20,13 +20,14 @@ function isApiError(err: unknown): err is Error & ApiErrorLike {
 type ErrorKind = 'network' | 'update' | 'not-found' | 'server' | 'generic';
 
 /** A failed lazy route chunk: the browser caches the rejected import, so only a reload can recover. */
-function isChunkLoadError(error: Error): boolean {
+function isChunkLoadError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
   return /dynamically imported module|Importing a module script failed|Loading chunk|ChunkLoadError/i.test(
     `${error.name} ${error.message}`,
   );
 }
 
-function classifyError(error: Error): ErrorKind {
+function classifyError(error: unknown): ErrorKind {
   // Before the TypeError branch below: Chromium words a missing chunk as "Failed to fetch ...".
   if (isChunkLoadError(error) && navigator.onLine !== false) return 'update';
 
@@ -61,7 +62,7 @@ interface ErrorPresentation {
   description: string;
 }
 
-function presentationFor(kind: ErrorKind, error: Error): ErrorPresentation {
+function presentationFor(kind: ErrorKind, error: unknown): ErrorPresentation {
   const errorId = isApiError(error) && error.code ? error.code : undefined;
 
   switch (kind) {
@@ -100,7 +101,7 @@ function presentationFor(kind: ErrorKind, error: Error): ErrorPresentation {
  * Classify `error` and return the copy to show for it. Never includes the raw
  * `error.message`, so a boundary can render it without leaking internals.
  */
-export function describeError(error: Error): ErrorPresentation & { kind: ErrorKind } {
+export function describeError(error: unknown): ErrorPresentation & { kind: ErrorKind } {
   const kind = classifyError(error);
   return { kind, ...presentationFor(kind, error) };
 }
@@ -110,7 +111,8 @@ export function describeError(error: Error): ErrorPresentation & { kind: ErrorKi
 // ---------------------------------------------------------------------------
 
 export interface RouteErrorBoundaryProps {
-  error: Error;
+  /** `unknown`: newer router versions type a route error that way. */
+  error: unknown;
   reset: () => void;
   /** Optional per-route message shown below the default description. */
   contextMessage?: string;
@@ -163,7 +165,7 @@ export default function RouteErrorBoundary({ error, reset, contextMessage }: Rou
  * });
  * ```
  */
-export function withContextMessage(contextMessage: string): (props: { error: Error; reset: () => void }) => ReactNode {
+export function withContextMessage(contextMessage: string): (props: { error: unknown; reset: () => void }) => ReactNode {
   return function ContextualErrorBoundary({ error, reset }) {
     return <RouteErrorBoundary error={error} reset={reset} contextMessage={contextMessage} />;
   };
