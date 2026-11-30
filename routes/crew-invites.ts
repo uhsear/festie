@@ -111,6 +111,12 @@ export default function createCrewInviteRoutes(deps: RouteDeps) {
         return sendError(res, 400, 'Crew is full', ErrorCodes.MAX_LIMIT_REACHED);
       }
 
+      // A concurrent join of the same user won the insert: report it as a repeat, with no side effects.
+      if (joinResult === 'already') {
+        const members = await stores.crews.getMembers(crew.id);
+        return sendSuccess(res, { ...serializeCrewWithMembers(crew, members, req.user.userId), alreadyMember: true });
+      }
+
       // A first-time joiner has no crew yet when ensureFestivalProfile emits profile:created, so crew mates
       // learn of them through crew:member-joined and the presence update below, not through that event.
       deps.emitPresence?.(crew.festivalId, io);

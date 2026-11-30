@@ -54,16 +54,27 @@ export async function ensureFestivalProfile(
   }
 
   // Create new profile
-  profile = await stores.profiles.create({
-    id: createOpaqueId('prof'),
-    festivalId,
-    userId: reqUser.userId,
-    name: reqUser.username,
-    picks: {},
-    notes: {},
-    reminders: {},
-    createdAt: new Date().toISOString(),
-  });
+  try {
+    profile = await stores.profiles.create({
+      id: createOpaqueId('prof'),
+      festivalId,
+      userId: reqUser.userId,
+      name: reqUser.username,
+      picks: {},
+      notes: {},
+      reminders: {},
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error: any) {
+    if (error?.code !== '23505') throw error;
+    // A concurrent request created this user's profile first (unique user+festival
+    // index). Reuse it; the winner already announced it.
+    const existing = await getUserFestivalProfile(reqUser.userId, festivalId);
+    if (!existing) throw error;
+    const existingUser = await getUserById(existing.userId);
+    if (!existingUser) return { error: 'user-missing' };
+    return { profile: existing, user: existingUser };
+  }
 
   const user = await getUserById(profile.userId);
   if (!user) return { error: 'user-missing' };

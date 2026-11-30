@@ -883,14 +883,14 @@ describe('Crew store -- lock, Plan B and edit trail (096)', { concurrency: 1 }, 
       );
       assert.equal(rows[0].n, 3);
 
-      // A duplicate join of a crew bob is already in stays idempotent at the cap.
+      // A duplicate join of a crew bob is already in stays idempotent at the cap: it reports 'already', not 'crew-limit'.
       const joinedIdx = joins.findIndex((r: string) => r === 'added') + 1;
       assert.equal(
         await crews.addMember({ crewId: `cap-crew-${joinedIdx}`, userId: bob.user.id, role: 'member' }, 30, {
           inviteJoin: true,
           maxCrewsPerFestival: 3,
         }),
-        'added',
+        'already',
       );
     } finally {
       await pool.end();
