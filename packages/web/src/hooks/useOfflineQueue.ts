@@ -632,6 +632,8 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               } else {
                 removeMutationByClientId(mutation.clientId);
               }
+              // Children keep the temp id: hold them so Retry of this parent can still remap them.
+              unsent.add(mutation.clientId);
             } else {
               // Temporary failure: retry with backoff — bump retries in whichever
               // backend holds this entry.

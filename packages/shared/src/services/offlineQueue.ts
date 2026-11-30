@@ -482,6 +482,8 @@ export async function drainQueue(): Promise<void> {
             await writeQueue(queue);
           });
           recordFailed(m, shortError(err));
+          // Children keep the temp id: hold them so Retry of this parent can still remap them.
+          unsent.add(m.clientId);
         } else {
           await patchQueued(m.clientId, { retries: (m.retries ?? 0) + 1 });
           unsent.add(m.clientId);
@@ -499,6 +501,9 @@ export async function drainQueue(): Promise<void> {
  */
 export async function retryFailed(item: FailedSyncRecord): Promise<void> {
   const method = String(item.method).toUpperCase() as QueuedMethod;
+  // Children held behind this create are older than a fresh entry would be; slot the retry in front
+  // of them so the drain sends the parent first and its temp-id remap reaches them.
+  const held = (await withQueueLock(() => readQueue())).filter((q) => referencesClientId(q, new Set([item.clientId])));
   await enqueueMutation({
     clientId: item.clientId,
     idempotencyKey: item.idempotencyKey,
@@ -507,6 +512,7 @@ export async function retryFailed(item: FailedSyncRecord): Promise<void> {
     method,
     body: item.body,
     label: item.label,
+    ...(held.length ? { createdAt: Math.min(...held.map((q) => q.createdAt)) - 1 } : {}),
   });
   // Drop the persisted copy so a synced retry does not come back as failed on the
   // next hydrate; a retry that fails again is re-persisted by recordFailed.
