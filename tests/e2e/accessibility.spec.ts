@@ -41,8 +41,9 @@ type BaselineEntry = { rule: string; nodeHtml: RegExp };
 
 async function expectNoGatingViolations(page: Page, label: string, baseline: readonly BaselineEntry[] = []) {
   // Axe reads the colour a node has at that instant. After mount the app can switch theme (Match system) and
-  // transition colours, and reduced motion keeps colour transitions on, so wait for finite animations and
+  // transition colours. Reduced motion shortens fades but keeps colour transitions on, so also wait for finite animations and
   // transitions to end. Looping animations (skeleton shimmer) never end and finished fill-forwards ones linger, so skip both.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForFunction(
     () =>
       document
