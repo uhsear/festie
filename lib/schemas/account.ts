@@ -19,7 +19,7 @@ export const resetPasswordPublicSchema = z.object({
   // (the "link expired" card), not a field-level VALIDATION_ERROR the clients show under the password.
   token: z.string().min(1).max(4096),
   newPassword: password,
-  confirmPassword: z.string().min(8).max(100),
+  confirmPassword: password,
 });
 
 export const verifyEmailSchema = z.object({

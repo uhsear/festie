@@ -146,9 +146,9 @@ describe('openapi: generateOpenAPISpec', () => {
     assert.equal(username.type, 'string');
     assert.equal(username.minLength, 1, 'username minLength must equal the Zod schema (.min(1))');
     assert.equal(username.maxLength, 40, 'username maxLength must equal the Zod schema (.max(40))');
-    // Password bounds also come from the Zod schema (.min(8).max(200)).
+    // Password bounds also come from the Zod schema (.min(8).max(100)).
     assert.equal(schema.properties.password.minLength, 8);
-    assert.equal(schema.properties.password.maxLength, 200);
+    assert.equal(schema.properties.password.maxLength, 100);
     // Fields the validator requires but the old hand-written spec omitted are
     // now documented because they are derived, not transcribed.
     assert.ok(schema.required.includes('username'));

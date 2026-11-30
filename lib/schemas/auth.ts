@@ -42,7 +42,7 @@ export const registerSchema = z
   .object({
     username,
     password,
-    confirmPassword: z.string().max(200).optional(),
+    confirmPassword: z.string().max(100, 'Password must be at most 100 characters').optional(),
     email: requiredEmail,
     dateOfBirth,
     tosAccepted,
