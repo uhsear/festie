@@ -42,9 +42,12 @@ type BaselineEntry = { rule: string; nodeHtml: RegExp };
 async function expectNoGatingViolations(page: Page, label: string, baseline: readonly BaselineEntry[] = []) {
   // Axe reads the colour a node has at that instant. After mount the app can switch theme (Match system) and
   // transition colours, and reduced motion keeps colour transitions on, so wait for finite animations and
-  // transitions to end. Looping animations (skeleton shimmer) never end and are ignored.
+  // transitions to end. Looping animations (skeleton shimmer) never end and finished fill-forwards ones linger, so skip both.
   await page.waitForFunction(
-    () => document.getAnimations().every((a) => a.effect?.getComputedTiming().iterations === Infinity),
+    () =>
+      document
+        .getAnimations()
+        .every((a) => a.playState === 'finished' || a.effect?.getComputedTiming().iterations === Infinity),
     undefined,
     { timeout: 10_000 },
   );
