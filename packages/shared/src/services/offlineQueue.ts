@@ -61,22 +61,24 @@ export interface QueuedMutation {
   maybeSent?: boolean;
 }
 
-async function readQueueRaw(): Promise<QueuedMutation[]> {
+export async function readQueueRaw(): Promise<QueuedMutation[]> {
+  let raw: string | null;
   try {
-    const raw = await Promise.resolve(getStorage().getItem(QUEUE_KEY));
-    if (!raw) return [];
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      parsed = null;
-    }
-    if (Array.isArray(parsed)) return parsed;
-    await Promise.resolve(getStorage().setItem(CORRUPT_KEY, raw));
-    return [];
+    raw = await Promise.resolve(getStorage().getItem(QUEUE_KEY));
   } catch {
     return [];
   }
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = null;
+  }
+  if (Array.isArray(parsed)) return parsed;
+  // Throws if the copy fails (e.g. quota): the caller must not write over a value that is not parked.
+  await Promise.resolve(getStorage().setItem(CORRUPT_KEY, raw));
+  return [];
 }
 
 /**
