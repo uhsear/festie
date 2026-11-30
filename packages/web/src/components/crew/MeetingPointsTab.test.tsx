@@ -346,6 +346,21 @@ describe('MeetingPointsTab', () => {
     expect(createMutate).toHaveBeenCalledTimes(1);
   });
 
+  it('allows another create once the first settles', async () => {
+    const user = userEvent.setup();
+    setQuery({ data: [] });
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
+    await user.click(screen.getByRole('button', { name: /Add meeting point/ }));
+    await user.type(screen.getByLabelText('Label'), 'Gate');
+    await user.type(screen.getByLabelText('Location'), 'North gate');
+    createMutate.mockClear();
+    const form = screen.getByLabelText('Label').closest('form')!;
+    fireEvent.submit(form);
+    createMutate.mock.calls[0]![1].onSettled();
+    fireEvent.submit(form);
+    expect(createMutate).toHaveBeenCalledTimes(2);
+  });
+
   it('sends only the label on a rename-only edit', async () => {
     const user = userEvent.setup();
     const meetAt = '2026-06-01T15:00:00.000Z';
@@ -355,7 +370,7 @@ describe('MeetingPointsTab', () => {
     await user.clear(screen.getByLabelText('Label'));
     await user.type(screen.getByLabelText('Label'), 'Renamed');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(updateMutate).toHaveBeenCalledWith({ id: 'mp1', payload: { label: 'Renamed' } }, expect.anything());
+    expect(updateMutate).toHaveBeenCalledWith({ id: 'mp1', payload: { label: 'Renamed' } }, expect.objectContaining({ onSettled: expect.any(Function) }));
   });
 
   it('sends nothing when an edit is saved untouched', async () => {
