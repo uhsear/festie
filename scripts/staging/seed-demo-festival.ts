@@ -15,6 +15,7 @@
  *                         gets three crew members with picks, one poll and one expense.
  *   demo-hush-harbor      Stages and sets with no times, for the unannounced-schedule state.
  * A rerun deletes the demo rows first and rebuilds them, so the times move to the new "now".
+ * SEED_NOW_SHIFT_MINUTES (optional) moves the demo clock that many minutes ahead.
  * --remove deletes the demo rows and nothing else. Demo accounts have no password: sign in to a
  * staging web or app build by setting one on staging only, never through the production site.
  *
@@ -313,13 +314,16 @@ async function main() {
   const databaseUrl = process.env.SEED_DATABASE_URL;
   if (!databaseUrl) throw new Error('Set SEED_DATABASE_URL to the staging database.');
   assertStagingDatabase(databaseUrl);
+  // SEED_NOW_SHIFT_MINUTES moves the demo clock ahead, so a capture taken minutes later still shows early-in-set progress.
+  const shiftMinutes = Number(process.env.SEED_NOW_SHIFT_MINUTES ?? 0);
+  if (!Number.isFinite(shiftMinutes)) throw new Error('SEED_NOW_SHIFT_MINUTES must be a number of minutes.');
   const pool = new Pool({ connectionString: databaseUrl });
   try {
     if (args.includes('--remove')) {
       await removeDemo(pool);
       process.stdout.write(JSON.stringify({ removed: FESTIVALS }) + '\n');
     } else {
-      process.stdout.write(JSON.stringify(await seedDemo(pool)) + '\n');
+      process.stdout.write(JSON.stringify(await seedDemo(pool, new Date(Date.now() + shiftMinutes * 60_000))) + '\n');
     }
   } finally {
     await pool.end();

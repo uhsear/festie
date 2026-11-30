@@ -127,16 +127,6 @@ jobs:
           tail -n 60 "$RUNNER_TEMP/backend.log"
           exit 1
 
-      - name: Seed the demo festival and the demo account
-        run: |
-          SHOTS_PASSWORD="Aa1-$(openssl rand -hex 12)"
-          echo "::add-mask::$SHOTS_PASSWORD"
-          echo "SHOTS_PASSWORD=$SHOTS_PASSWORD" >> "$GITHUB_ENV"
-          export SEED_DATABASE_URL="postgresql://localhost/$SHOTS_DB_NAME"
-          node --import tsx/esm scripts/staging/seed-demo-festival.ts
-          SHOTS_API_ORIGIN=http://127.0.0.1:4000 SHOTS_PASSWORD="$SHOTS_PASSWORD" \
-            node --import tsx/esm scripts/staging/seed-store-shots-account.ts
-
       # iPhone 17 Pro Max renders 1320x2868. Use the runner's device when it has one, else create it.
       - name: Boot the 6.9-inch simulator
         id: sim
@@ -249,6 +239,19 @@ jobs:
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME/.maestro-install"
           echo "$HOME/.maestro-install/maestro/bin" >> "$GITHUB_PATH"
 
+      # Seeded just before the capture, because the demo day is relative to "now" and the build
+      # takes about half an hour. The clock is shifted 20 minutes ahead, so the live sets are early
+      # in their run when the shots are taken.
+      - name: Seed the demo festival and the demo account
+        run: |
+          SHOTS_PASSWORD="Aa1-$(openssl rand -hex 12)"
+          echo "::add-mask::$SHOTS_PASSWORD"
+          echo "SHOTS_PASSWORD=$SHOTS_PASSWORD" >> "$GITHUB_ENV"
+          export SEED_DATABASE_URL="postgresql://localhost/$SHOTS_DB_NAME" SEED_NOW_SHIFT_MINUTES=20
+          node --import tsx/esm scripts/staging/seed-demo-festival.ts
+          SHOTS_API_ORIGIN=http://127.0.0.1:4000 SHOTS_PASSWORD="$SHOTS_PASSWORD" \
+            node --import tsx/esm scripts/staging/seed-store-shots-account.ts
+
       - name: Sign in and capture the screens
         working-directory: packages/mobile
         env:
@@ -293,6 +296,21 @@ jobs:
           shoot 06-now-next store-shot-link.yaml -e LINK=festie://festival-mode -e 'WAIT=Now & Next'
           shoot 07-map store-shot-map.yaml
 
+          # Raw App Preview footage: the storyboard's screens in order, recorded as H.264 by simctl.
+          # simctl writes a variable frame rate; the compositor makes it constant with fps=30.
+          mkdir -p "$GITHUB_WORKSPACE/preview"
+          xcrun simctl io "$UDID" recordVideo --codec h264 --force "$GITHUB_WORKSPACE/preview/preview-raw.mp4" &
+          REC=$!
+          sleep 3
+          run_flow store-shot-link.yaml -e LINK=festie://cards -e 'WAIT=Earlier today.*'; sleep 3
+          run_flow store-shot-link.yaml -e LINK=festie://timeline -e 'WAIT=Marsh Choir Collective'; sleep 4
+          run_flow store-shot-link.yaml -e LINK=festie://crew-plan -e 'WAIT=Meet up'; sleep 4
+          run_flow store-shot-map.yaml; sleep 5
+          run_flow store-shot-link.yaml -e LINK=festie://festival-mode -e 'WAIT=Now & Next'; sleep 6
+          kill -INT "$REC"
+          wait "$REC" || true
+          ls -l "$GITHUB_WORKSPACE/preview/preview-raw.mp4"
+
       # App Store Connect rejects an alpha channel and any size it does not list.
       - name: Check dimensions and strip alpha
         run: |
@@ -321,6 +339,15 @@ jobs:
           if-no-files-found: error
 
       # Maestro writes the typed password into its command logs, so publish only its screenshots.
+      - name: Upload raw App Preview footage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-preview-raw
+          path: preview/preview-raw.mp4
+          retention-days: 1
+          if-no-files-found: ignore
+
       - name: Upload Maestro failure screenshots
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

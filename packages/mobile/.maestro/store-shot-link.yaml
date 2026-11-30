@@ -7,6 +7,10 @@ appId: us.festie.app
 - tapOn:
     text: "^Open$"
     optional: true
+# Hide the "Find your crew" shortcuts; they push the lineup down.
+- tapOn:
+    text: "Hide these shortcuts"
+    optional: true
 - extendedWaitUntil:
     visible: "${WAIT}"
     timeout: 60000

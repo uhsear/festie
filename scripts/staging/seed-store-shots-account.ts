@@ -22,10 +22,10 @@ const PROFILE = 'demo-profile-shots';
 const PICKS: Record<string, string> = {
   'Marsh Choir Collective': 'must',
   'Nova Lemonade': 'must',
-  'Glass Heron': 'want-to-see',
+  'Glass Heron': 'must',
   'Mango Telescope': 'must',
-  'Orbit Kitchen': 'want-to-see',
-  'Static Orchard': 'maybe',
+  'Orbit Kitchen': 'must',
+  'Static Orchard': 'must',
   'Brass Cathedral': 'want-to-see',
 };
 
