@@ -280,7 +280,7 @@ test.describe('responsive design', () => {
 test.describe('responsive design, touch at 390 by 844', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('the first pick on /picks starts in the top 300px at 390px', async ({ app, page }) => {
+  test('the first pick on /picks starts in the top 360px at 390px', async ({ app, page }) => {
     await createJoinedUser(page, app);
     await gotoSchedule(page, app);
     const alpha = page.locator('[data-testid="set-card"][data-artist="Alpha"]');
@@ -293,6 +293,7 @@ test.describe('responsive design, touch at 390 by 844', () => {
     await expect(firstRow).toBeVisible();
     const box = await firstRow.boundingBox();
     expect(box).toBeTruthy();
-    expect(box!.y).toBeLessThan(300);
+    // The view tabs wrap to a second row so no label hides behind the filter button (#609); the first row now starts at 339.
+    expect(box!.y).toBeLessThan(360);
   });
 });
