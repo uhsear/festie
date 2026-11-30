@@ -22,7 +22,7 @@ export interface ExpenseItemProps {
   /** Offline-queued create: not on the server yet (id is the queue clientId). */
   optimistic?: boolean;
   currency?: string;
-  /** "Your share $12.40" or "Not in your split". */
+  /** "Your share $12.40", "Not in your split" or "Not counted: the payer left the crew". */
   shareLine?: string | null;
   /** "Added by Alex · Edited by Sam 2h ago". */
   trailLine?: string | null;
