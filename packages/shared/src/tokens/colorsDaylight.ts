@@ -89,6 +89,11 @@ export const colorsDaylight = {
   map: {
     self: '#00594f',
   },
+  /** Trail F age steps. trailMid is an alias of text.muted, so the three steps sit about 2:1 apart on the light ground. */
+  brand: {
+    trailMid: '#45455c',
+    trailOld: '#76768e',
+  },
   outline: {
     image: 'rgba(0, 0, 0, 0.1)',
   },
