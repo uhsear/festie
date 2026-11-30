@@ -2019,7 +2019,7 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
       assert.equal((hardDeleteFn.mock.calls[0]!.arguments as any)[0], 'f-1');
     });
 
-    test('emits crew:deleted with crewId and festivalId for every crew under the festival', async () => {
+    test('does not emit crew:deleted on soft delete because the crews are kept for restore', async () => {
       // makeMockDeps().io has no .in(), so evictFestivalCrewRooms bails before
       // emitting. A local io mock with .in() exercises the real broadcast.
       const emitFn = mock.fn(() => {});
@@ -2046,6 +2046,41 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
       const app = createApp(router);
 
       const res = await request(app).delete('/f-1');
+
+      assert.equal(res.status, 200);
+      const deleted = emitFn.mock.calls
+        .filter((c: any) => c.arguments[0] === 'crew:deleted')
+        .map((c: any) => c.arguments[1]);
+      assert.deepEqual(deleted, []);
+    });
+
+    test('emits crew:deleted with crewId and festivalId for every crew on hard delete', async () => {
+      // makeMockDeps().io has no .in(), so evictFestivalCrewRooms bails before
+      // emitting. A local io mock with .in() exercises the real broadcast.
+      const emitFn = mock.fn(() => {});
+      const io: any = {
+        to: mock.fn(() => ({ emit: emitFn })),
+        in: mock.fn(() => ({ fetchSockets: async () => [] })),
+        sockets: { sockets: new Map() },
+      };
+      const deps = makeMockDeps({
+        io,
+        emitter: { festivalDeleted: mock.fn(), toCrew: (id: string, ...a: any[]) => io.to('crew:' + id).emit(...a) },
+        getFestivalById: mock.fn(async () => ({ id: 'f-1', name: 'Fest' })),
+        stores: {
+          festivals: { softDelete: mock.fn(async () => {}), hardDelete: mock.fn(async () => {}) },
+          users: { create: mock.fn(async (d: any) => d) },
+          profiles: { update: mock.fn(async () => {}) },
+          pool: { query: mock.fn(async () => ({ rows: [] })) },
+          roles: { getUserRoles: mock.fn(async () => []) },
+          sessions: { deleteUserSession: mock.fn(async () => {}), listUserSessions: mock.fn(async () => []) },
+          crews: { listByFestival: mock.fn(async () => [{ id: 'c-1' }, { id: 'c-2' }]) },
+        },
+      });
+      const router = createFestivalsRoutes(deps);
+      const app = createApp(router);
+
+      const res = await request(app).delete('/f-1?hard=true');
 
       assert.equal(res.status, 200);
       const deleted = emitFn.mock.calls

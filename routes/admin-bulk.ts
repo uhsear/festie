@@ -77,13 +77,13 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
    * Best-effort: a failure must never fail the HTTP delete (the DB rows are
    * already gone); io may be absent in some test/CLI contexts.
    */
-  async function evictAllFromCrewRoom(crewId: string, festivalId?: string) {
+  async function evictAllFromCrewRoom(crewId: string, festivalId?: string, announceDeleted = true) {
     if (!io || typeof io.in !== 'function') return;
     const room = `crew:${crewId}`;
     try {
       // Tell every client in the room the crew is gone, then drop their stamps
       // and force their socket(s) out of the room so broadcasts stop.
-      emitter.toRoom(room, 'crew:deleted', { crewId, festivalId });
+      if (announceDeleted) emitter.toRoom(room, 'crew:deleted', { crewId, festivalId });
       await evictCrewRoomSockets(io, crewId);
     } catch (error: any) {
       log.warn('admin crew room full eviction failed', { error: error?.message, crewId });
@@ -102,7 +102,8 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
     try {
       const crews = await stores.crews.listByFestival(festivalId);
       for (const crew of crews) {
-        if (crew?.id) await evictAllFromCrewRoom(crew.id, festivalId);
+        // Archive is a soft delete: the crews survive, so do not announce crew:deleted.
+        if (crew?.id) await evictAllFromCrewRoom(crew.id, festivalId, false);
       }
     } catch (error: any) {
       log.warn('admin festival crew room eviction failed', { error: error?.message, festivalId });

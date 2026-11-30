@@ -201,14 +201,15 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
    * Best-effort: a failure must never fail the HTTP delete (DB rows are already
    * gone / about to go); io may be absent in some test/CLI contexts.
    */
-  async function evictFestivalCrewRooms(festivalId: string) {
+  async function evictFestivalCrewRooms(festivalId: string, crewsDeleted: boolean) {
     if (!io || typeof io.in !== 'function' || !stores.crews?.listByFestival) return;
     try {
       const crews = await stores.crews.listByFestival(festivalId);
       for (const crew of crews) {
         const crewId = crew?.id;
         if (!crewId) continue;
-        emitter.toCrew(crewId, 'crew:deleted', { crewId, festivalId });
+        // Soft-delete keeps the crews for restore, so only a hard delete announces crew:deleted.
+        if (crewsDeleted) emitter.toCrew(crewId, 'crew:deleted', { crewId, festivalId });
         await evictCrewRoomSockets(io, crewId);
       }
     } catch (error) {
@@ -1039,7 +1040,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
         // crews away; soft-delete makes them inaccessible) while listByFestival
         // can still resolve them. removeFestivalSockets below only clears the
         // festival-presence room, not the per-crew rooms.
-        await evictFestivalCrewRooms(festivalId);
+        await evictFestivalCrewRooms(festivalId, hardDelete || !stores.festivals?.softDelete);
 
         if (!hardDelete && stores.festivals?.softDelete) {
           // Soft-delete: mark as deleted, preserve data for potential restore
