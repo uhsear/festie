@@ -8,8 +8,7 @@ The suites are not skipped. The database name must contain `_test`.
 
 1. Start the test database: `npm run test:db:up`. It runs `postgres:16-alpine` on host port 5433.
    The script calls Node, so it also works from Windows `cmd.exe` and PowerShell.
-2. Apply the migrations: `npm run test:db:migrate`. This needs `bash` and `psql` on your PATH.
-   If you have no local `psql`, pipe each file through `docker exec -i festie-test-db psql -U festie -d festie_test`.
+2. Apply the migrations: `npm run test:db:migrate`.
 3. Set the connection strings, then run the tests. Tests refuse to start without `DATABASE_URL`.
 
 ```
