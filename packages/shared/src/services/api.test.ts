@@ -10,6 +10,7 @@ import {
   clearAuthToken,
   setOnUnauthorized,
 } from './api';
+import { classifyReplayFailure } from './errors';
 
 // Mock global fetch
 const mockFetch = vi.fn();
@@ -278,6 +279,22 @@ describe('api service', () => {
       );
 
       await expect(api.get('/protected')).rejects.toThrow('Unauthorized');
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['network error', new ApiClientError('offline', 0, undefined, undefined, true), 'hold-network'],
+      ['503', new ApiClientError('down', 503), 'hold-edge'],
+      ['429', new ApiClientError('slow', 429), 'rate-limited'],
+    ])('surfaces a transient refresh failure (%s) so a drain holds the write', async (_label, refreshErr, outcome) => {
+      setOnUnauthorized(async () => {
+        throw refreshErr;
+      });
+      mockFetch.mockResolvedValue(jsonResponse({ error: { message: 'Unauthorized' } }, 401));
+
+      const err = await api.post('/protected', {}).catch((e: unknown) => e);
+      expect(err).toBe(refreshErr);
+      expect(classifyReplayFailure(err, {})).toBe(outcome);
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 

@@ -39,7 +39,7 @@ vi.mock('@festie/shared/stores/uiStore', () => {
 
 // Import AFTER mocks are set up
 import { MAX_RETRIES, MAX_EDGE_RETRIES } from '@festie/shared/services';
-import { useOfflineQueue } from './useOfflineQueue';
+import { useOfflineQueue, clearOfflineQueue } from './useOfflineQueue';
 
 const LS_KEY = 'festie-offline-queue';
 const FAILED_KEY = 'festie-offline-failed';
@@ -502,24 +502,25 @@ describe('useOfflineQueue — cross-tab drain lock', () => {
     Reflect.deleteProperty(navigator, 'locks');
   });
 
-  it('two tabs draining at once replay each queued write once under festie-queue-drain', async () => {
-    const state = { held: false };
-    const names: string[] = [];
+  // Fake Web Locks: requests for a name run one after another, as the real API does without ifAvailable.
+  function installFakeLocks(names: string[] = []) {
+    let tail: Promise<unknown> = Promise.resolve();
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
       value: {
-        request: async (name: string, _opts: unknown, cb: (lock: object | null) => Promise<void>) => {
+        request: (name: string, cb: () => Promise<void>) => {
           names.push(name);
-          if (state.held) return cb(null);
-          state.held = true;
-          try {
-            return await cb({});
-          } finally {
-            state.held = false; // eslint-disable-line require-atomic-updates -- fake lock state, single-threaded test
-          }
+          const run = tail.then(() => cb());
+          tail = run.catch(() => {});
+          return run;
         },
       },
     });
+  }
+
+  it('two tabs draining at once replay each queued write once under festie-queue-drain', async () => {
+    const names: string[] = [];
+    installFakeLocks(names);
     localStorage.setItem(
       LS_KEY,
       JSON.stringify([{ clientId: 'tab-1', type: 'api', url: '/x', method: 'POST', body: {}, createdAt: Date.now(), status: 'pending' }]),
@@ -535,6 +536,39 @@ describe('useOfflineQueue — cross-tab drain lock', () => {
     });
     expect(apiFn).toHaveBeenCalledTimes(1);
     expect(new Set(names)).toEqual(new Set(['festie-queue-drain']));
+  });
+
+  it('a tab that waits for the lock drains the write it queued during the holder drain', async () => {
+    installFakeLocks();
+    localStorage.setItem(
+      LS_KEY,
+      JSON.stringify([{ clientId: 'a-1', type: 'api', url: '/a', method: 'POST', body: {}, createdAt: Date.now(), status: 'pending' }]),
+    );
+    vi.resetModules();
+    const tabA = renderHook((await import('./useOfflineQueue')).useOfflineQueue);
+    vi.resetModules();
+    const tabB = renderHook((await import('./useOfflineQueue')).useOfflineQueue);
+    const sent: string[] = [];
+    const apiFn = vi.fn().mockImplementation(async (url: string) => {
+      sent.push(url);
+      await new Promise((r) => setTimeout(r, 20));
+      return { ok: true };
+    });
+    await act(async () => {
+      const drainA = tabA.result.current.processQueue(apiFn);
+      // Tab B queues after A read its snapshot, then asks to drain (Retry, banner flush).
+      await new Promise((r) => setTimeout(r, 5));
+      await tabB.result.current.queueMutation({ clientId: 'b-1', type: 'api', url: '/b', method: 'POST', body: {} });
+      await Promise.all([drainA, tabB.result.current.processQueue(apiFn)]);
+    });
+    expect(sent.sort()).toEqual(['/a', '/b']);
+    expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toEqual([]);
+  });
+
+  it('clearOfflineQueue also removes the parked copy of an unreadable queue', async () => {
+    localStorage.setItem('festie-offline-queue-corrupt', '{not json');
+    await clearOfflineQueue();
+    expect(localStorage.getItem('festie-offline-queue-corrupt')).toBeNull();
   });
 
   it('drains without navigator.locks', async () => {

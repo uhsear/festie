@@ -351,6 +351,12 @@ export async function clearOfflineQueue(): Promise<void> {
   } catch {
     localStorage.removeItem('festie-offline-queue');
   }
+  // The parked copy of an unreadable queue holds the previous user's writes too.
+  try {
+    localStorage.removeItem('festie-offline-queue-corrupt');
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 /**
@@ -644,13 +650,14 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
   );
 
   // Cross-tab guard: tabs share one IndexedDB, so only the tab holding the lock drains.
-  // A tab that loses the race skips; the next trigger drains. Without Web Locks the
-  // per-tab _processing flag is the only guard.
+  // A tab that loses the race waits, then drains what remains (the holder removes what it sent),
+  // so a write this tab queued during the holder's drain is not left for the next trigger.
+  // Without Web Locks the per-tab _processing flag is the only guard.
   const processQueue = useCallback<typeof drainQueue>(
     async (...args) => {
       if (typeof navigator === 'undefined' || !navigator.locks) return drainQueue(...args);
-      await navigator.locks.request('festie-queue-drain', { ifAvailable: true }, async (lock) => {
-        if (lock) await drainQueue(...args);
+      await navigator.locks.request('festie-queue-drain', async () => {
+        await drainQueue(...args);
       });
     },
     [drainQueue],

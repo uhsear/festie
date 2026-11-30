@@ -104,8 +104,9 @@ setOnUnauthorized(async () => {
     await useAuthStore.getState().refreshToken();
     return true;
   } catch (err) {
-    // A network error, 429 or 5xx is not a sign-out: keep the user and the offline queue.
-    if (isTransientAuthError(err)) return false;
+    // A network error, 429 or 5xx is not a sign-out: keep the user and the offline queue. Rethrow
+    // it so the caller sees a transient error (a drain holds the entry) instead of the original 401.
+    if (isTransientAuthError(err)) throw err;
     useAuthStore.getState().setUser(null);
     noticeSignedOut(wasSignedIn);
     return false;
