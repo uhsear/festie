@@ -37,6 +37,16 @@ describe('api service', () => {
     setOnUnauthorized(null as unknown as () => Promise<boolean>);
   });
 
+  describe('unparseable 200 body', () => {
+    it.each(['{"data":{', '', '<html>x</html>'])('is a server error, not a network error or queued write: %j', async (text) => {
+      mockFetch.mockResolvedValueOnce(new Response(text, { status: 200 }));
+      const err = (await api.put('/profiles/abc', { picks: {} }).catch((e: unknown) => e)) as ApiClientError;
+      expect(err).toBeInstanceOf(ApiClientError);
+      expect(err.isNetworkError).toBeFalsy();
+      expect(err.status).toBe(200);
+    });
+  });
+
   describe('setApiBase / getApiBase', () => {
     it('defaults to /api/v1', () => {
       expect(getApiBase()).toBe('/api/v1');
