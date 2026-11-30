@@ -891,7 +891,8 @@ export default function createAccountRoutes(deps: RouteDeps) {
         // Apple requires the revoke on delete. It runs after the response: two Apple
         // client ids with a retry can outlast the request timeout, and the identity
         // rows stay, so a sign-in with Apple inside the 30 days restores the account.
-        // Best effort, never throws.
+        // Best effort, never throws. A restart before it finishes loses the revoke and its
+        // audit row; the identity rows stay, so the tokens can still be revoked later.
         void revokeAppleForUser(req.user.userId, deps);
         return sent;
       } catch (error) {

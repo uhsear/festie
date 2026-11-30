@@ -29,7 +29,9 @@ export async function revokeAppleToken(sealed: string, deps: any): Promise<boole
 /**
  * Revoke every stored Apple refresh token of a user. Never throws.
  * A failed revoke is retried once after a short wait. A second failure writes an
- * audit row with the user id and no token, so support can revoke by hand.
+ * audit row with the user id and the identity id, and no token. On a soft delete the
+ * identity row stays, so support can revoke from it. On an admin hard delete the row
+ * cascades away, so the audit row only records that the revoke failed.
  * The call returns after at most the budget even when Apple is unreachable; an
  * attempt still in flight then finishes in the background.
  */
