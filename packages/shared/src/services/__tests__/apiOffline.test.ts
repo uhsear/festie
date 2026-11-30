@@ -90,6 +90,15 @@ describe('api offline interception', () => {
       expect(arg.idempotencyKey!.length).toBeLessThanOrEqual(128);
     });
 
+    it('keeps the Idempotency-Key within the server 128-char limit for crew-scoped PUT', async () => {
+      const crewId = '11111111-1111-4111-8111-111111111111';
+      const pointId = '22222222-2222-4222-8222-222222222222';
+      await api.put(`/crews/${crewId}/meeting-points/${pointId}`, { label: 'Gate' });
+      const arg = enqueueMutation.mock.calls[0]![0] as { idempotencyKey?: string };
+      expect(arg.idempotencyKey).toBeTruthy();
+      expect(arg.idempotencyKey!.length).toBeLessThanOrEqual(128);
+    });
+
     it('POST queues with a unique clientId and returns optimistic create', async () => {
       const result = await api.post<{ id: string; _optimistic: boolean; title: string }>('/crews/c1/polls', {
         title: 'Where to meet?',
