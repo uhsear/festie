@@ -11,6 +11,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useCrewStore } from './crewStore';
 import { drainQueue, type QueuedMutation } from '../services/offlineQueue';
 import { useUIStore } from '../stores/uiStore';
+import { useAuthStore } from './authStore';
 import { getStorage } from '../platform/storage';
 import { isPending, QUEUED_WRITE_MESSAGE, writeOutcomeMessage } from '../utils/crewWrites';
 
@@ -148,6 +149,31 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
       expect(result).toBeDefined();
       expect(result.label).toBe('New gate');
       expect(result.location).toBe('North');
+    });
+
+    it('addExpense optimistic row names the signed-in user as payer (QA-038)', async () => {
+      useUIStore.setState({ offlineMode: true });
+      useAuthStore.setState({ user: { id: 'u1', username: 'alice', createdAt: '', updatedAt: '' } });
+
+      await useCrewStore.getState().addExpense('crew-1', {
+        description: 'Dinner',
+        amount: 30,
+        splitWith: ['u1', 'u2'],
+        category: 'food',
+      });
+
+      const e = useCrewStore.getState().expenses[0]!;
+      expect(e.paid_by).toBe('u1');
+      expect(e.paid_by_name).toBe('alice');
+
+      await useCrewStore.getState().addExpense('crew-1', {
+        description: 'Taxi',
+        amount: 10,
+        splitWith: ['u1', 'u2'],
+        category: 'travel',
+        paidBy: 'u2',
+      });
+      expect(useCrewStore.getState().expenses[0]!.paid_by).toBe('u2');
     });
 
     it('addExpense inserts an optimistic expense offline WITHOUT recomputing balances or refetching', async () => {

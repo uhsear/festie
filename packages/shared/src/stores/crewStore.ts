@@ -1659,11 +1659,16 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         onOptimisticCreate: (result) => {
           wasOptimistic = true;
           const r = result as { id: string };
+          // The server defaults the payer to the caller; mirror that so the row
+          // doesn't read as "payer left the crew" while queued.
+          const me = useAuthStore.getState().user;
+          const paidBy = request.paidBy ?? me?.id ?? '';
+          const payer = get().crewMembers.find((m) => m.userId === paidBy);
           const optimisticExpense: CrewExpense = {
             id: r.id,
             crew_id: crewId,
-            paid_by: '',
-            paid_by_name: '',
+            paid_by: paidBy,
+            paid_by_name: payer?.name ?? payer?.username ?? (paidBy === me?.id ? (me.name ?? me.username) : ''),
             description: request.description,
             amount: request.amount,
             split_with: request.splitWith,
