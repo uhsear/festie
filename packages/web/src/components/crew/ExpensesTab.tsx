@@ -325,7 +325,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
           currentUserId={currentUserId}
           currency={currency}
           busy={addExpense.isPending}
-          onSubmit={(request) => addExpense.mutate(request)}
+          onSubmit={(request) => addExpense.mutateAsync(request)}
           onCancel={() => setShowForm(false)}
         />
       )}
@@ -461,7 +461,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
             editTarget.paid_by === currentUserId || editTarget.created_by === currentUserId || isOwner
           }
           busy={editExpense.isPending}
-          onSubmit={(request) => editExpense.mutate({ id: editTarget.id, request })}
+          onSubmit={(request) => editExpense.mutateAsync({ id: editTarget.id, request })}
           onCancel={() => setEditTarget(null)}
         />
       )}

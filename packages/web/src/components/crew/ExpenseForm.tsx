@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { CreateCrewExpenseRequest, CrewExpense } from '@festie/shared/types';
 import { EXPENSE_CATEGORIES } from '@festie/shared/constants';
@@ -39,7 +39,7 @@ interface Props {
   /** False when editing a row this user may not reassign (not the payer, the adder or the owner). */
   canChangePayer?: boolean;
   busy: boolean;
-  onSubmit: (request: CreateCrewExpenseRequest) => void;
+  onSubmit: (request: CreateCrewExpenseRequest) => Promise<unknown> | void;
   onCancel: () => void;
 }
 
@@ -114,24 +114,28 @@ export default function ExpenseForm({
   const canSubmit = !!description.trim() && totalCents > 0 && splitWith.length > 0 && !error && !amountError;
 
   // Synchronous guard: `busy` flips after a render, so a double click gets past it.
+  // It clears when the save settles, so a save that fails before `busy` ever renders can be retried.
   const submitting = useRef(false);
-  useEffect(() => {
-    if (!busy) submitting.current = false;
-  }, [busy]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSubmit || busy || submitting.current) return;
     submitting.current = true;
-    onSubmit({
-      description: description.trim(),
-      amount: Number(amount),
-      splitWith,
-      category,
-      planned,
-      ...(payerLocked ? {} : { paidBy }),
-      ...(uneven ? { shares } : {}),
-    });
+    void Promise.resolve(
+      onSubmit({
+        description: description.trim(),
+        amount: Number(amount),
+        splitWith,
+        category,
+        planned,
+        ...(payerLocked ? {} : { paidBy }),
+        ...(uneven ? { shares } : {}),
+      }),
+    )
+      .catch(() => undefined)
+      .finally(() => {
+        submitting.current = false;
+      });
   }
 
   const evenHint =
