@@ -629,12 +629,13 @@ describe('crews routes', { concurrency: 1, skip }, () => {
     const owner = await createMember(server, 'samefest-owner');
     const sourceCrew = await createCrew(server, owner.token, 'SameFest Source');
 
-    await server.request
+    const res = await server.request
       .post(`/api/v1/crews/${sourceCrew.id}/reform`)
       .set('x-user-token', owner.token)
       .set(TRUSTED_MUTATION_HEADER, '1')
       .send({ targetFestivalId: sourceCrew.festivalId })
       .expect(400);
+    assert.equal(res.body.error.code, 'INVALID_INPUT');
 
     const pool = new Pool({ connectionString: TEST_DATABASE_URL });
     try {
