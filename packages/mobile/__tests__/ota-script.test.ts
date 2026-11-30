@@ -34,6 +34,7 @@ describe.skipIf(!hasBash)('ota.sh', () => {
         USERPROFILE: fakeBin,
         FESTIE_APPLE_SIGNIN: '1',
         GOOGLE_IOS_URL_SCHEME: 'com.example.app',
+        FESTIE_LIVE_ACTIVITY: '0',
         ...env,
       },
     });

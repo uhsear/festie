@@ -23,8 +23,11 @@ import { createLiveActivity, createWidget, type LiveActivityEnvironment, type Wi
  *
  * Home-screen widget: systemSmall (2x2) and systemMedium (4x2) layouts compiled
  * to SwiftUI by expo-widgets at build time. Timeline is kept current by
- * hooks/useOngoingNotification.ts calling NowNextWidget.updateSnapshot() whenever
- * the model changes, the same rhythm as the Live Activity update.
+ * hooks/useOngoingNotification.ts calling lib/liveActivity.ts updateWidgetSnapshot()
+ * whenever the model changes, the same rhythm as the Live Activity update.
+ *
+ * Only builds made with FESTIE_LIVE_ACTIVITY=1 carry the extension (app.config.js);
+ * lib/liveActivity.ios.ts loads this file only for those builds.
  *
  * Design (DP-69): one lead object per state, as on the in-app Now & Next surface.
  * Now: the set name leads, marked by a live-green dot and the word NOW (shape plus
@@ -117,8 +120,8 @@ export default NowNextActivityFactory;
 // Home-screen widget layout (systemSmall + systemMedium).
 //
 // Uses the same NowNextProps shape as the Live Activity so a single
-// updateSnapshot({ title, subtitle, endsAt }) call in useOngoingNotification
-// keeps both surfaces in sync. This home-screen widget name matches app.json;
+// updateSnapshot({ title, subtitle, endsAt }) call from lib/liveActivity.ios.ts
+// keeps both surfaces in sync. This home-screen widget name matches app.config.js;
 // the Live Activity uses its own runtime-only name above.
 // ---------------------------------------------------------------------------
 
