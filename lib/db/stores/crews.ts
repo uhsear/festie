@@ -11,6 +11,22 @@ import { createCrewDaysStore } from './crews-days.js';
 
 const log = createLogger('db:crews');
 
+// Serializes one user's crew joins/creates in one festival, so the per-festival
+// crew cap holds under concurrent requests that lock different crew rows.
+async function crewCapReached(
+  client: { query: (sql: string, params: unknown[]) => Promise<{ rows: any[] }> },
+  userId: string,
+  festivalId: string,
+  max: number,
+) {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`crew-cap:${userId}:${festivalId}`]);
+  const res = await client.query(
+    'SELECT COUNT(*)::int AS count FROM crew_members cm JOIN crews c ON c.id = cm.crew_id WHERE cm.user_id = $1 AND c.festival_id = $2',
+    [userId, festivalId],
+  );
+  return (res.rows[0]?.count ?? 0) >= max;
+}
+
 type NewCrew = {
   id: string;
   festivalId: string;
@@ -97,9 +113,17 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
     /**
      * Create a crew and add the owner as a member in a single transaction.
      * Prevents orphaned crews if addMember fails after create succeeds.
+     * With `opts.maxCrewsPerFestival` the owner's per-festival crew count is
+     * checked under a per-user lock and 'crew-limit' returns (no insert) at the cap.
      */
-    async createWithOwner(data: NewCrew) {
+    async createWithOwner(data: NewCrew, opts?: { maxCrewsPerFestival?: number }) {
       return withTransaction(pool, async (client) => {
+        if (
+          typeof opts?.maxCrewsPerFestival === 'number' &&
+          (await crewCapReached(client, data.createdBy, data.festivalId, opts.maxCrewsPerFestival))
+        ) {
+          return 'crew-limit' as const;
+        }
         await client.query(
           `
           INSERT INTO
@@ -312,15 +336,25 @@ export default function createCrewsStore(pool: Pool, _utils: unknown) {
      * With `opts.inviteJoin` (the invite-code join) a locked crew returns
      * 'locked' (no insert), read under the same row lock so a lock flip cannot
      * race the join. Admin force-add and reform pass no opts and ignore the lock.
+     * With `opts.maxCrewsPerFestival` the user's per-festival crew count is
+     * checked under a per-user lock taken before the crew row lock; at the cap
+     * it returns 'crew-limit' (no insert).
      * Without a cap (owner creation, reform) it's a plain insert.
      */
     async addMember(
       data: NewCrewMember,
       maxMembers?: number,
-      opts?: { inviteJoin?: boolean },
-    ): Promise<'added' | 'full' | 'locked'> {
+      opts?: { inviteJoin?: boolean; maxCrewsPerFestival?: number },
+    ): Promise<'added' | 'full' | 'locked' | 'crew-limit'> {
       if (typeof maxMembers === 'number') {
         return withTransaction(pool, async (client) => {
+          if (typeof opts?.maxCrewsPerFestival === 'number') {
+            const crewRes = await client.query('SELECT festival_id FROM crews WHERE id = $1', [data.crewId]);
+            const festivalId = crewRes.rows[0]?.festival_id;
+            if (festivalId && (await crewCapReached(client, data.userId, festivalId, opts.maxCrewsPerFestival))) {
+              return 'crew-limit';
+            }
+          }
           // Lock the crew row; all capped joiners for this crew serialize here.
           const lockRes = await client.query('SELECT invite_locked FROM crews WHERE id = $1 FOR UPDATE', [data.crewId]);
           if (opts?.inviteJoin && lockRes.rows[0]?.invite_locked) return 'locked';

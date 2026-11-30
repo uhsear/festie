@@ -258,9 +258,11 @@ export default function createCrewRoutes(deps: RouteDeps) {
     return null;
   }
 
+  // Returns 'crew-limit' when the atomic per-festival cap refused the insert.
   async function persistCrew(crewData: any) {
     if (stores.crews.createWithOwner) {
-      await stores.crews.createWithOwner(crewData);
+      const result = await stores.crews.createWithOwner(crewData, { maxCrewsPerFestival: MAX_CREWS_PER_FESTIVAL });
+      if (result === 'crew-limit') return 'crew-limit' as const;
     } else {
       await stores.crews.create(crewData);
       await stores.crews.addMember({ crewId: crewData.id, userId: crewData.createdBy, role: 'owner' });
@@ -314,7 +316,9 @@ export default function createCrewRoutes(deps: RouteDeps) {
         totemEmoji: cleanTotemEmoji,
       };
 
-      await persistCrew(crewData);
+      if ((await persistCrew(crewData)) === 'crew-limit') {
+        return sendError(res, 400, CREW_CAP_MESSAGE, ErrorCodes.MAX_LIMIT_REACHED);
+      }
       const crew = await stores.crews.getById(crewId);
       const members = await stores.crews.getMembers(crewId);
 

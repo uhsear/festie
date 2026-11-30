@@ -105,8 +105,16 @@ export default function createCrewInviteRoutes(deps: RouteDeps) {
       const joinResult = await stores.crews.addMember(
         { crewId: crew.id, userId: req.user.userId, role: 'member' },
         crew.maxMembers,
-        { inviteJoin: true },
+        { inviteJoin: true, maxCrewsPerFestival: MAX_CREWS_PER_USER_PER_FESTIVAL },
       );
+      if (joinResult === 'crew-limit') {
+        return sendError(
+          res,
+          400,
+          `You're already in ${MAX_CREWS_PER_USER_PER_FESTIVAL} crews for this festival. Leave one to join this crew.`,
+          ErrorCodes.MAX_LIMIT_REACHED,
+        );
+      }
       if (joinResult === 'locked') return refuseLocked(res, crew.id, req.user.userId);
       if (joinResult === 'full') {
         return sendError(res, 400, 'Crew is full', ErrorCodes.MAX_LIMIT_REACHED);

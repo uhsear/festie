@@ -971,6 +971,6 @@ describe('routes/crew-invites.js -- locked crew (T54)', () => {
     assert.equal(res.status, 200);
     const args = (addMember.mock.calls as any[])[0].arguments;
     assert.equal(args[1], DEFAULT_CREW.maxMembers);
-    assert.deepEqual(args[2], { inviteJoin: true });
+    assert.deepEqual(args[2], { inviteJoin: true, maxCrewsPerFestival: 3 });
   });
 });

@@ -848,6 +848,45 @@ describe('Crew store -- lock, Plan B and edit trail (096)', { concurrency: 1 }, 
     }
   });
 
+  test('concurrent joins and creates by one user never exceed the per-festival crew cap', async () => {
+    const { server, pool, crews, alice, bob } = await setup();
+    try {
+      const mk = (n: number, createdBy: string, opts?: { maxCrewsPerFestival: number }) =>
+        crews.createWithOwner(
+          { id: `cap-crew-${n}`, festivalId: 'fest-1', name: `Cap ${n}`, createdBy, inviteCode: `CAPCODE${n}`, maxMembers: 30 },
+          opts,
+        );
+      for (const n of [1, 2, 3, 4]) await mk(n, alice.user.id);
+
+      const joins = await Promise.all(
+        [1, 2, 3, 4].map((n) =>
+          crews.addMember({ crewId: `cap-crew-${n}`, userId: bob.user.id, role: 'member' }, 30, {
+            inviteJoin: true,
+            maxCrewsPerFestival: 3,
+          }),
+        ),
+      );
+      assert.equal(joins.filter((r: string) => r === 'added').length, 3);
+      assert.equal(joins.filter((r: string) => r === 'crew-limit').length, 1);
+
+      const carol = await registerUser(server, 'carol');
+      const creates = await Promise.all(
+        [11, 12, 13, 14, 15].map((n) => mk(n, carol.user.id, { maxCrewsPerFestival: 3 })),
+      );
+      assert.equal(creates.filter((r: unknown) => r === 'crew-limit').length, 2);
+      const carolCount = await pool.query('SELECT COUNT(*)::int AS n FROM crew_members WHERE user_id = $1', [carol.user.id]);
+      assert.equal(carolCount.rows[0].n, 3);
+
+      const { rows } = await pool.query(
+        'SELECT COUNT(*)::int AS n FROM crew_members cm JOIN crews c ON c.id = cm.crew_id WHERE cm.user_id = $1 AND c.festival_id = $2',
+        [bob.user.id, 'fest-1'],
+      );
+      assert.equal(rows[0].n, 3);
+    } finally {
+      await pool.end();
+    }
+  });
+
   test('updateHomeBase keeps Plan B when it is omitted and clears it with the location', async () => {
     const { pool, crews, crew } = await setup();
     try {
