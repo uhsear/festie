@@ -461,7 +461,7 @@ export default function CrewMeetingPoints({
               style={styles.iconButton}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel="Cancel new meeting point"
+              accessibilityLabel={editingId ? 'Cancel editing meeting point' : 'Cancel new meeting point'}
             >
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
             </TouchableOpacity>
