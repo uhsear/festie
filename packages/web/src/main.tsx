@@ -94,7 +94,8 @@ const queryClient = new QueryClient({
 });
 
 import { useAuthStore, isTransientAuthError } from '@festie/shared';
-import { setOnUnauthorized, noticeSignedOut } from '@festie/shared/services';
+import { setOnUnauthorized, noticeSignedOut, clearPersistedFailed } from '@festie/shared/services';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { clearOfflineQueue } from './hooks/useOfflineQueue';
 
 setOnUnauthorized(async () => {
@@ -113,12 +114,40 @@ setOnUnauthorized(async () => {
   }
 });
 
+// Offline writes (queue and failed list) are persisted with no owner. Record who they belong to,
+// so a session that ended without a sign-out (expired cookie, closed tab) cannot hand them to the
+// next account that signs in on a fresh page load.
+const OWNER_KEY = 'festie-offline-owner';
+function readOfflineOwner(): string | null {
+  try {
+    return localStorage.getItem(OWNER_KEY);
+  } catch {
+    return null;
+  }
+}
+
 let prevUserId: string | undefined;
 useAuthStore.subscribe((state) => {
   const newId = state.user?.id;
-  if (prevUserId && newId !== prevUserId) {
-    queryClient.clear();
+  const owner = readOfflineOwner();
+  const userChanged = !!prevUserId && newId !== prevUserId;
+  const otherOwner = !!newId && !!owner && owner !== newId;
+  if (userChanged || otherOwner) {
+    if (userChanged) queryClient.clear();
     clearOfflineQueue().catch(() => {});
+    // A session that ends (newId undefined) keeps its failed list: the same owner can retry after
+    // signing back in, and a different owner is caught by otherOwner at that sign-in.
+    if (newId) {
+      clearPersistedFailed().catch(() => {});
+      useUIStore.getState().clearFailedSync();
+    }
+  }
+  if (newId && newId !== owner) {
+    try {
+      localStorage.setItem(OWNER_KEY, newId);
+    } catch {
+      /* storage unavailable: the in-session check above still applies */
+    }
   }
   prevUserId = newId;
 });
