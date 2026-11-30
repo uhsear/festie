@@ -102,6 +102,19 @@ export function expenseShareCents(
   return shares.find((s) => s.userId === userId)?.cents ?? null;
 }
 
+/** The share line under an expense row. Null for a plan. Names the payer-left case, which the ledger skips. */
+export function expenseShareLine(
+  expense: Pick<CrewExpense, 'amount' | 'split_with' | 'split_amounts' | 'planned' | 'paid_by'>,
+  userId: string,
+  memberIds: string[],
+  currency = 'USD',
+): string | null {
+  if (expense.planned) return null;
+  if (!memberIds.includes(expense.paid_by)) return 'Not counted: the payer left the crew';
+  const share = expenseShareCents(expense, userId, memberIds);
+  return share === null ? 'Not in your split' : `Your share ${formatCents(share, currency)}`;
+}
+
 export function settlementSentence(s: CrewSettlement, currentUserId: string, currency = 'USD'): string {
   const amount = formatCents(s.amountCents, currency);
   if (s.fromUserId === currentUserId) return `You owe ${s.toName} ${amount}`;
