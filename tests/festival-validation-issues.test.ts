@@ -122,6 +122,17 @@ describe('validateFestivalIssues targets', () => {
     assert.equal(issueOf(body, 'set_artist_required').message, 'Every set requires an artist name');
   });
 
+  test('an artists array with only blank names is rejected as set_artist_required', () => {
+    for (const name of ['', '   ']) {
+      const body = {
+        name: 'F',
+        stages: [stage('st1')],
+        days: [{ label: 'Fri', sets: [{ id: 's1', artists: [{ name }], stageId: 'st1', startTime: '20:00', endTime: '21:00' }] }],
+      };
+      assert.equal(issueOf(body, 'set_artist_required').message, 'Every set requires an artist name');
+    }
+  });
+
   test('stage_overlap names the later set and the earlier one', () => {
     const body = {
       name: 'F',
