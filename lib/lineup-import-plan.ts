@@ -24,7 +24,7 @@
 import { MAX_ARTISTS_PER_SET } from './constants';
 import type { LineupImportRowInput } from './schemas';
 import { sanitizeString } from './helpers/sanitize';
-import { dayRunsLate, formatSetLength, setTimeFlags, validateColor, validateTime } from './helpers/validation';
+import { dayRunsLate, formatSetLength, isCalendarDate, setTimeFlags, validateColor, validateTime } from './helpers/validation';
 import { artistNameKey } from './artist-key';
 import { setMinuteRange } from './time-zone';
 import { ARTIST_LINK_LABELS, detectPlatform, normalizeArtistLink, type ArtistLinkPlatform } from './artist-links';
@@ -208,12 +208,6 @@ export function normalizeTime(raw: string): string {
   return stripped;
 }
 
-function isIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const d = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
-}
-
 function editDistance(a: string, b: string): number {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
@@ -389,10 +383,10 @@ const stageNameOf = (ctx: Ctx, id: string | undefined) => ctx.stages.find((s) =>
 function resolveDay(ctx: Ctx, row: LineupImportRowInput, errors: RowErrors): DayInfo | undefined | null {
   const day = sanitizeString(row.day ?? '', 100);
   // A date typed in the Day column counts as the date when no Date column is mapped.
-  const date = (row.date ?? '').trim() || (isIsoDate(day) ? day : '');
+  const date = (row.date ?? '').trim() || (isCalendarDate(day) ? day : '');
   const { createMissing } = ctx.input.options;
   if (date) {
-    if (!isIsoDate(date)) {
+    if (!isCalendarDate(date)) {
       errors.push({ field: 'date', message: `Date "${date}" is not a date. Use YYYY-MM-DD.` });
       return null;
     }

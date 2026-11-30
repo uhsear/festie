@@ -4,7 +4,7 @@
 /**
  * revocationHandlers — local-state teardown for the server's authorization
  * revocation events (`session:revoked`, `crew:access-revoked`,
- * `crew:member-kicked`).
+ * `crew:member-kicked`, `festival:deleted`, `festival:access-revoked`).
  *
  * These live here (not in the hook) so the self-vs-other decision is unit
  * testable without React. The hazard this module exists to contain: a
@@ -17,6 +17,7 @@
 
 import { useAuthStore } from '../stores/authStore';
 import { useCrewStore } from '../stores/crewStore';
+import { useFestivalDataStore } from '../stores/festivalDataStore';
 
 /** The signed-in user id, or null when signed out / not yet hydrated. */
 function currentUserId(): string | null {
@@ -99,4 +100,45 @@ export async function applySessionRevoked(onRevoked?: () => void): Promise<void>
   } finally {
     onRevoked?.();
   }
+}
+
+/**
+ * The festival was deleted. Drop it from the picker list and, when it is the
+ * open festival, clear the festival-scoped slices so the UI stops showing a
+ * festival that now 404s. Returns the festival name for a notice when it was
+ * the open one, else null.
+ */
+export function applyFestivalDeleted(festivalId: string): { festivalName: string | null } | null {
+  if (!festivalId) return null;
+  const { festivals, currentFestivalId, currentFestival } = useFestivalDataStore.getState();
+  const wasOpen = currentFestivalId === festivalId;
+  const festivalName = (wasOpen ? currentFestival : null)?.name ?? festivals.find((f) => f.id === festivalId)?.name ?? null;
+  useFestivalDataStore.setState({
+    festivals: festivals.filter((f) => f.id !== festivalId),
+    ...(wasOpen && {
+      currentFestivalId: null,
+      currentFestival: null,
+      currentProfile: null,
+      allProfiles: [],
+      pickCounts: {},
+      sets: [],
+      stages: [],
+      days: [],
+      _festivalCachedAt: null,
+      _profilesCachedAt: null,
+      _cachedFestivalId: null,
+    }),
+  });
+  return wasOpen ? { festivalName } : null;
+}
+
+/**
+ * The server removed this user's profile from the open festival and dropped
+ * the socket from its room. The festival still exists, so keep it and clear
+ * only the profile-scoped slices. Returns true when it was the open festival.
+ */
+export function applyFestivalAccessRevoked(festivalId: string): boolean {
+  if (!festivalId || useFestivalDataStore.getState().currentFestivalId !== festivalId) return false;
+  useFestivalDataStore.setState({ currentProfile: null, allProfiles: [], pickCounts: {}, _profilesCachedAt: null });
+  return true;
 }

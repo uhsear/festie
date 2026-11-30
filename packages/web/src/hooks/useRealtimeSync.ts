@@ -58,7 +58,7 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
   });
 
   // ── Authorization revocation ─────────────────────────────────────────────
-  // session:revoked / crew:access-revoked / crew:member-kicked. State teardown
+  // session:revoked / crew:access-revoked / crew:member-kicked / festival:deleted / festival:access-revoked. State teardown
   // lives in @festie/shared; only the navigation is web-specific.
   const navigate = useNavigate();
   const { toast } = useToast();

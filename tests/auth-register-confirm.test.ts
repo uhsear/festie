@@ -43,3 +43,15 @@ describe('Integration — register without confirmPassword', { concurrency: 1 },
       .expect(400);
   });
 });
+
+describe('Integration — register username length', { concurrency: 1 }, () => {
+  test('rejects a 38-char username instead of truncating it to 30', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const res = await server.request
+      .post('/api/v1/auth/register')
+      .send({ ...body('x'.repeat(38)), email: 'longname@example.com' })
+      .expect(400);
+    assert.match(res.body.error.message, /2-30 characters/);
+  });
+});

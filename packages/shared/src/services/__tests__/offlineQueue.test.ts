@@ -16,6 +16,7 @@ vi.mock('../api', () => {
   return {
     api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
     ApiClientError,
+    randomId: () => 'rand-' + Math.random().toString(36).slice(2),
   };
 });
 
@@ -379,6 +380,67 @@ describe('offlineQueue', () => {
       expect(api.put).not.toHaveBeenCalled(); // still backing off
     });
 
+    it('holds a child of a create that failed transiently, then replays it against the real id', async () => {
+      const t = Date.now();
+      seed([
+        makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/packing', body: {}, createdAt: t }),
+        makeMutation({ clientId: 'kid', method: 'PUT', url: '/crews/c1/packing/tmp1', body: { claimed: true }, createdAt: t + 1 }),
+      ]);
+      vi.mocked(api.post).mockRejectedValueOnce(new ApiClientError('boom', 500));
+      vi.mocked(api.put).mockResolvedValue({});
+
+      await drainQueue();
+
+      expect(api.put).not.toHaveBeenCalled();
+      expect(useUIStore.getState().failedSync).toHaveLength(0);
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['tmp1', 'kid']);
+
+      vi.mocked(api.post).mockResolvedValue({ id: 'real1' });
+      await drainQueue();
+
+      expect(vi.mocked(api.put).mock.calls[0]![0]).toBe('/crews/c1/packing/real1');
+      expect(readPersisted()).toHaveLength(0);
+    });
+
+    it.each([
+      ['429', () => new ApiClientError('Slow down', 429), {}],
+      ['a notBefore window', null, { notBefore: Date.now() + 60_000 }],
+    ])('holds a child of a create that is unsent because of %s', async (_n, mkErr, extra) => {
+      const t = Date.now();
+      seed([
+        makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/packing', body: {}, createdAt: t, ...extra }),
+        makeMutation({ clientId: 'kid', method: 'PUT', url: '/crews/c1/packing/tmp1', body: {}, createdAt: t + 1 }),
+      ]);
+      if (mkErr) vi.mocked(api.post).mockRejectedValueOnce(mkErr());
+
+      await drainQueue();
+
+      expect(api.put).not.toHaveBeenCalled();
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['tmp1', 'kid']);
+    });
+
+    it('holds a child of a create that failed permanently, so Retry of the parent still remaps it', async () => {
+      const t = Date.now();
+      seed([
+        makeMutation({ clientId: 'tmp1', method: 'POST', url: '/crews/c1/packing', body: {}, createdAt: t }),
+        makeMutation({ clientId: 'kid', method: 'PUT', url: '/crews/c1/packing/tmp1', body: {}, createdAt: t + 1 }),
+      ]);
+      vi.mocked(api.post).mockRejectedValueOnce(new ApiClientError('bad', 400));
+      vi.mocked(api.put).mockResolvedValue({});
+
+      await drainQueue();
+
+      expect(api.put).not.toHaveBeenCalled();
+      expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['tmp1']);
+      expect(readPersisted().map((q) => q.clientId)).toEqual(['kid']);
+
+      vi.mocked(api.post).mockResolvedValue({ id: 'real1' });
+      await retryFailed(useUIStore.getState().failedSync[0]!);
+
+      expect(vi.mocked(api.put).mock.calls[0]![0]).toBe('/crews/c1/packing/real1');
+      expect(readPersisted()).toHaveLength(0);
+    });
+
     it('network timeouts never consume MAX_RETRIES and never surface as failed', async () => {
       seed([makeMutation({ clientId: 'a' })]);
       vi.mocked(api.put).mockRejectedValue(new ApiClientError('Request timed out', 0, undefined, undefined, true));
@@ -526,9 +588,9 @@ describe('offlineQueue', () => {
       expect(readPersisted()).toHaveLength(0);
     });
 
-    it('keeps the idempotency key and maybeSent flag across a retry', async () => {
-      seed([makeMutation({ clientId: 'a', idempotencyKey: 'key-1', maybeSent: true })]);
-      vi.mocked(api.put).mockRejectedValueOnce(new ApiClientError('Bad request', 400));
+    it('keeps the idempotency key and maybeSent flag when the edge retries ran out', async () => {
+      seed([makeMutation({ clientId: 'a', idempotencyKey: 'key-1', maybeSent: true, edgeRetries: MAX_EDGE_RETRIES - 1 })]);
+      vi.mocked(api.put).mockRejectedValueOnce(new ApiClientError('Bad gateway', 502));
       await drainQueue();
       await flush();
       useUIStore.setState({ offlineMode: true });
@@ -536,6 +598,36 @@ describe('offlineQueue', () => {
       await retryFailed(useUIStore.getState().failedSync[0]!);
 
       expect(readPersisted()[0]).toMatchObject({ idempotencyKey: 'key-1', maybeSent: true });
+    });
+
+    it('mints a fresh key after a definite 4xx even when an earlier attempt was held', async () => {
+      const clientId = `POST:/crews/crew-${'0'.repeat(36)}/expenses:${'1'.repeat(36)}`;
+      seed([makeMutation({ clientId, idempotencyKey: 'key-1', maybeSent: true })]);
+      vi.mocked(api.put).mockRejectedValueOnce(new ApiClientError('Forbidden', 403));
+      await drainQueue();
+      await flush();
+      useUIStore.setState({ offlineMode: true });
+
+      await retryFailed(useUIStore.getState().failedSync[0]!);
+
+      const key = readPersisted()[0]!.idempotencyKey!;
+      expect(key).not.toBe('key-1');
+      expect(key.length).toBeLessThanOrEqual(128);
+      expect(readPersisted()[0]!.maybeSent).toBeFalsy();
+    });
+
+    it('mints a fresh idempotency key on retry unless the attempt may have been sent', async () => {
+      seed([makeMutation({ clientId: 'a', idempotencyKey: 'key-1' })]);
+      vi.mocked(api.put).mockRejectedValueOnce(new ApiClientError('Forbidden', 403));
+      await drainQueue();
+      await flush();
+      useUIStore.setState({ offlineMode: true });
+
+      await retryFailed(useUIStore.getState().failedSync[0]!);
+
+      const key = readPersisted()[0]!.idempotencyKey;
+      expect(key).toBeTruthy();
+      expect(key).not.toBe('key-1');
     });
 
     it('caps persisted failed items and serializes concurrent writes', async () => {

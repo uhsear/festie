@@ -3024,11 +3024,11 @@
                   "password": {
                     "type": "string",
                     "minLength": 8,
-                    "maxLength": 200
+                    "maxLength": 100
                   },
                   "confirmPassword": {
                     "type": "string",
-                    "maxLength": 200
+                    "maxLength": 100
                   },
                   "email": {
                     "type": "string",

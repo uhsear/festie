@@ -395,7 +395,7 @@ name is rejected before a connection is opened.
 
 ### Windows local development
 
-`scripts/test:db:migrate` in `package.json` uses a bash `for` loop. On Windows, run it inside WSL2, Git Bash, or use the Docker approach (`npm run test:db:up`).
+`test:db:migrate` in `package.json` runs a Node script that uses the production migration runner, so it works on Windows, macOS and Linux without `psql`.
 
 `sharp` (image processing for avatars) requires native binaries. Windows users should build inside WSL2 to avoid native-module compile issues.
 

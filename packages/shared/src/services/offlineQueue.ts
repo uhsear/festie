@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, randomId } from './api';
 import { ApiClientError } from './apiError';
 import { classifyReplayFailure, parseRetryAfterMs, MAX_RETRIES, MAX_EDGE_RETRIES } from './errors';
 import { getStorage } from '../platform/storage';
@@ -366,7 +366,7 @@ export function rewriteChildUrl(url: string, tempId: string, realId: string): st
 }
 
 /** Replace every occurrence of the temp id in a string, or in any string inside a JSON body. */
-function remapTempId<T>(value: T, tempId: string, realId: string): T {
+export function remapTempId<T>(value: T, tempId: string, realId: string): T {
   if (typeof value === 'string') return rewriteChildUrl(value, tempId, realId) as T;
   if (Array.isArray(value)) return value.map((v) => remapTempId(v, tempId, realId)) as T;
   if (value && typeof value === 'object') {
@@ -375,6 +375,14 @@ function remapTempId<T>(value: T, tempId: string, realId: string): T {
     ) as T;
   }
   return value;
+}
+
+/** True when the entry's URL or body mentions any of the given clientIds (a child of an unsent create). */
+export function referencesClientId(m: { url?: string; body?: unknown }, ids: ReadonlySet<string>): boolean {
+  if (ids.size === 0) return false;
+  const haystack = `${m.url ?? ''}${m.body === undefined ? '' : JSON.stringify(m.body)}`;
+  for (const id of ids) if (haystack.includes(id)) return true;
+  return false;
 }
 
 let _draining = false;
@@ -397,10 +405,17 @@ export async function drainQueue(): Promise<void> {
   _draining = true;
   try {
     const snapshot = (await withQueueLock(() => readQueue())).sort((a, b) => a.createdAt - b.createdAt);
+    // Entries that stay queued after a transient or rate-limited failure. Their children still
+    // carry the temp id, so replaying them now would 404 permanently: hold them for the next drain.
+    const unsent = new Set<string>();
     for (const queued of snapshot) {
       // Re-read: an earlier entry's temp-id remap may have rewritten this one since the snapshot.
       const m = (await withQueueLock(() => readQueue())).find((q) => q.clientId === queued.clientId) ?? queued;
-      if ((m.notBefore ?? 0) > Date.now()) continue;
+      if ((m.notBefore ?? 0) > Date.now()) {
+        unsent.add(m.clientId);
+        continue;
+      }
+      if (referencesClientId(m, unsent)) continue;
       try {
         const serverResponse = await replay(m);
         await withQueueLock(async () => {
@@ -444,6 +459,7 @@ export async function drainQueue(): Promise<void> {
           // Transient: wait out Retry-After, no retry consumed (7-day age-out still bounds it).
           const waitMs = parseRetryAfterMs((err as { retryAfter?: number | string | null }).retryAfter) ?? DEFAULT_RATE_LIMIT_WAIT_MS;
           await patchQueued(m.clientId, { notBefore: Date.now() + waitMs });
+          unsent.add(m.clientId);
         } else if (outcome === 'hold-network' || outcome === 'hold-edge') {
           // Weak signal, not a server verdict (an edge 5xx means the origin is down): keep the
           // entry, retry next drain, and without burning MAX_RETRIES. The attempt may have
@@ -465,9 +481,16 @@ export async function drainQueue(): Promise<void> {
             const queue = (await readQueue()).filter((q) => q.clientId !== m.clientId);
             await writeQueue(queue);
           });
-          recordFailed(m, shortError(err));
+          // A definite 4xx means no write was applied under this key, so Retry may mint a fresh one;
+          // maybeSent then only stays set for ambiguous outcomes (edge or retry exhaustion).
+          const status = (err as { status?: number } | null)?.status;
+          const definite = typeof status === 'number' && status >= 400 && status < 500;
+          recordFailed(definite ? { ...m, maybeSent: false } : m, shortError(err));
+          // Children keep the temp id: hold them so Retry of this parent can still remap them.
+          unsent.add(m.clientId);
         } else {
           await patchQueued(m.clientId, { retries: (m.retries ?? 0) + 1 });
+          unsent.add(m.clientId);
         }
       }
     }
@@ -477,19 +500,35 @@ export async function drainQueue(): Promise<void> {
 }
 
 /**
+ * A new Idempotency-Key for a user-initiated retry. The server caches every <500
+ * response under the old key for 5 minutes, so reusing it would replay the earlier
+ * 4xx verdict even after its cause is fixed. A bare UUID: the server ignores keys over
+ * 128 characters, and crew-scoped POST clientIds are already ~100.
+ */
+export function freshIdempotencyKey(): string {
+  return randomId();
+}
+
+/**
  * Re-enqueue a previously-failed item (the UI's "retry" button) and clear it
- * from failedSync. The next drain (or reconnect) will replay it.
+ * from failedSync. The next drain (or reconnect) will replay it. A fresh key is
+ * minted unless the earlier attempt may have reached the server (maybeSent): then
+ * the old key still dedups a duplicate. A definite 4xx clears maybeSent in drain.
  */
 export async function retryFailed(item: FailedSyncRecord): Promise<void> {
   const method = String(item.method).toUpperCase() as QueuedMethod;
+  // Children held behind this create are older than a fresh entry would be; slot the retry in front
+  // of them so the drain sends the parent first and its temp-id remap reaches them.
+  const held = (await withQueueLock(() => readQueue())).filter((q) => referencesClientId(q, new Set([item.clientId])));
   await enqueueMutation({
     clientId: item.clientId,
-    idempotencyKey: item.idempotencyKey,
+    idempotencyKey: item.maybeSent ? item.idempotencyKey : freshIdempotencyKey(),
     maybeSent: item.maybeSent,
     url: item.url,
     method,
     body: item.body,
     label: item.label,
+    ...(held.length ? { createdAt: Math.min(...held.map((q) => q.createdAt)) - 1 } : {}),
   });
   // Drop the persisted copy so a synced retry does not come back as failed on the
   // next hydrate; a retry that fails again is re-persisted by recordFailed.

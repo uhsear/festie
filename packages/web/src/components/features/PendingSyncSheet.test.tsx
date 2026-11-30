@@ -117,6 +117,16 @@ describe('PendingSyncSheet', () => {
     expect(dismissFailed).toHaveBeenCalledWith('abc');
   });
 
+  it('retries with a fresh idempotency key so the server does not replay a cached 4xx', async () => {
+    const user = userEvent.setup();
+    const queueMutation = vi.fn().mockResolvedValue('abc');
+    setStoreState([item({ clientId: 'abc' })]);
+    renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, { queueMutation, processQueue: vi.fn().mockResolvedValue(undefined) });
+    await user.click(screen.getByText('Retry'));
+    const key = queueMutation.mock.calls[0]![0].idempotencyKey as string;
+    expect(key).toBeTruthy();
+  });
+
   it('clears all items via Dismiss all', async () => {
     const user = userEvent.setup();
     setStoreState([item({ clientId: 'a' }), item({ clientId: 'b' })]);

@@ -113,6 +113,13 @@ describe('festivalDataStore', () => {
       expect(useFestivalDataStore.getState().isLoading).toBe(false);
     });
 
+    it('treats a null response body as a load failure', async () => {
+      vi.mocked(api.get).mockResolvedValueOnce(null);
+      await expect(useFestivalDataStore.getState().loadFestivals()).rejects.toThrow();
+      expect(useFestivalDataStore.getState().festivals).toEqual([]);
+      expect(useFestivalDataStore.getState().error).toBe("Couldn't load festivals");
+    });
+
     it('handles non-Error thrown values', async () => {
       vi.mocked(api.get).mockRejectedValueOnce('string error');
       await expect(useFestivalDataStore.getState().loadFestivals()).rejects.toBe('string error');

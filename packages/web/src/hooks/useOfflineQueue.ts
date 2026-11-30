@@ -6,6 +6,8 @@ import {
   parseRetryAfterMs,
   classifyReplayFailure,
   rewriteChildUrl,
+  referencesClientId,
+  remapTempId,
   hydrateFailedSync,
   surfaceFailedSync,
   readQueueRaw,
@@ -257,6 +259,15 @@ async function updateMutation(id: number, updates: Partial<QueuedMutation>): Pro
   }
 }
 
+/** Swap a parent's temp id for its real id in a queued write's URL and body. */
+function remapChild(m: QueuedMutation, fromId: string, toId: string): QueuedMutation {
+  return {
+    ...m,
+    ...(m.url ? { url: rewriteChildUrl(m.url, fromId, toId) } : {}),
+    ...(m.body ? { body: remapTempId(m.body, fromId, toId) } : {}),
+  };
+}
+
 /**
  * Point queued child writes at a parent's real server id once its create has
  * replayed (e.g. a vote queued against an offline poll's optimistic clientId).
@@ -269,8 +280,8 @@ async function rewritePendingUrls(fromId: string, toId: string): Promise<void> {
     try {
       const all = await idbRequest<QueuedMutation[]>(store.getAll());
       for (const m of all) {
-        if (m.status === 'pending' && m.url?.includes(fromId)) {
-          await idbRequest(store.put({ ...m, url: rewriteChildUrl(m.url, fromId, toId) }));
+        if (m.status === 'pending' && (m.url?.includes(fromId) || JSON.stringify(m.body ?? '').includes(fromId))) {
+          await idbRequest(store.put(remapChild(m, fromId, toId)));
         }
       }
     } catch (err) {
@@ -281,7 +292,7 @@ async function rewritePendingUrls(fromId: string, toId: string): Promise<void> {
     try {
       const queue: QueuedMutation[] = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
       const patched = queue.map((m) =>
-        m.status === 'pending' && m.url?.includes(fromId) ? { ...m, url: rewriteChildUrl(m.url, fromId, toId) } : m,
+        m.status === 'pending' ? remapChild(m, fromId, toId) : m,
       );
       localStorage.setItem('festie-offline-queue', JSON.stringify(patched));
     } catch (err) {
@@ -493,11 +504,17 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         // Parent clientId -> real id for creates replayed in this pass. The snapshot
         // above predates the storage rewrite, so its children are patched here too.
         const realIds = new Map<string, string>();
+        // Entries left queued after a transient or rate-limited failure. Children that still
+        // carry their temp id are held for the next drain: sent now they would 404 permanently.
+        const unsent = new Set<string>();
 
         for (const mutation of pending) {
-          if (mutation.url) {
-            for (const [fromId, toId] of realIds) mutation.url = mutation.url.replace(fromId, toId);
+          for (const [fromId, toId] of realIds) {
+            const next = remapChild(mutation, fromId, toId);
+            mutation.url = next.url;
+            mutation.body = next.body;
           }
+          if (referencesClientId(mutation, unsent)) continue;
           try {
             if (mutation.type === 'api' && mutation.url) {
               if (!apiFn || typeof apiFn !== 'function') {
@@ -591,6 +608,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               // and do not consume a retry; the 7-day prune still bounds it.
               const waitMs = parseRetryAfterMs((err as { retryAfter?: number | string | null }).retryAfter) ?? RETRY_BACKOFF_BASE;
               await new Promise((r) => setTimeout(r, Math.min(waitMs, 30_000)));
+              unsent.add(mutation.clientId);
               continue;
             }
             const retries = (mutation.retries || 0) + 1;
@@ -626,6 +644,8 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               } else {
                 removeMutationByClientId(mutation.clientId);
               }
+              // Children keep the temp id: hold them so Retry of this parent can still remap them.
+              unsent.add(mutation.clientId);
             } else {
               // Temporary failure: retry with backoff — bump retries in whichever
               // backend holds this entry.
@@ -636,6 +656,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               }
               // Wait before next attempt
               await new Promise((r) => setTimeout(r, RETRY_BACKOFF_BASE * Math.pow(2, retries - 1)));
+              unsent.add(mutation.clientId);
             }
           }
         }

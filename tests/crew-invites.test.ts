@@ -460,6 +460,26 @@ describe('routes/crew-invites.js — POST /join', () => {
     assert.equal(res.body.error.message, "You're already in 3 crews for this festival. Leave one to join this crew.");
   });
 
+  test('returns 400 MAX_LIMIT_REACHED when addMember refuses with crew-limit', async () => {
+    const { app } = await buildInviteApp({
+      stores: {
+        crews: {
+          getByInviteCode: mock.fn(async () => ({ ...DEFAULT_CREW })),
+          getMember: mock.fn(async () => null),
+          listByUserAndFestival: mock.fn(async () => []),
+          getMemberCount: mock.fn(async () => 0),
+          addMember: mock.fn(async () => 'crew-limit'),
+        },
+      },
+    });
+
+    const res = await request(app).post('/join').send({ inviteCode: 'ABC123' });
+
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, 'MAX_LIMIT_REACHED');
+    assert.match(res.body.error.message, /already in 3 crews/);
+  });
+
   // ── Edge case: crew is full ───────────────────────────────────────
   test('returns 400 when crew is full', async () => {
     const fullCrew = { ...DEFAULT_CREW, maxMembers: 5 };
@@ -971,6 +991,6 @@ describe('routes/crew-invites.js -- locked crew (T54)', () => {
     assert.equal(res.status, 200);
     const args = (addMember.mock.calls as any[])[0].arguments;
     assert.equal(args[1], DEFAULT_CREW.maxMembers);
-    assert.deepEqual(args[2], { inviteJoin: true });
+    assert.deepEqual(args[2], { inviteJoin: true, maxCrewsPerFestival: 3 });
   });
 });

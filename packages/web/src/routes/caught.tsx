@@ -14,12 +14,14 @@ import {
   findSetsToAdd,
   formatTime,
   isWrapUnlocked,
+  festivalLoadState,
   isWrapUpcoming,
   lineupFromDays,
   resolveFestivalTimeZone,
 } from '@festie/shared/utils';
 import { Music } from 'lucide-react';
 import EmptyState from '../components/ui/EmptyState';
+import FestivalLoadError from '../components/features/FestivalLoadError';
 import Skeleton from '../components/ui/Skeleton';
 import RatingButtons from '../components/features/RatingButtons';
 import SeenToggle from '../components/features/SeenToggle';
@@ -53,7 +55,9 @@ export default function CaughtPage() {
 function CaughtPageInner() {
   const search = useSearch({ from: '/caught' });
   const festivalId = useRouteFestivalId(search.festival);
+  const loadState = useFestivalStore((s) => festivalLoadState(s));
   if (!festivalId) {
+    if (loadState === 'error') return <FestivalLoadError />;
     return (
       <EmptyState
         headingLevel={1}

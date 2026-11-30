@@ -19,10 +19,9 @@ import {
   confirmPaidMessage,
   settlementPayments,
   describePayment,
-  formatCents,
   paymentsToConfirm,
   expenseTrailLine,
-  expenseShareCents,
+  expenseShareLine,
   actualExpenses as selectActualExpenses,
   plannedExpenses as selectPlannedExpenses,
   sumExpenseAmounts,
@@ -325,7 +324,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
           currentUserId={currentUserId}
           currency={currency}
           busy={addExpense.isPending}
-          onSubmit={(request) => addExpense.mutate(request)}
+          onSubmit={(request) => addExpense.mutateAsync(request)}
           onCancel={() => setShowForm(false)}
         />
       )}
@@ -461,7 +460,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
             editTarget.paid_by === currentUserId || editTarget.created_by === currentUserId || isOwner
           }
           busy={editExpense.isPending}
-          onSubmit={(request) => editExpense.mutate({ id: editTarget.id, request })}
+          onSubmit={(request) => editExpense.mutateAsync({ id: editTarget.id, request })}
           onCancel={() => setEditTarget(null)}
         />
       )}
@@ -489,7 +488,6 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
         <div className="space-y-2">
           {visibleExpenses.map((e, i) => {
             const cat = expenseCategoryFor(e.category);
-            const shareCents = expenseShareCents(e, currentUserId, memberIds);
             const mayRemove = e.paid_by === currentUserId || e.created_by === currentUserId || isOwner;
             return (
               <ExpenseItem
@@ -506,7 +504,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
                 optimistic={e._optimistic}
                 currency={currency}
                 shareLine={
-                  e.planned ? null : shareCents === null ? 'Not in your split' : `Your share ${formatCents(shareCents, currency)}`
+                  expenseShareLine(e, currentUserId, memberIds, currency)
                 }
                 trailLine={expenseTrailLine(e, members)}
                 canEdit={!e._optimistic}

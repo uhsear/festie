@@ -100,16 +100,6 @@ const SIGNED_IN_ROUTES = [
   '/wrap',
 ] as const;
 
-// Known WCAG 2.5.3 (label in name) defects: the aria-label does not contain the visible text as one phrase.
-// Only these nodes are ignored. Fix in packages/web/src/components/crew/CrewTabContent.tsx and CrewTotemCard.tsx
-// (their unit tests pin the current labels), then drop the entries.
-const SIGNED_IN_BASELINE: Partial<Record<(typeof SIGNED_IN_ROUTES)[number], readonly BaselineEntry[]>> = {
-  '/crew?tab=plan': [
-    { rule: 'label-content-name-mismatch', nodeHtml: /aria-label="(View your crew's pla|Compare crew schedul)/ },
-  ],
-  '/crew?tab=money': [{ rule: 'label-content-name-mismatch', nodeHtml: /aria-label="Set a crew totem"/ }],
-};
-
 test.describe('accessibility (axe) — signed-in routes', () => {
   test.beforeEach(async ({ app, page }) => {
     const username = `a11y_${Date.now()}`;
@@ -122,7 +112,7 @@ test.describe('accessibility (axe) — signed-in routes', () => {
     test(`no serious/critical a11y violations on ${route}`, async ({ app, page }) => {
       await page.goto(`${app.baseUrl}${route}`);
       await waitForShell(page);
-      await expectNoGatingViolations(page, route, SIGNED_IN_BASELINE[route]);
+      await expectNoGatingViolations(page, route);
     });
   }
 

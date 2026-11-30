@@ -314,9 +314,13 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
         : undefined
       : undefined;
 
+  // isPending reaches the render a tick late, so a double-click would send twice.
+  const submitInFlight = useRef(false);
+  const releaseSubmit = { onSettled: () => { submitInFlight.current = false; } };
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!label.trim() || !location.trim() || meetAtError) return;
+    if (submitInFlight.current || !label.trim() || !location.trim() || meetAtError) return;
     const payload: MeetingPointPayload = {
       label: label.trim(),
       location: location.trim(),
@@ -349,9 +353,11 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
         reset();
         return;
       }
-      updatePoint.mutate({ id: editingId, payload: changed });
+      submitInFlight.current = true;
+      updatePoint.mutate({ id: editingId, payload: changed }, releaseSubmit);
     } else {
-      createPoint.mutate(payload);
+      submitInFlight.current = true;
+      createPoint.mutate(payload, releaseSubmit);
     }
   }
 
