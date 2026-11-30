@@ -4,7 +4,6 @@
  */
 import crypto from 'crypto';
 import path from 'path';
-import fs from 'fs';
 
 import sharp from 'sharp';
 
@@ -13,6 +12,7 @@ import { buildFestivalOgSvg } from '../lib/helpers/share-og-image.js';
 import { renderInviteJoinPage, renderInviteErrorPage, renderInviteIcs, INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
 import { loadInvitePreview } from '../lib/invite-preview.js';
 import { actsDayCoverage } from '../lib/lineup.js';
+import { resolveSpaIndex } from '../lib/malformed-url';
 import type { RouteDeps } from '../lib/types';
 
 // Public festival page slug (migration 094). Checked before any query; upper case fails too.
@@ -199,11 +199,7 @@ export default function createPageRoutes(deps: RouteDeps) {
   // SPA fallback - serve index.html for non-API, non-static routes.
   // Prefer React dist/index.html when the Vite build exists; fall back
   // to legacy public/index.html otherwise.
-  // ponytail: config.WEB_DIST is the prod source (set by loadConfig); the || keeps
-  // partial/test configs from throwing on path.join(undefined).
-  const webDist = config.WEB_DIST || path.join(config.PUBLIC_DIR, '..', 'packages', 'web', 'dist');
-  const _reactIndex = path.join(webDist, 'index.html');
-  const _spaIndex = fs.existsSync(_reactIndex) ? _reactIndex : path.join(config.PUBLIC_DIR, 'index.html');
+  const _spaIndex = resolveSpaIndex(config);
   router.get('/{*splat}', (req: any, res: any, next: any) => {
     if (req.path.startsWith('/uploads/')) {
       return res.status(404).end();

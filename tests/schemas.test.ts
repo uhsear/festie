@@ -943,3 +943,31 @@ describe('responseSchemas: serialized payloads parse', () => {
     assert.equal(bodyEnv.refreshToken, 'rt');
   });
 });
+
+describe('schemas: one password max length (100) and one message', () => {
+  const MSG = 'Password must be at most 100 characters';
+  const messages = (r: { success: boolean; error?: { issues: { message: string }[] } }) =>
+    r.success ? [] : r.error!.issues.map((i) => i.message);
+
+  it('register rejects 101 chars with the shared message', () => {
+    const pw = 'a'.repeat(101);
+    const r = schemas.register.safeParse({
+      username: 'testuser', password: pw, confirmPassword: pw,
+      dateOfBirth: '1995-01-01', tosAccepted: true, email: 'testuser@example.com',
+    });
+    assert.ok(messages(r).length > 0 && messages(r).every((m) => m === MSG));
+  });
+
+  it('reset-password rejects 101 chars with the shared message on both fields', () => {
+    const pw = 'a'.repeat(101);
+    const r = schemas.resetPasswordPublic.safeParse({ token: 't', newPassword: pw, confirmPassword: pw });
+    assert.ok(messages(r).length > 0 && messages(r).every((m) => m === MSG));
+    const paths = r.success ? [] : r.error.issues.map((i) => i.path[0]);
+    assert.ok(paths.includes('newPassword') && paths.includes('confirmPassword'));
+  });
+
+  it('reset-password accepts exactly 100 chars', () => {
+    const pw = 'a'.repeat(100);
+    assert.ok(schemas.resetPasswordPublic.safeParse({ token: 't', newPassword: pw, confirmPassword: pw }).success);
+  });
+});

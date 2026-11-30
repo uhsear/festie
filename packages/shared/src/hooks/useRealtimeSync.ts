@@ -8,6 +8,7 @@ import { useModerationStore } from '../stores/moderationStore';
 import type {
   ProfileUpdatedPayload,
   ProfileDeletedPayload,
+  FestivalCreatedPayload,
   FestivalIdPayload,
   PresenceUpdatePayload,
   CrewUpdatedPayload,
@@ -65,6 +66,15 @@ function createReloaders() {
     });
   };
 
+  const reloadFestivals = () => {
+    schedule('festivals', () => {
+      useFestivalDataStore
+        .getState()
+        .loadFestivals()
+        .catch(() => {});
+    });
+  };
+
   const reloadCrews = (crewId?: string) => {
     schedule('crews', () => {
       useCrewStore
@@ -89,7 +99,7 @@ function createReloaders() {
     }
   };
 
-  return { reloadProfiles, reloadFestival, reloadCrews, cancelAll };
+  return { reloadProfiles, reloadFestival, reloadFestivals, reloadCrews, cancelAll };
 }
 
 /**
@@ -97,6 +107,7 @@ function createReloaders() {
  * for web and mobile; each event has one source of truth:
  *   - pick:* / note:saved / profile:* -> festivalDataStore (patch in place, else reload)
  *   - crew:updated / crew:member-* -> crewStore reload; crew:status-updated patches it
+ *   - festival:created -> festival picker list reload
  *   - festival:updated (current festival only) / festival:set-* -> full festival reload
  *   - presence:update -> uiStore (no refetch)
  * Crew sub-feature, live-location and revocation events live in their own hooks.
@@ -125,7 +136,7 @@ export function useRealtimeStoreSync({
 
   useEffect(() => {
     if (!socket) return;
-    const { reloadProfiles, reloadFestival, reloadCrews, cancelAll } = reloaders;
+    const { reloadProfiles, reloadFestival, reloadFestivals, reloadCrews, cancelAll } = reloaders;
     const { setConnected, setOnlineUsers } = useUIStore.getState();
 
     // Patch a single profile's picks in place from the socket payload (which
@@ -170,6 +181,8 @@ export function useRealtimeStoreSync({
     const handleFestivalUpdated = (data: FestivalIdPayload) => {
       if (data?.id === useFestivalDataStore.getState().currentFestivalId) reloadFestival();
     };
+    // A new festival changes the picker list only; no festival is open on its account.
+    const handleFestivalCreated = (_data: FestivalCreatedPayload) => reloadFestivals();
     const handleSetAdded = (_data: FestivalIdPayload) => reloadFestival();
     const handleSetUpdated = (_data: FestivalIdPayload) => reloadFestival();
 
@@ -222,6 +235,7 @@ export function useRealtimeStoreSync({
     socket.on('crew:member-joined', handleCrewMemberAdded);
     socket.on('crew:member-left', handleCrewMemberRemoved);
     socket.on('crew:status-updated', handleCrewStatusUpdated);
+    socket.on('festival:created', handleFestivalCreated);
     socket.on('festival:updated', handleFestivalUpdated);
     socket.on('festival:set-added', handleSetAdded);
     socket.on('festival:set-updated', handleSetUpdated);
@@ -243,6 +257,7 @@ export function useRealtimeStoreSync({
       socket.off('crew:member-joined', handleCrewMemberAdded);
       socket.off('crew:member-left', handleCrewMemberRemoved);
       socket.off('crew:status-updated', handleCrewStatusUpdated);
+      socket.off('festival:created', handleFestivalCreated);
       socket.off('festival:updated', handleFestivalUpdated);
       socket.off('festival:set-added', handleSetAdded);
       socket.off('festival:set-updated', handleSetUpdated);

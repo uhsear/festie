@@ -46,6 +46,12 @@ describe('Toast', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('wraps the toasts in a named landmark so axe finds no content outside a region', () => {
+    setupMockToast([{ id: '1', message: 'Hello', type: 'info' }]);
+    render(<Toast />);
+    expect(screen.getByRole('region', { name: 'Notifications' })).toContainElement(screen.getByText('Hello'));
+  });
+
   it.each(['success', 'error', 'warning', 'info'] as const)(
     'renders a %s toast without a live role (the provider announces it)',
     (type) => {
@@ -155,7 +161,10 @@ describe('Toast', () => {
     setupMockToast([{ id: '1', message: 'Saved!', type: 'success' }]);
     const { container } = render(<Toast />);
     expect(container.querySelector('[aria-live]')).toBeNull();
-    expect(container.querySelector('[role]')).toBeNull();
+    // The landmark region is not a live role.
+    expect(container.querySelector('[role]:not([role="region"])')).toBeNull();
+    expect(container.firstElementChild).toHaveAttribute('role', 'region');
+    expect(container.firstElementChild).not.toHaveAttribute('aria-live');
   });
 
   it('hides the close icon from assistive tech and drops the solid-white hover', () => {

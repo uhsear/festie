@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   search: { festival: 'past1' } as { festival?: string },
   cards: [] as unknown[],
   toRate: [] as unknown[],
+  current: { id: 'cur', name: 'Current Fest' } as { id: string; name: string } | null,
+  festivalError: null as string | null,
   summarizePlan: vi.fn(() => ({ planned: 0, mustSees: 0, stages: 0, days: 0, hours: 0, clashes: [] })),
 }));
 
@@ -25,7 +27,13 @@ vi.mock('@festie/shared/services', () => ({ fetchWrap: mocks.get, fetchCrewWrap:
 vi.mock('@festie/shared/stores', () => {
   const state = {
     user: { id: 'u1', username: 'asir' },
-    currentFestival: { id: 'cur', name: 'Current Fest' },
+    get currentFestival() {
+      return mocks.current;
+    },
+    get error() {
+      return mocks.festivalError;
+    },
+    isLoading: false,
     festivals: [] as Array<{ id: string; slug?: string }>,
     activeCrew: null,
     selectCrew: vi.fn(),
@@ -46,6 +54,7 @@ vi.mock('@festie/shared/utils', async (orig) => ({
   summarizePlan: mocks.summarizePlan,
   wrapByline: () => null,
 }));
+vi.mock('../components/features/FestivalLoadError', () => ({ default: () => <p>load-error</p> }));
 vi.mock('../components/features/GuestTeaser', () => ({ default: () => null }));
 vi.mock('../components/ui/skeletons/WrapSkeleton', () => ({ default: () => <div>loading</div> }));
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
@@ -80,7 +89,18 @@ describe('WrapPage', () => {
     mocks.search = { festival: 'past1' };
     mocks.cards = [];
     mocks.toRate = [];
+    mocks.current = { id: 'cur', name: 'Current Fest' };
+    mocks.festivalError = null;
     mocks.summarizePlan.mockClear();
+  });
+
+  it('shows the festival load error with no festival when the list failed to load', () => {
+    mocks.search = {};
+    mocks.current = null;
+    mocks.festivalError = 'boom';
+    renderPage();
+    expect(screen.getByText('load-error')).toBeInTheDocument();
+    expect(screen.queryByText('Select a festival first')).toBeNull();
   });
 
   it('requests the wrap of the festival in the search param', async () => {

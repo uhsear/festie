@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CrewExpense } from '@festie/shared/types';
 import ExpenseForm from './ExpenseForm';
@@ -216,5 +216,39 @@ describe('ExpenseForm amount validation', () => {
     expect(screen.getByText("Amount can't be more than $99,999,999.99")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('ExpenseForm double submit', () => {
+  async function fill(onSubmit: () => Promise<unknown>) {
+    const props = { members, currentUserId: 'me', currency: 'USD', busy: false, onSubmit, onCancel: vi.fn() };
+    render(<ExpenseForm {...props} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Description'), 'dbl');
+    await user.type(screen.getByLabelText('Amount'), '3');
+    return user;
+  }
+
+  it('submits once on a double click while the save is pending, again after it settles', async () => {
+    let finish: () => void = () => {};
+    const onSubmit = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const user = await fill(onSubmit);
+    await user.dblClick(screen.getByRole('button', { name: 'Add' }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    finish();
+    await waitFor(async () => {
+      await user.click(screen.getByRole('button', { name: 'Add' }));
+      expect(onSubmit).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('allows a retry after a save that rejects without busy ever rendering', async () => {
+    const onSubmit = vi.fn(() => Promise.reject(new Error('offline')));
+    const user = await fill(onSubmit);
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(async () => {
+      await user.click(screen.getByRole('button', { name: 'Add' }));
+      expect(onSubmit.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
   });
 });

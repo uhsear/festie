@@ -18,7 +18,7 @@ function makeFakeSocket(connected: boolean) {
     },
     emit: vi.fn(),
   } as unknown as Socket;
-  return { socket, fire: (event: string) => handlers[event]?.() };
+  return { socket, fire: (event: string, data?: unknown) => handlers[event]?.(data) };
 }
 
 function render(connected: boolean) {
@@ -67,5 +67,14 @@ describe('useCrewRealtime crew room join', () => {
       useCrewStore.setState({ activeCrew: { id: 'c2' } as never });
     });
     expect(fake.socket.emit).toHaveBeenCalledWith('join:crew', { _v: 1, crewId: 'c2' }, expect.any(Function));
+  });
+});
+
+describe('useCrewRealtime photo album', () => {
+  it('applies a crew:photo-album-updated event to the open crew', () => {
+    useCrewStore.setState({ activeCrew: { id: 'c1', photoAlbumUrl: null } as never, crews: [] });
+    const { fire } = render(true);
+    act(() => fire('crew:photo-album-updated', { crewId: 'c1', photoAlbumUrl: 'https://photos.example/a' }));
+    expect(useCrewStore.getState().activeCrew?.photoAlbumUrl).toBe('https://photos.example/a');
   });
 });

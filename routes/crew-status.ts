@@ -73,7 +73,16 @@ export default function createCrewStatusRoutes(deps: RouteDeps) {
         const userId = req.user.userId;
         const { status, targetMeetingPointId, etaMinutes, note, position, capturedAt } = req.validatedBody;
 
-
+        // The column has no FK (a point deactivated later may dangle), but a new
+        // reference must name a point that belongs to THIS crew. Inactive points
+        // pass so an offline replay of a since-deactivated target still lands. Known limit: a point hard-deleted
+        // with its creator, or whose queued create failed, now 404s a replay.
+        if (targetMeetingPointId) {
+          const point = await stores.crews.meetingPoints.getById(targetMeetingPointId);
+          if (!point || point.crew_id !== crewId) {
+            return sendError(res, 404, 'Meeting point not found', ErrorCodes.NOT_FOUND);
+          }
+        }
         // 055: optional offline presence breadcrumb. NOT live GPS — a last-known
         // coord the member captured (often offline) that syncs on the next blip.
         // When a position arrives without an offline-stamped capturedAt, default

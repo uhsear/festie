@@ -258,9 +258,11 @@ export default function createCrewRoutes(deps: RouteDeps) {
     return null;
   }
 
+  // Returns 'crew-limit' when the atomic per-festival cap refused the insert.
   async function persistCrew(crewData: any) {
     if (stores.crews.createWithOwner) {
-      await stores.crews.createWithOwner(crewData);
+      const result = await stores.crews.createWithOwner(crewData, { maxCrewsPerFestival: MAX_CREWS_PER_FESTIVAL });
+      if (result === 'crew-limit') return 'crew-limit' as const;
     } else {
       await stores.crews.create(crewData);
       await stores.crews.addMember({ crewId: crewData.id, userId: crewData.createdBy, role: 'owner' });
@@ -314,7 +316,9 @@ export default function createCrewRoutes(deps: RouteDeps) {
         totemEmoji: cleanTotemEmoji,
       };
 
-      await persistCrew(crewData);
+      if ((await persistCrew(crewData)) === 'crew-limit') {
+        return sendError(res, 400, CREW_CAP_MESSAGE, ErrorCodes.MAX_LIMIT_REACHED);
+      }
       const crew = await stores.crews.getById(crewId);
       const members = await stores.crews.getMembers(crewId);
 
@@ -374,6 +378,11 @@ export default function createCrewRoutes(deps: RouteDeps) {
         const membership = await stores.crews.getMember(sourceCrewId, req.user.userId);
         if (!membership) return sendError(res, 403, 'Not a member of this crew', ErrorCodes.FORBIDDEN);
 
+        // Reform moves a crew to ANOTHER festival; the same one would duplicate it.
+        if (targetFestivalId === sourceCrew.festivalId) {
+          return sendError(res, 400, 'Choose a different festival to reform this crew into', ErrorCodes.INVALID_INPUT);
+        }
+
         // Target festival must exist (and not be deleted).
         const { rows: festivalRows } = await pool.query(
           'SELECT 1 FROM festivals WHERE id = $1 AND deleted_at IS NULL AND published_at IS NOT NULL',
@@ -418,8 +427,12 @@ export default function createCrewRoutes(deps: RouteDeps) {
           }
           const newCrewId = createOpaqueId('crew');
           const inviteCode = await generateUniqueInviteCode(stores);
+          const findReformed = async () =>
+            ((await stores.crews.listByUserAndFestival(req.user.userId, targetFestivalId)) || []).find(
+              (c: any) => c.reformedFrom === sourceCrewId && c.createdBy === req.user.userId,
+            );
           try {
-            await persistCrew({
+            const persisted = await persistCrew({
               id: newCrewId,
               festivalId: targetFestivalId,
               name: sanitizeString(sourceCrew.name, 60) || sourceCrew.name,
@@ -429,7 +442,13 @@ export default function createCrewRoutes(deps: RouteDeps) {
               maxMembers: sourceCrew.maxMembers || DEFAULT_CREW_MAX_MEMBERS,
               reformedFrom: sourceCrewId,
             });
-            newCrew = await stores.crews.getById(newCrewId);
+            if (persisted === 'crew-limit') {
+              // A concurrent reform may have filled the cap with this very crew: reuse it.
+              newCrew = await findReformed();
+              if (!newCrew) return sendError(res, 400, CREW_CAP_MESSAGE, ErrorCodes.MAX_LIMIT_REACHED);
+            } else {
+              newCrew = await stores.crews.getById(newCrewId);
+            }
           } catch (persistErr) {
             // Lost the reform race: a concurrent/retried request already inserted
             // the crew for this (createdBy, festivalId, reformedFrom) and won the
@@ -441,10 +460,7 @@ export default function createCrewRoutes(deps: RouteDeps) {
             // e.g. an unrelated unique collision) is unexpected — rethrow to the
             // outer 500 handler.
             if ((persistErr as NodeJS.ErrnoException)?.code !== '23505') throw persistErr;
-            const raced = await stores.crews.listByUserAndFestival(req.user.userId, targetFestivalId);
-            newCrew = (raced || []).find(
-              (c: any) => c.reformedFrom === sourceCrewId && c.createdBy === req.user.userId,
-            );
+            newCrew = await findReformed();
             if (!newCrew) throw persistErr;
           }
           if (!newCrew) {

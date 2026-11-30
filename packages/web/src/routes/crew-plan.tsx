@@ -143,8 +143,8 @@ function CrewPlanContent() {
       <BackLink />
 
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div>
-          <h1 className="text-xl font-display font-bold text-text-primary">{crew.name}’s plan</h1>
+        <div className="min-w-0">
+          <h1 className="text-xl font-display font-bold text-text-primary break-words">{crew.name}’s plan</h1>
           <p className="text-sm text-text-secondary">
             {hub.festivalName ? `${hub.festivalName} · ` : ''}
             {memberLabel}
@@ -165,8 +165,8 @@ function CrewPlanContent() {
         <Card.Body>
           {meetingPoint ? (
             <div className="space-y-1">
-              <p className="text-text-primary font-medium">{meetingPoint.label}</p>
-              <p className="text-sm text-text-secondary">{meetingPoint.location}</p>
+              <p className="text-text-primary font-medium break-words">{meetingPoint.label}</p>
+              <p className="text-sm text-text-secondary break-words">{meetingPoint.location}</p>
               {meetingPoint.meet_at && (
                 <p className="text-sm text-accent-aqua font-medium">
                   {
@@ -199,9 +199,9 @@ function CrewPlanContent() {
         <Card.Body>
           {crew.homeBaseLocation || crew.homeBaseTime ? (
             <div className="space-y-1">
-              {crew.homeBaseLocation && <p className="text-text-primary font-medium">{crew.homeBaseLocation}</p>}
+              {crew.homeBaseLocation && <p className="text-text-primary font-medium break-words">{crew.homeBaseLocation}</p>}
               {crew.homeBaseTime && (
-                <p className="text-sm text-text-secondary">
+                <p className="text-sm text-text-secondary break-words">
                   {formatTimeOrRaw(crew.homeBaseTime)}
                 </p>
               )}

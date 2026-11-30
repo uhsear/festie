@@ -79,6 +79,16 @@ describe('RouteErrorBoundary', () => {
     expect(screen.getByText('Something broke')).toBeInTheDocument();
   });
 
+  it('renders the generic heading when the router passes a non-Error value', () => {
+    render(<RouteErrorBoundary error={'boom'} reset={vi.fn()} />);
+    expect(screen.getByText('Something broke')).toBeInTheDocument();
+  });
+
+  it('renders the generic heading when the router passes null', () => {
+    render(<RouteErrorBoundary error={null} reset={vi.fn()} />);
+    expect(screen.getByText('Something broke')).toBeInTheDocument();
+  });
+
   it('has role=alert for accessibility', () => {
     const error = new Error('Crash');
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);

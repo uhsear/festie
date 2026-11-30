@@ -58,6 +58,7 @@ import type {
   SosRaisedPayload,
   SosClearedPayload,
   SosSeenPayload,
+  CrewPhotoAlbumUpdatedPayload,
 } from '../types/socket-events';
 
 export interface UseCrewRealtimeOptions {
@@ -217,8 +218,14 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       useLiveLocationStore.getState().applySosSeen(data.raiserId, data.seenBy);
     };
 
+    // Written straight to the store, like sos:seen: the album link lives on the crew record.
+    const handlePhotoAlbumUpdated = (data: CrewPhotoAlbumUpdatedPayload) => {
+      useCrewStore.getState().applyPhotoAlbumUpdate(data.crewId, { photoAlbumUrl: data.photoAlbumUrl });
+    };
+
     // ── Register listeners ──────────────────────────────────────────────────
     socket.on('crew:home-base-updated', handleHomeBaseUpdated);
+    socket.on('crew:photo-album-updated', handlePhotoAlbumUpdated);
     socket.on('crew:meeting-point-created', handleMeetingPointUpsert);
     socket.on('crew:meeting-point-updated', handleMeetingPointUpsert);
     socket.on('crew:meeting-point-removed', handleMeetingPointRemoved);
@@ -273,6 +280,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     // ── Cleanup ─────────────────────────────────────────────────────────────
     return () => {
       socket.off('crew:home-base-updated', handleHomeBaseUpdated);
+      socket.off('crew:photo-album-updated', handlePhotoAlbumUpdated);
       socket.off('crew:meeting-point-created', handleMeetingPointUpsert);
       socket.off('crew:meeting-point-updated', handleMeetingPointUpsert);
       socket.off('crew:meeting-point-removed', handleMeetingPointRemoved);

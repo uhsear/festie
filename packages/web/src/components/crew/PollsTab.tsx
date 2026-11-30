@@ -300,6 +300,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="What should we decide?"
+            maxLength={500}
             required
           />
           <div>
@@ -315,6 +316,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
                     onChange={(e) => updateOpt(i, e.target.value)}
                     placeholder={`Option ${i + 1}`}
                     aria-label={`Poll option ${i + 1}`}
+                    maxLength={200}
                     required
                   />
                   {options.length > 2 && (

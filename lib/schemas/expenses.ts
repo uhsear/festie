@@ -25,7 +25,7 @@ export const expenseAmount = z
 
 export const expenseCreateSchema = z
   .object({
-    description: z.string().min(1).max(200),
+    description: z.string().trim().min(1).max(200),
     amount: expenseAmount,
     // User IDs are TEXT (e.g. "user-<uuid>"), not integers — clients send strings.
     // Typing these as numbers 400'd every real expense create/settle.

@@ -233,6 +233,20 @@ describe('CrewPlanView', () => {
     expect(label).not.toHaveClass('truncate');
   });
 
+  it('wraps long unbroken crew, meeting and home base text inside the card', () => {
+    const long = 'X'.repeat(120);
+    const crew = { ...baseCrew(), name: long, homeBaseLocation: long, homeBaseTime: long };
+    activeCrew.crew = crew;
+    Object.assign(hubState, baseHub({ crew, meetingPoint: { id: 'mp1', label: long, location: long, meet_at: null } }));
+    render(<CrewPlanView />);
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(title).toHaveClass('break-words');
+    expect(title.parentElement).toHaveClass('min-w-0');
+    const els = screen.getAllByText(long);
+    expect(els).toHaveLength(4);
+    for (const el of els) expect(el).toHaveClass('break-words');
+  });
+
   it('keeps the Up next link free of nested buttons', () => {
     render(<CrewPlanView />);
     const link = screen.getByText('Disclosure').closest('a')!;

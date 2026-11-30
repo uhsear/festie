@@ -1,5 +1,5 @@
 import { afterEach, describe, test } from 'node:test';
-import { assert, Pool, startServer, registerUser, joinFestivalProfile, loginAdmin } from './_integration-helpers';
+import { assert, Pool, TRUSTED_MUTATION_HEADER, startServer, registerUser, joinFestivalProfile, loginAdmin } from './_integration-helpers';
 
 const servers: any[] = [];
 
@@ -43,6 +43,28 @@ describe('Integration — Admin festival tools', { concurrency: 1 }, () => {
       .send({ name: 'Renamed Fest', latitude: 28.5 })
       .expect(200);
     assert.deepEqual(await venueOf(), [null, null]);
+  });
+
+  test('rejects a set whose artist name is only whitespace and stores no festival', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const adminToken = await loginAdmin(server);
+    const name = 'Blank Artist Fest';
+
+    const res = await server.request
+      .post('/api/v1/admin/festivals')
+      .set('x-user-token', adminToken)
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({
+        name,
+        stages: [{ id: 'main', name: 'Main', color: '#ff0000' }],
+        days: [{ label: 'Day 1', date: '2026-07-15', sets: [{ stageId: 'main', startTime: '12:00', endTime: '13:00', artists: [{ name: '   ' }] }] }],
+      });
+    assert.equal(res.status, 400);
+    assert.match(JSON.stringify(res.body), /Every set requires an artist name/);
+
+    const list = await server.request.get('/api/v1/festivals').expect(200);
+    assert.ok(!JSON.stringify(list.body).includes(name));
   });
 
   test('counts picks and reminders per set and skips deleted profiles', async () => {

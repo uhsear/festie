@@ -111,9 +111,7 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://test_user:test_password@localhost:5432/festie_test
         run: |
-          for migration in migrations/*.sql; do
-            PGPASSWORD=test_password psql -v ON_ERROR_STOP=1 -h localhost -U test_user -d festie_test -f "$migration"
-          done
+          node --import tsx/esm scripts/ci/migrate-test-db.ts
 
       - name: Build web frontend
         working-directory: packages
