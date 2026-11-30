@@ -39,7 +39,12 @@ export function zonedWallTimeToMs(
     // Second pass: the offset at the resolved instant may differ across a DST
     // boundary — re-apply with the corrected offset if so.
     const offset2 = zoneOffsetMsAt(ms, timeZone);
-    if (offset2 !== offset1) ms = naiveUtc - offset2;
+    if (offset2 !== offset1) {
+      const candidate = naiveUtc - offset2;
+      // Round-trip fails only for a wall time in a spring-forward gap: shift it forward
+      // by using the pre-transition (smaller) offset, e.g. 02:00 -> 03:00 EDT.
+      ms = zoneOffsetMsAt(candidate, timeZone) === offset2 ? candidate : naiveUtc - Math.min(offset1, offset2);
+    }
     return ms;
   } catch {
     return NaN;
