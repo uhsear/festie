@@ -100,6 +100,16 @@ export function checkPasswordPolicy(
   return null;
 }
 
+/** True for a YYYY-MM-DD string that names a real calendar day ('2026-02-30' and '0000-00-00' are not). */
+export function isCalendarDate(value: unknown): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ''));
+  if (!match) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (year < 1) return false;
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+}
+
 interface FestivalIssueTarget {
   kind: 'festival' | 'stage' | 'day' | 'set';
   field?: 'name' | 'color' | 'id' | 'label' | 'date' | 'artist' | 'stageId' | 'startTime' | 'endTime' | 'sets' | 'lineup';
@@ -165,7 +175,19 @@ export function validateFestivalIssues(config: any, body: any): FestivalIssue[] 
   }
   const setIds = new Set();
   let dayIndex = 0;
+  const seenDates = new Set<string>();
   for (const day of body.days || []) {
+    const dayDate = typeof day?.date === 'string' ? day.date : '';
+    if (dayDate) {
+      const target: FestivalIssueTarget = { kind: 'day', field: 'date', dayIndex };
+      if (!isCalendarDate(dayDate)) {
+        add('day_date_invalid', `Day ${dayIndex + 1} has an invalid date: ${dayDate}`, target);
+      } else if (seenDates.has(dayDate)) {
+        add('day_date_duplicate', `Day ${dayIndex + 1} repeats the date ${dayDate}`, target);
+      } else {
+        seenDates.add(dayDate);
+      }
+    }
     if (day.sets && !Array.isArray(day.sets)) {
       add('day_sets_not_array', 'Day sets must be an array', { kind: 'day', field: 'sets', dayIndex });
     }
@@ -446,7 +468,7 @@ export function publishChecklist(config: any, festival: any, extras: { ambiguous
       ? { key: 'stages', status: 'warn', label: 'No stages yet. Add them before you add sets.' }
       : { key: 'stages', status: 'todo', label: 'Add at least one stage.' };
 
-  const undated = dayLabels((day) => !/^\d{4}-\d{2}-\d{2}$/.test(String(day?.date ?? '')));
+  const undated = dayLabels((day) => !isCalendarDate(day?.date));
   let daysItem: ChecklistItem = { key: 'days', status: 'done', label: `${plural(days.length, 'day')}, each with a date` };
   if (days.length === 0) daysItem = { key: 'days', status: 'todo', label: 'Add the festival days.' };
   else if (undated) daysItem = { key: 'days', status: 'todo', label: `Give every day a date. Missing: ${undated}.` };
