@@ -125,6 +125,12 @@ export function buildCrewQuerySink(queryClient: QueryClient): CrewRealtimeSink {
       sink.onActivityLogged(crewId);
       sink.onPackingChanged(crewId);
       sink.onRidesChanged(crewId);
+      // Statuses live in the zustand store, not TanStack Query, so refetchOnReconnect misses them.
+      if (useCrewStore.getState().activeCrew?.id !== crewId) return;
+      void useCrewStore
+        .getState()
+        .loadStatuses(crewId)
+        .catch((err) => console.warn('Crew statuses reload failed', err));
     },
   };
   return sink;
