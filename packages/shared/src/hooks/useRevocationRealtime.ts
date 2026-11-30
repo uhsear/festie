@@ -7,7 +7,9 @@
  *
  * The server emits `session:revoked` from routes/auth.ts, and both
  * `crew:access-revoked` and `crew:member-kicked` from routes/crew-members.ts
- * and routes/admin-bulk.ts, and `crew:deleted` from routes/crews.ts. Without these listeners a kicked member keeps a
+ * and routes/admin-bulk.ts, and `crew:deleted` from routes/crews.ts. It also
+ * handles `festival:deleted` (lib/emitter.ts) and `festival:access-revoked`
+ * (lib/presence.ts). Without these listeners a kicked member keeps a
  * phantom crew on screen and a revoked session keeps looking live until a
  * manual refresh — it reads as a security failure.
  *
@@ -26,16 +28,18 @@ import {
   applyCrewAccessRevoked,
   applyCrewDeleted,
   applyCrewMemberKicked,
+  applyFestivalAccessRevoked,
+  applyFestivalDeleted,
   applySessionRevoked,
 } from '../realtime/revocationHandlers';
-import { crewNoticeText } from '../utils/crewActivity';
+import { crewNoticeText, festivalNoticeText } from '../utils/crewActivity';
 
 export interface UseRevocationRealtimeOptions {
   /** The shared socket. Null while disconnected — the hook then does nothing. */
   socket: Socket | null;
   /** Platform navigation to the auth surface, run after local state is purged. */
   onSessionRevoked?: () => void;
-  /** Shows a notice when I was removed from a crew or the crew was deleted. */
+  /** Shows a notice when I was removed from a crew, the crew was deleted, or the open festival was deleted. */
   onCrewNotice?: (notice: { title: string; message: string }) => void;
 }
 
@@ -70,16 +74,37 @@ export function useRevocationRealtime({ socket, onSessionRevoked, onCrewNotice }
       if (result) onCrewNoticeRef.current?.(crewNoticeText('deleted', result.crewName));
     };
 
+    const handleFestivalDeleted = (data: { id: string }) => {
+      const result = applyFestivalDeleted(data?.id);
+      if (result) {
+        onCrewNoticeRef.current?.(festivalNoticeText('deleted', result.festivalName));
+      }
+    };
+
+    const handleFestivalAccessRevoked = (data: { festivalId: string; profileId?: string }) => {
+      // A festival delete sends this without a profileId, just before `festival:deleted`.
+      // Clearing the profile here would make web drop its socket and miss that event,
+      // so only a profile removal (payload carries profileId) is handled.
+      if (!data?.profileId) return;
+      if (applyFestivalAccessRevoked(data.festivalId)) {
+        onCrewNoticeRef.current?.(festivalNoticeText('access-revoked', null));
+      }
+    };
+
     socket.on('session:revoked', handleSessionRevoked);
     socket.on('crew:access-revoked', handleCrewAccessRevoked);
     socket.on('crew:member-kicked', handleCrewMemberKicked);
     socket.on('crew:deleted', handleCrewDeleted);
+    socket.on('festival:deleted', handleFestivalDeleted);
+    socket.on('festival:access-revoked', handleFestivalAccessRevoked);
 
     return () => {
       socket.off('session:revoked', handleSessionRevoked);
       socket.off('crew:access-revoked', handleCrewAccessRevoked);
       socket.off('crew:member-kicked', handleCrewMemberKicked);
       socket.off('crew:deleted', handleCrewDeleted);
+      socket.off('festival:deleted', handleFestivalDeleted);
+      socket.off('festival:access-revoked', handleFestivalAccessRevoked);
     };
   }, [socket]);
 }

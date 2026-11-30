@@ -3,9 +3,12 @@ import {
   applyCrewAccessRevoked,
   applyCrewDeleted,
   applyCrewMemberKicked,
+  applyFestivalAccessRevoked,
+  applyFestivalDeleted,
   applySessionRevoked,
 } from '../revocationHandlers';
 import { useCrewStore } from '../../stores/crewStore';
+import { useFestivalDataStore } from '../../stores/festivalDataStore';
 import { useAuthStore } from '../../stores/authStore';
 import { useLiveLocationStore } from '../../stores/liveLocationStore';
 import type { Crew, CrewMember, User } from '../../types/domain';
@@ -182,5 +185,52 @@ describe('applySessionRevoked', () => {
 
     await expect(applySessionRevoked(onRevoked)).rejects.toThrow('offline');
     expect(onRevoked).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('festival revocation', () => {
+  const fest = (id: string) => ({ id, name: `Fest ${id}` }) as never;
+  beforeEach(() => {
+    useFestivalDataStore.setState({
+      festivals: [fest('f1'), fest('f2')],
+      currentFestivalId: 'f1',
+      currentFestival: fest('f1'),
+      currentProfile: { id: 'p1' } as never,
+      allProfiles: [{ id: 'p1' } as never],
+      sets: [{ id: 's1' } as never],
+    });
+  });
+
+  it('festival deleted: drops it from the list and clears the open festival', () => {
+    expect(applyFestivalDeleted('f1')).toEqual({ festivalName: 'Fest f1' });
+    const s = useFestivalDataStore.getState();
+    expect(s.festivals.map((f) => f.id)).toEqual(['f2']);
+    expect(s.currentFestivalId).toBeNull();
+    expect(s.currentFestival).toBeNull();
+    expect(s.currentProfile).toBeNull();
+    expect(s.allProfiles).toEqual([]);
+    expect(s.sets).toEqual([]);
+  });
+
+  it('festival deleted: another festival only leaves the list, no notice', () => {
+    expect(applyFestivalDeleted('f2')).toBeNull();
+    const s = useFestivalDataStore.getState();
+    expect(s.festivals.map((f) => f.id)).toEqual(['f1']);
+    expect(s.currentFestivalId).toBe('f1');
+    expect(s.sets).toHaveLength(1);
+  });
+
+  it('access revoked: clears the profile but keeps the festival', () => {
+    expect(applyFestivalAccessRevoked('f1')).toBe(true);
+    const s = useFestivalDataStore.getState();
+    expect(s.currentProfile).toBeNull();
+    expect(s.allProfiles).toEqual([]);
+    expect(s.currentFestivalId).toBe('f1');
+    expect(s.festivals).toHaveLength(2);
+  });
+
+  it('access revoked: ignores a festival that is not open', () => {
+    expect(applyFestivalAccessRevoked('f2')).toBe(false);
+    expect(useFestivalDataStore.getState().currentProfile).not.toBeNull();
   });
 });
