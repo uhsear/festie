@@ -982,6 +982,13 @@ describe('lib/schemas — pollCreate setRefs and sosClear', () => {
     assert.equal(r.error!.issues[0]?.message, 'setRefs must match options');
   });
 
+  test('rejects duplicate option texts, ignoring case and surrounding space', () => {
+    const r = schemas.pollCreate.safeParse({ question: 'Q?', options: ['a', ' A '] });
+    assert.equal(r.success, false);
+    assert.deepEqual(r.error!.issues[0]?.path, ['options']);
+    assert.equal(r.error!.issues[0]?.message, 'Options must be different');
+  });
+
   test('sosClear keeps a trimmed raiserId and strips unknown keys', () => {
     assert.deepEqual(schemas.sosClear.parse({ raiserId: ' user-a ', extra: 1 }), { raiserId: 'user-a' });
     assert.deepEqual(schemas.sosClear.parse({}), {});
