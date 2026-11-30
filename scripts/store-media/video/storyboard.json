@@ -1,0 +1,72 @@
+{
+  "note": "PLAN.md section 4.1 (revision 2). Captions that quote a name, a number or a time are placeholders until they are read from the real clips and the renamed seed (D1).",
+  "duration": 23.5,
+  "fps": 30,
+  "targets": {
+    "ios": { "width": 886, "height": 1920, "file": "festie-app-preview-886x1920", "minDuration": 15, "maxDuration": 30, "bitrate": [10000000, 12000000] },
+    "play": { "width": 1080, "height": 1920, "file": "festie-play-promo-1080x1920", "minDuration": 15, "maxDuration": 30, "bitrate": [10000000, 12000000] }
+  },
+  "layout": {
+    "note": "Pixel values are for an 886 px wide frame and scale with the target width. bandHeight is absolute: both targets are 1920 px tall.",
+    "refWidth": 886,
+    "captureWidth": 764,
+    "bandHeight": 260,
+    "captionPx": 56,
+    "captionGap": 40,
+    "lockupHeight": 150,
+    "ground": "#0a0a0a",
+    "captionColor": "#eaeaf2",
+    "hairline": "rgba(255,255,255,.10)"
+  },
+  "beats": [
+    {
+      "id": 1, "start": 0.0, "end": 3.5, "screen": "Lineup cards",
+      "clip": "beat-1.mp4", "in": 0,
+      "caption": "Must. Not maybe.",
+      "framing": "band",
+      "framingNote": "Plan: full-bleed if the header area is empty. Confirm on the raw clip, then set framing to fullbleed and captionY."
+    },
+    {
+      "id": 2, "start": 3.5, "end": 8.0, "screen": "Picks timeline",
+      "clip": "beat-2.mp4", "in": 0,
+      "caption": "30 minutes, two stages.",
+      "framing": "band"
+    },
+    {
+      "id": 3, "start": 8.0, "end": 11.5, "screen": "Crew plan",
+      "clip": "beat-3.mp4", "in": 0,
+      "caption": "Ben's at the other stage.",
+      "framing": "band",
+      "framingNote": "Plan: full-bleed if empty. Confirm on the raw clip."
+    },
+    {
+      "id": 4, "start": 11.5, "end": 17.5, "screen": "Map",
+      "clip": "beat-4.mp4", "in": 0,
+      "caption": "Meet at the pin, not by text.",
+      "framing": "band"
+    },
+    {
+      "id": 5, "start": 17.5, "end": 21.5, "screen": "Now & Next",
+      "clip": "beat-5.mp4", "in": 0,
+      "caption": "Leave at 6:52 PM.",
+      "framing": "band",
+      "framingNote": "Plan: full-bleed if empty. Confirm on the raw clip. Read the time from the frame."
+    },
+    {
+      "id": 6, "start": 21.5, "end": 23.5, "screen": "End frame",
+      "holdLastFrameOf": 5, "dim": 0.4,
+      "caption": "Crew features\nneed an account.",
+      "captionNote": "Gate G2. Set caption to null if no shown feature needs an account.",
+      "lockup": true,
+      "framing": "band"
+    }
+  ],
+  "audio": {
+    "note": "PLAN.md section 1.6. Two generated stage loops. Times in seconds.",
+    "loopA": { "bpm": 100, "lowpassHz": 900, "openFrom": 12.5, "openTo": 17.0, "openHz": 8000 },
+    "loopB": { "bpm": 140, "lowpassHz": 900, "in": 4.6, "fadeFrom": 8.0, "fadeDuration": 1.0 },
+    "fadeOutFrom": 21.5,
+    "lufs": -16,
+    "maxTruePeak": -1
+  }
+}
