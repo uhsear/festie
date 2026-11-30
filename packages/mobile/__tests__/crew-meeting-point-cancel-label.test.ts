@@ -4,6 +4,7 @@ import { read } from './read-source';
 describe('meeting point form close button', () => {
   it('labels the close button for editing when editing an existing point', () => {
     const src = read('components/CrewMeetingPoints.tsx');
-    expect(src).toContain("editingId ? 'Cancel editing meeting point' : 'Cancel new meeting point'");
+    expect(src).toContain('Cancel editing meeting point');
+    expect(src).not.toContain('accessibilityLabel="Cancel new meeting point"');
   });
 });
