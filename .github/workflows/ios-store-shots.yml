@@ -85,6 +85,20 @@ jobs:
         working-directory: packages
         run: pnpm install --frozen-lockfile
 
+      # expo-modules-jsi 58.0.24 does not compile with Swift 6.2.4 (Xcode 26.3, the newest on
+      # macos-15): "sending 'slot' risks causing data races" in JavaScriptObject.swift, even in
+      # Swift 5 mode. Hand the closure the slot's address as an integer, which is Sendable. The edit
+      # touches only this runner's install, and the step fails if the line is not found, so an
+      # upstream fix shows up as a failure to delete.
+      - name: Patch expo-modules-jsi for Swift 6.2.4
+        working-directory: packages
+        run: |
+          FILE=$(find node_modules/.pnpm -path '*expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift' | head -1)
+          echo "Patching $FILE"
+          grep -q 'try encode(JavaScriptValue.Slot(slot), runtime)' "$FILE"
+          perl -0pi -e 's/(    try runtime\._withUnsafeGuaranteedRef \{ runtime in)/    let slotAddress = UInt(bitPattern: slot)\n$1/; s/try encode\(JavaScriptValue\.Slot\(slot\), runtime\)/try encode(JavaScriptValue.Slot(UnsafeMutablePointer<facebook.jsi.Value>(bitPattern: slotAddress)!), runtime)/' "$FILE"
+          sed -n 940,952p "$FILE"
+
       - name: Install backend deps (npm, repo root)
         run: npm ci
 
@@ -186,9 +200,7 @@ jobs:
           echo "Using workspace=$WORKSPACE scheme=$SCHEME"
 
       # Release build for the simulator SDK, no code signing. EXPO_PUBLIC_API_ORIGIN (job env) is
-      # inlined into the JS bundle here. SWIFT_VERSION=5.0 compiles every pod in the Swift 5 language
-      # mode: expo-modules-jsi 58.0.24 fails Swift 6.2.4 region isolation ("sending 'slot' risks
-      # causing data races") in JavaScriptObject.swift.
+      # inlined into the JS bundle here.
       - name: Build .app for the simulator
         working-directory: packages/mobile/ios
         # Expo's @ExpoModule scan has a fixed 5 s limit and times out on a busy runner.
