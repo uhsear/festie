@@ -10,6 +10,7 @@ import {
   validateRegister,
   type RegisterErrors,
   type RegisterField,
+  localIsoDate,
 } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
@@ -42,7 +43,7 @@ const FIELD_IDS: Record<RegisterField, string> = {
 // Screen order; the first invalid field in this order takes focus.
 const FIELD_ORDER: RegisterField[] = ['username', 'email', 'password', 'dateOfBirth', 'tosAccepted'];
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => localIsoDate();
 
 function RegisterPageInner() {
   const navigate = useNavigate();
