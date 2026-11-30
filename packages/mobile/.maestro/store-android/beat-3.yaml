@@ -1,0 +1,10 @@
+# Preview beat 3 (android-store-shots.yml): scroll the crew plan slowly.
+# The capture script records the screen while this flow runs.
+appId: us.festie.app
+---
+- swipe:
+    start: 50%, 70%
+    end: 50%, 40%
+    duration: 2500
+- waitForAnimationToEnd:
+    timeout: 3000

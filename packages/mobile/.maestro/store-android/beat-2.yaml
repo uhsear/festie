@@ -1,0 +1,15 @@
+# Preview beat 2 (android-store-shots.yml): on the timeline, give the second clash set a Must pick.
+# The capture script records the screen while this flow runs.
+appId: us.festie.app
+---
+- tapOn: "Nova Lemonade.*"
+- takeScreenshot: beat-2-after-tap
+- tapOn:
+    text: "Set priority for Nova Lemonade"
+    optional: true
+- tapOn:
+    text: "Must See"
+    optional: true
+- takeScreenshot: beat-2-after-must
+- waitForAnimationToEnd:
+    timeout: 4000

@@ -1,0 +1,7 @@
+# Store shot 8 candidate (android-store-shots.yml): the Wrap screen of the demo festival.
+# The demo seed has no ended festival yet, so this frame is a candidate only.
+appId: us.festie.app
+---
+- openLink: "festie://wrap"
+- waitForAnimationToEnd:
+    timeout: 15000

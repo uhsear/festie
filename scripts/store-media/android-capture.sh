@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# Captures the Google Play screenshots and the raw preview clips on the CI emulator.
+# android-store-shots.yml runs it inside the emulator-runner action, from the repo root, with the
+# runner-local backend up and seeded. It talks only to that backend (through 10.0.2.2) and adb.
+#
+# Env: APK, SHOTS_USERNAME, SHOTS_PASSWORD, SHOTS_TIME_ZONE, SEED_DATABASE_URL.
+# Output: shots/NN-name.png (raw 1080x2400 frames), video/beat-N.mp4, debug/*.png.
+
+set -u
+
+: "${APK:?Set APK to the release APK path}"
+: "${SHOTS_USERNAME:?Set SHOTS_USERNAME}"
+: "${SHOTS_PASSWORD:?Set SHOTS_PASSWORD}"
+: "${SHOTS_TIME_ZONE:?Set SHOTS_TIME_ZONE to the zone the seed printed}"
+: "${SEED_DATABASE_URL:?Set SEED_DATABASE_URL to the runner database}"
+
+ROOT=$PWD
+SHOTS=$ROOT/shots
+VIDEO=$ROOT/video
+DEBUG=$ROOT/debug
+FLOWS=$ROOT/packages/mobile/.maestro/store-android
+mkdir -p "$SHOTS" "$VIDEO" "$DEBUG"
+rc=0
+
+# One clean status bar for every frame: 9:41, full battery, full signal, no notification icons.
+demo_bar() {
+  adb shell settings put global sysui_demo_allowed 1
+  local send="adb shell am broadcast -a com.android.systemui.demo"
+  $send -e command enter >/dev/null
+  $send -e command clock -e hhmm 0941 >/dev/null
+  $send -e command battery -e level 100 -e plugged false -e powersave false >/dev/null
+  $send -e command notifications -e visible false >/dev/null
+  if [ "${1:-online}" = offline ]; then
+    # The offline frame must not show full bars beside the app's offline banner.
+    $send -e command network -e wifi hide -e mobile hide -e airplane show >/dev/null
+  else
+    $send -e command network -e airplane hide -e wifi show -e level 4 -e fully true >/dev/null
+    $send -e command network -e mobile show -e datatype none -e level 4 -e fully true >/dev/null
+  fi
+}
+
+# flow <file> [maestro args]: run one flow, with one retry because the hosted emulator stalls at times.
+flow() {
+  local file=$1 attempt
+  shift
+  for attempt in 1 2; do
+    if MAESTRO_CLI_NO_ANALYTICS=1 maestro test "$@" \
+      --test-output-dir="$DEBUG/maestro" --debug-output="$DEBUG/maestro" --flatten-debug-output \
+      "$FLOWS/$file"; then
+      return 0
+    fi
+    adb exec-out screencap -p > "$DEBUG/failed-${file%.yaml}-$attempt.png" || true
+    [ "$attempt" = 1 ] && echo "::warning::Maestro $file failed; retrying once after 15 s" && sleep 15
+  done
+  return 1
+}
+
+# shoot <name> <file> [maestro args]: run the flow, then capture the frame under the clean status bar.
+shoot() {
+  local name=$1 bar=online
+  shift
+  [ "$name" = 06-offline ] && bar=offline
+  if ! flow "$@"; then
+    echo "::error::Shot $name failed: flow $1 did not pass"
+    rc=1
+    return 1
+  fi
+  demo_bar "$bar"
+  sleep 2
+  adb exec-out screencap -p > "$SHOTS/$name.png"
+}
+
+# record <name> <file> [maestro args]: record the screen while the flow runs.
+record() {
+  local name=$1 pid
+  shift
+  demo_bar
+  adb shell screenrecord --bit-rate 20000000 --time-limit 120 "/sdcard/$name.mp4" &
+  pid=$!
+  sleep 2
+  flow "$@" || { echo "::error::Clip $name failed: flow $1 did not pass"; rc=1; }
+  sleep 1
+  adb shell pkill -INT screenrecord
+  wait "$pid"
+  sleep 2 # screenrecord writes the moov atom after the signal
+  adb pull "/sdcard/$name.mp4" "$VIDEO/$name.mp4" || { echo "::error::Clip $name was not recorded"; rc=1; }
+}
+
+link() { flow link.yaml -e LINK="$1" -e WAIT="$2"; }
+
+adb install -r "$APK" || exit $?
+adb shell pm grant us.festie.app android.permission.ACCESS_FINE_LOCATION || true
+adb shell pm grant us.festie.app android.permission.POST_NOTIFICATIONS || true
+
+# Device look: dark theme (the app follows the system), gesture navigation, the festival's time zone
+# (so the app prints festival time with no zone label).
+adb shell cmd uimode night yes
+adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural || true
+adb shell su 0 setprop persist.sys.timezone "$SHOTS_TIME_ZONE" || true
+adb shell su 0 cmd alarm set-timezone "$SHOTS_TIME_ZONE" || true
+echo "Device zone: $(adb shell getprop persist.sys.timezone), device time: $(adb shell date)"
+demo_bar
+
+if ! flow login.yaml -e SHOTS_USERNAME="$SHOTS_USERNAME" -e SHOTS_PASSWORD="$SHOTS_PASSWORD"; then
+  echo "::error::Sign-in failed, so no screen can be captured"
+  exit 1
+fi
+
+shoot 01-lineup lineup.yaml
+shoot 02-clash link.yaml -e LINK=festie://timeline -e WAIT='Marsh Choir Collective.*'
+shoot 03-crew-plan link.yaml -e LINK=festie://crew-plan -e WAIT='Meet up.*'
+shoot 04-map map.yaml
+shoot 05-now-next link.yaml -e LINK=festie://festival-mode -e WAIT='Now & Next.*'
+shoot 07-expenses money.yaml
+shoot 08-wrap-candidate wrap.yaml
+
+# Shot 6 goes last among the stills: it cuts the emulator's network for real.
+adb shell svc wifi disable
+adb shell svc data disable
+sleep 5
+shoot 06-offline offline.yaml
+adb shell svc wifi enable
+adb shell svc data enable
+for _ in $(seq 1 30); do
+  adb shell ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 && break
+  sleep 2
+done
+link festie://cards 'Marsh Choir Collective.*' || rc=1
+sleep 10 # lets the queued pick sync before the clips start
+
+# Preview clips. Beats 1 and 2 show the two Must taps, so the two clash picks are removed first.
+psql "$SEED_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL' || rc=1
+UPDATE festival_profiles
+   SET picks_json = picks_json - 'demo-moonlit-orchard-marsh-choir-collective' - 'demo-moonlit-orchard-nova-lemonade', updated_at = now()
+ WHERE id = 'demo-profile-shots';
+DELETE FROM festival_profile_picks
+ WHERE profile_id = 'demo-profile-shots'
+   AND set_id IN ('demo-moonlit-orchard-marsh-choir-collective', 'demo-moonlit-orchard-nova-lemonade');
+SQL
+adb shell am force-stop us.festie.app
+link festie://cards 'Set priority for Marsh Choir Collective' || rc=1
+record beat-1 beat-1.yaml
+link festie://timeline 'Nova Lemonade.*' || rc=1
+record beat-2 beat-2.yaml
+link festie://crew-plan 'Meet up.*' || rc=1
+record beat-3 beat-3.yaml
+flow map.yaml || rc=1
+record beat-4 hold.yaml -e WAIT='.*'
+link festie://festival-mode 'Now & Next.*' || rc=1
+record beat-5 hold.yaml -e WAIT='Now & Next.*'
+
+# Maestro writes the typed password into its logs. Keep only its pictures.
+find "$DEBUG" -type f ! -name '*.png' -delete
+adb logcat -d ReactNativeJS:V AndroidRuntime:E '*:S' | tail -n 400 > "$DEBUG/logcat-rn.txt" || true
+exit "$rc"

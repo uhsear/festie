@@ -1,0 +1,15 @@
+# Preview beat 1 (android-store-shots.yml): scroll the lineup one step and tap Must on the hero set.
+# The capture script records the screen while this flow runs.
+appId: us.festie.app
+---
+- swipe:
+    start: 50%, 70%
+    end: 50%, 58%
+    duration: 900
+- tapOn: "Set priority for Marsh Choir Collective"
+- tapOn: "Must See"
+- extendedWaitUntil:
+    visible: "Must See.*Marsh Choir Collective.*"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
