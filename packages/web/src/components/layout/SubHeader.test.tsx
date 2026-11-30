@@ -369,6 +369,13 @@ describe('SubHeader route scope', () => {
     expect(title.parentElement).toHaveClass('max-w-[560px]', 'lg:max-w-5xl', 'mx-auto');
     expect(title.parentElement?.parentElement).toHaveClass('px-6');
   });
+
+  it('puts the /festival-mode title and clock inside a named landmark, since the header sits outside <main>', () => {
+    mockPathname = '/festival-mode';
+    render(<SubHeader dayOnly={false} festivalOnly={false} />);
+    const region = screen.getByRole('region', { name: 'Festival title and clock' });
+    expect(region).toContainElement(screen.getByTestId('festival-mode-title'));
+  });
 });
 
 describe('SubHeader status line', () => {

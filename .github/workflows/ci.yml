@@ -187,10 +187,10 @@ jobs:
         working-directory: packages
         run: pnpm install --frozen-lockfile
       - name: Set up database
+        env:
+          TEST_DATABASE_URL: postgres://test_user:test_password@localhost:5432/festie_test
         run: |
-          for migration in migrations/*.sql; do
-            PGPASSWORD=test_password psql -v ON_ERROR_STOP=1 -h localhost -U test_user -d festie_test -f "$migration"
-          done
+          node --import tsx/esm scripts/ci/migrate-test-db.ts
       - name: Run test shard ${{ matrix.shard }} of 4 with coverage
         env:
           DATABASE_URL: postgres://test_user:test_password@localhost:5432/festie_test

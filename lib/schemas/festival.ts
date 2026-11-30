@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { ALLOWED_LINK_PLATFORMS, MAX_ARTISTS_PER_SET } from '../constants';
 import { isIanaTimeZone } from './account';
 import { TILES_PATH_RE } from '../tiles';
+import { isCalendarDate } from '../helpers/validation';
 
 // ── Festival schemas (admin) ───────────────────────────────────────
 const stageSchema = z.object({
@@ -70,6 +71,7 @@ const daySchema = z.object({
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isCalendarDate, 'Date must be a real calendar day')
     .optional(),
   sets: z.array(setSchema).optional(),
 });
@@ -84,6 +86,7 @@ const lineupEntrySchema = z.object({
   dayDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isCalendarDate, 'Date must be a real calendar day')
     .optional()
     .nullable(),
   status: z.enum(['announced', 'cancelled']).optional(),

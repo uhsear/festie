@@ -24,6 +24,7 @@ class FakeSocket {
 }
 
 const loadProfiles = vi.fn();
+const loadFestivals = vi.fn();
 const selectFestival = vi.fn();
 const applyProfilePatch = vi.fn();
 const loadCrews = vi.fn();
@@ -40,9 +41,9 @@ const flush = () => act(() => void vi.advanceTimersByTime(300));
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
-  for (const fn of [loadProfiles, selectFestival, loadCrews, selectCrew]) fn.mockResolvedValue(undefined);
+  for (const fn of [loadFestivals, loadProfiles, selectFestival, loadCrews, selectCrew]) fn.mockResolvedValue(undefined);
   applyProfilePatch.mockReturnValue(true);
-  useFestivalDataStore.setState({ currentFestivalId: 'f1', loadProfiles, selectFestival, applyProfilePatch } as never);
+  useFestivalDataStore.setState({ currentFestivalId: 'f1', loadFestivals, loadProfiles, selectFestival, applyProfilePatch } as never);
   useCrewStore.setState({ activeCrew: { id: 'c1' }, loadCrews, selectCrew, applyStatusUpdate } as never);
   useUIStore.setState({ setConnected, setOnlineUsers } as never);
   socket = new FakeSocket();
@@ -272,5 +273,16 @@ describe('useRealtimeStoreSync: backfill and teardown', () => {
     expect(socket.off).toHaveBeenCalledTimes(socket.on.mock.calls.length);
     act(() => void vi.advanceTimersByTime(1000));
     expect(loadProfiles).not.toHaveBeenCalled();
+  });
+});
+
+describe('useRealtimeStoreSync: festival:created', () => {
+  it('reloads the festival picker list', () => {
+    mount();
+    socket.fire('festival:created', { id: 'f9', name: 'New' });
+    socket.fire('festival:created', { id: 'f10', name: 'Newer' });
+    expect(loadFestivals).not.toHaveBeenCalled();
+    flush();
+    expect(loadFestivals).toHaveBeenCalledTimes(1);
   });
 });

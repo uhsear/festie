@@ -520,6 +520,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const festivals = await withRetry(() => api.get<Festival[]>('/festivals'));
+      // A 200 with a null/non-array body (misbehaving proxy) must fail here, not crash consumers.
+      if (!Array.isArray(festivals)) throw new Error("Couldn't load festivals");
       set({ festivals, isLoading: false });
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load festivals');

@@ -100,6 +100,11 @@ export interface CrewHomeBaseUpdatedPayload {
   planB?: string | null;
 }
 
+export interface CrewPhotoAlbumUpdatedPayload {
+  crewId: string;
+  photoAlbumUrl: string | null;
+}
+
 export interface CrewMeetingPointPayload {
   id: string;
   crewId: string;
@@ -329,6 +334,7 @@ export interface ServerToClientEvents {
   /** Sent only to the evicted member's own socket(s) — tear down that crew. */
   'crew:access-revoked': (data: { crewId: string }) => void;
   'crew:home-base-updated': (data: CrewHomeBaseUpdatedPayload) => void;
+  'crew:photo-album-updated': (data: CrewPhotoAlbumUpdatedPayload) => void;
   'crew:meeting-point-created': (data: CrewMeetingPointPayload) => void;
   'crew:meeting-point-updated': (data: CrewMeetingPointPayload) => void;
   'crew:meeting-point-removed': (data: CrewMeetingPointRemovedPayload) => void;

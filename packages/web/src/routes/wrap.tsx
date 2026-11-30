@@ -8,6 +8,7 @@ import type { CrewWrapResponse, WrapResponse } from '@festie/shared/types';
 import {
   buildWrapCards,
   crewAwardRows,
+  festivalLoadState,
   formatAmount,
   isWrapUnlocked,
   artistOf,
@@ -18,6 +19,7 @@ import {
 } from '@festie/shared/utils';
 import GuestTeaser from '../components/features/GuestTeaser';
 import EmptyState from '../components/ui/EmptyState';
+import FestivalLoadError from '../components/features/FestivalLoadError';
 import { Card } from '../components/ui/Card';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import { loadErrorMessage } from '../components/crew/loadErrorMessage';
@@ -69,6 +71,7 @@ function WrapPageInner() {
   const [tab, setTab] = useState<'me' | 'crew'>('me');
 
   const festivalId = useRouteFestivalId(search.festival);
+  const loadState = useFestivalStore((s) => festivalLoadState(s));
   const slug = useFestivalStore((s) => s.festivals.find((f) => f.id === festivalId)?.slug);
   // The active crew belongs to one festival; only send it for that festival's wrap.
   const crewParam = activeCrew && activeCrew.festivalId === festivalId ? activeCrew.id : null;
@@ -113,6 +116,7 @@ function WrapPageInner() {
   if (!user) return <GuestTeaser mode="wrap" />;
 
   if (!festivalId) {
+    if (loadState === 'error') return <FestivalLoadError />;
     return (
       <div className="max-w-lg mx-auto">
         <Card padding="lg">

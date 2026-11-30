@@ -32,7 +32,7 @@ const props = {
 describe('CrewTabContent Plan tab', () => {
   it('shows the two page links as quiet navigation rows, leaving Create poll the one filled action', () => {
     render(<CrewTabContent {...props} tab="plan" />);
-    for (const name of ["View your crew's plan", 'Compare crew schedules']) {
+    for (const name of ['Crew plan', 'Compare schedules']) {
       const link = screen.getByRole('link', { name });
       expect(link).toHaveClass('bg-bg-card', 'border', 'min-h-11');
       expect(link.className).not.toMatch(/bg-accent-aqua(?!\/)/);
@@ -41,8 +41,8 @@ describe('CrewTabContent Plan tab', () => {
 
   it('gives both rows the same shape so their edges line up', () => {
     render(<CrewTabContent {...props} tab="plan" />);
-    expect(screen.getByRole('link', { name: "View your crew's plan" }).className).toBe(
-      screen.getByRole('link', { name: 'Compare crew schedules' }).className,
+    expect(screen.getByRole('link', { name: 'Crew plan' }).className).toBe(
+      screen.getByRole('link', { name: 'Compare schedules' }).className,
     );
   });
 });

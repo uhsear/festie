@@ -54,20 +54,27 @@ export const crewAddMemberSchema = z.object({
   userId: identifier,
 });
 
-export const meetingPointCreateSchema = z.object({
-  label: z.string().trim().min(1, 'Label required').max(100),
-  location: z.string().trim().min(1, 'Location required').max(200),
-  type: z.enum(MEETING_POINT_TYPES).default('during'),
-  meetAt: z.string().datetime().optional().nullable(),
-  stageReference: z.string().max(100).optional().nullable(),
-  // F4: optional captured GPS coords (browser/native geolocation). Nullable —
-  // legacy free-text points omit these and keep NULL coords server-side.
-  latitude: z.number().min(-90).max(90).optional().nullable(),
-  longitude: z.number().min(-180).max(180).optional().nullable(),
-  // 055: optional daily recurrence — "regroup 3pm & 9pm at the tree" repeats each
-  // festival day. Omitted ⇒ a one-shot point (recurs_daily defaults FALSE).
-  recursDaily: z.boolean().optional(),
-});
+// A coordinate is a pair: both set, both null, or both omitted. Half a pair stores a point with no usable position.
+const coordsPaired = (d: { latitude?: number | null; longitude?: number | null }) =>
+  (d.latitude === undefined) === (d.longitude === undefined) && (d.latitude === null) === (d.longitude === null);
+const coordsPairedIssue = { message: 'latitude and longitude must be sent together', path: ['longitude'] };
+
+export const meetingPointCreateSchema = z
+  .object({
+    label: z.string().trim().min(1, 'Label required').max(100),
+    location: z.string().trim().min(1, 'Location required').max(200),
+    type: z.enum(MEETING_POINT_TYPES).default('during'),
+    meetAt: z.string().datetime().optional().nullable(),
+    stageReference: z.string().max(100).optional().nullable(),
+    // F4: optional captured GPS coords (browser/native geolocation). Nullable —
+    // legacy free-text points omit these and keep NULL coords server-side.
+    latitude: z.number().min(-90).max(90).optional().nullable(),
+    longitude: z.number().min(-180).max(180).optional().nullable(),
+    // 055: optional daily recurrence — "regroup 3pm & 9pm at the tree" repeats each
+    // festival day. Omitted ⇒ a one-shot point (recurs_daily defaults FALSE).
+    recursDaily: z.boolean().optional(),
+  })
+  .refine(coordsPaired, coordsPairedIssue);
 
 export const meetingPointUpdateSchema = z
   .object({
@@ -83,7 +90,8 @@ export const meetingPointUpdateSchema = z
   })
   .refine((d) => Object.keys(d).some((k) => (d as Record<string, unknown>)[k] !== undefined), {
     message: 'At least one field required',
-  });
+  })
+  .refine(coordsPaired, coordsPairedIssue);
 
 // 090: "I'll be there" on a meeting point. The member sets only their own tap.
 export const meetingPointComingSchema = z.object({ coming: z.boolean() });

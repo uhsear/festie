@@ -52,7 +52,11 @@ const pollSetRefSchema = z
 export const pollCreateSchema = z
   .object({
     question: z.string().trim().min(1, 'Question required').max(500),
-    options: z.array(z.string().trim().min(1).max(200)).min(2).max(4),
+    options: z
+      .array(z.string().trim().min(1).max(200))
+      .min(2)
+      .max(4)
+      .refine((o) => new Set(o.map((t) => t.toLowerCase())).size === o.length, 'Options must be different'),
     closesAt: z.string().datetime().optional().nullable(),
     setRefs: z.array(pollSetRefSchema.nullable()).max(4).optional(),
     multiAnswer: z.boolean().optional(),

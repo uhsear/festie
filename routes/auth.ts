@@ -172,7 +172,7 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
 
   async function validateRegistrationInput(body: any) {
     const { username, password, confirmPassword, email: rawEmail } = body;
-    const cleanUsername = sanitizeString(username, 30);
+    const cleanUsername = sanitizeString(username);
     if (!validateUsername(cleanUsername)) {
       return { error: USERNAME_RULE_MESSAGE };
     }

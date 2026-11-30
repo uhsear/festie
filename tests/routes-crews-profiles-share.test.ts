@@ -220,6 +220,44 @@ describe('routes/crews.js', () => {
       assert.equal(res.status, 404);
     });
 
+    // A concurrent reform that filled the cap must not turn into a 500 for the loser.
+    function reformCapApp(listAfterRefusal: unknown[]) {
+      const base = makeCrewDeps().stores;
+      // First read (fast path) sees no reformed crew; the re-read after the refusal sees `listAfterRefusal`.
+      let reads = 0;
+      const list = mock.fn(async () => (reads++ === 0 ? [] : listAfterRefusal));
+      const crewData = { id: 'crew-1', festivalId: 'f0', name: 'Crew', maxMembers: 30 };
+      return buildCrewApp({
+        stores: {
+          ...base,
+          crews: {
+            ...base.crews,
+            getById: mock.fn(async () => crewData),
+            getMember: mock.fn(async () => ({ userId: 'user-1', role: 'owner' })),
+            getMembers: mock.fn(async () => []),
+            listByUserAndFestival: list,
+            createWithOwner: mock.fn(async () => 'crew-limit'),
+            getByInviteCode: mock.fn(async () => null),
+          },
+          profiles: { ...base.profiles, userIdsByFestival: mock.fn(async () => []) },
+        },
+      });
+    }
+
+    test('POST /crews/:id/reform returns 400 MAX_LIMIT_REACHED when the atomic cap refuses and no winner exists', async () => {
+      const { app } = await reformCapApp([]);
+      const res = await request(app).post('/crews/crew-1/reform').send({ targetFestivalId: 'f1' });
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error.code, 'MAX_LIMIT_REACHED');
+    });
+
+    test('POST /crews/:id/reform reuses the winning crew when the cap refusal came from a concurrent reform', async () => {
+      const winner = { id: 'crew-win', festivalId: 'f1', name: 'Crew', maxMembers: 30, reformedFrom: 'crew-1', createdBy: 'user-1' };
+      const { app } = await reformCapApp([winner]);
+      const res = await request(app).post('/crews/crew-1/reform').send({ targetFestivalId: 'f1' });
+      assert.equal(res.status, 200);
+    });
+
     test('creates the festival profile when the user has none', async () => {
       const crewData = {
         id: 'crew-mock-id', festivalId: 'f1', name: 'Crew',

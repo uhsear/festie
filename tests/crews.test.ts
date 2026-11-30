@@ -622,6 +622,30 @@ describe('crews routes', { concurrency: 1, skip }, () => {
     assert.ok(rooms.includes(`crew:${res.body.data.id}`));
   });
 
+  // QA-007: a same-festival reform used to 200 and create a second crew in the source festival.
+  test('POST /:crewId/reform refuses the same festival as the source crew with 400 and creates no crew', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const owner = await createMember(server, 'samefest-owner');
+    const sourceCrew = await createCrew(server, owner.token, 'SameFest Source');
+
+    const res = await server.request
+      .post(`/api/v1/crews/${sourceCrew.id}/reform`)
+      .set('x-user-token', owner.token)
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({ targetFestivalId: sourceCrew.festivalId })
+      .expect(400);
+    assert.equal(res.body.error.code, 'INVALID_INPUT');
+
+    const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      const { rows } = await pool.query('SELECT 1 FROM crews WHERE reformed_from = $1', [sourceCrew.id]);
+      assert.equal(rows.length, 0, 'no reformed crew may exist');
+    } finally {
+      await pool.end();
+    }
+  });
+
   // FND-089: reform used to 403 "Join the festival first" with no way forward.
   test('POST /:crewId/reform creates the owner profile in the target festival instead of refusing', async () => {
     const server = await startServer();

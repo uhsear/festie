@@ -122,6 +122,17 @@ describe('validateFestivalIssues targets', () => {
     assert.equal(issueOf(body, 'set_artist_required').message, 'Every set requires an artist name');
   });
 
+  test('an artists array with only blank names is rejected as set_artist_required', () => {
+    for (const name of ['', '   ']) {
+      const body = {
+        name: 'F',
+        stages: [stage('st1')],
+        days: [{ label: 'Fri', sets: [{ id: 's1', artists: [{ name }], stageId: 'st1', startTime: '20:00', endTime: '21:00' }] }],
+      };
+      assert.equal(issueOf(body, 'set_artist_required').message, 'Every set requires an artist name');
+    }
+  });
+
   test('stage_overlap names the later set and the earlier one', () => {
     const body = {
       name: 'F',
@@ -511,5 +522,35 @@ describe('submitBlockers: what stops a submit for review (master plan C10)', () 
   test('once there are days, the sets item counts again', () => {
     assert.deepEqual(blockers({ ...base, days: [{ label: 'Fri', date: '2027-06-04', sets: [] }] }), []);
     assert.deepEqual(blockers({ ...base, lineup: [], days: [{ label: 'Fri', date: '2027-06-04', sets: [] }] }), ['stages', 'sets']);
+  });
+});
+
+describe('day dates', () => {
+  const dayOn = (date: string) => ({ label: 'Day', date, sets: [] });
+  const withDays = (...dates: string[]) => ({ name: 'F', stages: [stage('s1')], days: dates.map(dayOn) });
+
+  test('schema rejects dates that are not on the calendar', () => {
+    for (const date of ['2026-02-30', '0000-00-00', '2026-13-01']) {
+      assert.equal(schemas.festivalCreate.safeParse(withDays(date)).success, false, date);
+    }
+    assert.equal(schemas.festivalCreate.safeParse(withDays('2028-02-29')).success, true);
+  });
+
+  test('schema rejects a lineup entry on an impossible day date', () => {
+    const lineup = (dayDate: string) => ({ ...withDays('2026-11-28'), lineup: [{ artists: [{ name: 'A' }], dayDate }] });
+    assert.equal(schemas.festivalCreate.safeParse(lineup('2026-02-30')).success, false);
+    assert.equal(schemas.festivalCreate.safeParse(lineup('2026-11-28')).success, true);
+  });
+
+  test('issues name an invalid or repeated day date', () => {
+    assert.deepEqual(issueOf(withDays('2026-02-30'), 'day_date_invalid').target, { kind: 'day', field: 'date', dayIndex: 0 });
+    assert.equal(issueOf(withDays('2026-11-28', '2026-11-28'), 'day_date_duplicate').target.dayIndex, 1);
+    assert.deepEqual(validateFestivalIssues(config, withDays('2026-11-29', '2026-11-28')), []); // reordering days is allowed
+    assert.deepEqual(validateFestivalIssues(config, withDays('2026-11-28', '2026-11-29')), []);
+  });
+
+  test('publish checklist does not call an impossible date a date', () => {
+    const item = publishChecklist(config, withDays('2026-02-30')).find((entry) => entry.key === 'days');
+    assert.equal(item?.status, 'todo');
   });
 });

@@ -19,7 +19,7 @@ import {
   hasDayAnswers,
   memberSummary,
   sharesError,
-  expenseShareCents,
+  expenseShareLine,
   settlementSentence,
   balanceSentence,
   paymentsToConfirm,
@@ -904,12 +904,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             (isSettlement(e)
               ? e.paid_by === currentUserId
               : e.paid_by === currentUserId || e.created_by === currentUserId || isOwner);
-          const share = expenseShareCents(e, currentUserId, memberIds);
-          const shareLine = e.planned
-            ? null
-            : share === null
-              ? 'Not in your split'
-              : `Your share ${formatCents(share, currency)}`;
+          const shareLine = expenseShareLine(e, currentUserId, memberIds, currency);
           const trailLine = expenseTrailLine(e, members);
           const statusLine = paymentStatusLine(e, members, currentUserId);
           // R20 swipe-to-delete fallback: react-native-gesture-handler is absent
