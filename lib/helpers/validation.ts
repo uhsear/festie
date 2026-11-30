@@ -213,7 +213,7 @@ export function validateFestivalIssues(config: any, body: any): FestivalIssue[] 
       if (!setId) add('set_id_invalid', `Set "${artist || 'Unnamed'}" requires a valid id`, target());
       if (setId && setIds.has(setId)) add('set_id_duplicate', `Duplicate set id: ${setId}`, target());
       if (setId) setIds.add(setId);
-      if (!artist && !(set?.artists?.length > 0)) {
+      if (!artist) {
         add('set_artist_required', 'Every set requires an artist name', target('artist'));
       }
       if (!stageId || !stageIds.has(stageId)) {
