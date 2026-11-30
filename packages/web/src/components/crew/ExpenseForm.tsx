@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { CreateCrewExpenseRequest, CrewExpense } from '@festie/shared/types';
 import { EXPENSE_CATEGORIES } from '@festie/shared/constants';
@@ -113,9 +113,16 @@ export default function ExpenseForm({
 
   const canSubmit = !!description.trim() && totalCents > 0 && splitWith.length > 0 && !error && !amountError;
 
+  // Synchronous guard: `busy` flips after a render, so a double click gets past it.
+  const submitting = useRef(false);
+  useEffect(() => {
+    if (!busy) submitting.current = false;
+  }, [busy]);
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (!canSubmit || busy || submitting.current) return;
+    submitting.current = true;
     onSubmit({
       description: description.trim(),
       amount: Number(amount),

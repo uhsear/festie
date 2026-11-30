@@ -218,3 +218,20 @@ describe('ExpenseForm amount validation', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
+
+describe('ExpenseForm double submit', () => {
+  it('submits once on a double click and again after a busy cycle', async () => {
+    const onSubmit = vi.fn();
+    const props = { members, currentUserId: 'me', currency: 'USD', onSubmit, onCancel: vi.fn() };
+    const { rerender } = render(<ExpenseForm {...props} busy={false} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Description'), 'dbl');
+    await user.type(screen.getByLabelText('Amount'), '3');
+    await user.dblClick(screen.getByRole('button', { name: 'Add' }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    rerender(<ExpenseForm {...props} busy />);
+    rerender(<ExpenseForm {...props} busy={false} />);
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+});
