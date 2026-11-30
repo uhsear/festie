@@ -190,7 +190,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
     `"${crypto.createHash('md5').update(JSON.stringify(items)).digest('hex').slice(0, 16)}"`;
 
   /**
-   * H1 (festival delete): evict members from every `crew:${crewId}` room under a
+   * H1 (festival hard delete): evict members from every `crew:${crewId}` room under a
    * festival before its crews are cascaded away. removeFestivalSockets only
    * drops sockets from the festival-presence room (socket.leave(festivalId)) —
    * it does NOT touch the crew rooms, so without this every connected crew
@@ -201,15 +201,14 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
    * Best-effort: a failure must never fail the HTTP delete (DB rows are already
    * gone / about to go); io may be absent in some test/CLI contexts.
    */
-  async function evictFestivalCrewRooms(festivalId: string, crewsDeleted: boolean) {
+  async function evictFestivalCrewRooms(festivalId: string) {
     if (!io || typeof io.in !== 'function' || !stores.crews?.listByFestival) return;
     try {
       const crews = await stores.crews.listByFestival(festivalId);
       for (const crew of crews) {
         const crewId = crew?.id;
         if (!crewId) continue;
-        // Soft-delete keeps the crews for restore, so only a hard delete announces crew:deleted.
-        if (crewsDeleted) emitter.toCrew(crewId, 'crew:deleted', { crewId, festivalId });
+        emitter.toCrew(crewId, 'crew:deleted', { crewId, festivalId });
         await evictCrewRoomSockets(io, crewId);
       }
     } catch (error) {
@@ -1036,11 +1035,11 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
         const festivalId = festival.id;
         const hardDelete = (req.validatedQuery as Query).hard === 'true';
 
-        // H1: evict crew-room sockets BEFORE the delete (hard-delete cascades the
-        // crews away; soft-delete makes them inaccessible) while listByFestival
-        // can still resolve them. removeFestivalSockets below only clears the
-        // festival-presence room, not the per-crew rooms.
-        await evictFestivalCrewRooms(festivalId, hardDelete || !stores.festivals?.softDelete);
+        // H1: on hard delete, evict crew-room sockets BEFORE the cascade, while
+        // listByFestival can still resolve the crews. Soft delete keeps the crews
+        // (still readable and joinable) for restore, so their rooms stay intact.
+        // removeFestivalSockets below only clears the festival-presence room.
+        if (hardDelete || !stores.festivals?.softDelete) await evictFestivalCrewRooms(festivalId);
 
         if (!hardDelete && stores.festivals?.softDelete) {
           // Soft-delete: mark as deleted, preserve data for potential restore

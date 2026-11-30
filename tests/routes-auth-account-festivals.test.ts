@@ -2019,7 +2019,7 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
       assert.equal((hardDeleteFn.mock.calls[0]!.arguments as any)[0], 'f-1');
     });
 
-    test('does not emit crew:deleted on soft delete because the crews are kept for restore', async () => {
+    test('leaves crew rooms untouched on soft delete because the crews are kept for restore', async () => {
       // makeMockDeps().io has no .in(), so evictFestivalCrewRooms bails before
       // emitting. A local io mock with .in() exercises the real broadcast.
       const emitFn = mock.fn(() => {});
@@ -2052,6 +2052,8 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
         .filter((c: any) => c.arguments[0] === 'crew:deleted')
         .map((c: any) => c.arguments[1]);
       assert.deepEqual(deleted, []);
+      // No eviction either: members stay in rooms of crews that remain readable.
+      assert.equal(io.in.mock.callCount(), 0);
     });
 
     test('emits crew:deleted with crewId and festivalId for every crew on hard delete', async () => {

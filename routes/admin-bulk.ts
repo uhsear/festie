@@ -77,36 +77,16 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
    * Best-effort: a failure must never fail the HTTP delete (the DB rows are
    * already gone); io may be absent in some test/CLI contexts.
    */
-  async function evictAllFromCrewRoom(crewId: string, festivalId?: string, announceDeleted = true) {
+  async function evictAllFromCrewRoom(crewId: string, festivalId?: string) {
     if (!io || typeof io.in !== 'function') return;
     const room = `crew:${crewId}`;
     try {
       // Tell every client in the room the crew is gone, then drop their stamps
       // and force their socket(s) out of the room so broadcasts stop.
-      if (announceDeleted) emitter.toRoom(room, 'crew:deleted', { crewId, festivalId });
+      emitter.toRoom(room, 'crew:deleted', { crewId, festivalId });
       await evictCrewRoomSockets(io, crewId);
     } catch (error: any) {
       log.warn('admin crew room full eviction failed', { error: error?.message, crewId });
-    }
-  }
-
-  /**
-   * H1 (bulk festival archive): evict members from every crew room under a
-   * festival before it's soft-deleted. Mirrors evictFestivalCrewRooms in
-   * routes/festivals.ts — the bulk archive path here does NOT go through that
-   * route, so without this the crew-room leak persists on bulk archive.
-   * Best-effort; io may be absent in test/CLI contexts.
-   */
-  async function evictFestivalCrewRooms(festivalId: string) {
-    if (!io || typeof io.in !== 'function' || !stores.crews?.listByFestival) return;
-    try {
-      const crews = await stores.crews.listByFestival(festivalId);
-      for (const crew of crews) {
-        // Archive is a soft delete: the crews survive, so do not announce crew:deleted.
-        if (crew?.id) await evictAllFromCrewRoom(crew.id, festivalId, false);
-      }
-    } catch (error: any) {
-      log.warn('admin festival crew room eviction failed', { error: error?.message, festivalId });
     }
   }
 
@@ -196,9 +176,7 @@ export default function mountAdminBulkRoutes({ router, deps, ctx }: AdminMountAr
               continue;
             }
             names.set(festivalId, festival.name ?? null);
-            // H1: evict crew-room sockets before the festival is archived, while
-            // listByFestival can still resolve its crews.
-            await evictFestivalCrewRooms(festivalId);
+            // Archive is a soft delete: crews stay live for restore, so crew rooms are left alone.
             await stores.festivals.softDelete(festivalId);
             results.push({ festivalId, status: 'archived' });
           } catch (err: any) {
