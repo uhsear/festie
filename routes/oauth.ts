@@ -158,7 +158,7 @@ export default function createOAuthRoutes(deps: RouteDeps): Router {
       try {
         const { signupToken, username, dateOfBirth, ref } = req.validatedBody as any;
         // Username checks run before the token is spent, so a taken name can be retried.
-        const cleanUsername = sanitizeString(username, 30);
+        const cleanUsername = sanitizeString(username);
         if (!validateUsername(cleanUsername))
           return sendError(res, 400, USERNAME_RULE_MESSAGE, ErrorCodes.INVALID_INPUT);
         const conflict = await checkRegistrationConflicts(cleanUsername, null, deps);
