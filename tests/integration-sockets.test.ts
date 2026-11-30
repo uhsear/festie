@@ -805,6 +805,20 @@ describe('Integration — Sockets', { concurrency: 1 }, () => {
     socket.close();
   });
 
+  test('answers SCHEMA_MISMATCH to join:crew and reconnect:restore with a null payload', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const alice = await registerUser(server, 'socket-null-payload');
+
+    const socket = connectSocket(server.baseUrl, { auth: { token: alice.token } });
+    await waitForEvent(socket, 'connect');
+    const crew = await new Promise<any>((resolve) => socket.emit('join:crew', null, resolve));
+    assert.deepEqual(crew, { ok: false, error: 'SCHEMA_MISMATCH', code: 'SCHEMA_MISMATCH' });
+    const restore = await new Promise<any>((resolve) => socket.emit('reconnect:restore', null, resolve));
+    assert.deepEqual(restore, { ok: false, error: 'SCHEMA_MISMATCH', code: 'SCHEMA_MISMATCH', requiredVersion: 1 });
+    socket.close();
+  });
+
   test('disconnects a socket that joins with an invalid token', async () => {
     const server = await startServer();
     servers.push(server);

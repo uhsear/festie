@@ -389,7 +389,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
     socket.on('join:crew', async (data: { _v?: number; crewId?: string } = {}, ack?: Ack) => {
       const respond = withAckTimeout(typeof ack === 'function' ? ack : null, log, connectionId);
       try {
-        const validation = joinCrewEventSchema.safeParse({ _v: data._v || 1, crewId: data.crewId || '' });
+        const validation = joinCrewEventSchema.safeParse({ _v: data?._v || 1, crewId: data?.crewId || '' });
         if (!validation.success) return respond({ ok: false, error: 'SCHEMA_MISMATCH', code: 'SCHEMA_MISMATCH' });
 
         const { crewId } = validation.data;
@@ -438,7 +438,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
 
     socket.on('leave:crew', async (data: { _v?: number; crewId?: string } = {}) => {
       try {
-        const validation = leaveCrewEventSchema.safeParse({ _v: data._v || 1, crewId: data.crewId || '' });
+        const validation = leaveCrewEventSchema.safeParse({ _v: data?._v || 1, crewId: data?.crewId || '' });
         if (!validation.success) return;
 
         const { crewId } = validation.data;
@@ -780,9 +780,9 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
       try {
         // Schema validation for reconnect:restore event
         const eventData = {
-          _v: data._v || 1,
-          festivalId: data.festivalId || '',
-          userToken: data.userToken || null,
+          _v: data?._v || 1,
+          festivalId: data?.festivalId || '',
+          userToken: data?.userToken || null,
         };
         const validation = reconnectRestoreEventSchema.safeParse(eventData);
         if (!validation.success) {
