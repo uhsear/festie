@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Alert, RefreshControl, Linking, Platform } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, Alert, RefreshControl, Linking, Platform, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
@@ -416,11 +416,10 @@ export default function AccountScreen() {
   if (!user) return null;
 
   return (
-    // KAV is dropped: behavior='padding' is a no-op on Android, and on iOS it
-    // doesn't scroll the focused field into view when it's deep in the list.
-    // automaticallyAdjustKeyboardInsets on the ScrollView handles both platforms
-    // correctly (same pattern as app/set/[setId].tsx).
-    <View style={styles.container} testID="account-screen">
+    // iOS: automaticallyAdjustKeyboardInsets on the ScrollView lifts the focused field (it is iOS-only).
+    // Android is edge-to-edge, so the window does not resize; behavior='height' shrinks the list
+    // above the keyboard so the focused field scrolls into view (same as the sign-in screens).
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'android' ? 'height' : undefined} testID="account-screen">
       <ScreenHeader title={ACCOUNT_COPY.title} subtitle={ACCOUNT_COPY.subtitle} icon="person-circle-outline" />
 
       <ScrollView
@@ -463,7 +462,7 @@ export default function AccountScreen() {
       </ScrollView>
 
       {/* Replays the intro only; the stored first-run flag stays as it is. */}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
