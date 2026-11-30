@@ -95,12 +95,12 @@ export default function CrewTabContent({
       )}
       {tab === 'plan' && (
         <div className="space-y-4">
-          <Link to="/crew-plan" aria-label="View your crew's plan" className={NAV_ROW}>
+          <Link to="/crew-plan" className={NAV_ROW}>
             <CalendarClock className="w-4 h-4 flex-shrink-0 text-accent-aqua" aria-hidden="true" />
             <span className="text-sm font-semibold">Crew plan</span>
             <ChevronRight className="w-4 h-4 ml-auto flex-shrink-0 text-text-muted" aria-hidden="true" />
           </Link>
-          <Link to="/compare" aria-label="Compare crew schedules" className={NAV_ROW}>
+          <Link to="/compare" className={NAV_ROW}>
             <Columns3 className="w-4 h-4 flex-shrink-0 text-accent-aqua" aria-hidden="true" />
             <span className="text-sm font-semibold">Compare schedules</span>
             <ChevronRight className="w-4 h-4 ml-auto flex-shrink-0 text-text-muted" aria-hidden="true" />

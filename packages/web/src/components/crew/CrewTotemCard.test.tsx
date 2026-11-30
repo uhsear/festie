@@ -58,6 +58,11 @@ describe('CrewTotemCard', () => {
     expect(screen.getByText(/flag or sign you hold up/)).toBeInTheDocument();
   });
 
+  it('names the empty-state button by its visible text (WCAG 2.5.3)', () => {
+    render(<CrewTotemCard crewId="c1" totemName={null} totemEmoji={null} isOwner />);
+    expect(screen.getByTestId('crew-totem-card')).not.toHaveAttribute('aria-label');
+  });
+
   it('saves totemName + totemEmoji via updateCrew when an owner edits', async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();
