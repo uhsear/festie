@@ -364,7 +364,7 @@ function installErrorHandling(app: Express, ctx: AppContext) {
   const spaIndex = resolveSpaIndex(config);
   app.use(((error: any, req: Request, res: Response, _next: NextFunction) => {
     if (serveSpaForMalformedUrl(error, req, res, spaIndex)) {
-      log.warn('request error', { error: error.message, method: req.method, path: redactInviteCodePath(req.path), reqId: (req as any).id, status: 404 });
+      log.warn('request error', { error: 'malformed URL encoding', method: req.method, path: redactInviteCodePath(req.path), reqId: (req as any).id, status: 404 });
       return;
     }
     const status = error.status || error.statusCode || 500;
