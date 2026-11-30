@@ -4,7 +4,7 @@
  */
 import crypto from 'crypto';
 import path from 'path';
-import fs from 'fs';
+import { resolveSpaIndex } from '../lib/malformed-url';
 
 import sharp from 'sharp';
 
@@ -199,11 +199,7 @@ export default function createPageRoutes(deps: RouteDeps) {
   // SPA fallback - serve index.html for non-API, non-static routes.
   // Prefer React dist/index.html when the Vite build exists; fall back
   // to legacy public/index.html otherwise.
-  // ponytail: config.WEB_DIST is the prod source (set by loadConfig); the || keeps
-  // partial/test configs from throwing on path.join(undefined).
-  const webDist = config.WEB_DIST || path.join(config.PUBLIC_DIR, '..', 'packages', 'web', 'dist');
-  const _reactIndex = path.join(webDist, 'index.html');
-  const _spaIndex = fs.existsSync(_reactIndex) ? _reactIndex : path.join(config.PUBLIC_DIR, 'index.html');
+  const _spaIndex = resolveSpaIndex(config);
   router.get('/{*splat}', (req: any, res: any, next: any) => {
     if (req.path.startsWith('/uploads/')) {
       return res.status(404).end();
