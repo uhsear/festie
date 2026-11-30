@@ -11,7 +11,7 @@ import { contrastRatioRgb, parseHex } from '../packages/shared/src/utils/contras
 
 const PUBLIC_DIR = path.join(import.meta.dirname, '..', 'public');
 const read = (file: string) => fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8');
-const LEGAL_PAGES = ['terms.html', 'privacy.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html'];
+const LEGAL_PAGES = ['terms.html', 'privacy.html', 'privacy-previous.html', 'support.html', 'dmca.html', 'delete-account.html', 'security-whitepaper.html'];
 const STATIC_PAGES = [...LEGAL_PAGES, 'offline.html', 'export-template.html'];
 const RETIRED = [/a8d8ea/i, /00e5a0/i, /1a1a2e/i, /syncopate/i];
 const ratio = (a: string, b: string) => contrastRatioRgb(parseHex(a)!, parseHex(b)!);

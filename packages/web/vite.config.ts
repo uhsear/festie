@@ -117,6 +117,7 @@ export default defineConfig({
         navigateFallbackDenylist: [
           /^\/privacy/,
           /^\/delete-account/,
+          /^\/support/,
           /^\/terms/,
           /^\/dmca/,
           /^\/security-whitepaper/,

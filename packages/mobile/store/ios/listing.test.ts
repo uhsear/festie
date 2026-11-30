@@ -39,8 +39,8 @@ describe('App Store listing', () => {
 
   it('gives App Review a support URL with contact details, not the bare home page', () => {
     expect(new URL(listing.supportUrl).pathname).not.toBe('/');
-    expect(listing.supportUrl).toBe(listing.privacyUrl);
-    expect(readFileSync(join(here, '..', '..', '..', '..', 'public', 'privacy.html'), 'utf8')).toContain('mailto:privacy@festie.us');
+    expect(listing.supportUrl).toBe('https://festie.us/support');
+    expect(readFileSync(join(here, '..', '..', '..', '..', 'public', 'support.html'), 'utf8')).toContain('mailto:support@festie.us');
   });
 
   it('records the category, copyright and price answers', () => {
