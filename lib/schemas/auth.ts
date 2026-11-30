@@ -37,7 +37,7 @@ export const registerSchema = z
   .object({
     username,
     password,
-    confirmPassword: z.string().max(200).optional(),
+    confirmPassword: password.optional(),
     email: requiredEmail,
     dateOfBirth,
     tosAccepted,
