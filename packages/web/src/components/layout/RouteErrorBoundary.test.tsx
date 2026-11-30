@@ -80,7 +80,12 @@ describe('RouteErrorBoundary', () => {
   });
 
   it('renders the generic heading when the router passes a non-Error value', () => {
-    render(<RouteErrorBoundary error={'boom' as unknown} reset={vi.fn()} />);
+    render(<RouteErrorBoundary error={'boom'} reset={vi.fn()} />);
+    expect(screen.getByText('Something broke')).toBeInTheDocument();
+  });
+
+  it('renders the generic heading when the router passes null', () => {
+    render(<RouteErrorBoundary error={null} reset={vi.fn()} />);
     expect(screen.getByText('Something broke')).toBeInTheDocument();
   });
 
