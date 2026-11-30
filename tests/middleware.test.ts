@@ -20,6 +20,7 @@ import request from 'supertest';
 import createAuditMiddleware from '../lib/audit-middleware.js';
 import { configureMiddleware, createIdempotencyMiddleware } from '../lib/middleware.js';
 import { sendError, ErrorCodes } from '../lib/response.js';
+import { makeFakeRedis } from './_fake-redis.js';
 import { createRequestHelpers } from '../lib/app-context/request-helpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -625,6 +626,34 @@ describe('middleware: idempotency key logic', () => {
     assert.equal(res2.replayed, 'true');
     assert.deepEqual(res2.body, { id: 'e1' });
   });
+
+  for (const corrupt of ['{not json', '1', '"x"', '{}']) {
+  it(`a corrupt Redis replay (${corrupt}) is a cache miss: the handler runs and nothing is rejected`, async () => {
+    const redis = makeFakeRedis();
+    const req = { method: 'POST', path: '/expenses', headers: { 'idempotency-key': 'k-corrupt' }, ip: '1.2.3.4' };
+    const first = createIdempotencyMiddleware({ ttl: 5 * 60 * 1000, maxEntries: 5000, redis });
+    const res1 = mkIdemRes();
+    first.middleware(req, res1, () => res1.json({ id: 'e1' }));
+    await new Promise((r) => setImmediate(r));
+    const [key] = [...redis.strings.keys()];
+    redis.strings.set(key, corrupt);
+    const rejections: unknown[] = [];
+    const onRejection = (e: unknown) => rejections.push(e);
+    process.on('unhandledRejection', onRejection);
+    try {
+      const second = createIdempotencyMiddleware({ ttl: 5 * 60 * 1000, maxEntries: 5000, redis });
+      const res2 = mkIdemRes();
+      let executions = 0;
+      second.middleware(req, res2, () => { executions += 1; res2.json({ id: 'e2' }); });
+      await new Promise((r) => setTimeout(r, 20));
+      assert.equal(executions, 1);
+      assert.deepEqual(res2.body, { id: 'e2' });
+      assert.deepEqual(rejections, []);
+    } finally {
+      process.off('unhandledRejection', onRejection);
+    }
+  });
+  }
 
   it('a 500 is not cached', () => {
     const { middleware } = makeIdem();

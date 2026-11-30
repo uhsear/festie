@@ -23,8 +23,8 @@ describe('auditActionLabel', () => {
     expect(auditActionLabel(action)).toBe(label);
   });
 
-  it('has the 64 table labels', () => {
-    expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(64);
+  it('has the 65 table labels', () => {
+    expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(65);
     expect(AUDIT_ACTION_LABELS['user.role.revoked']).toBe('Role removed');
   });
 
