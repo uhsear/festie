@@ -45,6 +45,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'user.password_reset_link.created': 'Password reset link created',
   'user.password.reset': 'Password reset by an admin',
   'user.deleted': 'User deleted',
+  'user.apple_revoke.failed': 'Apple token revoke failed',
   'user.sessions.revoked': 'Signed out everywhere',
   'user.private_data.viewed': 'User details viewed',
   'crew.member.added': 'Crew member added',

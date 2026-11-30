@@ -46,6 +46,9 @@ vi.mock('expo-file-system', () => {
     delete() {
       fs.files.delete(this.uri);
     }
+    create() {
+      fs.files.set(this.uri, 0);
+    }
     rename(newName: string) {
       const size = fs.files.get(this.uri) ?? 0;
       fs.files.delete(this.uri);
@@ -338,5 +341,14 @@ describe('clearBasemapCache', () => {
     expect(isBasemapRemoved(URL_A)).toBe(true);
     await ensureBasemapCached(URL_A);
     expect(isBasemapRemoved(URL_A)).toBe(false);
+  });
+
+  it('keeps the delete flag across a restart (module reload) and stays per URL', async () => {
+    await ensureBasemapCached(URL_A);
+    clearBasemapCache(URL_A);
+    vi.resetModules();
+    const fresh = await import('./basemapCache');
+    expect(fresh.isBasemapRemoved(URL_A)).toBe(true);
+    expect(fresh.isBasemapRemoved('https://festie.us/uploads/basemaps/other.pmtiles')).toBe(false);
   });
 });

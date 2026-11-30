@@ -74,6 +74,19 @@ describe('main.tsx wiring', { timeout: 30000 }, () => {
     expect(m.noticeSignedOut).toHaveBeenCalledWith(true);
   });
 
+  it.each([
+    ['a network error', { isNetworkError: true, status: 0 }],
+    ['a 503', { status: 503 }],
+  ])('keeps the user and the offline queue, and rethrows, on %s', async (_label, shape) => {
+    const { useAuthStore, handler } = await loadMain();
+    const err = Object.assign(new Error('down'), shape);
+    useAuthStore.setState({ user: user('u1'), refreshToken: vi.fn().mockRejectedValue(err) });
+    await expect(handler()).rejects.toBe(err);
+    expect(useAuthStore.getState().user).toEqual(user('u1'));
+    expect(m.noticeSignedOut).not.toHaveBeenCalled();
+    expect(m.clearOfflineQueue).not.toHaveBeenCalled();
+  });
+
   it('passes wasSignedIn=false when no user was signed in', async () => {
     const { useAuthStore, handler } = await loadMain();
     useAuthStore.setState({ user: null, refreshToken: vi.fn().mockRejectedValue(new Error('no')) });

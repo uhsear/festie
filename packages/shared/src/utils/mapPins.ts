@@ -302,3 +302,16 @@ export function pickFestivalCamera(
   }
   return { center: null, bounds: null };
 }
+
+/**
+ * Below this zoom amenity markers hide so a wide festival view is not buried in
+ * glyphs; stage and meeting-point markers stay at every zoom. Chosen against the
+ * initial camera fit: an EDC-sized site (~1.4 km wide) fits a narrow phone at
+ * about zoom 14.5, so 14 keeps every amenity visible on first open.
+ */
+export const AMENITY_MIN_ZOOM = 14;
+
+/** True when amenity markers should show at `zoom` (a non-finite zoom shows them). */
+export function amenitiesVisibleAt(zoom: number): boolean {
+  return !Number.isFinite(zoom) || zoom >= AMENITY_MIN_ZOOM;
+}

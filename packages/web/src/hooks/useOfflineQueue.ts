@@ -8,6 +8,7 @@ import {
   rewriteChildUrl,
   hydrateFailedSync,
   surfaceFailedSync,
+  readQueueRaw,
 } from '@festie/shared/services';
 import { describeMutation } from '@festie/shared/utils';
 
@@ -160,8 +161,8 @@ async function getPendingCount(): Promise<number> {
     }
   } catch {
     // Fallback to localStorage
-    const queue = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
-    return queue.filter((m: QueuedMutation) => m.status === 'pending').length;
+    const queue = (await readQueueRaw()) as QueuedMutation[];
+    return queue.filter((m) => m.status === 'pending').length;
   }
 }
 
@@ -183,7 +184,7 @@ async function getAll(): Promise<QueuedMutation[]> {
       throw err;
     }
   } catch {
-    const queue: QueuedMutation[] = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
+    const queue = (await readQueueRaw()) as QueuedMutation[];
     return queue.filter((m) => {
       if (!isQueueEntryExpired(m.createdAt)) return true;
       surfaceStaleDrop(m);
@@ -321,7 +322,7 @@ async function pruneStaleEntries(): Promise<void> {
       throw err;
     }
   } catch {
-    const queue: QueuedMutation[] = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
+    const queue = (await readQueueRaw()) as QueuedMutation[];
     const now = Date.now();
     const fresh = queue.filter((m) => {
       if (!isQueueEntryExpired(m.createdAt, now)) return true;
@@ -349,6 +350,12 @@ export async function clearOfflineQueue(): Promise<void> {
     }
   } catch {
     localStorage.removeItem('festie-offline-queue');
+  }
+  // The parked copy of an unreadable queue holds the previous user's writes too.
+  try {
+    localStorage.removeItem('festie-offline-queue-corrupt');
+  } catch {
+    /* storage unavailable */
   }
 }
 
@@ -426,7 +433,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
       } catch (err) {
         // Fallback to localStorage
         try {
-          const queue: QueuedMutation[] = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
+          const queue = (await readQueueRaw()) as QueuedMutation[];
           // Mirror the IDB path's upsert: drop any existing pending entry with
           // the same clientId before pushing, so repeated offline toggles
           // coalesce here too instead of accumulating duplicates.
@@ -467,7 +474,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
     [updatePendingCount],
   );
 
-  const processQueue = useCallback(
+  const drainQueue = useCallback(
     async (
       apiFn: (url: string, opts: { method: string; body?: Record<string, unknown>; idempotencyKey?: string }) => Promise<unknown>,
       socketEmitFn?: (
@@ -640,6 +647,20 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
       }
     },
     [updatePendingCount],
+  );
+
+  // Cross-tab guard: tabs share one IndexedDB, so only the tab holding the lock drains.
+  // A tab that loses the race waits, then drains what remains (the holder removes what it sent),
+  // so a write this tab queued during the holder's drain is not left for the next trigger.
+  // Without Web Locks the per-tab _processing flag is the only guard.
+  const processQueue = useCallback<typeof drainQueue>(
+    async (...args) => {
+      if (typeof navigator === 'undefined' || !navigator.locks) return drainQueue(...args);
+      await navigator.locks.request('festie-queue-drain', async () => {
+        await drainQueue(...args);
+      });
+    },
+    [drainQueue],
   );
 
   const clearQueue = useCallback(async (): Promise<void> => {

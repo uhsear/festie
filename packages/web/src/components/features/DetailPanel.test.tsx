@@ -408,6 +408,16 @@ describe('DetailPanel', () => {
     expect(screen.queryByRole('button', { name: /Join Festival/ })).not.toBeInTheDocument();
   });
 
+  it('shows a join line instead of the note input when signed in with no profile', () => {
+    vi.mocked(useDetailPanelData).mockReturnValue({
+      ...defaultDetailData(),
+      currentProfile: null,
+    });
+    render(<DetailPanel {...defaultProps} />);
+    expect(screen.getByText(GUEST_PROMPT_COPY.joinForNotes)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /note/i })).not.toBeInTheDocument();
+  });
+
   it('shows the sign-in prompt to a guest and returns to the set after sign-in', async () => {
     useAuthStore.setState({ user: null } as never);
     vi.mocked(useDetailPanelData).mockReturnValue({

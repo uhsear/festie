@@ -113,6 +113,24 @@ describe('offlineQueue', () => {
     });
   });
 
+  describe('corrupt stored queue that cannot be parked', () => {
+    it('rejects the write instead of overwriting the unread value when the backup copy fails', async () => {
+      const raw = '{not json';
+      getStorage().setItem(QUEUE_KEY, raw);
+      const realSet = getStorage().setItem.bind(getStorage());
+      const spy = vi.spyOn(getStorage(), 'setItem').mockImplementation((k: string, v: string) => {
+        if (k === 'festie-offline-queue-corrupt') throw new Error('QuotaExceededError');
+        return realSet(k, v);
+      });
+      try {
+        await expect(enqueueMutation({ clientId: 'k', url: '/profiles/p1', method: 'PUT', body: {} })).rejects.toThrow('QuotaExceededError');
+        expect(getStorage().getItem(QUEUE_KEY)).toBe(raw);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
   describe('idempotency on replay', () => {
     it('rewrites a temp id in every URL occurrence and in request bodies after its POST syncs', async () => {
       const t = Date.now();

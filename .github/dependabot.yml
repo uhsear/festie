@@ -24,9 +24,13 @@ updates:
   # dependency that updates it in every directory at once.
   # Note: pnpm workspaces are declared under the `npm` ecosystem (Dependabot has
   # no separate `pnpm` value). Dependency-type groups cannot be combined with
-  # `group-by`, so there is one PR per dependency; the limit below is raised to
-  # keep the first weekly run from being truncated. Security bumps still arrive
-  # individually.
+  # `group-by`, so the `dev-tools` group comes first and takes every minor and
+  # patch bump of a development dependency into one PR per directory. Dependabot
+  # assigns a dependency to the first group that matches. `dev-tools` excludes
+  # zod, socket.io-client and zustand so those stay in `npm-deps`, where
+  # `group-by` keeps both sides in lockstep for syncpack. Everything else gets
+  # one PR per dependency; the limit below is raised to keep the first weekly
+  # run from being truncated. Security bumps still arrive individually.
   #
   # `/packages` is the pnpm WORKSPACE ROOT, not `/packages/*`. pnpm-lock.yaml
   # lives at /packages, so a member-scoped update changed packages/*/package.json
@@ -82,6 +86,15 @@ updates:
         update-types:
           - "version-update:semver-major"
     groups:
+      dev-tools:
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - zod
+          - socket.io-client
+          - zustand
       npm-deps:
         patterns:
           - "*"

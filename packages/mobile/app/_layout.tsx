@@ -11,7 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { configureApi, setAuthToken, drainQueue, refreshPendingCount } from '@festie/shared/services';
 import { decideFlap } from '../lib/connectivityHysteresis';
 import { API_ORIGIN } from '../lib/apiOrigin';
-import { useAuthStore, useUIStore } from '@festie/shared/stores';
+import { useAuthStore, useUIStore, isTransientAuthError } from '@festie/shared/stores';
 import { COPY } from '@festie/shared/constants';
 import { scrubSensitiveUrl } from '@festie/shared/utils';
 import { colors as stageColors, colorsDaylight } from '@festie/shared/tokens';
@@ -120,7 +120,10 @@ configureApi({
     try {
       await useAuthStore.getState().refreshToken();
       return true;
-    } catch {
+    } catch (err) {
+      // A network error, 429 or 5xx is not a sign-out: keep the session and the offline queue.
+      // Rethrow so the caller sees a transient error (a drain holds the entry) instead of the 401.
+      if (isTransientAuthError(err)) throw err;
       await useAuthStore.getState().logout();
       // AFTER logout: with a dead session the token DELETE would 401 and re-enter
       // this handler. The guest guard above returns false once userToken is null.

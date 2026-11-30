@@ -9,6 +9,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Merged to `main` but not yet deployed to production.
 
+## [2026-11-29] deploy-20261129-222614
+
+Reject offensive names and fix store-listing facts.
+
+### Added
+- Usernames, display names and crew names are checked against a content filter at the schema boundary. The App Store requires a filter for user-generated content.
+
+### Changed
+- The store privacy answers say that a low battery level is kept in the crew feed. The Wrap placeholder no longer promises a feature as coming soon.
+- The app config switches off the microphone permission string that Expo plugins would add. The app never records audio.
+
+## [2026-11-29] deploy-20261129-213601
+
+Festival pickers, day chips and the announced-lineup cards. It ran no migrations.
+
+### Changed
+- Every festival picker lists past festivals last: live, then upcoming by start date, then dates to come, then past by most recent end. The festival list carries each festival's time zone so clients decide "past" in festival time. The reform-crew pickers use the same order.
+- Every act shows as a set card with Stage and Time TBA until its set exists, so Must, Want and Maybe picks carry over when the set lands. A mark can carry a pick priority (`interestPriority`); older clients that send only `interestAdd` keep the want-to-see default.
+- Day chips use a short weekday so three days fit a phone row. Day and stage rows show a fade and a chevron on each side that has hidden chips, on web and mobile.
+
+### Fixed
+- Expo web boots again: `ApiClientError` moved to a leaf module to break an import cycle between the API client and the offline queue, and two native-only calls are skipped on web.
+- Backup tests delete their temporary directories at exit, and the backup parity check matches its first branch again.
+
+## [2026-11-29] deploy-20261129-064737
+
+This deploy carried #601 to #621: report and block, crew pick sharing, the web and mobile polish rounds and the store-submission fixes. It ran migrations 125 and 126.
+
+### Added
+- **Report and block**: a member can report or block another crew member (`/api/v1/moderation`, online only). The blocker no longer sees the blocked member's status, non-SOS activity, polls, rides, packing items or live location; a blocked member's SOS still reaches the blocker. Status, live location and SOS are also hidden the other way, and a blocked nudge sender gets the same answers as everyone else. Admins get a report queue (`/api/v1/admin/reports`) and a notice goes to the support inbox. Migration 125 adds `user_blocks` and `user_reports`; reports are kept for 12 months.
+- **Crew pick sharing**: adding a crewmate's pick shows a toast with Undo and a clash note and reports save errors. Now & Next names the crewmates who picked each set. Crew Wrap lists awards counted from data the crew already sees, and the Wrap handle defaults to hidden.
+- Sign-up is shorter, guests see how many picks they would lose, and empty no-festival screens carry an action.
+- The Now strip shows a "+N more live" count when several picks play at once.
+
+### Changed
+- The Privacy Policy effective date is January 10, 2027, and legal and help text names the More tab instead of Account. The policy and the store privacy answers state the 90-day retention of install-prompt counts.
+- Install-prompt counts (`install_events`) are deleted after 90 days and `created_at` is indexed (migration 126).
+- The Play and App Store listings gain proven offline, expense and privacy lines.
+- Web and mobile polish: the register tab strip, the mobile schedule layout, the crew tab row and member faces, Now & Next contrast, intro screen-reader access, sign-in scroll, the lineup search width at 150% zoom, and several live-state fixes.
+- Ten minor and patch dependency updates landed as one change.
+
+### Fixed
+- The crew ratings API no longer returns crewmates' private rating notes.
+- The map banner no longer claims there is no offline map beside the offline chip.
+- `expo-sensors` is removed and `ACTIVITY_RECOGNITION` is blocked, so Google Play does not ask for a Health declaration.
+- Focus stays off controls on first load and deep-link opens.
+
 ## [2026-11-27] deploy-20261127-081245
 
 This deploy carried the design release: tokens, brand, the reworked screens, motion and states, and the store listing text. It ran no migrations.

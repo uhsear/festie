@@ -33,7 +33,7 @@ name: Mobile OTA update (eas update)
 #        npx eas-cli update:republish --group <groupId> --branch production --non-interactive
 #
 #   The promote keeps the same runtimeVersion as the staging publish, so it lands on
-#   the same set of builds. No separate CI run is needed for production.
+#   the same set of builds (and keeps the source environment). No separate CI run is needed for production.
 
 on:
   workflow_dispatch:
@@ -43,6 +43,12 @@ on:
         type: string
         required: true
         default: 'staging'
+      platform:
+        description: 'Platform to publish for'
+        type: choice
+        options: [all, ios, android]
+        required: false
+        default: 'all'
       message:
         description: 'Update message'
         type: string
@@ -96,6 +102,7 @@ jobs:
         env:
           BRANCH: ${{ inputs.branch }}
           MSG: ${{ inputs.message }}
+          PLATFORM: ${{ inputs.platform }}
           # app.config.js bakes extra.appleSignIn/googleSignIn from these into the update manifest;
           # unset, an OTA would turn provider sign-in off on builds that have it.
           # `bash ota.sh --check` below fails the job when either is missing.
@@ -108,9 +115,17 @@ jobs:
           EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
         run: |
           bash ota.sh --check
+          # Same branch-to-environment map as ota.sh and eas.json.
+          case "$BRANCH" in
+            production) ENVIRONMENT=production ;;
+            staging|preview) ENVIRONMENT=preview ;;
+            *) echo "::error::No EAS environment for branch '$BRANCH'. Use production, staging or preview."; exit 1 ;;
+          esac
           eas update \
             --branch "$BRANCH" \
             --message "$MSG" \
+            --platform "$PLATFORM" \
+            --environment "$ENVIRONMENT" \
             --non-interactive --json | tee ../../eas-update.json
 
       # Surface the published update's runtimeVersion so you can confirm it matches

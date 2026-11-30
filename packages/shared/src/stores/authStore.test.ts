@@ -388,13 +388,26 @@ describe('authStore', () => {
       expect(setAuthToken).toHaveBeenCalledWith('tok-new');
     });
 
-    it('clears auth and throws on failure', async () => {
+    it.each([401, 403])('clears auth and throws on %i', async (status) => {
       useAuthStore.setState({ user: mockUser, userToken: 'tok-old' });
-      vi.mocked(api.post).mockRejectedValueOnce(new Error('Expired'));
+      vi.mocked(api.post).mockRejectedValueOnce(Object.assign(new Error('Expired'), { status }));
       await expect(useAuthStore.getState().refreshToken()).rejects.toThrow();
       expect(useAuthStore.getState().user).toBeNull();
       expect(useAuthStore.getState().userToken).toBeNull();
       expect(clearAuthToken).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['network error', { isNetworkError: true, status: 0 }],
+      ['429', { status: 429 }],
+      ['503', { status: 503 }],
+    ])('keeps the session and rethrows on %s', async (_label, shape) => {
+      useAuthStore.setState({ user: mockUser, userToken: 'tok-old' });
+      vi.mocked(api.post).mockRejectedValueOnce(Object.assign(new Error('down'), shape));
+      await expect(useAuthStore.getState().refreshToken()).rejects.toThrow();
+      expect(useAuthStore.getState().user).toEqual(mockUser);
+      expect(useAuthStore.getState().userToken).toBe('tok-old');
+      expect(clearAuthToken).not.toHaveBeenCalled();
     });
   });
 
