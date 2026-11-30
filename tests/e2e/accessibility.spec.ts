@@ -40,14 +40,14 @@ async function waitForShell(page: Page) {
 type BaselineEntry = { rule: string; nodeHtml: RegExp };
 
 async function expectNoGatingViolations(page: Page, label: string, baseline: readonly BaselineEntry[] = []) {
-  // Axe reads the colour a node has at that instant. After mount the app may switch stage to daylight (Match system
-  // theme) and transition the colours, so wait for the theme to match the OS scheme and for finite animations and
-  // transitions to end. Reduced motion does not stop colour transitions, so it is not enough on its own.
-  await page.waitForFunction(() => {
-    const daylight = window.matchMedia('(prefers-color-scheme: light)').matches;
-    if ((document.documentElement.dataset.theme === 'daylight') !== daylight) return false;
-    return document.getAnimations().every((a) => a.effect?.getComputedTiming().iterations === Infinity);
-  });
+  // Axe reads the colour a node has at that instant. After mount the app can switch theme (Match system) and
+  // transition colours, and reduced motion keeps colour transitions on, so wait for finite animations and
+  // transitions to end. Looping animations (skeleton shimmer) never end and are ignored.
+  await page.waitForFunction(
+    () => document.getAnimations().every((a) => a.effect?.getComputedTiming().iterations === Infinity),
+    undefined,
+    { timeout: 10_000 },
+  );
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
