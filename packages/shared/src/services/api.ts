@@ -407,7 +407,12 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
 
     if (asText) return (await response.text()) as T;
 
-    const body = await response.json();
+    // The server answered, so an unparseable body is a server fault, not a network failure.
+    const body = await response.json().catch((e: unknown) => {
+      // A body stream cut mid-read is a network failure; only a parse error is a server fault.
+      if (!(e instanceof Error && e.name === 'SyntaxError')) throw e;
+      throw new ApiClientError('Unexpected server response. Try again.', response.status);
+    });
     if (options._envelope) return body as T;
     if (body !== null && typeof body === 'object' && 'data' in body && 'error' in body) {
       return body.data as T;
