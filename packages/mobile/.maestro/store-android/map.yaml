@@ -36,16 +36,12 @@ appId: us.festie.app
     start: 30%, 75%
     end: 66%, 75%
     duration: 1500
-# The crew dots arrive over the socket after the map loads.
-- extendedWaitUntil:
-    visible: "Ben.*"
-    timeout: 20000
-    optional: true
+# The crew dots arrive over the socket after the map loads; the wait below covers it.
 - waitForAnimationToEnd:
     timeout: 6000
 # Open the meeting point's card, so the frame names the pin. The picture before the tap is kept.
 - takeScreenshot: map-before-pin-card
 - tapOn:
-    point: "53%,52.7%"
+    point: "572,1264"
 - waitForAnimationToEnd:
     timeout: 6000
