@@ -42,7 +42,6 @@ import {
   describeScheduleNotice,
   SELECTION_LIMIT_MESSAGE,
   sortFestivalsForPicker,
-  sortLineup,
   summarizeBulkResults,
   toggleSelection,
   type ScheduleNotice,
@@ -52,6 +51,7 @@ import { useToast } from '../../lib/toastContext';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import LineupImport from './LineupImport';
 import FestivalEditForm, { Festival as FormFestival } from './FestivalEditForm';
+import { toFormFestival } from './festivalFormMapper';
 import FestivalMapEditor from './FestivalMapEditor';
 import FestivalStatusPanel, { FestivalMeta } from './FestivalStatusPanel';
 import ManageFestivalList from '../manage/ManageFestivalList';
@@ -70,7 +70,6 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import { ArrowLeft, Plus, SearchX } from 'lucide-react';
 import { useAdminSearch, type AdminSearch } from './useAdminSearch';
 import { ADMIN_QUERY_OPTIONS, adminKeys, useAdminFestivals, useManageFestivals, useReviewQueue } from './adminQueries';
-import type { Day } from './DayEditor';
 
 type ListView = 'live' | 'archived';
 
@@ -251,14 +250,8 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       publishReviewNote,
       ...full
     }: AdminFestivalDetail = detail.data;
-    const stages = (full.stages || []) as unknown as NonNullable<FormFestival['stages']>;
-    const days: Day[] = ((full.days || []) as unknown as Partial<Day>[]).map((d, i) => ({
-      id: d.id ?? `day-${i}`,
-      label: d.label ?? '',
-      date: d.date ?? '',
-      sets: sortLineup(d.sets ?? [], stages),
-    }));
-    const form = { ...full, stages, days } as unknown as Partial<FormFestival>;
+    const form = toFormFestival(full);
+    const days = form.days ?? [];
     setNotifyPickers(true);
     setOriginal(form);
     setFormData(form);
@@ -571,7 +564,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     if (!festivalId) return;
     try {
       const latest = await fetchAdminFestival(festivalId, scope);
-      const lines = describeVersionDifferences(latest as unknown as EditableFestival, formData as EditableFestival);
+      const lines = describeVersionDifferences(latest, formData as EditableFestival);
       setTheirVersion(lines.length > 0 ? lines : ['Their version matches your copy.']);
     } catch (err: unknown) {
       toastError(err, "Couldn't load their version. Try again.");
