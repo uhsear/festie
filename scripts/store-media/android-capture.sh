@@ -193,13 +193,6 @@ else
   echo "::notice::Shot 04-map and clip beat-4 skipped: the seed has no map (SHOTS_MAP_SEED is not 1)"
 fi
 shoot 05-now-next link.yaml -e LINK=festie://festival-mode -e WAIT='Now & Next.*'
-# TEMP tour: the Now & Next page at four scroll positions, with the node bounds.
-for i in 0 1 2 3; do
-  adb exec-out screencap -p > "$DEBUG/tour-$i.png"
-  adb exec-out uiautomator dump /dev/tty | tr '>' '\n' | grep -E '(text|content-desc)="[^"]' | sed -E 's/.*text="([^"]*)".*content-desc="([^"]*)".*bounds="([^"]*)".*/\3 [\1] [\2]/' > "$ROOT/tour-$i.txt"
-  adb shell input swipe 300 1600 300 1100 5000
-  sleep 1
-done
 shoot 07-expenses money.yaml
 # The Wrap frame needs an ended festival in the seed; the flow rejects the error state.
 shoot_optional 08-wrap wrap.yaml
@@ -248,7 +241,6 @@ record beat-5 hold.yaml -e WAIT='Now & Next.*'
 # Maestro writes the typed password into its logs. Keep only its pictures.
 find "$DEBUG" -type f ! -name '*.png' -delete
 adb logcat -d ReactNativeJS:V AndroidRuntime:E '*:S' | tail -n 400 > "$DEBUG/logcat-rn.txt" || true
-for i in 0 1 2 3; do echo "== tour $i"; cat "$ROOT/tour-$i.txt"; done >> "$DEBUG/logcat-rn.txt"
 
 # 24-bit frames of the right size, and constant 30 fps clips cut to their beats. See the script's header.
 node scripts/store-media/android-finish.mjs --shots "$SHOTS" --raw-clips "$RAW_VIDEO" --clips "$VIDEO" || rc=1
