@@ -4,12 +4,12 @@
  */
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 // @ts-expect-error plain .mjs script with no type declarations
-import { TARGETS, captionProblems, checkImage, denylistHits, loadShots, overlapMinutes, parseDenylist } from '../scripts/store-media/check-media.mjs';
+import { TARGETS, captionProblems, checkImage, contrastRatio, denylistHits, entryProblems, factsProblems, loadShots, manifestFactsProblems, overlapMinutes, parseDenylist, readFacts, resolveShots, scaleDrift, worstContrast } from '../scripts/store-media/check-media.mjs';
 // @ts-expect-error plain .mjs script with no type declarations
 import { layout } from '../scripts/store-media/compose.mjs';
 
@@ -82,6 +82,129 @@ describe('check-media caption checks', () => {
   it('computes the feature graphic overlap from the set times', () => {
     assert.equal(overlapMinutes(loadShots().featureGraphic.sets), 30);
     assert.equal(overlapMinutes([{ start: '17:00', end: '18:00' }, { start: '18:00', end: '19:00' }]), 0);
+  });
+});
+
+describe('check-media caption facts', () => {
+  const facts = { clashMinutes: 45, leaveAt: '9:05 PM' };
+  const caption = (config: object, id: string, f?: object) => resolveShots(config, f).find((s: { id: string }) => s.id === id).caption;
+
+  it('fills caption numbers from the facts, never from shots.json', () => {
+    const config = loadShots();
+    assert.equal(caption(config, '02-clash', facts), '45 minutes,\ntwo stages.');
+    assert.equal(caption(config, '05-now-next', facts), 'Leave at 9:05 PM.');
+    for (const shot of config.shots) assert.doesNotMatch(shot.caption, /\d/, shot.id);
+  });
+
+  it('rejects a typed number and a fact that is missing', () => {
+    const typed = captionProblems({ shots: [{ id: 'x', caption: '30 minutes.', firstWordPos: 'numeral' }] }, []);
+    assert.match(typed.join('\n'), /^typed number: x /m);
+    const missing = captionProblems({ shots: [{ id: 'x', caption: 'Leave at {leaveAt}.', firstWordPos: 'verb' }] }, [], {});
+    assert.match(missing.join('\n'), /^facts: x .* names a fact that facts\.json does not have$/m);
+  });
+
+  it('validates the facts shape', () => {
+    assert.deepEqual(factsProblems(facts), []);
+    assert.equal(factsProblems({ clashMinutes: '30', leaveAt: '18:52' }).length, 2);
+    assert.equal(factsProblems(null).length, 2);
+  });
+
+  it('reads facts.json per platform, and Android falls back to the shared file', () => {
+    const raw = join(dir, 'raw');
+    mkdirSync(join(raw, 'android'), { recursive: true });
+    assert.equal(readFacts(raw, 'ios'), null);
+    writeFileSync(join(raw, 'facts.json'), JSON.stringify(facts));
+    assert.deepEqual(readFacts(raw, 'android'), facts);
+    writeFileSync(join(raw, 'android', 'facts.json'), JSON.stringify({ ...facts, clashMinutes: 20 }));
+    assert.equal(readFacts(raw, 'android').clashMinutes, 20);
+    assert.equal(readFacts(raw, 'ios').clashMinutes, 45);
+  });
+
+  it('rejects draft facts, a draft render and facts that differ from facts.json', () => {
+    const raw = join(dir, 'raw-final');
+    mkdirSync(raw);
+    writeFileSync(join(raw, 'facts.json'), JSON.stringify(facts));
+    const side = { source: 'facts.json', values: facts };
+    assert.deepEqual(manifestFactsProblems({ mode: 'final', facts: { ios: side, android: side } }, { rawDir: raw }), []);
+    const stale = { source: 'facts.json', values: { ...facts, clashMinutes: 30 } };
+    assert.match(manifestFactsProblems({ mode: 'final', facts: { ios: stale, android: side } }, { rawDir: raw }).join('\n'), /^computed: the ios facts/m);
+    const draft = { source: 'draft', values: facts };
+    const problems = manifestFactsProblems({ mode: 'draft', facts: { ios: draft, android: draft } }).join('\n');
+    assert.match(problems, /^draft: /m);
+    assert.match(problems, /^facts: pass --raw/m);
+    assert.match(problems, /^facts: the ios captions use draft facts/m);
+    assert.deepEqual(manifestFactsProblems({ mode: 'draft', facts: { ios: draft, android: draft } }, { allowPlaceholders: true }), []);
+  });
+});
+
+describe('check-media disclosure gate', () => {
+  const disclosures = (config: object) => resolveShots(config).filter((s: { disclosure?: string }) => s.disclosure).map((s: { id: string }) => s.id);
+
+  it('draws no disclosure line unless g2Disclosure is true', () => {
+    const config = loadShots();
+    assert.notEqual(config.g2Disclosure, true);
+    assert.deepEqual(disclosures(config), []);
+    assert.deepEqual(disclosures({ ...config, g2Disclosure: 'true' }), []);
+    assert.deepEqual(disclosures({ ...config, g2Disclosure: true }), ['03-crew-plan']);
+  });
+});
+
+describe('check-media contrast and scale checks', () => {
+  const INK = [234, 234, 242];
+  const ground = async (name: string, spot?: { r: number; g: number; b: number }): Promise<string> => {
+    const base = sharp({ create: { width: 40, height: 20, channels: 3, background: { r: 10, g: 10, b: 10 } } });
+    const dot = spot && { input: { create: { width: 1, height: 1, channels: 3 as const, background: spot } }, left: 7, top: 3 };
+    await (dot ? base.composite([dot]) : base).png().toFile(join(dir, name));
+    return name;
+  };
+  const entry = (over: object = {}) => ({
+    file: 'ios-1320x2868/x.png', id: 'x', caption: 'Must.', extract: { width: 1320, height: 2868 },
+    boxes: { capture: { w: 1031, h: 2240 } }, text: [], ...over,
+  });
+  const shots = [{ id: 'x', caption: 'Must.' }];
+
+  it('computes WCAG contrast', () => {
+    assert.equal(contrastRatio([0, 0, 0], [255, 255, 255]), 21);
+    assert.ok(contrastRatio(INK, [10, 10, 10]) > 16);
+    assert.ok(contrastRatio([153, 153, 187], [10, 10, 10]) > 4.5);
+  });
+
+  it('finds the worst pixel under a text box', async () => {
+    assert.ok((await worstContrast(join(dir, await ground('dark.png')), INK)) > 16);
+    assert.ok((await worstContrast(join(dir, await ground('spot.png', { r: 150, g: 150, b: 150 })), INK)) < 4.5);
+  });
+
+  it('fails an entry with a light pixel under its caption, or with no ground file', async () => {
+    const good = entry({ text: [{ id: 'caption', color: INK, ground: await ground('ok.png') }] });
+    assert.deepEqual(await entryProblems(dir, good, shots), []);
+    const bad = entry({ text: [{ id: 'caption', color: INK, ground: await ground('bad.png', { r: 150, g: 150, b: 150 }) }] });
+    assert.match((await entryProblems(dir, bad, shots)).join('\n'), /^contrast: .* caption has \d\.\d\d:1 at its worst pixel/m);
+    const lost = entry({ text: [{ id: 'caption', color: INK, ground: 'none.png' }] });
+    assert.match((await entryProblems(dir, lost, shots)).join('\n'), /^contrast: /m);
+  });
+
+  it('fails a capture that is scaled unevenly', async () => {
+    assert.ok(scaleDrift(entry()) < 0.5);
+    const squashed = entry({ boxes: { capture: { w: 1031, h: 2238 } } });
+    assert.match((await entryProblems(dir, squashed, shots)).join('\n'), /^uniform scale: /m);
+  });
+
+  it('keeps every layout on every canvas within 0.5 px of uniform', () => {
+    const raws = { ios: { width: 1320, height: 2868 }, android: { width: 1080, height: 2400 } };
+    for (const [name, target] of Object.entries<{ platform: 'ios' | 'android'; width: number }>(TARGETS)) {
+      if (name === 'play-feature-1024x500') continue;
+      for (const shot of [{ layout: 'standard' }, { layout: 'native' }, { layout: 'standard', crop: { [target.platform]: { top: 137, bottom: 61 } } }]) {
+        const p = layout(shot, target, raws[target.platform]);
+        const drift = scaleDrift({ extract: p.extract, boxes: { capture: p.capture } });
+        assert.ok(drift < 0.5, `${name} ${JSON.stringify(shot)} drifts ${drift} px`);
+      }
+    }
+  });
+
+  it('fails a caption or a disclosure that differs from shots.json and the facts', async () => {
+    assert.match((await entryProblems(dir, entry({ caption: 'Typed 31.' }), shots)).join('\n'), /^computed: /m);
+    assert.match((await entryProblems(dir, entry({ disclosure: 'Crew features need an account.' }), shots)).join('\n'), /^disclosure: /m);
+    assert.match((await entryProblems(dir, { file: 'old.png' }, shots)).join('\n'), /^manifest: /m);
   });
 });
 

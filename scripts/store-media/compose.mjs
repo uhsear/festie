@@ -4,13 +4,16 @@
 //
 // compose.mjs — compose the store screenshots and the Play feature graphic.
 //
-//   node scripts/store-media/compose.mjs --raw <dir> --out <dir> [--strict]
+//   node scripts/store-media/compose.mjs --raw <dir> --out <dir> [--draft]
 //
 // --raw  holds the raw captures: <id>.png for iOS (1320x2868) and android/<id>.png for Android
-//        (1080x2400). The ids are in shots.json. A missing capture becomes a labelled placeholder
-//        frame, and a missing Android capture falls back to the iOS one. check-media.mjs rejects both.
+//        (1080x2400). The ids are in shots.json. It also holds facts.json, the numbers that the
+//        captions quote (check-media.mjs gives its shape).
 // --out  must be outside this repository, because the repository is public and media is not.
-// --strict  turns anchor warnings into errors.
+// --draft  makes a placeholder render. A missing capture becomes a labelled placeholder frame, a
+//        missing Android capture falls back to the iOS one, missing facts come from draftFacts in
+//        shots.json, and warnings stay warnings. check-media.mjs rejects a draft.
+// Without --draft the render is final: a missing facts.json, a missing capture or a warning fails it.
 //
 // Type is set by Chromium (Playwright) from shot.html, because that gives hinted, kerned text.
 // Captures are cut and scaled by sharp (lanczos3), so Chromium draws every capture pixel 1:1.
@@ -20,7 +23,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import sharp from 'sharp';
-import { TARGETS, captionProblems, loadShots, overlapMinutes } from './check-media.mjs';
+import { TARGETS, captionProblems, factsProblems, loadShots, overlapMinutes, pickFacts, readFacts, resolveShots } from './check-media.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -49,8 +52,9 @@ export function layout(shot, target, raw) {
       extract: { left: Math.floor((raw.width - w) / 2), top: crop.top, width: w, height: h },
     };
   }
-  const scale = Math.min((0.781 * W) / raw.width, (0.782 * H) / raw.height, 1);
-  const w = Math.round(raw.width * scale);
+  const w = Math.round(raw.width * Math.min((0.781 * W) / raw.width, (0.782 * H) / raw.height, 1));
+  // The height takes the rounded width's scale, so the x and y scale stay equal (plan 2.4 #12).
+  const scale = w / raw.width;
   const h = Math.min(H, Math.round(rows * scale));
   return {
     ...base, scale, radius: Math.round(48 * k), side: 1,
@@ -123,6 +127,22 @@ async function writeRgbPng(buffer, file) {
   return statSync(file).size;
 }
 
+/** Shoot the ground under each text box with the text hidden, for the contrast check in check-media. */
+async function groundClips(page, boxes, outDir, stem) {
+  const hideText = (on) => page.evaluate((hidden) => document.getElementById('canvas').classList.toggle('ground', hidden), on);
+  await hideText(true);
+  const text = [];
+  for (const id of ['caption', 'disclosure'].filter((key) => boxes[key])) {
+    const b = boxes[id];
+    const clip = { x: Math.floor(b.x), y: Math.floor(b.y), width: Math.ceil(b.w) + 1, height: Math.ceil(b.h) + 1 };
+    const ground = `ground/${stem}.${id}.png`;
+    await writeRgbPng(await page.screenshot({ type: 'png', clip }), join(outDir, ground));
+    text.push({ id, color: boxes.colors[id], ground });
+  }
+  await hideText(false);
+  return text;
+}
+
 async function composeShot(page, shot, name, rawDir, outDir) {
   const target = TARGETS[name];
   const raw = await resolveRaw(rawDir, shot, target.platform);
@@ -137,7 +157,11 @@ async function composeShot(page, shot, name, rawDir, outDir) {
   if (errors.length) throw new Error(`${name}/${shot.id}: ${errors.join('; ')}`);
   const file = join(outDir, name, `${shot.id}.png`);
   const bytes = await writeRgbPng(await page.screenshot({ type: 'png' }), file);
-  return { file: relative(outDir, file).replace(/\\/g, '/'), bytes, source: raw.source, scale: p.scale, boxes, warnings };
+  const text = await groundClips(page, boxes, outDir, `${name}/${shot.id}`);
+  return {
+    file: relative(outDir, file).replace(/\\/g, '/'), id: shot.id, bytes, source: raw.source, caption: shot.caption, disclosure: shot.disclosure,
+    scale: p.scale, extract: p.extract, boxes, text, warnings,
+  };
 }
 
 const distanceToRect = (cx, cy, b) => Math.hypot(Math.max(b.x - cx, 0, cx - b.x - b.w), Math.max(b.y - cy, 0, cy - b.y - b.h));
@@ -205,34 +229,52 @@ function parseArgs(argv) {
   const value = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
   const rawDir = value('--raw');
   const outDir = value('--out');
-  if (!rawDir || !outDir) throw new Error('Usage: node scripts/store-media/compose.mjs --raw <dir> --out <dir> [--strict]');
+  if (!rawDir || !outDir) throw new Error('Usage: node scripts/store-media/compose.mjs --raw <dir> --out <dir> [--draft]');
   const inRepo = relative(ROOT, resolve(outDir));
   if (!inRepo.startsWith('..') && !isAbsolute(inRepo)) throw new Error(`--out ${outDir} is inside the public repository; write media outside it`);
-  return { rawDir: resolve(rawDir), outDir: resolve(outDir), strict: argv.includes('--strict') };
+  return { rawDir: resolve(rawDir), outDir: resolve(outDir), draft: argv.includes('--draft') };
+}
+
+/** The caption facts per platform. A final render needs the capture run's facts.json. */
+function loadFacts(rawDir, config, draft) {
+  const facts = {};
+  for (const platform of ['ios', 'android']) {
+    const found = readFacts(rawDir, platform);
+    if (!found && !draft) {
+      throw new Error(`${join(rawDir, 'facts.json')} is missing. The capture run writes it, for example { "clashMinutes": 30, "leaveAt": "6:52 PM" }. Pass --draft for a placeholder render`);
+    }
+    const values = pickFacts(found ?? config.draftFacts);
+    const problems = [...factsProblems(values), ...captionProblems(config, undefined, values)];
+    if (problems.length) throw new Error(`caption checks failed (${platform}):\n  - ${problems.join('\n  - ')}`);
+    facts[platform] = { source: found ? 'facts.json' : 'draft', values };
+  }
+  return facts;
 }
 
 async function main() {
-  const { rawDir, outDir, strict } = parseArgs(process.argv.slice(2));
+  const { rawDir, outDir, draft } = parseArgs(process.argv.slice(2));
   const config = loadShots();
-  const problems = captionProblems(config);
-  if (problems.length) throw new Error(`caption checks failed:\n  - ${problems.join('\n  - ')}`);
+  const facts = loadFacts(rawDir, config, draft);
   const browser = await chromium.launch();
   const entries = [];
   try {
     const page = await browser.newPage({ deviceScaleFactor: 1 });
     await page.goto(pathToFileURL(join(HERE, 'shot.html')).href);
     for (const name of Object.keys(TARGETS).filter((n) => n !== FEATURE)) {
-      for (const shot of config.shots) entries.push(await composeShot(page, shot, name, rawDir, outDir));
+      const shots = resolveShots(config, facts[TARGETS[name].platform].values);
+      for (const shot of shots) entries.push(await composeShot(page, shot, name, rawDir, outDir));
     }
     entries.push(await composeFeatureGraphic(page, config.featureGraphic, outDir));
   } finally {
     await browser.close();
   }
-  writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify({ files: entries }, null, 2)}\n`);
+  const manifest = { mode: draft ? 'draft' : 'final', g2Disclosure: config.g2Disclosure === true, facts, files: entries };
+  writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   const sheet = await contactSheet(outDir, entries);
   for (const e of entries) console.log(`${e.file}  ${e.bytes} bytes  ${e.source}${e.warnings.map((w) => `\n    warning: ${w}`).join('')}`);
   console.log(`contact sheet: ${sheet}`);
-  if (strict && entries.some((e) => e.warnings.length)) throw new Error('--strict: warnings are errors');
+  const unfit = entries.filter((e) => e.warnings.length || e.source !== 'capture');
+  if (!draft && unfit.length) throw new Error(`final render: ${unfit.length} file(s) have a warning or no real capture. Fix them, or pass --draft for a placeholder render`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

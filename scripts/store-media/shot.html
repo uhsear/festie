@@ -21,6 +21,8 @@
   }
   #disclosure { margin: calc(var(--font) * 0.36) 0 0; font-weight: 500; font-size: calc(var(--font) * 40 / 84); line-height: 1.2; color: #9999bb; }
   #disclosure:empty { display: none; }
+  /* compose.mjs hides the text to shoot the ground under it for the contrast check. */
+  #canvas.ground #text { visibility: hidden; }
   #capture {
     position: absolute; left: var(--cap-x); top: var(--cap-y); width: var(--cap-w); height: var(--cap-h);
     overflow: hidden; border-radius: var(--radius) var(--radius) 0 0;
@@ -39,6 +41,7 @@
   <div id="capture" data-id="capture"><img alt=""></div>
 </div>
 <script>
+  const ink = (id) => getComputedStyle(document.getElementById(id)).color.match(/\d+/g).slice(0, 3).map(Number);
   const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
   window.render = async (p) => {
     const vars = { w: p.width, h: p.height, margin: p.margin, gap: p.gap, font: p.font, radius: p.radius, side: p.side,
@@ -51,7 +54,10 @@
     await img.decode();
     await document.fonts.load(`600 ${p.font}px 'Space Grotesk'`);
     await document.fonts.ready;
-    return { fontLoaded: document.fonts.check(`600 ${p.font}px 'Space Grotesk'`), caption: box('caption'), text: box('text'), capture: box('capture') };
+    return {
+      fontLoaded: document.fonts.check(`600 ${p.font}px 'Space Grotesk'`), caption: box('caption'), disclosure: p.disclosure ? box('disclosure') : null,
+      text: box('text'), capture: box('capture'), colors: { caption: ink('caption'), disclosure: ink('disclosure') },
+    };
   };
 </script>
 </body>

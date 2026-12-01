@@ -4,12 +4,21 @@
 //
 // check-media.mjs — verify composed store media before an upload.
 //
-//   node scripts/store-media/check-media.mjs <out-dir> [--allow-placeholders]
+//   node scripts/store-media/check-media.mjs <out-dir> --raw <dir>
+//   node scripts/store-media/check-media.mjs <out-dir> --allow-placeholders
 //
-// <out-dir> is what compose.mjs wrote: one folder per target (see TARGETS) plus manifest.json.
+// <out-dir> is what compose.mjs wrote: one folder per target (see TARGETS), ground/ and manifest.json.
+// --raw is the raw-capture folder that compose.mjs read. Its facts.json must match the drawn captions.
+// --allow-placeholders accepts a --draft render: placeholder frames and draft facts.
 // Checks: exact pixel size, PNG, 8-bit RGB without alpha, sRGB, file size, file count per target,
-// caption rules (length, lines, shape, denylist) and no placeholder frame. Exits 1 on any failure
-// and prints the check and the file.
+// caption rules (length, lines, shape, denylist, no typed number), caption numbers equal to
+// facts.json, text contrast (plan 2.4 #6), uniform capture scale (plan 2.4 #12), no disclosure
+// line unless g2Disclosure is set, and no placeholder frame. Exits 1 on any failure and prints the
+// check and the file.
+//
+// Facts are the numbers a caption quotes. The capture lane writes them from the seed and the frame:
+//   <raw>/facts.json          { "clashMinutes": 30, "leaveAt": "6:52 PM" }
+//   <raw>/android/facts.json  optional, when the Android frames show other values
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -29,6 +38,43 @@ export const TARGETS = {
 
 export const MAX_CAPTION_CHARS = 30;
 export const MAX_CAPTION_LINES = 2;
+export const MIN_CONTRAST = 4.5;
+export const MAX_SCALE_DRIFT_PX = 0.5;
+const FEATURE_DIR = 'play-feature-1024x500';
+
+const FACT_RULES = {
+  clashMinutes: { ok: (v) => Number.isInteger(v) && v > 0, shape: 'a whole number of minutes above 0' },
+  leaveAt: { ok: (v) => /^(1[0-2]|[1-9]):[0-5]\d [AP]M$/.test(v), shape: 'a time such as "6:52 PM"' },
+};
+
+/** The known facts only, in a fixed key order, so two fact sets compare as JSON. */
+export function pickFacts(facts) {
+  return Object.fromEntries(Object.keys(FACT_RULES).map((key) => [key, facts?.[key]]));
+}
+
+export function factsProblems(facts) {
+  return Object.entries(FACT_RULES)
+    .filter(([key, rule]) => !rule.ok(facts?.[key]))
+    .map(([key, rule]) => `facts: ${key} is ${JSON.stringify(facts?.[key])}, expected ${rule.shape}`);
+}
+
+/** The facts for one platform from the raw-capture folder, or null when the capture lane wrote none. */
+export function readFacts(rawDir, platform) {
+  const root = join(rawDir, 'facts.json');
+  const file = (platform === 'android' ? [join(rawDir, 'android', 'facts.json'), root] : [root]).find((f) => existsSync(f));
+  return file ? JSON.parse(readFileSync(file, 'utf8')) : null;
+}
+
+const fill = (text, facts = {}) => text.replace(/\{(\w+)\}/g, (name, key) => facts[key] ?? name);
+
+/** The shots as drawn: fact names filled in, and no disclosure line unless g2Disclosure is true. */
+export function resolveShots(config, facts = config.draftFacts) {
+  return config.shots.map((shot) => ({
+    ...shot,
+    caption: fill(shot.caption, facts),
+    disclosure: config.g2Disclosure === true ? shot.disclosure : undefined,
+  }));
+}
 
 export function loadShots(file = join(HERE, 'shots.json')) {
   return JSON.parse(readFileSync(file, 'utf8'));
@@ -78,19 +124,24 @@ export function addedTexts({ shots, featureGraphic }) {
   return texts;
 }
 
-/** Caption rules from the plan: length, lines, shape and denylist. Returns a list of problems. */
-export function captionProblems(config, rules = parseDenylist()) {
+/** Caption rules from the plan: length, lines, shape, denylist and facts. Returns a list of problems. */
+export function captionProblems(config, rules = parseDenylist(), facts = config.draftFacts) {
   const problems = [];
   const shapes = new Map();
   for (const shot of config.shots) {
+    if (/\d/.test(shot.caption)) problems.push(`typed number: ${shot.id} caption has a digit; name a fact from facts.json, such as {clashMinutes}`);
+  }
+  const shots = resolveShots(config, facts);
+  for (const shot of shots) {
     const text = flat(shot.caption);
+    if (/\{\w+\}/.test(text)) problems.push(`facts: ${shot.id} caption "${text}" names a fact that facts.json does not have`);
     if (text.length > MAX_CAPTION_CHARS) problems.push(`caption length: ${shot.id} has ${text.length} characters, the limit is ${MAX_CAPTION_CHARS}`);
     if (shot.caption.split('\n').length > MAX_CAPTION_LINES) problems.push(`caption lines: ${shot.id} has more than ${MAX_CAPTION_LINES} lines`);
     const shape = `${shot.firstWordPos} / ${lengthBand(text.length)}`;
     if (shapes.has(shape)) problems.push(`caption shape: ${shot.id} and ${shapes.get(shape)} share "${shape}"`);
     shapes.set(shape, shot.id);
   }
-  for (const { where, text } of addedTexts(config)) {
+  for (const { where, text } of addedTexts({ ...config, shots })) {
     for (const term of denylistHits(text, rules)) problems.push(`denylist: ${where} "${text}" contains "${term}"`);
   }
   const graphic = config.featureGraphic;
@@ -119,8 +170,67 @@ export async function checkImage(file, target) {
   return problems;
 }
 
-/** Check every target folder under outDir, plus the manifest's placeholder flags. */
-export async function checkOutput(outDir, { allowPlaceholders = false } = {}) {
+const linear = (c) => (c <= 10 ? c / 3294.6 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+const luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+
+/** WCAG 2 contrast ratio of two 8-bit sRGB colours, from 1 to 21. */
+export function contrastRatio(a, b) {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+
+/** Plan 2.4 #6: the lowest contrast between a text colour and any pixel of the ground under its box. */
+export async function worstContrast(groundFile, textRgb) {
+  const { data, info } = await sharp(groundFile).toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let worst = Infinity;
+  for (let i = 0; i < data.length; i += info.channels) {
+    worst = Math.min(worst, contrastRatio(textRgb, [data[i], data[i + 1], data[i + 2]]));
+  }
+  return worst;
+}
+
+/** Plan 2.4 #12: how far, in canvas pixels over the full capture, the x and y scale factors differ. */
+export function scaleDrift({ extract, boxes }) {
+  const sx = boxes.capture.w / extract.width;
+  const sy = boxes.capture.h / extract.height;
+  return Math.abs(sx - sy) * Math.max(extract.width, extract.height);
+}
+
+/** Checks on one composed shot from its manifest entry: scale, contrast, caption facts and disclosure. */
+export async function entryProblems(outDir, entry, shots) {
+  if (!entry.extract || !entry.text) return [`manifest: ${entry.file} has no scale or text record, render again with compose.mjs`];
+  const problems = [];
+  const drift = scaleDrift(entry);
+  if (drift >= MAX_SCALE_DRIFT_PX) problems.push(`uniform scale: ${entry.file} x and y scale differ by ${drift.toFixed(2)} px over the capture, the limit is ${MAX_SCALE_DRIFT_PX}`);
+  for (const text of entry.text) {
+    const ground = join(outDir, text.ground);
+    const worst = existsSync(ground) ? await worstContrast(ground, text.color) : 0;
+    if (worst < MIN_CONTRAST) problems.push(`contrast: ${entry.file} ${text.id} has ${worst.toFixed(2)}:1 at its worst pixel (${text.ground}), the minimum is ${MIN_CONTRAST}:1`);
+  }
+  const shot = shots.find((s) => s.id === entry.id);
+  if (entry.caption !== shot?.caption) problems.push(`computed: ${entry.file} draws "${flat(entry.caption ?? '')}", but shots.json with the manifest facts gives "${flat(shot?.caption ?? '')}"`);
+  if ((entry.disclosure ?? '') !== (shot?.disclosure ?? '')) problems.push(`disclosure: ${entry.file} draws "${entry.disclosure ?? ''}", but g2Disclosure allows "${shot?.disclosure ?? ''}"`);
+  return problems;
+}
+
+/** The manifest's facts per platform: valid, from a capture run, and equal to facts.json in rawDir. */
+export function manifestFactsProblems(manifest, { allowPlaceholders = false, rawDir } = {}) {
+  const problems = [];
+  if (!allowPlaceholders && manifest.mode !== 'final') problems.push('draft: the manifest is from a --draft render, not a final render');
+  if (!allowPlaceholders && !rawDir) problems.push('facts: pass --raw <dir>, so the captions can be checked against facts.json');
+  for (const platform of ['ios', 'android']) {
+    const facts = manifest.facts?.[platform];
+    problems.push(...factsProblems(facts?.values).map((p) => `${p} (${platform}, manifest)`));
+    if (!allowPlaceholders && facts?.source !== 'facts.json') problems.push(`facts: the ${platform} captions use draft facts, not the facts.json of a capture run`);
+    if (rawDir && JSON.stringify(pickFacts(readFacts(rawDir, platform))) !== JSON.stringify(facts?.values)) {
+      problems.push(`computed: the ${platform} facts in the manifest are not the facts.json values in ${rawDir}`);
+    }
+  }
+  return problems;
+}
+
+/** Check every target folder under outDir, then every manifest entry. */
+export async function checkOutput(outDir, { allowPlaceholders = false, rawDir, config = loadShots() } = {}) {
   const problems = [];
   for (const [name, target] of Object.entries(TARGETS)) {
     const dir = join(outDir, name);
@@ -132,23 +242,28 @@ export async function checkOutput(outDir, { allowPlaceholders = false } = {}) {
   }
   const manifestFile = join(outDir, 'manifest.json');
   if (!existsSync(manifestFile)) return [...problems, `manifest: ${manifestFile} is missing, run compose.mjs first`];
-  if (allowPlaceholders) return problems;
-  for (const entry of JSON.parse(readFileSync(manifestFile, 'utf8')).files) {
-    if (entry.source !== 'capture') problems.push(`placeholder: ${entry.file} was composed from a ${entry.source} frame, not a real capture`);
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  problems.push(...manifestFactsProblems(manifest, { allowPlaceholders, rawDir }));
+  for (const entry of manifest.files) {
+    if (!allowPlaceholders && entry.source !== 'capture') problems.push(`placeholder: ${entry.file} was composed from a ${entry.source} frame, not a real capture`);
+    if (entry.file.startsWith(`${FEATURE_DIR}/`)) continue;
+    const platform = TARGETS[entry.file.split('/')[0]]?.platform;
+    problems.push(...(await entryProblems(outDir, entry, resolveShots(config, manifest.facts?.[platform]?.values))));
   }
   return problems;
 }
 
 async function main() {
   const args = process.argv.slice(2);
-  const outDir = args.find((a) => !a.startsWith('--'));
-  if (!outDir) {
-    console.error('Usage: node scripts/store-media/check-media.mjs <out-dir> [--allow-placeholders]');
+  const rawDir = args.includes('--raw') ? args[args.indexOf('--raw') + 1] : undefined;
+  const outDir = args.find((a) => !a.startsWith('--') && a !== rawDir);
+  if (!outDir || (args.includes('--raw') && !rawDir)) {
+    console.error('Usage: node scripts/store-media/check-media.mjs <out-dir> (--raw <dir> | --allow-placeholders)');
     process.exit(2);
   }
   const problems = [
     ...captionProblems(loadShots()),
-    ...(await checkOutput(resolve(outDir), { allowPlaceholders: args.includes('--allow-placeholders') })),
+    ...(await checkOutput(resolve(outDir), { allowPlaceholders: args.includes('--allow-placeholders'), rawDir: rawDir && resolve(rawDir) })),
   ];
   if (problems.length) {
     console.error(`check-media: ${problems.length} failed check(s)\n  - ${problems.join('\n  - ')}`);
