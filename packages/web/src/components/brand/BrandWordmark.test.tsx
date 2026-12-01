@@ -22,7 +22,7 @@ describe('BrandMark', () => {
     expect([...container.querySelectorAll('path')].map((p) => p.getAttribute('d'))).toEqual(Object.values(FESTIE_MARK_PATHS));
   });
 
-  it('uses the small master under 24 px', () => {
+  it('uses the small master under 32 px', () => {
     const { container } = render(<BrandMark size={20} />);
     expect([...container.querySelectorAll('path')].map((p) => p.getAttribute('d'))).toEqual(Object.values(FESTIE_MARK_SMALL_PATHS));
   });

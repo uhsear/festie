@@ -111,6 +111,15 @@ export const colors = {
   map: {
     self: '#00e8d0',
   },
+  /**
+   * Age steps of the Trail F mark, used by the logo only (docs/brand/README.md). trailMid is an alias of
+   * text.secondary. trailOld is the dimmest step: it still clears 3:1 on bg.primary, and it sits a clear
+   * step (1.8:1) under trailMid, which text.muted did not (1.26:1).
+   */
+  brand: {
+    trailMid: '#9999bb',
+    trailOld: '#6c6c90',
+  },
   /** 1 px neutral edge on raster images (avatars, artist photos): white on Stage, black on Daylight. */
   outline: {
     image: 'rgba(255, 255, 255, 0.1)',

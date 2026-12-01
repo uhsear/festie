@@ -274,7 +274,7 @@ describe('OG card brand and layout', () => {
     for (const [card, svg] of Object.entries(cards)) {
       assert.ok(svg.includes(`<g transform="${lockupAt[card as keyof typeof lockupAt]}">`), `${card} lockup position`);
       for (const [step, d] of Object.entries(FESTIE_MARK_PATHS)) {
-        const fill = { old: colors.text.muted, mid: colors.text.secondary, new: colors.text.primary, head: colors.accent.aqua }[step];
+        const fill = step === 'head' ? colors.accent.aqua : colors.text.primary;
         assert.ok(svg.includes(`<path fill="${fill}" fill-rule="evenodd" d="${d}"/>`), `${card} mark step ${step}`);
       }
       assert.ok(svg.includes(`<path fill="${colors.text.primary}" fill-rule="evenodd" d="${FESTIE_WORDMARK_PATH.slice(FESTIE_WORDMARK_PATH.indexOf('Z') + 1)}"/>`));

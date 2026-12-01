@@ -23,6 +23,8 @@ function themeVars(c: Palette): Record<string, string> {
     '--ds-text': c.text.primary,
     '--ds-text-secondary': c.text.secondary,
     '--ds-text-muted': c.text.muted,
+    '--ds-trail-mid': c.brand.trailMid,
+    '--ds-trail-old': c.brand.trailOld,
     '--ds-danger': c.text.danger,
     '--ds-accent': c.accent.aqua,
     '--ds-accent-ink': c.text.onLightAccent,

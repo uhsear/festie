@@ -33,7 +33,7 @@ describe('brand-html', () => {
       const svg = brandSvg(variant);
       assert.match(svg, /role="img" aria-label="Festie"/);
       assert.equal(svg.match(/<svg/g)?.length, 1, 'no nested svg');
-      for (const fill of svg.match(/fill="[^"]*"/g)!) assert.match(fill, /^fill="var\(--ds-(text-muted|text-secondary|text|accent)\)"$/);
+      for (const fill of svg.match(/fill="[^"]*"/g)!) assert.match(fill, /^fill="var\(--ds-(trail-old|trail-mid|text|accent)\)"$/);
     }
     assertSharedMark(brandSvg('mark'), 'mark');
     assert.ok(brandSvg('stacked').includes(`d="${FESTIE_WORDMARK_PATH}"`), 'stacked lockup holds the whole wordmark');
@@ -51,7 +51,7 @@ describe('brand-html', () => {
     ['stacked', 'lockup-stacked.svg', 465, 430],
   ] as const) {
     it(`the ${variant} lockup renders like docs/brand/${file}`, async () => {
-      const stage = { '--ds-text-muted': '#8787a8', '--ds-text-secondary': '#9999bb', '--ds-text': '#eaeaf2', '--ds-accent': '#00e8d0' } as Record<string, string>;
+      const stage = { '--ds-trail-old': '#6c6c90', '--ds-trail-mid': '#9999bb', '--ds-text': '#eaeaf2', '--ds-accent': '#00e8d0' } as Record<string, string>;
       const mine = brandSvg(variant).replace(/var\((--[a-z-]+)\)/g, (_, name) => stage[name]!).replace('<svg ', `<svg width="${width}" height="${height}" `);
       const pixels = (svg: Buffer | string) => sharp(Buffer.from(svg)).resize(width, height).ensureAlpha().raw().toBuffer();
       const [a, b] = await Promise.all([pixels(mine), pixels(read('docs', 'brand', file))]);

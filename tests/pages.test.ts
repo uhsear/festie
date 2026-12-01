@@ -116,6 +116,8 @@ describe('pages: route registration', () => {
     assert.ok(paths.includes('/reset-password'));
     assert.ok(paths.includes('/privacy'));
     assert.ok(paths.includes('/terms'));
+    assert.ok(paths.includes('/privacy-previous'));
+    assert.ok(paths.includes('/support'));
     assert.ok(paths.includes('/dmca'));
     assert.ok(paths.includes('/delete-account'));
     assert.ok(paths.includes('/security-whitepaper'));
@@ -436,6 +438,15 @@ describe('pages: static routes', () => {
     assert.ok(res._sentFile);
     assert.ok(res._sentFile.includes('privacy.html'));
   });
+
+  for (const [route, file] of [['/privacy-previous', 'privacy-previous.html'], ['/support', 'support.html']] as [string, string][]) {
+    it(`${route} serves ${file}`, () => {
+      const handler = getHandler(createPageRoutes(buildDeps()), route);
+      const res = mockRes();
+      handler(mockReq(), res);
+      assert.ok(res._sentFile.endsWith(file));
+    });
+  }
 
   it('/terms serves terms.html', () => {
     const router = createPageRoutes(buildDeps());

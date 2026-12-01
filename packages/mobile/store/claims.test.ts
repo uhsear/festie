@@ -170,4 +170,19 @@ describe('store review notes', () => {
   it('say demo account', () => {
     expect(read('review-notes.md')).toContain('demo account');
   });
+  it('explain the widget, background location, SOS scope and the future policy date', () => {
+    const notes = read('review-notes.md');
+    expect(notes).toMatch(/Live Activity/);
+    expect(notes).toMatch(/Background location|background sharing/);
+    expect(notes).toContain('does not contact emergency services');
+    expect(notes).toContain('January 10, 2027');
+    expect(notes).toContain('processes no payments');
+  });
+  it('uses the labels the app shows and plain text only', () => {
+    const notes = read('review-notes.md');
+    for (const label of ['Continue with Apple', 'Continue with Google', 'Share my live location', 'Keep sharing when my phone is locked', 'Danger zone', 'Report or block']) {
+      expect(notes, label).toContain(label);
+    }
+    expect(notes).not.toMatch(/Sign in with (Apple|Google)|`|^#/m);
+  });
 });

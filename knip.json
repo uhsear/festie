@@ -7,6 +7,7 @@
     "scripts/artist-backfill.ts",
     "scripts/spotify-refresh-stale.ts",
     "scripts/staging/*.ts",
+    "scripts/store-media/**/*.mjs",
     "tests/**/*.test.ts"
   ],
   "project": ["lib/**/*.ts", "routes/**/*.ts", "scripts/**/*.{ts,mjs,js}"],

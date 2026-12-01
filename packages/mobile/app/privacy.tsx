@@ -21,7 +21,7 @@ import { openPage } from '../components/GuestLegalFooter';
  */
 
 const EFFECTIVE_DATE = 'January 10, 2027';
-const PREVIOUS_POLICY_NOTE = `The previous policy applies until ${EFFECTIVE_DATE}.`;
+const PREVIOUS_POLICY_PATH = '/privacy-previous.html';
 const OPERATOR_NAME = 'Asir Khan';
 const CONTACT_EMAIL = 'privacy@festie.us';
 const SERVICE_URL = 'https://festie.us';
@@ -74,11 +74,11 @@ const SECTIONS: PolicySection[] = [
         heading: 'Your account',
         bullets: [
           'Username: You choose it when you sign up. It is how you sign in, and other people in Festie see it.',
-          'Sign in with Apple or Google (optional): If you use it, we store the account ID that Apple or Google gives us, the email address it shares with us and whether that address is verified. For Apple we also keep an encrypted Apple sign-in token.',
+          'Sign in with Apple or Google (optional): If you use it, we store the account ID that Apple or Google gives us, the email address it shares with us (with Apple, this can be a private relay address) and whether that address is verified. For Apple we also keep an encrypted Apple sign-in token.',
           'Password: We store only a scrypt hash of it, never the password itself.',
           'Date of birth: You give it when you sign up so we can check that you are 18 or older. We keep it with your account.',
-          'Email address (optional): We use it to verify your address, reset your password, warn you when someone asks to change it, and send the notification emails you leave on.',
-          'Display name and photo (optional): Your crews see them. We store your photo on our server.',
+          'Email address (required): You give it when you sign up. With Sign in with Apple, you can give a private relay address instead of your own. We use it to verify your address, reset your password, warn you when someone asks to change it, and send the notification emails you leave on.',
+          'Display name and photo (optional): Your crews see them. We store your photo on our server. If Apple shares your name when you sign up, we use it as your display name. You can change it in More.',
           'Payment handles (optional): Your Venmo, Cash App and PayPal names. Members of your crews can see them so they can pay you back. Festie never sends money and never shares these names with a payment company.',
           'Terms acceptance: when you accepted the Terms of Service, and which version.',
         ],
@@ -118,10 +118,10 @@ const SECTIONS: PolicySection[] = [
       {
         heading: 'Technical data',
         bullets: [
-          'Security log: We record your IP address with sign-ins, sign-outs and account changes. We use it to find and stop attacks and abuse. We keep these records for up to one year.',
+          'Security log: We record every request that changes data in Festie (a POST, PUT, PATCH or DELETE request), including sign-ins, sign-outs and account changes. Each record holds your user ID, the action, what it applied to, your IP address and the user agent text your device sends. We use it to find and stop attacks and abuse. We keep these records for up to 90 days.',
           'IP address: We also use it to limit how fast requests can arrive and to block abuse. These counters are short-lived.',
           'Sign-in sessions: a session token, when the session started and when it was last used, and a device name worked out from your browser or app, so you can tell your sessions apart. We store only a hash of each token.',
-          'Error reports: When Festie hits an error, Sentry receives the error details, timings of a small sample of screens and requests, and the app or browser version. Reports from our server also carry your user ID, but never your cookies or sign-in token.',
+          'Error reports: When Festie hits an error, Sentry receives the error details, timings of a small sample of screens and requests, and the app or browser version. Reports from the app also carry your device model, your OS version and a random install ID that Sentry creates. Reports from our server also carry your user ID, but never your cookies or sign-in token.',
           'Usage counts: The website reports page-speed measurements. It also counts when the install prompt is shown, accepted or dismissed, with the user-agent text that your browser sends. None of this is linked to your account. We delete the install-prompt counts after 90 days.',
           'Sign-up source: Links that Festie\'s share buttons create carry a source tag in the address, such as share-festival, share-wrap, share-picks or crew-invite. If you sign up from a link with a source tag, we add one to a daily count for that tag. The count holds nothing about you.',
         ],
@@ -159,7 +159,7 @@ const SECTIONS: PolicySection[] = [
         heading: 'To keep Festie safe and working (legitimate interests)',
         paragraphs: [
           'We keep the security log, error reports and usage counts to protect accounts, stop abuse and fix problems. We send notification emails about festivals and crews you are in, and you can turn them off at any time.',
-          'We keep the full IP address in the security log because a shortened address would make attacks much harder to trace. We keep it for up to one year. We may share it with the police when the law requires it.',
+          'We keep the full IP address in the security log because a shortened address would make attacks much harder to trace. We keep it for up to 90 days. We may share it with the police when the law requires it.',
         ],
       },
       {
@@ -244,7 +244,7 @@ const SECTIONS: PolicySection[] = [
         heading: 'Sentry (Functional Software, Inc.)',
         bullets: [
           'Purpose: Error reports, so we can find and fix crashes.',
-          'Data processed: Error details, performance timings, app or browser version, and on server errors your user ID.',
+          'Data processed: Error details, performance timings, app or browser version, device model, OS version and a random install ID, and on server errors your user ID.',
           'Privacy policy: https://sentry.io/privacy/',
         ],
       },
@@ -279,7 +279,7 @@ const SECTIONS: PolicySection[] = [
         ],
         bullets: [
           'OpenFreeMap: the map tiles on festival and crew maps.',
-          'Expo: the app downloads its updates from Expo.',
+          'Expo: the app downloads its updates from Expo, and Expo receives a random install ID.',
           "Spotify: artist photos, and the Spotify player when you open it on a set. The player is Spotify's own page and may set Spotify cookies. Spotify's own privacy policy applies to the player.",
         ],
       },
@@ -294,7 +294,7 @@ const SECTIONS: PolicySection[] = [
   {
     title: 'Email',
     body: [
-      'We send two kinds of email, and only when you have given us an address.',
+      'We send two kinds of email, to the address on your account.',
     ],
     bullets: [
       'Account email: verifying your address, resetting your password, and security alerts when someone asks to change your email and when it changes. These are needed to run your account.',
@@ -339,7 +339,7 @@ const SECTIONS: PolicySection[] = [
       'SOS position: with the crew activity, until the crew or your account is deleted.',
       'Reports: 12 months after you send them, even if either account is deleted.',
       'Blocks: until you unblock the member or delete your account.',
-      'Security log: up to one year.',
+      'Security log: up to 90 days.',
       'Sign-in sessions: A website session ends 24 hours after you sign in. The app renews its session with a refresh token that lasts up to 90 days.',
       'Notification history: 90 days. The inbox shows the newest 50. We keep a record that a news alert was sent for up to a year, so you do not get it twice.',
       'Install-prompt counts: 90 days.',
@@ -418,7 +418,7 @@ const SECTIONS: PolicySection[] = [
       'Automated decisions: We make no decisions about you by automated means that have legal or similarly significant effects.',
       "Complaints: You can complain to the data protection authority where you live or work. In the UK, that is the Information Commissioner's Office (https://ico.org.uk). We would like the chance to help first at privacy@festie.us.",
       "International transfers: Festie's server is in the United States, and most of our providers process data there. For data from the EU or UK, we rely on the Standard Contractual Clauses (with the UK addendum) in our providers' data processing terms, or on the EU-US Data Privacy Framework where a provider is certified.",
-      'What you must give: A username, a password and your date of birth are needed to create an account. Everything else is optional.',
+      'What you must give: A username, a password, an email address and your date of birth are needed to create an account. Everything else is optional.',
     ],
   },
   {
@@ -587,7 +587,17 @@ export default function PrivacyScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.effective}>Effective {EFFECTIVE_DATE}. {PREVIOUS_POLICY_NOTE}</Text>
+        <Text style={styles.effective}>
+          Effective {EFFECTIVE_DATE}.{' '}
+          <Text
+            style={styles.effectiveLink}
+            accessibilityRole="link"
+            onPress={() => void openPage(PREVIOUS_POLICY_PATH)}
+          >
+            The previous policy
+          </Text>{' '}
+          applies until {EFFECTIVE_DATE}.
+        </Text>
         <View style={styles.contactCard}>
           <Text style={styles.sectionTitle} accessibilityRole="header">
             In short
@@ -679,6 +689,10 @@ const useStyles = makeStyles((t) => ({
   effective: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
+  },
+  effectiveLink: {
+    textDecorationLine: 'underline',
+    color: t.colors.accent.aqua,
   },
   section: {
     gap: t.spacing[3],

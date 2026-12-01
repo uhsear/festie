@@ -19,8 +19,15 @@ import { escapeHtml } from './helpers/sanitize.js';
 export type BrandVariant = 'mark' | 'horizontal' | 'stacked';
 
 const MARK_BODY = festieMarkStepsSvgBody({
-  old: 'var(--ds-text-muted)',
-  mid: 'var(--ds-text-secondary)',
+  old: 'var(--ds-trail-old)',
+  mid: 'var(--ds-trail-mid)',
+  new: 'var(--ds-text)',
+  head: 'var(--ds-accent)',
+});
+// In the horizontal lockup every step is ink and only the head keeps the accent, so the F weighs as much as "ESTIE".
+const INK_MARK_BODY = festieMarkStepsSvgBody({
+  old: 'var(--ds-text)',
+  mid: 'var(--ds-text)',
   new: 'var(--ds-text)',
   head: 'var(--ds-accent)',
 });
@@ -29,7 +36,7 @@ const wordPath = (d: string) => `<path fill="var(--ds-text)" fill-rule="evenodd"
 const WORD_AFTER_F = FESTIE_WORDMARK_PATH.slice(FESTIE_WORDMARK_PATH.indexOf('Z') + 1);
 
 // The mark's F fills 128..384 x 96..416 of its box. Scale 5/16 makes the stroke 20 units, the wordmark's.
-const HORIZONTAL_BODY = `<g transform="translate(-20 -10) scale(0.3125)">${MARK_BODY}</g><g transform="translate(15 0)">${wordPath(WORD_AFTER_F)}</g>`;
+const HORIZONTAL_BODY = `<g transform="translate(-20 -10) scale(0.3125)">${INK_MARK_BODY}</g><g transform="translate(15 0)">${wordPath(WORD_AFTER_F)}</g>`;
 const STACKED_BODY = `<g transform="translate(32.5 -55) scale(0.78125)">${MARK_BODY}</g><g transform="translate(0 290)">${wordPath(FESTIE_WORDMARK_PATH)}</g>`;
 
 const SVG_OPEN = 'xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Festie"';
@@ -51,7 +58,7 @@ export function brandLinkHtml(variant: BrandVariant, href = '/'): string {
 }
 
 /**
- * Sizes at or above the kit's minimums (mark 32 px, horizontal lockup 80 px wide, stacked 64 px wide).
+ * Sizes at or above the kit's minimums (mark 32 px, horizontal lockup 120 px wide, stacked 64 px wide).
  * The selectors beat `.ds-lockup svg` in designCss, so the order of the two blocks does not matter.
  */
 export const brandCss = `.ds-lockup { display: inline-flex; align-items: center; color: var(--ds-text); text-decoration: none; }
