@@ -1,5 +1,5 @@
 import { api, ApiClientError } from './api';
-import type { Festival } from '../types/domain';
+import type { Artist, Festival } from '../types/domain';
 import type { ChecklistItem, DeleteImpact, FestivalIssue } from '../utils/festivalAdmin';
 import type { ScheduleNotice } from '../utils/notificationSettings';
 
@@ -24,10 +24,34 @@ export interface ArchivedFestival {
   publishedAt: string | null;
 }
 
-// stages and days are loosely typed, as the editors treat them today.
+// Rows keep an index signature: the editors carry fields they do not read through a save.
+export interface AdminStage {
+  id: string;
+  name: string;
+  color: string;
+  [key: string]: unknown;
+}
+export interface AdminSet {
+  id: string;
+  artist?: string;
+  stageId?: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  artists?: Artist[];
+  [key: string]: unknown;
+}
+// The list endpoint omits day ids, so every day field is optional.
+export interface AdminDay {
+  id?: string;
+  label?: string;
+  date?: string;
+  sets?: AdminSet[];
+  [key: string]: unknown;
+}
+
 export type AdminFestivalDetail = Festival & {
-  stages: Record<string, unknown>[];
-  days: Record<string, unknown>[];
+  stages: AdminStage[];
+  days: AdminDay[];
   publishedAt: string | null;
   updatedByUsername: string | null;
   checklist: ChecklistItem[];
