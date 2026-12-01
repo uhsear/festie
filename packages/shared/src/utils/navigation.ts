@@ -40,13 +40,6 @@ export function parseCrewTab(raw: unknown): CrewTabKey | null {
 }
 
 export type PhaseActionKey = 'myPlan' | 'crew' | 'map' | 'nownext' | 'wrap';
-export const PHASE_ACTION_LABELS: Record<PhaseActionKey, string> = {
-  myPlan: COPY.picks.tab,
-  crew: 'Crew',
-  map: 'Map',
-  nownext: COPY.nowNext.name,
-  wrap: COPY.wrap.name,
-};
 export const PHASE_ACTION_ORDER: Record<FestivalPhase, readonly PhaseActionKey[]> = {
   pre: ['myPlan', 'crew', 'nownext', 'map', 'wrap'],
   live: ['map', 'crew', 'nownext', 'myPlan', 'wrap'],

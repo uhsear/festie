@@ -218,6 +218,9 @@ npm run test:unit
 
 # Coverage report (c8) — enforces 87% lines/statements, 80% branches, 89% functions
 npm run test:coverage
+
+# Backend tests, then the Playwright E2E suite (npm test && npm run test:e2e)
+npm run test:all
 ```
 
 **Test database setup** (one-time, for integration tests):
@@ -270,7 +273,10 @@ The mobile vitest suite covers the mobile-only code. Shared logic is tested in `
 ```bash
 npm run typecheck   # tsc --noEmit (root tsconfig)
 npm run lint        # eslint lib/ routes/ server.ts
+npm run lint:fix    # eslint --fix lib/ routes/ server.ts tests/types/ scripts/ — rewrites files in place
 ```
+
+`lint:fix` covers more directories than `lint` (it adds `tests/types/` and `scripts/`). Commit or stash your work first so you can review what it changed.
 
 ### E2E tests (Playwright)
 
@@ -287,7 +293,13 @@ TEST_DATABASE_URL=postgresql://user:pass@localhost:5433/festie_test \
 # Visual regression baselines (committed snapshots required)
 npm run test:visual
 npm run test:visual:update   # regenerate baseline snapshots
+
+# Visual regression for signed-in views (/picks, /grid, /crew at 3 phone sizes)
+npm run test:visual:auth
+npm run test:visual:auth:update   # regenerate the signed-in baselines
 ```
+
+The signed-in visual tests run the `visreg-auth` Playwright project. It depends on `visreg-setup` (`tests/e2e/auth.setup.ts`), which registers one throwaway user through `POST /api/v1/auth/register` and saves its session to `tests/e2e/.auth/state.json`. Start the backend first. It reads `FESTIE_BASE_URL` (default `http://localhost:4000`), and the registered user lands in whichever database that backend uses, so point it at a disposable one. `tests/e2e/.auth/` is gitignored. Never commit it.
 
 E2E fixtures ignore `DATABASE_URL` and refuse to start unless `TEST_DATABASE_URL`
 names a database exactly `festie_test`. Tests seed that disposable database and
@@ -297,6 +309,15 @@ in Chromium. A manual `update_snapshots` workflow run uploads Linux baseline can
 for review; scheduled runs always compare and fail on drift.
 
 Visual regression snapshots in `tests/__snapshots__/` cover 6 device profiles (iphone-se, iphone-14, pixel-7, ipad, laptop, desktop). Updating these requires intentional review — run `npm run test:visual:update` only when UI changes are intentional.
+
+### Lighthouse CI
+
+```bash
+npm run lhci             # bash scripts/lhci-run.sh — audits festie.us
+npm run lhci:localhost   # bash scripts/lhci-run.sh localhost — audits http://localhost:4000
+```
+
+Both scripts run a desktop pass and then a mobile pass. They exit non-zero when either pass fails its budget. `lhci:localhost` reads `config/lighthouserc.localhost.json`. There is no `lighthouserc.localhost.json` at the repo root, and none is needed. Start the backend before you run it.
 
 ---
 

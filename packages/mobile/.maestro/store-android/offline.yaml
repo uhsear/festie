@@ -1,0 +1,32 @@
+# Store shot 6 (android-store-shots.yml): the capture script has cut the emulator's network.
+# One pick changes; the request fails, so the app goes offline and queues the pick. The banner
+# must count it as waiting. The flow fails if the app shows anything else.
+appId: us.festie.app
+---
+- openLink: "festie://cards"
+- extendedWaitUntil:
+    visible:
+      id: "set-card-demo-moonlit-orchard-ninth-floor-collective"
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      text: "Want to See.*Quiet Anvil.*"
+    centerElement: true
+    timeout: 60000
+- tapOn:
+    text: "Want to See.*Quiet Anvil.*"
+- tapOn: "Must See"
+- extendedWaitUntil:
+    visible: "Offline, 1 change waiting"
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 6000
+# Back up to the start of the 11 PM hour. The capture script then puts that label right under the
+# header, so the frame starts on a card edge and holds the whole Quiet Anvil card.
+- scrollUntilVisible:
+    element:
+      text: "11 PM.*12 AM"
+    direction: UP
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 4000

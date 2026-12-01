@@ -1,0 +1,34 @@
+# Preview beat 2 (android-store-shots.yml): on the timeline, page to the second stage and give the
+# second clash set a Must pick in its set sheet. Back on the timeline the clash hatch shows.
+# The capture script records the screen while this flow runs.
+appId: us.festie.app
+---
+- swipe:
+    start: 85%, 60%
+    end: 15%, 60%
+    duration: 500
+- extendedWaitUntil:
+    visible: "Cobalt Pantry.*"
+    timeout: 15000
+- tapOn: "Cobalt Pantry.*"
+- extendedWaitUntil:
+    visible:
+      id: "set-sheet"
+    timeout: 15000
+- tapOn: "Must See"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "set-sheet-close"
+- waitForAnimationToEnd:
+    timeout: 4000
+# Back to the first stage, where the hero set now carries the clash hatch and its minutes.
+- swipe:
+    start: 15%, 60%
+    end: 85%, 60%
+    duration: 500
+- extendedWaitUntil:
+    visible: "Ninth Floor Collective.*"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 4000

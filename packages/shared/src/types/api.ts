@@ -1,11 +1,6 @@
 import type { Crew, User } from './domain';
 import type { paths } from './api.gen';
 
-export interface ApiResponse<T> {
-  data: T | null;
-  error: ApiError | null;
-}
-
 export interface ApiError {
   status: number;
   code?: string;
@@ -94,16 +89,6 @@ export interface SaveReminderRequest {
   minutes: number | null;
 }
 
-export interface UpdateProfileRequest {
-  picks?: Record<string, string>;
-  notes?: Record<string, string>;
-  etag?: string;
-}
-
-export interface UploadAvatarRequest {
-  file: File | Blob;
-}
-
 /**
  * Shape of the avatar upload/remove response after the api-client envelope is
  * unwrapped. The server (routes/account.ts) returns the full re-serialized user
@@ -111,16 +96,6 @@ export interface UploadAvatarRequest {
  */
 export interface AvatarResponse {
   user: User;
-}
-
-export interface UserSettingsRequest {
-  name?: string;
-  email?: string;
-  notificationPrefs?: {
-    emailNotifications?: boolean;
-    pushNotifications?: boolean;
-    scheduleAlerts?: boolean;
-  };
 }
 
 export interface JoinCrewRequest {
@@ -154,15 +129,6 @@ export interface UpdateCrewRequest {
   totemName?: string;
   totemEmoji?: string;
   inviteLocked?: boolean;
-}
-
-export interface TransferCrewRequest {
-  newOwnerId: string;
-}
-
-export interface PollVoteRequest {
-  pollId: string;
-  optionId: string;
 }
 
 /** Public invite preview from `GET /crews/join-preview/:inviteCode`. */

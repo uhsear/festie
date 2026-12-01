@@ -1,0 +1,18 @@
+# Store shot 7 (android-store-shots.yml): the crew Money tab with the seeded split expense.
+appId: us.festie.app
+---
+- openLink: "festie://crew"
+- extendedWaitUntil:
+    visible:
+      id: "crew-tab-money"
+    timeout: 60000
+- tapOn:
+    id: "crew-tab-money"
+- extendedWaitUntil:
+    visible: "Ice for the cooler.*"
+    timeout: 30000
+- takeScreenshot: money-fewest-payments
+# The caption names who paid and who owes, so the frame shows every member's balance.
+- tapOn: "Everyone.s balance"
+- waitForAnimationToEnd:
+    timeout: 6000
