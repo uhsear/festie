@@ -105,8 +105,7 @@ async function main() {
       [CREW],
     );
     const factsPath = process.env.SHOTS_FACTS_PATH;
-    if (factsPath) writeFileSync(factsPath, JSON.stringify(await clashFacts(pool)) + '
-');
+    if (factsPath) writeFileSync(factsPath, JSON.stringify(await clashFacts(pool)) + '\n');
     process.stdout.write(JSON.stringify({ userId, picks: Object.keys(picks).length }) + '\n');
   } finally {
     await pool.end();
