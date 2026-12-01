@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TODAY, localNow, todaySchedule } from '../scripts/staging/seed-demo-festival';
-import { fitDemoDay, planCapture } from '../scripts/staging/seed-store-shots-android';
+import { captionFacts, fitDemoDay, planCapture } from '../scripts/staging/seed-store-shots-android';
 
 const clock = (at: Date, timeZone: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(at);
@@ -42,4 +42,15 @@ test('fitDemoDay keeps the demo day before midnight and puts the hero first amon
   };
   assert.equal(overlap('Marsh Choir Collective', 'Nova Lemonade'), 30);
   assert.ok(overlap('Quiet Anvil', 'Nova Lemonade') <= 0);
+  // The offline frame needs a whole Quiet Anvil card with one more card after it.
+  const late = today.filter((s) => s[2] >= 60).sort((x, y) => x[2] - y[2]).map((s) => s[1]);
+  assert.deepEqual(late, ['Orbit Kitchen', 'Quiet Anvil', 'Dust Ballet']);
+});
+
+test('captionFacts gives the clash minutes and the leave-at time the app shows', () => {
+  const today = TODAY.map((s) => [...s] as [string, string, number, number]);
+  fitDemoDay(today);
+  // 9:30 PM to 10:45 PM against 10:15 PM to 11:20 PM, both Must, 5 minute default walk: 12 of the
+  // 25 free minutes stay with the first set.
+  assert.deepEqual(captionFacts(today, '2026-11-30', 'Asia/Tokyo'), { clashMinutes: 30, leaveAt: '10:27 PM', walkEstimated: true });
 });

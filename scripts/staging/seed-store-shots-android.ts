@@ -24,17 +24,19 @@
 
 import { Pool } from 'pg';
 import { TODAY, assertStagingDatabase, localNow, seedDemo } from './seed-demo-festival';
+import { buildLeaveAtPlan } from '../../packages/shared/src/utils/leaveAtPlan';
 
 const FESTIVALS = ['demo-moonlit-orchard', 'demo-hush-harbor'];
 const FESTIVAL = FESTIVALS[0]!;
 const CREW = 'demo-crew-orchard';
 const PROFILE = 'demo-profile-shots';
 const HERO = 'Marsh Choir Collective';
+const CLASH = 'Nova Lemonade';
 // The hero and Nova Lemonade are both Must picks and overlap by 30 minutes. No other pick
 // overlaps either of them, so the app shows exactly one clash.
 const PICKS: Record<string, string> = {
   [HERO]: 'must',
-  'Nova Lemonade': 'must',
+  [CLASH]: 'must',
   'Quiet Anvil': 'want-to-see',
   'Brass Cathedral': 'want-to-see',
   'The Slow Lanterns': 'maybe',
@@ -101,6 +103,34 @@ export function fitDemoDay(today: [string, string, number, number][]): void {
   const lastSet = today.findIndex((s) => s[1] === 'Late Bus Home');
   if (lastSet >= 0) today.splice(lastSet, 1);
   for (const set of today) set[3] = Math.min(set[3], LAST_END_OFFSET);
+  // The offline frame changes the Quiet Anvil pick. It starts when Nova Lemonade ends, so it adds
+  // no clash, and Dust Ballet follows it, so its card is whole when the 11 PM hour is at the top.
+  const move = (artist: string, start: number) => {
+    const set = today.find((s) => s[1] === artist);
+    if (!set) throw new Error(`The demo seed has no "${artist}" set. Update this script to the renamed lineup.`);
+    set[2] = start;
+  };
+  move('Quiet Anvil', 80);
+  move('Dust Ballet', 85);
+}
+
+/**
+ * The numbers the store captions quote (scripts/store-media/check-media.mjs gives the shape), from
+ * the same rule the app uses. `walkEstimated` is true when the stages have no map pins: the app
+ * then assumes a 5 minute walk, and the plan accepts the leave-at caption only for a measured walk.
+ */
+export function captionFacts(today: [string, string, number, number][], date: string, timeZone: string) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const hhmm = (offset: number) => `${pad(Math.floor((SEED_MIN + offset) / 60))}:${pad((SEED_MIN + offset) % 60)}`;
+  const [a, b] = [HERO, CLASH].map((artist) => {
+    const row = today.find((s) => s[1] === artist);
+    if (!row) throw new Error(`The demo seed has no "${artist}" set. Update this script to the renamed lineup.`);
+    return { id: slug(artist), stageId: row[0], startTime: hhmm(row[2]), endTime: hhmm(row[3]), dayIndex: 0, from: row[2], to: row[3] };
+  });
+  const clashMinutes = Math.min(a!.to, b!.to) - Math.max(a!.from, b!.from);
+  const plan = buildLeaveAtPlan({ a: a as never, b: b as never, days: [{ date }] as never, timeZone, priorityA: 'must', priorityB: 'must' });
+  if (plan?.kind !== 'plan') throw new Error(`"${HERO}" and "${CLASH}" give no leave-at plan. Check their times in the demo seed.`);
+  return { clashMinutes, leaveAt: plan.leaveAtLabel, walkEstimated: plan.walkEstimated };
 }
 
 function need(name: string): string {
@@ -189,10 +219,12 @@ async function main() {
 `,
       [CREW, new Date(plan.capture.getTime() + 79 * 60_000)],
     );
+    // The crew plan shows a Home Base, not its empty state.
+    await pool.query(`UPDATE crews SET home_base_location = 'Camp 14, by the blue flag', home_base_time = '01:00', home_base_updated_at = now() WHERE id = $1`, [CREW]);
     // The demo account joins the seeded expense, so the Money tab shows a balance to settle.
     await pool.query(`UPDATE crew_expenses SET split_with = split_with || $2::jsonb WHERE id = 'demo-expense-ice' AND crew_id = $1`, [CREW, JSON.stringify([userId])]);
     process.stdout.write(
-      JSON.stringify({ timeZone: plan.timeZone, deviceClock: plan.deviceClock, capture: plan.capture.toISOString(), hero: `${FESTIVAL}-${slug(HERO)}`, picks: Object.keys(picks).length }) + '\n',
+      JSON.stringify({ timeZone: plan.timeZone, deviceClock: plan.deviceClock, capture: plan.capture.toISOString(), hero: `${FESTIVAL}-${slug(HERO)}`, picks: Object.keys(picks).length, facts: captionFacts(TODAY, plan.date, plan.timeZone) }) + '\n',
     );
   } finally {
     await pool.end();
