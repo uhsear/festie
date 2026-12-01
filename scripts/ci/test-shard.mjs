@@ -7,9 +7,11 @@
 // shard gets a similar load and every file lands in exactly one shard.
 // The coverage floors are checked once, on the merged report, by the `test` job.
 
-import { readdirSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { failedTests } from './tap-failures.mjs';
 
 function assignShards(files, total) {
   const shards = Array.from({ length: total }, () => ({ size: 0, files: [] }));
@@ -53,6 +55,8 @@ function main() {
   console.log(`Shard ${shard}/${total}: ${mine.length} of ${files.length} files`);
   for (const f of mine) console.log(`  ${f}`);
 
+  // spec for the log, TAP to a file that is checked for hook failures after the run.
+  const tapFile = path.join(mkdtempSync(path.join(tmpdir(), 'shard-')), 'results.tap');
   const result = spawnSync(
     'npx',
     [
@@ -67,11 +71,21 @@ function main() {
       '--test',
       '--test-force-exit',
       '--test-concurrency=1',
+      '--test-reporter=spec',
+      '--test-reporter-destination=stdout',
+      '--test-reporter=tap',
+      `--test-reporter-destination=${tapFile}`,
       ...mine,
     ],
     { stdio: 'inherit', shell: process.platform === 'win32' },
   );
-  process.exit(result.status ?? 1);
+  if (result.status !== 0) process.exit(result.status ?? 1);
+
+  const failed = failedTests(readFileSync(tapFile, 'utf8'));
+  if (failed.length === 0) process.exit(0);
+  console.error(`Shard ${shard}/${total}: exit 0 but ${failed.length} failing entries (hook failure):`);
+  for (const f of failed) console.error(`  ${f}`);
+  process.exit(1);
 }
 
 main();
