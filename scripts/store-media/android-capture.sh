@@ -207,7 +207,7 @@ if ! flow login.yaml -e SHOTS_USERNAME="$SHOTS_USERNAME" -e SHOTS_PASSWORD="$SHO
 fi
 
 shoot 01-lineup lineup.yaml
-shoot 02-clash link.yaml -e LINK=festie://timeline -e WAIT='Marsh Choir Collective.*'
+shoot 02-clash link.yaml -e LINK=festie://timeline -e WAIT='Ninth Floor Collective.*'
 shoot 03-crew-plan link.yaml -e LINK=festie://crew-plan -e WAIT='Meet up.*'
 device_fix
 shoot 04-map map.yaml # the flow rejects the empty state and the error state
@@ -220,7 +220,7 @@ flow leave-at.yaml && adb exec-out screencap -p > "$DEBUG/05-leave-at.png"
 shoot 08-wrap wrap.yaml # the ended festival's Wrap; the flow rejects the error state
 
 # Shot 6 goes last among the stills: it cuts the emulator's network for real.
-link festie://cards 'Marsh Choir Collective.*' || rc=1
+link festie://cards 'Ninth Floor Collective.*' || rc=1
 freeze_clock
 adb shell svc wifi disable
 adb shell svc data disable
@@ -232,22 +232,22 @@ for _ in $(seq 1 30); do
   adb shell ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 && break
   sleep 2
 done
-link festie://cards 'Marsh Choir Collective.*' || rc=1
+link festie://cards 'Ninth Floor Collective.*' || rc=1
 sleep 10 # lets the queued pick sync before the clips start
 
 # Preview clips. Beats 1 and 2 show the two Must taps, so the two clash picks are removed first.
 psql "$SEED_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL' || rc=1
 UPDATE festival_profiles
-   SET picks_json = picks_json - 'demo-moonlit-orchard-marsh-choir-collective' - 'demo-moonlit-orchard-nova-lemonade', updated_at = now()
+   SET picks_json = picks_json - 'demo-moonlit-orchard-ninth-floor-collective' - 'demo-moonlit-orchard-cobalt-pantry', updated_at = now()
  WHERE id = 'demo-profile-shots';
 DELETE FROM festival_profile_picks
  WHERE profile_id = 'demo-profile-shots'
-   AND set_id IN ('demo-moonlit-orchard-marsh-choir-collective', 'demo-moonlit-orchard-nova-lemonade');
+   AND set_id IN ('demo-moonlit-orchard-ninth-floor-collective', 'demo-moonlit-orchard-cobalt-pantry');
 SQL
 adb shell am force-stop us.festie.app
-link festie://cards 'Set priority for Marsh Choir Collective' || rc=1
+link festie://cards 'Set priority for Ninth Floor Collective' || rc=1
 record beat-1 beat-1.yaml
-link festie://timeline 'Marsh Choir Collective.*' || rc=1
+link festie://timeline 'Ninth Floor Collective.*' || rc=1
 record beat-2 beat-2.yaml
 link festie://crew-plan 'Meet up.*' || rc=1
 record beat-3 beat-3.yaml

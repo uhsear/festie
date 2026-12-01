@@ -2,7 +2,7 @@
 # It is the one place the app prints the leave-at time that the Now & Next caption quotes.
 appId: us.festie.app
 ---
-- openLink: "festie://set/demo-moonlit-orchard-marsh-choir-collective"
+- openLink: "festie://set/demo-moonlit-orchard-ninth-floor-collective"
 - extendedWaitUntil:
     visible:
       id: "set-sheet"

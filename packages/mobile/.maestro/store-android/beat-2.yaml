@@ -8,9 +8,9 @@ appId: us.festie.app
     end: 15%, 60%
     duration: 500
 - extendedWaitUntil:
-    visible: "Nova Lemonade.*"
+    visible: "Cobalt Pantry.*"
     timeout: 15000
-- tapOn: "Nova Lemonade.*"
+- tapOn: "Cobalt Pantry.*"
 - extendedWaitUntil:
     visible:
       id: "set-sheet"
@@ -28,7 +28,7 @@ appId: us.festie.app
     end: 85%, 60%
     duration: 500
 - extendedWaitUntil:
-    visible: "Marsh Choir Collective.*"
+    visible: "Ninth Floor Collective.*"
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 4000

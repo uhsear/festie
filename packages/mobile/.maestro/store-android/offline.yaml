@@ -6,7 +6,7 @@ appId: us.festie.app
 - openLink: "festie://cards"
 - extendedWaitUntil:
     visible:
-      id: "set-card-demo-moonlit-orchard-marsh-choir-collective"
+      id: "set-card-demo-moonlit-orchard-ninth-floor-collective"
     timeout: 60000
 - scrollUntilVisible:
     element:

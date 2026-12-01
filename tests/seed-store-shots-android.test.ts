@@ -34,14 +34,14 @@ test('fitDemoDay keeps the demo day before midnight and puts the hero first amon
   fitDemoDay(today);
   const captureOffset = -19; // 9:41 PM against the 10:00 PM seed minute
   const live = today.filter((s) => s[2] <= captureOffset && s[3] > captureOffset).sort((a, b) => a[2] - b[2]);
-  assert.equal(live[0]?.[1], 'Marsh Choir Collective');
+  assert.equal(live[0]?.[1], 'Ninth Floor Collective');
   assert.ok(today.every((s) => s[3] > s[2] && 22 * 60 + s[3] < 24 * 60));
   const overlap = (a: string, b: string) => {
     const [x, y] = [today.find((s) => s[1] === a)!, today.find((s) => s[1] === b)!];
     return Math.min(x[3], y[3]) - Math.max(x[2], y[2]);
   };
-  assert.equal(overlap('Marsh Choir Collective', 'Nova Lemonade'), 30);
-  assert.ok(overlap('Quiet Anvil', 'Nova Lemonade') <= 0);
+  assert.equal(overlap('Ninth Floor Collective', 'Cobalt Pantry'), 30);
+  assert.ok(overlap('Quiet Anvil', 'Cobalt Pantry') <= 0);
   // The offline frame needs a whole Quiet Anvil card with one more card after it.
   const late = today.filter((s) => s[2] >= 60).sort((x, y) => x[2] - y[2]).map((s) => s[1]);
   assert.deepEqual(late, ['Orbit Kitchen', 'Quiet Anvil', 'Dust Ballet']);

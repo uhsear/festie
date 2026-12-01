@@ -6,10 +6,10 @@ appId: us.festie.app
     start: 50%, 70%
     end: 50%, 58%
     duration: 900
-- tapOn: "Set priority for Marsh Choir Collective"
+- tapOn: "Set priority for Ninth Floor Collective"
 - tapOn: "Must See"
 - extendedWaitUntil:
-    visible: "Must See.*Marsh Choir Collective.*"
+    visible: "Must See.*Ninth Floor Collective.*"
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 3000

@@ -31,16 +31,16 @@ const FESTIVALS = ['demo-moonlit-orchard', 'demo-hush-harbor', 'demo-parkade-wee
 const FESTIVAL = FESTIVALS[0]!;
 const CREW = 'demo-crew-orchard';
 const PROFILE = 'demo-profile-shots';
-const HERO = 'Marsh Choir Collective';
-const CLASH = 'Nova Lemonade';
-// The hero and Nova Lemonade are both Must picks and overlap by 30 minutes. No other pick
+const HERO = 'Ninth Floor Collective';
+const CLASH = 'Cobalt Pantry';
+// The hero and Cobalt Pantry are both Must picks and overlap by 30 minutes. No other pick
 // overlaps either of them, so the app shows exactly one clash.
 const PICKS: Record<string, string> = {
   [HERO]: 'must',
   [CLASH]: 'must',
   'Quiet Anvil': 'want-to-see',
   'Brass Cathedral': 'want-to-see',
-  'The Slow Lanterns': 'maybe',
+  'The Slow Elevators': 'maybe',
 };
 
 /** The festival-local minute of every frame: 9:41 PM. */
@@ -107,7 +107,7 @@ export function fitDemoDay(today: [string, string, number, number][]): void {
   const lastSet = today.findIndex((s) => s[1] === 'Late Bus Home');
   if (lastSet >= 0) today.splice(lastSet, 1);
   for (const set of today) set[3] = Math.min(set[3], LAST_END_OFFSET);
-  // The offline frame changes the Quiet Anvil pick. It starts when Nova Lemonade ends, so it adds
+  // The offline frame changes the Quiet Anvil pick. It starts when Cobalt Pantry ends, so it adds
   // no clash, and Dust Ballet follows it, so its card is whole when the 11 PM hour is at the top.
   const move = (artist: string, start: number) => {
     const set = today.find((s) => s[1] === artist);
