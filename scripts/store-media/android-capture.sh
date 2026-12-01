@@ -110,6 +110,14 @@ scroll_to() {
   return 1
 }
 
+# nudge <pattern> <pixels>: scroll the node up by that many pixels from where it is now.
+nudge() {
+  local top
+  top=$(node_top "$1")
+  [ -n "$top" ] || { echo "::error::nudge: \"$1\" is not on the screen"; rc=1; return 1; }
+  scroll_to "$1" $((top - $2))
+}
+
 # shoot <name> <file> [maestro args]: run the flow, then capture the frame under the clean status bar.
 shoot() {
   local name=$1 bar=online
@@ -123,11 +131,14 @@ shoot() {
     return 1
   fi
   case $name in
+    # The tab bar cuts the next card under its time line, not through the digits.
+    01-lineup) nudge '10[^"]*11 PM' 18 ;;
     # The festival name and the status chips leave the frame, so the Caught it button of the card
     # under the list is clear of the SOS button, and the frame ends on a whole crew row.
     05-now-next) adb exec-out screencap -p > "$DEBUG/05-now-next-top.png"; scroll_to 'NOW' 310 ;;
-    # The expense row moves up, clear of the SOS button, when the page can scroll.
-    07-expenses) adb exec-out screencap -p > "$DEBUG/07-expenses-top.png"; adb shell input swipe 12 1600 12 1340 2600; sleep 1 ;;
+    # The expense row moves up 48 pixels: clear of the SOS button, and the Expenses heading stays
+    # whole under the tabs. The page's full scroll (64 pixels) cuts the heading in half.
+    07-expenses) adb exec-out screencap -p > "$DEBUG/07-expenses-top.png"; nudge '[Ee][Xx][Pp][Ee][Nn][Ss][Ee][Ss]' 48 ;;
     # The 11 PM hour starts the list, right under the header: no card is cut at the top.
     06-offline) scroll_to '11 PM[^"]*12 AM' 596 ;;
   esac
