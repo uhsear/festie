@@ -126,7 +126,6 @@ jobs:
       - uses: ./.github/actions/pnpm-setup
         with:
           node-version: 22
-          node-cache: 'npm'
       - name: Install web workspace deps
         working-directory: packages
         run: pnpm install --frozen-lockfile
@@ -293,9 +292,24 @@ jobs:
       # failing with `Executable doesn't exist at .../chromium_headless_shell-<n>`.
       # packages/package.json pins playwright and playwright-core to keep them
       # together; move that pin only alongside @storybook/test-runner.
+      - name: Resolve Playwright version
+        id: pw
+        working-directory: packages/web
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.pw.outputs.version }}-chromium
       - name: Install Playwright chromium (test-runner engine)
+        if: steps.pw-cache.outputs.cache-hit != 'true'
         working-directory: packages/web
         run: pnpm exec playwright install --with-deps chromium
+      - name: Install Playwright system deps (browsers cached)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        working-directory: packages/web
+        run: pnpm exec playwright install-deps chromium
       - name: Build Storybook
         working-directory: packages/web
         run: pnpm build-storybook --quiet
@@ -441,7 +455,14 @@ jobs:
             exit 1
           }
 
+      - name: Cache oasdiff binary
+        id: oasdiff-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/bin/oasdiff
+          key: ${{ runner.os }}-oasdiff-v1.39.0
       - name: Install oasdiff (breaking-change detector)
+        if: steps.oasdiff-cache.outputs.cache-hit != 'true'
         # oasdiff is a Go binary; ubuntu-latest ships with Go. Blocking: a failed
         # install must fail CI, or the gate below silently compares nothing.
         run: go install github.com/oasdiff/oasdiff@v1.39.0
@@ -493,6 +514,11 @@ jobs:
         run: |
           python3 -m pip install --user pipx
           python3 -m pipx ensurepath
+      - name: Cache semgrep pipx environment
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/pipx/.cache
+          key: ${{ runner.os }}-pipx-semgrep-1.166.0
       - name: Semgrep scan (React + OWASP Top Ten)
         # Pinned for determinism + faster, cached resolution (P9).
         run: pipx run semgrep==1.166.0 scan --config=p/react --config=p/owasp-top-ten --error packages/
