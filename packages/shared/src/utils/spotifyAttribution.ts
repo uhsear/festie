@@ -10,8 +10,7 @@ import type { Artist } from '../types/domain';
 export const SPOTIFY_LISTEN_LABEL = 'Listen on Spotify';
 /** Where the logo links when the artist has no Spotify page of its own. */
 export const SPOTIFY_HOME_URL = 'https://open.spotify.com/';
-/** Smallest sizes the Design Guidelines allow, in CSS pixels: the icon alone, and the full logo's width. */
-export const SPOTIFY_MIN_ICON_PX = 21;
+/** Smallest sizes the Design Guidelines allow, in CSS pixels: the full logo's width. */
 export const SPOTIFY_MIN_LOGO_WIDTH_PX = 70;
 
 const SPOTIFY_IMAGE_HOST = /(^|\.)(scdn\.co|spotifycdn\.com)$/i;

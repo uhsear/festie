@@ -174,11 +174,6 @@ export async function updateArtist(
   return api.patch(`/admin/artists/${encodeURIComponent(id)}`, { expectedUpdatedAt, changes });
 }
 
-export async function getArtistImpact(id: string): Promise<ArtistImpactFestival[]> {
-  const data = await api.get<{ festivals: ArtistImpactFestival[] }>(`/admin/artists/${encodeURIComponent(id)}/impact`);
-  return data.festivals;
-}
-
 /** Where the artist plays: the festivals (archived ones marked) and the number of sets and announced-lineup entries. */
 export async function getArtistUse(id: string): Promise<ArtistUse> {
   return api.get<ArtistUse>(`/admin/artists/${encodeURIComponent(id)}/impact`);

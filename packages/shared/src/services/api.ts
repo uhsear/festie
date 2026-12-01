@@ -66,10 +66,6 @@ export function setAuthMode(mode: AuthMode): void {
   _authMode = mode;
 }
 
-export function getAuthMode(): AuthMode {
-  return _authMode;
-}
-
 export function setAuthToken(token: string | null): void {
   // The session bearer token is held ONLY in module-local memory; the
   // Authorization header (bearer mode) is built from `_bearerToken` alone.
