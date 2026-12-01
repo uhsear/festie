@@ -11,6 +11,8 @@ name: Android store screenshots
 #   gh workflow run android-store-shots.yml --ref <branch>
 on:
   workflow_dispatch:
+  push:
+    branches: [chore/android-store-shots]
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
