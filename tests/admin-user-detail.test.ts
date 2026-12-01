@@ -9,6 +9,7 @@
  */
 
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { afterEach, describe, test } from 'node:test';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 
@@ -247,5 +248,47 @@ describe('Integration — admin user detail and support routes', { skip, concurr
     const ttl = server.planner.config.RESET_TOKEN_TTL;
     assert.ok(expiresAt >= before + ttl - 1000);
     assert.ok(expiresAt <= Date.now() + ttl + 1000);
+  });
+
+  test('reset link stores the sha256 of the URL token, keeps prior tokens, and the page accepts it once', async () => {
+    const { h, server, adminToken } = await setUp({ PUBLIC_ORIGIN: 'http://localhost:3000' });
+    const hank = await h.registerUser(server, 'hank');
+    await reauth(server, adminToken);
+    const mint = async () => {
+      const res = await server.request
+        .post(`/api/v1/admin/users/${hank.user.id}/reset-link`)
+        .set('x-user-token', adminToken)
+        .expect(200);
+      return res.body.data as { resetUrl: string; expiresAt: string };
+    };
+    const first = await mint();
+    const second = await mint();
+    const tokenOf = (url: string) => url.split('/reset/')[1] ?? '';
+    const hashOf = (t: string) => crypto.createHash('sha256').update(t).digest('hex');
+    assert.match(tokenOf(first.resetUrl), /^[a-f0-9]{64}$/);
+    const rows = await withPool(server.databaseUrl, async (pool) => {
+      const r = await pool.query(
+        'SELECT token_hash, expires_at, used_at FROM password_reset_tokens WHERE user_id = $1 ORDER BY created_at',
+        [hank.user.id],
+      );
+      return r.rows;
+    });
+    assert.equal(rows.length, 2, 'a second link does not invalidate the first');
+    assert.deepEqual(rows.map((r: any) => r.token_hash), [hashOf(tokenOf(first.resetUrl)), hashOf(tokenOf(second.resetUrl))]);
+    assert.ok(rows.every((r: any) => r.used_at === null));
+    assert.equal(rows[0].expires_at.toISOString(), first.expiresAt);
+
+    const live = await server.request.get(`/reset-password?token=${tokenOf(first.resetUrl)}`);
+    assert.notEqual(live.status, 303);
+    const unknown = await server.request.get(`/reset-password?token=${'0'.repeat(64)}`).expect(303);
+    assert.equal(unknown.headers.location, '/forgot-password?expired=1');
+
+    await withPool(server.databaseUrl, (pool) =>
+      pool.query('UPDATE password_reset_tokens SET used_at = NOW() WHERE token_hash = $1', [hashOf(tokenOf(first.resetUrl))]));
+    const used = await server.request.get(`/reset-password?token=${tokenOf(first.resetUrl)}`).expect(303);
+    assert.equal(used.headers.location, '/forgot-password?expired=1');
+    await withPool(server.databaseUrl, (pool) =>
+      pool.query("UPDATE password_reset_tokens SET expires_at = NOW() - interval '1 minute' WHERE token_hash = $1", [hashOf(tokenOf(second.resetUrl))]));
+    await server.request.get(`/reset-password?token=${tokenOf(second.resetUrl)}`).expect(303);
   });
 });

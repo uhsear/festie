@@ -379,8 +379,8 @@ describe('pages: /reset/:token', () => {
 });
 
 describe('pages: /reset-password', () => {
-  async function run(query: any, pool?: any) {
-    const router = createPageRoutes(buildDeps(pool ? { pool } : {}));
+  async function run(query: any, findResetToken?: any) {
+    const router = createPageRoutes(buildDeps(findResetToken ? { stores: { emailTokens: { findResetToken } } } : {}));
     const handler = getHandler(router, '/reset-password');
     const res = mockRes();
     const next = mock.fn();
@@ -398,9 +398,9 @@ describe('pages: /reset-password', () => {
   }
 
   it('redirects 303 when the token is unknown, used or expired', async () => {
-    const pool = { query: mock.fn(async () => ({ rows: [] })) };
-    const { res, next } = await run({ token: crypto.randomBytes(32).toString('hex') }, pool);
-    assert.equal(pool.query.mock.callCount(), 1);
+    const find = mock.fn(async () => null);
+    const { res, next } = await run({ token: crypto.randomBytes(32).toString('hex') }, find);
+    assert.equal(find.mock.callCount(), 1);
     assert.equal(res._status, 303);
     assert.equal(res._redirectUrl, EXPIRED);
     assert.equal(next.mock.callCount(), 0);
@@ -408,10 +408,9 @@ describe('pages: /reset-password', () => {
 
   it('hands a valid token to the SPA fallback with no-store', async () => {
     const token = crypto.randomBytes(32).toString('hex');
-    const pool = { query: mock.fn(async () => ({ rows: [{ id: 1 }] })) };
-    const { res, next } = await run({ token }, pool);
-    const [, params] = (pool.query.mock.calls[0]?.arguments ?? []) as any[];
-    assert.deepEqual(params, [crypto.createHash('sha256').update(token).digest('hex')]);
+    const find = mock.fn(async (_hash: string) => ({ user_id: 'u1' }));
+    const { res, next } = await run({ token }, find);
+    assert.deepEqual(find.mock.calls[0]?.arguments, [crypto.createHash('sha256').update(token).digest('hex')]);
     assert.equal(next.mock.callCount(), 1);
     assert.equal(next.mock.calls[0]?.arguments.length, 0);
     assert.equal(res._sent, null);
@@ -421,8 +420,8 @@ describe('pages: /reset-password', () => {
   });
 
   it('falls through to the SPA when the database throws', async () => {
-    const pool = { query: mock.fn(async () => { throw new Error('fail'); }) };
-    const { res, next } = await run({ token: crypto.randomBytes(32).toString('hex') }, pool);
+    const find = mock.fn(async () => { throw new Error('fail'); });
+    const { res, next } = await run({ token: crypto.randomBytes(32).toString('hex') }, find);
     assert.equal(next.mock.callCount(), 1);
     assert.equal(res._sent, null);
   });

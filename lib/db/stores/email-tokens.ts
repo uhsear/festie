@@ -36,6 +36,17 @@ export function createEmailTokensStore(pool: Pool) {
       );
     },
 
+    // Admin-issued link: the caller fixes the absolute expiry, prior tokens stay
+    // live, and a repeated hash only refreshes its expiry.
+    async createAdminResetToken(userId: string, tokenHash: string, expiresAt: Date) {
+      await pool.query(
+        `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (token_hash) DO UPDATE SET expires_at = $3`,
+        [userId, tokenHash, expiresAt.toISOString()],
+      );
+    },
+
     /**
      * Claim a verification token. The single `UPDATE ... RETURNING` is the
      * whole operation, so exactly one caller can win: the previous

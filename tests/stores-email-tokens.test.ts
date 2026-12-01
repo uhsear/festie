@@ -123,6 +123,19 @@ describe('lib/db/stores/email-tokens.js', () => {
   // =========================================================================
   // Replaces the old findVerificationToken + markTokenUsed pair: claiming a
   // token must be one statement, or two concurrent clicks both pass the find.
+  describe('createAdminResetToken', () => {
+    it('upserts on token_hash with the caller-supplied absolute expiry', async () => {
+      const pool = makePool([{ rows: [] }]);
+      const expiresAt = new Date('2026-12-01T10:00:00.000Z');
+      await createEmailTokensStore(pool).createAdminResetToken('user-1', 'hash-admin', expiresAt);
+
+      const call = pool.query.mock.calls[0]! as any;
+      assert.ok(call.arguments[0].includes('INSERT INTO password_reset_tokens'));
+      assert.ok(call.arguments[0].includes('ON CONFLICT (token_hash) DO UPDATE SET expires_at = $3'));
+      assert.deepStrictEqual(call.arguments[1], ['user-1', 'hash-admin', '2026-12-01T10:00:00.000Z']);
+    });
+  });
+
   describe('consumeVerificationToken', () => {
     it('claims the token in a single UPDATE ... RETURNING', async () => {
       const token = { id: 'tok-1', user_id: 'user-1', email: 'alice@example.com' };
