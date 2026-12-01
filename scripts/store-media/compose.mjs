@@ -178,6 +178,10 @@ export function featureProblems(boxes) {
     if (b.x < 64 || b.y < 64 || b.x + b.w > 960 || b.y + b.h > 436) problems.push(`${id} is within 64 px of an edge`);
   }
   if (boxes.lockup.w < 80) problems.push('lockup is narrower than 80 px');
+  // One hatch: as wide as both bars together, and exactly as tall as the time that they share.
+  const [a, b, c] = [boxes['set-0'], boxes['set-1'], boxes.clash];
+  const want = [Math.min(a.x, b.x), Math.max(a.y, b.y), Math.max(a.x + a.w, b.x + b.w), Math.min(a.y + a.h, b.y + b.h)];
+  if ([c.x, c.y, c.x + c.w, c.y + c.h].some((v, i) => Math.abs(v - want[i]) > 1)) problems.push('the clash hatch does not span the overlap of the two set bars');
   return problems;
 }
 

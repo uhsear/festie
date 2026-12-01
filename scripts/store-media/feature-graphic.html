@@ -15,23 +15,28 @@
     position: relative; width: 1024px; height: 500px; background: #0a0a0a; color: #eaeaf2;
     font-family: 'Space Grotesk'; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
   }
-  #lockup { position: absolute; left: 64px; top: 64px; height: 44px; }
+  #lockup { position: absolute; left: 64px; top: 64px; height: 60px; }
   #lockup svg { display: block; height: 100%; width: auto; }
   #headline {
-    position: absolute; left: 64px; top: 188px; margin: 0; white-space: pre;
-    font-weight: 600; font-size: 54px; line-height: 1.05; letter-spacing: -0.02em;
+    position: absolute; left: 64px; top: 252px; margin: 0; white-space: pre;
+    font-weight: 600; font-size: 58px; line-height: 1.05; letter-spacing: -0.02em;
   }
   .set {
-    position: absolute; width: 184px; box-sizing: border-box; padding: 18px 26px 0 21px; overflow: hidden;
+    position: absolute; width: 180px; box-sizing: border-box; padding: 18px 12px 0 21px; overflow: hidden;
     background: #1a1a1a; border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 10px;
   }
   .set::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--rail); }
   .set b { display: block; font-weight: 600; font-size: 22px; line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap; }
   .set span { display: block; margin-top: 6px; font-weight: 500; font-size: 16px; color: #9999bb; }
-  /* The app's one clash shape: 2 px stripe, 3 px clear, in the clash colour (ClashHatch.tsx). */
-  .hatch { position: absolute; right: 0; width: 18px; background: repeating-linear-gradient(135deg, #f0a030 0 2px, transparent 2px 5px); }
-  #minutes { position: absolute; font-weight: 600; font-size: 28px; line-height: 1; color: #f0a030; letter-spacing: -0.01em; }
-  #minutes small { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
+  /* The app's one clash shape (ClashHatch.tsx: 2 px stripe, 3 px clear) at twice the size, so it holds at 512 px.
+     One band crosses both stage columns and spans exactly the minutes that the two sets share. */
+  #clash {
+    position: absolute; box-sizing: border-box; border: solid #f0a030; border-width: 2px 0;
+    background: repeating-linear-gradient(135deg, #f0a030 0 4px, transparent 4px 10px);
+  }
+  #minutes { position: absolute; font-weight: 600; font-size: 40px; line-height: 1; color: #f0a030; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  #minutes small { margin-left: 10px; font-size: 14px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
+  #minutes span { display: block; margin-top: 8px; font-size: 16px; font-weight: 500; letter-spacing: 0; color: #9999bb; }
 </style>
 </head>
 <body>
@@ -40,10 +45,11 @@
   <p id="headline" data-id="headline"></p>
 </div>
 <script>
-  const TOP = 48, BOTTOM = 540, COLUMNS = [632, 828];
+  const TOP = 46, BOTTOM = 472, COLUMNS = [616, 808], WIDTH = 180;
   const min = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
   const el = (cls, parent, style) => { const n = document.createElement('div'); n.className = cls; Object.assign(n.style, style); parent.append(n); return n; };
   const px = (v) => `${Math.round(v)}px`;
+  const clock = (t) => `${Math.floor(t / 60) % 12 || 12}:${String(t % 60).padStart(2, '0')}`;
   window.render = async ({ lockupSvg, headline, sets, minutes }) => {
     const canvas = document.getElementById('canvas');
     document.getElementById('lockup').innerHTML = lockupSvg;
@@ -54,20 +60,25 @@
     const clash = [Math.max(...sets.map((s) => min(s.start))), Math.min(...sets.map((s) => min(s.end)))];
     sets.forEach((s, i) => {
       const top = y(min(s.start));
-      const bar = el('set', canvas, { left: px(COLUMNS[i]), top: px(top), height: px(y(min(s.end)) - top) });
+      // A set that starts inside the clash shows its name below the band, so the band stays clear.
+      const below = min(s.start) >= clash[0] ? y(clash[1]) - top : 0;
+      const bar = el('set', canvas, { left: px(COLUMNS[i]), top: px(top), height: px(y(min(s.end)) - top), paddingTop: px(below + 18) });
       bar.style.setProperty('--rail', s.rail);
       bar.dataset.id = `set-${i}`;
       bar.innerHTML = '<b></b><span></span>';
       bar.querySelector('b').textContent = s.name;
       bar.querySelector('span').textContent = s.stage;
-      el('hatch', bar, { top: px(y(clash[0]) - top), height: px(y(clash[1]) - y(clash[0])) });
     });
-    // The minutes label sits in the first bar's clash part, which is clear of both set names.
-    const label = el('', canvas, { left: px(COLUMNS[0] + 21), top: px(y(clash[1]) - 72) });
+    const band = el('', canvas, { left: px(COLUMNS[0]), width: px(COLUMNS[1] + WIDTH - COLUMNS[0]), top: px(y(clash[0])), height: px(y(clash[1]) - y(clash[0])) });
+    band.id = 'clash';
+    band.dataset.id = 'clash';
+    // The minutes label hangs under the band, in the first column, where the first set has ended.
+    const label = el('', canvas, { left: px(COLUMNS[0]), top: px(y(clash[1]) + 14) });
     label.id = 'minutes';
     label.dataset.id = 'minutes';
-    label.innerHTML = '<small>Clash</small>';
-    label.append(`${minutes} min`);
+    label.append(String(minutes));
+    label.insertAdjacentHTML('beforeend', '<small>min clash</small><span></span>');
+    label.querySelector('span').textContent = `${clock(clash[0])} to ${clock(clash[1])} ${clash[1] < 720 ? 'AM' : 'PM'}`;
     await document.fonts.load("600 54px 'Space Grotesk'");
     await document.fonts.ready;
     const boxes = {};
