@@ -182,4 +182,3 @@ root.render(
 if (import.meta.env.PROD) {
   initWebVitals();
 }
-
