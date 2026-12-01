@@ -138,7 +138,8 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
   const rawStores = createStores(pool, { nodeEnv: config.NODE_ENV, sessionSecret: config.SESSION_SECRET });
   const dbLatencyTracker = createDbLatencyTracker(log);
 
-  const stores: Record<string, any> = {
+  // wrapStore returns a loose bag (it rebuilds each store with timed methods), so the typed shape is asserted once here.
+  const stores = {
     ...rawStores,
     festivals: dbLatencyTracker.wrapStore('festivals', rawStores.festivals),
     profiles: dbLatencyTracker.wrapStore('profiles', rawStores.profiles),
@@ -150,7 +151,7 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
       ? dbLatencyTracker.wrapStore('refreshTokens', rawStores.refreshTokens)
       : rawStores.refreshTokens,
     auditLog: rawStores.auditLog ? dbLatencyTracker.wrapStore('auditLog', rawStores.auditLog) : rawStores.auditLog,
-  };
+  } as Stores;
 
   // ── Redis ─────────────────────────────────────────────────────────────
   const redis = createRedisClient({ log, enabled: config.REDIS_ENABLED });
@@ -229,7 +230,7 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     onlineUsers: new Map(),
     sseConnections: new Map(),
     timers: [],
-    stores: stores as unknown as Stores,
+    stores,
     metrics: {
       totalRequests: 0,
       totalErrors: 0,
@@ -447,7 +448,7 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     express,
     config,
     state,
-    stores: stores as unknown as Stores,
+    stores,
     pool,
     // Consumed by server.ts to gate readiness — see the note at openPlannerDatabase above.
     migrationsReady,

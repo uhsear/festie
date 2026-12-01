@@ -234,7 +234,7 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
   router.get('/ref-counts', adminAuth, validateQuery(schemas.adminRefCountsQuery), async (req: Request, res: Response) => {
     try {
       setNoStore(res);
-      return sendSuccess(res, await stores.analytics.refCounts((req.validatedQuery as Query).days));
+      return sendSuccess(res, await stores.analytics.refCounts((req.validatedQuery as Query).days as number));
     } catch (error) {
       log.error('admin ref counts failed', { error: (error as NodeJS.ErrnoException).message });
       return sendError(res, 500, 'Failed to load sign-up ref counts', ErrorCodes.INTERNAL_ERROR);
@@ -246,7 +246,7 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
   router.get('/growth', adminAuth, validateQuery(schemas.adminRefCountsQuery), async (req: Request, res: Response) => {
     try {
       setNoStore(res);
-      const growth = await stores.analytics.growth((req.validatedQuery as Query).days);
+      const growth = await stores.analytics.growth((req.validatedQuery as Query).days as number);
       const newsBy = (channel: string) =>
         growth.news.filter((row: any) => row.channel === channel).map(({ type, count }: any) => ({ type, count }));
       return sendSuccess(res, {

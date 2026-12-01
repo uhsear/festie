@@ -16,6 +16,7 @@ import { firstRuleMessage, organizerFestivalRules } from '../lib/schemas/organiz
 import { coverLineup, scheduleProgress } from '../lib/lineup.js';
 import { resolveArtistRefs, type RefsResult } from '../lib/artist-refs.js';
 import { artistViewerOf } from '../lib/artist-viewer.js';
+import type { ArtistViewer } from '../lib/db/stores/artist-visibility.js';
 import { ENGAGEMENT_MIN_COUNT, organizerAudience } from '../lib/organizer-engagement.js';
 import { FestivalChangedError } from '../lib/db/stores/festivals.js';
 import { ArtistError } from '../lib/db/stores/artists.js';
@@ -104,7 +105,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
   // What artists a request may see (artist plan 8.5): everything for an admin, the member's view for a member.
   async function memberViewer(req: Request) {
     if (!isMemberReq(req)) return undefined;
-    const viewer = await artistViewerOf(stores as any, req as any);
+    const viewer = await artistViewerOf(stores, req as any);
     if (!viewer) throw new Error('a member request without an organization');
     return viewer;
   }
@@ -151,7 +152,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
   async function staleDetails(req: Request): Promise<{ updatedAt: string | null; updatedBy: string | null } | undefined> {
     if (!isMemberReq(req)) return undefined;
     try {
-      const info = await stores.festivalReview.editInfo((req.validatedParams as Params).id);
+      const info = await stores.festivalReview.editInfo((req.validatedParams as Params).id as string);
       if (!info) return undefined;
       return {
         updatedAt: new Date(info.editedAt).toISOString(),
@@ -731,7 +732,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
         const refsNeeded = daysSent || body.lineup !== undefined;
         const artistViewer = refsNeeded ? await memberViewer(req) : undefined;
         const festival = await stores.festivals.update(
-          (req.validatedParams as Params).id,
+          (req.validatedParams as Params).id as string,
           {
             name: nextFestival.name,
             location: nextFestival.location,
@@ -966,7 +967,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
     validate(schemas.publishDecline),
     async (req: Request, res: Response) => {
       try {
-        const id = (req.validatedParams as Params).id;
+        const id = (req.validatedParams as Params).id as string;
         const { note } = req.validatedBody as { note: string };
         const declined = await stores.festivalReview.declinePublish(id, note);
         if (!declined) {
@@ -993,7 +994,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
     validateParams(schemas.genericIdParams),
     async (req: Request, res: Response) => {
       try {
-        const id = (req.validatedParams as Params).id;
+        const id = (req.validatedParams as Params).id as string;
         const row = await stores.festivals.restore(id, req.user?.userId ?? null);
         if (!row) return sendError(res, 404, 'This festival is not in Archived.', ErrorCodes.NOT_FOUND);
         invalidateFestivalCache();
@@ -1105,13 +1106,15 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
         if (outcome.missing) return sendError(res, 404, outcome.missing, ErrorCodes.NOT_FOUND);
         if (outcome.badIndex) return sendError(res, 400, 'That artist is not on this set.', ErrorCodes.INVALID_INPUT);
         if (outcome.artistId) {
-          const current = await stores.artists.getById(outcome.artistId);
+          // shortcut: setSpotifyLink returned this artistId, so the row exists; a null would still throw as before. Guard it if artists can be hard-deleted mid-request.
+          const current = (await stores.artists.getById(outcome.artistId))!;
           // A member never writes a Spotify link: it is a suggestion that an admin decides (artist plan 8.3).
           if (isMemberReq(req)) {
             const suggested = await stores.artists.organizerUpdate(
               outcome.artistId,
               { expectedUpdatedAt: new Date(current.updated_at).toISOString(), changes: { spotifyLink: cleanUrl }, festivalId, ip: getRequestIp(req) },
-              await memberViewer(req),
+              // shortcut: isMemberReq above guarantees memberViewer returns a viewer (it throws otherwise).
+              (await memberViewer(req)) as ArtistViewer,
             );
             return sendSuccess(res, { setId, artistIndex, linkUrl: current.links?.spotify ?? null, suggested: suggested.status === 'suggested' });
           }
