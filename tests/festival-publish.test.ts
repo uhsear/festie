@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * Integration tests for festival drafts, publish, archive and restore (routes/festivals.ts).
@@ -213,7 +214,7 @@ async function setup() {
   return { server, token };
 }
 
-async function auditCount(server: any, action: string, targetId: string) {
+async function auditCount(server: TestServer, action: string, targetId: string) {
   const pool = new h.Pool({ connectionString: server.databaseUrl });
   try {
     // audit() is fire-and-forget after the response, so poll (bounded).
@@ -374,7 +375,7 @@ describe('festival drafts and publish', { skip, concurrency: 1 }, () => {
   });
 
   // No save or publish sends the set-times alert, so neither writes the marker or a release row.
-  async function readReleaseState(server: any, id: string) {
+  async function readReleaseState(server: TestServer, id: string) {
     const pool = new h.Pool({ connectionString: server.databaseUrl });
     try {
       await new Promise((resolve) => setTimeout(resolve, 100)); // a stray trigger would run after the response

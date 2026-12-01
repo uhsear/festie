@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * Access matrix for every festival route (OP-1.1).
@@ -606,7 +607,7 @@ describe('festival access: organization cells', { skip }, () => {
   // [who, request, expected status]. `who` is a key of the scenario users, 'admin' or 'anon'.
   type Cell = [string, string, number];
 
-  async function runCells(server: any, tokens: Record<string, string | undefined>, cells: Cell[], withBody: (url: string) => unknown = () => ({})) {
+  async function runCells(server: TestServer, tokens: Record<string, string | undefined>, cells: Cell[], withBody: (url: string) => unknown = () => ({})) {
     const problems: string[] = [];
     for (const [who, request, want] of cells) {
       const [method, url] = request.split(' ') as [string, string];

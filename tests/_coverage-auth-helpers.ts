@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
@@ -48,7 +49,7 @@ export async function startServer(overrides: any = {}) {
   );
 }
 
-export async function registerUser(server: any, username: any, password = DEFAULT_PASSWORD, extra: any = {}) {
+export async function registerUser(server: TestServer, username: any, password = DEFAULT_PASSWORD, extra: any = {}) {
   const res = await server.request
     .post('/api/v1/auth/register')
     .set(TRUSTED_MUTATION_HEADER, '1')

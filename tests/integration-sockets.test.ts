@@ -11,6 +11,7 @@ import {
   connectSocket,
   waitForEvent,
   markTrustedMutation,
+  setCookies,
 } from './_integration-helpers';
 
 const servers: any[] = [];
@@ -38,7 +39,7 @@ describe('Integration — Sockets', { concurrency: 1 }, () => {
       .send({ festivalId: 'fest-1' })
       .expect(200);
 
-    const cookieHeader = registration.headers['set-cookie']
+    const cookieHeader = setCookies(registration)
       .map((value: string) => value.split(';')[0])
       .join('; ');
 
