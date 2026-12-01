@@ -7,10 +7,16 @@ appId: us.festie.app
     visible:
       id: "set-sheet"
     timeout: 30000
+# The set opens as a half-height sheet. Drag inside it, so the sheet scrolls and not the screen behind.
+- swipe:
+    start: 50%, 90%
+    end: 50%, 30%
+    duration: 800
 - scrollUntilVisible:
     element:
       text: "Stay at.*"
     centerElement: true
-    timeout: 30000
+    timeout: 20000
+    optional: true
 - waitForAnimationToEnd:
     timeout: 4000

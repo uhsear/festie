@@ -251,10 +251,11 @@ link festie://timeline 'Marsh Choir Collective.*' || rc=1
 record beat-2 beat-2.yaml
 link festie://crew-plan 'Meet up.*' || rc=1
 record beat-3 beat-3.yaml
-# Beat 4 holds the map screen as it is. shortcut: the crew dots stand still at the meeting point,
-# make drive-demo-crew.ts walk them there when the storyboard needs moving dots.
+# Beat 4 holds the whole-site map: zoomed in, the dots' pulse counts as movement longer than the
+# beat. shortcut: the crew dots stand still around the meeting point, make drive-demo-crew.ts walk
+# them there when the storyboard needs moving dots.
 device_fix
-flow map.yaml || rc=1
+flow map-open.yaml || rc=1
 record beat-4 hold.yaml -e WAIT='.*'
 device_fix
 link festie://festival-mode 'Now & Next.*' || rc=1
