@@ -6,9 +6,9 @@ appId: us.festie.app
 - extendedWaitUntil:
     visible: "Festival Wrap"
     timeout: 30000
-# The loaded Wrap links to the caught-sets list; the loading and error states do not.
+# The first card of the loaded Wrap counts the planned sets; the loading and error states do not.
 - extendedWaitUntil:
-    visible: ".*[Cc]aught.*"
+    visible: "sets planned"
     timeout: 40000
 - assertNotVisible: "Couldn.t load.*"
 - waitForAnimationToEnd:

@@ -11,5 +11,8 @@ appId: us.festie.app
 - extendedWaitUntil:
     visible: "Ice for the cooler.*"
     timeout: 30000
+- takeScreenshot: money-fewest-payments
+# The caption names who paid and who owes, so the frame shows every member's balance.
+- tapOn: "Everyone.s balance"
 - waitForAnimationToEnd:
     timeout: 6000

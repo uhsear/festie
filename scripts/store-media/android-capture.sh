@@ -209,9 +209,12 @@ shoot 02-clash link.yaml -e LINK=festie://timeline -e WAIT='Marsh Choir Collecti
 shoot 03-crew-plan link.yaml -e LINK=festie://crew-plan -e WAIT='Meet up.*'
 device_fix
 shoot 04-map map.yaml # the flow rejects the empty state and the error state
+adb logcat -d | grep -iE 'chromium|OfflineMap|WebGL' | tail -n 150 > "$ROOT/logcat-map.txt" || true
 device_fix
 shoot 05-now-next link.yaml -e LINK=festie://festival-mode -e WAIT='Now & Next.*'
 shoot 07-expenses money.yaml
+# A spare frame for the leave-at caption: the set screen is the one place the app prints the time.
+link festie://set/demo-moonlit-orchard-marsh-choir-collective 'Stay at.*' && adb exec-out screencap -p > "$DEBUG/05-leave-at.png"
 shoot 08-wrap wrap.yaml # the ended festival's Wrap; the flow rejects the error state
 
 # Shot 6 goes last among the stills: it cuts the emulator's network for real.
@@ -262,6 +265,7 @@ tail -n 5 "$ROOT/crew-dots.log"
 # Maestro writes the typed password into its logs. Keep only its pictures.
 find "$DEBUG" -type f ! -name '*.png' -delete
 adb logcat -d ReactNativeJS:V AndroidRuntime:E '*:S' | tail -n 400 > "$DEBUG/logcat-rn.txt" || true
+cat "$ROOT/logcat-map.txt" >> "$DEBUG/logcat-rn.txt" || true # the map WebView's console, for a map that did not load
 
 # 24-bit frames of the right size, and constant 30 fps clips cut to their beats. See the script's header.
 node scripts/store-media/android-finish.mjs --shots "$SHOTS" --raw-clips "$RAW_VIDEO" --clips "$VIDEO" || rc=1
