@@ -19,6 +19,7 @@ import createCrewDaysRoutes from './crew-days.js';
 import createSosRoutes from './crew-sos.js';
 import createLiveLocationRoutes from './crew-live-location.js';
 import { evictCrewRoomSockets } from '../lib/presence.js';
+import { festivalExistsOr404 } from '../lib/helpers/festival-exists.js';
 import createCheckinRoutes from './crew-checkin.js';
 import createCrewNudgeRoutes from './crew-nudge.js';
 import createCrewMemberRoutes from './crew-members.js';
@@ -388,7 +389,7 @@ export default function createCrewRoutes(deps: RouteDeps) {
           'SELECT 1 FROM festivals WHERE id = $1 AND deleted_at IS NULL AND published_at IS NOT NULL',
           [targetFestivalId],
         );
-        if (festivalRows.length === 0) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
+        if (!(await festivalExistsOr404(res, festivalRows.length > 0))) return;
 
         const sourceMembers = await stores.crews.getMembers(sourceCrewId);
         const targetProfileUserIds = await stores.profiles.userIdsByFestival(targetFestivalId);
