@@ -92,6 +92,7 @@ const safeStorage: StateStorage = {
     } catch (err) {
       warnOnce(err);
     }
+    return undefined;
   },
   removeItem: (name) => {
     try {
@@ -100,6 +101,7 @@ const safeStorage: StateStorage = {
     } catch (err) {
       warnOnce(err);
     }
+    return undefined;
   },
 };
 

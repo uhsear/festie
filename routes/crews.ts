@@ -267,6 +267,7 @@ export default function createCrewRoutes(deps: RouteDeps) {
       await stores.crews.create(crewData);
       await stores.crews.addMember({ crewId: crewData.id, userId: crewData.createdBy, role: 'owner' });
     }
+    return undefined;
   }
 
   // ── POST / — Create a crew ──────────────────────────────────────

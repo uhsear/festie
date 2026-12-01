@@ -23,6 +23,7 @@ function validateSource(source: 'body' | 'query' | 'params', target: 'validatedB
     }
     req[target] = result.data;
     next();
+    return undefined;
   };
 }
 
