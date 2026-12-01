@@ -10,8 +10,6 @@ name: iOS store screenshots
 #   gh workflow run ios-store-shots.yml --ref <branch>
 on:
   workflow_dispatch:
-  push:
-    branches: [chore/ios-store-shots]
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
