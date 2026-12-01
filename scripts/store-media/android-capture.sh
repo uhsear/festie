@@ -84,8 +84,9 @@ node_top() {
     | grep -E "(text|content-desc)=\"$1\"" | head -n 1 | sed -E 's/.*bounds="\[[0-9]+,([0-9]+)\].*/\1/'
 }
 
-# scroll_to <pattern> <y>: drag the screen until the node's top edge is at y, within 6 pixels.
+# scroll_to <pattern> <y>: drag the screen until the node's top edge is at y, within 3 pixels.
 # The drag is slow, so the list does not fling, and it adds the 21 pixels a drag loses at its start.
+# It runs in the left margin: a row keeps its pressed look when a drag ends on it.
 scroll_to() {
   local top move from
   for _ in 1 2 3 4 5 6; do
@@ -94,11 +95,11 @@ scroll_to() {
     [ -n "$top" ] || break
     move=$((top - $2))
     echo "scroll_to $1: top edge at $top, target $2"
-    [ "${move#-}" -le 6 ] && return 0
+    [ "${move#-}" -le 3 ] && return 0
     [ "$move" -gt 700 ] && move=700
     [ "$move" -lt -700 ] && move=-700
     if [ "$move" -gt 0 ]; then from=1600; move=$((move + 21)); else from=800; move=$((move - 21)); fi
-    adb shell input swipe 300 "$from" 300 $((from - move)) $((${move#-} * 10))
+    adb shell input swipe 12 "$from" 12 $((from - move)) $((${move#-} * 10))
     sleep 1
   done
   echo "::error::scroll_to: could not put \"$1\" at $2 (last top edge: ${top:-not found})"
@@ -131,8 +132,8 @@ shoot() {
   fi
   case $name in
     # The festival name and the status chips leave the frame, so the Caught it button of the card
-    # under the list is clear of the SOS button.
-    05-now-next) scroll_to 'NOW' 320 ;;
+    # under the list is clear of the SOS button, and the frame ends on a whole crew row.
+    05-now-next) scroll_to 'NOW' 310 ;;
     # The 11 PM hour starts the list, right under the header: no card is cut at the top.
     06-offline) scroll_to '11 PM[^"]*12 AM' 596 ;;
   esac
