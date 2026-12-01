@@ -360,10 +360,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Every step reads a lockfile only, so this job installs no dependencies.
       - uses: ./.github/actions/pnpm-setup
-        with:
-          node-cache: 'npm'
-      - run: npm ci
       - name: Lockfile integrity (blocking)
         # The pnpm side already refuses exotic subdeps and downgrades via
         # blockExoticSubdeps + trustPolicy in packages/pnpm-workspace.yaml; the npm
@@ -377,9 +375,6 @@ jobs:
         # (daily cron). Keeping it non-fatal here stops a fresh advisory from
         # wedging the push path red. The `echo` makes the outcome visible in logs.
         run: npm audit --audit-level=high || echo "::warning::npm audit found high+ advisories — see the security-audit workflow for the blocking check"
-      - name: Install web workspace deps
-        working-directory: packages
-        run: pnpm install --frozen-lockfile
       - name: Audit frontend (pnpm, prod deps)
         working-directory: packages
         # Advisory: security-audit.yml:34-35 is the failing pnpm audit gate.
