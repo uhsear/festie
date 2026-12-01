@@ -20,8 +20,15 @@ appId: us.festie.app
     timeout: 3000
 - tapOn:
     id: "set-sheet-close"
+- waitForAnimationToEnd:
+    timeout: 4000
+# Back to the first stage, where the hero set now carries the clash hatch and its minutes.
+- swipe:
+    start: 15%, 60%
+    end: 85%, 60%
+    duration: 500
 - extendedWaitUntil:
-    visible: "Nova Lemonade.*"
+    visible: "Marsh Choir Collective.*"
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 4000

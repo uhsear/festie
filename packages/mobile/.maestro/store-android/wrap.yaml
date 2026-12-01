@@ -6,6 +6,10 @@ appId: us.festie.app
 - extendedWaitUntil:
     visible: "Festival Wrap"
     timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 15000
+# The loaded Wrap links to the caught-sets list; the loading and error states do not.
+- extendedWaitUntil:
+    visible: ".*[Cc]aught.*"
+    timeout: 40000
 - assertNotVisible: "Couldn.t load.*"
+- waitForAnimationToEnd:
+    timeout: 6000

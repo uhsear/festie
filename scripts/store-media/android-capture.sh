@@ -57,6 +57,7 @@ flow() {
       return 0
     fi
     adb exec-out screencap -p > "$DEBUG/failed-${file%.yaml}-$attempt.png" || true
+    [ "$required" = no ] && return 1 # an optional frame fails on content, which a retry does not change
     if [ "$attempt" = 1 ]; then
       echo "::warning::Maestro $file failed; retrying once after 15 s"
       sleep 15
@@ -82,8 +83,9 @@ shoot_optional() {
 shoot() {
   local name=$1 bar=online
   shift
-  [ "$name" = 06-offline ] && bar=offline
-  freeze_clock
+  # The offline frame sets the clock before it cuts the network: the app times its offline switch,
+  # and a clock that jumps back in between stops the switch.
+  if [ "$name" = 06-offline ]; then bar=offline; else freeze_clock; fi
   if ! flow "$@"; then
     if [ "$required" = yes ]; then
       echo "::error::Shot $name failed: flow $1 did not pass"
@@ -151,6 +153,8 @@ shoot 07-expenses money.yaml
 shoot_optional 08-wrap wrap.yaml
 
 # Shot 6 goes last among the stills: it cuts the emulator's network for real.
+link festie://cards 'Marsh Choir Collective.*' || rc=1
+freeze_clock
 adb shell svc wifi disable
 adb shell svc data disable
 sleep 5
