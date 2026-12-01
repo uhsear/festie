@@ -47,9 +47,9 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 |---|---|---|---|
 | `userAuth` | `lib/app-context/session.ts:159` | Resolves session token, sets req.user/userToken/userAuthSource or sends 401 AUTH_REQUIRED. | `routes/crew-polls.ts:41` |
 | `rateLimit(max, scope)` | `lib/rate-limiting.ts:174` | Per-user/per-IP scoped limiter; use a unique scope string per route. | `routes/crew-polls.ts:42` |
-| `validate / validateQuery / validateParams` | `lib/schemas.ts:908` | Zod middleware; 400 VALIDATION_ERROR with fields; sets req.validatedBody/Query/Params. | `routes/crew-polls.ts:43` |
+| `validate / validateQuery / validateParams` | `lib/schemas/middleware.ts:30` | Zod middleware; 400 VALIDATION_ERROR with fields; sets req.validatedBody/Query/Params. | `routes/crew-polls.ts:43` |
 | `sendSuccess / sendError / ErrorCodes` | `lib/response.ts:61` | Builds the { data, error } envelope; sendError at line 85; ErrorCodes at line 7. | `routes/crew-polls.ts:51` |
-| `crewIdParams, festivalIdParams, genericIdParams` | `lib/schemas.ts:1727` | Zod param schemas; festivalIdParams at 1773. | `routes/crew-polls.ts:43` |
+| `crewIdParams, festivalIdParams, genericIdParams` | `lib/schemas/params.ts:8` | Zod param schemas; festivalIdParams at 46. | `routes/crew-polls.ts:43` |
 | `Zod request schemas` | `lib/schemas.ts` | Server-side validation for every API input; web shares types via @festie/shared. | `lib/app-context/index.ts:43` |
 
 ## Add a crew-scoped route
@@ -87,8 +87,8 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 |---|---|---|---|
 | `parsePageParams` | `lib/pagination.ts:29` | Reads limit/pageSize and cursor/after from a query, clamps limit to defaultSize and maxSize. | `routes/notifications.ts:208` |
 | `paginateArray (encodeCursor, decodeCursor) / buildPaginatedResponse` | `lib/pagination.ts:47` | In-memory cursor pagination over an array for small, already-loaded lists. buildPaginatedResponse at :85 builds the paginated response. | `routes/profiles.ts:71` |
-| `DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PUBLIC_PAGE_SIZE` | `lib/pagination.ts:7` | Named page-size constants: default 50, admin cap 200, public cap 100. | `lib/schemas.ts:1651` |
-| `paginationQuery, adminAuditQuery` | `lib/schemas.ts:1649` | Zod query schemas for cursor and limit, including the NUL-byte cursor check that prevents a 500. | `routes/activity.ts:10` |
+| `DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PUBLIC_PAGE_SIZE` | `lib/pagination.ts:9` | Named page-size constants: default 50, admin cap 200, public cap 100. | `lib/schemas/query.ts:26` |
+| `paginationQuery, adminAuditQuery` | `lib/schemas/query.ts:23` | Zod query schemas for cursor and limit, including the NUL-byte cursor check that prevents a 500. | `routes/activity.ts:10` |
 | `Keyset pattern: activity.getByCrew` | `lib/db/stores/activity.ts:33` | Reference store query: limit+1, (created_at, id) < cursor, nextCursor from the last row. | `routes/activity.ts:17` |
 
 ## Add a store query or a transaction
@@ -125,9 +125,9 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `SOCKET_RECONNECTION_CONFIG` | `packages/shared/src/constants/config.ts:506` | Single reconnection backoff setting for every client. | `packages/shared/src/services/socket.ts:27` |
 | `setLiveSocket / useLiveSocket` | `packages/mobile/lib/liveSocket.ts:28` | Module-level holder so the live-location publisher can read the one socket useRealtimeSync owns. | `packages/mobile/hooks/useRealtimeSync.ts:149` |
 | `onReconnectResync / onSosResync sink hooks` | `packages/shared/src/hooks/useCrewRealtime.ts:254` | Re-read crew data on a reconnect (connectedBefore flag); sinks skip while offline writes are queued. | `packages/web/src/hooks/useCrewQuerySink.ts:99` |
-| `RECONNECT_FESTIVAL_RELOAD_GAP_MS pattern` | `packages/web/src/hooks/useRealtimeSync.ts:24` | Profiles and crews reload on every reconnect; the full festival reloads only after a 60 s gap. Mobile has its own copy of this logic. | `packages/web/src/hooks/useRealtimeSync.ts:222` |
+| `RECONNECT_FESTIVAL_RELOAD_GAP_MS pattern` | `packages/shared/src/hooks/useRealtimeSync.ts:19` | Profiles and crews reload on every reconnect; the full festival reloads only after a 60 s gap. Web and mobile both get it through useRealtimeStoreSync. | `packages/shared/src/hooks/useRealtimeSync.ts:214` |
 | `removeProfileSockets / removeFestivalSockets / disconnectUserSockets` | `lib/presence.ts:131` | Server-side socket revocation helpers for festival presence and sessions. | `routes/profiles.ts:270` |
-| `useRevocationRealtime and applyCrewAccessRevoked` | `packages/shared/src/hooks/useRevocationRealtime.ts:42` | Handles session:revoked, crew:access-revoked, crew:member-kicked; the caller supplies only navigation or toast. | `packages/web/src/hooks/useRealtimeSync.ts:87` |
+| `useRevocationRealtime and applyCrewAccessRevoked` | `packages/shared/src/hooks/useRevocationRealtime.ts:46` | Handles session:revoked, crew:access-revoked, crew:member-kicked; the caller supplies only navigation or toast. | `packages/web/src/hooks/useRealtimeSync.ts:65` |
 | `useLiveLocationPublisher` | `packages/shared/src/hooks/useLiveLocationPublisher.ts:99` | Emits location:share/update/stop on the shared socket with ack handling. | `packages/shared/src/hooks/useLiveShareSession.ts:37` |
 
 ## Queue an offline write
@@ -150,7 +150,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `formatTime` | `packages/shared/src/utils/format.ts:64` | Turns an HH:MM string into a 12-hour label for the UI. | `packages/web/src/components/account/NotificationSection.tsx:47` |
-| `formatClock12 (backend)` | `lib/time-zone.ts:96` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts:18` |
+| `formatClock12 (backend)` | `lib/time-zone.ts:82` | Backend 12-hour clock label for emails, reminders and public pages (mirror of shared formatTime). | `lib/reminder-scheduler.ts:18` |
 | `scheduleFormat helpers` | `packages/shared/src/utils/scheduleFormat.ts:23` | Formats countdowns, durations and start-time order for schedule views and images. | `packages/shared/src/utils/myDay.ts:15` |
 | `meetAtFromWallInput / meetAtToWallInput / meetingTimeDisplay` | `packages/shared/src/utils/meetingTime.ts:132` | Converts between festival wall time inputs and stored ISO meet-at times. | `packages/web/src/components/crew/MeetingPointsTab.tsx:337` |
 
@@ -187,7 +187,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 |---|---|---|---|
 | `detectConflicts / clashBadgeBySetId` | `packages/shared/src/utils/conflicts.ts:28` | Finds overlapping picked sets on the same day, with must-vs-must flag and per-set badges. | `packages/web/src/routes/cards.tsx:145` |
 | `buildPickConflicts / buildCrewSplits` | `packages/shared/src/utils/pickConflicts.ts:114` | Groups overlapping picks and finds tight changes; crew version lists who splits up. | `packages/web/src/components/features/PickConflicts.tsx:80` |
-| `overlappingClashes` | `lib/helpers/pick-clashes.ts:22` | Backend filter of co-picked pairs that overlap in festival minutes, ranked by people. | `routes/admin-status.ts:435` |
+| `overlappingClashes` | `lib/helpers/pick-clashes.ts:22` | Backend filter of co-picked pairs that overlap in festival minutes, ranked by people. | `routes/admin-status.ts:251` |
 | `stageOverlapWarnings` | `lib/helpers/validation.ts:271` | Messages for sets that overlap on one stage when a festival is saved. | `lib/helpers/validation.ts:492` |
 | `PRIORITY_WEIGHT / PRIORITY_RANK` | `packages/shared/src/utils/crewNudges.ts:30` | Numeric order must > want-to-see > maybe (3/2/1 weight, 0/1/2 rank). Also exported from constants/index.ts. Reuse these instead of a new table. | `packages/mobile/components/SetCardMobile.tsx:18` |
 | `PRIORITY_SYMBOLS` | `packages/shared/src/constants/config.ts:47` | The one icon key, long and short label and colour token per priority. | `packages/web/src/components/features/SetCard.tsx:4` |
@@ -203,10 +203,10 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `formatCents / formatAmount / formatBalance` | `packages/shared/src/utils/money.ts:59` | Currency strings for cents, plain amounts and signed balances with a 0.01 settled threshold. | `packages/web/src/components/crew/ExpensesTab.tsx:361` |
 | `evenShares / sharesByDays / sharesError` | `packages/shared/src/utils/expenseSplit.ts:17` | Even split with leftover cents to first ids; split by days attended; validation of typed shares. | `packages/web/src/components/crew/ExpenseForm.tsx:93` |
 | `owedShares (backend ledger)` | `lib/db/stores/expenses.ts:128` | What each current member owes for one expense; pools shares of members who left. | `lib/db/stores/expenses.ts:349` |
-| `expenseShareCents` | `packages/shared/src/utils/expenseSplit.ts:76` | Client copy of owedShares for one user; null if not in the split or planned. | `packages/web/src/components/crew/ExpensesTab.tsx:615` |
+| `expenseShareCents` | `packages/shared/src/utils/expenseSplit.ts:73` | Client copy of owedShares for one user; null if not in the split or planned. | `packages/shared/src/utils/expenseSplit.ts:114` |
 | `simplifyDebts` | `lib/db/stores/expenses.ts:39` | Turns per-member cent balances into the minimum settle-up transfers. | `routes/expenses.ts:347` |
 | `payOptionsFor / settlementSentence / createSettleUpFlow` | `packages/shared/src/utils/crewWrites.ts:118` | Payment-app links and sentences for a settlement; shared flow for settle-up. | `packages/web/src/components/crew/ExpensesTab.tsx:487` |
-| `spendingExpenses / settlementPayments / isSettlement / ledgerRows` | `packages/shared/src/utils/money.ts:74` | Separates real spending from planned rows and settle-up payments. | `packages/mobile/lib/expenseView.ts:50` |
+| `spendingExpenses / settlementPayments / isSettlement / ledgerRows` | `packages/shared/src/utils/money.ts:97` | Separates real spending from planned rows and settle-up payments. | `packages/shared/src/utils/expenseView.ts:50` |
 
 ## Check crew owner, capacity or invite
 
@@ -323,7 +323,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `haptic / useHaptics` | `packages/mobile/hooks/useHaptics.ts` | Fire-and-forget haptic feedback by kind. Call haptic(kind) outside React. | `packages/mobile/components/Toaster.tsx:38` |
 | `AppSwitch / SegmentedControl` | `packages/mobile/components/AppSwitch.tsx` | House toggle and segmented picker with AA track colours. | `packages/mobile/components/AccountNotificationPrefsSection.tsx:112` |
 | `AdminFields (LabeledTextInput, ModalSelect, TimeField, isValidTime)` | `packages/mobile/components/admin/AdminFields.tsx` | Admin form primitives that are core-RN only so they stay OTA-able. They cover text input, option picker, time and hex fields. | `packages/mobile/app/admin/festival-edit.tsx:870` |
-| `sanitizeAmountInput / parseHomeBaseTime` | `packages/mobile/lib/expenseView.ts` | Input sanitising and validation for money and clock text fields. parseHomeBaseTime is in lib/homeBaseTime.ts. | `packages/mobile/components/CrewHomeBase.tsx:57` |
+| `sanitizeAmountInput / parseHomeBaseTime` | `packages/shared/src/utils/expenseView.ts:25` | Input sanitising and validation for money and clock text fields. parseHomeBaseTime is in lib/homeBaseTime.ts. | `packages/mobile/components/CrewHomeBase.tsx:57` |
 | `Sheet pattern (to be BottomSheet)` | `packages/mobile/components/FestivalChoiceSheet.tsx` | The reference bottom sheet: Modal slide, shade[9] backdrop, paddingBottom spacing[5]+insets.bottom. Copy this shape until a shared BottomSheet exists. Do not copy the OfflineBanner sheet. | `packages/mobile/components/FestivalChoiceSheet.tsx:21` |
 | `FadeScrollRow / EndFade / useScrollMore` | `packages/mobile/components/EndFade.tsx` | Horizontal ScrollView with a fade and chevron on each side with hidden content. Use EndFade with useScrollMore when the row needs its own ScrollView ref. | `packages/mobile/components/schedule/ScheduleControls.tsx` |
 | `ConfirmDialog` | `packages/mobile/components/admin/ConfirmDialog.tsx` | Centred confirm or cancel dialog on core Modal, with a sibling backdrop for a11y. | `packages/mobile/app/admin/users.tsx:520` |
