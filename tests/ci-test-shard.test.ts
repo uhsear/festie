@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+// @ts-expect-error plain .mjs script with no type declarations
 import { failedTests } from '../scripts/ci/tap-failures.mjs';
 
 test('test-shard exits 2 in CI when TEST_DATABASE_URL is empty', () => {
