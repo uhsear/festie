@@ -151,7 +151,7 @@ env:
 - openLink: "festie://crew"
 - extendedWaitUntil:
     visible:
-      id: "crew-tab-members"
+      id: "crew-tab-find"
       selected: true
     timeout: 30000
 - waitForAnimationToEnd:
