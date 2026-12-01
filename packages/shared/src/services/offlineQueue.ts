@@ -18,10 +18,10 @@ import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
  * (incl. 409) so the user can retry or dismiss it.
  */
 
-const QUEUE_KEY = 'festie-offline-queue';
+export const OFFLINE_QUEUE_KEY = 'festie-offline-queue';
 const FAILED_KEY = 'festie-offline-failed';
 /** Unreadable stored queue is copied here before the next write replaces it. */
-const CORRUPT_KEY = 'festie-offline-queue-corrupt';
+export const OFFLINE_QUEUE_CORRUPT_KEY = 'festie-offline-queue-corrupt';
 
 /** Cap on persisted failed items; the oldest are dropped first so storage cannot grow without bound. */
 const MAX_FAILED_PERSISTED = 50;
@@ -64,7 +64,7 @@ export interface QueuedMutation {
 export async function readQueueRaw(): Promise<QueuedMutation[]> {
   let raw: string | null;
   try {
-    raw = await Promise.resolve(getStorage().getItem(QUEUE_KEY));
+    raw = await Promise.resolve(getStorage().getItem(OFFLINE_QUEUE_KEY));
   } catch {
     return [];
   }
@@ -77,7 +77,7 @@ export async function readQueueRaw(): Promise<QueuedMutation[]> {
   }
   if (Array.isArray(parsed)) return parsed;
   // Throws if the copy fails (e.g. quota): the caller must not write over a value that is not parked.
-  await Promise.resolve(getStorage().setItem(CORRUPT_KEY, raw));
+  await Promise.resolve(getStorage().setItem(OFFLINE_QUEUE_CORRUPT_KEY, raw));
   return [];
 }
 
@@ -114,7 +114,7 @@ async function readQueue(): Promise<QueuedMutation[]> {
 }
 
 async function writeQueue(queue: QueuedMutation[]): Promise<void> {
-  await Promise.resolve(getStorage().setItem(QUEUE_KEY, JSON.stringify(queue)));
+  await Promise.resolve(getStorage().setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue)));
   updatePendingCount(queue.length);
 }
 
@@ -239,7 +239,7 @@ export async function clearPersistedFailed(): Promise<void> {
 export async function clearQueue(): Promise<void> {
   await withQueueLock(async () => {
     await writeQueue([]);
-    await Promise.resolve(getStorage().removeItem(CORRUPT_KEY));
+    await Promise.resolve(getStorage().removeItem(OFFLINE_QUEUE_CORRUPT_KEY));
   });
 }
 
