@@ -139,6 +139,21 @@ shoot() {
   esac
   demo_bar "$bar"
   sleep 2
+  if [ "$name" = 06-offline ]; then
+    # The app shows "Syncing" for a moment each time it retries the queued pick. Keep a frame only
+    # when the offline banner was up before the capture and after it.
+    for _ in $(seq 1 20); do
+      if [ -n "$(node_top 'Offline, 1 change waiting')" ]; then
+        adb exec-out screencap -p > "$SHOTS/$name.png"
+        [ -n "$(node_top 'Offline, 1 change waiting')" ] && return 0
+      fi
+      sleep 3
+    done
+    rm -f "$SHOTS/$name.png"
+    echo "::error::Shot $name failed: the offline banner did not stay up for a capture"
+    rc=1
+    return 1
+  fi
   adb exec-out screencap -p > "$SHOTS/$name.png"
 }
 
