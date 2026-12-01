@@ -30,12 +30,39 @@ export function storyboardErrors(sb) {
     const caption = b.caption?.replace(/\n/g, ' ');
     if (caption && caption.length > 30) errors.push(`beat ${b.id} caption has ${caption.length} characters, limit 30`);
     if (b.clip && b.caption && b.end - b.start < 2.5) errors.push(`beat ${b.id} shows its caption for under 2.5 s`);
-    if (!['band', 'fullbleed'].includes(b.framing)) errors.push(`beat ${b.id} framing "${b.framing}" is not band or fullbleed`);
-    if (b.framing === 'fullbleed' && b.caption && typeof b.captionY !== 'number') errors.push(`beat ${b.id} is fullbleed and needs captionY`);
+    if (!['band', 'fullbleed', 'auto'].includes(b.framing)) errors.push(`beat ${b.id} framing "${b.framing}" is not band, fullbleed or auto`);
+    if (b.framing !== 'band' && b.caption && typeof b.captionY !== 'number') errors.push(`beat ${b.id} is ${b.framing} and needs captionY`);
+    if (b.framing !== 'band' && !sb.layout?.fullbleedBeats?.includes(b.id)) errors.push(`beat ${b.id} may not be full-bleed. PLAN 4.1 allows only layout.fullbleedBeats`);
+    if (b.disclosure && !b.caption) errors.push(`beat ${b.id} has a disclosure and no caption. The disclosure must not be the last words`);
     if (!b.clip && !sb.beats.some((o) => o.id === b.holdLastFrameOf && o.clip)) errors.push(`beat ${b.id} needs clip or holdLastFrameOf`);
   }
   if (Math.abs(t - sb.duration) > 1e-6) errors.push(`beats end at ${t}, duration is ${sb.duration}`);
   return errors;
+}
+
+/** The rectangle a full-bleed caption covers, in target pixels. */
+export function captionBox(target, layout, beat) {
+  const k = target.width / layout.refWidth;
+  const w = Math.round(layout.captureWidth * k);
+  const lines = beat.caption.split('\n').length;
+  return { x: Math.round((target.width - w) / 2), y: Math.round(beat.captionY * k), w, h: Math.round(lines * layout.captionPx * 1.05 * k) };
+}
+
+/** True when luma that stays within yMin..yMax (8-bit) is a flat, dark ground that the light caption can sit on. */
+export const isEmptyGround = (yMin, yMax) => yMax - yMin <= 24 && yMax <= 80;
+
+/**
+ * The quietest 1 s of a list of momentary loudness readings (LUFS, one per 100 ms).
+ * shortcut: a window is the power mean of 10 readings of 400 ms each, so it spans 1.3 s. Change to a
+ * true 1 s gate if a bed fails or passes by under 1 LU.
+ */
+export function quietestSecond(readings) {
+  let min = Infinity;
+  for (let i = 0; i + 10 <= readings.length; i++) {
+    const power = readings.slice(i, i + 10).reduce((sum, m) => sum + 10 ** (m / 10), 0) / 10;
+    min = Math.min(min, 10 * Math.log10(power));
+  }
+  return min;
 }
 
 /**

@@ -4,7 +4,7 @@
 // The audio bed for the store videos (PLAN 1.6): two stage loops made by ffmpeg from sine and noise
 // sources, so Festie owns the audio and no Content ID claim can exist. Loop A sits left at one tempo,
 // loop B enters right at another: the clash, heard as two stages that bleed into each other.
-import { ffmpeg } from './lib.mjs';
+import { ffmpeg, quietestSecond } from './lib.mjs';
 
 const RATE = 48000;
 const sines = (freqs) => freqs.map((f) => `sin(2*PI*${f}*t)+0.3*sin(2*PI*${2 * f}*t)`).join('+');
@@ -50,6 +50,16 @@ export function loudness(file, pre = '') {
   const log = ffmpeg(['-i', file, '-vn', '-af', `${pre}loudnorm=print_format=json`, '-f', 'null', '-']);
   const stats = JSON.parse(log.slice(log.lastIndexOf('{'), log.lastIndexOf('}') + 1));
   return { lufs: Number(stats.input_i), truePeak: Number(stats.input_tp) };
+}
+
+/** The quietest 1 s (LUFS) between `from` and `to` seconds, after an optional filter prefix. Uses EBU R128 momentary loudness. */
+export function quietestSecondOf(file, from, to, pre = '') {
+  const log = ffmpeg(['-i', file, '-vn', '-af', `${pre}ebur128`, '-f', 'null', '-']);
+  const readings = [...log.matchAll(/\bt:\s*([\d.]+)\s+TARGET:.*?\bM:\s*(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  // A momentary reading covers the 400 ms before its time, so the first full one is at from + 0.4.
+  const inRange = readings.filter(([t]) => t >= from + 0.4 && t <= to).map(([, m]) => m);
+  if (inRange.length < 10) throw new Error(`ebur128 gave ${inRange.length} readings for ${file} between ${from} s and ${to} s. Check the ffmpeg build.`);
+  return quietestSecond(inRange);
 }
 
 /** Writes the bed as a 48 kHz stereo WAV of exactly `duration` seconds at the storyboard loudness. */

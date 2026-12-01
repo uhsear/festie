@@ -20,12 +20,12 @@
 //
 // Needs ffmpeg and ffprobe on PATH and the Playwright Chromium (npx playwright install chromium).
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { loudness, makeBed } from './audio.mjs';
+import { loudness, makeBed, quietestSecondOf } from './audio.mjs';
 import { renderCards } from './cards.mjs';
-import { ffmpeg, frameGeometry, probe, storyboardErrors } from './lib.mjs';
+import { captionBox, ffmpeg, frameGeometry, isEmptyGround, probe, storyboardErrors } from './lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../../..');
@@ -67,12 +67,26 @@ function resolveClips(sb, clipsDir, still, standinDir) {
   return clips;
 }
 
-/** One entry per beat: its ffmpeg input, its framing filter and its caption card. */
+/** PLAN 4.1: a caption may sit on full-bleed footage only where the app's own area under it stays empty for the whole beat. */
+function captionAreaIsEmpty(beat, source, target, layout) {
+  const box = captionBox(target, layout, beat);
+  const full = frameGeometry(target, layout, 'fullbleed', source.width, source.height).filter;
+  const log = ffmpeg(['-ss', String(beat.in), '-t', String(beat.end - beat.start), '-i', source.file,
+    '-vf', `${full},crop=${box.w}:${box.h}:${box.x}:${box.y},signalstats,metadata=print`, '-f', 'null', '-']);
+  const lumas = (key) => [...log.matchAll(new RegExp(`signalstats\\.${key}=(\\d+)`, 'g'))].map((m) => Number(m[1]));
+  const [low, high] = [lumas('YMIN'), lumas('YMAX')];
+  if (!low.length) throw new Error(`signalstats gave no luma for ${source.file}. Check the ffmpeg build.`);
+  return isEmptyGround(Math.min(...low), Math.max(...high));
+}
+
+/** One entry per beat: its ffmpeg input, its framing (auto is settled here), its framing filter and its caption card. */
 function planBeats(sb, target, clips, workDir, standin) {
   return sb.beats.map((beat) => {
     const seconds = beat.end - beat.start;
     const source = clips.get(beat.clip ? beat.id : beat.holdLastFrameOf);
-    const geometry = frameGeometry(target, sb.layout, beat.framing, source.width, source.height);
+    const auto = beat.framing === 'auto' && (captionAreaIsEmpty(beat, source, target, sb.layout) ? 'fullbleed' : 'band');
+    const framing = auto || beat.framing;
+    const geometry = frameGeometry(target, sb.layout, framing, source.width, source.height);
     let input = ['-ss', String(beat.in), '-t', String(seconds + 0.2), '-i', source.file];
     if (!beat.clip) {
       const held = sb.beats.find((b) => b.id === beat.holdLastFrameOf);
@@ -83,7 +97,7 @@ function planBeats(sb, target, clips, workDir, standin) {
     const dim = beat.dim ? `colorchannelmixer=rr=${beat.dim}:gg=${beat.dim}:bb=${beat.dim},` : '';
     const frames = Math.round(seconds * sb.fps);
     const filter = `fps=${sb.fps},trim=end_frame=${frames},setpts=PTS-STARTPTS,${dim}${geometry.filter}`;
-    return { beat, input, filter, capture: geometry.capture, standin, file: join(workDir, `card-${beat.id}.png`) };
+    return { beat, framing, input, filter, capture: geometry.capture, standin, file: join(workDir, `card-${beat.id}.png`) };
   });
 }
 
@@ -113,6 +127,7 @@ function verify(file, sb, target) {
   const speaker = (from, to) => loudness(file, `highpass=f=300,atrim=${from}:${to},`).lufs;
   const open = sb.audio.loopA.openFrom;
   const speakerGap = Math.abs(speaker(0, open) - speaker(open, sb.audio.fadeOutFrom));
+  const quietest = quietestSecondOf(file, 0, sb.audio.fadeOutFrom, 'highpass=f=300,');
   const fps = `${sb.fps}/1`;
   const checks = {
     size: v.width === target.width && v.height === target.height,
@@ -126,11 +141,12 @@ function verify(file, sb, target) {
     'loudness within 1 LU': Math.abs(loud.lufs - sb.audio.lufs) <= 1,
     'true peak': loud.truePeak <= sb.audio.maxTruePeak,
     'phone speaker (300 Hz high-pass) halves within 6 LU': speakerGap <= 6,
+    'phone speaker: no 1 s below -35 LUFS before the fade': quietest >= sb.audio.minSpeakerLufs,
   };
   const summary = `${v.width}x${v.height} ${v.codec_name} ${v.profile} L${v.level} ${v.pix_fmt} ${v.r_frame_rate} fps ` +
     `${(v.bit_rate / 1e6).toFixed(2)} Mbps ${Number(v.duration).toFixed(3)} s | ${a.codec_name} ${a.channels} ch ${a.sample_rate} Hz ` +
     `${Math.round(a.bit_rate / 1000)} kbps ${Number(a.duration).toFixed(3)} s | ${(format.size / 1e6).toFixed(1)} MB | ` +
-    `${loud.lufs} LUFS ${loud.truePeak} dBTP, speaker gap ${speakerGap.toFixed(1)} LU`;
+    `${loud.lufs} LUFS ${loud.truePeak} dBTP, speaker gap ${speakerGap.toFixed(1)} LU, quietest 1 s ${quietest.toFixed(1)} LUFS`;
   return { summary, failed: Object.keys(checks).filter((name) => !checks[name]) };
 }
 
@@ -163,7 +179,8 @@ async function renderTarget(key, sb, opt, bed) {
   const name = `${target.file}${clipsDir ? '' : '-standin'}${opt['no-lockup'] ? '-nolockup' : ''}.mp4`;
   const file = join(opt.out, name);
   encode(sb, plan, bed, file);
-  return { file, ...verify(file, sb, target) };
+  const framing = plan.map((p) => `${p.beat.id} ${p.framing}`).join(', ');
+  return { file, framing, ...verify(file, sb, target) };
 }
 
 async function main() {
@@ -173,7 +190,9 @@ async function main() {
   } });
   if (!opt.out) throw new Error('Pass --out <dir>. See the header of this file.');
   opt.out = resolve(opt.out);
-  if (!relative(ROOT, opt.out).startsWith('..') && statSync(join(ROOT, '.git'), { throwIfNoEntry: false })) {
+  // On Windows a folder on another drive has no relative path, so relative() returns it absolute.
+  const inRepo = relative(ROOT, opt.out);
+  if (!inRepo.startsWith('..') && !isAbsolute(inRepo) && statSync(join(ROOT, '.git'), { throwIfNoEntry: false })) {
     throw new Error(`--out ${opt.out} is inside the repository. Rendered media must stay out of the public repo.`);
   }
   const sb = JSON.parse(readFileSync(join(HERE, 'storyboard.json'), 'utf8'));
@@ -186,7 +205,7 @@ async function main() {
   let failed = false;
   for (const key of opt.target ? [opt.target] : Object.keys(sb.targets)) {
     const result = await renderTarget(key, sb, opt, bed);
-    console.log(`${result.file}\n  ${result.summary}`);
+    console.log(`${result.file}\n  ${result.summary}\n  framing: ${result.framing}`);
     for (const check of result.failed) console.error(`  FAILED: ${check} (${result.file})`);
     failed ||= result.failed.length > 0;
   }
