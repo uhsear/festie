@@ -17,8 +17,8 @@
  * frame. The device clock is then at most one hour behind the server and never ahead of it.
  * The hero set, a Must pick of the demo account, runs 9:30 PM to 10:45 PM: early in its run.
  *
- * The account part follows scripts/staging/seed-store-shots-account.ts on chore/ios-store-shots.
- * shortcut: two account seeds exist until both branches land, merge them into one script then.
+ * ios-store-shots.yml uses it too: a simulator cannot set its clock, so that workflow passes a
+ * future 9:41 slot as --now and waits for it.
  * It fails closed on the same _staging database-name rule as the demo seed.
  */
 

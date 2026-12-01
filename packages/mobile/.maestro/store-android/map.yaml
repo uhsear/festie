@@ -3,23 +3,6 @@
 appId: us.festie.app
 ---
 - runFlow: map-open.yaml
-# The first map of a cold app can pass the app's load window on the hosted emulator. Retry it, as a
-# person would.
-- repeat:
-    times: 4
-    commands:
-      - runFlow:
-          when:
-            visible: "The map didn.t load.*"
-          commands:
-            - tapOn: "Retry map"
-            - waitForAnimationToEnd:
-                timeout: 3000
-            - extendedWaitUntil:
-                notVisible: "Loading map…"
-                timeout: 60000
-            - waitForAnimationToEnd:
-                timeout: 10000
 - assertNotVisible: "This festival isn.t mapped yet.*"
 - assertNotVisible: "The map didn.t load.*"
 # The map opens on the whole site, where the crew's dots hide the meeting-point pin. Zoom in twice

@@ -51,9 +51,9 @@
       "framing": "band"
     },
     {
-      "id": 5, "start": 17.5, "end": 21.5, "screen": "Now & Next",
+      "id": 5, "start": 17.5, "end": 21.5, "screen": "Hero set sheet at its clash prompt",
       "clip": "beat-5.mp4", "in": 0,
-      "caption": "Leave at 6:52 PM.",
+      "caption": "Leave at 10:28 PM.",
       "framing": "auto", "captionY": 112,
       "framingNote": "Plan: full-bleed if empty. Set captionY from the raw clip. Read the time from the frame."
     },

@@ -4,6 +4,10 @@
 appId: us.festie.app
 ---
 - openLink: "festie://cards"
+# iOS asks before it opens a link in the app; Android opens it at once.
+- tapOn:
+    text: "^Open$"
+    optional: true
 - extendedWaitUntil:
     visible:
       id: "set-card-demo-moonlit-orchard-ninth-floor-collective"

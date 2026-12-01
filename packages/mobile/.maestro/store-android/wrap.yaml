@@ -3,12 +3,18 @@
 appId: us.festie.app
 ---
 - openLink: "festie://wrap?festival=demo-parkade-weekender"
+# iOS asks before it opens a link in the app; Android opens it at once.
+- tapOn:
+    text: "^Open$"
+    optional: true
 - extendedWaitUntil:
     visible: "Festival Wrap"
     timeout: 30000
 # The first card of the loaded Wrap counts the planned sets; the loading and error states do not.
+# iOS reads each poster card as one label ("Card 1 of N"), so it matches the share button, which
+# shows only once the Wrap has loaded.
 - extendedWaitUntil:
-    visible: "sets planned"
+    visible: ".*sets planned.*|Share this card"
     timeout: 40000
 - assertNotVisible: "Couldn.t load.*"
 - waitForAnimationToEnd:

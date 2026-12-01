@@ -7,7 +7,7 @@
     { "id": "02-clash", "caption": "{clashMinutes} minutes,\ntwo stages.", "firstWordPos": "numeral", "layout": "native", "crop": { "android": { "top": 636 } } },
     { "id": "03-crew-plan", "caption": "Ben's at the\nother stage.", "firstWordPos": "proper noun", "layout": "standard", "disclosure": "Crew features need an account.", "crop": { "android": { "bottom": 172 } } },
     { "id": "04-map", "caption": "Meet at the pin,\nnot by text.", "firstWordPos": "verb", "layout": "standard" },
-    { "id": "05-now-next", "caption": "Leave at {leaveAt}.", "firstWordPos": "verb", "layout": "native", "crop": { "android": { "bottom": 560 } } },
+    { "id": "05-leave-at", "caption": "Leave at {leaveAt}.", "firstWordPos": "verb", "layout": "native", "crop": { "android": { "top": 465 } } },
     { "id": "06-offline", "caption": "No bars.\nPick saved anyway.", "firstWordPos": "determiner", "layout": "standard" },
     { "id": "07-expenses", "caption": "Ava paid. Ben owes.", "firstWordPos": "proper noun", "layout": "standard" },
     { "id": "08-wrap", "caption": "Your weekend, counted.", "firstWordPos": "possessive", "layout": "standard" }
@@ -15,8 +15,8 @@
   "featureGraphic": {
     "headline": "30 minutes,\ntwo stages.",
     "sets": [
-      { "name": "TALLOW", "stage": "Lot C", "start": "17:15", "end": "18:30", "rail": "#9c4dcb" },
-      { "name": "Ines Marrow", "stage": "Tent 4", "start": "18:00", "end": "19:10", "rail": "#8787a8" }
+      { "name": "Ninth Floor Collective", "stage": "Cinder Deck", "start": "21:30", "end": "22:45", "rail": "#e8294f" },
+      { "name": "Cobalt Pantry", "stage": "Prism Dome", "start": "22:15", "end": "23:20", "rail": "#8f4ad8" }
     ]
   }
 }

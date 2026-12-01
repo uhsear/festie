@@ -1,0 +1,17 @@
+# Preview beat 5 (android-store-shots.yml, ios-store-shots.yml): the hero set's screen is open (the
+# capture script opens it before it records); drag it up to the clash prompt, which prints the
+# leave-at time that the caption quotes. Opening the link inside the recording took a minute.
+appId: us.festie.app
+---
+- assertVisible:
+    id: "set-sheet"
+- swipe:
+    start: 50%, 90%
+    end: 50%, 30%
+    duration: 800
+- swipe:
+    start: 50%, 85%
+    end: 50%, 45%
+    duration: 800
+- waitForAnimationToEnd:
+    timeout: 4000
