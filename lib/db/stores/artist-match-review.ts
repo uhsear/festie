@@ -229,32 +229,47 @@ export function createArtistMatchReviewStore(pool: Pool, artists: ReturnType<typ
       return withTransactionRetry(pool, async (client) => {
         let added = 0;
         let refined = 0;
+        // One statement cannot touch a key twice, so a key repeated in the batch goes to a later round, in batch order.
+        const seen = new Map<string, number>();
+        const rounds: ReviewItemInput[][] = [];
         for (const item of batch.items) {
+          const key = reviewItemKey(item);
+          const round = seen.get(key) ?? 0;
+          seen.set(key, round + 1);
+          (rounds[round] ??= []).push(item);
+        }
+        for (const items of rounds) {
           const { rows } = await client.query(
             `INSERT INTO artist_match_reviews
                (id, item_key, kind, artist_name, festival, artist_ids, candidates, proposed, note, batch_generated_at, created_by)
-             VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9, $10, $11)
+             SELECT u.id, u.item_key, u.kind, u.artist_name, u.festival, u.artist_ids::jsonb, u.candidates::jsonb, u.proposed::jsonb,
+                    u.note, $10, $11
+               FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[])
+                    WITH ORDINALITY AS u(id, item_key, kind, artist_name, festival, artist_ids, candidates, proposed, note, ord)
+              ORDER BY u.ord
              ON CONFLICT (item_key) DO UPDATE
                SET candidates = EXCLUDED.candidates, note = EXCLUDED.note, batch_generated_at = EXCLUDED.batch_generated_at
                WHERE artist_match_reviews.status = 'pending'
                  AND (artist_match_reviews.candidates, artist_match_reviews.note) IS DISTINCT FROM (EXCLUDED.candidates, EXCLUDED.note)
              RETURNING (xmax = 0) AS inserted`,
             [
-              createOpaqueId('rev'),
-              reviewItemKey(item),
-              item.kind,
-              item.artistName,
-              item.festival,
-              JSON.stringify(item.artistIds),
-              JSON.stringify(item.candidates),
-              JSON.stringify(item.proposed),
-              item.note,
+              items.map(() => createOpaqueId('rev')),
+              items.map(reviewItemKey),
+              items.map((item) => item.kind),
+              items.map((item) => item.artistName),
+              items.map((item) => item.festival),
+              items.map((item) => JSON.stringify(item.artistIds)),
+              items.map((item) => JSON.stringify(item.candidates)),
+              items.map((item) => JSON.stringify(item.proposed)),
+              items.map((item) => item.note),
               batch.generatedAt,
               userId,
             ],
           );
-          if (rows[0]?.inserted) added += 1;
-          else if (rows[0]) refined += 1;
+          for (const row of rows) {
+            if (row.inserted) added += 1;
+            else refined += 1;
+          }
         }
         return { added, refined, skipped: batch.items.length - added - refined, total: batch.items.length };
       });

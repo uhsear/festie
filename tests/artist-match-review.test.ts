@@ -147,6 +147,18 @@ describe('artist review queue', { skip, concurrency: 1 }, () => {
     assert.equal((await app.get(`${REVIEW}?limit=0`)).status, 400);
   });
 
+  test('import: a key repeated inside one batch counts as added, then refined, and keeps the last candidates', async () => {
+    const first = item({ artistName: `Dup ${stamp}`, festival: `dup-${stamp}`, candidates: [candidate(1)], note: 'one' });
+    const other = item({ artistName: `Dup other ${stamp}`, festival: `dup-${stamp}` });
+    const repeat = { ...first, candidates: [candidate(2)], note: 'two' };
+    const result = await importItems([first, other, repeat, repeat]).expect(200);
+    assert.deepEqual(result.body.data, { added: 2, refined: 1, skipped: 1, total: 4 });
+    const { rows } = await pool.query('SELECT artist_name, note, candidates FROM artist_match_reviews WHERE festival = $1 ORDER BY seq', [`dup-${stamp}`]);
+    assert.deepEqual(rows.map((row: any) => row.artist_name), [`Dup ${stamp}`, `Dup other ${stamp}`]);
+    assert.equal(rows[0].note, 'two');
+    assert.equal(rows[0].candidates[0].spotifyUrl, spotifyUrl(2));
+  });
+
   test('approve a link: the artist and every festival copy get it, the item closes, and audit rows exist', async () => {
     const name = `Link Artist ${stamp}`;
     const artistId = await seedArtist(name);
