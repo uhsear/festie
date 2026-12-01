@@ -464,6 +464,18 @@ describe('held changes in the database', { skip }, () => {
     assert.deepEqual((alert!.changes.find((c: any) => c.kind === 'entry_cancelled') as any).setIds, ['s5']);
   });
 
+  test('a save of many changes holds each one, with its own pickers, and counts the people once', async () => {
+    const store = createFestivalReviewStore(pool);
+    const ids = Array.from({ length: 60 }, (_, i) => `bulk${i}`);
+    const pickersBySet = new Map(ids.map((id, i) => [id, [`p${i % 7}`, `p${(i + 1) % 7}`]]));
+    const result = await store.hold(festivalId, { changes: ids.map((id) => moved(id, '20:00', '21:00')), pickersBySet });
+    assert.deepEqual(result, { held: 60, people: 7 });
+    const { rows } = await pool.query('SELECT set_id, picker_ids FROM festival_held_schedule_changes WHERE festival_id = $1 ORDER BY set_id COLLATE "C"', [festivalId]);
+    assert.equal(rows.length, 60);
+    assert.deepEqual(rows.map((row: any) => [row.set_id, [...row.picker_ids].sort()]), ids.map((id) => [id, [...pickersBySet.get(id)!].sort()]).sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1)));
+    assert.equal((await store.claimHeld(festivalId)).rows, 60);
+  });
+
   test('a festival that is deleted for good takes its held rows with it', async () => {
     const store = createFestivalReviewStore(pool);
     await store.hold(festivalId, { changes: [moved('s1', '20:00', '21:00')], pickersBySet: new Map([['s1', ['u1']]]) });
