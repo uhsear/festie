@@ -682,12 +682,14 @@ export function buildMapHtml(
           style: STYLE,
           center: HAS_CENTER ? [CENTER.longitude, CENTER.latitude] : [0, 0],
           zoom: HAS_CENTER ? 15 : 1,
-          attributionControl: { compact: true },
+          // The credit is added below at bottom-left, clear of the SOS control pinned bottom-right.
+          attributionControl: false,
           // North-locked: our pursue arrow + heading carets are north-referenced,
           // so disable map rotation/pitch — a rotated basemap would desync them.
           dragRotate: false,
           pitchWithRotate: false
         });
+        map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
         // Also kill two-finger touch rotation (not covered by dragRotate).
         try { map.touchZoomRotate && map.touchZoomRotate.disableRotation(); } catch (e) {}
         try { map.keyboard && map.keyboard.disableRotation && map.keyboard.disableRotation(); } catch (e) {}
