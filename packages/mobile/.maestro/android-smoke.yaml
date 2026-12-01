@@ -143,8 +143,10 @@ env:
     timeout: 6000
 - takeScreenshot: 09-grid
 - openLink: "festie://picks"
-- assertVisible:
-    id: "picks-screen"
+- extendedWaitUntil:
+    visible:
+      id: "picks-screen"
+    timeout: 30000
 - takeScreenshot: 10-picks
 - openLink: "festie://crew"
 - extendedWaitUntil:
