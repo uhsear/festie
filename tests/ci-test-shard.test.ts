@@ -4,8 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { failedTests } from '../scripts/ci/tap-failures.mjs';
 
 test('test-shard exits 2 in CI when TEST_DATABASE_URL is empty', () => {
   const env: NodeJS.ProcessEnv = { ...process.env, CI: '1' };
@@ -14,10 +13,6 @@ test('test-shard exits 2 in CI when TEST_DATABASE_URL is empty', () => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /TEST_DATABASE_URL is not set in CI/);
 });
-
-const { failedTests } = (await import(pathToFileURL(resolve('scripts/ci/tap-failures.mjs')).href)) as {
-  failedTests: (tap: string) => string[];
-};
 
 test('failedTests finds a suite whose after() hook failed even when the summary says fail 0', () => {
   const tap = ['TAP version 13', '    ok 1 - inner', 'not ok 1 - suite', '# fail 0'].join('\n');
