@@ -1,7 +1,7 @@
 import { cellTitleLines, microLineHeight } from './gridCellText';
 
 describe('cellTitleLines', () => {
-  it('gives a tall cell at large text the three lines "Marsh Choir Collective" needs', () => {
+  it('gives a tall cell at large text the three lines "Ninth Floor Collective" needs', () => {
     expect(cellTitleLines(142, 1.3, true)).toBe(3);
   });
   it('keeps two lines in a mid cell at normal text', () => {
