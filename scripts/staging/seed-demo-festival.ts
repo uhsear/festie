@@ -79,10 +79,10 @@ const lngLat = (eastM: number, northM: number): [number, number] => {
 };
 
 export const STAGES: Stage[] = [
-  { id: 'lantern', name: 'Lantern Stage', color: '#e8294f', ...sitePoint(-150, 90) },
-  { id: 'moth', name: 'Moth Garden', color: '#8f4ad8', ...sitePoint(140, 110) },
-  { id: 'tidepool', name: 'Tidepool', color: '#1f9d6b', ...sitePoint(-120, -100) },
-  { id: 'copper', name: 'Copper Tent', color: '#e08a1e', ...sitePoint(130, -90) },
+  { id: 'lantern', name: 'Cinder Deck', color: '#e8294f', ...sitePoint(-150, 90) },
+  { id: 'moth', name: 'Prism Dome', color: '#8f4ad8', ...sitePoint(140, 110) },
+  { id: 'rivet', name: 'Rivet Yard', color: '#1f9d6b', ...sitePoint(-120, -100) },
+  { id: 'copper', name: 'Plum Annex', color: '#e08a1e', ...sitePoint(130, -90) },
 ];
 
 const AMENITIES: [id: string, amenityType: string, label: string, eastM: number, northM: number][] = [
@@ -121,7 +121,7 @@ export const MAP_CONFIG = {
 export const MEETING_POINT = { id: 'demo-mp-orchard', label: 'The big oak', location: 'North path, past the lemonade cart', ...sitePoint(0, 40) };
 
 /**
- * Where each crew member stands. Ava is at the Lantern Stage: set the capture device to her point
+ * Where each crew member stands. Ava is at the Cinder Deck: set the capture device to her point
  * for a measured walk time. The others are at the meeting point, for the live-location driver.
  */
 export const CREW_FIXES: Record<string, Coord> = {
@@ -133,29 +133,29 @@ export const CREW_FIXES: Record<string, Coord> = {
 };
 
 // [stage, artist, start offset in minutes from now, end offset]. Today has three live sets, one
-// soon, ended sets before them, and Moth Garden's Nova Lemonade overlapping
-// Marsh Choir Collective and Orbit Kitchen so one pick pair clashes.
+// soon, ended sets before them, and Prism Dome's Cobalt Pantry overlapping
+// Ninth Floor Collective and Orbit Kitchen so one pick pair clashes.
 export const TODAY: [string, string, number, number][] = [
-  ['lantern', 'Velvet Lanterns', -210, -150],
+  ['lantern', 'Okapi Weather', -210, -150],
   ['lantern', 'Pocket Comet', -150, -90],
-  ['lantern', 'Marsh Choir Collective', -30, 45],
+  ['lantern', 'Ninth Floor Collective', -30, 45],
   ['lantern', 'Orbit Kitchen', 60, 130],
   ['moth', 'Hollow Tangerine', -180, -110],
   ['moth', 'Sundial Static', -100, -40],
-  ['moth', 'Nova Lemonade', 15, 80],
+  ['moth', 'Cobalt Pantry', 15, 80],
   ['moth', 'Quiet Anvil', 95, 160],
-  ['tidepool', 'Glass Heron', -60, 20],
-  ['tidepool', 'Mango Telescope', 30, 100],
-  ['tidepool', 'Late Bus Home', 120, 190],
+  ['rivet', 'Glass Heron', -60, 20],
+  ['rivet', 'Mango Telescope', 30, 100],
+  ['rivet', 'Late Bus Home', 120, 190],
   ['copper', 'Fern and Foxglove', -90, -30],
-  ['copper', 'Static Orchard', 0, 50],
+  ['copper', 'Fuzzy Meridian', 0, 50],
   ['copper', 'Dust Ballet', 70, 120],
 ];
 
 const TOMORROW: [string, string, string, string][] = [
   ['lantern', 'Brass Cathedral', '14:00', '15:00'],
   ['moth', 'Lilac Interstate', '16:30', '17:30'],
-  ['tidepool', 'The Slow Lanterns', '19:00', '20:15'],
+  ['rivet', 'The Slow Elevators', '19:00', '20:15'],
   ['copper', 'Pale Fox Parade', '21:30', '23:00'],
 ];
 
@@ -168,11 +168,11 @@ const HUSH_SETS: [string, string][] = [
 
 // Each name is also the username: the expense list and the live map dot show the username.
 export const PEOPLE: { key: string; name: string; picks: Record<string, string> }[] = [
-  { key: 'ava', name: 'Ava', picks: { 'Marsh Choir Collective': 'must', 'Nova Lemonade': 'must', 'Glass Heron': 'want-to-see', 'Orbit Kitchen': 'maybe', 'Brass Cathedral': 'want-to-see' } },
-  { key: 'ben', name: 'Ben', picks: { 'Nova Lemonade': 'want-to-see', 'Mango Telescope': 'must', 'Static Orchard': 'maybe', 'Lilac Interstate': 'want-to-see' } },
-  { key: 'cleo', name: 'Cleo', picks: { 'Marsh Choir Collective': 'want-to-see', 'Dust Ballet': 'must', 'Orbit Kitchen': 'want-to-see' } },
-  { key: 'mika', name: 'Mika', picks: { 'Marsh Choir Collective': 'must', 'Quiet Anvil': 'want-to-see', 'Pale Fox Parade': 'must' } },
-  { key: 'tomas', name: 'Tomas', picks: { 'Static Orchard': 'must', 'Mango Telescope': 'want-to-see', 'The Slow Lanterns': 'maybe' } },
+  { key: 'ava', name: 'Ava', picks: { 'Ninth Floor Collective': 'must', 'Cobalt Pantry': 'must', 'Glass Heron': 'want-to-see', 'Orbit Kitchen': 'maybe', 'Brass Cathedral': 'want-to-see' } },
+  { key: 'ben', name: 'Ben', picks: { 'Cobalt Pantry': 'want-to-see', 'Mango Telescope': 'must', 'Fuzzy Meridian': 'maybe', 'Lilac Interstate': 'want-to-see' } },
+  { key: 'cleo', name: 'Cleo', picks: { 'Ninth Floor Collective': 'want-to-see', 'Dust Ballet': 'must', 'Orbit Kitchen': 'want-to-see' } },
+  { key: 'mika', name: 'Mika', picks: { 'Ninth Floor Collective': 'must', 'Quiet Anvil': 'want-to-see', 'Pale Fox Parade': 'must' } },
+  { key: 'tomas', name: 'Tomas', picks: { 'Fuzzy Meridian': 'must', 'Mango Telescope': 'want-to-see', 'The Slow Elevators': 'maybe' } },
 ];
 
 const PAST_STAGES: Stage[] = [
@@ -398,7 +398,7 @@ async function seedPeople(client: any, setIds: Record<string, string>) {
 async function seedCrew(client: any, meetAt: Date) {
   const ava = `${USER_PREFIX}ava`;
   await client.query(
-    `INSERT INTO crews (id, festival_id, name, created_by, invite_code, max_members, created_at, updated_at) VALUES ($1, $2, 'Orchard Crew', $3, 'DEMOORCH', 30, now(), now())`,
+    `INSERT INTO crews (id, festival_id, name, created_by, invite_code, max_members, created_at, updated_at) VALUES ($1, $2, 'Back Row Crew', $3, 'DEMOORCH', 30, now(), now())`,
     [CREW, MAIN, ava],
   );
   await client.query(
@@ -461,7 +461,7 @@ async function seedCrew(client: any, meetAt: Date) {
   }
   await client.query(
     `INSERT INTO crew_polls (id, crew_id, created_by, question, options, multi_answer) VALUES ('demo-poll-meet', $1, $2, 'Where do we meet after the headliner?', $3::jsonb, FALSE)`,
-    [CREW, ava, JSON.stringify(['Lantern Stage', 'Moth Garden'])],
+    [CREW, ava, JSON.stringify(['Cinder Deck', 'Prism Dome'])],
   );
   for (const [key, option] of [['ava', 0], ['ben', 1], ['cleo', 0]] as const) {
     await client.query('INSERT INTO crew_poll_votes (poll_id, user_id, option_index) VALUES ($1, $2, $3)', ['demo-poll-meet', `${USER_PREFIX}${key}`, option]);
@@ -531,7 +531,7 @@ export async function seedDemo(pool: Pool, now = new Date()) {
     await insertFestival(
       client,
       MAIN,
-      'Moonlit Orchard Fest',
+      'Fernwick Fest',
       STAGES,
       [
         { label: 'Today', date },
@@ -547,7 +547,7 @@ export async function seedDemo(pool: Pool, now = new Date()) {
     await seedCrew(client, new Date(Math.floor(now.getTime() / 300_000) * 300_000 + 3_600_000));
     await seedPast(client, date);
 
-    await insertFestival(client, HUSH, 'Hush Harbor Weekend', [{ id: 'quay', name: 'The Quay', color: '#1f9d6b' }, { id: 'pier', name: 'Pier Nine', color: '#8f4ad8' }], [
+    await insertFestival(client, HUSH, 'Gridley Lane Weekend', [{ id: 'quay', name: 'Gate Six', color: '#1f9d6b' }, { id: 'pier', name: 'Mill Floor', color: '#8f4ad8' }], [
       { label: 'Saturday', date: addDays(date, 30) },
     ]);
     for (const [i, [stage, artist]] of HUSH_SETS.entries()) await insertSet(client, HUSH, 0, i, stage, artist, null, null);
