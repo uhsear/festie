@@ -31,7 +31,7 @@
     "typecheck:fast": "tsgo --noEmit",
     "gen:theme": "tsx scripts/gen-theme-css.ts",
     "gen:design": "tsx scripts/gen-design-md.ts",
-    "lint": "eslint src/ --ext .ts,.tsx"
+    "lint": "eslint --max-warnings 5 src/ --ext .ts,.tsx"
   },
   "dependencies": {
     "papaparse": "5.7.1",
