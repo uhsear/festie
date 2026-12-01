@@ -57,6 +57,7 @@ flow() {
   local file=$1 attempt
   shift
   for attempt in 1 2; do
+    dismiss_anr
     if MAESTRO_CLI_NO_ANALYTICS=1 maestro test "$@" \
       --test-output-dir="$DEBUG/maestro" --debug-output="$DEBUG/maestro" --flatten-debug-output \
       "$FLOWS/$file"; then
@@ -73,8 +74,11 @@ flow() {
 }
 
 # The hosted emulator sometimes puts a "Pixel Launcher isn't responding" dialog over the app.
+# Choose Wait, through adb: the dialog can also stop Maestro's own taps.
 dismiss_anr() {
-  MAESTRO_CLI_NO_ANALYTICS=1 maestro test "$FLOWS/dismiss-anr.yaml" >/dev/null 2>&1 || true
+  local top
+  top=$(node_top 'Wait')
+  [ -z "$top" ] || { echo "Dismissing a not-responding dialog"; adb shell input tap 320 $((top + 30)); sleep 2; }
 }
 
 # node_top <pattern>: the top edge, in pixels, of the first node whose text or label matches.
