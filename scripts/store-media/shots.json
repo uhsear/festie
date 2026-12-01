@@ -15,8 +15,8 @@
   "featureGraphic": {
     "headline": "30 minutes,\ntwo stages.",
     "sets": [
-      { "name": "TALLOW", "stage": "Lot C", "start": "17:15", "end": "18:30", "rail": "#9c4dcb" },
-      { "name": "Ines Marrow", "stage": "Tent 4", "start": "18:00", "end": "19:10", "rail": "#8787a8" }
+      { "name": "Ninth Floor Collective", "stage": "Cinder Deck", "start": "21:30", "end": "22:45", "rail": "#e8294f" },
+      { "name": "Cobalt Pantry", "stage": "Prism Dome", "start": "22:15", "end": "23:20", "rail": "#8f4ad8" }
     ]
   }
 }
