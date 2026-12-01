@@ -11,7 +11,7 @@ import sharp from 'sharp';
 // @ts-expect-error plain .mjs script with no type declarations
 import { TARGETS, captionProblems, checkImage, contrastRatio, denylistHits, entryProblems, factsProblems, loadShots, manifestFactsProblems, overlapMinutes, parseDenylist, readFacts, resolveShots, scaleDrift, worstContrast } from '../scripts/store-media/check-media.mjs';
 // @ts-expect-error plain .mjs script with no type declarations
-import { featureProblems, layout } from '../scripts/store-media/compose.mjs';
+import { featureProblems, layout, layoutProblems, textHeight } from '../scripts/store-media/compose.mjs';
 
 let dir = '';
 before(() => { dir = mkdtempSync(join(tmpdir(), 'store-media-')); });
@@ -230,5 +230,42 @@ describe('compose layout', () => {
     const native = layout({ layout: 'native' }, TARGETS['ios-1206x2622'], ios);
     assert.equal(native.scale, 1);
     assert.deepEqual({ w: native.capture.w, left: native.extract.left, width: native.extract.width }, { w: 1206, left: 57, width: 1206 });
+  });
+
+  // The boxes Chromium would measure: the caption block sits one gap above the capture (shot.html).
+  const measured = (shot: { caption: string }, p: { margin: number; gap: number; font: number; capture: { y: number } }) => {
+    const h = textHeight(shot, p.font);
+    const text = { x: p.margin, y: p.capture.y - p.gap - h, w: 600, h };
+    return { text, caption: text };
+  };
+  const problems = (shot: object, name: string, raw = ios) => {
+    const target = TARGETS[name];
+    const p = layout(shot, target, raw);
+    return { p, ...layoutProblems(shot, target, p, measured(shot as { caption: string }, p)) };
+  };
+
+  it('slides an anchored capture so the anchor sits under the caption, and passes its own checks', () => {
+    for (const name of ['ios-1320x2868', 'ios-1206x2622', 'android-1440x2560']) {
+      const raw = name.startsWith('android') ? { width: 1080, height: 2400 } : ios;
+      for (const [shotLayout, y] of [['standard', 250], ['native', 300], ['native', 380]] as const) {
+        const shot = { id: 'x', caption: 'Two\nlines.', layout: shotLayout, anchor: { ios: { y }, android: { y } } };
+        const { p, errors, warnings } = problems(shot, name, raw);
+        assert.deepEqual({ errors, warnings }, { errors: [], warnings: [] }, `${name} ${shotLayout} anchor ${y}`);
+        assert.ok(p.extract.top > 0, `${name} ${shotLayout} anchor ${y} did not move the capture`);
+        assert.ok(scaleDrift({ extract: p.extract, boxes: { capture: p.capture } }) < 0.5);
+      }
+    }
+  });
+
+  it('keeps the band rule when an anchor is out of reach, and says how to fix the shot', () => {
+    const shot = { id: 'x', caption: 'Two\nlines.', layout: 'standard', anchor: { ios: { y: 2000 } } };
+    const { errors, warnings } = problems(shot, 'ios-1320x2868');
+    assert.deepEqual(errors, []);
+    assert.match(warnings.join('\n'), /^anchor is \d+ px under the caption.*native layout$/m);
+  });
+
+  it('places a capture with no anchor exactly as before', () => {
+    const p = layout({ layout: 'native', crop: { android: { top: 636 } } }, TARGETS['android-1440x2560'], { width: 1080, height: 2400 });
+    assert.deepEqual(p.extract, { left: 0, top: 636, width: 1080, height: 1764 });
   });
 });
