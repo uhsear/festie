@@ -59,6 +59,10 @@ describe('getWrapStats with caught marks', { skip }, () => {
 
   after(async () => {
     if (!pool) return;
+    // festival_sets/days/stages reference festivals ON DELETE RESTRICT (migration 031); sets go first (stage FK).
+    for (const table of ['festival_sets', 'festival_days', 'festival_stages']) {
+      await pool.query(`DELETE FROM ${table} WHERE festival_id = $1`, [FESTIVAL_ID]);
+    }
     await pool.query('DELETE FROM festivals WHERE id = $1', [FESTIVAL_ID]);
     await pool.query('DELETE FROM users WHERE id = $1', [USER_ID]);
     await pool.end();
