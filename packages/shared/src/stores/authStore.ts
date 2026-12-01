@@ -161,6 +161,21 @@ function mayPersistCredentials(): boolean {
  */
 type PersistedAuthState = Pick<AuthState, 'user' | 'userToken' | 'isAdmin' | 'adminToken'>;
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const orNull = (v: unknown) => (typeof v === 'string' ? v : null);
+
+/** Storage is untrusted: keep each field only if it has the right shape, else use the store default. */
+function sanitizePersisted(state: Record<string, unknown>): Partial<PersistedAuthState> {
+  const { user } = state;
+  const validUser = isRecord(user) && typeof user.id === 'string' && typeof user.username === 'string';
+  return {
+    user: validUser ? (user as unknown as User) : null,
+    userToken: orNull(state.userToken),
+    isAdmin: state.isAdmin === true,
+    adminToken: orNull(state.adminToken),
+  };
+}
+
 const defaultStorage: PersistStorage<PersistedAuthState> = {
   getItem: async (name) => {
     const raw = await Promise.resolve(getStorage().getItem(name));
@@ -190,7 +205,8 @@ const defaultStorage: PersistStorage<PersistedAuthState> = {
         }
       }
     }
-    return parsed as unknown as StorageValue<PersistedAuthState> | null;
+    if (!parsed || !isRecord(parsed.state)) return null;
+    return { ...parsed, state: sanitizePersisted(parsed.state) } as StorageValue<PersistedAuthState>;
   },
   setItem: async (name, value) => {
     const state = { ...(value.state as unknown as Record<string, unknown>) };

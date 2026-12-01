@@ -1,0 +1,103 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { useAuthStore } from './authStore';
+import { configureStorage, configureSecureStorage, type StorageAdapter } from '../platform/storage';
+
+vi.mock('../services/api', () => ({
+  ApiClientError: class ApiClientError extends Error {},
+  api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
+  setAuthToken: vi.fn(),
+  clearAuthToken: vi.fn(),
+  getAuthToken: vi.fn(),
+  getApiBase: vi.fn(() => '/api/v1'),
+}));
+vi.mock('./resetStores', () => ({ resetAllStores: vi.fn() }));
+vi.mock('./festivalDataStore', () => ({ useFestivalDataStore: { getState: () => ({}) } }));
+
+const memory = (): StorageAdapter & { data: Map<string, string> } => {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => void data.set(k, v),
+    removeItem: (k) => void data.delete(k),
+  };
+};
+
+const user = { id: 'user-1', username: 'alice', email: 'alice@test.com' };
+const blob = (state: unknown) => JSON.stringify({ state, version: 0 });
+
+let regular = memory();
+let secure = memory();
+
+async function hydrate(state: unknown, raw?: string, secureTokens: Record<string, string> = {}) {
+  useAuthStore.setState({ user: null, userToken: null, isAdmin: false, adminToken: null });
+  // Resetting triggers an async persist write that clears the secure store; let it finish first.
+  await new Promise((r) => setTimeout(r, 20));
+  for (const [k, v] of Object.entries(secureTokens)) secure.data.set(`festie-secure-${k}`, v);
+  regular.data.set('festie-auth', raw ?? blob(state));
+  await useAuthStore.persist.rehydrate();
+  const { user: u, userToken, isAdmin, adminToken } = useAuthStore.getState();
+  return { user: u, userToken, isAdmin, adminToken };
+}
+
+const EMPTY = { user: null, userToken: null, isAdmin: false, adminToken: null };
+
+describe('authStore persisted state', () => {
+  beforeEach(() => {
+    regular = memory();
+    configureStorage(regular);
+  });
+
+  describe('cookie mode (no secure store)', () => {
+    it('hydrates a valid user and never loads a credential from the blob', async () => {
+      const out = await hydrate({ user, isAdmin: true, userToken: 'tok', adminToken: 'adm' });
+      expect(out).toEqual({ ...EMPTY, user, isAdmin: true });
+    });
+  });
+
+  describe('bearer mode (secure store configured)', () => {
+    beforeEach(() => {
+      secure = memory();
+      configureSecureStorage(secure);
+    });
+
+    it('hydrates a valid blob and merges secure tokens', async () => {
+      const out = await hydrate({ user, isAdmin: true }, undefined, { userToken: 'tok', adminToken: 'adm' });
+      expect(out).toEqual({ user, userToken: 'tok', isAdmin: true, adminToken: 'adm' });
+    });
+
+    it('keeps a legacy blob token when the secure store is empty', async () => {
+      const out = await hydrate({ user, userToken: 'old', isAdmin: false, adminToken: null });
+      expect(out).toEqual({ ...EMPTY, user, userToken: 'old' });
+    });
+
+    it('hydrates nothing from an empty or missing blob', async () => {
+      expect(await hydrate(null, '')).toEqual(EMPTY);
+    });
+
+    it.each([
+      ['not JSON', 'not json{'],
+      ['null state', blob(null)],
+      ['array state', blob([])],
+      ['string state', blob('x')],
+      ['JSON null', 'null'],
+    ])('falls back to defaults for %s', async (_n, raw) => {
+      expect(await hydrate(null, raw)).toEqual(EMPTY);
+    });
+
+    it.each([
+      ['user is a string', { user: 'alice' }],
+      ['user is an array', { user: [] }],
+      ['user lacks id', { user: { username: 'alice' } }],
+      ['user lacks username', { user: { id: 'u1' } }],
+      ['user id is a number', { user: { id: 1, username: 'alice' } }],
+    ])('drops a malformed user: %s', async (_n, state) => {
+      expect((await hydrate({ ...state, isAdmin: false })).user).toBeNull();
+    });
+
+    it('drops wrongly typed isAdmin and tokens but keeps the valid user', async () => {
+      const out = await hydrate({ user, isAdmin: 'yes', userToken: 42, adminToken: {} });
+      expect(out).toEqual({ ...EMPTY, user });
+    });
+  });
+});
