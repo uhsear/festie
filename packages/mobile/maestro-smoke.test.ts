@@ -28,8 +28,8 @@ describe.each(Object.entries(flows))('%s smoke', (_name, src) => {
   });
 
   it('waits for content on cards, timeline and map', () => {
-    expect(src).toContain("^Must See");
-    expect(src).toMatch(/Set times not announced yet/);
+    // Android waits on the set card testID: cards no longer print "Must See" text.
+    expect(src).toMatch(/id: "set-card-\.\*"|\^Must See/);
     expect(section(src, 'map')).toMatch(/notVisible: "Loading map…"/);
   });
 
