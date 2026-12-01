@@ -299,7 +299,7 @@ jobs:
           shoot 01-lineup store-shot-link.yaml -e LINK=festie://cards -e 'WAIT=Earlier today.*'
           shoot 02-set-sheet store-shot-sheet.yaml
           shoot 03-timeline store-shot-timeline.yaml
-          shoot 04-grid store-shot-link.yaml -e LINK=festie://grid -e 'WAIT=.*Lantern Stage.*'
+          shoot 04-grid store-shot-link.yaml -e LINK=festie://grid -e 'WAIT=.*Cinder Deck.*'
           shoot 05-crew-plan store-shot-link.yaml -e LINK=festie://crew-plan -e 'WAIT=Meet up'
           shoot 06-now-next store-shot-link.yaml -e LINK=festie://festival-mode -e 'WAIT=Now & Next'
           shoot 07-map store-shot-map.yaml

@@ -21,17 +21,17 @@ const FESTIVAL = 'demo-moonlit-orchard';
 const CREW = 'demo-crew-orchard';
 const PROFILE = 'demo-profile-shots';
 const PICKS: Record<string, string> = {
-  'Marsh Choir Collective': 'must',
-  'Nova Lemonade': 'must',
+  'Ninth Floor Collective': 'must',
+  'Cobalt Pantry': 'must',
   'Glass Heron': 'must',
   'Mango Telescope': 'must',
   'Orbit Kitchen': 'must',
-  'Static Orchard': 'must',
+  'Fuzzy Meridian': 'must',
   'Brass Cathedral': 'want-to-see',
 };
 
 // The clash that shots 2 and 5 show: the first live card and the set it clashes with.
-const CLASH = ['Glass Heron', 'Marsh Choir Collective'] as const;
+const CLASH = ['Glass Heron', 'Ninth Floor Collective'] as const;
 const WALK_MIN = 5; // DEFAULT_WALK_MIN in packages/shared/src/utils/leaveAtPlan.ts: demo stages have no map pins
 const MIN_SET_MIN = 10;
 
