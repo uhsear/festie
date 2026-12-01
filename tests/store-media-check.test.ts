@@ -11,7 +11,7 @@ import sharp from 'sharp';
 // @ts-expect-error plain .mjs script with no type declarations
 import { TARGETS, captionProblems, checkImage, contrastRatio, denylistHits, entryProblems, factsProblems, loadShots, manifestFactsProblems, overlapMinutes, parseDenylist, readFacts, resolveShots, scaleDrift, worstContrast } from '../scripts/store-media/check-media.mjs';
 // @ts-expect-error plain .mjs script with no type declarations
-import { layout } from '../scripts/store-media/compose.mjs';
+import { featureProblems, layout } from '../scripts/store-media/compose.mjs';
 
 let dir = '';
 before(() => { dir = mkdtempSync(join(tmpdir(), 'store-media-')); });
@@ -82,6 +82,14 @@ describe('check-media caption checks', () => {
   it('computes the feature graphic overlap from the set times', () => {
     assert.equal(overlapMinutes(loadShots().featureGraphic.sets), 30);
     assert.equal(overlapMinutes([{ start: '17:00', end: '18:00' }, { start: '18:00', end: '19:00' }]), 0);
+  });
+
+  it('accepts one clash hatch that spans the overlap of both set bars, and rejects a hatch per bar', () => {
+    const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
+    const boxes = { lockup: box(64, 64, 206, 60), headline: box(64, 252, 320, 122), 'set-0': box(616, 46, 180, 278), 'set-1': box(808, 213, 180, 259), clash: box(616, 213, 372, 111) };
+    assert.deepEqual(featureProblems(boxes), []);
+    assert.match(featureProblems({ ...boxes, clash: box(778, 213, 18, 111) }).join('\n'), /clash hatch does not span/);
+    assert.match(featureProblems({ ...boxes, clash: box(616, 213, 372, 140) }).join('\n'), /clash hatch does not span/);
   });
 });
 
