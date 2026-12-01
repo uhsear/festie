@@ -266,6 +266,8 @@ device_fix
 flow map-open.yaml || rc=1
 record beat-4 hold.yaml -e WAIT='.*'
 device_fix
+# A set link opened over the map takes minutes on the emulator; from the lineup it opens at once.
+link festie://cards 'Ninth Floor Collective.*' || rc=1
 record beat-5 beat-5.yaml
 
 kill "$dots_pid" 2>/dev/null

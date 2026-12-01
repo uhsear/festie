@@ -154,6 +154,8 @@ device_fix
 flow store-android/map-open.yaml || rc=1
 record beat-4 store-android/hold.yaml -e WAIT='.*'
 device_fix
+# A set link opened over the map is slow; from the lineup it opens at once.
+link festie://cards 'Ninth Floor Collective.*' || rc=1
 record beat-5 store-android/beat-5.yaml
 
 kill "$dots_pid" 2>/dev/null
