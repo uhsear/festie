@@ -498,9 +498,9 @@ jobs:
         run: pipx run semgrep==1.166.0 scan --config=p/react --config=p/owasp-top-ten --error packages/
 
   lighthouse:
-    # Reuses the web build from `test` (P5) and only runs when the web/shared
+    # Reuses the web build from `web-build` (P5) and only runs when the web/shared
     # surface changed (P8).
-    needs: [changes, test, quality]
+    needs: [changes, web-build, quality]
     if: |
       needs.changes.outputs.web == 'true' &&
       (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
@@ -524,8 +524,8 @@ jobs:
           pnpm exec lhci autorun --config=.lighthouserc.mobile.cjs
 
   bundle-size:
-    # Reuses the web build from `test` (P5); only runs on web/shared changes (P8).
-    needs: [changes, test]
+    # Reuses the web build from `web-build` (P5); only runs on web/shared changes (P8).
+    needs: [changes, web-build]
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
