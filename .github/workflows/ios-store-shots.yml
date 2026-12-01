@@ -148,6 +148,8 @@ jobs:
           fi
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
+          # Owner decision D8: store images use the dark (Stage) theme, and the app follows the system theme.
+          xcrun simctl ui "$UDID" appearance dark
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices | grep "$UDID" || true
 
