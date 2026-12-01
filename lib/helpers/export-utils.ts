@@ -81,21 +81,25 @@ export function getAvatarColor(name: string) {
 }
 
 export function getInitials(name: unknown) {
-  return String(name)
+  // Split by code point so an emoji's surrogate pair is never cut in half, as in @festie/shared.
+  const joined = String(name)
     .split(' ')
-    .map((word) => word[0] || '')
+    .map((word) => Array.from(word)[0] ?? '')
     .join('')
-    .toUpperCase()
-    .slice(0, 2);
+    .toUpperCase();
+  return Array.from(joined).slice(0, 2).join('');
 }
 
+// Mirrors @festie/shared formatTime in en-US: input that is not a time comes back unchanged.
 export function formatTime(value: string | null | undefined) {
   if (!value) return '';
-  const [hours, minutes] = value.split(':').map((part) => Number.parseInt(part, 10)) as [number, number];
-  let hour = hours;
-  const amPm = hour >= 12 ? 'PM' : 'AM';
-  hour = hour % 12 || 12;
-  return `${hour}:${String(minutes).padStart(2, '0')} ${amPm}`;
+  const [hh = '0', mm = '00'] = value.split(':');
+  const hours = Number.parseInt(hh, 10);
+  const minutes = Number.parseInt(mm, 10);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return value;
+  return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })
+    .format(Date.UTC(2000, 0, 1, hours, minutes))
+    .replace(/\s/g, ' ');
 }
 
 
@@ -119,7 +123,7 @@ export function formatExportTimestamp(value: string | number | Date | null | und
 
 export function timeToMinutes(value: string | null | undefined) {
   if (!value) return 0;
-  const [hours, minutes] = value.split(':').map((part) => Number.parseInt(part, 10)) as [number, number];
+  const [hours = 0, minutes = 0] = value.split(':').map((part) => Number.parseInt(part, 10));
   return (hours * 60) + minutes;
 }
 
