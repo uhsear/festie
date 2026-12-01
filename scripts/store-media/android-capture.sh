@@ -3,9 +3,8 @@
 # android-store-shots.yml runs it inside the emulator-runner action, from the repo root, with the
 # runner-local backend up and seeded. It talks only to that backend (through 10.0.2.2) and adb.
 #
-# Env: APK, SHOTS_USERNAME, SHOTS_PASSWORD, SHOTS_TIME_ZONE, SHOTS_DEVICE_CLOCK, SEED_DATABASE_URL.
-# SHOTS_MAP_SEED=1 adds the map frame and the map clip. Set it only when the seed has stage
-# coordinates and a site map; without them the map screen shows its empty state.
+# Env: APK, SHOTS_USERNAME, SHOTS_PASSWORD, SHOTS_TIME_ZONE, SHOTS_DEVICE_CLOCK, SHOTS_DEVICE_FIX,
+# SEED_DATABASE_URL.
 # Output: shots/NN-name.png (raw 1080x2400 frames, 24-bit), video/beat-N.mp4 (constant 30 fps,
 # cut to the beat lengths of video/storyboard.json), video/raw/beat-N.mp4 (as recorded), debug/*.png.
 # The status bar shows 9:41 in every frame. The store media plan asks for the true capture time;
@@ -18,6 +17,7 @@ set -u
 : "${SHOTS_PASSWORD:?Set SHOTS_PASSWORD}"
 : "${SHOTS_TIME_ZONE:?Set SHOTS_TIME_ZONE to the zone the seed printed}"
 : "${SHOTS_DEVICE_CLOCK:?Set SHOTS_DEVICE_CLOCK to the 9:41 PM clock value the seed printed}"
+: "${SHOTS_DEVICE_FIX:?Set SHOTS_DEVICE_FIX to the lng lat position the seed printed}"
 : "${SEED_DATABASE_URL:?Set SEED_DATABASE_URL to the runner database}"
 
 ROOT=$PWD
@@ -63,7 +63,6 @@ flow() {
       return 0
     fi
     adb exec-out screencap -p > "$DEBUG/failed-${file%.yaml}-$attempt.png" || true
-    [ "$required" = no ] && return 1 # an optional frame fails on content, which a retry does not change
     if [ "$attempt" = 1 ]; then
       echo "::warning::Maestro $file failed; retrying once after 15 s"
       sleep 15
@@ -108,13 +107,6 @@ scroll_to() {
 }
 
 # shoot <name> <file> [maestro args]: run the flow, then capture the frame under the clean status bar.
-# shoot_optional does the same, but a failed flow only skips the frame.
-required=yes
-shoot_optional() {
-  required=no
-  shoot "$@"
-  required=yes
-}
 shoot() {
   local name=$1 bar=online
   shift
@@ -122,18 +114,14 @@ shoot() {
   # and a clock that jumps back in between stops the switch.
   if [ "$name" = 06-offline ]; then bar=offline; else freeze_clock; fi
   if ! flow "$@"; then
-    if [ "$required" = yes ]; then
-      echo "::error::Shot $name failed: flow $1 did not pass"
-      rc=1
-    else
-      echo "::warning::Shot $name skipped: flow $1 did not show a usable screen"
-    fi
+    echo "::error::Shot $name failed: flow $1 did not pass"
+    rc=1
     return 1
   fi
   case $name in
     # The festival name and the status chips leave the frame, so the Caught it button of the card
     # under the list is clear of the SOS button, and the frame ends on a whole crew row.
-    05-now-next) scroll_to 'NOW' 310 ;;
+    05-now-next) adb exec-out screencap -p > "$DEBUG/05-now-next-top.png"; scroll_to 'NOW' 310 ;;
     # The 11 PM hour starts the list, right under the header: no card is cut at the top.
     06-offline) scroll_to '11 PM[^"]*12 AM' 596 ;;
   esac
@@ -176,6 +164,13 @@ record() {
 
 link() { flow link.yaml -e LINK="$1" -e WAIT="$2"; }
 
+# The device stands at the hero's stage, so the app measures the walk to the next set. Sent again
+# before each screen that reads it: the app accepts only a recent position.
+device_fix() {
+  # shellcheck disable=SC2086 # two words on purpose: longitude and latitude
+  adb emu geo fix $SHOTS_DEVICE_FIX >/dev/null || { echo "::error::Could not set the device position"; rc=1; }
+}
+
 adb install -r "$APK" || exit $?
 adb shell pm grant us.festie.app android.permission.ACCESS_FINE_LOCATION || true
 adb shell pm grant us.festie.app android.permission.POST_NOTIFICATIONS || true
@@ -183,6 +178,12 @@ adb shell pm grant us.festie.app android.permission.POST_NOTIFICATIONS || true
 # Device look: dark theme (the app follows the system), gesture navigation, the festival's time zone
 # (so the app prints festival time with no zone label) and a clock the script controls.
 adb shell cmd uimode night yes
+adb shell settings put secure location_mode 3
+device_fix
+# The crew's map dots are live positions, which the server drops after two minutes. Post them for
+# the whole run.
+SHOTS_API_ORIGIN=http://127.0.0.1:4000 node --import tsx/esm scripts/staging/drive-demo-crew.ts > "$ROOT/crew-dots.log" 2>&1 &
+dots_pid=$!
 adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural || true
 adb shell settings put global auto_time 0
 adb shell settings put global auto_time_zone 0
@@ -202,15 +203,12 @@ fi
 shoot 01-lineup lineup.yaml
 shoot 02-clash link.yaml -e LINK=festie://timeline -e WAIT='Marsh Choir Collective.*'
 shoot 03-crew-plan link.yaml -e LINK=festie://crew-plan -e WAIT='Meet up.*'
-if [ "${SHOTS_MAP_SEED:-0}" = 1 ]; then
-  shoot 04-map map.yaml # the flow rejects the empty state and the error state
-else
-  echo "::notice::Shot 04-map and clip beat-4 skipped: the seed has no map (SHOTS_MAP_SEED is not 1)"
-fi
+device_fix
+shoot 04-map map.yaml # the flow rejects the empty state and the error state
+device_fix
 shoot 05-now-next link.yaml -e LINK=festie://festival-mode -e WAIT='Now & Next.*'
 shoot 07-expenses money.yaml
-# The Wrap frame needs an ended festival in the seed; the flow rejects the error state.
-shoot_optional 08-wrap wrap.yaml
+shoot 08-wrap wrap.yaml # the ended festival's Wrap; the flow rejects the error state
 
 # Shot 6 goes last among the stills: it cuts the emulator's network for real.
 link festie://cards 'Marsh Choir Collective.*' || rc=1
@@ -244,14 +242,18 @@ link festie://timeline 'Marsh Choir Collective.*' || rc=1
 record beat-2 beat-2.yaml
 link festie://crew-plan 'Meet up.*' || rc=1
 record beat-3 beat-3.yaml
-# Beat 4 holds the map screen as it is. shortcut: the storyboard's moving crew dots need a
-# location driver; add it when the map seed lands.
-if [ "${SHOTS_MAP_SEED:-0}" = 1 ]; then
-  flow map-open.yaml || rc=1
-  record beat-4 hold.yaml -e WAIT='.*'
-fi
+# Beat 4 holds the map screen as it is. shortcut: the crew dots stand still at the meeting point,
+# make drive-demo-crew.ts walk them there when the storyboard needs moving dots.
+device_fix
+flow map-open.yaml || rc=1
+record beat-4 hold.yaml -e WAIT='.*'
+device_fix
 link festie://festival-mode 'Now & Next.*' || rc=1
 record beat-5 hold.yaml -e WAIT='Now & Next.*'
+
+kill "$dots_pid" 2>/dev/null
+echo "Crew position posts:"
+tail -n 5 "$ROOT/crew-dots.log"
 
 # Maestro writes the typed password into its logs. Keep only its pictures.
 find "$DEBUG" -type f ! -name '*.png' -delete

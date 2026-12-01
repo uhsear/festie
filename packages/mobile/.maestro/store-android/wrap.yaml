@@ -1,8 +1,8 @@
-# Store shot 8 (android-store-shots.yml): the Wrap screen of the demo festival.
+# Store shot 8 (android-store-shots.yml): the Wrap screen of the ended demo festival.
 # The flow fails when the Wrap does not load, so an error state is never captured.
 appId: us.festie.app
 ---
-- openLink: "festie://wrap"
+- openLink: "festie://wrap?festival=demo-parkade-weekender"
 - extendedWaitUntil:
     visible: "Festival Wrap"
     timeout: 30000

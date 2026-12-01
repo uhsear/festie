@@ -5,3 +5,10 @@ appId: us.festie.app
 - runFlow: map-open.yaml
 - assertNotVisible: "This festival isn.t mapped yet.*"
 - assertNotVisible: "The map didn.t load.*"
+# The crew dots arrive over the socket after the map loads.
+- extendedWaitUntil:
+    visible: "Ben.*"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000

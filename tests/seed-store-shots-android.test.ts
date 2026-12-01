@@ -50,7 +50,7 @@ test('fitDemoDay keeps the demo day before midnight and puts the hero first amon
 test('captionFacts gives the clash minutes and the leave-at time the app shows', () => {
   const today = TODAY.map((s) => [...s] as [string, string, number, number]);
   fitDemoDay(today);
-  // 9:30 PM to 10:45 PM against 10:15 PM to 11:20 PM, both Must, 5 minute default walk: 12 of the
-  // 25 free minutes stay with the first set.
-  assert.deepEqual(captionFacts(today, '2026-11-30', 'Asia/Tokyo'), { clashMinutes: 30, leaveAt: '10:27 PM', walkEstimated: true });
+  // 9:30 PM to 10:45 PM against 10:15 PM to 11:20 PM, both Must, a measured 4 minute walk between
+  // the two stage pins: 13 of the 26 free minutes stay with the first set.
+  assert.deepEqual(captionFacts(today, '2026-11-30', 'Asia/Tokyo'), { clashMinutes: 30, leaveAt: '10:28 PM', walkEstimated: false });
 });

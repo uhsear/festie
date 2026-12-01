@@ -11,11 +11,6 @@ name: Android store screenshots
 #   gh workflow run android-store-shots.yml --ref <branch>
 on:
   workflow_dispatch:
-    inputs:
-      map_seed:
-        description: Capture the map frame and the map clip. Turn it on when the seed has stage coordinates and a site map.
-        type: boolean
-        default: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
@@ -23,12 +18,12 @@ env:
   SENTRY_DISABLE_AUTO_UPLOAD: 'true'
   # 10.0.2.2 is the emulator's name for the runner's loopback. It is inlined into the JS bundle.
   EXPO_PUBLIC_API_ORIGIN: http://10.0.2.2:4000
-  SHOTS_USERNAME: demo_riley
+  # The account's name shows in the crew screens, so it is a plain first name.
+  SHOTS_USERNAME: Riley
   # A throwaway database in this job's service container. The name ends in _staging so the demo
   # seed accepts it; the production database is not reachable from a GitHub runner.
   SEED_DATABASE_URL: postgres://shots_user:shots_password@localhost:5432/festie_shots_staging
   APK: packages/mobile/android/app/build/outputs/apk/release/app-release.apk
-  SHOTS_MAP_SEED: ${{ inputs.map_seed && '1' || '0' }}
 
 permissions:
   contents: read
@@ -267,6 +262,7 @@ jobs:
           echo "$SEEDED"
           echo "SHOTS_TIME_ZONE=$(node -p 'JSON.parse(process.argv[1]).timeZone' "$SEEDED")" >> "$GITHUB_ENV"
           echo "SHOTS_DEVICE_CLOCK=$(node -p 'JSON.parse(process.argv[1]).deviceClock' "$SEEDED")" >> "$GITHUB_ENV"
+          echo "SHOTS_DEVICE_FIX=$(node -p 'JSON.parse(process.argv[1]).deviceFix' "$SEEDED")" >> "$GITHUB_ENV"
           mkdir -p shots
           node -p 'JSON.stringify(JSON.parse(process.argv[1]).facts)' "$SEEDED" > shots/facts.json
           cat shots/facts.json
