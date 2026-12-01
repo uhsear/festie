@@ -684,6 +684,7 @@ function configureMiddleware(app: Application, ctx: AppContext) {
       return sendError(res, 400, 'Input contains a null character. Remove it and try again.', ErrorCodes.INVALID_INPUT);
     }
     next();
+    return undefined;
   });
 
   // L7: extend the strict Redis-backed (cluster-accurate) auth limiter across
