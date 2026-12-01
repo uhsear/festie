@@ -15,6 +15,7 @@
  *                         gets three crew members with picks, one poll and one expense.
  *   demo-hush-harbor      Stages and sets with no times, for the unannounced-schedule state.
  * A rerun deletes the demo rows first and rebuilds them, so the times move to the new "now".
+ * SEED_TIME_ZONE (optional, default America/New_York) sets the festival time zone.
  * SEED_NOW_SHIFT_MINUTES (optional) moves the demo clock that many minutes ahead.
  * --remove deletes the demo rows and nothing else. Demo accounts have no password: sign in to a
  * staging web or app build by setting one on staging only, never through the production site.
@@ -27,7 +28,8 @@
 import { Client, Pool, type PoolClient } from 'pg';
 
 const PRODUCTION_DATABASE = 'festival_planner'; // secret-scan: allow names the guarded production database on purpose
-const TIME_ZONE = 'America/New_York';
+// SEED_TIME_ZONE lets a capture run at any hour pick a zone whose local day is mid-afternoon.
+const TIME_ZONE = process.env.SEED_TIME_ZONE || 'America/New_York';
 const FESTIVALS = ['demo-moonlit-orchard', 'demo-hush-harbor'];
 const MAIN = FESTIVALS[0]!;
 const HUSH = FESTIVALS[1]!;

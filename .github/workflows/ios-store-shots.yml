@@ -6,7 +6,7 @@ name: iOS store screenshots
 # (scripts/staging/seed-store-shots-account.ts), builds the app against that local backend, signs
 # in with Maestro, opens each screen and captures it with simctl under a clean status bar.
 # The build steps copy ios-e2e.yml, which documents why each Xcode and scheme workaround exists.
-# Run the capture between 03:30 and 20:50 America/New_York: the demo day is built around "now".
+# The demo day is built around "now", so the seed step picks a festival time zone where it is daytime.
 #   gh workflow run ios-store-shots.yml --ref <branch>
 on:
   workflow_dispatch:
@@ -249,10 +249,18 @@ jobs:
           SHOTS_PASSWORD="Aa1-$(openssl rand -hex 12)"
           echo "::add-mask::$SHOTS_PASSWORD"
           echo "SHOTS_PASSWORD=$SHOTS_PASSWORD" >> "$GITHUB_ENV"
+          # The demo day must not cross local midnight (03:30-20:30 local), so pick the festival
+          # time zone from the UTC hour.
+          HOUR=$(date -u +%-H)
+          if [ "$HOUR" -ge 3 ] && [ "$HOUR" -le 10 ]; then SEED_TIME_ZONE=Asia/Tokyo; else SEED_TIME_ZONE=America/Los_Angeles; fi
+          export SEED_TIME_ZONE
+          echo "Festival time zone: $SEED_TIME_ZONE"
           export SEED_DATABASE_URL="postgresql://localhost/$SHOTS_DB_NAME" SEED_NOW_SHIFT_MINUTES=20
           node --import tsx/esm scripts/staging/seed-demo-festival.ts
-          SHOTS_API_ORIGIN=http://127.0.0.1:4000 SHOTS_PASSWORD="$SHOTS_PASSWORD" \
+          mkdir -p "$GITHUB_WORKSPACE/shots"
+          SHOTS_FACTS_PATH="$GITHUB_WORKSPACE/shots/facts.json" SHOTS_API_ORIGIN=http://127.0.0.1:4000 SHOTS_PASSWORD="$SHOTS_PASSWORD" \
             node --import tsx/esm scripts/staging/seed-store-shots-account.ts
+          cat "$GITHUB_WORKSPACE/shots/facts.json"
 
       - name: Sign in and capture the screens
         working-directory: packages/mobile
@@ -336,7 +344,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-store-shots
-          path: shots/*.png
+          path: |
+            shots/*.png
+            shots/facts.json
           retention-days: 1
           if-no-files-found: error
 
