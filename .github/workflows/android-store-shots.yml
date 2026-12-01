@@ -16,6 +16,9 @@ on:
         description: Capture the map frame and the map clip. Turn it on when the seed has stage coordinates and a site map.
         type: boolean
         default: false
+  # Temporary: GitHub dispatches only workflows that exist on the default branch. Removed before merge.
+  push:
+    branches: [chore/android-store-shots]
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
