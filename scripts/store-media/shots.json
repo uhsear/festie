@@ -1,5 +1,5 @@
 {
-  "note": "Captions come from the store media plan. A {name} in a caption is a fact from the capture run's facts.json (see check-media.mjs); never type a number into a caption. draftFacts fill those names in a --draft render only. A disclosure line renders only when g2Disclosure is true. firstWordPos feeds the shape check. crop and anchor are raw-capture pixels per platform (ios, android); set them when the real captures land.",
+  "note": "Captions come from the store media plan. A {name} in a caption is a fact from the capture run's facts.json (see check-media.mjs); never type a number into a caption. draftFacts fill those names in a --draft render only. A disclosure line renders only when g2Disclosure is true. firstWordPos feeds the shape check. crop and anchor are raw-capture pixels per platform (ios, android). An anchor is optional: set it only for an element near the top of the capture, which compose.mjs can slide under the caption.",
   "g2Disclosure": false,
   "draftFacts": { "clashMinutes": 30, "leaveAt": "6:52 PM" },
   "shots": [

@@ -108,10 +108,11 @@ export function layoutProblems(shot, target, p, boxes) {
   if (shot.layout !== 'native' && uncropped && (p.capture.h < 0.68 * H || p.capture.h > 0.82 * H)) {
     errors.push(`capture height is ${Math.round((100 * p.capture.h) / H)} % of the canvas, expected 68 to 82 %`);
   }
+  // An anchor is optional. A full-height capture can slide only a few hundred rows (see firstRow),
+  // so an anchor in the lower part of a screen can never sit under the caption. Set one only for an
+  // element that the slide can reach; once set, it is checked.
   const anchor = shot.anchor?.[platform];
-  if (!anchor) {
-    warnings.push('no anchor set, so the anchor check did not run');
-  } else {
+  if (anchor) {
     const gapPx = p.capture.y + (anchor.y - p.extract.top) * p.scale - textBottom;
     const limit = (120 * W) / DESIGN_WIDTH;
     if (gapPx < 0 || gapPx > limit) {

@@ -267,5 +267,7 @@ describe('compose layout', () => {
   it('places a capture with no anchor exactly as before', () => {
     const p = layout({ layout: 'native', crop: { android: { top: 636 } } }, TARGETS['android-1440x2560'], { width: 1080, height: 2400 });
     assert.deepEqual(p.extract, { left: 0, top: 636, width: 1080, height: 1764 });
+    const shot = { id: 'x', caption: 'Two\nlines.', layout: 'standard' };
+    assert.deepEqual(problems(shot, 'ios-1320x2868').warnings, []);
   });
 });
