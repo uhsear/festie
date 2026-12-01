@@ -77,7 +77,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `AUDIT_ACTIONS` | `lib/audit-actions.ts:12` | Only allowed action strings; genericAuditAction at line 83. | `routes/festivals.ts:469` |
+| `AUDIT_ACTIONS` | `lib/audit-actions.ts:12` | Only allowed action strings; genericAuditAction at line 83. | `routes/festivals.ts:342` |
 | `createAuditMiddleware` | `lib/audit-middleware.ts:10` | Generic fallback row per mutating request unless res.locals.auditWritten. | `lib/audit-middleware.ts:25` |
 | `writeAudit (local, admin-users)` | `routes/admin-users.ts:46` | Swallows failure, sets auditWritten after success. Use until a shared helper exists. | `routes/admin-users.ts:390` |
 

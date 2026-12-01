@@ -13,7 +13,7 @@
  *
  * MODELLED FROM THE REAL SERIALIZERS — read these before changing a field:
  *   - User .................. serializePublicUser()           lib/helpers.ts
- *   - Festival (depth-1) .... GET /festivals/:id?depth=1      routes/festivals.ts
+ *   - Festival (depth-1) .... GET /festivals/:id?depth=1      routes/festival-reads.ts
  *   - Festival (full) ....... festivals.getById() SELECT      lib/db/stores/festivals.ts
  *   - Stage / Set / Artist .. json_build_object in getById    lib/db/stores/festivals.ts
  *   - Crew / CrewMember ..... serializeCrewWithMembers()      routes/crews.ts
@@ -305,7 +305,7 @@ export const meetingPointResponseSchema = z.object({
 });
 
 // ════════════════════════════════════════════════════════════════════════════
-// Festival LIST item — GET /festivals summary (routes/festivals.ts router.get('/'))
+// Festival LIST item — GET /festivals summary (routes/festival-reads.ts router.get('/'))
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
