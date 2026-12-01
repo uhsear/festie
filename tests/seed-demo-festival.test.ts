@@ -6,7 +6,24 @@ import { fileURLToPath } from 'node:url';
 import { after, before, describe, test } from 'node:test';
 import { Pool } from 'pg';
 import { ensureTestSchema, TEST_DATABASE_URL, skip } from './_test-schema';
-import { addDays, assertStagingDatabase, localNow, removeDemo, seedDemo, todaySchedule } from '../scripts/staging/seed-demo-festival';
+import { createRatingsStore } from '../lib/db/stores/ratings';
+import { festivalMapConfigSchema } from '../lib/schemas';
+import {
+  CREW_FIXES,
+  MAP_CONFIG,
+  MEETING_POINT,
+  PAST_HISTORY,
+  PEOPLE,
+  STAGES,
+  addDays,
+  assertStagingDatabase,
+  joinPastFestival,
+  localNow,
+  pastHistory,
+  removeDemo,
+  seedDemo,
+  todaySchedule,
+} from '../scripts/staging/seed-demo-festival';
 
 // scripts/staging/seed-demo-festival.ts builds the fictional demo festival on staging.
 
@@ -72,6 +89,34 @@ describe('seed-demo-festival schedule', () => {
   });
 });
 
+describe('seed-demo-festival store-shot data', () => {
+  test('every crew member has a plain name that no screen shows as a demo handle', () => {
+    const names = PEOPLE.map((p) => p.name);
+    assert.deepEqual(names, ['Ava', 'Ben', 'Cleo', 'Mika', 'Tomas']);
+    for (const p of PEOPLE) {
+      assert.match(p.name, /^[A-Z][a-z]+$/);
+      assert.ok(CREW_FIXES[p.key], `${p.name} has a position`);
+    }
+  });
+
+  test('the site map passes the API schema and holds every pin', () => {
+    assert.equal(festivalMapConfigSchema.safeParse(MAP_CONFIG).success, true);
+    const [[west, south], [east, north]] = MAP_CONFIG.bounds as [[number, number], [number, number]];
+    for (const point of [...STAGES, MEETING_POINT, ...Object.values(CREW_FIXES)]) {
+      assert.ok(point.longitude! > west && point.longitude! < east && point.latitude! > south && point.latitude! < north, JSON.stringify(point));
+    }
+    assert.equal(STAGES.length, 4);
+  });
+
+  test('the Wrap history has picks, caught marks and ratings for every member', () => {
+    assert.equal(PAST_HISTORY.length, 8);
+    assert.equal(PAST_HISTORY.filter((p) => p.priority === 'must').length, 5);
+    assert.equal(PAST_HISTORY.filter((p) => p.caught).length, 7);
+    assert.deepEqual(PEOPLE.map((_, i) => pastHistory(i).length), [8, 6, 5, 5, 6]);
+    assert.ok(PEOPLE.every((_, i) => pastHistory(i).some((p) => p.rating)));
+  });
+});
+
 describe('seed-demo-festival on the test database', { skip }, () => {
   let pool: Pool;
   const count = async (sql: string) => Number((await pool.query(sql)).rows[0].n);
@@ -89,15 +134,71 @@ describe('seed-demo-festival on the test database', { skip }, () => {
   test('seeds the demo festival, rebuilds it on a rerun and leaves no demo rows after removal', async () => {
     const noon = new Date('2026-06-10T16:00:00Z'); // 12:00 in New York
     const first = await seedDemo(pool, noon);
-    assert.equal(first.crewMembers, 3);
+    assert.equal(first.crewMembers, 5);
     assert.equal(await count("SELECT count(*) AS n FROM festival_sets WHERE festival_id = 'demo-hush-harbor' AND start_time IS NULL"), 4);
     assert.equal(await count("SELECT count(*) AS n FROM festival_sets WHERE festival_id = 'demo-moonlit-orchard'"), 18);
-    assert.equal(await count("SELECT count(*) AS n FROM crew_members WHERE crew_id = 'demo-crew-orchard'"), 3);
-    assert.equal(await count("SELECT count(*) AS n FROM festival_profile_picks WHERE profile_id LIKE 'demo-profile-%'"), 12);
+    assert.equal(await count("SELECT count(*) AS n FROM crew_members WHERE crew_id = 'demo-crew-orchard'"), 5);
+    assert.equal(await count("SELECT count(*) AS n FROM festival_profile_picks WHERE profile_id LIKE 'demo-profile-%' AND profile_id NOT LIKE 'demo-profile-past-%'"), 18);
+    assert.equal(await count("SELECT count(*) AS n FROM users WHERE id LIKE 'demo-user-%' AND (username ILIKE 'demo%' OR display_name IS DISTINCT FROM username::text)"), 0);
 
     await seedDemo(pool, noon);
     assert.equal(await count("SELECT count(*) AS n FROM festival_sets WHERE festival_id = 'demo-moonlit-orchard'"), 18);
-    assert.equal(await count("SELECT count(*) AS n FROM users WHERE id LIKE 'demo-user-%'"), 3);
+    assert.equal(await count("SELECT count(*) AS n FROM users WHERE id LIKE 'demo-user-%'"), 5);
+  });
+
+  test('seeds what the Map tab reads: stage pins, a map config, a meeting point and member positions', async () => {
+    await seedDemo(pool, new Date('2026-06-10T16:02:00Z'));
+    assert.equal(await count("SELECT count(*) AS n FROM festival_stages WHERE festival_id = 'demo-moonlit-orchard' AND latitude IS NOT NULL AND longitude IS NOT NULL"), 4);
+    assert.equal(await count("SELECT count(*) AS n FROM festivals WHERE id = 'demo-moonlit-orchard' AND map_config->>'version' = '1' AND latitude IS NOT NULL"), 1);
+    assert.equal(await count("SELECT count(*) AS n FROM festivals WHERE id = 'demo-hush-harbor' AND map_config IS NULL"), 1);
+    const { rows } = await pool.query("SELECT latitude, longitude, meet_at FROM crew_meeting_points WHERE crew_id = 'demo-crew-orchard' AND active");
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].latitude, MEETING_POINT.latitude);
+    assert.equal(rows[0].meet_at.toISOString(), '2026-06-10T17:00:00.000Z');
+    assert.equal(await count("SELECT count(*) AS n FROM crew_member_status WHERE crew_id = 'demo-crew-orchard' AND latitude IS NOT NULL AND location_captured_at IS NOT NULL"), 5);
+  });
+
+  test('seeds an ended festival whose Wrap queries return real numbers', async () => {
+    await seedDemo(pool, new Date('2026-06-10T16:00:00Z'));
+    const past = 'demo-parkade-weekender';
+    assert.equal(await count(`SELECT count(*) AS n FROM festival_days WHERE festival_id = '${past}' AND date < '2026-06-10'`), 2);
+    const ratings = createRatingsStore(pool);
+    assert.deepEqual(await ratings.getWrapStats('demo-user-ava', past), { totalRated: 7, avgRating: 4.3, stagesVisited: 3, daysAttended: 2, totalHours: 8 });
+    const planned = await ratings.getPlannedForWrap('demo-user-ava', past, 'demo-crew-parkade');
+    assert.equal(planned.length, 8);
+    assert.equal(planned.filter((s: any) => s.caught === true).length, 7);
+    assert.ok(planned.filter((s: any) => s.crewAlso >= 1).length >= 5, 'the crew agreed on sets');
+    const crewWrap = await ratings.getCrewWrap('demo-crew-parkade', past, {});
+    assert.equal(crewWrap.members.length, 5);
+    assert.equal(await count("SELECT count(*) AS n FROM crew_expenses WHERE crew_id = 'demo-crew-parkade'"), 3);
+  });
+
+  test('a signed-in account joins the ended festival, and removal clears its rows but keeps the account', async () => {
+    await seedDemo(pool, new Date('2026-06-10T16:00:00Z'));
+    await pool.query("INSERT INTO users (id, username, created_at) VALUES ('seedtest-riley', 'seedtest_riley', now())");
+    try {
+      await joinPastFestival(pool, 'seedtest-riley', 'Riley');
+      const stats = await createRatingsStore(pool).getWrapStats('seedtest-riley', 'demo-parkade-weekender');
+      assert.equal(stats.totalRated, 7);
+      await removeDemo(pool);
+      assert.equal(await count("SELECT count(*) AS n FROM festival_profiles WHERE user_id = 'seedtest-riley'"), 0);
+      assert.equal(await count("SELECT count(*) AS n FROM set_caught WHERE user_id = 'seedtest-riley'"), 0);
+      assert.equal(await count("SELECT count(*) AS n FROM users WHERE id = 'seedtest-riley'"), 1);
+    } finally {
+      await pool.query("DELETE FROM users WHERE id = 'seedtest-riley'");
+    }
+  });
+
+  test('refuses to seed over a real account that holds a demo name, and keeps the demo rows', async () => {
+    await seedDemo(pool, new Date('2026-06-10T16:00:00Z'));
+    await removeDemo(pool);
+    await pool.query("INSERT INTO users (id, username, created_at) VALUES ('seedtest-ben', 'BEN', now())");
+    try {
+      await assert.rejects(seedDemo(pool, new Date('2026-06-10T16:00:00Z')), /"BEN" belongs to an account that is not a demo account/);
+      assert.equal(await count("SELECT count(*) AS n FROM festivals WHERE id LIKE 'demo-%'"), 0);
+    } finally {
+      await pool.query("DELETE FROM users WHERE id = 'seedtest-ben'");
+    }
   });
 
   test('removal succeeds after a demo user signed in and created rows', async () => {
