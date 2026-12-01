@@ -171,7 +171,10 @@ jobs:
       - name: Build self-contained APK (x86_64)
         if: steps.apk.outputs.cache-hit != 'true'
         working-directory: packages/mobile/android
-        run: ./gradlew assembleRelease --no-daemon --stacktrace -PreactNativeArchitectures=x86_64 -x lintVitalRelease
+        # One retry: the Gradle plugin portal sometimes fails to resolve a plugin for a short time.
+        run: |
+          build() { ./gradlew assembleRelease --no-daemon --stacktrace -PreactNativeArchitectures=x86_64 -x lintVitalRelease; }
+          build || { echo "::warning::Gradle build failed; retrying once after 60 s"; sleep 60; build; }
 
       # Saved here, not at the end of the job, so a failed capture does not cost the next run a build.
       - name: Save the capture APK
