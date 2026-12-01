@@ -57,9 +57,18 @@ flow() {
       return 0
     fi
     adb exec-out screencap -p > "$DEBUG/failed-${file%.yaml}-$attempt.png" || true
-    [ "$attempt" = 1 ] && echo "::warning::Maestro $file failed; retrying once after 15 s" && sleep 15
+    if [ "$attempt" = 1 ]; then
+      echo "::warning::Maestro $file failed; retrying once after 15 s"
+      sleep 15
+      dismiss_anr
+    fi
   done
   return 1
+}
+
+# The hosted emulator sometimes puts a "Pixel Launcher isn't responding" dialog over the app.
+dismiss_anr() {
+  MAESTRO_CLI_NO_ANALYTICS=1 maestro test "$FLOWS/dismiss-anr.yaml" >/dev/null 2>&1 || true
 }
 
 # shoot <name> <file> [maestro args]: run the flow, then capture the frame under the clean status bar.
@@ -122,6 +131,8 @@ adb shell su 0 setprop persist.sys.timezone "$SHOTS_TIME_ZONE" || true
 adb shell su 0 cmd alarm set-timezone "$SHOTS_TIME_ZONE" || true
 freeze_clock
 echo "Device zone: $(adb shell getprop persist.sys.timezone), device time: $(adb shell date)"
+sleep 20 # the navigation change restarts the launcher; let it settle
+dismiss_anr
 demo_bar
 
 if ! flow login.yaml -e SHOTS_USERNAME="$SHOTS_USERNAME" -e SHOTS_PASSWORD="$SHOTS_PASSWORD"; then

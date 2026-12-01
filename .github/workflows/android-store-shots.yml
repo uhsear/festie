@@ -77,9 +77,9 @@ jobs:
 
       # The APK depends only on the app sources, not on the capture flows. Bump v1 when the API origin
       # or the manifest edits below change.
-      - name: Cache the capture APK
+      - name: Restore the capture APK
         id: apk
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.APK }}
           key: store-shots-apk-v1-${{ hashFiles('packages/pnpm-lock.yaml', 'packages/mobile/**', 'packages/shared/**', '!packages/mobile/.maestro/**') }}
@@ -172,6 +172,14 @@ jobs:
         if: steps.apk.outputs.cache-hit != 'true'
         working-directory: packages/mobile/android
         run: ./gradlew assembleRelease --no-daemon --stacktrace -PreactNativeArchitectures=x86_64 -x lintVitalRelease
+
+      # Saved here, not at the end of the job, so a failed capture does not cost the next run a build.
+      - name: Save the capture APK
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.APK }}
+          key: ${{ steps.apk.outputs.cache-primary-key }}
 
       # ── Runner-local backend ──
       - name: Install backend deps (npm, repo root)

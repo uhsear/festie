@@ -1,0 +1,7 @@
+# Store-capture helper (android-store-shots.yml): the hosted emulator sometimes shows
+# "Pixel Launcher isn't responding" over the app. Choose Wait so the next flow sees the app.
+appId: us.festie.app
+---
+- tapOn:
+    text: "Wait"
+    optional: true
