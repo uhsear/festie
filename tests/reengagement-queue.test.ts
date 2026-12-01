@@ -44,7 +44,7 @@ function makeFakes(opts: { addThrows?: boolean; modelJobIdNoop?: boolean } = {})
   const added: any[] = [];
   const byJobId = new Map<string, any>();
   let processor: any = null;
-  let closed = { queue: false, worker: false };
+  const closed = { queue: false, worker: false };
 
   class FakeQueue {
     constructor(

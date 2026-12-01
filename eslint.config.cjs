@@ -12,12 +12,12 @@ module.exports = [
 
   // Ignore patterns (replaces .eslintignore)
   {
-    ignores: ['node_modules/**', 'public/**', 'tests/*.ts', 'tests/__snapshots__/**', 'tests/deploy/**', 'tests/e2e/**', 'tests/fixtures/**', 'scripts/**/*.js', 'scripts/**/*.cjs', 'scripts/**/*.mjs', 'ecosystem.config.cjs', 'playwright.config.cjs'],
+    ignores: ['node_modules/**', 'public/**', 'tests/__snapshots__/**', 'tests/deploy/**', 'tests/e2e/**', 'tests/fixtures/**', 'ecosystem.config.cjs', 'playwright.config.cjs'],
   },
 
   // Server-side TypeScript (lib/, routes/, server.ts)
   {
-    files: ['lib/**/*.ts', 'routes/**/*.ts', 'server.ts', 'tests/types/**/*.ts', 'scripts/**/*.ts'],
+    files: ['lib/**/*.ts', 'routes/**/*.ts', 'server.ts', 'tests/*.ts', 'tests/types/**/*.ts', 'scripts/**/*.ts'],
     plugins: {
       sql: sqlPlugin,
       '@typescript-eslint': tseslint.plugin,
@@ -129,7 +129,7 @@ module.exports = [
 
   // Script files
   {
-    files: ['scripts/**/*.js'],
+    files: ['scripts/**/*.cjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'commonjs',
@@ -143,6 +143,34 @@ module.exports = [
       'prefer-const': 'warn',
       'eqeqeq': ['error', 'always', { null: 'ignore' }],
       'no-console': 'off',
+    },
+  },
+
+  {
+    files: ['scripts/**/*.js', 'scripts/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      'no-var': 'error',
+      'prefer-const': 'warn',
+      'eqeqeq': ['error', 'always', { null: 'ignore' }],
+      'no-console': 'off',
+    },
+  },
+
+  // The store-media scripts pass functions to Playwright page.evaluate, which run in the browser.
+  {
+    files: ['scripts/store-media/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+      },
     },
   },
 ];

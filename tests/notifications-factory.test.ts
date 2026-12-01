@@ -132,7 +132,7 @@ function makeConfig(overrides: Record<string, any> = {}) {
 }
 
 // Freeze Date to a known instant so isInDndWindow is deterministic.
-let _realDate = Date;
+const _realDate = Date;
 function freezeTime(iso: string) {
   const fixed = new _realDate(iso).getTime();
   class FrozenDate extends _realDate {

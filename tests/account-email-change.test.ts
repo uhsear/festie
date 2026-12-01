@@ -80,14 +80,12 @@ function unique(prefix: string) {
 }
 
 // Wraps the shared helper to track created ids for teardown and flatten the result.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function registerUser(server: any, username: string, email?: string) {
   const data = await registerSharedUser(server, username, DEFAULT_PASSWORD, email ? { email } : {});
   createdUserIds.push(data.user.id as string);
   return { id: data.user.id as string, token: data.token as string, username, email };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function changeEmail(server: any, token: string, email: string, password = DEFAULT_PASSWORD) {
   return server.request
     .post('/api/v1/account/email')
@@ -206,7 +204,6 @@ async function insertResetToken(userId: string) {
 }
 
 /** Confirm the signup address through the real link, so the route cache sees it. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function verifySignupEmail(server: any, userId: string) {
   const { raw } = await stealPendingToken(userId);
   const res = await server.request.get(`/api/v1/auth/verify-email?token=${raw}`).set('Accept', 'application/json');
@@ -214,7 +211,6 @@ async function verifySignupEmail(server: any, userId: string) {
   assert.equal(res.body.data.sessionsRevoked, false);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function resetPassword(server: any, token: string) {
   return server.request
     .post('/api/v1/auth/reset-password')
@@ -222,7 +218,6 @@ function resetPassword(server: any, token: string) {
     .send({ token, newPassword: 'N3wStr0ng!Pw22', confirmPassword: 'N3wStr0ng!Pw22' });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const servers: any[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
