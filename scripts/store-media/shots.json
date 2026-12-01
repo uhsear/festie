@@ -1,0 +1,22 @@
+{
+  "note": "Captions come from the store media plan. A {name} in a caption is a fact from the capture run's facts.json (see check-media.mjs); never type a number into a caption. draftFacts fill those names in a --draft render only. A disclosure line renders only when g2Disclosure is true. firstWordPos feeds the shape check. crop and anchor are raw-capture pixels per platform (ios, android); set them when the real captures land.",
+  "g2Disclosure": false,
+  "draftFacts": { "clashMinutes": 30, "leaveAt": "6:52 PM" },
+  "shots": [
+    { "id": "01-lineup", "caption": "Must. Not maybe.", "firstWordPos": "noun", "layout": "standard" },
+    { "id": "02-clash", "caption": "{clashMinutes} minutes,\ntwo stages.", "firstWordPos": "numeral", "layout": "native" },
+    { "id": "03-crew-plan", "caption": "Ben's at the\nother stage.", "firstWordPos": "proper noun", "layout": "standard", "disclosure": "Crew features need an account." },
+    { "id": "04-map", "caption": "Meet at the pin,\nnot by text.", "firstWordPos": "verb", "layout": "standard" },
+    { "id": "05-now-next", "caption": "Leave at {leaveAt}.", "firstWordPos": "verb", "layout": "native" },
+    { "id": "06-offline", "caption": "No bars.\nPick saved anyway.", "firstWordPos": "determiner", "layout": "standard" },
+    { "id": "07-expenses", "caption": "Ava paid. Ben owes.", "firstWordPos": "proper noun", "layout": "standard" },
+    { "id": "08-wrap", "caption": "Your weekend, counted.", "firstWordPos": "possessive", "layout": "standard" }
+  ],
+  "featureGraphic": {
+    "headline": "30 minutes,\ntwo stages.",
+    "sets": [
+      { "name": "TALLOW", "stage": "Lot C", "start": "17:15", "end": "18:30", "rail": "#9c4dcb" },
+      { "name": "Ines Marrow", "stage": "Tent 4", "start": "18:00", "end": "19:10", "rail": "#8787a8" }
+    ]
+  }
+}
