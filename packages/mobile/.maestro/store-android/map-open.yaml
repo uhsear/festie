@@ -1,0 +1,13 @@
+# Store-capture helper (android-store-shots.yml): open the map tab and wait for it to finish loading.
+appId: us.festie.app
+---
+- openLink: "festie://map"
+- extendedWaitUntil:
+    visible:
+      id: "map-screen"
+    timeout: 60000
+- extendedWaitUntil:
+    notVisible: "Loading map…"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 10000

@@ -1,7 +1,11 @@
-# Store shot 8 candidate (android-store-shots.yml): the Wrap screen of the demo festival.
-# The demo seed has no ended festival yet, so this frame is a candidate only.
+# Store shot 8 (android-store-shots.yml): the Wrap screen of the demo festival.
+# The flow fails when the Wrap does not load, so an error state is never captured.
 appId: us.festie.app
 ---
 - openLink: "festie://wrap"
+- extendedWaitUntil:
+    visible: "Festival Wrap"
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 15000
+- assertNotVisible: "Couldn.t load.*"

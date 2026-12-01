@@ -180,7 +180,9 @@ jobs:
       # The server applies its own migrations on boot, so there is no separate migrate step.
       - name: Start the backend
         run: |
+          # One emulator loads every screen within minutes, which trips the per-minute API limits.
           DATABASE_URL="$SEED_DATABASE_URL" REDIS_URL=redis://localhost:6379 PORT=4000 \
+            RATE_LIMIT_MAX=100000 PROFILE_RATE_LIMIT_MAX=100000 OVERLAP_RATE_LIMIT_MAX=100000 \
             nohup npm start > "$RUNNER_TEMP/backend.log" 2>&1 &
           for i in $(seq 1 60); do
             curl -fsS http://127.0.0.1:4000/api/ready && exit 0
@@ -231,19 +233,20 @@ jobs:
           force-avd-creation: false
           script: echo "AVD created and cached."
 
-      # Seeded just before the capture: the demo day is built around the capture moment, and the
-      # hero set must still be early in its run when the first frame is taken.
+      # The seed builds the demo day around 9:41 PM in a time zone where that moment has just
+      # passed, and prints the zone and the clock value the capture script gives the emulator.
       - name: Seed the demo festival and the demo account
         run: |
           SHOTS_PASSWORD="Aa1-$(openssl rand -hex 12)"
           echo "::add-mask::$SHOTS_PASSWORD"
           echo "SHOTS_PASSWORD=$SHOTS_PASSWORD" >> "$GITHUB_ENV"
           SEEDED=$(SHOTS_API_ORIGIN=http://127.0.0.1:4000 SHOTS_PASSWORD="$SHOTS_PASSWORD" \
-            node --import tsx/esm scripts/staging/seed-store-shots-android.ts --now "$(date -u -d '+3 minutes' +%FT%TZ)")
+            node --import tsx/esm scripts/staging/seed-store-shots-android.ts --now "$(date -u +%FT%TZ)" | tail -n 1)
           echo "$SEEDED"
-          echo "SHOTS_TIME_ZONE=$(node -p 'JSON.parse(process.argv[1]).timeZone' "$(echo "$SEEDED" | tail -n 1)")" >> "$GITHUB_ENV"
+          echo "SHOTS_TIME_ZONE=$(node -p 'JSON.parse(process.argv[1]).timeZone' "$SEEDED")" >> "$GITHUB_ENV"
+          echo "SHOTS_DEVICE_CLOCK=$(node -p 'JSON.parse(process.argv[1]).deviceClock' "$SEEDED")" >> "$GITHUB_ENV"
 
-      # pixel_6 renders 1080x2400. animations stay on: the preview clips show the app's own motion.
+      # pixel_6 renders 1080x2400. Animations stay on: the preview clips show the app's own motion.
       - name: Capture the screens and the clips on the emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -277,7 +280,7 @@ jobs:
                 if (flat.length > 8 * 1024 * 1024) throw new Error(f + " is over the 8 MB Play limit");
                 seen.add(crypto.createHash("sha256").update(flat).digest("hex"));
               }
-              if (files.length < 7) throw new Error("Expected at least 7 frames, found " + files.length);
+              if (files.length < 6) throw new Error("Expected at least 6 frames, found " + files.length);
               if (seen.size !== files.length) throw new Error("Two frames are identical; a screen did not change");
             })().catch((e) => { console.error("::error::" + e.message); process.exit(1); });
           '

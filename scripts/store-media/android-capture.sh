@@ -3,7 +3,7 @@
 # android-store-shots.yml runs it inside the emulator-runner action, from the repo root, with the
 # runner-local backend up and seeded. It talks only to that backend (through 10.0.2.2) and adb.
 #
-# Env: APK, SHOTS_USERNAME, SHOTS_PASSWORD, SHOTS_TIME_ZONE, SEED_DATABASE_URL.
+# Env: APK, SHOTS_USERNAME, SHOTS_PASSWORD, SHOTS_TIME_ZONE, SHOTS_DEVICE_CLOCK, SEED_DATABASE_URL.
 # Output: shots/NN-name.png (raw 1080x2400 frames), video/beat-N.mp4, debug/*.png.
 
 set -u
@@ -12,6 +12,7 @@ set -u
 : "${SHOTS_USERNAME:?Set SHOTS_USERNAME}"
 : "${SHOTS_PASSWORD:?Set SHOTS_PASSWORD}"
 : "${SHOTS_TIME_ZONE:?Set SHOTS_TIME_ZONE to the zone the seed printed}"
+: "${SHOTS_DEVICE_CLOCK:?Set SHOTS_DEVICE_CLOCK to the 9:41 PM clock value the seed printed}"
 : "${SEED_DATABASE_URL:?Set SEED_DATABASE_URL to the runner database}"
 
 ROOT=$PWD
@@ -39,6 +40,12 @@ demo_bar() {
   fi
 }
 
+# Every frame and clip starts at 9:41:00 PM festival time, so the status bar clock, the app's own
+# clock and its countdowns agree. The value is never ahead of the real time (see the seed script).
+freeze_clock() {
+  adb shell su 0 date "$SHOTS_DEVICE_CLOCK" >/dev/null || { echo "::error::Could not set the device clock"; rc=1; }
+}
+
 # flow <file> [maestro args]: run one flow, with one retry because the hosted emulator stalls at times.
 flow() {
   local file=$1 attempt
@@ -56,13 +63,25 @@ flow() {
 }
 
 # shoot <name> <file> [maestro args]: run the flow, then capture the frame under the clean status bar.
+# shoot_optional does the same, but a failed flow only skips the frame.
+required=yes
+shoot_optional() {
+  required=no
+  shoot "$@"
+  required=yes
+}
 shoot() {
   local name=$1 bar=online
   shift
   [ "$name" = 06-offline ] && bar=offline
+  freeze_clock
   if ! flow "$@"; then
-    echo "::error::Shot $name failed: flow $1 did not pass"
-    rc=1
+    if [ "$required" = yes ]; then
+      echo "::error::Shot $name failed: flow $1 did not pass"
+      rc=1
+    else
+      echo "::warning::Shot $name skipped: flow $1 did not show a usable screen"
+    fi
     return 1
   fi
   demo_bar "$bar"
@@ -74,6 +93,7 @@ shoot() {
 record() {
   local name=$1 pid
   shift
+  freeze_clock
   demo_bar
   adb shell screenrecord --bit-rate 20000000 --time-limit 120 "/sdcard/$name.mp4" &
   pid=$!
@@ -93,11 +113,14 @@ adb shell pm grant us.festie.app android.permission.ACCESS_FINE_LOCATION || true
 adb shell pm grant us.festie.app android.permission.POST_NOTIFICATIONS || true
 
 # Device look: dark theme (the app follows the system), gesture navigation, the festival's time zone
-# (so the app prints festival time with no zone label).
+# (so the app prints festival time with no zone label) and a clock the script controls.
 adb shell cmd uimode night yes
 adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural || true
+adb shell settings put global auto_time 0
+adb shell settings put global auto_time_zone 0
 adb shell su 0 setprop persist.sys.timezone "$SHOTS_TIME_ZONE" || true
 adb shell su 0 cmd alarm set-timezone "$SHOTS_TIME_ZONE" || true
+freeze_clock
 echo "Device zone: $(adb shell getprop persist.sys.timezone), device time: $(adb shell date)"
 demo_bar
 
@@ -109,10 +132,12 @@ fi
 shoot 01-lineup lineup.yaml
 shoot 02-clash link.yaml -e LINK=festie://timeline -e WAIT='Marsh Choir Collective.*'
 shoot 03-crew-plan link.yaml -e LINK=festie://crew-plan -e WAIT='Meet up.*'
-shoot 04-map map.yaml
+# The map frame needs stage coordinates and a site map in the seed; the flow rejects the empty state.
+shoot_optional 04-map map.yaml
 shoot 05-now-next link.yaml -e LINK=festie://festival-mode -e WAIT='Now & Next.*'
 shoot 07-expenses money.yaml
-shoot 08-wrap-candidate wrap.yaml
+# The Wrap frame needs an ended festival in the seed; the flow rejects the error state.
+shoot_optional 08-wrap wrap.yaml
 
 # Shot 6 goes last among the stills: it cuts the emulator's network for real.
 adb shell svc wifi disable
@@ -140,11 +165,12 @@ SQL
 adb shell am force-stop us.festie.app
 link festie://cards 'Set priority for Marsh Choir Collective' || rc=1
 record beat-1 beat-1.yaml
-link festie://timeline 'Nova Lemonade.*' || rc=1
+link festie://timeline 'Marsh Choir Collective.*' || rc=1
 record beat-2 beat-2.yaml
 link festie://crew-plan 'Meet up.*' || rc=1
 record beat-3 beat-3.yaml
-flow map.yaml || rc=1
+# Beat 4 holds the map screen as it is; the storyboard's moving crew dots need the map seed.
+flow map-open.yaml || rc=1
 record beat-4 hold.yaml -e WAIT='.*'
 link festie://festival-mode 'Now & Next.*' || rc=1
 record beat-5 hold.yaml -e WAIT='Now & Next.*'

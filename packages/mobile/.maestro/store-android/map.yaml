@@ -1,13 +1,7 @@
-# Store shot 4 (android-store-shots.yml): open the map tab and wait for it to finish loading.
+# Store shot 4 (android-store-shots.yml): the map with the crew's meeting point.
+# The flow fails when the festival has no map, so an empty or error state is never captured.
 appId: us.festie.app
 ---
-- openLink: "festie://map"
-- extendedWaitUntil:
-    visible:
-      id: "map-screen"
-    timeout: 60000
-- extendedWaitUntil:
-    notVisible: "Loading map…"
-    timeout: 60000
-- waitForAnimationToEnd:
-    timeout: 10000
+- runFlow: map-open.yaml
+- assertNotVisible: "This festival isn.t mapped yet.*"
+- assertNotVisible: "The map didn.t load.*"

@@ -1,15 +1,27 @@
-# Preview beat 2 (android-store-shots.yml): on the timeline, give the second clash set a Must pick.
+# Preview beat 2 (android-store-shots.yml): on the timeline, page to the second stage and give the
+# second clash set a Must pick in its set sheet. Back on the timeline the clash hatch shows.
 # The capture script records the screen while this flow runs.
 appId: us.festie.app
 ---
+- swipe:
+    start: 85%, 60%
+    end: 15%, 60%
+    duration: 500
+- extendedWaitUntil:
+    visible: "Nova Lemonade.*"
+    timeout: 15000
 - tapOn: "Nova Lemonade.*"
-- takeScreenshot: beat-2-after-tap
+- extendedWaitUntil:
+    visible:
+      id: "set-sheet"
+    timeout: 15000
+- tapOn: "Must See"
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn:
-    text: "Set priority for Nova Lemonade"
-    optional: true
-- tapOn:
-    text: "Must See"
-    optional: true
-- takeScreenshot: beat-2-after-must
+    id: "set-sheet-close"
+- extendedWaitUntil:
+    visible: "Nova Lemonade.*"
+    timeout: 15000
 - waitForAnimationToEnd:
     timeout: 4000

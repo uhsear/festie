@@ -10,11 +10,12 @@
  *   SHOTS_USERNAME=demo_riley SHOTS_PASSWORD=... \
  *     node --import tsx/esm scripts/staging/seed-store-shots-android.ts [--now <ISO instant>]
  *
- * --now is the moment the capture happens (default: the current time). The hero set, a Must pick
- * of the demo account, starts 10 to 15 minutes before it, so the capture shows it early in its run.
- * The demo day must not cross midnight, so the script moves the festival to a time zone where the
- * capture moment falls in the afternoon or evening. It prints that zone; the workflow gives the
- * emulator the same zone, so the app shows festival time with no zone label.
+ * Every frame shows 9:41 PM festival time, so the status bar clock and the app agree. The script
+ * takes the last moment at or before --now (default: the current time) that read 9:41 PM in some
+ * time zone, gives the festival that zone, and prints the zone and the device clock value. The
+ * capture script sets the emulator to that zone and puts its clock back to 9:41 PM before each
+ * frame. The device clock is then at most one hour behind the server and never ahead of it.
+ * The hero set, a Must pick of the demo account, runs 9:30 PM to 10:45 PM: early in its run.
  *
  * The account part follows scripts/staging/seed-store-shots-account.ts on chore/ios-store-shots.
  * shortcut: two account seeds exist until both branches land, merge them into one script then.
@@ -29,45 +30,77 @@ const FESTIVAL = FESTIVALS[0]!;
 const CREW = 'demo-crew-orchard';
 const PROFILE = 'demo-profile-shots';
 const HERO = 'Marsh Choir Collective';
-// The hero and Nova Lemonade are both Must picks and overlap by 30 minutes: that is the clash.
+// The hero and Nova Lemonade are both Must picks and overlap by 30 minutes. No other pick
+// overlaps either of them, so the app shows exactly one clash.
 const PICKS: Record<string, string> = {
   [HERO]: 'must',
   'Nova Lemonade': 'must',
-  'Mango Telescope': 'want-to-see',
-  'Orbit Kitchen': 'want-to-see',
-  'Static Orchard': 'maybe',
+  'Quiet Anvil': 'want-to-see',
   'Brass Cathedral': 'want-to-see',
+  'The Slow Lanterns': 'maybe',
 };
 
-/** The hero starts 30 minutes before the seed's "now", so this puts its start 10 to 15 minutes before the capture. */
-const SEED_LEAD_MIN = 20;
-/** The demo day needs 210 minutes before and 190 minutes after the seed's "now" inside one calendar day. */
-const EARLIEST_MIN = 3 * 60 + 35;
-const LATEST_MIN = 20 * 60 + 45;
-const TARGET_MIN = 18 * 60;
-// One zone per few hours of offset, so some zone is always inside the window.
-const ZONES = ['America/New_York', 'America/Los_Angeles', 'Pacific/Honolulu', 'Pacific/Auckland', 'Asia/Tokyo', 'Asia/Kolkata', 'Europe/London', 'America/Sao_Paulo'];
+/** The festival-local minute of every frame: 9:41 PM. */
+const CAPTURE_MIN = 21 * 60 + 41;
+/** The seed's "now" in festival-local minutes. The hero starts 30 minutes before it, at 9:30 PM. */
+const SEED_MIN = 22 * 60;
+/** The last offset from the seed's "now" a set may end at (11:55 PM), so the demo day stays inside one calendar day. */
+const LAST_END_OFFSET = 115;
+// One zone per whole-hour offset from UTC-11 to UTC+12, none with daylight saving.
+const ZONES = [
+  'Pacific/Pago_Pago', 'Pacific/Honolulu', 'Pacific/Gambier', 'Pacific/Pitcairn', 'America/Phoenix', 'America/Costa_Rica',
+  'America/Bogota', 'America/Puerto_Rico', 'America/Argentina/Buenos_Aires', 'Atlantic/South_Georgia', 'Atlantic/Cape_Verde',
+  'Atlantic/Reykjavik', 'Africa/Lagos', 'Africa/Johannesburg', 'Europe/Istanbul', 'Asia/Dubai', 'Asia/Karachi', 'Asia/Dhaka',
+  'Asia/Bangkok', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Brisbane', 'Pacific/Noumea', 'Pacific/Tarawa',
+];
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const wallAsUtc = (w: { date: string; minute: number }) => Date.parse(`${w.date}T00:00:00Z`) + w.minute * 60_000;
+const wallAsUtc = (date: string, minute: number) => Date.parse(`${date}T00:00:00Z`) + minute * 60_000;
+
+/** The calendar date and exact minute of the day in a zone. */
+function wallClock(at: Date, timeZone: string): { date: string; minute: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+      .formatToParts(at)
+      .map((p) => [p.type, p.value]),
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minute: Number(parts.hour) * 60 + Number(parts.minute) };
+}
 
 /**
- * Picks the festival time zone for a capture moment and the instant to hand to seedDemo.
- * seedDemo reads its "now" as a New York wall clock, so `seedNow` is the instant whose New York
- * wall clock equals the chosen zone's wall clock 20 minutes after the capture.
+ * Plans a capture: the last instant at or before `before` that reads 9:41 PM in one of ZONES.
+ * `seedNow` is the instant to hand to seedDemo, which reads its "now" as a New York wall clock:
+ * the instant whose New York wall clock is 10:00 PM on the festival date.
+ * `deviceClock` is the 9:41 PM value for `adb shell date` (MMDDhhmmYYYY.ss) in the festival zone.
  */
-export function planCapture(capture: Date): { timeZone: string; seedNow: Date; date: string; minute: number } {
-  const lead = new Date(capture.getTime() + SEED_LEAD_MIN * 60_000);
-  const choice = ZONES.map((timeZone) => ({ timeZone, ...localNow(lead, timeZone) }))
-    .filter((z) => z.minute >= EARLIEST_MIN && z.minute <= LATEST_MIN)
-    .sort((a, b) => Math.abs(a.minute - TARGET_MIN) - Math.abs(b.minute - TARGET_MIN))[0];
-  if (!choice) throw new Error(`No time zone puts ${capture.toISOString()} inside the demo day window. Add a zone to ZONES.`);
-  const wall = wallAsUtc(choice);
+export function planCapture(before: Date): { timeZone: string; capture: Date; date: string; seedNow: Date; deviceClock: string } {
+  const capture = new Date(Math.floor(before.getTime() / 60_000) * 60_000);
+  while (capture.getUTCMinutes() !== CAPTURE_MIN % 60) capture.setTime(capture.getTime() - 60_000);
+  const timeZone = ZONES.find((zone) => wallClock(capture, zone).minute === CAPTURE_MIN);
+  if (!timeZone) throw new Error(`No zone in ZONES reads 9:41 PM at ${capture.toISOString()}. Add a zone with that UTC offset.`);
+  const { date } = wallClock(capture, timeZone);
+  const wall = wallAsUtc(date, SEED_MIN);
   let seedNow = new Date(wall);
   // Two passes settle the New York offset, including across a daylight-saving change.
-  for (let i = 0; i < 2; i++) seedNow = new Date(seedNow.getTime() - (wallAsUtc(localNow(seedNow)) - wall));
-  if (wallAsUtc(localNow(seedNow)) !== wall) throw new Error(`New York has no wall clock ${choice.date} minute ${choice.minute}. Pass a --now one hour later.`);
-  return { ...choice, seedNow };
+  for (let i = 0; i < 2; i++) {
+    const ny = localNow(seedNow);
+    seedNow = new Date(seedNow.getTime() - (wallAsUtc(ny.date, ny.minute) - wall));
+  }
+  const [year, month, day] = date.split('-');
+  return { timeZone, capture, date, seedNow, deviceClock: `${month}${day}2141${year}.00` };
+}
+
+/** Reshapes the demo day in place so 9:41 PM shows the hero first and no set runs past midnight. */
+export function fitDemoDay(today: [string, string, number, number][]): void {
+  // Glass Heron would still be playing and sit above the hero card. End it before the capture.
+  const heron = today.find((s) => s[1] === 'Glass Heron');
+  if (!heron) throw new Error('The demo seed has no "Glass Heron" set. Update this script to the renamed lineup.');
+  heron[2] = -110;
+  heron[3] = -40;
+  // The demo day runs 190 minutes past 10:00 PM. Drop its last set and end the others by 11:55 PM.
+  const lastSet = today.findIndex((s) => s[1] === 'Late Bus Home');
+  if (lastSet >= 0) today.splice(lastSet, 1);
+  for (const set of today) set[3] = Math.min(set[3], LAST_END_OFFSET);
 }
 
 function need(name: string): string {
@@ -76,7 +109,7 @@ function need(name: string): string {
   return value;
 }
 
-function captureMoment(args: string[]): Date {
+function latestMoment(args: string[]): Date {
   if (args.length === 0) return new Date();
   if (args.length !== 2 || args[0] !== '--now') throw new Error('The only flag is --now <ISO instant>, for example --now 2026-11-30T23:10:00Z.');
   const at = new Date(args[1]!);
@@ -94,19 +127,14 @@ async function register(origin: string, username: string, password: string): Pro
 }
 
 async function main() {
-  const capture = captureMoment(process.argv.slice(2));
+  const before = latestMoment(process.argv.slice(2));
   const databaseUrl = need('SEED_DATABASE_URL');
   assertStagingDatabase(databaseUrl);
   const origin = need('SHOTS_API_ORIGIN').replace(/\/+$/, '');
   const username = need('SHOTS_USERNAME');
   const password = need('SHOTS_PASSWORD');
-  const plan = planCapture(capture);
-
-  // Glass Heron would still be playing and sit above the hero card. End it before the capture.
-  const heron = TODAY.find((s) => s[1] === 'Glass Heron');
-  if (!heron) throw new Error('The demo seed has no "Glass Heron" set. Update this script to the renamed lineup.');
-  heron[2] = -110;
-  heron[3] = -40;
+  const plan = planCapture(before);
+  fitDemoDay(TODAY);
 
   const pool = new Pool({ connectionString: databaseUrl });
   try {
@@ -125,18 +153,23 @@ async function main() {
       await pool.query('INSERT INTO festival_profile_picks (profile_id, set_id, priority) VALUES ($1, $2, $3)', [PROFILE, setId, priority]);
     }
     await pool.query(`INSERT INTO crew_members (crew_id, user_id, role) VALUES ($1, $2, 'member')`, [CREW, userId]);
+    // The crew meets at 11:00 PM festival time.
     await pool.query(
       `INSERT INTO crew_meeting_points (id, crew_id, created_by, label, location, type, meet_at, latitude, longitude, active, created_at, updated_at)
-       VALUES ('demo-mp-orchard', $1, 'demo-user-ava', 'The big oak', 'North path, past the lemonade cart', 'during', now() + interval '2 hours', 42.0308, -93.6319, TRUE, now(), now())`,
-      [CREW],
+       VALUES ('demo-mp-orchard', $1, 'demo-user-ava', 'The big oak', 'North path, past the lemonade cart', 'during', $2, 42.0308, -93.6319, TRUE, now(), now())`,
+      [CREW, new Date(plan.capture.getTime() + 79 * 60_000)],
     );
-    process.stdout.write(JSON.stringify({ timeZone: plan.timeZone, date: plan.date, seedMinute: plan.minute, hero: `${FESTIVAL}-${slug(HERO)}`, picks: Object.keys(picks).length }) + '\n');
+    // The demo account joins the seeded expense, so the Money tab shows a balance to settle.
+    await pool.query(`UPDATE crew_expenses SET split_with = split_with || $2::jsonb WHERE id = 'demo-expense-ice' AND crew_id = $1`, [CREW, JSON.stringify([userId])]);
+    process.stdout.write(
+      JSON.stringify({ timeZone: plan.timeZone, deviceClock: plan.deviceClock, capture: plan.capture.toISOString(), hero: `${FESTIVAL}-${slug(HERO)}`, picks: Object.keys(picks).length }) + '\n',
+    );
   } finally {
     await pool.end();
   }
 }
 
-// Run only as a script, so a test can import planCapture without opening a connection.
+// Run only as a script, so a test can import the pure helpers without opening a connection.
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop()!)) {
   main().catch((err) => {
     console.error(err instanceof Error ? err.message : err);

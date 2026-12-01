@@ -17,12 +17,12 @@ appId: us.festie.app
     timeout: 60000
 - scrollUntilVisible:
     element:
-      text: "Maybe.*Static Orchard.*"
+      text: "Want to See.*Quiet Anvil.*"
     centerElement: true
-    timeout: 30000
+    timeout: 60000
 - tapOn:
-    text: "Maybe.*Static Orchard.*"
-- tapOn: "Want to See"
+    text: "Want to See.*Quiet Anvil.*"
+- tapOn: "Must See"
 - extendedWaitUntil:
     visible: "Offline, 1 change waiting"
     timeout: 30000
