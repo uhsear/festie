@@ -11,8 +11,9 @@ appId: us.festie.app
     visible: "Festival Wrap"
     timeout: 30000
 # The first card of the loaded Wrap counts the planned sets; the loading and error states do not.
+# iOS reads the number and the words as one label ("8 sets planned"), so match around them.
 - extendedWaitUntil:
-    visible: "sets planned"
+    visible: ".*sets planned.*"
     timeout: 40000
 - assertNotVisible: "Couldn.t load.*"
 - waitForAnimationToEnd:

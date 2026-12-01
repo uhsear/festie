@@ -26,7 +26,7 @@ permissions:
 jobs:
   store-shots:
     runs-on: macos-15
-    timeout-minutes: 150
+    timeout-minutes: 240
     steps:
       # Expo SDK 56+'s precompiled XCFrameworks need a Swift 6.2 toolchain; the image's default
       # Xcode is older. See ios-e2e.yml.

@@ -117,7 +117,9 @@ shoot 01-lineup store-android/lineup.yaml
 shoot 02-clash store-shot-timeline.yaml
 shoot 03-crew-plan store-shot-link.yaml -e LINK=festie://crew-plan -e 'WAIT=Meet up.*'
 device_fix
-shoot 04-map store-android/map.yaml # the flow rejects the empty state and the error state
+# The whole-site map, as in preview beat 4. Zooming the live map takes Maestro minutes per step on
+# the simulator, and the zoomed frame lost the stage labels.
+shoot 04-map store-android/map-open.yaml # the flow rejects the error state
 device_fix
 shoot 05-leave-at store-android/leave-at.yaml
 shoot 07-expenses store-android/money.yaml
