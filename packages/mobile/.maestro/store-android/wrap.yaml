@@ -1,0 +1,15 @@
+# Store shot 8 (android-store-shots.yml): the Wrap screen of the ended demo festival.
+# The flow fails when the Wrap does not load, so an error state is never captured.
+appId: us.festie.app
+---
+- openLink: "festie://wrap?festival=demo-parkade-weekender"
+- extendedWaitUntil:
+    visible: "Festival Wrap"
+    timeout: 30000
+# The first card of the loaded Wrap counts the planned sets; the loading and error states do not.
+- extendedWaitUntil:
+    visible: "sets planned"
+    timeout: 40000
+- assertNotVisible: "Couldn.t load.*"
+- waitForAnimationToEnd:
+    timeout: 6000

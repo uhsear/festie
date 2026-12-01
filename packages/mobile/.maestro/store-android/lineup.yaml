@@ -1,0 +1,24 @@
+# Store shot 1 (android-store-shots.yml): lineup cards with the hero Must pick first.
+# It hides the "Find your crew" shortcut and saves the schedule offline, so the status line
+# carries no call to action in the capture.
+appId: us.festie.app
+---
+- openLink: "festie://cards"
+- extendedWaitUntil:
+    visible:
+      id: "set-card-demo-moonlit-orchard-ninth-floor-collective"
+    timeout: 60000
+- takeScreenshot: lineup-before-chips
+- tapOn:
+    text: "Hide these shortcuts"
+    optional: true
+- tapOn:
+    text: "Save schedule offline.*|Download for offline.*"
+    optional: true
+- extendedWaitUntil:
+    visible: "Available offline.*"
+    timeout: 45000
+    optional: true
+- assertVisible: "Must See.*Ninth Floor Collective.*"
+- waitForAnimationToEnd:
+    timeout: 6000

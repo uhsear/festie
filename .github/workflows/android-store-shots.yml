@@ -1,0 +1,321 @@
+name: Android store screenshots
+
+# Raw Google Play screenshots and raw preview clips of the Android app, taken on a GitHub Ubuntu
+# runner with no EAS and no production data. The job builds a local Gradle release APK against a
+# backend on the runner (as android-e2e.yml builds its APK), starts Postgres, Redis and the backend
+# on the runner, seeds the fictional demo festival plus a demo account
+# (scripts/staging/seed-store-shots-android.ts), then runs scripts/store-media/android-capture.sh
+# on the emulator. The frames are raw 1080x2400 captures with no caption; scripts/store-media/compose.mjs
+# composes them and reads the caption numbers from facts.json in the same artifact.
+# The APK is cached on the app sources, so a rerun that changes only flows or scripts skips Gradle.
+#   gh workflow run android-store-shots.yml --ref <branch>
+on:
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  EXPO_NO_TELEMETRY: '1'
+  SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+  # 10.0.2.2 is the emulator's name for the runner's loopback. It is inlined into the JS bundle.
+  EXPO_PUBLIC_API_ORIGIN: http://10.0.2.2:4000
+  # The account's name shows in the crew screens, so it is a plain first name.
+  SHOTS_USERNAME: Riley
+  # A throwaway database in this job's service container. The name ends in _staging so the demo
+  # seed accepts it; the production database is not reachable from a GitHub runner.
+  SEED_DATABASE_URL: postgres://shots_user:shots_password@localhost:5432/festie_shots_staging
+  APK: packages/mobile/android/app/build/outputs/apk/release/app-release.apk
+
+permissions:
+  contents: read
+
+jobs:
+  store-shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: shots_user
+          POSTGRES_PASSWORD: shots_password
+          POSTGRES_DB: festie_shots_staging
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+    steps:
+      # The Gradle build and the emulator image need the space. See android-e2e.yml.
+      - name: Reclaim runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/local/lib/node_modules/npm  # replaced by setup-node below
+          sudo swapoff -a && sudo rm -f /swapfile || true
+          df -h /
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch licensed fonts (private repo; see scripts/fetch-fonts.mjs)
+        run: node scripts/fetch-fonts.mjs
+        env:
+          FESTIE_FONTS_SSH_KEY: ${{ secrets.FESTIE_FONTS_SSH_KEY }}
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      # The APK depends only on the app sources, not on the capture flows. Bump v1 when the API origin
+      # or the manifest edits below change.
+      - name: Restore the capture APK
+        id: apk
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.APK }}
+          key: store-shots-apk-v1-${{ hashFiles('packages/pnpm-lock.yaml', 'packages/mobile/**', 'packages/shared/**', '!packages/mobile/.maestro/**') }}
+
+      # ── APK build (cache miss only). Each step copies android-e2e.yml, which explains it. ──
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          version: 10
+          run_install: false
+
+      - name: Get pnpm store path
+        if: steps.apk.outputs.cache-hit != 'true'
+        id: pnpm-store-path
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store-path.outputs.path }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('packages/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Cache Gradle caches
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('packages/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Install workspace deps (pnpm)
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: packages
+        run: pnpm install --frozen-lockfile
+
+      - name: Write google-services.json from the repository secret
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: packages/mobile
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          [ -n "$GOOGLE_SERVICES_JSON" ] || { echo "::error::Set the GOOGLE_SERVICES_JSON secret; prebuild needs google-services.json"; exit 1; }
+          printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+
+      - name: Expo prebuild (android)
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: packages/mobile
+        run: pnpm exec expo prebuild --platform android --no-install
+
+      # Two edits to the generated manifest, for this capture build only. Both fail the step when
+      # the manifest does not end up as expected.
+      #  - Allow plain HTTP: the backend on the runner has no TLS, and a release build blocks HTTP.
+      #  - Turn expo-updates off: a published update is built against the production API, and this
+      #    build must talk only to the runner's backend.
+      - name: Point the capture build at the runner only
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: packages/mobile/android/app/src/main
+        run: |
+          grep -q 'usesCleartextTraffic' AndroidManifest.xml || sed -i 's/<application /<application android:usesCleartextTraffic="true" /' AndroidManifest.xml
+          sed -i -E 's/(android:name="expo\.modules\.updates\.ENABLED" android:value=")true"/\1false"/' AndroidManifest.xml
+          grep -q 'android:usesCleartextTraffic="true"' AndroidManifest.xml || { echo "::error::The manifest does not allow HTTP"; exit 1; }
+          grep -q 'android:name="expo.modules.updates.ENABLED" android:value="false"' AndroidManifest.xml || { echo "::error::expo-updates is still enabled in the manifest"; grep -n 'expo.modules.updates' AndroidManifest.xml; exit 1; }
+
+      - name: Ensure Android SDK 37 (RN 0.88 compileSdk)
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "platforms;android-36" "build-tools;37.0.0" || true
+
+      - name: Raise Gradle JVM memory
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: packages/mobile/android
+        run: |
+          printf '\norg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=2048m -Dfile.encoding=UTF-8\n' >> gradle.properties
+
+      # Release, x86_64 only, signed with the debug keystore: installable on the emulator and
+      # never uploaded to a store.
+      - name: Build self-contained APK (x86_64)
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: packages/mobile/android
+        # One retry: the Gradle plugin portal sometimes fails to resolve a plugin for a short time.
+        run: |
+          build() { ./gradlew assembleRelease --no-daemon --stacktrace -PreactNativeArchitectures=x86_64 -x lintVitalRelease; }
+          build || { echo "::warning::Gradle build failed; retrying once after 60 s"; sleep 60; build; }
+
+      # Saved here, not at the end of the job, so a failed capture does not cost the next run a build.
+      - name: Save the capture APK
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.APK }}
+          key: ${{ steps.apk.outputs.cache-primary-key }}
+
+      # ── Runner-local backend ──
+      - name: Install backend deps (npm, repo root)
+        run: npm ci
+
+      # The server applies its own migrations on boot, so there is no separate migrate step.
+      - name: Start the backend
+        run: |
+          # One emulator loads every screen within minutes, which trips the per-minute API limits.
+          DATABASE_URL="$SEED_DATABASE_URL" REDIS_URL=redis://localhost:6379 PORT=4000 \
+            RATE_LIMIT_MAX=100000 PROFILE_RATE_LIMIT_MAX=100000 OVERLAP_RATE_LIMIT_MAX=100000 \
+            nohup npm start > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:4000/api/ready && exit 0
+            sleep 3
+          done
+          echo "::error::Backend did not become ready"
+          tail -n 60 "$RUNNER_TEMP/backend.log"
+          exit 1
+
+      # android-finish.mjs cuts and re-encodes the recorded clips with it.
+      - name: Install ffmpeg
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; }
+          ffmpeg -version | head -n 1
+
+      - name: Install Maestro
+        run: |
+          # Pinned release zip with a checksum, as in android-e2e.yml.
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.6.1/maestro.zip"
+          echo "3440825f514f537c6a96bcf5de995780c2a4a7f83a43208fdc95d4f1fecfad3b  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME/.maestro-install"
+          echo "$HOME/.maestro-install/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The same AVD and cache key as android-e2e.yml, so both workflows share one cached image.
+      - name: Cache AVD snapshot
+        id: avd-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api34-google_apis-x86_64-v2
+
+      - name: Create AVD (cache miss only)
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          avd-name: festie-e2e
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 900
+          force-avd-creation: false
+          script: echo "AVD created and cached."
+
+      # The seed builds the demo day around 9:41 PM in a time zone where that moment has just
+      # passed, and prints the zone and the clock value the capture script gives the emulator.
+      # It also prints the numbers the captions quote, which go into the screenshot artifact.
+      - name: Seed the demo festival and the demo account
+        run: |
+          SHOTS_PASSWORD="Aa1-$(openssl rand -hex 12)"
+          echo "::add-mask::$SHOTS_PASSWORD"
+          echo "SHOTS_PASSWORD=$SHOTS_PASSWORD" >> "$GITHUB_ENV"
+          SEEDED=$(SHOTS_API_ORIGIN=http://127.0.0.1:4000 SHOTS_PASSWORD="$SHOTS_PASSWORD" \
+            node --import tsx/esm scripts/staging/seed-store-shots-android.ts --now "$(date -u +%FT%TZ)" | tail -n 1)
+          echo "$SEEDED"
+          echo "SHOTS_TIME_ZONE=$(node -p 'JSON.parse(process.argv[1]).timeZone' "$SEEDED")" >> "$GITHUB_ENV"
+          echo "SHOTS_DEVICE_CLOCK=$(node -p 'JSON.parse(process.argv[1]).deviceClock' "$SEEDED")" >> "$GITHUB_ENV"
+          echo "SHOTS_DEVICE_FIX=$(node -p 'JSON.parse(process.argv[1]).deviceFix' "$SEEDED")" >> "$GITHUB_ENV"
+          mkdir -p shots
+          node -p 'JSON.stringify(JSON.parse(process.argv[1]).facts)' "$SEEDED" > shots/facts.json
+          cat shots/facts.json
+
+      # pixel_6 renders 1080x2400. Animations stay on: the preview clips show the app's own motion.
+      # The script ends with android-finish.mjs: 24-bit 1080x2400 frames, and clips at constant 30 fps.
+      - name: Capture the screens and the clips on the emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          avd-name: festie-e2e
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 900
+          ram-size: 4096M
+          disable-animations: false
+          script: bash scripts/store-media/android-capture.sh
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-store-shots
+          path: |
+            shots/*.png
+            shots/facts.json
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: Upload raw preview clips
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-preview-raw
+          path: video/**/*.mp4
+          retention-days: 3
+          if-no-files-found: error
+
+      # The capture script deletes Maestro's logs (they hold the typed password) before this runs.
+      - name: Upload debug pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-store-shots-debug
+          path: |
+            debug/**/*.png
+            debug/logcat-rn.txt
+          retention-days: 1
+          if-no-files-found: ignore
+
+      - name: Show the backend log tail on failure
+        if: failure()
+        run: tail -n 80 "$RUNNER_TEMP/backend.log" || true

@@ -1,0 +1,9 @@
+# Preview beats 4 and 5 (android-store-shots.yml): hold the screen while the capture script records it.
+# Env: WAIT (text regex that proves the screen is still the expected one).
+appId: us.festie.app
+---
+- extendedWaitUntil:
+    visible: "${WAIT}"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 7000

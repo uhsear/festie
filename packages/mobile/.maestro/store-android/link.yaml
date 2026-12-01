@@ -1,0 +1,11 @@
+# Store-capture helper (android-store-shots.yml): open one deep link in the signed-in app and wait
+# until it has settled. The capture script takes the screenshot afterwards.
+# Env: LINK (deep link), WAIT (text regex that proves the screen loaded).
+appId: us.festie.app
+---
+- openLink: "${LINK}"
+- extendedWaitUntil:
+    visible: "${WAIT}"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 6000

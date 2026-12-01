@@ -1,0 +1,22 @@
+# Spare store frame (android-store-shots.yml): the hero set's screen, scrolled to the clash prompt.
+# It is the one place the app prints the leave-at time that the Now & Next caption quotes.
+appId: us.festie.app
+---
+- openLink: "festie://set/demo-moonlit-orchard-ninth-floor-collective"
+- extendedWaitUntil:
+    visible:
+      id: "set-sheet"
+    timeout: 30000
+# The set opens as a half-height sheet. Drag inside it, so the sheet scrolls and not the screen behind.
+- swipe:
+    start: 50%, 90%
+    end: 50%, 30%
+    duration: 800
+- scrollUntilVisible:
+    element:
+      text: "Stay at.*"
+    centerElement: true
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
