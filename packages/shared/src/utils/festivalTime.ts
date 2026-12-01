@@ -48,7 +48,7 @@ export function resolveFestivalTimeZone(festival: { timeZone?: string | null } |
 type DatedFestival = { startDate?: string | null; endDate?: string | null; timeZone?: string | null };
 
 /** What the picker order needs: a name for the undated tie-break, plus the dated fields. */
-export type PickerFestival = DatedFestival & { name: string };
+type PickerFestival = DatedFestival & { name: string };
 
 /** Festival-like object that may carry inline days (e.g. from the list endpoint). */
 interface FestivalWithDays extends Festival {
@@ -141,7 +141,7 @@ export function pickDefaultFestival<T extends Festival>(festivals: readonly T[],
   return sortFestivalsForPicker(festivals, now)[0];
 }
 
-export type FestivalLoadState = 'ready' | 'loading' | 'error' | 'none';
+type FestivalLoadState = 'ready' | 'loading' | 'error' | 'none';
 
 /** What a festival screen shows when it has no data yet: a spinner, the load error, or "no festival". */
 export function festivalLoadState(s: {
@@ -270,7 +270,7 @@ export function listTimeZones(current?: string | null): string[] {
 }
 
 /** The six US zones that most festivals use, with a name a promoter recognizes. */
-export const MAIN_US_TIME_ZONES: ReadonlyArray<{ value: string; label: string }> = [
+const MAIN_US_TIME_ZONES: ReadonlyArray<{ value: string; label: string }> = [
   { value: 'America/New_York', label: 'Eastern Time (New York, Orlando)' },
   { value: 'America/Chicago', label: 'Central Time (Chicago, Nashville)' },
   { value: 'America/Denver', label: 'Mountain Time (Denver)' },
@@ -310,7 +310,7 @@ export function groupFestivalsByStatus<F extends PickerFestival>(
   return groups;
 }
 
-export interface FestivalPickerSection<F> {
+interface FestivalPickerSection<F> {
   key: 'live' | 'upcoming' | 'undated' | 'past';
   heading: string;
   items: F[];

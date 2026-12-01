@@ -6,7 +6,7 @@ import { lineupCoveringSets, lineupSetWhen } from './lineup';
 // mobile will in phase A5, so the two read one rule. The marks themselves live on the profile
 // (signed in) or in guestInterests (guest); the server converts open marks into picks.
 
-export type InterestRowStatus =
+type InterestRowStatus =
   /** No set covers the act yet. */
   | 'waiting'
   /** A set covers it but the mark is still open: conversion has not run, or the picks were full. */

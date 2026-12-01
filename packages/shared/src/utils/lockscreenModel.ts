@@ -66,7 +66,7 @@ const FOOTER_BASELINE = 0.945;
 export const LOCKSCREEN_FOOTER_MAX = 33;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export const LOCKSCREEN_PALETTES: Record<LockscreenTheme, LockscreenPalette> = {
+const LOCKSCREEN_PALETTES: Record<LockscreenTheme, LockscreenPalette> = {
   dark: {
     text: '#eaeaf2', text2: '#9999bb', muted: '#8787a8', surface: '#17171f', border: '#26263a',
     must: colors.priority.must, want: colors.priority.want, maybe: '#c8c8cf', clash: '#b4b4d4',
@@ -142,7 +142,7 @@ export const inkOn = (fill: string) =>
 // Calibrated on Clash Display 600-700, measured on staging and local renders: capitals run wider than lowercase.
 const glyphEm = (ch: string) => (ch === ' ' ? 0.3 : ch !== ch.toLowerCase() ? 0.76 : 0.6);
 /** The real font may run a little wider than the table; every width check leaves this much room. */
-export const FIT_SLACK = 1.06;
+const FIT_SLACK = 1.06;
 export const wordWidthU = (word: string, sizeU: number) => [...word].reduce((sum, ch) => sum + glyphEm(ch), 0) * sizeU * FIT_SLACK;
 
 /** Largest size from `startU` down to `floorU` (steps of 0.2u) at which the longest word fits `widthU`. */
@@ -247,7 +247,7 @@ export function paginateRows(rowHeightsU: number[], availU: number): Array<[numb
   return paginateBy(rowHeightsU.length, (a, b) => rowHeightsU.slice(a, b).reduce((x, y) => x + y, 0) <= availU + 1e-9);
 }
 
-export interface GridPagePlan {
+interface GridPagePlan {
   /** Festival-day minutes, whole hours. */
   startMinute: number;
   endMinute: number;

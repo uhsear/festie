@@ -9,7 +9,7 @@
 import { api, ApiClientError } from './api';
 import type { BackfillReportInput } from '../utils/artistBackfillReview';
 
-export interface AdminArtist {
+interface AdminArtist {
   id: string;
   name: string;
   /** The note that tells same-name artists apart. Empty when there is none. */
@@ -45,9 +45,9 @@ export interface ArtistCandidate {
   lastFestival: { id: string; name: string } | null;
 }
 
-export type ArtistMatchOutcome = 'linked' | 'pick' | 'new';
+type ArtistMatchOutcome = 'linked' | 'pick' | 'new';
 
-export interface ArtistMatchResult {
+interface ArtistMatchResult {
   name: string;
   outcome: ArtistMatchOutcome;
   candidates: ArtistCandidate[];
@@ -62,7 +62,7 @@ export interface ArtistChanges {
   removeLinks?: string[];
 }
 
-export interface ArtistImpactFestival {
+interface ArtistImpactFestival {
   id: string;
   name: string;
   published: boolean;
@@ -90,7 +90,7 @@ export interface SpotifyCandidateRow {
   singleExact: boolean;
 }
 
-export interface SpotifyCandidatesResult {
+interface SpotifyCandidatesResult {
   artists: SpotifyCandidateRow[];
   /** Artists without a Spotify link that this run left out. Run it again after the editor links or skips these. */
   notSearched: number;
@@ -98,7 +98,7 @@ export interface SpotifyCandidatesResult {
   searchFailed: number;
 }
 
-export type SpotifyPickStatus = 'saved' | 'shared' | 'changed' | 'taken' | 'unavailable' | 'error';
+type SpotifyPickStatus = 'saved' | 'shared' | 'changed' | 'taken' | 'unavailable' | 'error';
 
 export interface SpotifyPickResult {
   artistId: string;
@@ -131,7 +131,7 @@ export interface ArtistMergePick {
   links?: Record<string, MergeSide>;
 }
 
-export interface ArtistMergeCounts {
+interface ArtistMergeCounts {
   festivals: number;
   sets: number;
   lineupEntries: number;
@@ -246,7 +246,7 @@ export function refreshSpotifyDetails(festivalId: string): Promise<SpotifyRefres
   return api.post<SpotifyRefreshResult>('/admin/artists/spotify-refresh', { festivalId }, { timeoutMs: 120_000 });
 }
 
-export interface SpotifyStaleRefreshResult {
+interface SpotifyStaleRefreshResult {
   checked: number;
   updated: number;
   unchanged: number;
@@ -289,7 +289,7 @@ export function artistTitle(artist: { name: string; label?: string }): string {
   return artist.label ? `${artist.name} (${artist.label})` : artist.name;
 }
 
-export type ArtistBackfillMode = 'dry-run' | 'run' | 'verify';
+type ArtistBackfillMode = 'dry-run' | 'run' | 'verify';
 
 export interface ArtistBackfillVerify {
   ok: boolean;
@@ -305,7 +305,7 @@ export interface ArtistBackfillRunResult {
   conflicts: unknown[] | number;
 }
 
-export interface ArtistBackfillResponse {
+interface ArtistBackfillResponse {
   mode: ArtistBackfillMode;
   report?: BackfillReportInput;
   planHash?: string;

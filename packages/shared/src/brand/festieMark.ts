@@ -72,7 +72,7 @@ export function festieMarkStepsSvgBody(fills: FestieMarkFills): string {
 }
 
 /** Under this size (px) the small master replaces the main mark. */
-export const FESTIE_MARK_SMALL_BELOW_PX = 32;
+const FESTIE_MARK_SMALL_BELOW_PX = 32;
 
 export interface FestieMarkPart {
   fill: string;

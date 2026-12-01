@@ -39,7 +39,7 @@ export function isQueueEntryExpired(createdAt: number | undefined, now = Date.no
   return now - (createdAt || 0) >= MAX_QUEUE_AGE_MS;
 }
 
-export type QueuedMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+type QueuedMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface QueuedMutation {
   clientId: string;
@@ -207,7 +207,7 @@ export async function hydrateFailedSync(): Promise<void> {
   }
 }
 
-export function removePersistedFailed(clientId: string): Promise<void> {
+function removePersistedFailed(clientId: string): Promise<void> {
   return withQueueLock(async () => {
     try {
       const storage = getStorage();
@@ -302,7 +302,7 @@ function shortError(err: unknown): string {
  * are unchanged. Errors in the reconciler are swallowed so they can never break
  * the drain/no-silent-drops contract — the reload-dedup safety net still runs.
  */
-export type CreateReconciler = (clientId: string, serverResponse: unknown) => void;
+type CreateReconciler = (clientId: string, serverResponse: unknown) => void;
 
 const _createReconcilers = new Set<CreateReconciler>();
 

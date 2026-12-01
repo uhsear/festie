@@ -12,7 +12,7 @@ import { joinedArtistNames, searchMatcher } from './setSearch';
 
 const DAY_MS = 86_400_000;
 /** An act announced within this many days of now carries the "New" badge. */
-export const LINEUP_NEW_DAYS = 14;
+const LINEUP_NEW_DAYS = 14;
 
 export type LineupView = 'poster' | 'az' | 'interested';
 
@@ -25,7 +25,7 @@ export function parseLineupView(raw: string | null | undefined): LineupView {
 }
 
 /** A festival day with the sets that fall on it. */
-export type LineupDay = FestivalDay & { sets: FestivalSet[] };
+type LineupDay = FestivalDay & { sets: FestivalSet[] };
 
 /** The store keeps sets flat with a `dayIndex`; the cover rule wants them under their day. */
 export function lineupDays(days: FestivalDay[], sets: FestivalSet[]): LineupDay[] {
@@ -37,9 +37,9 @@ export function lineupEntryName(entry: LineupEntry, separator?: string): string 
   return entry.displayName || entry.artists.map((artist) => artist.name).join(` ${separator || 'b2b'} `);
 }
 
-export type LineupBadgeKind = 'cancelled' | 'day-tba' | 'stage-time-tba' | 'not-on-timetable' | 'new';
+type LineupBadgeKind = 'cancelled' | 'day-tba' | 'stage-time-tba' | 'not-on-timetable' | 'new';
 
-export interface LineupBadge {
+interface LineupBadge {
   kind: LineupBadgeKind;
   text: string;
 }
@@ -89,7 +89,7 @@ export function lineupEntryBadge(
   return badges;
 }
 
-export interface LineupSummary {
+interface LineupSummary {
   /** Acts that are not cancelled. */
   total: number;
   /** Acts covered by at least one set, timed or not. */
@@ -162,7 +162,7 @@ export function lineupSetWhen(set: FestivalSet, days: readonly FestivalDay[], st
     .join(' · ');
 }
 
-export interface LineupSelection {
+interface LineupSelection {
   /** Entries to list, billing order, entries for the selected day first. */
   active: LineupEntry[];
   /** Cancelled entries, listed at the end. */
@@ -314,7 +314,7 @@ export function setTimesBannerKind(
 }
 
 /** The prefix on a placeholder set's id, so it can never collide with a real set id. */
-export const LINEUP_CARD_ID_PREFIX = 'lineup:';
+const LINEUP_CARD_ID_PREFIX = 'lineup:';
 
 /**
  * A set-shaped placeholder for an act that has no set yet, so it renders in the same set card as a

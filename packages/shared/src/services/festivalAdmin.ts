@@ -25,13 +25,13 @@ export interface ArchivedFestival {
 }
 
 // Rows keep an index signature: the editors carry fields they do not read through a save.
-export interface AdminStage {
+interface AdminStage {
   id: string;
   name: string;
   color: string;
   [key: string]: unknown;
 }
-export interface AdminSet {
+interface AdminSet {
   id: string;
   artist?: string;
   stageId?: string;
@@ -41,7 +41,7 @@ export interface AdminSet {
   [key: string]: unknown;
 }
 // The list endpoint omits day ids, so every day field is optional.
-export interface AdminDay {
+interface AdminDay {
   id?: string;
   label?: string;
   date?: string;
@@ -95,7 +95,7 @@ export function checklistFromError(err: unknown): ChecklistItem[] | null {
   return Array.isArray(checklist) ? (checklist as ChecklistItem[]) : null;
 }
 
-export interface FestivalSaveResult {
+interface FestivalSaveResult {
   scheduleNotice?: ScheduleNotice;
   venueGuessed?: boolean;
   /** True for a save sent with `dryRun`: nothing was written. */

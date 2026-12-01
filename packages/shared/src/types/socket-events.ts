@@ -5,7 +5,7 @@ import type { Priority, CrewMemberStatus, CrewExpense, CrewMemberDay } from './d
 // ════════════════════════════════════════════════════════════════════════════════
 
 /** Presence user entry as emitted by the server's emitPresence helper. */
-export interface PresenceUser {
+interface PresenceUser {
   userId: string;
   username: string;
   avatarUrl?: string;
@@ -29,7 +29,7 @@ export interface ProfileUpdatedPayload extends VersionedPayload {
   updatedAt?: string;
 }
 
-export interface ProfileCreatedPayload extends VersionedPayload {
+interface ProfileCreatedPayload extends VersionedPayload {
   festivalId: string;
   profile: {
     id: string;
@@ -86,7 +86,7 @@ export interface CrewUpdatedPayload {
   [key: string]: unknown;
 }
 
-export interface CrewDeletedPayload {
+interface CrewDeletedPayload {
   crewId: string;
   festivalId?: string;
   /** Set when the owner deleted the crew; absent for admin deletes. */
@@ -191,7 +191,7 @@ export interface CrewStatusUpdatedPayload extends VersionedPayload {
 // ── Live Location + SOS events (ephemeral; routes/socket.ts + crew-sos.ts) ────
 
 /** client→server: declare intent to START sharing to the active crew. */
-export interface LocationSharePayload extends VersionedPayload {
+interface LocationSharePayload extends VersionedPayload {
   crewId: string;
   position?: {
     lat: number;
@@ -209,7 +209,7 @@ export interface LocationSharePayload extends VersionedPayload {
 }
 
 /** client→server: a periodic high-frequency GPS fix while sharing. */
-export interface LocationUpdatePayload extends VersionedPayload {
+interface LocationUpdatePayload extends VersionedPayload {
   crewId: string;
   lat: number;
   lng: number;
@@ -226,12 +226,12 @@ export interface LocationUpdatePayload extends VersionedPayload {
 }
 
 /** client→server: explicit opt-out of sharing. */
-export interface LocationStopPayload extends VersionedPayload {
+interface LocationStopPayload extends VersionedPayload {
   crewId: string;
 }
 
 /** client→server: late-joiner snapshot request. */
-export interface LocationSyncPayload extends VersionedPayload {
+interface LocationSyncPayload extends VersionedPayload {
   crewId: string;
 }
 
@@ -377,13 +377,13 @@ export interface ServerToClientEvents {
 // ════════════════════════════════════════════════════════════════════════════════
 
 /** Failure fields every socket ack carries when ok is false. code is the stable machine-readable value. */
-export interface SocketAckFailure {
+interface SocketAckFailure {
   error?: string;
   code?: string;
 }
 
 /** Async failure pushed on the 'error' event. code is the same vocabulary as SocketAckFailure.code. */
-export interface SocketErrorPayload {
+interface SocketErrorPayload {
   message: string;
   code?: string;
 }

@@ -34,7 +34,7 @@ import {
 } from '../realtime/revocationHandlers';
 import { crewNoticeText, festivalNoticeText } from '../utils/crewActivity';
 
-export interface UseRevocationRealtimeOptions {
+interface UseRevocationRealtimeOptions {
   /** The shared socket. Null while disconnected — the hook then does nothing. */
   socket: Socket | null;
   /** Platform navigation to the auth surface, run after local state is purged. */

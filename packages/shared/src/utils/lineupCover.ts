@@ -91,7 +91,7 @@ export function coverLineup(
   return cover;
 }
 
-export interface CandidateSet {
+interface CandidateSet {
   setId: string;
   /** Index into `days`. */
   dayIndex: number;

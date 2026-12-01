@@ -21,7 +21,7 @@ import { FESTIVAL_DAY_START_HOUR, createDateInLocalFrame, zonedWallTimeToMs } fr
 /** A `YYYY-MM-DD` day-key, exactly the shape `FestivalDay.date` carries. */
 type DayLike = Pick<FestivalDay, 'date'>;
 
-export interface MeetingOccurrence {
+interface MeetingOccurrence {
   /** The festival day-key (`YYYY-MM-DD`) this occurrence falls on. */
   dayKey: string;
   /** Absolute epoch-ms for the occurrence (TZ-resolved). */
@@ -199,7 +199,7 @@ export function festivalDayTimeOf(
   return dayIndex < 0 ? null : { dayIndex, ...tod };
 }
 
-export interface MeetingTimeDisplay {
+interface MeetingTimeDisplay {
   /** Short human label, e.g. `"daily 3:00 PM"` or `"Sat 3:00 PM"`. */
   label: string;
   /** True for a recurring point (label is a daily time, not a single instant). */

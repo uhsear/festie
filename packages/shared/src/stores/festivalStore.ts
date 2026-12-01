@@ -17,9 +17,9 @@ export { useFestivalUIStore } from './festivalUIStore';
 
 // Legacy combined types -- kept so `FestivalState`, `FestivalActions`, and
 // `FestivalStore` remain importable from this module.
-export type FestivalState = FestivalDataState & FestivalUIState;
-export type FestivalActions = FestivalDataActions & FestivalUIActions;
-export type FestivalStore = FestivalState & FestivalActions;
+type FestivalState = FestivalDataState & FestivalUIState;
+type FestivalActions = FestivalDataActions & FestivalUIActions;
+type FestivalStore = FestivalState & FestivalActions;
 
 // ── Combined hook ────────────────────────────────────────────────────────
 // Merges both stores into a single selector surface so every existing

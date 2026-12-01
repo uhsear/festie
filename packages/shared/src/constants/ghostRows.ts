@@ -5,7 +5,7 @@ import { PRIORITY_OPTIONS } from './config';
 export type GhostRowKind = 'picks' | 'crew' | 'inbox';
 
 /** A colour token path inside the shared palettes (`colors` and `colorsDaylight`). */
-export type GhostTokenPath = 'border.light' | 'text.secondary' | 'text.muted' | 'accent.aqua';
+type GhostTokenPath = 'border.light' | 'text.secondary' | 'text.muted' | 'accent.aqua';
 
 export interface GhostRow {
   /** Each app maps the glyph to its own icon set: Lucide on web, Ionicons on mobile. */

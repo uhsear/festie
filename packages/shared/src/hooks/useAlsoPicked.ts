@@ -4,7 +4,7 @@ import { useFestivalStore } from '../stores/festivalStore';
 import type { FestivalSet } from '../types';
 import { pickAlsoPicked } from '../utils/discover';
 
-export type AlsoPickedStatus = 'idle' | 'loading' | 'ready' | 'error';
+type AlsoPickedStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 const TTL_MS = 10 * 60 * 1000;
 const MAX_ENTRIES = 200;

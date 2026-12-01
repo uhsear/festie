@@ -30,7 +30,7 @@ export interface ConflictPick {
  * A tight change counts only when the walk is at least this many minutes longer
  * than the gap, so neighbouring stages do not spam warnings.
  */
-export const TIGHT_CHANGE_MIN_SHORTFALL = 5;
+const TIGHT_CHANGE_MIN_SHORTFALL = 5;
 
 /** Two picks that clash: a strict overlap, or a tight change between stages. */
 export interface ConflictPair {
@@ -67,7 +67,7 @@ interface ProfilePicks {
   picks: Record<string, Priority>;
 }
 
-export interface BuildPickConflictsInput {
+interface BuildPickConflictsInput {
   sets: FestivalSet[];
   myPicks: Record<string, Priority>;
   selectedDay: number;
@@ -268,7 +268,7 @@ export function conflictSetIds(groups: ConflictGroup[]): Set<string> {
 // different sets) and which sets two or more of them see together, clash-free.
 
 /** One set inside a split, and the crew profiles that picked it. */
-export interface CrewSplitSide {
+interface CrewSplitSide {
   set: FestivalSet;
   memberIds: string[];
 }
@@ -288,7 +288,7 @@ export interface CrewTogether {
   memberIds: string[];
 }
 
-export interface BuildCrewSplitsInput {
+interface BuildCrewSplitsInput {
   sets: FestivalSet[];
   days: FestivalDay[];
   /** Crew profiles; `id` is what `memberIds` hold. */

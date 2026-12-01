@@ -20,7 +20,7 @@ export interface CrewCompareColumn {
   color: string;
 }
 
-export interface CrewCompareRow {
+interface CrewCompareRow {
   set: FestivalSet;
   picks: Record<string, Priority | undefined>;
   pickers: number;
@@ -28,7 +28,7 @@ export interface CrewCompareRow {
   mine: Priority | undefined;
 }
 
-export interface CrewCompare {
+interface CrewCompare {
   columns: CrewCompareColumn[];
   rows: CrewCompareRow[];
   freeTogether: FreeSlot[];

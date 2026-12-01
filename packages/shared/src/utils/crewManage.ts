@@ -66,7 +66,7 @@ export function festivalLabel(f: LabelledFestival, all: readonly LabelledFestiva
   return clashes ? `${f.name} ${f.startDate.slice(0, 4)}` : f.name;
 }
 
-export interface CrewFestivalGroup {
+interface CrewFestivalGroup {
   festivalId: string | null;
   /** Null for crews whose festival is not loaded. */
   label: string | null;

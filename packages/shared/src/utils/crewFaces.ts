@@ -4,7 +4,7 @@ import type { CrewWhereabout } from './dayOf';
 import { RECENT_FIX_MS } from './mapPlace';
 
 /** A member counts as "at" a stage when their fix is this close (metres). */
-export const FACE_STAGE_RADIUS_M = 200;
+const FACE_STAGE_RADIUS_M = 200;
 
 export interface CrewFace {
   userId: string;

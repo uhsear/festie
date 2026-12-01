@@ -3,7 +3,7 @@ import type { FestivalDay, FestivalSet, Priority, Stage } from '../types/domain'
 import { artistDisplayName } from './format';
 import { buildFestivalPickConflicts } from './pickConflicts';
 
-export interface CrewPickAddedInput {
+interface CrewPickAddedInput {
   set: FestivalSet;
   priority: Priority;
   /** Every set of the festival, so overlaps resolve. */

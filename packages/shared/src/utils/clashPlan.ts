@@ -12,7 +12,7 @@ import { fmtZonedClock } from './dayOf';
 
 export const SPLIT_PLAN_PREFIX = 'Split plan: ';
 /** A split that leaves less than this much of a set is not worth offering. */
-export const SPLIT_MIN_MINUTES = 10;
+const SPLIT_MIN_MINUTES = 10;
 /** Matches the lib/config.ts MAX_NOTE_LENGTH default. */
 export const NOTE_MAX_LENGTH = 1000;
 

@@ -1,7 +1,7 @@
 import type { Priority } from '../types';
 
 /** One delta per set: a priority sets the pick, null removes it. */
-export type PickDeltas = Record<string, Priority | null>;
+type PickDeltas = Record<string, Priority | null>;
 
 /**
  * Body of a pick write. The server applies `pickDeltas` to the picks it holds, so a replayed

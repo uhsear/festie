@@ -25,7 +25,7 @@ export function buildFriendPicksAppLink(ref: string): string {
   return `festie://friend-picks?from=${encodeURIComponent(ref)}`;
 }
 
-export type CompareBucket = 'both' | 'theirs' | 'mine';
+type CompareBucket = 'both' | 'theirs' | 'mine';
 export interface ComparedSet {
   setId: string;
   artist: string;
@@ -39,7 +39,7 @@ export interface ComparedSet {
   bucket: CompareBucket;
   addable: boolean;
 }
-export interface SharedPicksComparison {
+interface SharedPicksComparison {
   days: Array<{ dayIndex: number; label: string; rows: ComparedSet[] }>;
   counts: { both: number; theirsOnly: number; mineOnly: number };
   missing: number;
