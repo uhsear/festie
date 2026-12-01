@@ -14,16 +14,23 @@
  *     context object (`avatarPool` field, consumed by close handlers).
  */
 import path from 'path';
+import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 
 import { AvatarPool } from '../avatar-pool';
 import { avatarStorage } from '../avatar-storage';
+import type { AppConfig } from '../config';
 import { ALLOWED_AVATAR_MIME_TYPES } from '../constants';
+import type { sendError as sendErrorType } from '../response';
 
 /**
  * Build avatar helpers bound to the supplied config + response helpers.
  */
-export function createAvatarHelpers({ config, sendError, ErrorCodes }: { config: any; sendError: any; ErrorCodes: any }) {
+export function createAvatarHelpers({ config, sendError, ErrorCodes }: {
+  config: Pick<AppConfig, 'PUBLIC_DIR' | 'AVATAR_MAX_UPLOAD_BYTES'>;
+  sendError: typeof sendErrorType;
+  ErrorCodes: { INVALID_INPUT: string };
+}) {
   function avatarDirPath() {
     return path.join(config.PUBLIC_DIR, 'uploads', 'avatars');
   }
@@ -32,7 +39,7 @@ export function createAvatarHelpers({ config, sendError, ErrorCodes }: { config:
     avatarStorage.ensureDir(avatarDirPath());
   }
 
-  function getAvatarFilePath(avatarKey: any) {
+  function getAvatarFilePath(avatarKey: unknown) {
     const normalizedKey = String(avatarKey || '').toLowerCase();
     if (!/^[a-f0-9]{24,64}$/.test(normalizedKey)) {
       throw new Error('Invalid avatar key');
@@ -41,11 +48,11 @@ export function createAvatarHelpers({ config, sendError, ErrorCodes }: { config:
   }
 
   const avatarPool = new AvatarPool();
-  async function processAvatarUpload(buffer: any) {
+  async function processAvatarUpload(buffer: Buffer) {
     return avatarPool.process(buffer, config);
   }
 
-  async function writeAvatarFile(avatarKey: any, buffer: any) {
+  async function writeAvatarFile(avatarKey: unknown, buffer: Buffer) {
     // Ordering is observable: the directory is ensured (and swept) before the
     // key is validated, so an invalid key still has both side effects.
     ensureAvatarDir();
@@ -53,7 +60,7 @@ export function createAvatarHelpers({ config, sendError, ErrorCodes }: { config:
     await avatarStorage.writeFileAtomic(targetPath, buffer);
   }
 
-  async function removeAvatarFile(avatarKey: any) {
+  async function removeAvatarFile(avatarKey: unknown) {
     if (!avatarKey) return;
     const targetPath = getAvatarFilePath(avatarKey);
     await avatarStorage.removeFile(targetPath);
@@ -68,9 +75,9 @@ export function createAvatarHelpers({ config, sendError, ErrorCodes }: { config:
       files: 1,
       parts: 10,
     },
-    fileFilter: (_req: any, file: any, callback: any) => {
+    fileFilter: (_req: Request, file: Express.Multer.File, callback: multer.FileFilterCallback) => {
       if (!ALLOWED_AVATAR_MIME_TYPES.has(file.mimetype)) {
-        const error: any = new Error('Only JPEG, PNG, GIF, or WebP images are allowed');
+        const error: Error & { statusCode?: number } = new Error('Only JPEG, PNG, GIF, or WebP images are allowed');
         error.statusCode = 400;
         callback(error);
         return;
@@ -79,9 +86,10 @@ export function createAvatarHelpers({ config, sendError, ErrorCodes }: { config:
     },
   });
 
-  function handleAvatarUpload(req: any, res: any, next: any) {
-    avatarUpload.single('avatar')(req, res, (error: any) => {
-      if (!error) return next();
+  function handleAvatarUpload(req: Request, res: Response, next: NextFunction) {
+    avatarUpload.single('avatar')(req, res, (uploadError?: unknown) => {
+      if (!uploadError) return next();
+      const error = uploadError as Error & { statusCode?: number };
       if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
         return sendError(res, 400, `Avatar must be ${Math.floor(config.AVATAR_MAX_UPLOAD_BYTES / (1024 * 1024))}MB or smaller`, ErrorCodes.INVALID_INPUT);
       }
