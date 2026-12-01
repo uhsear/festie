@@ -1,0 +1,380 @@
+name: iOS store screenshots
+
+# App Store screenshots of the iOS app at 6.9-inch (1320x2868), taken on a GitHub macOS runner
+# with no EAS and no production data. The runner starts its own Postgres, Redis and backend,
+# seeds the fictional demo festival (scripts/staging/seed-demo-festival.ts) plus a demo account
+# (scripts/staging/seed-store-shots-account.ts), builds the app against that local backend, signs
+# in with Maestro, opens each screen and captures it with simctl under a clean status bar.
+# The build steps copy ios-e2e.yml, which documents why each Xcode and scheme workaround exists.
+# The demo day is built around "now", so the seed step picks a festival time zone where it is daytime.
+#   gh workflow run ios-store-shots.yml --ref <branch>
+on:
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  EXPO_NO_TELEMETRY: '1'
+  SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+  # The simulator shares the host network, so the app reaches the runner's backend on loopback.
+  EXPO_PUBLIC_API_ORIGIN: http://127.0.0.1:4000
+  SHOTS_DB_NAME: festie_shots_staging
+  SHOTS_USERNAME: demo_riley
+
+permissions:
+  contents: read
+
+jobs:
+  store-shots:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      # Expo SDK 56+'s precompiled XCFrameworks need a Swift 6.2 toolchain; the image's default
+      # Xcode is older. See ios-e2e.yml.
+      - name: Select newest installed Xcode (need Swift >= 6.2)
+        run: |
+          NEWEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null \
+            | sort -t_ -k2 -V | tail -1)
+          if [ -z "$NEWEST" ]; then
+            NEWEST=/Applications/Xcode.app
+          fi
+          echo "Selecting $NEWEST"
+          sudo xcode-select -s "$NEWEST/Contents/Developer"
+          xcodebuild -version
+          swift --version
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch licensed fonts (private repo; see scripts/fetch-fonts.mjs)
+        run: node scripts/fetch-fonts.mjs
+        env:
+          FESTIE_FONTS_SSH_KEY: ${{ secrets.FESTIE_FONTS_SSH_KEY }}
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10
+          run_install: false
+
+      - name: Get pnpm store path
+        id: pnpm-store-path
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store-path.outputs.path }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('packages/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Cache CocoaPods
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            packages/mobile/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: ${{ runner.os }}-pods-${{ hashFiles('packages/pnpm-lock.yaml', 'packages/mobile/app.json') }}
+          restore-keys: |
+            ${{ runner.os }}-pods-
+
+      - name: Install workspace deps (pnpm)
+        working-directory: packages
+        run: pnpm install --frozen-lockfile
+
+      # expo-modules-jsi 58.0.24 does not compile with Swift 6.2.4 (Xcode 26.3, the newest on
+      # macos-15): "sending 'slot' risks causing data races" in JavaScriptObject.swift, even in
+      # Swift 5 mode. Hand the closure the slot's address as an integer, which is Sendable. The edit
+      # touches only this runner's install, and the step fails if the line is not found, so an
+      # upstream fix shows up as a failure to delete.
+      - name: Patch expo-modules-jsi for Swift 6.2.4
+        working-directory: packages
+        run: |
+          FILE=$(find node_modules/.pnpm -path '*expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift' | head -1)
+          echo "Patching $FILE"
+          grep -q 'try encode(JavaScriptValue.Slot(slot), runtime)' "$FILE"
+          perl -0pi -e 's/(    try runtime\._withUnsafeGuaranteedRef \{ runtime in)/    let slotAddress = UInt(bitPattern: slot)\n$1/; s/try encode\(JavaScriptValue\.Slot\(slot\), runtime\)/try encode(JavaScriptValue.Slot(UnsafeMutablePointer<facebook.jsi.Value>(bitPattern: slotAddress)!), runtime)/' "$FILE"
+          sed -n 940,952p "$FILE"
+
+      - name: Install backend deps (npm, repo root)
+        run: npm ci
+
+      # A throwaway database on the runner. The name ends in _staging so the demo seed accepts it;
+      # the production database is not reachable from a GitHub runner.
+      - name: Start Postgres and Redis
+        run: |
+          brew install postgresql@16 redis
+          echo "/opt/homebrew/opt/postgresql@16/bin" >> "$GITHUB_PATH"
+          export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"
+          brew services start postgresql@16
+          brew services start redis
+          for i in $(seq 1 30); do pg_isready -h localhost && redis-cli ping && break; sleep 2; done
+          createdb "$SHOTS_DB_NAME"
+
+      # The server applies its own migrations on boot, so there is no separate migrate step.
+      - name: Start the backend
+        run: |
+          DATABASE_URL="postgresql://localhost/$SHOTS_DB_NAME" REDIS_URL=redis://localhost:6379 PORT=4000 \
+            nohup npm start > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:4000/api/ready && exit 0
+            sleep 3
+          done
+          echo "::error::Backend did not become ready"
+          tail -n 60 "$RUNNER_TEMP/backend.log"
+          exit 1
+
+      # iPhone 17 Pro Max renders 1320x2868. Use the runner's device when it has one, else create it.
+      - name: Boot the 6.9-inch simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import sys, json
+          for devs in json.load(sys.stdin)['devices'].values():
+              for d in devs:
+                  if d['name'] in ('iPhone 17 Pro Max', 'iPhone 16 Pro Max'):
+                      print(d['udid']); sys.exit()
+          ")
+          if [ -z "$UDID" ]; then
+            RUNTIME=$(xcrun simctl list runtimes available -j | python3 -c "
+          import sys, json
+          rt = [r['identifier'] for r in json.load(sys.stdin)['runtimes'] if r['identifier'].split('.')[-1].startswith('iOS')]
+          print(sorted(rt)[-1])
+          ")
+            UDID=$(xcrun simctl create shots-iphone com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max "$RUNTIME")
+          fi
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          # Owner decision D8: store images use the dark (Stage) theme, and the app follows the system theme.
+          xcrun simctl ui "$UDID" appearance dark
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices | grep "$UDID" || true
+
+      - name: Expo prebuild (ios)
+        working-directory: packages/mobile
+        run: pnpm exec expo prebuild --platform ios --no-install
+
+      - name: CocoaPods install
+        working-directory: packages/mobile/ios
+        run: |
+          if [ -f ../Gemfile ]; then
+            (cd .. && bundle install)
+            bundle exec --gemfile=../Gemfile pod install
+          elif [ -f Gemfile ]; then
+            bundle install
+            bundle exec pod install
+          else
+            pod install
+          fi
+
+      # Prefer the app scheme over the Pod helper schemes (EASClient fails). See ios-e2e.yml.
+      - name: Detect workspace and scheme
+        id: xcode
+        working-directory: packages/mobile/ios
+        run: |
+          WORKSPACE=$(ls -d *.xcworkspace | head -1)
+          if [ -z "$WORKSPACE" ]; then
+            echo "::error::No .xcworkspace found in packages/mobile/ios after pod install."
+            exit 1
+          fi
+          WS_NAME="${WORKSPACE%.xcworkspace}"
+          SCHEME=$(xcodebuild -workspace "$WORKSPACE" -list -json \
+            | WS_NAME="$WS_NAME" python3 -c "import sys,json,os; ss=json.load(sys.stdin)['workspace']['schemes']; ws=os.environ['WS_NAME']; h={'Pods','EASClient'}; print(ws if ws in ss else next((s for s in ss if s not in h), ''))")
+          if [ -z "$SCHEME" ]; then
+            echo "::error::Could not determine a build scheme from xcodebuild -list."
+            exit 1
+          fi
+          echo "workspace=$WORKSPACE" >> "$GITHUB_OUTPUT"
+          echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
+          echo "Using workspace=$WORKSPACE scheme=$SCHEME"
+
+      # Release build for the simulator SDK, no code signing. EXPO_PUBLIC_API_ORIGIN (job env) is
+      # inlined into the JS bundle here.
+      - name: Build .app for the simulator
+        working-directory: packages/mobile/ios
+        # Expo's @ExpoModule scan has a fixed 5 s limit and times out on a busy runner.
+        # Retry the build up to twice more for that error only.
+        run: |
+          set -o pipefail
+          build() {
+            xcodebuild \
+              -workspace "${{ steps.xcode.outputs.workspace }}" \
+              -scheme "${{ steps.xcode.outputs.scheme }}" \
+              -sdk iphonesimulator \
+              -configuration Release \
+              -arch arm64 \
+              -derivedDataPath build \
+              CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+              build | tee "$GITHUB_WORKSPACE/xcodebuild.log"
+          }
+          for attempt in 1 2 3; do
+            if build; then exit 0; fi
+            if ! grep -q "Scanning for @ExpoModule classes didn't complete" "$GITHUB_WORKSPACE/xcodebuild.log"; then exit 1; fi
+            echo "::warning::Expo module scan timed out (attempt $attempt); building again."
+          done
+          exit 1
+
+      - name: Locate built .app
+        working-directory: packages/mobile/ios
+        run: |
+          APP_PATH=$(find build/Build/Products -name "*.app" -type d | head -1)
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::No .app bundle found under packages/mobile/ios/build/Build/Products. Check xcodebuild.log."
+            exit 1
+          fi
+          echo "APP_PATH=$(cd "$(dirname "$APP_PATH")" && pwd)/$(basename "$APP_PATH")" >> "$GITHUB_ENV"
+          echo "Found app: $APP_PATH"
+
+      - name: Install the app and grant location
+        run: |
+          xcrun simctl install "${{ steps.sim.outputs.udid }}" "$APP_PATH"
+          xcrun simctl privacy "${{ steps.sim.outputs.udid }}" grant location us.festie.app || true
+
+      - name: Install Maestro
+        run: |
+          # Pinned release zip with a checksum, as in ios-e2e.yml.
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.12.1/maestro.zip"
+          echo "54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME/.maestro-install"
+          echo "$HOME/.maestro-install/maestro/bin" >> "$GITHUB_PATH"
+
+      # Seeded just before the capture, because the demo day is relative to "now" and the build
+      # takes about half an hour. The clock is shifted 20 minutes ahead, so the live sets are early
+      # in their run when the shots are taken.
+      - name: Seed the demo festival and the demo account
+        run: |
+          SHOTS_PASSWORD="Aa1-$(openssl rand -hex 12)"
+          echo "::add-mask::$SHOTS_PASSWORD"
+          echo "SHOTS_PASSWORD=$SHOTS_PASSWORD" >> "$GITHUB_ENV"
+          # The demo day must not cross local midnight (03:30-20:30 local), so pick the festival
+          # time zone from the UTC hour.
+          HOUR=$(date -u +%-H)
+          if [ "$HOUR" -ge 3 ] && [ "$HOUR" -le 10 ]; then SEED_TIME_ZONE=Asia/Tokyo; else SEED_TIME_ZONE=America/Los_Angeles; fi
+          export SEED_TIME_ZONE
+          echo "Festival time zone: $SEED_TIME_ZONE"
+          export SEED_DATABASE_URL="postgresql://localhost/$SHOTS_DB_NAME" SEED_NOW_SHIFT_MINUTES=20
+          node --import tsx/esm scripts/staging/seed-demo-festival.ts
+          mkdir -p "$GITHUB_WORKSPACE/shots"
+          SHOTS_FACTS_PATH="$GITHUB_WORKSPACE/shots/facts.json" SHOTS_API_ORIGIN=http://127.0.0.1:4000 SHOTS_PASSWORD="$SHOTS_PASSWORD" \
+            node --import tsx/esm scripts/staging/seed-store-shots-account.ts
+          cat "$GITHUB_WORKSPACE/shots/facts.json"
+
+      - name: Sign in and capture the screens
+        working-directory: packages/mobile
+        env:
+          # The first run builds Maestro's XCUITest runner; give the driver a generous window.
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set -o pipefail
+          mkdir -p "$GITHUB_WORKSPACE/shots" maestro-debug
+          maestro_flow() {
+            local flow="$1"; shift
+            MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$UDID" test "$@" \
+              --test-output-dir="$PWD/maestro-debug" --debug-output="$PWD/maestro-debug" --flatten-debug-output \
+              ".maestro/$flow" 2>&1 | tee -a maestro.log
+          }
+          run_flow() {
+            if ! maestro_flow "$@"; then
+              if grep -Eq 'IOSDriverTimeoutException|iOS driver not ready' maestro.log; then
+                echo "::warning::Cold iOS driver startup failed; retrying once."
+                sleep 10
+                maestro_flow "$@"
+              else
+                return 1
+              fi
+            fi
+          }
+          # shoot <file name> <flow> [maestro args]: run the flow, then capture under the clean status bar.
+          shoot() {
+            local name="$1"; shift
+            run_flow "$@"
+            xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 \
+              --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName ""
+            sleep 2
+            xcrun simctl io "$UDID" screenshot "$GITHUB_WORKSPACE/shots/$name.png"
+          }
+          run_flow store-shots-login.yaml -e SHOTS_USERNAME="$SHOTS_USERNAME" -e SHOTS_PASSWORD="$SHOTS_PASSWORD"
+          shoot 01-lineup store-shot-link.yaml -e LINK=festie://cards -e 'WAIT=Earlier today.*'
+          shoot 02-set-sheet store-shot-sheet.yaml
+          shoot 03-timeline store-shot-timeline.yaml
+          shoot 04-grid store-shot-link.yaml -e LINK=festie://grid -e 'WAIT=.*Cinder Deck.*'
+          shoot 05-crew-plan store-shot-link.yaml -e LINK=festie://crew-plan -e 'WAIT=Meet up'
+          shoot 06-now-next store-shot-link.yaml -e LINK=festie://festival-mode -e 'WAIT=Now & Next'
+          shoot 07-map store-shot-map.yaml
+
+          # Raw App Preview footage: the storyboard's screens in order, recorded as H.264 by simctl.
+          # simctl writes a variable frame rate; the compositor makes it constant with fps=30.
+          mkdir -p "$GITHUB_WORKSPACE/preview"
+          xcrun simctl io "$UDID" recordVideo --codec h264 --force "$GITHUB_WORKSPACE/preview/preview-raw.mp4" &
+          REC=$!
+          sleep 3
+          run_flow store-shot-link.yaml -e LINK=festie://cards -e 'WAIT=Earlier today.*'; sleep 3
+          run_flow store-shot-timeline.yaml; sleep 4
+          run_flow store-shot-link.yaml -e LINK=festie://crew-plan -e 'WAIT=Meet up'; sleep 4
+          run_flow store-shot-map.yaml; sleep 5
+          run_flow store-shot-link.yaml -e LINK=festie://festival-mode -e 'WAIT=Now & Next'; sleep 6
+          kill -INT "$REC"
+          wait "$REC" || true
+          ls -l "$GITHUB_WORKSPACE/preview/preview-raw.mp4"
+
+      # App Store Connect rejects an alpha channel and any size it does not list.
+      - name: Check dimensions and strip alpha
+        run: |
+          fail=0
+          for f in shots/*.png; do
+            if [ "$(sips -g hasAlpha "$f" | awk '/hasAlpha/ {print $2}')" = "yes" ]; then
+              sips -s format jpeg -s formatOptions 100 "$f" --out "$f.jpg" >/dev/null
+              sips -s format png "$f.jpg" --out "$f" >/dev/null
+              rm "$f.jpg"
+            fi
+            W=$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}')
+            H=$(sips -g pixelHeight "$f" | awk '/pixelHeight/ {print $2}')
+            A=$(sips -g hasAlpha "$f" | awk '/hasAlpha/ {print $2}')
+            echo "$f ${W}x${H} alpha=$A"
+            if [ "$W" != "1320" ] || [ "$H" != "2868" ] || [ "$A" != "no" ]; then fail=1; fi
+          done
+          test "$fail" = 0 || { echo "::error::A screenshot is not 1320x2868 without alpha"; exit 1; }
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-store-shots
+          path: |
+            shots/*.png
+            shots/facts.json
+          retention-days: 1
+          if-no-files-found: error
+
+      # Maestro writes the typed password into its command logs, so publish only its screenshots.
+      - name: Upload raw App Preview footage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-preview-raw
+          path: preview/preview-raw.mp4
+          retention-days: 1
+          if-no-files-found: ignore
+
+      - name: Upload Maestro failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-store-shots-debug
+          path: packages/mobile/maestro-debug/**/*.png
+          retention-days: 1
+          if-no-files-found: ignore
+
+      - name: Show the backend log tail on failure
+        if: failure()
+        run: tail -n 80 "$RUNNER_TEMP/backend.log" || true
+
+      - name: Upload xcodebuild log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-store-shots-xcodebuild-log
+          path: xcodebuild.log
+          if-no-files-found: ignore

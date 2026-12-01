@@ -1,0 +1,64 @@
+# Store-screenshot setup (ios-store-shots.yml): pick the fictional demo festival and sign in as the
+# demo account on the runner-local backend. Never run it against production. The login steps
+# mirror ios-smoke.yaml, which documents why each one is needed on the iOS simulator.
+appId: us.festie.app
+onFlowComplete:
+  - takeScreenshot: screenshots/zz-login-last
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "intro-skip|festival-card-.*"
+    timeout: 90000
+- runFlow:
+    when:
+      visible:
+        id: "intro-skip"
+    commands:
+      - tapOn:
+          id: "intro-skip"
+- extendedWaitUntil:
+    visible:
+      id: "festival-card-.*"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "festival-card-demo-moonlit-orchard"
+    centerElement: true
+- tapOn:
+    id: "festival-card-demo-moonlit-orchard"
+- extendedWaitUntil:
+    visible:
+      text: "Timeline|Cards"
+    timeout: 150000
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: "festie://login"
+      - tapOn:
+          text: "^Open$"
+          optional: true
+      - extendedWaitUntil:
+          visible: "Sign in to your account"
+          timeout: 15000
+- tapOn:
+    id: "login-username-input"
+- inputText: "${SHOTS_USERNAME}"
+- tapOn:
+    text: "Sign in to your account"
+- tapOn:
+    text: "Password"
+    below:
+      text: "Password"
+- inputText: "${SHOTS_PASSWORD}"
+- tapOn:
+    text: "Sign in to your account"
+- tapOn:
+    text: "^Sign in$"
+- tapOn:
+    text: "Not Now"
+    optional: true
+- extendedWaitUntil:
+    notVisible: "Sign in to your account"
+    timeout: 30000

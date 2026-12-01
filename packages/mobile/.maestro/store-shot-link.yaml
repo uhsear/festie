@@ -1,0 +1,25 @@
+# Store-screenshot helper (ios-store-shots.yml): open one deep link in the signed-in app and wait
+# until it has settled. The workflow takes the screenshot afterwards, so the status bar override applies.
+# Env: LINK (deep link), WAIT (text regex that proves the screen loaded).
+appId: us.festie.app
+---
+# The first link after another screen is sometimes dropped on a loaded runner, so retry the whole
+# open and wait.
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: "${LINK}"
+      - tapOn:
+          text: "^Open$"
+          optional: true
+      - extendedWaitUntil:
+          visible: "${WAIT}"
+          timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 6000
+# Hide the "Find your crew" shortcuts; they push the lineup down.
+- tapOn:
+    text: "Hide these shortcuts"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000

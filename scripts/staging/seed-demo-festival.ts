@@ -20,6 +20,8 @@
  * members, a meeting point and last-known positions. Live crew dots are not database rows: post
  * CREW_FIXES to POST /api/v1/crews/:crewId/live-location as each member while the capture runs.
  * A rerun deletes the demo rows first and rebuilds them, so the times move to the new "now".
+ * SEED_TIME_ZONE (optional, default America/New_York) sets the festival time zone.
+ * SEED_NOW_SHIFT_MINUTES (optional) moves the demo clock that many minutes ahead.
  * --remove deletes the demo rows and nothing else. Demo accounts have no password: sign in to a
  * staging web or app build by setting one on staging only, never through the production site.
  *
@@ -31,7 +33,8 @@
 import { Client, Pool, type PoolClient } from 'pg';
 
 const PRODUCTION_DATABASE = 'festival_planner'; // secret-scan: allow names the guarded production database on purpose
-const TIME_ZONE = 'America/New_York';
+// SEED_TIME_ZONE lets a capture run at any hour pick a zone whose local day is mid-afternoon.
+const TIME_ZONE = process.env.SEED_TIME_ZONE || 'America/New_York';
 const FESTIVALS = ['demo-moonlit-orchard', 'demo-hush-harbor'];
 const MAIN = FESTIVALS[0]!;
 const HUSH = FESTIVALS[1]!;
@@ -568,13 +571,16 @@ async function main() {
   const databaseUrl = process.env.SEED_DATABASE_URL;
   if (!databaseUrl) throw new Error('Set SEED_DATABASE_URL to the staging database.');
   assertStagingDatabase(databaseUrl);
+  // SEED_NOW_SHIFT_MINUTES moves the demo clock ahead, so a capture taken minutes later still shows early-in-set progress.
+  const shiftMinutes = Number(process.env.SEED_NOW_SHIFT_MINUTES ?? 0);
+  if (!Number.isFinite(shiftMinutes)) throw new Error('SEED_NOW_SHIFT_MINUTES must be a number of minutes.');
   const pool = new Pool({ connectionString: databaseUrl });
   try {
     if (args.includes('--remove')) {
       await removeDemo(pool);
       process.stdout.write(JSON.stringify({ removed: [...FESTIVALS, PAST] }) + '\n');
     } else {
-      process.stdout.write(JSON.stringify(await seedDemo(pool)) + '\n');
+      process.stdout.write(JSON.stringify(await seedDemo(pool, new Date(Date.now() + shiftMinutes * 60_000))) + '\n');
     }
   } finally {
     await pool.end();
