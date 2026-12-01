@@ -155,8 +155,38 @@ async function main() {
     await pool.query(`INSERT INTO crew_members (crew_id, user_id, role) VALUES ($1, $2, 'member')`, [CREW, userId]);
     // The crew meets at 11:00 PM festival time.
     await pool.query(
-      `INSERT INTO crew_meeting_points (id, crew_id, created_by, label, location, type, meet_at, latitude, longitude, active, created_at, updated_at)
-       VALUES ('demo-mp-orchard', $1, 'demo-user-ava', 'The big oak', 'North path, past the lemonade cart', 'during', $2, 42.0308, -93.6319, TRUE, now(), now())`,
+      `
+  INSERT INTO
+    crew_meeting_points (
+      id,
+      crew_id,
+      created_by,
+      label,
+      location,
+      type,
+      meet_at,
+      latitude,
+      longitude,
+      active,
+      created_at,
+      updated_at
+    )
+  VALUES
+    (
+      'demo-mp-orchard',
+      $1,
+      'demo-user-ava',
+      'The big oak',
+      'North path, past the lemonade cart',
+      'during',
+      $2,
+      42.0308,
+      -93.6319,
+      TRUE,
+      now(),
+      now()
+    )
+`,
       [CREW, new Date(plan.capture.getTime() + 79 * 60_000)],
     );
     // The demo account joins the seeded expense, so the Money tab shows a balance to settle.
