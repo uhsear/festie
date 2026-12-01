@@ -248,11 +248,14 @@ React 19 SPA with file-based routing via TanStack Router. Built with Vite 8 and 
 | `finish-signup.tsx` | Finish sign-in with Google or Apple (`/signup/finish`) |
 | `friend-picks.tsx` | A friend's picks |
 | `inbox.tsx` | Inbox |
+| `manage.tsx` | Festivals of the signed-in user's organizations (`/manage`) |
 | `map.tsx` | Festival map |
+| `not-found.tsx` | Fallback page for any unknown path (the router's `defaultNotFoundComponent`) |
 | `plan-snapshot.tsx` | Read-only plan page opened from a plan QR (`/p`) |
 | `rate.tsx` | Rate sets |
 | `reset-password.tsx` | Set a new password |
 | `set.tsx` | Set detail (`/set/$setId`) |
+| `verify-email.tsx` | Confirm an email address from the emailed link (`/verify-email`) |
 
 ### PWA
 
