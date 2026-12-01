@@ -2101,16 +2101,6 @@ export function followFestivalCrew(): void {
   selectCrew(match.id).catch((err) => console.warn('crew follow festival failed', err));
 }
 
-// ── Last-synced selector (offline-honesty surfaces) ────────────────────────
-// The crew read-cache already tracks `_cachedAt` (epoch-ms the active crew's
-// data last loaded). Expose it as a tiny pure selector so surfaces can render an
-// honest "Updated Xm ago / offline-ready" chip without reaching into store
-// internals. Pair with `formatLastSynced` (utils/lastSynced.ts) for the label.
-// Returns null when the crew has never been cached (no honest claim to make).
-export function selectCrewLastSyncedAt(state: CrewState): number | null {
-  return state._cachedAt;
-}
-
 // ── Offline create reconciliation (Phase 2) ────────────────────────────────
 // When a queued offline POST replays successfully on reconnect, the offline
 // queue calls this with the temp clientId (which is the optimistic entity's id)

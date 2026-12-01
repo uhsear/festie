@@ -118,32 +118,6 @@ export interface LineupImportResult {
   spotifyMatched: number;
 }
 
-// Preview with the same updateExisting the commit will use, so 'update' counts match the commit.
-export function previewLineupImport(
-  festivalId: string,
-  text: string,
-  { updateExisting = false }: { updateExisting?: boolean } = {},
-): Promise<LineupImportResult> {
-  return api.post<LineupImportResult>(`/admin/festivals/${encodeURIComponent(festivalId)}/import-lineup`, {
-    text,
-    format: 'auto',
-    dryRun: true,
-    updateExisting,
-  });
-}
-
-export function commitLineupImport(
-  festivalId: string,
-  text: string,
-  { updateExisting }: { updateExisting: boolean },
-): Promise<LineupImportResult> {
-  return api.post<LineupImportResult>(`/admin/festivals/${encodeURIComponent(festivalId)}/import-lineup`, {
-    text,
-    format: 'auto',
-    updateExisting,
-  });
-}
-
 export const REAUTH_COPY = {
   title: "Confirm it's you",
   body: "Enter your password to continue. You won't be asked again for 15 minutes.",
