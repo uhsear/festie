@@ -1,0 +1,24 @@
+# Store-screenshot helper (ios-store-shots.yml): open the lineup and switch to the Timeline view.
+# A deep link to /timeline stacks a second screen over the tabs, so switch the segment instead.
+appId: us.festie.app
+---
+- openLink: "festie://cards"
+- tapOn:
+    text: "^Open$"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "segment-timeline"
+    timeout: 60000
+- tapOn:
+    id: "segment-timeline"
+- extendedWaitUntil:
+    visible:
+      id: "segment-timeline"
+      selected: true
+    timeout: 30000
+- tapOn:
+    text: "Hide these shortcuts"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000
