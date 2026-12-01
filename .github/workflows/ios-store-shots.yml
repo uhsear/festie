@@ -290,7 +290,7 @@ jobs:
           run_flow store-shots-login.yaml -e SHOTS_USERNAME="$SHOTS_USERNAME" -e SHOTS_PASSWORD="$SHOTS_PASSWORD"
           shoot 01-lineup store-shot-link.yaml -e LINK=festie://cards -e 'WAIT=Earlier today.*'
           shoot 02-set-sheet store-shot-sheet.yaml
-          shoot 03-timeline store-shot-link.yaml -e LINK=festie://timeline -e 'WAIT=Marsh Choir Collective'
+          shoot 03-timeline store-shot-link.yaml -e LINK=festie://timeline -e 'WAIT=.*Marsh Choir Collective.*'
           shoot 04-grid store-shot-link.yaml -e LINK=festie://grid -e 'WAIT=.*· Grid'
           shoot 05-crew-plan store-shot-link.yaml -e LINK=festie://crew-plan -e 'WAIT=Meet up'
           shoot 06-now-next store-shot-link.yaml -e LINK=festie://festival-mode -e 'WAIT=Now & Next'
@@ -303,7 +303,7 @@ jobs:
           REC=$!
           sleep 3
           run_flow store-shot-link.yaml -e LINK=festie://cards -e 'WAIT=Earlier today.*'; sleep 3
-          run_flow store-shot-link.yaml -e LINK=festie://timeline -e 'WAIT=Marsh Choir Collective'; sleep 4
+          run_flow store-shot-link.yaml -e LINK=festie://timeline -e 'WAIT=.*Marsh Choir Collective.*'; sleep 4
           run_flow store-shot-link.yaml -e LINK=festie://crew-plan -e 'WAIT=Meet up'; sleep 4
           run_flow store-shot-map.yaml; sleep 5
           run_flow store-shot-link.yaml -e LINK=festie://festival-mode -e 'WAIT=Now & Next'; sleep 6
