@@ -22,7 +22,7 @@ const STATIC_ASSET_PATH = /\.(?:txt|xml|json|map|js|css|png|jpe?g|gif|webp|svg|i
 
 export default function createPageRoutes(deps: RouteDeps) {
   const {
-    express, config, rateLimit, pool, log, stores, getFestivalById,
+    express, config, rateLimit, log, stores, getFestivalById,
     _sendError, _ErrorCodes,
   } = deps;
 
@@ -174,11 +174,7 @@ export default function createPageRoutes(deps: RouteDeps) {
     if (!isResetToken(token)) return res.redirect(303, EXPIRED_RESET);
     try {
       const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-      const result = await pool.query(
-        'SELECT id FROM password_reset_tokens WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()',
-        [tokenHash],
-      );
-      if (result.rows.length === 0) return res.redirect(303, EXPIRED_RESET);
+      if (!(await stores.emailTokens.findResetToken(tokenHash))) return res.redirect(303, EXPIRED_RESET);
       res.setHeader('Cache-Control', 'no-store');
       return next();
     } catch (error: any) {

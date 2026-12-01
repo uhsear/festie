@@ -13,7 +13,7 @@ const pass = (_req: any, _res: any, next: any) => next();
 
 function makeDeps(recent: { ok: boolean }) {
   const insert = mock.fn(async () => {});
-  const query = mock.fn(async () => ({ rows: [] }));
+  const query = mock.fn(async (..._args: any[]) => {});
   const del = mock.fn(async () => {});
   const deps: any = {
     config: { PUBLIC_ORIGIN: 'http://localhost:3000', RESET_TOKEN_TTL: 3600000 },
@@ -40,7 +40,7 @@ function makeDeps(recent: { ok: boolean }) {
       recent.ok ? next() : res.status(403).json({ data: null, error: { code: 'REAUTH_REQUIRED' } }),
     state: { _adminResetTokens: new Map() },
     stores: {
-      pool: { query },
+      emailTokens: { createAdminResetToken: query },
       auditLog: { insert },
       crews: { getById: async () => ({ id: 'crew-1', name: 'Crew', festivalId: 'f1' }), delete: del },
     },

@@ -353,12 +353,7 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
 
         // Store reset token in password_reset_tokens (proper table for this purpose)
         const expiresAt = new Date(Date.now() + config.RESET_TOKEN_TTL);
-        await stores.pool.query(
-          `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
-         VALUES ($1, $2, $3)
-         ON CONFLICT (token_hash) DO UPDATE SET expires_at = $3`,
-          [targetUserId, tokenHash, expiresAt.toISOString()],
-        );
+        await stores.emailTokens.createAdminResetToken(targetUserId, tokenHash, expiresAt);
 
         const resetUrl = `${config.PUBLIC_ORIGIN}/reset/${resetToken}`;
         const auditLog = createAuditLog('admin_reset_link', 'admin', {
