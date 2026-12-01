@@ -154,7 +154,7 @@ device_fix
 flow store-android/map-open.yaml || rc=1
 record beat-4 store-android/hold.yaml -e WAIT='.*'
 device_fix
-record beat-5 store-android/leave-at.yaml
+record beat-5 store-android/beat-5.yaml
 
 kill "$dots_pid" 2>/dev/null
 echo "Crew position posts:"

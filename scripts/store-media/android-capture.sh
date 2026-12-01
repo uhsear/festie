@@ -266,7 +266,7 @@ device_fix
 flow map-open.yaml || rc=1
 record beat-4 hold.yaml -e WAIT='.*'
 device_fix
-record beat-5 leave-at.yaml
+record beat-5 beat-5.yaml
 
 kill "$dots_pid" 2>/dev/null
 echo "Crew position posts:"

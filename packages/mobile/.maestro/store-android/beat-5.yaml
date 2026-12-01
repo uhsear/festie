@@ -1,0 +1,25 @@
+# Preview beat 5 (android-store-shots.yml, ios-store-shots.yml): open the hero set's screen and drag
+# it up to the clash prompt, which prints the leave-at time that the caption quotes.
+# The capture script records the screen while this flow runs. leave-at.yaml is the still's flow;
+# its search scroll is too slow for a 4 s beat.
+appId: us.festie.app
+---
+- openLink: "festie://set/demo-moonlit-orchard-ninth-floor-collective"
+# iOS asks before it opens a link in the app; Android opens it at once.
+- tapOn:
+    text: "^Open$"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "set-sheet"
+    timeout: 30000
+- swipe:
+    start: 50%, 90%
+    end: 50%, 30%
+    duration: 800
+- swipe:
+    start: 50%, 85%
+    end: 50%, 45%
+    duration: 800
+- waitForAnimationToEnd:
+    timeout: 4000
