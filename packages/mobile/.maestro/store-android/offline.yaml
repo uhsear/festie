@@ -21,3 +21,12 @@ appId: us.festie.app
     timeout: 90000
 - waitForAnimationToEnd:
     timeout: 6000
+# Back up to the start of the 11 PM hour. The capture script then puts that label right under the
+# header, so the frame starts on a card edge and holds the whole Quiet Anvil card.
+- scrollUntilVisible:
+    element:
+      text: "11 PM.*12 AM"
+    direction: UP
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 4000

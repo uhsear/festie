@@ -5,11 +5,17 @@ name: Android store screenshots
 # backend on the runner (as android-e2e.yml builds its APK), starts Postgres, Redis and the backend
 # on the runner, seeds the fictional demo festival plus a demo account
 # (scripts/staging/seed-store-shots-android.ts), then runs scripts/store-media/android-capture.sh
-# on the emulator. The frames are raw 1080x2400 captures with no caption; a later step composes them.
+# on the emulator. The frames are raw 1080x2400 captures with no caption; scripts/store-media/compose.mjs
+# composes them and reads the caption numbers from facts.json in the same artifact.
 # The APK is cached on the app sources, so a rerun that changes only flows or scripts skips Gradle.
 #   gh workflow run android-store-shots.yml --ref <branch>
 on:
   workflow_dispatch:
+    inputs:
+      map_seed:
+        description: Capture the map frame and the map clip. Turn it on when the seed has stage coordinates and a site map.
+        type: boolean
+        default: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
@@ -22,6 +28,7 @@ env:
   # seed accepts it; the production database is not reachable from a GitHub runner.
   SEED_DATABASE_URL: postgres://shots_user:shots_password@localhost:5432/festie_shots_staging
   APK: packages/mobile/android/app/build/outputs/apk/release/app-release.apk
+  SHOTS_MAP_SEED: ${{ inputs.map_seed && '1' || '0' }}
 
 permissions:
   contents: read
@@ -200,6 +207,12 @@ jobs:
           tail -n 60 "$RUNNER_TEMP/backend.log"
           exit 1
 
+      # android-finish.mjs cuts and re-encodes the recorded clips with it.
+      - name: Install ffmpeg
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; }
+          ffmpeg -version | head -n 1
+
       - name: Install Maestro
         run: |
           # Pinned release zip with a checksum, as in android-e2e.yml.
@@ -243,6 +256,7 @@ jobs:
 
       # The seed builds the demo day around 9:41 PM in a time zone where that moment has just
       # passed, and prints the zone and the clock value the capture script gives the emulator.
+      # It also prints the numbers the captions quote, which go into the screenshot artifact.
       - name: Seed the demo festival and the demo account
         run: |
           SHOTS_PASSWORD="Aa1-$(openssl rand -hex 12)"
@@ -253,8 +267,12 @@ jobs:
           echo "$SEEDED"
           echo "SHOTS_TIME_ZONE=$(node -p 'JSON.parse(process.argv[1]).timeZone' "$SEEDED")" >> "$GITHUB_ENV"
           echo "SHOTS_DEVICE_CLOCK=$(node -p 'JSON.parse(process.argv[1]).deviceClock' "$SEEDED")" >> "$GITHUB_ENV"
+          mkdir -p shots
+          node -p 'JSON.stringify(JSON.parse(process.argv[1]).facts)' "$SEEDED" > shots/facts.json
+          cat shots/facts.json
 
       # pixel_6 renders 1080x2400. Animations stay on: the preview clips show the app's own motion.
+      # The script ends with android-finish.mjs: 24-bit 1080x2400 frames, and clips at constant 30 fps.
       - name: Capture the screens and the clips on the emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -270,35 +288,14 @@ jobs:
           disable-animations: false
           script: bash scripts/store-media/android-capture.sh
 
-      # Play accepts 24-bit PNG only, and screencap writes an alpha channel. A stalled navigation
-      # shows up as two identical frames.
-      - name: Strip alpha and check the frames
-        run: |
-          node -e '
-            const fs = require("fs"), crypto = require("crypto"), sharp = require("sharp");
-            (async () => {
-              const files = fs.readdirSync("shots").filter((f) => f.endsWith(".png")).sort();
-              const seen = new Set();
-              for (const f of files) {
-                const flat = await sharp("shots/" + f).removeAlpha().png().toBuffer();
-                const meta = await sharp(flat).metadata();
-                fs.writeFileSync("shots/" + f, flat);
-                console.log(f, meta.width + "x" + meta.height, "channels=" + meta.channels, flat.length + " bytes");
-                if (meta.width !== 1080 || meta.height !== 2400 || meta.channels !== 3) throw new Error(f + " is not 1080x2400 without alpha");
-                if (flat.length > 8 * 1024 * 1024) throw new Error(f + " is over the 8 MB Play limit");
-                seen.add(crypto.createHash("sha256").update(flat).digest("hex"));
-              }
-              if (files.length < 6) throw new Error("Expected at least 6 frames, found " + files.length);
-              if (seen.size !== files.length) throw new Error("Two frames are identical; a screen did not change");
-            })().catch((e) => { console.error("::error::" + e.message); process.exit(1); });
-          '
-
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-store-shots
-          path: shots/*.png
+          path: |
+            shots/*.png
+            shots/facts.json
           retention-days: 3
           if-no-files-found: error
 
@@ -307,7 +304,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-preview-raw
-          path: video/*.mp4
+          path: video/**/*.mp4
           retention-days: 3
           if-no-files-found: error
 

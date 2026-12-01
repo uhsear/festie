@@ -4,7 +4,12 @@
 # runner-local backend up and seeded. It talks only to that backend (through 10.0.2.2) and adb.
 #
 # Env: APK, SHOTS_USERNAME, SHOTS_PASSWORD, SHOTS_TIME_ZONE, SHOTS_DEVICE_CLOCK, SEED_DATABASE_URL.
-# Output: shots/NN-name.png (raw 1080x2400 frames), video/beat-N.mp4, debug/*.png.
+# SHOTS_MAP_SEED=1 adds the map frame and the map clip. Set it only when the seed has stage
+# coordinates and a site map; without them the map screen shows its empty state.
+# Output: shots/NN-name.png (raw 1080x2400 frames, 24-bit), video/beat-N.mp4 (constant 30 fps,
+# cut to the beat lengths of video/storyboard.json), video/raw/beat-N.mp4 (as recorded), debug/*.png.
+# The status bar shows 9:41 in every frame. The store media plan asks for the true capture time;
+# the fixed clock is a deliberate change, so the frames of one run agree with each other.
 
 set -u
 
@@ -18,9 +23,10 @@ set -u
 ROOT=$PWD
 SHOTS=$ROOT/shots
 VIDEO=$ROOT/video
+RAW_VIDEO=$VIDEO/raw
 DEBUG=$ROOT/debug
 FLOWS=$ROOT/packages/mobile/.maestro/store-android
-mkdir -p "$SHOTS" "$VIDEO" "$DEBUG"
+mkdir -p "$SHOTS" "$RAW_VIDEO" "$DEBUG"
 rc=0
 
 # One clean status bar for every frame: 9:41, full battery, full signal, no notification icons.
@@ -72,6 +78,34 @@ dismiss_anr() {
   MAESTRO_CLI_NO_ANALYTICS=1 maestro test "$FLOWS/dismiss-anr.yaml" >/dev/null 2>&1 || true
 }
 
+# node_top <pattern>: the top edge, in pixels, of the first node whose text or label matches.
+node_top() {
+  adb exec-out uiautomator dump /dev/tty 2>/dev/null | tr '>' '\n' \
+    | grep -E "(text|content-desc)=\"$1\"" | head -n 1 | sed -E 's/.*bounds="\[[0-9]+,([0-9]+)\].*/\1/'
+}
+
+# scroll_to <pattern> <y>: drag the screen until the node's top edge is at y, within 6 pixels.
+# The drag is slow, so the list does not fling, and it adds the 21 pixels a drag loses at its start.
+scroll_to() {
+  local top move from
+  for _ in 1 2 3 4 5 6; do
+    top=$(node_top "$1")
+    [ -n "$top" ] || { sleep 3; top=$(node_top "$1"); }
+    [ -n "$top" ] || break
+    move=$((top - $2))
+    echo "scroll_to $1: top edge at $top, target $2"
+    [ "${move#-}" -le 6 ] && return 0
+    [ "$move" -gt 700 ] && move=700
+    [ "$move" -lt -700 ] && move=-700
+    if [ "$move" -gt 0 ]; then from=1600; move=$((move + 21)); else from=800; move=$((move - 21)); fi
+    adb shell input swipe 300 "$from" 300 $((from - move)) $((${move#-} * 10))
+    sleep 1
+  done
+  echo "::error::scroll_to: could not put \"$1\" at $2 (last top edge: ${top:-not found})"
+  rc=1
+  return 1
+}
+
 # shoot <name> <file> [maestro args]: run the flow, then capture the frame under the clean status bar.
 # shoot_optional does the same, but a failed flow only skips the frame.
 required=yes
@@ -95,6 +129,13 @@ shoot() {
     fi
     return 1
   fi
+  case $name in
+    # The festival name and the status chips leave the frame, so the Caught it button of the card
+    # under the list is clear of the SOS button.
+    05-now-next) scroll_to 'NOW' 320 ;;
+    # The 11 PM hour starts the list, right under the header: no card is cut at the top.
+    06-offline) scroll_to '11 PM[^"]*12 AM' 596 ;;
+  esac
   demo_bar "$bar"
   sleep 2
   adb exec-out screencap -p > "$SHOTS/$name.png"
@@ -114,7 +155,7 @@ record() {
   adb shell pkill -INT screenrecord
   wait "$pid"
   sleep 2 # screenrecord writes the moov atom after the signal
-  adb pull "/sdcard/$name.mp4" "$VIDEO/$name.mp4" || { echo "::error::Clip $name was not recorded"; rc=1; }
+  adb pull "/sdcard/$name.mp4" "$RAW_VIDEO/$name.mp4" || { echo "::error::Clip $name was not recorded"; rc=1; }
 }
 
 link() { flow link.yaml -e LINK="$1" -e WAIT="$2"; }
@@ -145,8 +186,11 @@ fi
 shoot 01-lineup lineup.yaml
 shoot 02-clash link.yaml -e LINK=festie://timeline -e WAIT='Marsh Choir Collective.*'
 shoot 03-crew-plan link.yaml -e LINK=festie://crew-plan -e WAIT='Meet up.*'
-# The map frame needs stage coordinates and a site map in the seed; the flow rejects the empty state.
-shoot_optional 04-map map.yaml
+if [ "${SHOTS_MAP_SEED:-0}" = 1 ]; then
+  shoot 04-map map.yaml # the flow rejects the empty state and the error state
+else
+  echo "::notice::Shot 04-map and clip beat-4 skipped: the seed has no map (SHOTS_MAP_SEED is not 1)"
+fi
 shoot 05-now-next link.yaml -e LINK=festie://festival-mode -e WAIT='Now & Next.*'
 shoot 07-expenses money.yaml
 # The Wrap frame needs an ended festival in the seed; the flow rejects the error state.
@@ -184,13 +228,19 @@ link festie://timeline 'Marsh Choir Collective.*' || rc=1
 record beat-2 beat-2.yaml
 link festie://crew-plan 'Meet up.*' || rc=1
 record beat-3 beat-3.yaml
-# Beat 4 holds the map screen as it is; the storyboard's moving crew dots need the map seed.
-flow map-open.yaml || rc=1
-record beat-4 hold.yaml -e WAIT='.*'
+# Beat 4 holds the map screen as it is. shortcut: the storyboard's moving crew dots need a
+# location driver; add it when the map seed lands.
+if [ "${SHOTS_MAP_SEED:-0}" = 1 ]; then
+  flow map-open.yaml || rc=1
+  record beat-4 hold.yaml -e WAIT='.*'
+fi
 link festie://festival-mode 'Now & Next.*' || rc=1
 record beat-5 hold.yaml -e WAIT='Now & Next.*'
 
 # Maestro writes the typed password into its logs. Keep only its pictures.
 find "$DEBUG" -type f ! -name '*.png' -delete
 adb logcat -d ReactNativeJS:V AndroidRuntime:E '*:S' | tail -n 400 > "$DEBUG/logcat-rn.txt" || true
+
+# 24-bit frames of the right size, and constant 30 fps clips cut to their beats. See the script's header.
+node scripts/store-media/android-finish.mjs --shots "$SHOTS" --raw-clips "$RAW_VIDEO" --clips "$VIDEO" || rc=1
 exit "$rc"
