@@ -79,12 +79,6 @@ export function isAllowedMapHost(host: string, extraHost?: string | string[] | n
 /** Authoring sub-modes the editor can put the map document into. */
 export type AuthoringMode = 'off' | 'stage' | 'amenity' | 'zone' | 'siteplan';
 
-/** Inbound message types RN listens for from the authoring map document. */
-export type AuthoringMessageType =
-  | 'authoring' // confirms the active AuthoringMode after __festieSetAuthoring
-  | 'map-longpress' // a placement tap reported its coordinate (shared with crew map)
-  | 'placement'; // confirms placement-armed on/off (shared with crew map)
-
 /** True for one of the recognized authoring sub-modes. */
 export function isAuthoringMode(value: unknown): value is AuthoringMode {
   return (

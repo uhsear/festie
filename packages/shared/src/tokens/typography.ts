@@ -153,6 +153,5 @@ export type FontFamily = typeof fontFamily;
 export type FontSize = typeof fontSize;
 export type LineHeight = typeof lineHeight;
 export type LetterSpacing = typeof letterSpacing;
-export type WordSpacing = typeof wordSpacing;
 export type TypeRoles = typeof typeRoles;
 export type TypeRoleName = keyof typeof typeRoles;

@@ -239,14 +239,6 @@ export interface User {
   updatedAt: string;
 }
 
-export interface AuthResponse {
-  data: {
-    user: User;
-    token?: string;
-  };
-  error?: null;
-}
-
 export interface Profile {
   id: string;
   userId: string;
@@ -363,11 +355,6 @@ export interface CrewReformOutcome {
 export interface ReformCrewResponse extends Crew {
   reformedFrom: string | null;
   reform: CrewReformOutcome;
-}
-
-/** Request body for POST /crews/:crewId/reform. */
-export interface ReformCrewRequest {
-  targetFestivalId: string;
 }
 
 export interface CrewOverlap {
