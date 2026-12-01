@@ -100,7 +100,7 @@ describe('check-media caption facts', () => {
   it('fills caption numbers from the facts, never from shots.json', () => {
     const config = loadShots();
     assert.equal(caption(config, '02-clash', facts), '45 minutes,\ntwo stages.');
-    assert.equal(caption(config, '05-now-next', facts), 'Leave at 9:05 PM.');
+    assert.equal(caption(config, '05-leave-at', facts), 'Leave at 9:05 PM.');
     for (const shot of config.shots) assert.doesNotMatch(shot.caption, /\d/, shot.id);
   });
 

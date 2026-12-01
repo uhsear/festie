@@ -2,6 +2,10 @@
 appId: us.festie.app
 ---
 - openLink: "festie://crew"
+# iOS asks before it opens a link in the app; Android opens it at once.
+- tapOn:
+    text: "^Open$"
+    optional: true
 - extendedWaitUntil:
     visible:
       id: "crew-tab-money"

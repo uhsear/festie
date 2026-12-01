@@ -3,6 +3,10 @@
 appId: us.festie.app
 ---
 - openLink: "festie://wrap?festival=demo-parkade-weekender"
+# iOS asks before it opens a link in the app; Android opens it at once.
+- tapOn:
+    text: "^Open$"
+    optional: true
 - extendedWaitUntil:
     visible: "Festival Wrap"
     timeout: 30000
