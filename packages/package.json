@@ -52,7 +52,8 @@
       "@babel/core": ">=7.29.6",
       "seroval": "~1.6.8",
       "seroval-plugins": "~1.6.8",
-      "node-forge": ">=1.4.1"
+      "node-forge": ">=1.4.1",
+      "glob@13": "^13.0.7"
     }
   },
   "devDependencies": {
