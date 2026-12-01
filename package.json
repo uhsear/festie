@@ -39,7 +39,7 @@
     "test:coverage": "c8 --config config/c8rc.json node --import tsx/esm --test --test-force-exit --test-concurrency=1 tests/*.test.ts",
     "test:e2e": "playwright test",
     "test:all": "npm test && npm run test:e2e",
-    "lint": "eslint lib/ routes/ server.ts tests/types/ scripts/",
+    "lint": "eslint --max-warnings 1 lib/ routes/ server.ts tests/types/ scripts/",
     "lint:fix": "eslint --fix lib/ routes/ server.ts tests/types/ scripts/",
     "db:backup": "bash scripts/backup-pg.sh",
     "test:db:up": "node -e \"const r=require('child_process').spawnSync('docker',['run','-d','--rm','--name','festie-test-db','-e','POSTGRES_USER=festie','-e','POSTGRES_PASSWORD=festie','-e','POSTGRES_DB=festie_test','-p','5433:5432','postgres:16-alpine'],{stdio:'inherit'});if(r.error){console.error(r.error.message);process.exit(1)}process.exit(r.status??1)\"",
