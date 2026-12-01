@@ -17,6 +17,7 @@ appId: us.festie.app
     timeout: 30000
 - takeScreenshot: money-fewest-payments
 # The caption names who paid and who owes, so the frame shows every member's balance.
-- tapOn: "(?i)everyone.s balance"
+# Android matches the visible text; iOS matches the label "Show everyone's balance".
+- tapOn: "(?i)(show )?everyone.s balance"
 - waitForAnimationToEnd:
     timeout: 6000

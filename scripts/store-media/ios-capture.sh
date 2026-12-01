@@ -92,7 +92,7 @@ record() {
 }
 
 backend_up() {
-  for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:4000/api/ready >/dev/null 2>&1 && return 0; sleep 2; done
+  for _ in $(seq 1 100); do curl -fsS http://127.0.0.1:4000/api/ready >/dev/null 2>&1 && return 0; sleep 3; done
   echo "::error::The backend did not come back after the offline frame"
   rc=1
 }
