@@ -90,7 +90,7 @@ interface SocketHandlerDeps
   > {
   config: AppConfig;
   log: Log;
-  state: { metrics?: AppState['metrics'] };
+  state: { metrics?: AppState['metrics']; timers?: AppState['timers'] };
   io: HandlerIo;
   resolveSocketToken: (socket: RealtimeSocket, explicitToken: string | null | undefined, cookieName: string) => string | null;
   validateUserSession: (token: string | null) => Promise<SocketSession | null>;
@@ -139,16 +139,6 @@ const leaveCrewEventSchema = z
     crewId: z.string().min(1).max(100),
   })
   .strip();
-
-// ════════════════════════════════════════════════════════════════════════════════
-// Cached memory usage — process.memoryUsage() is expensive on the hot path
-// (syscall per invocation). Cache with a 5-second refresh interval.
-// ════════════════════════════════════════════════════════════════════════════════
-let _cachedMemoryUsage = process.memoryUsage();
-const _memoryRefreshTimer = setInterval(() => {
-  _cachedMemoryUsage = process.memoryUsage();
-}, 5_000);
-_memoryRefreshTimer.unref();
 
 // ════════════════════════════════════════════════════════════════════════════════
 // Socket Handler Setup
@@ -222,6 +212,16 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
     redis,
   } = deps as SocketHandlerDeps;
 
+  // process.memoryUsage() is a syscall: cache it on the hot path, refresh every 5 s.
+  // Created here, not at import, so importing this module starts no timer. The
+  // shutdown handler clears everything in state.timers.
+  let cachedMemoryUsage = process.memoryUsage();
+  const memoryRefreshTimer = setInterval(() => {
+    cachedMemoryUsage = process.memoryUsage();
+  }, 5_000);
+  memoryRefreshTimer.unref();
+  state.timers?.push(memoryRefreshTimer);
+
   /** The user rooms of the members `userId` blocked: a location broadcast leaves them out. */
   async function blockedRoomsOf(userId: string): Promise<string[]> {
     return (await stores.moderation.blockedIds(userId)).map((id: string) => `user:${id}`);
@@ -248,7 +248,7 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
     }
 
     // Cheap capacity checks before DB queries
-    const heapUsed = _cachedMemoryUsage.heapUsed;
+    const heapUsed = cachedMemoryUsage.heapUsed;
     if (heapUsed > config.MAX_HEAP_BYTES * 0.75) {
       return { ok: false, error: 'Server is at capacity', code: 'SERVER_AT_CAPACITY' };
     }
