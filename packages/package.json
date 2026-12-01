@@ -53,7 +53,8 @@
       "seroval": "~1.6.8",
       "seroval-plugins": "~1.6.8",
       "node-forge": ">=1.4.1",
-      "glob@13": "^13.0.7"
+      "glob@13": "^14.0.6",
+      "cross-spawn@7": "^7.1.0"
     }
   },
   "devDependencies": {
