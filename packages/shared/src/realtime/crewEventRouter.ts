@@ -165,22 +165,6 @@ export interface SosClearedIntent {
   clearedBy: string;
 }
 
-export type CrewRealtimeIntent =
-  | HomeBaseUpdatedIntent
-  | MeetingPointUpsertIntent
-  | MeetingPointRemovedIntent
-  | PollCreatedIntent
-  | PollVotedIntent
-  | PollClosedIntent
-  | ExpensesChangedIntent
-  | PackingChangedIntent
-  | RidesChangedIntent
-  | ActivityLoggedIntent
-  | LocationPeerUpdateIntent
-  | LocationPeerStoppedIntent
-  | SosRaisedIntent
-  | SosClearedIntent;
-
 // ════════════════════════════════════════════════════════════════════════════
 // Helpers
 // ════════════════════════════════════════════════════════════════════════════
