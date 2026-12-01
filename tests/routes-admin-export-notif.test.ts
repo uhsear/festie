@@ -204,6 +204,7 @@ function makeDeps(overrides: any = {}) {
       waitingCount: 0,
     },
     stores: {
+      emailTokens: { createAdminResetToken: mock.fn(async () => {}) },
       pool: {
         query: mock.fn(async () => ({ rows: [] })),
         totalCount: 10,
