@@ -126,6 +126,8 @@ shoot() {
     # The festival name and the status chips leave the frame, so the Caught it button of the card
     # under the list is clear of the SOS button, and the frame ends on a whole crew row.
     05-now-next) adb exec-out screencap -p > "$DEBUG/05-now-next-top.png"; scroll_to 'NOW' 310 ;;
+    # The expense row moves up, clear of the SOS button, when the page can scroll.
+    07-expenses) adb exec-out screencap -p > "$DEBUG/07-expenses-top.png"; adb shell input swipe 12 1600 12 1340 2600; sleep 1 ;;
     # The 11 PM hour starts the list, right under the header: no card is cut at the top.
     06-offline) scroll_to '11 PM[^"]*12 AM' 596 ;;
   esac
@@ -214,7 +216,7 @@ device_fix
 shoot 05-now-next link.yaml -e LINK=festie://festival-mode -e WAIT='Now & Next.*'
 shoot 07-expenses money.yaml
 # A spare frame for the leave-at caption: the set screen is the one place the app prints the time.
-link festie://set/demo-moonlit-orchard-marsh-choir-collective 'Stay at.*' && adb exec-out screencap -p > "$DEBUG/05-leave-at.png"
+flow leave-at.yaml && adb exec-out screencap -p > "$DEBUG/05-leave-at.png"
 shoot 08-wrap wrap.yaml # the ended festival's Wrap; the flow rejects the error state
 
 # Shot 6 goes last among the stills: it cuts the emulator's network for real.
@@ -252,7 +254,7 @@ record beat-3 beat-3.yaml
 # Beat 4 holds the map screen as it is. shortcut: the crew dots stand still at the meeting point,
 # make drive-demo-crew.ts walk them there when the storyboard needs moving dots.
 device_fix
-flow map-open.yaml || rc=1
+flow map.yaml || rc=1
 record beat-4 hold.yaml -e WAIT='.*'
 device_fix
 link festie://festival-mode 'Now & Next.*' || rc=1

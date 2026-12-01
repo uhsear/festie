@@ -1,0 +1,16 @@
+# Spare store frame (android-store-shots.yml): the hero set's screen, scrolled to the clash prompt.
+# It is the one place the app prints the leave-at time that the Now & Next caption quotes.
+appId: us.festie.app
+---
+- openLink: "festie://set/demo-moonlit-orchard-marsh-choir-collective"
+- extendedWaitUntil:
+    visible:
+      id: "set-sheet"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: "Stay at.*"
+    centerElement: true
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 4000

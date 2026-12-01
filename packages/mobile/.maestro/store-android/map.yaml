@@ -22,6 +22,20 @@ appId: us.festie.app
                 timeout: 10000
 - assertNotVisible: "This festival isn.t mapped yet.*"
 - assertNotVisible: "The map didn.t load.*"
+# The map opens on the whole site, where the crew's dots hide the meeting-point pin. Zoom in twice
+# beside the pin (56%,52% is clear ground just east of it), then drag the pin to the middle.
+- doubleTapOn:
+    point: "56%,52%"
+- waitForAnimationToEnd:
+    timeout: 4000
+- doubleTapOn:
+    point: "56%,52%"
+- waitForAnimationToEnd:
+    timeout: 4000
+- swipe:
+    start: 30%, 75%
+    end: 66%, 75%
+    duration: 1500
 # The crew dots arrive over the socket after the map loads.
 - extendedWaitUntil:
     visible: "Ben.*"

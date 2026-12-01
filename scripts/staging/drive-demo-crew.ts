@@ -4,7 +4,7 @@
 /**
  * Keeps the demo crew's live map dots up while a store capture runs. A live dot is not a database
  * row: the server holds each member's last fix for two minutes. This script signs in as every demo
- * crew member and posts that member's CREW_FIXES point every 20 seconds until it is stopped.
+ * crew member and posts that member's position every 20 seconds until it is stopped.
  *
  *   SHOTS_API_ORIGIN=http://127.0.0.1:4000 SHOTS_PASSWORD=... \
  *     node --import tsx/esm scripts/staging/drive-demo-crew.ts
@@ -13,10 +13,23 @@
  * Never point it at production: it refuses any origin that is not a loopback address.
  */
 
-import { CREW_FIXES, PEOPLE } from './seed-demo-festival';
+import { CREW_FIXES, MEETING_POINT, PEOPLE } from './seed-demo-festival';
 
 const CREW = 'demo-crew-orchard';
 const EVERY_MS = 20_000;
+// Metres east and north of the meeting point. The seed puts these four within 10 m of the pin,
+// where their map dots cover it. A 20 m ring leaves the pin in view between them.
+const AROUND_PIN: Record<string, [number, number]> = { ben: [20, 8], cleo: [-19, -9], mika: [9, -21], tomas: [-10, 20] };
+
+function position(key: string): { lat: number; lng: number } {
+  const ring = AROUND_PIN[key];
+  if (!ring) return { lat: CREW_FIXES[key]!.latitude, lng: CREW_FIXES[key]!.longitude };
+  const metresPerDegree = 111_320;
+  return {
+    lat: MEETING_POINT.latitude + ring[1] / metresPerDegree,
+    lng: MEETING_POINT.longitude + ring[0] / (metresPerDegree * Math.cos((MEETING_POINT.latitude * Math.PI) / 180)),
+  };
+}
 
 function need(name: string): string {
   const value = process.env[name];
@@ -43,8 +56,7 @@ async function main() {
   const members: { name: string; token: string; lat: number; lng: number }[] = [];
   for (const p of PEOPLE) {
     const { data } = await post(`${origin}/api/v1/auth/login`, { username: p.name, password });
-    const fix = CREW_FIXES[p.key]!;
-    members.push({ name: p.name, token: data.token, lat: fix.latitude, lng: fix.longitude });
+    members.push({ name: p.name, token: data.token, ...position(p.key) });
   }
   for (;;) {
     const now = Date.now();
