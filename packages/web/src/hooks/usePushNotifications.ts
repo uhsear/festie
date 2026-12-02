@@ -5,7 +5,7 @@ import { useAuthStore } from '@festie/shared/stores/authStore';
 type PushPermissionState = 'granted' | 'denied' | 'default' | 'unsupported';
 type UnsupportedReason = 'browser' | 'ios-needs-install' | 'not-configured' | null;
 
-export interface UsePushNotificationsReturn {
+interface UsePushNotificationsReturn {
   isSupported: boolean;
   /** True until the hook knows whether push is supported (the VAPID key request is in flight). */
   checking: boolean;

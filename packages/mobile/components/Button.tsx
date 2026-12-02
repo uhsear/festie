@@ -23,8 +23,8 @@ import AppPressable, { type AppPressableProps } from './AppPressable';
  *   - danger    — coralStrong fill + white text
  *   - utility   — bordered input-bg tonal button (e.g. "Use my location")
  */
-export type ButtonVariant = SharedButtonVariant;
-export type ButtonSize = 'md' | 'sm';
+type ButtonVariant = SharedButtonVariant;
+type ButtonSize = 'md' | 'sm';
 
 interface ButtonProps extends Omit<AppPressableProps, 'style'> {
   label: string;

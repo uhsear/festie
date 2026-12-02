@@ -22,7 +22,7 @@ const VIEWS = SCHEDULE_VIEWS.flatMap(({ key, label }) =>
 );
 
 /** Paths the schedule switcher applies to. `/` is the cards view alias. */
-export const SCHEDULE_PATHS = ['/', '/cards', '/timeline', '/grid'] as const;
+const SCHEDULE_PATHS = ['/', '/cards', '/timeline', '/grid'] as const;
 
 export function isSchedulePath(pathname: string): boolean {
   return (SCHEDULE_PATHS as readonly string[]).includes(pathname);

@@ -376,7 +376,6 @@ describe('share routes (public surface)', { skip, concurrency: 1 }, () => {
     // limit is 30/min per IP in route source — blast 60 requests and expect at least one 429.
     let saw429 = false;
     for (let i = 0; i < 60; i++) {
-      // eslint-disable-next-line no-await-in-loop
       const res = await server.request.get(`/s/${token}`);
       if (res.status === 429) { saw429 = true; break; }
     }

@@ -6,7 +6,7 @@ export type LockscreenClock = 'normal' | 'big' | 'widgets';
  * Where the phone's own lock-screen parts sit, as fractions of screen height (and width for
  * the corner buttons). Estimates from the geometry research, not device measurements.
  */
-export const LOCK_CHROME = {
+const LOCK_CHROME = {
   date: { top: 0.075, bottom: 0.095 },
   clockTop: 0.1,
   clockBottom: { normal: 0.27, big: 0.4, widgets: 0.38 },

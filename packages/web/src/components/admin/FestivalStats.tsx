@@ -8,7 +8,7 @@ interface FestivalStat {
   totalPicks: number;
 }
 
-export interface FestivalStatsProps {
+interface FestivalStatsProps {
   stats: FestivalStat[];
   onSelect: (id: string) => void;
 }

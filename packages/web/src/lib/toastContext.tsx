@@ -26,7 +26,7 @@ interface ToastContextType {
 }
 
 /** Matches the .toast-leave animation length (--duration-fast) in animations.css. */
-export const TOAST_EXIT_MS = 120;
+const TOAST_EXIT_MS = 120;
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 

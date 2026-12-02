@@ -26,7 +26,7 @@ import type { LiveShareEndReason } from '@festie/shared/stores';
 import { decideBackgroundFix, fmtZonedClock, liveShareEndedText, resolveFestivalTimeZone } from '@festie/shared/utils';
 import type { LatLng } from '@festie/shared/utils';
 
-export const LIVE_SHARE_TASK = 'festie-live-share';
+const LIVE_SHARE_TASK = 'festie-live-share';
 
 export const BACKGROUND_SHARE_AVAILABLE = requireOptionalNativeModule('ExpoTaskManager') != null;
 

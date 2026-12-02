@@ -5,7 +5,7 @@
 import { OFFLINE_MAP_CACHE } from '@festie/shared/pwa/runtimeCaching';
 import { createBasemapEnsurer, headContentLength } from '@festie/shared/utils';
 
-export type EnsureResult = { ok: true } | { ok: false; reason: 'quota' | 'network'; bytes: number | null; freeBytes?: number | null };
+type EnsureResult = { ok: true } | { ok: false; reason: 'quota' | 'network'; bytes: number | null; freeBytes?: number | null };
 
 const MAX_ARCHIVES = 3;
 

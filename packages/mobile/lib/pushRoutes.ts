@@ -1,6 +1,6 @@
 import type { PushTarget } from '@festie/shared/utils';
 
-export type DeepLinkTarget = string | { pathname: string; params: Record<string, string> };
+type DeepLinkTarget = string | { pathname: string; params: Record<string, string> };
 
 /** The expo-router href for a resolved push target. */
 export function pushTargetHref(target: PushTarget): DeepLinkTarget {

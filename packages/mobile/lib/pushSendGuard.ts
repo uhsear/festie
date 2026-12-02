@@ -1,4 +1,4 @@
-export const PUSH_BACKOFF_MS = 60_000;
+const PUSH_BACKOFF_MS = 60_000;
 
 /** True for an HTTP 429 from the API client (limit is 5/min on /notifications/token). */
 export const isRateLimited = (e: unknown): boolean => (e as { status?: number } | null)?.status === 429;

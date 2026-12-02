@@ -44,7 +44,7 @@ export const OFFLINE_CONFIRM_MS = 5_000;
 /** How long recovered connectivity must hold before the UI believes it. */
 export const ONLINE_CONFIRM_MS = 1_000;
 
-export type FlapAction =
+type FlapAction =
   /** Apply the reported state now (first event, or nothing to protect). */
   | { type: 'commit' }
   /** Apply the reported state if it still holds after `delayMs`. */
@@ -54,7 +54,7 @@ export type FlapAction =
   /** A timer for this same target is already running — let it run out. */
   | { type: 'ignore' };
 
-export interface FlapInput {
+interface FlapInput {
   /** Connectivity as this NetInfo event reports it. */
   online: boolean;
   /** uiStore.offlineMode right now. */

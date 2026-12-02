@@ -32,7 +32,7 @@ export interface Stage {
   color: string;
 }
 
-export interface SetEditorProps {
+interface SetEditorProps {
   set: SetRow;
   dayLabel?: string;
   stages: Stage[];
