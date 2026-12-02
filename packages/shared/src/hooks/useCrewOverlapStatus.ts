@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useCrewStore } from '../stores/crewStore';
 
-export type CrewOverlapStatus = 'idle' | 'loading' | 'ready' | 'error';
+type CrewOverlapStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 const LOAD_TIMEOUT_MS = 5000;
 // The crew whose overlap is in the store from this session. The store's empty start value

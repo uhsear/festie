@@ -116,7 +116,7 @@ export function exitBalanceNotice({
 /** How long a delete stays undoable before the API call is made. */
 export const UNDO_WINDOW_MS = 5000;
 
-export interface UndoableAction {
+interface UndoableAction {
   /** Cancel the pending commit. Returns false if it already ran. */
   undo: () => boolean;
   /** Run the commit now (e.g. on unmount) instead of waiting for the timer. */
@@ -149,7 +149,7 @@ export function scheduleUndoable(commit: () => void, delayMs: number = UNDO_WIND
 
 // ── Settle up: pay first, record second ─────────────────────────────────────
 
-export interface PayOption {
+interface PayOption {
   label: 'Venmo' | 'Cash App' | 'PayPal';
   link: PaymentLink;
 }
@@ -174,7 +174,7 @@ export function confirmPaidMessage(s: CrewSettlement, formattedAmount: string): 
   return `Did you pay ${s.toName} ${formattedAmount}? This records the payment for the whole crew. Only confirm once the money has gone through.`;
 }
 
-export interface SettleUpFlow {
+interface SettleUpFlow {
   options: PayOption[];
   /** Record the settlement. Call only after the user confirms they paid. */
   confirmPaid: () => Promise<WriteOutcome>;

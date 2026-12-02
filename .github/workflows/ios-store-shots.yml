@@ -2,11 +2,11 @@ name: iOS store screenshots
 
 # App Store screenshots of the iOS app at 6.9-inch (1320x2868), taken on a GitHub macOS runner
 # with no EAS and no production data. The runner starts its own Postgres, Redis and backend,
-# seeds the fictional demo festival (scripts/staging/seed-demo-festival.ts) plus a demo account
-# (scripts/staging/seed-store-shots-account.ts), builds the app against that local backend, signs
-# in with Maestro, opens each screen and captures it with simctl under a clean status bar.
+# seeds the fictional demo festival plus a demo account (scripts/staging/seed-store-shots-android.ts,
+# shared with the Android capture), builds the app against that local backend, and runs
+# scripts/store-media/ios-capture.sh: sign-in, the eight store frames at a 9:41 PM festival-time
+# slot, and the raw App Preview clips, one per storyboard beat.
 # The build steps copy ios-e2e.yml, which documents why each Xcode and scheme workaround exists.
-# The demo day is built around "now", so the seed step picks a festival time zone where it is daytime.
 #   gh workflow run ios-store-shots.yml --ref <branch>
 on:
   workflow_dispatch:
@@ -26,7 +26,7 @@ permissions:
 jobs:
   store-shots:
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 240
     steps:
       # Expo SDK 56+'s precompiled XCFrameworks need a Swift 6.2 toolchain; the image's default
       # Xcode is older. See ios-e2e.yml.
@@ -239,85 +239,43 @@ jobs:
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME/.maestro-install"
           echo "$HOME/.maestro-install/maestro/bin" >> "$GITHUB_PATH"
 
-      # Seeded just before the capture, because the demo day is relative to "now" and the build
-      # takes about half an hour. The clock is shifted 20 minutes ahead, so the live sets are early
-      # in their run when the shots are taken.
+      # The simulator runs on the host clock, which cannot be frozen as the Android emulator's can.
+      # So the seed plans the frames for the next 9:41 PM festival-time slot that is at least
+      # 8 minutes away (the zone comes from the slot), the host moves into that zone, and
+      # ios-capture.sh waits for the slot after sign-in. See seed-store-shots-android.ts.
       - name: Seed the demo festival and the demo account
+        env:
+          SEED_DATABASE_URL: postgresql://localhost/${{ env.SHOTS_DB_NAME }}
         run: |
           SHOTS_PASSWORD="Aa1-$(openssl rand -hex 12)"
           echo "::add-mask::$SHOTS_PASSWORD"
           echo "SHOTS_PASSWORD=$SHOTS_PASSWORD" >> "$GITHUB_ENV"
-          # The demo day must not cross local midnight (03:30-20:30 local), so pick the festival
-          # time zone from the UTC hour.
-          HOUR=$(date -u +%-H)
-          if [ "$HOUR" -ge 3 ] && [ "$HOUR" -le 10 ]; then SEED_TIME_ZONE=Asia/Tokyo; else SEED_TIME_ZONE=America/Los_Angeles; fi
-          export SEED_TIME_ZONE
-          echo "Festival time zone: $SEED_TIME_ZONE"
-          export SEED_DATABASE_URL="postgresql://localhost/$SHOTS_DB_NAME" SEED_NOW_SHIFT_MINUTES=20
-          node --import tsx/esm scripts/staging/seed-demo-festival.ts
-          mkdir -p "$GITHUB_WORKSPACE/shots"
-          SHOTS_FACTS_PATH="$GITHUB_WORKSPACE/shots/facts.json" SHOTS_API_ORIGIN=http://127.0.0.1:4000 SHOTS_PASSWORD="$SHOTS_PASSWORD" \
-            node --import tsx/esm scripts/staging/seed-store-shots-account.ts
-          cat "$GITHUB_WORKSPACE/shots/facts.json"
+          SLOT=$(node -e 'const t = new Date(Date.now() + 8 * 60_000); t.setUTCSeconds(0, 0); while (t.getUTCMinutes() !== 41) t.setTime(t.getTime() + 60_000); console.log(t.toISOString())')
+          SEEDED=$(SHOTS_API_ORIGIN=http://127.0.0.1:4000 SHOTS_PASSWORD="$SHOTS_PASSWORD"             node --import tsx/esm scripts/staging/seed-store-shots-android.ts --now "$SLOT" | tail -n 1)
+          echo "$SEEDED"
+          ZONE=$(node -p 'JSON.parse(process.argv[1]).timeZone' "$SEEDED")
+          echo "SHOTS_CAPTURE_EPOCH=$(node -p 'Date.parse(JSON.parse(process.argv[1]).capture) / 1000' "$SEEDED")" >> "$GITHUB_ENV"
+          echo "SHOTS_DEVICE_FIX=$(node -p 'JSON.parse(process.argv[1]).deviceFix' "$SEEDED")" >> "$GITHUB_ENV"
+          mkdir -p shots
+          node -p 'JSON.stringify(JSON.parse(process.argv[1]).facts)' "$SEEDED" > shots/facts.json
+          cat shots/facts.json
+          # The app prints festival time with no zone label when the device is in the festival's
+          # zone. The simulator takes the host's zone when it boots, so reboot it after the change.
+          sudo ln -sf "/usr/share/zoneinfo/$ZONE" /etc/localtime
+          xcrun simctl shutdown "${{ steps.sim.outputs.udid }}"
+          xcrun simctl boot "${{ steps.sim.outputs.udid }}"
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+          echo "Host zone: $ZONE ($(date +%Z)), slot $SLOT"
 
-      - name: Sign in and capture the screens
-        working-directory: packages/mobile
+      # The shots, then the preview clips, in one script. It ends by deleting Maestro's logs, which
+      # hold the typed password.
+      - name: Capture the screens and the clips
         env:
           # The first run builds Maestro's XCUITest runner; give the driver a generous window.
           MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
           UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          set -o pipefail
-          mkdir -p "$GITHUB_WORKSPACE/shots" maestro-debug
-          maestro_flow() {
-            local flow="$1"; shift
-            MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$UDID" test "$@" \
-              --test-output-dir="$PWD/maestro-debug" --debug-output="$PWD/maestro-debug" --flatten-debug-output \
-              ".maestro/$flow" 2>&1 | tee -a maestro.log
-          }
-          run_flow() {
-            if ! maestro_flow "$@"; then
-              if grep -Eq 'IOSDriverTimeoutException|iOS driver not ready' maestro.log; then
-                echo "::warning::Cold iOS driver startup failed; retrying once."
-                sleep 10
-                maestro_flow "$@"
-              else
-                return 1
-              fi
-            fi
-          }
-          # shoot <file name> <flow> [maestro args]: run the flow, then capture under the clean status bar.
-          shoot() {
-            local name="$1"; shift
-            run_flow "$@"
-            xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 \
-              --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName ""
-            sleep 2
-            xcrun simctl io "$UDID" screenshot "$GITHUB_WORKSPACE/shots/$name.png"
-          }
-          run_flow store-shots-login.yaml -e SHOTS_USERNAME="$SHOTS_USERNAME" -e SHOTS_PASSWORD="$SHOTS_PASSWORD"
-          shoot 01-lineup store-shot-link.yaml -e LINK=festie://cards -e 'WAIT=Earlier today.*'
-          shoot 02-set-sheet store-shot-sheet.yaml
-          shoot 03-timeline store-shot-timeline.yaml
-          shoot 04-grid store-shot-link.yaml -e LINK=festie://grid -e 'WAIT=.*Cinder Deck.*'
-          shoot 05-crew-plan store-shot-link.yaml -e LINK=festie://crew-plan -e 'WAIT=Meet up'
-          shoot 06-now-next store-shot-link.yaml -e LINK=festie://festival-mode -e 'WAIT=Now & Next'
-          shoot 07-map store-shot-map.yaml
-
-          # Raw App Preview footage: the storyboard's screens in order, recorded as H.264 by simctl.
-          # simctl writes a variable frame rate; the compositor makes it constant with fps=30.
-          mkdir -p "$GITHUB_WORKSPACE/preview"
-          xcrun simctl io "$UDID" recordVideo --codec h264 --force "$GITHUB_WORKSPACE/preview/preview-raw.mp4" &
-          REC=$!
-          sleep 3
-          run_flow store-shot-link.yaml -e LINK=festie://cards -e 'WAIT=Earlier today.*'; sleep 3
-          run_flow store-shot-timeline.yaml; sleep 4
-          run_flow store-shot-link.yaml -e LINK=festie://crew-plan -e 'WAIT=Meet up'; sleep 4
-          run_flow store-shot-map.yaml; sleep 5
-          run_flow store-shot-link.yaml -e LINK=festie://festival-mode -e 'WAIT=Now & Next'; sleep 6
-          kill -INT "$REC"
-          wait "$REC" || true
-          ls -l "$GITHUB_WORKSPACE/preview/preview-raw.mp4"
+          SEED_DATABASE_URL: postgresql://localhost/${{ env.SHOTS_DB_NAME }}
+        run: bash scripts/store-media/ios-capture.sh
 
       # App Store Connect rejects an alpha channel and any size it does not list.
       - name: Check dimensions and strip alpha
@@ -345,7 +303,7 @@ jobs:
           path: |
             shots/*.png
             shots/facts.json
-          retention-days: 1
+          retention-days: 3
           if-no-files-found: error
 
       # Maestro writes the typed password into its command logs, so publish only its screenshots.
@@ -354,17 +312,17 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-preview-raw
-          path: preview/preview-raw.mp4
-          retention-days: 1
+          path: video/raw/*.mp4
+          retention-days: 3
           if-no-files-found: ignore
 
-      - name: Upload Maestro failure screenshots
-        if: failure()
+      - name: Upload debug pictures
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-store-shots-debug
-          path: packages/mobile/maestro-debug/**/*.png
-          retention-days: 1
+          path: debug/**/*.png
+          retention-days: 3
           if-no-files-found: ignore
 
       - name: Show the backend log tail on failure

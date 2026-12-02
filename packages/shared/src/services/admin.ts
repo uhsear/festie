@@ -21,13 +21,13 @@ export interface AuditEntry {
   requestId: string | null;
 }
 
-export interface AuditPage {
+interface AuditPage {
   entries: AuditEntry[];
   nextCursor: string | null;
   total: number;
 }
 
-export interface AuditFilters {
+interface AuditFilters {
   scope?: 'admin' | 'user' | 'all';
   actor?: string;
   user?: string;
@@ -36,7 +36,7 @@ export interface AuditFilters {
   to?: string;
 }
 
-export interface AuditPageParams extends AuditFilters {
+interface AuditPageParams extends AuditFilters {
   cursor?: string | null;
   limit?: number;
 }
@@ -88,9 +88,9 @@ export async function fetchAdminAnalytics(festivalId?: string): Promise<Analytic
   );
 }
 
-export type LineupRowStatus = 'new' | 'update' | 'unchanged' | 'skipped' | 'error';
+type LineupRowStatus = 'new' | 'update' | 'unchanged' | 'skipped' | 'error';
 
-export interface LineupImportCounts {
+interface LineupImportCounts {
   new: number;
   update: number;
   unchanged: number;
@@ -212,7 +212,7 @@ export function describeRemovals(r: RemovalSummary, notify = true): string {
 }
 
 /** "Cancelling X removes 2 sets and 8 picks. 12 people will be told (8 marked it, 4 picked or set a reminder on the changed sets)." */
-export function describeCancel(cancel: NonNullable<RemovalSummary['cancel']>, notify = true): string {
+function describeCancel(cancel: NonNullable<RemovalSummary['cancel']>, notify = true): string {
   const one = cancel.acts.length === 1;
   const people = cancel.picked + cancel.marked;
   const who = [
@@ -304,7 +304,7 @@ export interface AdminCrewMember {
   name: string | null;
 }
 
-export interface BulkResult {
+interface BulkResult {
   userId?: string;
   festivalId?: string;
   status: 'logged_out' | 'archived' | 'error';

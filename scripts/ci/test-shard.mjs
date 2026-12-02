@@ -3,23 +3,33 @@
 
 // Runs one CI shard of the backend suite under c8.
 // Usage: node scripts/ci/test-shard.mjs <shard> <total>
-// Files are split greedily by size, a stable proxy for run time, so every
-// shard gets a similar load and every file lands in exactly one shard.
+// Files are split greedily by measured run time (scripts/ci/test-durations.json,
+// per-file milliseconds summed from the top-level spec lines of a CI run's
+// shard logs), so every shard gets a similar load and every file lands in
+// exactly one shard. A file missing from the JSON is weighed at the median of
+// the known durations; refresh the JSON from a recent run when shards drift.
 // The coverage floors are checked once, on the merged report, by the `test` job.
 
-import { mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { failedTests } from './tap-failures.mjs';
 
-function assignShards(files, total) {
-  const shards = Array.from({ length: total }, () => ({ size: 0, files: [] }));
-  const bySize = [...files].sort((a, b) => b.size - a.size || a.name.localeCompare(b.name));
-  for (const file of bySize) {
-    const lightest = shards.reduce((min, s) => (s.size < min.size ? s : min));
+// Startup cost of one node --test child, added to every file's measured time.
+const FILE_OVERHEAD_MS = 1000;
+
+export function assignShards(names, total, durations) {
+  const known = Object.values(durations).sort((a, b) => a - b);
+  const fallback = known.length ? known[Math.floor(known.length / 2)] : 0;
+  const files = names.map((name) => ({ name, weight: (durations[name] ?? fallback) + FILE_OVERHEAD_MS }));
+  const shards = Array.from({ length: total }, () => ({ weight: 0, files: [] }));
+  const heaviestFirst = files.sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name));
+  for (const file of heaviestFirst) {
+    const lightest = shards.reduce((min, s) => (s.weight < min.weight ? s : min));
     lightest.files.push(file.name);
-    lightest.size += file.size;
+    lightest.weight += file.weight;
   }
   return shards.map((s) => s.files.sort());
 }
@@ -42,8 +52,9 @@ function main() {
   const dir = 'tests';
   const files = readdirSync(dir)
     .filter((f) => f.endsWith('.test.ts'))
-    .map((f) => ({ name: path.posix.join(dir, f), size: statSync(path.join(dir, f)).size }));
-  const shards = assignShards(files, total);
+    .map((f) => path.posix.join(dir, f));
+  const durations = JSON.parse(readFileSync(new URL('./test-durations.json', import.meta.url), 'utf8'));
+  const shards = assignShards(files, total, durations);
 
   const assigned = shards.flat();
   if (assigned.length !== files.length || new Set(assigned).size !== files.length) {
@@ -88,4 +99,4 @@ function main() {
   process.exit(1);
 }
 
-main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

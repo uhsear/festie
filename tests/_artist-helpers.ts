@@ -1,5 +1,6 @@
 // Shared fixtures for the artist integration tests (artists-routes, artists-sync, artist-refs,
 // artists-concurrency). Not a test file: the test glob is tests/*.test.ts.
+import type { TestServer } from './_boot-server';
 import { Pool } from 'pg';
 import { skip } from './_test-schema';
 import { startServer, loginAdmin, TEST_DATABASE_URL, TRUSTED_MUTATION_HEADER } from './_integration-helpers';
@@ -79,7 +80,7 @@ export async function seedFestival(pool: Pool, festival: SeedFestival) {
 }
 
 export interface ArtistServer {
-  server: any;
+  server: TestServer;
   token: string;
   get(path: string): any;
   post(path: string, body?: unknown): any;

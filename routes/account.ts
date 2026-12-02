@@ -119,9 +119,11 @@ async function collectGdprData(
   }
 
   // Get crew memberships
-  if (stores?.crews?.listForUser) {
+  // shortcut: no crews store defines listForUser, so this section never runs; remove it or add the method.
+  const crewStore = stores?.crews as { listForUser?: (userId: string) => Promise<Array<Record<string, unknown>>> } | undefined;
+  if (crewStore?.listForUser) {
     try {
-      const userCrews = await stores.crews.listForUser(userId);
+      const userCrews = await crewStore.listForUser(userId);
       exportData.crews = (userCrews || []).map((c: Record<string, unknown>) => ({
         id: c.id,
         name: c.name,

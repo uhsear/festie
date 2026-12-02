@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import {
   assert,
@@ -11,11 +12,11 @@ import {
 
 const servers: any[] = [];
 
-async function savePicks(server: any, token: string, profileId: string, picks: Record<string, string>) {
+async function savePicks(server: TestServer, token: string, profileId: string, picks: Record<string, string>) {
   await server.request.put(`/api/v1/profiles/${profileId}`).set('x-user-token', token).send({ picks }).expect(200);
 }
 
-async function createCrew(server: any, token: string) {
+async function createCrew(server: TestServer, token: string) {
   const res = await server.request
     .post('/api/v1/crews')
     .set('x-user-token', token)
@@ -25,7 +26,7 @@ async function createCrew(server: any, token: string) {
   return res.body.data;
 }
 
-async function joinCrew(server: any, token: string, inviteCode: string) {
+async function joinCrew(server: TestServer, token: string, inviteCode: string) {
   await server.request
     .post('/api/v1/crews/join')
     .set('x-user-token', token)
@@ -34,12 +35,12 @@ async function joinCrew(server: any, token: string, inviteCode: string) {
     .expect(200);
 }
 
-async function getWrap(server: any, token: string, query = '') {
+async function getWrap(server: TestServer, token: string, query = '') {
   const res = await server.request.get(`/api/v1/ratings/wrap/fest-1${query}`).set('x-user-token', token).expect(200);
   return res.body.data;
 }
 
-async function markCaught(server: any, token: string, setId: string, caught: boolean | null) {
+async function markCaught(server: TestServer, token: string, setId: string, caught: boolean | null) {
   return server.request.put(`/api/v1/ratings/${setId}/caught`).set('x-user-token', token).send({ caught }).expect(200);
 }
 

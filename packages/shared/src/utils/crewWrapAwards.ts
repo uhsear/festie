@@ -1,7 +1,7 @@
 import { crewAwardLabel } from '../constants/copy';
 import type { CrewWrapData } from '../types/crewWrap';
 
-export interface CrewAwardRow {
+interface CrewAwardRow {
   userId: string;
   /** "You" for the viewer, else the member's name. */
   name: string;

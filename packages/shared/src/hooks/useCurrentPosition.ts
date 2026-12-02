@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react';
 
-export interface CurrentPositionCoords {
+interface CurrentPositionCoords {
   lat: number;
   lng: number;
   accuracy?: number;
 }
 
-export interface UseCurrentPositionReturn {
+interface UseCurrentPositionReturn {
   /** True while a `getCurrentPosition` call is in flight. */
   locating: boolean;
   /**

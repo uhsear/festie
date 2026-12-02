@@ -23,7 +23,7 @@ import { useUIStore } from '../stores/uiStore';
  * structurally (not imported from crewStore) so the realtime module stays
  * decoupled and the adapter accepts any compatible store api (incl. test doubles).
  */
-export interface CrewStoreSinkApi {
+interface CrewStoreSinkApi {
   getState: () => {
     activeCrew: { id: string } | null;
     applyHomeBaseUpdate: (crewId: string, payload: { location: string | null; time: string | null; planB?: string | null }) => void;
@@ -50,7 +50,7 @@ export interface CrewStoreSinkApi {
  * test doubles. Optional in createStoreSink — when absent, the location/SOS sink
  * methods are no-ops (a consumer that doesn't render live location).
  */
-export interface LiveLocationStoreSinkApi {
+interface LiveLocationStoreSinkApi {
   getState: () => {
     applyPeerUpdate: (peer: PeerLocation) => void;
     removePeer: (userId: string) => void;

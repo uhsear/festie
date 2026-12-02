@@ -18,7 +18,7 @@ import type {
 
 const RECONNECT_FESTIVAL_RELOAD_GAP_MS = 60_000;
 
-export interface UseRealtimeStoreSyncOptions {
+interface UseRealtimeStoreSyncOptions {
   socket: Socket | null;
   /**
    * Emit `join:festival` on connect (and now, if already connected). Web leaves
@@ -28,7 +28,7 @@ export interface UseRealtimeStoreSyncOptions {
   joinFestival?: boolean;
 }
 
-export interface UseRealtimeStoreSyncReturn {
+interface UseRealtimeStoreSyncReturn {
   /** Debounced re-read of festival, profiles and crews, for a foreground return. */
   backfill: () => void;
 }

@@ -304,6 +304,7 @@ function mountRoutes(app: Express, ctx: AppContext, deps: RouteDeps) {
           return ctx.sendError(res, 413, 'Request body too large', ctx.ErrorCodes.INVALID_INPUT);
         }
         next(err);
+        return undefined;
       }),
     clientMetricsRoutes,
   );

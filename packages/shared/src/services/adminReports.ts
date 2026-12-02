@@ -3,7 +3,7 @@ import type { ReportStatus, UserReport } from '../types/moderation';
 
 // The admin report queue (routes/admin-reports.ts, /admin/reports).
 
-export interface AdminReportPage {
+interface AdminReportPage {
   items: UserReport[];
   nextCursor: string | null;
 }

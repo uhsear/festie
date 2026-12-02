@@ -10,7 +10,7 @@ import { isValidTimeZone } from '../utils/festivalTime';
  * The backend stores booleans as 0/1, so reads are normalized to booleans.
  * DND times are 'HH:MM' (24h) strings or null.
  */
-export interface NotificationPreferences {
+interface NotificationPreferences {
   crewUpdates: boolean;
   setReminders: boolean;
   scheduleChanges: boolean;

@@ -15,13 +15,13 @@ export interface BackfillFinding {
   examples: string[];
 }
 
-export interface BackfillReview {
+interface BackfillReview {
   stop: BackfillFinding[];
   review: BackfillFinding[];
   info: { counts: Record<string, number> };
 }
 
-export interface ClassifyOptions {
+interface ClassifyOptions {
   /** Pairs of festival ids that are copies of each other: the same artist in both is expected. */
   copyPairs?: Array<[string, string]>;
   /** How many examples each finding keeps. Default 5. */

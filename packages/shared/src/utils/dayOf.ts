@@ -44,7 +44,7 @@ export interface DayOfSet {
  * - `during`: inside a festival day (or a rest day between two).
  * - `after`: past the last festival day.
  */
-export type DayOfPhase = 'none' | 'before' | 'during' | 'after';
+type DayOfPhase = 'none' | 'before' | 'during' | 'after';
 
 export interface NowNextSelection {
   phase: DayOfPhase;
@@ -111,7 +111,7 @@ export function nowPositionPercent(
   return ((nowMin - bounds.minMin) / (bounds.maxMin - bounds.minMin)) * 100;
 }
 
-export interface SelectNowNextInput {
+interface SelectNowNextInput {
   sets: FestivalSet[];
   days: ReadonlyArray<Pick<FestivalDay, 'date'>>;
   /** The user's picks. Omit (guest) to read NOW/NEXT from the whole lineup. */
@@ -191,7 +191,7 @@ export function fmtZonedClock(ms: number, timeZone?: string): string {
 }
 
 /** Short weekday plus clock, e.g. `Sat 8:00 PM`, in the festival zone. */
-export function fmtZonedDayClock(ms: number, timeZone?: string): string {
+function fmtZonedDayClock(ms: number, timeZone?: string): string {
   const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short', ...(timeZone ? { timeZone } : {}) }).format(
     new Date(ms),
   );
@@ -204,7 +204,7 @@ export function fmtZonedWeekday(ms: number, timeZone?: string): string {
 }
 
 /** `Sun, Dec 27` in the festival zone, or device-local when no zone is known. */
-export function fmtZonedDate(ms: number, timeZone?: string): string {
+function fmtZonedDate(ms: number, timeZone?: string): string {
   return new Intl.DateTimeFormat('en-US', {
     weekday: 'short',
     month: 'short',
@@ -215,7 +215,7 @@ export function fmtZonedDate(ms: number, timeZone?: string): string {
 
 const DAY_MS = 86_400_000;
 
-export interface FestivalStartCopy {
+interface FestivalStartCopy {
   /** The big figure: a countdown, or a day count once the start is half a day or more away. */
   lead?: string;
   title: string;
@@ -302,7 +302,7 @@ export function selectActiveSos(activeSosList: ReadonlyArray<SosEntry>, crewId: 
 }
 
 /** Who raised the SOS, from the viewer's side. */
-export function sosRaiserName(entry: SosEntry, selfUserId?: string | null): string {
+function sosRaiserName(entry: SosEntry, selfUserId?: string | null): string {
   return entry.userId === selfUserId ? 'You' : entry.username || 'A crew member';
 }
 
@@ -346,7 +346,7 @@ export interface CrewWhereabout {
   sos: boolean;
 }
 
-export interface SelectCrewWhereaboutsInput {
+interface SelectCrewWhereaboutsInput {
   members: ReadonlyArray<CrewMember>;
   statuses: ReadonlyArray<CrewMemberStatus>;
   peers: Readonly<Record<string, PeerLocation>>;
@@ -436,7 +436,7 @@ export interface ActiveMeet {
 // so a crew arriving late still sees where they agreed to meet.
 const MEET_GRACE_MS = 30 * 60_000;
 
-export interface SelectActiveMeetInput {
+interface SelectActiveMeetInput {
   meetingPoints: ReadonlyArray<CrewMeetingPoint>;
   crew: Pick<Crew, 'homeBaseLocation' | 'homeBaseTime'> | null | undefined;
   days: ReadonlyArray<Pick<FestivalDay, 'date'>>;

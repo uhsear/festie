@@ -21,6 +21,7 @@
  * teardown is targeted by created user id (no TRUNCATE), one planner per test.
  */
 
+import type { TestServer } from './_boot-server';
 import crypto from 'crypto';
 import { bootServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
@@ -81,14 +82,14 @@ function unique(prefix: string) {
 
 // Wraps the shared helper to track created ids for teardown and flatten the result.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function registerUser(server: any, username: string, email?: string) {
+async function registerUser(server: TestServer, username: string, email?: string) {
   const data = await registerSharedUser(server, username, DEFAULT_PASSWORD, email ? { email } : {});
   createdUserIds.push(data.user.id as string);
   return { id: data.user.id as string, token: data.token as string, username, email };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function changeEmail(server: any, token: string, email: string, password = DEFAULT_PASSWORD) {
+function changeEmail(server: TestServer, token: string, email: string, password = DEFAULT_PASSWORD) {
   return server.request
     .post('/api/v1/account/email')
     .set(TRUSTED_MUTATION_HEADER, '1')
@@ -207,7 +208,7 @@ async function insertResetToken(userId: string) {
 
 /** Confirm the signup address through the real link, so the route cache sees it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function verifySignupEmail(server: any, userId: string) {
+async function verifySignupEmail(server: TestServer, userId: string) {
   const { raw } = await stealPendingToken(userId);
   const res = await server.request.get(`/api/v1/auth/verify-email?token=${raw}`).set('Accept', 'application/json');
   assert.equal(res.status, 200, JSON.stringify(res.body));
@@ -215,7 +216,7 @@ async function verifySignupEmail(server: any, userId: string) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function resetPassword(server: any, token: string) {
+function resetPassword(server: TestServer, token: string) {
   return server.request
     .post('/api/v1/auth/reset-password')
     .set(TRUSTED_MUTATION_HEADER, '1')

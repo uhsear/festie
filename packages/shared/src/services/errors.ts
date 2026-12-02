@@ -121,7 +121,7 @@ export const MAX_EDGE_RETRIES = 5;
  *  - permanent: surface to the user and drop (4xx incl. 409, edge retries or MAX_RETRIES exhausted).
  *  - transient: keep the entry, count one retry.
  */
-export type ReplayOutcome = 'hold-network' | 'hold-edge' | 'rate-limited' | 'permanent' | 'transient';
+type ReplayOutcome = 'hold-network' | 'hold-edge' | 'rate-limited' | 'permanent' | 'transient';
 
 /** Classify a thrown replay error. Pure: the caller owns pacing, storage and surfacing. */
 export function classifyReplayFailure(

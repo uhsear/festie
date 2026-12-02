@@ -40,14 +40,14 @@ export interface LineupImportRequest {
   moveDays?: boolean;
 }
 
-export interface LineupArtistCandidate {
+interface LineupArtistCandidate {
   id: string;
   label: string;
   hint: string;
 }
 
 /** What the server decided for one artist name of a row. */
-export interface LineupArtistResolution {
+interface LineupArtistResolution {
   name: string;
   outcome: 'existing' | 'needs_choice' | 'did_you_mean' | 'new';
   artistId?: string;
@@ -80,7 +80,7 @@ export interface LineupImportPlanRow {
   skipped?: string;
 }
 
-export interface LineupImportPlanCounts {
+interface LineupImportPlanCounts {
   new: number;
   changed: number;
   unchanged: number;
@@ -395,7 +395,7 @@ export type LineupGroupKey =
   | 'warnings'
   | 'errors';
 
-export interface LineupPlanGroup {
+interface LineupPlanGroup {
   key: LineupGroupKey;
   label: string;
   rows: LineupImportPlanRow[];

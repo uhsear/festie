@@ -104,7 +104,7 @@ export function hasSiteplan(mapConfig: FestivalMapConfig | null | undefined): bo
 }
 
 /** A render-ready MapLibre `image` source descriptor, or null when absent. */
-export interface SiteplanImageSource {
+interface SiteplanImageSource {
   /** Image URL handed to the `image` source. */
   url: string;
   /** Four [lng, lat] corners in MapLibre order (TL, TR, BR, BL). */

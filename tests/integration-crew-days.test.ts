@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import { assert, Pool, startServer, registerUser, joinFestivalProfile } from './_integration-helpers';
 
@@ -46,7 +47,7 @@ async function crewOfThree() {
   return { server, crew, point, alice, bob, charlie };
 }
 
-async function answerAndTap(server: any, crewId: string, mpId: string, token: string) {
+async function answerAndTap(server: TestServer, crewId: string, mpId: string, token: string) {
   await server.request
     .put(`/api/v1/crews/${crewId}/days`)
     .set('x-user-token', token)
@@ -64,7 +65,7 @@ async function answerAndTap(server: any, crewId: string, mpId: string, token: st
     .expect(200);
 }
 
-async function rowsFor(server: any, crewId: string, userId?: string) {
+async function rowsFor(server: TestServer, crewId: string, userId?: string) {
   const pool = new Pool({ connectionString: server.databaseUrl });
   try {
     const where = userId ? 'crew_id = $1 AND user_id = $2' : 'crew_id = $1';

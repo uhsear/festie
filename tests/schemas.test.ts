@@ -643,7 +643,7 @@ describe('responseSchemas: serialized payloads parse', () => {
   });
 
   it('festivalDepth1ResponseSchema parses a depth=1 festival payload', () => {
-    // Mirrors routes/festivals.ts depth===1 mapper exactly.
+    // Mirrors routes/festival-reads.ts depth===1 mapper exactly.
     const now = new Date().toISOString();
     const payload = {
       id: 'fest-1',
@@ -767,7 +767,7 @@ describe('responseSchemas: serialized payloads parse', () => {
   });
 
   it('festivalListItemResponseSchema parses a GET /festivals summary row', () => {
-    // Mirrors routes/festivals.ts router.get('/') mapper.
+    // Mirrors routes/festival-reads.ts router.get('/') mapper.
     const row = {
       id: 'fest-1',
       name: 'Test Fest',

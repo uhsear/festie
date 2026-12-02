@@ -85,72 +85,103 @@ async function insertNewSets(client: any, festivalId: string, inserts: LineupImp
   await insertSetsBatch(client, setRows);
 }
 
-/** The set's "moved" mark after the write. Without a day move the day key is the position. */
-async function nextImportMark(client: any, festivalId: string, setId: string, v: SetValues, ctx: MarkContext, move?: DayMove) {
-  if (!ctx.published) return null;
+type SetWrite = { setId: string; values: SetValues; move?: DayMove };
+
+/** The "moved" mark of each set after the write, read in one query. Without a day move the day key is the position. */
+async function nextImportMarks(client: any, festivalId: string, writes: SetWrite[], ctx: MarkContext) {
+  const marks = new Map<string, ReturnType<typeof nextMoveMark>>();
+  if (!ctx.published) return marks;
   const { rows } = await client.query(
-    'SELECT day_index, stage_id, start_time, end_time, moved_at, moved_from FROM festival_sets WHERE id = $1 AND festival_id = $2',
-    [setId, festivalId],
+    'SELECT id, day_index, stage_id, start_time, end_time, moved_at, moved_from FROM festival_sets WHERE id = ANY($1::text[]) AND festival_id = $2',
+    [writes.map((w) => w.setId), festivalId],
   );
-  const cur = rows[0];
-  if (!cur) return null;
-  const before: SlotAt = {
-    dayKey: `#${cur.day_index}`,
-    dayIndex: cur.day_index,
-    stageId: cur.stage_id,
-    start: cur.start_time,
-    end: cur.end_time,
-  };
-  const toDay = move ? move.to : cur.day_index;
-  const after: SlotAt = { dayKey: `#${toDay}`, dayIndex: toDay, stageId: v.stageId, start: v.startTime, end: v.endTime };
-  const prior = cur.moved_at && cur.moved_from ? { movedAt: new Date(cur.moved_at), movedFrom: cur.moved_from } : null;
-  return nextMoveMark(prior, before, after, ctx.now);
+  const current = new Map<string, any>(rows.map((row: any) => [row.id, row]));
+  for (const { setId, values: v, move } of writes) {
+    const cur = current.get(setId);
+    if (!cur) continue;
+    const before: SlotAt = {
+      dayKey: `#${cur.day_index}`,
+      dayIndex: cur.day_index,
+      stageId: cur.stage_id,
+      start: cur.start_time,
+      end: cur.end_time,
+    };
+    const toDay = move ? move.to : cur.day_index;
+    const after: SlotAt = { dayKey: `#${toDay}`, dayIndex: toDay, stageId: v.stageId, start: v.startTime, end: v.endTime };
+    const prior = cur.moved_at && cur.moved_from ? { movedAt: new Date(cur.moved_at), movedFrom: cur.moved_from } : null;
+    marks.set(setId, nextMoveMark(prior, before, after, ctx.now));
+  }
+  return marks;
 }
 
 /**
- * Writes one set. A displayName of undefined leaves the stored name alone: undo restores values
- * that an older import saved before imports wrote display names. A day move puts the set last on its new day.
+ * Writes the sets' values in one statement. A displayName of undefined leaves the stored name alone: undo restores values
+ * that an older import saved before imports wrote display names. A day move puts the set last on its new day,
+ * one set at a time, because each move reads the sort order the one before it left.
  */
-async function writeSetValues(client: any, festivalId: string, setId: string, v: SetValues, ctx: MarkContext, move?: DayMove) {
-  const mark = await nextImportMark(client, festivalId, setId, v, ctx, move);
+async function writeSetValues(client: any, festivalId: string, writes: SetWrite[], ctx: MarkContext) {
+  if (writes.length === 0) return;
+  const marks = await nextImportMarks(client, festivalId, writes, ctx);
   await client.query(
     `
-  UPDATE festival_sets
+  UPDATE festival_sets AS s
   SET
-    stage_id = $1,
-    start_time = $2,
-    end_time = $3,
-    artist = $4,
-    artists = $5,
-    link_url = $6,
-    moved_at = $9,
-    moved_from = $10,
+    stage_id = r.stage_id,
+    start_time = r.start_time,
+    end_time = r.end_time,
+    artist = r.artist,
+    artists = r.artists,
+    link_url = r.link_url,
+    moved_at = r.moved_at,
+    moved_from = r.moved_from,
     display_name = CASE
-      WHEN $11::boolean THEN $12
-      ELSE display_name
+      WHEN r.set_display_name THEN r.display_name
+      ELSE s.display_name
     END
+  FROM
+    jsonb_to_recordset($2::jsonb) AS r (
+      id text,
+      stage_id text,
+      start_time text,
+      end_time text,
+      artist text,
+      artists jsonb,
+      link_url text,
+      moved_at timestamptz,
+      moved_from jsonb,
+      set_display_name boolean,
+      display_name text
+    )
   WHERE
-    id = $7
-    AND festival_id = $8
+    s.id = r.id
+    AND s.festival_id = $1
 `,
     [
-      v.stageId,
-      v.startTime,
-      v.endTime,
-      v.artist,
-      JSON.stringify(v.artists),
-      v.linkUrl,
-      setId,
       festivalId,
-      mark ? mark.movedAt.toISOString() : null,
-      mark ? JSON.stringify(mark.movedFrom) : null,
-      v.displayName !== undefined,
-      v.displayName ?? null,
+      JSON.stringify(
+        writes.map(({ setId, values: v }) => {
+          const mark = marks.get(setId);
+          return {
+            id: setId,
+            stage_id: v.stageId,
+            start_time: v.startTime,
+            end_time: v.endTime,
+            artist: v.artist,
+            artists: v.artists,
+            link_url: v.linkUrl,
+            moved_at: mark ? mark.movedAt.toISOString() : null,
+            moved_from: mark ? mark.movedFrom : undefined,
+            set_display_name: v.displayName !== undefined,
+            display_name: v.displayName ?? null,
+          };
+        }),
+      ),
     ],
   );
-  if (!move) return;
-  await client.query(
-    `
+  for (const { setId, move } of writes) {
+    if (!move) continue;
+    await client.query(
+      `
   UPDATE festival_sets
   SET
     day_index = $3,
@@ -167,8 +198,9 @@ async function writeSetValues(client: any, festivalId: string, setId: string, v:
     id = $2
     AND festival_id = $1
 `,
-    [festivalId, setId, move.to],
-  );
+      [festivalId, setId, move.to],
+    );
+  }
 }
 
 /** Adds and replaces announced lineup entries on the locked festival row. */
@@ -397,6 +429,7 @@ async function restoreUpdatedSets(
   ctx: MarkContext,
 ) {
   const restoredIds: string[] = [];
+  const restores: SetWrite[] = [];
   const { rows: currentRows } = await client.query(
     'SELECT id, stage_id, start_time, end_time, artist, artists, link_url, display_name, day_index FROM festival_sets WHERE id = ANY($1::text[]) AND festival_id = $2',
     [updated.map((u) => u.id), festivalId],
@@ -422,10 +455,11 @@ async function restoreUpdatedSets(
       result.kept.push({ setId: u.id, artist: cur?.artist ?? u.after.artist, reason: 'edited' });
       continue;
     }
-    await writeSetValues(client, festivalId, u.id, u.before, ctx, move ? { from: move.to, to: move.from } : undefined);
+    restores.push({ setId: u.id, values: u.before, move: move ? { from: move.to, to: move.from } : undefined });
     result.restored++;
     restoredIds.push(u.id);
   }
+  await writeSetValues(client, festivalId, restores, ctx);
   await canonicalizeRestoredSets(client, festivalId, restoredIds);
 }
 
@@ -618,7 +652,7 @@ export function createLineupImportsStore(pool: Pool, { festivals }: { festivals:
         await insertNewStages(client, festivalId, writes.newStages);
         await insertNewDays(client, festivalId, writes.newDays);
         await insertNewSets(client, festivalId, writes.inserts);
-        for (const u of writes.updates) await writeSetValues(client, festivalId, u.setId, u.after, ctx, u.dayMove);
+        await writeSetValues(client, festivalId, writes.updates.map((u) => ({ setId: u.setId, values: u.after, move: u.dayMove })), ctx);
         await writeAnnounced(client, festivalId, writes.announced);
         await client.query('UPDATE festivals SET updated_at = NOW(), edited_at = NOW() WHERE id = $1', [festivalId]);
 

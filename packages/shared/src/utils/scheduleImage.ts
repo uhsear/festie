@@ -68,7 +68,7 @@ export function fitScheduleRowHeight(format: ScheduleImageFormat, rowCount: numb
   return Math.max(rowHeight, Math.min(Math.floor(room / rowCount), rowHeight * MAX_ROW_GROWTH));
 }
 
-export interface ScheduleImageRow {
+interface ScheduleImageRow {
   setId: string;
   time: string;
   endTime: string;

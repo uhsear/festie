@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import { assert, startServer, registerUser, joinFestivalProfile } from './_integration-helpers';
 
@@ -35,7 +36,7 @@ async function crewOfThree() {
   return { server, crew, alice, bob, charlie };
 }
 
-async function plan(server: any, crewId: string, token: string) {
+async function plan(server: TestServer, crewId: string, token: string) {
   return (
     await server.request.get(`/api/v1/crews/${crewId}/expenses/settlement-plan`).set('x-user-token', token).expect(200)
   ).body.data;

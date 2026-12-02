@@ -5,9 +5,9 @@ import { nudgeCrewMember, nudgeErrorMessage } from '../services/nudge';
 /** How long the button stays "sent". The server holds the real 5-minute limit; this only stops a double tap. */
 export const NUDGE_COOLDOWN_MS = 300_000;
 
-export type NudgeStatus = 'idle' | 'sending' | 'sent' | 'error';
+type NudgeStatus = 'idle' | 'sending' | 'sent' | 'error';
 
-export interface UseNudge {
+interface UseNudge {
   send: () => Promise<void>;
   status: NudgeStatus;
   message: string | null;

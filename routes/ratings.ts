@@ -162,7 +162,7 @@ export function createRatingsRoutes(deps: RouteDeps) {
     async (req: any, res: any) => {
       try {
         const { cursor, limit } = req.validatedQuery;
-        const crewId = sanitizeIdentifier(req.validatedParams.crewId);
+        const crewId = sanitizeIdentifier(req.validatedParams.crewId) as string;
         const result = await stores.ratings.getCrewRatings(crewId, req.validatedParams.festivalId, {
           cursor,
           limit,
@@ -186,7 +186,7 @@ export function createRatingsRoutes(deps: RouteDeps) {
     async (req: any, res: any) => {
       try {
         const { festivalId } = req.validatedParams;
-        const crewId = sanitizeIdentifier(req.validatedParams.crewId);
+        const crewId = sanitizeIdentifier(req.validatedParams.crewId) as string;
         // The wrap derives totalSplit/biggestSpender from the expense rows, not
         // balances: settling up zeroes every balance.
         const expenses = await stores.expenses.getByCrew(crewId);

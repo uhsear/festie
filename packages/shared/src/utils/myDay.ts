@@ -11,10 +11,10 @@ import { createDateInLocalFrame, FESTIVAL_DAY_START_HOUR, getSetTimeBounds, isSe
 // Pure (RN + web safe). Time math reuses getSetTimeBounds / meetingOccurrences,
 // so a 00:30 set and a 01:00 meet-up land after midnight of the same night.
 
-export type DayPart = 'afternoon' | 'evening' | 'late-night' | 'after-midnight';
-export const DAY_PART_ORDER: readonly DayPart[] = ['afternoon', 'evening', 'late-night', 'after-midnight'];
+type DayPart = 'afternoon' | 'evening' | 'late-night' | 'after-midnight';
+const DAY_PART_ORDER: readonly DayPart[] = ['afternoon', 'evening', 'late-night', 'after-midnight'];
 /** A free hole shorter than this does not get its own row. */
-export const MY_DAY_MIN_GAP_MINUTES = 30;
+const MY_DAY_MIN_GAP_MINUTES = 30;
 
 /** The part of a festival day a start hour (0-23) belongs to. */
 export function dayPartForHour(hour: number): DayPart {
@@ -59,7 +59,7 @@ export type MyDayItem =
   | { kind: 'meet'; key: string; meetingPointId: string; label: string; location: string; startMs: number }
   | { kind: 'gap'; key: string; minutes: number; startMs: number };
 
-export interface MyDaySection {
+interface MyDaySection {
   part: DayPart;
   title: string;
   items: MyDayItem[];

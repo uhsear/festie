@@ -1,9 +1,9 @@
 import { PRIORITY_OPTIONS } from '../constants/config';
 import type { Priority } from '../types';
 
-export type PickMenuKey = Priority | 'remove';
+type PickMenuKey = Priority | 'remove';
 
-export interface PickMenuItem {
+interface PickMenuItem {
   key: PickMenuKey;
   label: string;
   selected: boolean;

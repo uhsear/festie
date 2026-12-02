@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * Integration tests: GET /api/v1/profiles/:festivalId shows other users' picks
@@ -14,7 +15,7 @@ import { TEST_DATABASE_URL, skip } from './_test-schema';
 
 
 describe('GET /profiles/:festivalId crew-only picks', { skip, concurrency: 1 }, () => {
-  let server: any;
+  let server: TestServer;
   let alice: any;
   let bob: any;
   let carl: any;

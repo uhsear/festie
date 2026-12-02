@@ -32,6 +32,31 @@ const FEATURE = 'play-feature-1024x500';
 const NATIVE_RAW = { ios: { width: 1320, height: 2868 }, android: { width: 1080, height: 2400 } };
 const DESIGN_WIDTH = 1320;
 
+/** Design pixels from the caption's bottom edge to the anchor's top edge that the composer aims for (the check allows 0 to 120). */
+const ANCHOR_GAP = 96;
+/** The empty band above the caption may take at most this share of the canvas (plan 2.4 #5). */
+const MAX_BAND = 0.22;
+
+/** Height of the caption block, plus its disclosure line, as shot.html sets it (white-space: pre, line-height 1.05). */
+export function textHeight(shot, font) {
+  const caption = shot.caption.split('\n').length * font * 1.05;
+  return Math.ceil(shot.disclosure ? caption + font * 0.36 + font * (40 / 84) * 1.2 : caption);
+}
+
+/**
+ * The first raw row to show. Without an anchor it is crop.top. With one, the capture slides so the
+ * anchor sits ANCHOR_GAP under the caption, as far as the other rules allow: a native crop keeps its
+ * full height, and a standard capture keeps the empty band above the caption within MAX_BAND. An
+ * anchor beyond that reach stays where it is, and layoutProblems reports it.
+ */
+function firstRow(shot, target, { native, scale, gap, font, maxH, bottom, top }) {
+  const anchor = shot.anchor?.[target.platform];
+  if (!anchor) return top;
+  const want = anchor.y - Math.round(((ANCHOR_GAP * target.width) / DESIGN_WIDTH - gap) / scale);
+  const minRows = native ? maxH : Math.ceil(((1 - MAX_BAND) * target.height - gap - textHeight(shot, font)) / scale) + 1;
+  return Math.max(top, Math.min(want, bottom - minRows));
+}
+
 /**
  * Pure layout for one shot on one canvas. Lengths are design pixels on the 1320 px canvas, scaled with
  * the canvas width. `extract` is the raw-capture region and `capture` is where it lands on the canvas.
@@ -41,25 +66,30 @@ export function layout(shot, target, raw) {
   const { width: W, height: H, platform } = target;
   const k = W / DESIGN_WIDTH;
   const crop = { top: 0, bottom: 0, ...shot.crop?.[platform] };
-  const rows = raw.height - crop.top - crop.bottom;
   const base = { width: W, height: H, margin: Math.round(96 * k), gap: Math.round(64 * k), font: 84 * k };
-  if (shot.layout === 'native') {
+  const native = shot.layout === 'native';
+  const bottom = raw.height - crop.bottom;
+  if (native) {
     const w = Math.min(raw.width, W);
-    const h = Math.min(rows, H - Math.round(0.219 * H));
+    const maxH = H - Math.round(0.219 * H);
+    const top = firstRow(shot, target, { ...base, native, scale: 1, maxH, bottom, top: crop.top });
+    const h = Math.min(bottom - top, maxH);
     return {
       ...base, scale: 1, radius: 0, side: w < W ? 1 : 0,
       capture: { x: Math.floor((W - w) / 2), y: H - h, w, h },
-      extract: { left: Math.floor((raw.width - w) / 2), top: crop.top, width: w, height: h },
+      extract: { left: Math.floor((raw.width - w) / 2), top, width: w, height: h },
     };
   }
   const w = Math.round(raw.width * Math.min((0.781 * W) / raw.width, (0.782 * H) / raw.height, 1));
   // The height takes the rounded width's scale, so the x and y scale stay equal (plan 2.4 #12).
   const scale = w / raw.width;
+  const top = firstRow(shot, target, { ...base, native, scale, bottom, top: crop.top });
+  const rows = bottom - top;
   const h = Math.min(H, Math.round(rows * scale));
   return {
     ...base, scale, radius: Math.round(48 * k), side: 1,
     capture: { x: Math.round((W - w) / 2), y: H - h, w, h },
-    extract: { left: 0, top: crop.top, width: raw.width, height: rows },
+    extract: { left: 0, top, width: raw.width, height: rows },
   };
 }
 
@@ -74,17 +104,20 @@ export function layoutProblems(shot, target, p, boxes) {
   if (textBottom > p.capture.y) errors.push('caption or disclosure overlaps the capture');
   if (boxes.text.y > 0.22 * H) errors.push('empty band above the caption is taller than 22 % of the canvas');
   if (boxes.text.y < p.margin) errors.push('caption is closer to the top edge than the margin');
-  const uncropped = !shot.crop?.[platform];
+  const uncropped = !shot.crop?.[platform] && p.extract.top === 0;
   if (shot.layout !== 'native' && uncropped && (p.capture.h < 0.68 * H || p.capture.h > 0.82 * H)) {
     errors.push(`capture height is ${Math.round((100 * p.capture.h) / H)} % of the canvas, expected 68 to 82 %`);
   }
+  // An anchor is optional. A full-height capture can slide only a few hundred rows (see firstRow),
+  // so an anchor in the lower part of a screen can never sit under the caption. Set one only for an
+  // element that the slide can reach; once set, it is checked.
   const anchor = shot.anchor?.[platform];
-  if (!anchor) {
-    warnings.push('no anchor set, so the anchor check did not run');
-  } else {
+  if (anchor) {
     const gapPx = p.capture.y + (anchor.y - p.extract.top) * p.scale - textBottom;
     const limit = (120 * W) / DESIGN_WIDTH;
-    if (gapPx < 0 || gapPx > limit) warnings.push(`anchor is ${Math.round(gapPx)} px under the caption, expected 0 to ${Math.round(limit)} px`);
+    if (gapPx < 0 || gapPx > limit) {
+      warnings.push(`anchor is ${Math.round(gapPx)} px under the caption, expected 0 to ${Math.round(limit)} px. It is out of the capture's reach: choose a frame with the anchor higher on the screen, or the native layout`);
+    }
   }
   return { errors, warnings };
 }

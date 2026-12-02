@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
@@ -25,7 +26,7 @@ afterEach(async () => {
 // Seeds fest-1 (live, from the fixture) and fest-dead (deleted); alice and bob
 // (live) and carol (deleted); picks of each priority; a 1-member crew, a crew of
 // alice, bob and carol, and a crew on the deleted festival.
-async function seed(server: any) {
+async function seed(server: TestServer) {
   const adminToken = await loginAdmin(server);
   const alice = await registerUser(server, 'alice');
   const bob = await registerUser(server, 'bob');
@@ -94,7 +95,7 @@ async function seed(server: any) {
 // Seeds clashing picks on fest-1: five live users pick set-a, set-b, set-c and the
 // past-midnight pair set-late/set-later; four of them also pick set-e (overlaps
 // set-c, under the floor); a sixth user picks set-a and set-b, then is deleted.
-async function seedClashes(server: any) {
+async function seedClashes(server: TestServer) {
   const adminToken = await loginAdmin(server);
   const users: any[] = [];
   for (const name of ['u1', 'u2', 'u3', 'u4', 'u5', 'gone']) {

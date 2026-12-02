@@ -3,7 +3,7 @@ import { api } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
 import { useFestivalStore } from '../stores/festivalStore';
 
-export type NotificationTopic = 'crew' | 'schedule';
+type NotificationTopic = 'crew' | 'schedule';
 type TopicSubscriptions = { crew: boolean; schedule: boolean };
 
 /**
