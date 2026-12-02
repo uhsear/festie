@@ -24,7 +24,7 @@ async function seedPlaceholder(pool: Pool, { email, withHash }: { email?: string
 
 describe('deleted-user placeholder is never a sign-in identity', { skip, concurrency: 1 }, () => {
   let pool: Pool;
-  let stores: any;
+  let stores: ReturnType<typeof createStores>;
 
   before(() => {
     pool = new Pool({ connectionString: TEST_DATABASE_URL });
