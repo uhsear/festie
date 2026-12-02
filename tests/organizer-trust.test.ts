@@ -245,6 +245,18 @@ describe('Integration: organizer trust tier', { skip, concurrency: 1 }, () => {
     });
   });
 
+  // The route writes its festival.updated audit row after the response (fire-and-forget), so poll for it
+  // with a bounded deadline instead of reading the log straight after the PUT.
+  async function waitForAuditRows(server: TestServer, targetIds: string[], minimum: number) {
+    const deadline = Date.now() + 5000;
+    for (;;) {
+      const { rows } = await o.sql(server, "SELECT COUNT(*)::int AS n FROM audit_log WHERE action = 'festival.updated' AND target_id = ANY($1::text[])", [targetIds]);
+      if (rows[0].n >= minimum) return;
+      if (Date.now() > deadline) assert.fail(`audit_log never reached ${minimum} festival.updated row(s) for ${targetIds.join(', ')}`);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
+
   describe('activity, usage and the audit filter', () => {
     test('an owner reads the organization activity: teammates by display name, Festie by label, never an id or an admin name', async () => {
       const { server, users, adminToken } = await boot();
@@ -253,6 +265,7 @@ describe('Integration: organizer trust tier', { skip, concurrency: 1 }, () => {
       assert.equal(saved.status, 200);
       const adminSaved = await o.as(server, adminToken).put(`/api/v1/admin/festivals/f-a`, { name: 'By Festie' });
       assert.equal(adminSaved.status, 200);
+      await waitForAuditRows(server, ['f-a'], 2);
       const view = await o.as(server, users.ownerA.token).get(`${MANAGE}/organizations/org-a/audit`);
       assert.equal(view.status, 200);
       const text = JSON.stringify(view.body);
@@ -297,6 +310,7 @@ describe('Integration: organizer trust tier', { skip, concurrency: 1 }, () => {
       const { server, users, adminToken } = await boot();
       await o.as(server, users.editorA.token).put(`${MANAGE}/festivals/f-a`, { name: 'A edit', expectedUpdatedAt: '2999-01-01T00:00:00Z' }).expect(200);
       await o.as(server, users.ownerB.token).put(`${MANAGE}/festivals/f-b`, { name: 'B edit', expectedUpdatedAt: '2999-01-01T00:00:00Z' }).expect(200);
+      await waitForAuditRows(server, ['f-a', 'f-b'], 2);
       const listed = await o.as(server, adminToken).get('/api/v1/admin/audit?scope=all&organization_id=org-a&limit=100');
       assert.equal(listed.status, 200);
       const targets = listed.body.data.map((row: any) => row.targetId);
