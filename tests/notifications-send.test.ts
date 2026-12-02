@@ -185,7 +185,7 @@ describe('notifications/dnd: isInDndWindow', () => {
 // ── createSendService: buildFcmMessage (tested through send()) ──────────
 
 describe('notifications/send: createSendService', () => {
-  function makeStores(overrides: any = {}) {
+  function makeStores(overrides: Record<string, unknown> = {}) {
     return {
       notificationPrefs: { get: mock.fn(async () => null) },
       deviceTokens: { listByUser: mock.fn(async () => []), unregister: mock.fn(async () => {}) },
@@ -543,7 +543,7 @@ describe('notifications/apns: createApnsProvider (http2 mocked)', () => {
 // ── notifications/send: platform routing (iOS APNs vs FCM) ──────────────
 
 describe('notifications/send: platform routing', () => {
-  function makeStores(overrides: any = {}) {
+  function makeStores(overrides: Record<string, unknown> = {}) {
     return {
       notificationPrefs: { get: mock.fn(async () => ({ crewUpdates: true })) },
       deviceTokens: { listByUser: mock.fn(async () => []), unregister: mock.fn(async () => {}) },
@@ -894,7 +894,12 @@ describe('notifications/send: web push, channels and recipients', () => {
   const webToken = JSON.stringify({ endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: {} });
   const androidToken = 'a'.repeat(64);
 
-  function makeStores({ prefs = {}, tokens = {}, festivalUsers = [], unsubscribed = [] }: any = {}) {
+  function makeStores({ prefs = {}, tokens = {}, festivalUsers = [], unsubscribed = [] }: {
+    prefs?: Record<string, Record<string, unknown>>;
+    tokens?: Record<string, { token: string; platform: string }[]>;
+    festivalUsers?: string[];
+    unsubscribed?: string[];
+  } = {}) {
     return {
       notificationPrefs: { get: mock.fn(async (uid: string) => prefs[uid] ?? null) },
       deviceTokens: {
