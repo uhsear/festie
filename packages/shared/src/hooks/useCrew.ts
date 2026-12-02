@@ -4,7 +4,7 @@ import { useFestivalStore } from '../stores/festivalStore';
 import { useModerationStore } from '../stores/moderationStore';
 import { Profile, Priority } from '../types';
 
-export interface UseCrewReturn {
+interface UseCrewReturn {
   getCrewScopedProfiles: () => Profile[];
   getCrewScopedOtherPicks: (setId: string) => Array<{ profileId: string; priority: Priority }>;
 }

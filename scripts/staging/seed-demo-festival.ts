@@ -294,7 +294,7 @@ export async function removeDemo(pool: Pool): Promise<void> {
 }
 
 async function insertFestival(
-  client: any,
+  client: PoolClient,
   id: string,
   name: string,
   stages: Stage[],
@@ -354,7 +354,7 @@ async function insertFestival(
   }
 }
 
-async function insertSet(client: any, festival: string, day: number, order: number, stage: string, artist: string, start: string | null, end: string | null): Promise<string> {
+async function insertSet(client: PoolClient, festival: string, day: number, order: number, stage: string, artist: string, start: string | null, end: string | null): Promise<string> {
   const id = `${festival}-${slug(artist)}`;
   await client.query(
     `
@@ -378,7 +378,7 @@ async function insertSet(client: any, festival: string, day: number, order: numb
   return id;
 }
 
-async function seedPeople(client: any, setIds: Record<string, string>) {
+async function seedPeople(client: PoolClient, setIds: Record<string, string>) {
   // The demo rows are gone by now, so any holder of one of these usernames is a real account.
   const taken = await client.query('SELECT username FROM users WHERE lower(username) = ANY($1)', [PEOPLE.map((p) => p.name.toLowerCase())]);
   if (taken.rows.length > 0) {
@@ -398,7 +398,7 @@ async function seedPeople(client: any, setIds: Record<string, string>) {
   }
 }
 
-async function seedCrew(client: any, meetAt: Date) {
+async function seedCrew(client: PoolClient, meetAt: Date) {
   const ava = `${USER_PREFIX}ava`;
   await client.query(
     `INSERT INTO crews (id, festival_id, name, created_by, invite_code, max_members, created_at, updated_at) VALUES ($1, $2, 'Back Row Crew', $3, 'DEMOORCH', 30, now(), now())`,
@@ -496,7 +496,7 @@ export async function joinPastFestival(db: Pick<PoolClient, 'query'>, userId: st
   await db.query('INSERT INTO crew_members (crew_id, user_id, role) VALUES ($1, $2, $3)', [PAST_CREW, userId, role]);
 }
 
-async function seedPast(client: any, date: string) {
+async function seedPast(client: PoolClient, date: string) {
   await insertFestival(client, PAST, 'Parkade Weekender', PAST_STAGES, [
     { label: 'Day 1', date: addDays(date, -8) },
     { label: 'Day 2', date: addDays(date, -7) },

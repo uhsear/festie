@@ -19,7 +19,7 @@
  * before any connection opens. The festival must exist already (load it with the normal tools).
  */
 
-import { Client, Pool } from 'pg';
+import { Client, Pool, type PoolClient } from 'pg';
 
 const PRIORITIES = ['must', 'want-to-see', 'maybe'];
 const PRODUCTION_DATABASE = 'festival_planner'; // secret-scan: allow names the guarded production database on purpose
@@ -105,7 +105,7 @@ async function removeAll(pool: Pool): Promise<number> {
   return rowCount ?? 0;
 }
 
-async function seedBatch(client: any, festival: string, indexes: number[], setIds: string[], pickCount: number) {
+async function seedBatch(client: PoolClient, festival: string, indexes: number[], setIds: string[], pickCount: number) {
   const numbers = indexes.map(pad);
   const picks = indexes.map((i) => picksFor(i, setIds, pickCount));
   const users = await client.query(
@@ -126,7 +126,7 @@ async function seedBatch(client: any, festival: string, indexes: number[], setId
   // or picks that are missing from picks_json.
   const created = new Set(profiles.rows.map((r: { id: string }) => r.id));
   const rows = picks
-    .flatMap((p, k) => Object.entries(p).map(([setId, priority]) => [`synth-profile-${numbers[k]}`, setId, priority]))
+    .flatMap((p, k) => Object.entries(p).map(([setId, priority]): [string, string, string] => [`synth-profile-${numbers[k]}`, setId, priority]))
     .filter(([profileId]) => created.has(profileId));
   const inserted = await client.query(
     `INSERT INTO festival_profile_picks (profile_id, set_id, priority)

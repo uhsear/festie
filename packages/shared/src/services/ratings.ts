@@ -64,7 +64,7 @@ export function fetchCrewRatings(crewId: string, festivalId: string): Promise<Ma
   });
 }
 
-export interface FestivalRating { setId: string; rating: number; note?: string | null }
+interface FestivalRating { setId: string; rating: number; note?: string | null }
 
 export async function fetchFestivalRatings(festivalId: string): Promise<FestivalRating[]> {
   const res = await api.get<{ ratings: FestivalRating[] }>(`/ratings/festival/${encodeURIComponent(festivalId)}`);

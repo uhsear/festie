@@ -22,7 +22,7 @@ import { useCrewDaysIndex } from './useCrewDaysIndex';
 import { useUnblockedProfiles } from './useCrew';
 import { useCrewDayOf } from './useDayOf';
 
-export interface CrewHub {
+interface CrewHub {
   crew: Crew | null;
   festivalName: string | null;
   memberCount: number;

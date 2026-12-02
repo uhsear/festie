@@ -66,7 +66,7 @@ export function nearestMissingCopy(type: AmenityType): string {
   }
 }
 
-export type MapPlaceKind = MapPin['kind'];
+type MapPlaceKind = MapPin['kind'];
 
 export interface MapPlace {
   /** The pin id (stage id, meeting-point id, amenity pin id). */
@@ -104,7 +104,7 @@ function round6(n: number): string {
 }
 
 /** `https://maps.google.com/?q=<lat>,<lng>` with 6 decimals. */
-export function externalMapUrl(coord: Coord): string {
+function externalMapUrl(coord: Coord): string {
   return `https://maps.google.com/?q=${round6(coord.latitude)},${round6(coord.longitude)}`;
 }
 

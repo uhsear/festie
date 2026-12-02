@@ -1,7 +1,7 @@
 import { api } from './api';
 import { isApiClientError } from './errors';
 
-export interface LiveLocationFixBody {
+interface LiveLocationFixBody {
   lat: number;
   lng: number;
   accuracy?: number;

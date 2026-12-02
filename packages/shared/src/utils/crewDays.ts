@@ -50,7 +50,7 @@ export function dayShortLabel(day: Pick<FestivalDay, 'date' | 'label'>, dayIndex
   return day.label?.trim() || `Day ${dayIndex + 1}`;
 }
 
-export interface MemberDayChip {
+interface MemberDayChip {
   dayIndex: number;
   /** Short label. A `?` suffix marks Maybe so colour is never the only cue. */
   label: string;

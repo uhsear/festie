@@ -20,7 +20,7 @@ import type { FestivalMapConfig } from '../types/domain';
 import type { ThemePreference } from '../stores/uiStore';
 
 /** A MapLibre style object (`version` is the literal 8 MapLibre requires). */
-export interface MapStyleObject {
+interface MapStyleObject {
   version: 8;
   sources: Record<string, unknown>;
   layers: Array<Record<string, unknown>>;
@@ -40,7 +40,7 @@ export const OPENFREEMAP_HOST = 'tiles.openfreemap.org';
  * the style's TileJSON, so MapLibre's attribution control credits OpenFreeMap,
  * OpenMapTiles and OpenStreetMap without extra code.
  */
-export function openFreeMapStyleUrl(theme: ThemePreference = 'stage'): string {
+function openFreeMapStyleUrl(theme: ThemePreference = 'stage'): string {
   return `https://${OPENFREEMAP_HOST}/styles/${theme === 'daylight' ? 'positron' : 'dark'}`;
 }
 

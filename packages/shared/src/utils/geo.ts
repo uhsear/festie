@@ -176,7 +176,7 @@ export function initialBearingDeg(a: Coord | null | undefined, b: Coord | null |
 export const NAVIGATE_GLYPH_OFFSET_DEG = 45;
 
 /** The eight principal compass points, clockwise from north. */
-export type Compass8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
+type Compass8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
 
 const COMPASS_8: readonly Compass8[] = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
@@ -198,7 +198,7 @@ export function compass8(bearingDeg: number): Compass8 | null {
  * (~4.7 km/h) is a brisk-but-realistic walking default; callers can override
  * (e.g. a denser crowd → slower) via the second arg.
  */
-export const DEFAULT_WALK_M_PER_S = 1.3;
+const DEFAULT_WALK_M_PER_S = 1.3;
 
 /**
  * Walking ETA in whole MINUTES for a straight-line distance in metres, at
@@ -239,7 +239,7 @@ export interface GeoPoint {
 }
 
 /** Result of `nearestPin`: the closest candidate and its distance in metres. */
-export interface NearestPin<T> {
+interface NearestPin<T> {
   pin: T;
   distanceM: number;
 }

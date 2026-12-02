@@ -133,9 +133,6 @@ shoot() {
   case $name in
     # The tab bar cuts the next card under its time line, not through the digits.
     01-lineup) nudge '10[^"]*11 PM' 18 ;;
-    # The festival name and the status chips leave the frame, so the Caught it button of the card
-    # under the list is clear of the SOS button, and the frame ends on a whole crew row.
-    05-now-next) adb exec-out screencap -p > "$DEBUG/05-now-next-top.png"; scroll_to 'NOW' 310 ;;
     # The expense row moves up, clear of the SOS button, as far as the page scrolls (42 pixels).
     # That cuts the Expenses heading under the tabs; a shorter scroll leaves the SOS button on the row.
     07-expenses) adb exec-out screencap -p > "$DEBUG/07-expenses-top.png"; adb shell input swipe 12 1600 12 1340 2600; sleep 1 ;;
@@ -224,10 +221,10 @@ device_fix
 shoot 04-map map.yaml # the flow rejects the empty state and the error state
 adb logcat -d | grep -iE 'chromium|OfflineMap|WebGL' | tail -n 150 > "$ROOT/logcat-map.txt" || true
 device_fix
-shoot 05-now-next link.yaml -e LINK=festie://festival-mode -e WAIT='Now & Next.*'
+# Shot 5 is the hero set's screen at its clash prompt: the one place the app prints the leave-at
+# time that the caption quotes. Now & Next shows only countdowns.
+shoot 05-leave-at leave-at.yaml
 shoot 07-expenses money.yaml
-# A spare frame for the leave-at caption: the set screen is the one place the app prints the time.
-flow leave-at.yaml && adb exec-out screencap -p > "$DEBUG/05-leave-at.png"
 shoot 08-wrap wrap.yaml # the ended festival's Wrap; the flow rejects the error state
 
 # Shot 6 goes last among the stills: it cuts the emulator's network for real.
@@ -269,8 +266,9 @@ device_fix
 flow map-open.yaml || rc=1
 record beat-4 hold.yaml -e WAIT='.*'
 device_fix
-link festie://festival-mode 'Now & Next.*' || rc=1
-record beat-5 hold.yaml -e WAIT='Now & Next.*'
+# The set link can take a minute to open, so it opens before the recording starts.
+link festie://set/demo-moonlit-orchard-ninth-floor-collective 'Your pick' || rc=1
+record beat-5 beat-5.yaml
 
 kill "$dots_pid" 2>/dev/null
 echo "Crew position posts:"

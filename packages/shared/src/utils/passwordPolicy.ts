@@ -42,7 +42,7 @@ export function passwordPolicyError(
   return null;
 }
 
-export interface PasswordStrength {
+interface PasswordStrength {
   /** 0 (empty) to 4 (strong). Drives the meter segment count and label. */
   score: 0 | 1 | 2 | 3 | 4;
   label: string;

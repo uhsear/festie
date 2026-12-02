@@ -250,7 +250,7 @@ export const LIVE_LOCATION = {
  */
 export const LIVE_SHARE_MAX_MS = 12 * 3_600_000;
 
-export interface LiveShareDuration {
+interface LiveShareDuration {
   id: string;
   label: string;
   /** Bound in ms (clamped to LIVE_SHARE_MAX_MS). */

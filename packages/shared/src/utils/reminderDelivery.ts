@@ -2,7 +2,7 @@
 export type ReminderPermission = 'granted' | 'denied' | 'default' | 'unsupported' | 'ios-needs-install';
 
 /** Why a set reminder would not reach the user. Each app writes its own copy and fix. */
-export type ReminderDeliveryProblem = 'pref-off' | 'denied' | 'not-enabled' | 'unsupported' | 'ios-needs-install';
+type ReminderDeliveryProblem = 'pref-off' | 'denied' | 'not-enabled' | 'unsupported' | 'ios-needs-install';
 
 /**
  * The reason a reminder the user set cannot be delivered, or null when it can

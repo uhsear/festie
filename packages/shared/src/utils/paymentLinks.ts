@@ -14,7 +14,7 @@
 
 import { centsToInputText } from './money';
 
-export interface PaymentLinkInput {
+interface PaymentLinkInput {
   /** Payee handle (Venmo username, Cash App $cashtag, or PayPal.me name). */
   handle: string | null | undefined;
   /** Amount owed, in integer cents. */

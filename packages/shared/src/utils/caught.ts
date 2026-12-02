@@ -6,9 +6,9 @@ import { setMatchesSearch } from './setSearch';
 import { festivalStartMinutes, getSetTimeBounds } from './setStatus';
 import { isWrapUnlocked } from './wrap';
 
-export const CATCH_WINDOW_MS = 2 * 60 * 60 * 1000;
+const CATCH_WINDOW_MS = 2 * 60 * 60 * 1000;
 
-export interface CatchableSet {
+interface CatchableSet {
   set: FestivalSet;
   startMs: number;
   endMs: number;
@@ -56,7 +56,7 @@ export interface ChecklistRow {
   /** Set has started; a TBA row counts as started once the festival is over. */
   started: boolean;
 }
-export interface ChecklistDay {
+interface ChecklistDay {
   dayIndex: number | null;
   label: string;
   rows: ChecklistRow[];

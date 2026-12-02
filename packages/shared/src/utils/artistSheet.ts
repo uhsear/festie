@@ -10,7 +10,7 @@ export interface ArtistSheetTarget {
 }
 
 /** One tappable piece of a set's billed name. */
-export interface ArtistNameSegment {
+interface ArtistNameSegment {
   label: string;
   target: ArtistSheetTarget;
 }

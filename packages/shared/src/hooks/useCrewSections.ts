@@ -3,14 +3,14 @@ import { useCrewStore } from '../stores/crewStore';
 import { useUIStore } from '../stores/uiStore';
 import { isApiClientError, parseRetryAfterMs } from '../services/errors';
 
-export const RETRY_MAX_ATTEMPTS = 3;
+const RETRY_MAX_ATTEMPTS = 3;
 const RETRY_BASE_MS = 1000;
 const RETRY_CAP_MS = 30_000;
 // The offline flag clears before the radio is usable, so the reload at reconnect can fail; one more try follows.
 export const RECONNECT_RETRY_MS = 5000;
 
 /** 429, 5xx and network failures can clear on their own; 4xx client errors cannot. */
-export function isTransientError(err: unknown): boolean {
+function isTransientError(err: unknown): boolean {
   return isApiClientError(err) && (err.status === 429 || err.status >= 500 || !!err.isNetworkError);
 }
 
@@ -25,7 +25,7 @@ export function retryDelayMs(err: unknown, attempt: number): number {
  * Runs `fn`, retrying transient failures up to RETRY_MAX_ATTEMPTS total. `isCancelled`
  * is checked after every wait so an unmounted or superseded caller stops retrying.
  */
-export async function retryTransient<T>(fn: () => Promise<T>, isCancelled: () => boolean): Promise<T> {
+async function retryTransient<T>(fn: () => Promise<T>, isCancelled: () => boolean): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await fn();

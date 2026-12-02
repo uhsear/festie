@@ -11,6 +11,8 @@ import {
   hydrateFailedSync,
   surfaceFailedSync,
   readQueueRaw,
+  OFFLINE_QUEUE_KEY,
+  OFFLINE_QUEUE_CORRUPT_KEY,
 } from '@festie/shared/services';
 import { describeMutation } from '@festie/shared/utils';
 
@@ -214,11 +216,20 @@ async function removeMutation(id: number): Promise<void> {
  * Called on the localStorage path when IDB is unavailable, since entries
  * there have no numeric `id` (autoIncrement is IDB-only).
  */
+/** Direct localStorage access to the fallback queue; the shared service owns the key name. Hook reads of an unreadable value go through readQueueRaw, which parks it. */
+function readLocalQueue(): QueuedMutation[] {
+  return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
+}
+
+function writeLocalQueue(queue: QueuedMutation[]): void {
+  localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+}
+
 function removeMutationByClientId(clientId: string): void {
   try {
-    const queue: QueuedMutation[] = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
+    const queue: QueuedMutation[] = readLocalQueue();
     const filtered = queue.filter((m) => m.clientId !== clientId);
-    localStorage.setItem('festie-offline-queue', JSON.stringify(filtered));
+    writeLocalQueue(filtered);
   } catch (err) {
     console.warn('Offline queue: removeMutationByClientId failed', err);
   }
@@ -230,11 +241,11 @@ function removeMutationByClientId(clientId: string): void {
  */
 function updateMutationByClientId(clientId: string, updates: Partial<QueuedMutation>): void {
   try {
-    const queue: QueuedMutation[] = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
+    const queue: QueuedMutation[] = readLocalQueue();
     const idx = queue.findIndex((m) => m.clientId === clientId);
     if (idx >= 0) {
       queue[idx] = { ...queue[idx]!, ...updates };
-      localStorage.setItem('festie-offline-queue', JSON.stringify(queue));
+      writeLocalQueue(queue);
     }
   } catch (err) {
     console.warn('Offline queue: updateMutationByClientId failed', err);
@@ -290,11 +301,11 @@ async function rewritePendingUrls(fromId: string, toId: string): Promise<void> {
     }
   } catch {
     try {
-      const queue: QueuedMutation[] = JSON.parse(localStorage.getItem('festie-offline-queue') || '[]');
+      const queue: QueuedMutation[] = readLocalQueue();
       const patched = queue.map((m) =>
         m.status === 'pending' ? remapChild(m, fromId, toId) : m,
       );
-      localStorage.setItem('festie-offline-queue', JSON.stringify(patched));
+      writeLocalQueue(patched);
     } catch (err) {
       console.warn('Offline queue: child URL rewrite failed', err);
     }
@@ -340,7 +351,7 @@ async function pruneStaleEntries(): Promise<void> {
       surfaceStaleDrop(m);
       return false;
     });
-    localStorage.setItem('festie-offline-queue', JSON.stringify(fresh));
+    writeLocalQueue(fresh);
   }
 }
 
@@ -360,11 +371,11 @@ export async function clearOfflineQueue(): Promise<void> {
       throw err;
     }
   } catch {
-    localStorage.removeItem('festie-offline-queue');
+    localStorage.removeItem(OFFLINE_QUEUE_KEY);
   }
   // The parked copy of an unreadable queue holds the previous user's writes too.
   try {
-    localStorage.removeItem('festie-offline-queue-corrupt');
+    localStorage.removeItem(OFFLINE_QUEUE_CORRUPT_KEY);
   } catch {
     /* storage unavailable */
   }
@@ -457,7 +468,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
             retries: 0,
             createdAt: Date.now(),
           });
-          localStorage.setItem('festie-offline-queue', JSON.stringify(queue));
+          writeLocalQueue(queue);
           await updatePendingCount();
           return clientId;
         } catch {

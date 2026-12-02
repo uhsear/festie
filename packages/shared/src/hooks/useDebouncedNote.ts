@@ -16,7 +16,7 @@ export interface UseDebouncedNoteArgs {
   onError?: (err: unknown) => void;
 }
 
-export interface UseDebouncedNoteReturn {
+interface UseDebouncedNoteReturn {
   value: string;
   setValue: (v: string) => void;
   retry: () => void;

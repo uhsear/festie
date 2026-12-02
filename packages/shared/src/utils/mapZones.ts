@@ -159,7 +159,7 @@ export function extractZones(mapConfig: FestivalMapConfig | null | undefined): M
  * of `extractZones`, so callers share the exact same validation + color logic
  * across web (CrewMap, OfflineMap.web) and the native WebView document.
  */
-export interface ZonesFeatureCollection {
+interface ZonesFeatureCollection {
   type: 'FeatureCollection';
   features: Array<{
     type: 'Feature';
@@ -181,7 +181,7 @@ export function zonesGeoJSON(zones: MapZone[]): ZonesFeatureCollection {
 }
 
 /** A label anchor for a zone (centroid + text + color) — for DOM label markers. */
-export interface ZoneLabel {
+interface ZoneLabel {
   id: string;
   label: string;
   color: string;

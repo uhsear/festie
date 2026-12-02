@@ -17,7 +17,7 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
-import { after, describe, test } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -504,28 +504,19 @@ describe('Notification Service — markRead / retryQueue / isConfigured', () => 
 // lib/spotify edge cases
 // ════════════════════════════════════════════════════════════════════════
 
-// The three tests below make REAL HTTPS calls to accounts.spotify.com. When the
-// runner is started with --test-force-exit (which `npm test` uses), node calls
-// process.exit() the instant the last test resolves. On Windows that raced the
-// still-in-flight TLS teardown for those connections: the threadpool posted a
-// completion back to a libuv async handle the exiting loop had already begun
-// closing, and libuv aborted the whole runner with
-//   Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), .../win/async.c:76
-// — after all 65 tests had passed. Releasing undici's pooled connections is not
-// enough on its own (verified: dispatcher.close() alone still aborted 5/5 runs);
-// the loop needs a slice of wall-clock to finish the teardown it has started.
-// So: release the sockets, then yield long enough for libuv to drain them.
-after(async () => {
-  const dispatcher: any = (globalThis as any)[Symbol.for('undici.globalDispatcher.1')];
-  if (typeof dispatcher?.close === 'function') await dispatcher.close();
-  // ponytail: fixed drain, not a handle poll — the pending work is threadpool
-  // TLS teardown and is not visible in process._getActiveHandles(), so there is
-  // nothing to poll on. 250ms is 5x the smallest reliable value measured here
-  // (50ms was 0/5, 10ms was 4/5). Raise it if this ever flakes on slower CI.
-  await new Promise((resolve) => setTimeout(resolve, 250));
-});
+// Spotify's token endpoint answers 400 invalid_client for bad credentials. The tests stub fetch with that
+// answer instead of calling accounts.spotify.com: the real call flaked on 429s and timeouts from shared CI
+// addresses, and its TLS teardown raced --test-force-exit on Windows (a libuv abort after all tests passed).
+const realFetch = globalThis.fetch;
 
 describe('lib/spotify edge cases', () => {
+  before(() => {
+    globalThis.fetch = async () => new Response('{"error":"invalid_client"}', { status: 400 });
+  });
+  after(() => {
+    globalThis.fetch = realFetch;
+  });
+
   test('getToken throws on empty credentials', async () => {
     await assert.rejects(
       () => spotify.getToken('', ''),

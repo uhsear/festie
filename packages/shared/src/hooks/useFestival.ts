@@ -5,7 +5,7 @@ import { STAGE_COLOR_FALLBACK } from '../utils/stageColor';
 import { filterScheduleSets } from '../utils/scheduleFilters';
 import { useViewAs } from './useViewAs';
 
-export interface UseFestivalReturn {
+interface UseFestivalReturn {
   getDays: () => { index: number; date: string; label?: string }[];
   getCurrentDaySets: () => FestivalSet[];
   getFilteredSets: () => FestivalSet[];

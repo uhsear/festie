@@ -32,11 +32,11 @@ export const SCHEDULE_GROUP_BYS: readonly { key: ScheduleGroupBy; label: string 
   { key: 'az', label: 'A-Z' },
 ];
 
-export function isScheduleGroupBy(v: unknown): v is ScheduleGroupBy {
+function isScheduleGroupBy(v: unknown): v is ScheduleGroupBy {
   return v === 'time' || v === 'stage' || v === 'az';
 }
 
-export interface ScheduleSetGroup {
+interface ScheduleSetGroup {
   key: string;
   label: string;
   sets: FestivalSet[];
@@ -48,7 +48,7 @@ function azName(set: FestivalSet, b2bSeparator?: string): string {
 }
 
 /** First letter (accents folded) of the A-Z name, or "#" for a digit or symbol. */
-export function azGroupKey(set: FestivalSet, b2bSeparator?: string): string {
+function azGroupKey(set: FestivalSet, b2bSeparator?: string): string {
   const ch = foldLetters(azName(set, b2bSeparator)).charAt(0).toLocaleUpperCase();
   return /\p{L}/u.test(ch) ? ch : '#';
 }
@@ -223,7 +223,7 @@ export function filterScheduleSets(
   });
 }
 
-export type ScheduleEmptyReason = 'search' | 'viewAs' | 'picks' | 'stages' | 'genres' | 'day';
+type ScheduleEmptyReason = 'search' | 'viewAs' | 'picks' | 'stages' | 'genres' | 'day';
 
 export function scheduleEmptyReason(o: {
   query: string;

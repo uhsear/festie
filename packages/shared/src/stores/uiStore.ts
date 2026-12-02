@@ -8,13 +8,13 @@ import type { CrewBadgeSeen } from '../utils/crewBadge';
 export type ThemePreference = 'stage' | 'daylight';
 
 /** What the user picked: a fixed theme, or follow the device. `theme` stays the one on screen. */
-export type ThemeMode = ThemePreference | 'system';
+type ThemeMode = ThemePreference | 'system';
 
 export function themeModeOf(s: { theme: ThemePreference; followSystemTheme: boolean }): ThemeMode {
   return s.followSystemTheme ? 'system' : s.theme;
 }
 
-export type ToastKind = 'info' | 'success' | 'warning' | 'error';
+type ToastKind = 'info' | 'success' | 'warning' | 'error';
 
 export interface Toast {
   id: number;
@@ -26,7 +26,7 @@ export interface Toast {
   onUndo?: () => void;
 }
 
-export interface ToastOptions {
+interface ToastOptions {
   kind?: ToastKind;
   durationMs?: number;
   onUndo?: () => void;
@@ -84,7 +84,7 @@ export interface UIState {
   introReplay: boolean;
 }
 
-export interface UIActions {
+interface UIActions {
   setDetailSet: (set: FestivalSet | null) => void;
   setDetailAutoSpotify: (v: boolean) => void;
   setConnected: (connected: boolean) => void;
@@ -114,7 +114,7 @@ export interface UIActions {
   markCrewBadgeSeen: (crewId: string, patch: Partial<CrewBadgeSeen>) => void;
 }
 
-export type UIStore = UIState & UIActions;
+type UIStore = UIState & UIActions;
 
 const uiStore: StateCreator<UIStore> = (set, get) => ({
   detailSet: null,

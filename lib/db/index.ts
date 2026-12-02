@@ -29,6 +29,7 @@ import { createArtistMatchReviewStore } from './stores/artist-match-review.js';
 import { createOrganizationsStore } from './stores/organizations.js';
 import { createFestivalReviewStore } from './stores/festival-review.js';
 import { createAnalyticsStore } from './stores/analytics.js';
+import { createPolicyNoticesStore } from './stores/policy-notices.js';
 import { createDbLatencyTracker } from './latency.js';
 import type { Pool } from 'pg';
 
@@ -86,6 +87,7 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
   const organizations = createOrganizationsStore(pool);
   const festivalReview = createFestivalReviewStore(pool);
   const analytics = createAnalyticsStore(pool);
+  const policyNotices = createPolicyNoticesStore(pool);
 
   return {
     pool,
@@ -127,6 +129,7 @@ function createStores(pool: Pool, { nodeEnv }: { nodeEnv?: string; sessionSecret
     organizations,
     festivalReview,
     analytics,
+    policyNotices,
 
     async counts() {
       const result = await pool.query('SELECT COUNT(*) AS count FROM festivals WHERE deleted_at IS NULL');

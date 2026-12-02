@@ -18,7 +18,7 @@
       "workbox-build": "^7.4.1",
       "eslint": "^9.39.0",
       "esbuild": ">=0.28.1",
-      "ws": ">=8.21.0",
+      "ws": ">=8.23.0",
       "tmp": ">=0.2.6",
       "qs": ">=6.16.1",
       "undici": "^7.30.1",
@@ -54,11 +54,15 @@
       "seroval-plugins": "~1.6.8",
       "node-forge": ">=1.4.1",
       "glob@13": "^14.0.6",
+      "glob@10": "^14.0.6",
+      "glob@11": "^14.0.6",
+      "minimatch@9": "^11.0.8",
+      "minimatch@10": "^11.0.8",
       "cross-spawn@7": "^7.1.0"
     }
   },
   "devDependencies": {
-    "@typescript/native-preview": "7.0.0-dev.20260623.1",
+    "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "typescript": "~6.0.3"
   }
 }

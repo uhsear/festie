@@ -2,6 +2,10 @@
 appId: us.festie.app
 ---
 - openLink: "festie://crew"
+# iOS asks before it opens a link in the app; Android opens it at once.
+- tapOn:
+    text: "^Open$"
+    optional: true
 - extendedWaitUntil:
     visible:
       id: "crew-tab-money"
@@ -13,6 +17,7 @@ appId: us.festie.app
     timeout: 30000
 - takeScreenshot: money-fewest-payments
 # The caption names who paid and who owes, so the frame shows every member's balance.
-- tapOn: "Everyone.s balance"
+# Android matches the visible text; iOS matches the label "Show everyone's balance".
+- tapOn: "(?i)(show )?everyone.s balance"
 - waitForAnimationToEnd:
     timeout: 6000

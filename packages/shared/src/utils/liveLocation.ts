@@ -51,7 +51,7 @@ export function shouldPublishLocation(
   return Number.isFinite(moved) && moved > LIVE_LOCATION.MIN_MOVE_METERS;
 }
 
-export type BackgroundFixDecision = 'send' | 'skip' | 'expire';
+type BackgroundFixDecision = 'send' | 'skip' | 'expire';
 
 /** What the mobile background task does with a fix: stop at the end time, else apply the publish throttle. */
 export function decideBackgroundFix(
@@ -178,7 +178,7 @@ export interface LiveShareOption {
  * day, or at the end of that day (06:00) when it has no timed sets. Null outside
  * a festival day.
  */
-export function restOfTodayEndAt(
+function restOfTodayEndAt(
   days: ReadonlyArray<Pick<FestivalDay, 'date'>>,
   sets: ReadonlyArray<Pick<FestivalSet, 'startTime' | 'endTime' | 'date' | 'dayIndex'>>,
   nowMs: number,

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { finishCheckin, getCheckin, startCheckin, type CheckinState } from '../services/checkin';
 import type { SosPosition } from '../services/sos';
 
-export interface UseCheckIn {
+interface UseCheckIn {
   checkin: CheckinState | null;
   busy: boolean;
   /** Resolves to the server's timer. Throws on failure. Show `checkinErrorMessage(err, 'start')`. */

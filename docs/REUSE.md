@@ -72,6 +72,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `organizerAudience / organizerEngagement` | `lib/organizer-engagement.ts` | The floor on what an organizer learns about attendees: nothing under 20 joined users, counts under 5 hidden. | `routes/manage.ts` |
 | `createFestivalMounts adminGuard` | `lib/festival-mounts.ts:29` | Admin festival routers mount behind adminGuard = [deps.adminAuth]. | `lib/festival-mounts.ts:32` |
 | `setNoStore` | `lib/app-context/cookies.ts:23` | Sets no-store cache headers; call on admin reads and writes. | `routes/admin-users.ts:69` |
+| `festivalExistsOr404` | `lib/helpers/festival-exists.ts:6` | Takes the result of a festival existence lookup; sends the 404 `Festival not found` (NOT_FOUND) and returns false when it is missing. | `routes/manage.ts` (engagement route) |
 
 ## Write an audit row
 

@@ -2,7 +2,7 @@ import { AVATAR_COPY } from '../constants/accountSettings';
 
 // Mirrors the AVATAR_MAX_UPLOAD_BYTES default in lib/config.ts and ALLOWED_AVATAR_MIME_TYPES in lib/app-context/avatar.ts.
 export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
-export const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
+const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
 export const AVATAR_ACCEPT = AVATAR_TYPES.join(',');
 export type AvatarUploadFile = File | Blob | { bytes: () => Promise<Uint8Array>; name: string; type: string; size?: number | null };
 

@@ -8,8 +8,8 @@ import type { WeatherForecast } from '../utils/weather';
 
 const MAX_FESTIVALS = 5;
 
-export interface WeatherEntry { forecast: WeatherForecast; fetchedAt: number }
-export interface WeatherState {
+interface WeatherEntry { forecast: WeatherForecast; fetchedAt: number }
+interface WeatherState {
   byFestival: Record<string, WeatherEntry>;
   /** Throws on failure and keeps the old entry. */
   loadWeather: (festivalId: string) => Promise<void>;
