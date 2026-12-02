@@ -24,7 +24,7 @@ function pickLabel(p: Priority): string {
   return PRIORITY_SYMBOLS[p].label;
 }
 
-export interface TimelineGridCellProps {
+interface TimelineGridCellProps {
   set: FestivalSet;
   stageName: string;
   stageColor: string;

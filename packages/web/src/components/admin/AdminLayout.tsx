@@ -4,7 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { fetchAdminEnv } from '@festie/shared/services/festivalAdmin';
 import { cn } from '../../lib/utils';
 
-export interface AdminLayoutProps {
+interface AdminLayoutProps {
   title: string;
   description?: string;
   onTabChange: (tab: string) => void;

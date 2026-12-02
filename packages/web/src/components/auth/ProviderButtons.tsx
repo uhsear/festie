@@ -29,7 +29,7 @@ declare global {
   }
 }
 
-export interface ProviderButtonsProps {
+interface ProviderButtonsProps {
   mode: 'signin' | 'link' | 'reauth';
   /** Required for `link` and `reauth`: receives the provider token instead of signing in. */
   onCredential?: (provider: ProviderName, body: ProviderCredentialBody) => void | Promise<void>;

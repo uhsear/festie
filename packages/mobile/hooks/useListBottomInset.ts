@@ -76,7 +76,7 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { spacing } from '@festie/shared/tokens';
 
-export interface UseListBottomInsetOptions {
+interface UseListBottomInsetOptions {
   /**
    * The visible cushion (in px) above the home indicator, on top of the inset.
    * Defaults to the comfortable end of the audited 16–24px range. Use

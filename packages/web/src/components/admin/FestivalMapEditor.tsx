@@ -85,7 +85,7 @@ interface StageEdit {
 const DEFAULT_STAGE_COLOR = colors.stage.fallback;
 const MAX_SITEPLAN_BYTES = 10 * 1024 * 1024;
 
-export interface FestivalMapEditorProps {
+interface FestivalMapEditorProps {
   festivalId: string;
   /** Back to the festival list/edit view. */
   onClose: () => void;

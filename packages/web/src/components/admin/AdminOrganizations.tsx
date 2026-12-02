@@ -34,7 +34,7 @@ const KINDS: ReadonlyArray<{ value: OrgKind; label: string }> = [
   { value: 'other', label: 'Other' },
 ];
 
-export const orgStatusLabel = (status: string) =>
+const orgStatusLabel = (status: string) =>
   status === 'pending' ? 'Waiting for activation' : status === 'active' ? 'Active' : 'Suspended';
 
 // Active is the good state, so it is green. Amber is only for an organization that still waits on us.

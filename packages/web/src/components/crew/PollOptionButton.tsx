@@ -2,7 +2,7 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 import { Check } from 'lucide-react';
 
-export interface PollOptionButtonProps {
+interface PollOptionButtonProps {
   pollId: string;
   optionIndex: number;
   text: string;

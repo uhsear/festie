@@ -19,7 +19,7 @@ export type MapLibre = {
   LngLatBounds: typeof import('maplibre-gl').LngLatBounds;
 };
 
-export type GlMap = import('maplibre-gl').Map;
+type GlMap = import('maplibre-gl').Map;
 export type GlMarker = import('maplibre-gl').Marker;
 export type MapRefObject = MutableRefObject<GlMap | null>;
 export type GlRefObject = MutableRefObject<MapLibre | null>;

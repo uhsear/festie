@@ -148,7 +148,7 @@ export async function readArchiveRange(
 }
 
 /** The Directory under which all cached basemaps are stored. */
-export function basemapCacheDir(): Directory {
+function basemapCacheDir(): Directory {
   return new Directory(Paths.cache, CACHE_SUBDIR);
 }
 

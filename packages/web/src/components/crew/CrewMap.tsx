@@ -82,7 +82,7 @@ import { useMapFraming } from './crew-map/useMapFraming';
 
 // Minimal structural shape this map needs — matches both @festie/shared's
 // CrewMeetingPoint and MeetingPointsTab's local server row (snake_case).
-export interface MappableMeetingPoint {
+interface MappableMeetingPoint {
   id: string;
   label: string;
   location?: string | null;

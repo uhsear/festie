@@ -18,7 +18,7 @@ import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTo
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useSosRaise } from '../hooks/useSosRaise';
 
-export const SOS_CONTROL_SIZE = 64;
+const SOS_CONTROL_SIZE = 64;
 const SIZE = SOS_CONTROL_SIZE;
 /** Gap between the control and the bottom edge of the screen body (the tab bar, or the safe area on stack routes). */
 const BOTTOM_GAP = spacing[5];
