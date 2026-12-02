@@ -3,7 +3,7 @@ import { useReducedMotion } from 'motion/react';
 
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
-export interface AnimatedNumberOptions {
+interface AnimatedNumberOptions {
   /** Tween length in ms. */
   duration?: number;
   /** Fraction digits in the returned string (0 = integer, 1 = one decimal, …). */

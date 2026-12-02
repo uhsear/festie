@@ -16,7 +16,7 @@ import { cn } from '../../lib/utils';
 // pure helpers moved to @festie/shared/utils/contrast.
 export { ensureWhiteContrast };
 
-export type StageBadgeVariant = 'chip' | 'pick' | 'default';
+type StageBadgeVariant = 'chip' | 'pick' | 'default';
 
 interface StageBadgeProps {
   stageName: string;

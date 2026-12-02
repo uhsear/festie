@@ -361,11 +361,42 @@ describe('account: GDPR export', { concurrency: 1, skip }, () => {
     assert.ok(payload, 'export payload present');
     assert.equal(payload.user?.username, username);
     assert.ok(Array.isArray(payload.profiles), 'profiles array in export');
-    // crews key only present when stores.crews.listForUser exists; the shipped
-    // crews store exports listByUser — not listForUser — so this key may be absent.
-    if ('crews' in payload) {
-      assert.ok(Array.isArray(payload.crews));
-    }
+    assert.deepEqual(payload.crews, []);
+  });
+
+  test('export lists the crews the user belongs to with only id, name, festivalId, role, joinedAt', async () => {
+    const server = await startServer();
+    servers.push(server);
+    const ownerName = uniqueUsername('gdprco');
+    const owner = await registerUser(server, ownerName);
+    const member = await registerUser(server, uniqueUsername('gdprcm'));
+    const festivalId = `fest-${RUN_TAG}`;
+    const crewRes = await server.request
+      .post('/api/v1/crews')
+      .set('x-user-token', owner.token)
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({ name: 'Export Crew', festivalId })
+      .expect(201);
+    const crew = crewRes.body.data;
+    await server.request
+      .post('/api/v1/crews/join')
+      .set('x-user-token', member.token)
+      .set(TRUSTED_MUTATION_HEADER, '1')
+      .send({ inviteCode: crew.inviteCode })
+      .expect(200);
+
+    const res = await server.request.get('/api/v1/account/export').set('x-user-token', member.token);
+    assert.equal(res.status, 200);
+    const crews = res.body.data.crews;
+    assert.equal(crews.length, 1);
+    assert.deepEqual(Object.keys(crews[0]).sort(), ['festivalId', 'id', 'joinedAt', 'name', 'role']);
+    assert.equal(crews[0].id, crew.id);
+    assert.equal(crews[0].name, 'Export Crew');
+    assert.equal(crews[0].festivalId, festivalId);
+    assert.equal(crews[0].role, 'member');
+    const body = JSON.stringify(res.body.data);
+    assert.ok(!body.includes(crew.inviteCode), 'invite code must not be exported');
+    assert.ok(!body.includes(ownerName), 'other members must not be exported');
   });
 
   test('export includes email, displayName, dateOfBirth, paymentHandles, spotifyAccount (Art. 20 categories)', async () => {

@@ -689,3 +689,20 @@ describe('createDbLatencyTracker', () => {
     assert.equal(warns[0][1].error, 'timeout');
   });
 });
+
+describe('openPlannerDatabase idle-client errors', () => {
+  it('logs only the message and code, never the attached pg client', async () => {
+    const calls: unknown[][] = [];
+    const { pool } = openPlannerDatabase({
+      databaseUrl: 'postgres://user:pw@127.0.0.1:1/none',
+      log: { error: (...args: unknown[]) => { calls.push(args); } },
+    });
+    const err = Object.assign(new Error('terminating connection due to administrator command'), {
+      code: '57P01',
+      client: { connectionParameters: { user: 'u', database: 'd' } },
+    });
+    pool.emit('error', err, {} as never);
+    await pool.end();
+    assert.deepEqual(calls, [['Unexpected error on idle client', { error: err.message, code: '57P01' }]]);
+  });
+});

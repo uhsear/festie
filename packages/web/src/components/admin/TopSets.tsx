@@ -7,7 +7,7 @@ interface TopSet {
   dayLabel?: string | null;
 }
 
-export interface TopSetsProps {
+interface TopSetsProps {
   sets: TopSet[];
   maxPicks?: number;
 }

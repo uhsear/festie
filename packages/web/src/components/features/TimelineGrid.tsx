@@ -136,7 +136,7 @@ const TimelineStaticLayer = React.memo(function TimelineStaticLayerImpl({
   );
 });
 
-export interface TimelineGridProps {
+interface TimelineGridProps {
   visibleStages: Stage[];
   timedSets: FestivalSet[];
   timeBounds: { minMin: number; maxMin: number; totalSlots: number };

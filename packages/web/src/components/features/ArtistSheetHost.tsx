@@ -45,7 +45,7 @@ export function InterestToggle({ entryId, name, onMarked }: { entryId: string; n
  * Must, Want or Maybe on an act with no set yet: the same control and the same mark as its card, so the
  * sheet never turns a Must into Want or drops it. Clearing offers Undo, as on the card.
  */
-export function InterestPickRow({ entryId, name }: { entryId: string; name: string }) {
+function InterestPickRow({ entryId, name }: { entryId: string; name: string }) {
   const { priority, setPriority } = useInterest(entryId);
   const clearInterest = useInterestClear(useUndoNotifier());
   const select = (next: Priority, currentlyActive: boolean) => {

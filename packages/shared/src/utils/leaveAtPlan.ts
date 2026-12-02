@@ -8,7 +8,7 @@ import { leaveAtCopy, leaveAtHardCopy } from '../constants/copy';
 /** Walk time assumed when either stage has no pin. Shown as "about". */
 export const DEFAULT_WALK_MIN = 5;
 /** Minimum minutes each set must keep inside the overlap, after the walk. */
-export const MIN_SET_MIN = 10;
+const MIN_SET_MIN = 10;
 
 interface LeaveAtPlan {
   kind: 'plan';

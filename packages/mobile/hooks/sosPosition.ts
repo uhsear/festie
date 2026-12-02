@@ -11,7 +11,7 @@ export interface SosLocationApi {
   getCurrent: () => Promise<Fix | null>;
 }
 
-export interface SosPositionBudgets {
+interface SosPositionBudgets {
   permissionMs: number;
   seedMs: number;
   freshMs: number;

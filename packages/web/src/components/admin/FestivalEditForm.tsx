@@ -44,7 +44,7 @@ export interface Festival {
   [key: string]: unknown;
 }
 
-export interface FestivalEditFormProps {
+interface FestivalEditFormProps {
   formData: Partial<Festival>;
   setFormData: (next: Partial<Festival>) => void;
   editingId: string | null;

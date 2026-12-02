@@ -12,14 +12,14 @@ import {
   reminderLeadForSet,
 } from '@festie/shared/utils';
 
-export interface CrewMemberPick {
+interface CrewMemberPick {
   profileId: string;
   priority: string;
   name: string;
   avatar?: string;
 }
 
-export interface CrewNote {
+interface CrewNote {
   name: string;
   note: string;
 }

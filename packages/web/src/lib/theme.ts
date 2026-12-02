@@ -8,7 +8,7 @@ import { colors, colorsDaylight } from '@festie/shared/tokens';
  * paint; this keeps the DOM in sync once the store changes. `stage` is the
  * default, so it carries no `data-theme` attribute.
  */
-export function applyTheme(theme: ThemePreference): void {
+function applyTheme(theme: ThemePreference): void {
   const root = document.documentElement;
   if (theme === 'daylight') root.dataset.theme = 'daylight';
   else delete root.dataset.theme;
