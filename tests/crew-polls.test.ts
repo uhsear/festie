@@ -70,7 +70,7 @@ function makePollDeps(overrides: any = {}) {
   };
 
   // Deep-merge stores
-  const stores: any = { ...storesBase };
+  const stores = { ...storesBase };
   if (overrides.stores) {
     stores.crews = { ...storesBase.crews, ...overrides.stores.crews };
     stores.polls = { ...storesBase.polls, ...overrides.stores.polls };

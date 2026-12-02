@@ -67,7 +67,7 @@ function makeDeps(overrides: any = {}) {
   };
 
   // Deep-merge stores
-  const stores: any = { ...storesBase };
+  const stores = { ...storesBase };
   if (overrides.stores) {
     const crewOverrides = overrides.stores.crews || {};
     const mpOverrides = crewOverrides.meetingPoints || {};

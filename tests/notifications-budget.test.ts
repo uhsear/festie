@@ -16,6 +16,8 @@ function makeLog() {
   return { info() {}, error() {}, debug() {}, warn: mock.fn((_msg: string, _meta?: any) => {}) };
 }
 
+type FakeSendStores = ReturnType<typeof makeStores>;
+
 function makeStores({ counts = {}, users = ['u1'], countRecentPushes }: any = {}) {
   return {
     notificationPrefs: { get: mock.fn(async () => null) },
@@ -34,7 +36,7 @@ function makeStores({ counts = {}, users = ['u1'], countRecentPushes }: any = {}
   };
 }
 
-function build(stores: any, log = makeLog()) {
+function build(stores: FakeSendStores, log = makeLog()) {
   const messaging = {
     send: mock.fn(async (_m: any) => 'fcm-id'),
     sendEach: mock.fn(async (batch: any[]) => ({ responses: batch.map(() => ({ success: true })) })),
@@ -42,8 +44,8 @@ function build(stores: any, log = makeLog()) {
   return { svc: createSendService({ stores, config, log, messaging, retryQueue: { enqueue() {} } }), messaging, log };
 }
 
-const rows = (stores: any) => stores.notificationLog.insert.mock.calls.map((c: any) => c.arguments[0]);
-const inboxRows = (stores: any) => rows(stores).filter((r: any) => r.platform === 'inbox');
+const rows = (stores: FakeSendStores) => stores.notificationLog.insert.mock.calls.map((c: any) => c.arguments[0]);
+const inboxRows = (stores: FakeSendStores) => rows(stores).filter((r: any) => r.platform === 'inbox');
 
 const change = { userId: 'u1', type: 'crew_update', title: 'Crew update', body: 'New poll', data: { crewId: 'c1' } };
 
@@ -139,7 +141,7 @@ describe('push budget', () => {
   });
 
   it('stores without countRecentPushes behave as inbox-only', async () => {
-    const stores: any = makeStores();
+    const stores = makeStores();
     delete stores.notificationLog.countRecentPushes;
     const { svc, messaging } = build(stores);
     const result = await svc.send(change);
