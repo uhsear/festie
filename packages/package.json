@@ -52,13 +52,14 @@
       "@babel/core": ">=7.29.6",
       "seroval": "~1.6.8",
       "seroval-plugins": "~1.6.8",
-      "node-forge": ">=1.4.1",
+      "node-forge": ">=1.4.4",
       "glob@13": "^14.0.6",
       "glob@10": "^14.0.6",
       "glob@11": "^14.0.6",
       "minimatch@9": "^11.0.8",
       "minimatch@10": "^11.0.8",
-      "cross-spawn@7": "^7.1.0"
+      "cross-spawn@7": "^7.1.0",
+      "terser": ">=5.51.3"
     }
   },
   "devDependencies": {
