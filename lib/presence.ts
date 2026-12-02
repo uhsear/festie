@@ -10,7 +10,7 @@ import type { createLogger } from './logger.js';
 import type { AppState } from './types/app-context.js';
 
 /** Per-socket state the realtime handlers keep on `socket.data`. */
-export interface SocketData {
+interface SocketData {
   connectionId?: string;
   userId?: string | null;
   username?: string | null;
@@ -52,7 +52,7 @@ export interface PresenceIo {
 }
 
 /** What crew-room eviction needs from the Socket.IO `Server`. */
-export interface CrewEvictionIo {
+interface CrewEvictionIo {
   in(room: string): { fetchSockets(): Promise<RevocableSocket[]> };
 }
 

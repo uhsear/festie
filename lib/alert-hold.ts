@@ -17,7 +17,7 @@ import type { HeldAlert } from './db/stores/festival-review.js';
 export const isOrganizerRequest = (req: { festivalRole?: string }) =>
   req.festivalRole !== undefined && req.festivalRole !== 'admin';
 
-export type HoldResult = { held: boolean; changes: number; people: number };
+type HoldResult = { held: boolean; changes: number; people: number };
 
 export async function deliverScheduleAlert({
   stores,

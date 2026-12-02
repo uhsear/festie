@@ -13,7 +13,7 @@ import { ALLOWED_LINK_PLATFORMS } from './constants';
 
 export type ArtistLinkPlatform = (typeof ALLOWED_LINK_PLATFORMS)[number];
 
-export type ArtistLinkResult = { ok: true; url: string; spotifyId?: string } | { ok: false; message: string };
+type ArtistLinkResult = { ok: true; url: string; spotifyId?: string } | { ok: false; message: string };
 
 const MAX_ARTIST_LINK_LENGTH = 500;
 

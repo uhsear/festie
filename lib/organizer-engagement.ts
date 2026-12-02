@@ -11,7 +11,7 @@ export const ENGAGEMENT_MIN_JOINED = 20;
 export const ENGAGEMENT_MIN_COUNT = 5;
 
 type SetEngagement = { picks: number | null; reminders: number | null };
-export type OrganizerEngagement = { available: boolean; minJoined: number; minCount: number; sets: Record<string, SetEngagement> };
+type OrganizerEngagement = { available: boolean; minJoined: number; minCount: number; sets: Record<string, SetEngagement> };
 
 const shown = (count: number) => (count >= ENGAGEMENT_MIN_COUNT ? count : null);
 

@@ -170,7 +170,7 @@ export interface LineupImportWrites {
   spotifyMatched: number;
 }
 
-export interface PlanInput {
+interface PlanInput {
   festival: any;
   rows: LineupImportRowInput[];
   options: { updateExisting: boolean; createMissing: boolean; moveDays?: boolean };

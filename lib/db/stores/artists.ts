@@ -84,7 +84,7 @@ export {
 } from './artists-helpers';
 export type { ArtistViewer } from './artist-visibility';
 
-export interface UpdateInput {
+interface UpdateInput {
   expectedUpdatedAt?: string;
   changes: ArtistChanges;
   userId: string | null;
@@ -95,7 +95,7 @@ export interface UpdateInput {
   via?: Record<string, unknown>;
 }
 
-export type UpdateOutcome =
+type UpdateOutcome =
   | { status: 'updated'; artist: ArtistRecord; synced: SyncedFestival[]; before: ArtistRecord; fill: boolean }
   | { status: 'suggested'; suggestionId: string };
 

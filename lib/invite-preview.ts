@@ -20,7 +20,7 @@ export interface InvitePreview {
   expiresAt: string | null;
 }
 
-export type InvitePreviewResult =
+type InvitePreviewResult =
   | { status: 'ok'; preview: InvitePreview; memberInitials: string[]; festivalTimeZone: string | null }
   | { status: 'expired' }
   | { status: 'invalid' }

@@ -66,7 +66,7 @@ interface NewArtist {
   slots: Slot[];
 }
 
-export interface RefsInput {
+interface RefsInput {
   festivalId: string;
   days?: any[];
   lineup?: any[];
@@ -382,7 +382,7 @@ function rebuildFlatFields(days: any[] | undefined, separator: string, previous:
 }
 
 /** The artist, flat name and link of one set a writer is about to store. Changed in place. */
-export interface SetValuesTarget {
+interface SetValuesTarget {
   artists: any[];
   artist: string;
   linkUrl: string | null;

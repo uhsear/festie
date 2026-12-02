@@ -63,7 +63,7 @@ export const COMMON_PASSWORDS = new Set([
   'festival', 'festival1', 'festie123', 'festival123',
 ]);
 
-export interface PasswordPolicyContext {
+interface PasswordPolicyContext {
   username?: string | null;
   email?: string | null;
 }

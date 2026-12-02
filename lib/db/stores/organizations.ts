@@ -62,7 +62,7 @@ const PENDING_INVITE_TTL = `INTERVAL '${PENDING_INVITE_DAYS} days'`;
 // An owner runs editors and viewers. Owners are Festie's to add, change and remove (plan-v3 3.3).
 const OWNER_CHANGE_REFUSAL = 'Only Festie can add, change or remove an owner. Contact Festie.';
 
-export type OrganizationCreate = {
+type OrganizationCreate = {
   id: string;
   name: string;
   kind: 'venue' | 'promoter' | 'other';
