@@ -43,7 +43,7 @@ function makeInviteDeps(overrides: any = {}) {
   const ioObj = makeIo();
   const storesBase = {
     crews: {
-      getById: mock.fn(async () => null),
+      getById: mock.fn<(id: string) => Promise<typeof DEFAULT_CREW | null>>(async () => null),
       getByInviteCode: mock.fn(async () => null),
       getExpiredByInviteCode: mock.fn(async () => null),
       listByUserAndFestival: mock.fn(async () => []),
@@ -61,16 +61,17 @@ function makeInviteDeps(overrides: any = {}) {
     },
     // ensureFestivalProfile checks the festival is published.
     pool: { query: mock.fn(async () => ({ rows: [{}] })) },
+    activity: { log: mock.fn(async (_row?: unknown) => 'act-1') },
   };
 
   // Deep-merge stores
-  const stores: any = { ...storesBase };
+  const stores = { ...storesBase };
   if (overrides.stores) {
     stores.crews = { ...storesBase.crews, ...overrides.stores.crews };
     stores.profiles = { ...storesBase.profiles, ...overrides.stores.profiles };
     if (overrides.stores.pool) stores.pool = overrides.stores.pool;
   }
-  stores.activity = overrides.activity || { log: mock.fn(async () => 'act-1') };
+  if (overrides.activity) stores.activity = overrides.activity;
 
   // resolveCrewOwnership mock — returns { crew, membership } by default
   const resolveCrewOwnership = overrides.resolveCrewOwnership || mock.fn(async (_res: any, crewId: any) => {

@@ -61,12 +61,12 @@ function makeDeps(overrides: any = {}) {
       log: mock.fn(async () => 'activity-1'),
     },
     moderation: {
-      blockedIds: mock.fn(async () => overrides.blockedIds ?? []),
-      blockerIds: mock.fn(async () => overrides.blockerIds ?? []),
+      blockedIds: mock.fn(async (_userIds: string[]): Promise<string[]> => overrides.blockedIds ?? []),
+      blockerIds: mock.fn(async (_userIds: string[]): Promise<string[]> => overrides.blockerIds ?? []),
     },
   };
 
-  const stores: any = { ...storesBase };
+  const stores = { ...storesBase };
   if (overrides.stores) {
     stores.crews = { ...storesBase.crews, ...(overrides.stores.crews || {}) };
     stores.activity = { ...storesBase.activity, ...(overrides.stores.activity || {}) };
@@ -720,7 +720,7 @@ describe('routes/crew-sos.ts — GET /:crewId/sos', () => {
     const res = await request(app).get('/crew-1/sos');
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.data.sos, []);
-    assert.deepEqual(deps.stores.moderation.blockerIds.mock.calls[0].arguments, ['user-2']);
+    assert.deepEqual(deps.stores.moderation.blockerIds.mock.calls[0]?.arguments, ['user-2']);
   });
 
   test('a failed block lookup still lists every SOS', async () => {
@@ -885,7 +885,7 @@ describe('routes/crew-sos.ts — POST /:crewId/sos/seen', () => {
 
     assert.equal(res.status, 404);
     assert.equal(res.body.error.message, 'That SOS is no longer active.');
-    assert.deepEqual(deps.stores.moderation.blockedIds.mock.calls[0].arguments, ['user-a']);
+    assert.deepEqual(deps.stores.moderation.blockedIds.mock.calls[0]?.arguments, ['user-a']);
     assert.equal(redis.hashes.has('sos:seen:crew-1:user-a'), false);
     assert.equal(ioObj._emit.mock.calls.length, 0);
   });
