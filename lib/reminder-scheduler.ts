@@ -19,6 +19,18 @@ import { FESTIVAL_DAY_START_HOUR, formatClock12, zonedWallTimeToMs } from './tim
 
 const REMINDER_SEND_CONCURRENCY = 10;
 
+// Consecutive failed ticks before a transient pool-connect failure logs at error.
+const CONNECT_FAILURES_BEFORE_ERROR = 3;
+// A tick after a failed one reaches back this many tick intervals, so a stale outage cannot replay old reminders.
+const MAX_CATCH_UP_TICKS = 3;
+
+// pg-pool's connectionTimeoutMillis message, or a refused/reset socket. Kept narrow on purpose.
+function isTransientConnectError(err: any): boolean {
+  return (
+    err?.message === 'timeout exceeded when trying to connect' || err?.code === 'ECONNREFUSED' || err?.code === 'ECONNRESET'
+  );
+}
+
 // send() wrote the inbox row but sent no push: no device, no push provider, or quiet hours.
 // A second tick would write the row again, so these count as delivered.
 const INBOX_ONLY_REASONS = new Set(['no_tokens', 'firebase_not_configured', 'dnd_active']);
@@ -56,6 +68,8 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
 
   const _firedCache = new Map<string, number>(); // `${userId}:${setId}`  timestamp (in-memory dedup)
   let _seeded = false;
+  let _lastOkNow: number | null = null; // `now` of the last tick that finished; the next window starts here
+  let _failedTicks = 0;
 
   // A restart empties the cache, so the first tick reloads it from the inbox rows send() already wrote.
   async function _seedDedupCache() {
@@ -117,7 +131,7 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
     setLookup: Map<string, any>,
     festival: any,
     now: number,
-    { notify, logger }: any,
+    { notify, logger, from }: any,
   ) {
     let reminders: any;
     try {
@@ -143,7 +157,7 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
       if (!setInfo) continue;
 
       const fireAt = setInfo.startMs - (minutesBefore as number) * 60_000;
-      if (fireAt < now || fireAt > now + config.REMINDER_FIRE_WINDOW_MS) continue;
+      if (fireAt < from || fireAt > now + config.REMINDER_FIRE_WINDOW_MS) continue;
 
       // Dedup check
       const dedupKey = `${profile.userId}:${setId}`;
@@ -213,12 +227,19 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
       const { rows: festivals } = await pool.query(
         'SELECT id, name, time_zone AS "timeZone" FROM festivals WHERE deleted_at IS NULL',
       );
-      if (festivals.length === 0) return;
+      if (festivals.length === 0) {
+        _failedTicks = 0;
+        return;
+      }
 
       // Fail closed: sending without the seed could repeat reminders the last process already sent.
       if (!_seeded) await _seedDedupCache();
 
       const now = Date.now();
+      // After a failed tick, its fire window was never scanned: reach back to the last scanned instant.
+      // Dedup (_firedCache) keeps the overlap from re-sending.
+      const from =
+        _lastOkNow == null ? now : Math.max(_lastOkNow, now - MAX_CATCH_UP_TICKS * config.REMINDER_TICK_INTERVAL_MS);
       _cleanDedupCache();
 
       for (const festival of festivals) {
@@ -283,7 +304,7 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
           [festival.id],
         );
 
-        const deps = { notify: notificationService.send.bind(notificationService), logger: log };
+        const deps = { notify: notificationService.send.bind(notificationService), logger: log, from };
         // Bounded parallel: one slow FCM send must not push later reminders past their window.
         let next = 0;
         const worker = async () => {
@@ -293,8 +314,15 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
         };
         await Promise.all(Array.from({ length: Math.min(REMINDER_SEND_CONCURRENCY, profiles.length) }, worker));
       }
+      _lastOkNow = now;
+      _failedTicks = 0;
     } catch (err: any) {
-      log.error('reminder scheduler tick failed', { error: err.message });
+      _failedTicks++;
+      const transient = isTransientConnectError(err) && _failedTicks < CONNECT_FAILURES_BEFORE_ERROR;
+      log[transient ? 'warn' : 'error']('reminder scheduler tick failed', {
+        error: err.message,
+        consecutiveFailures: _failedTicks,
+      });
     } finally {
       // eslint-disable-next-line require-atomic-updates -- only this tick set it true; the guard returns before touching it
       _ticking = false;
@@ -317,6 +345,8 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
     }
     _firedCache.clear();
     _seeded = false;
+    _lastOkNow = null;
+    _failedTicks = 0;
   }
 
   return { start, stop, tick, _timer: () => _timer };
