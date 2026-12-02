@@ -5,7 +5,7 @@ import { getSetTimeBounds, resolveFestivalTimeZone } from '@festie/shared/utils'
 import type { FestivalSet, Priority } from '@festie/shared/types';
 
 /** A picked set resolved to absolute epoch-ms bounds + its priority. */
-export interface NowNextSet {
+interface NowNextSet {
   set: FestivalSet;
   start: number;
   end: number;

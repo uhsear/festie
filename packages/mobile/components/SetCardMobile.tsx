@@ -46,7 +46,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const RAIL_WIDTH = 6;
 
 /** A single crew member's pick, used to render the "who's going" avatars. */
-export interface FriendProfile {
+interface FriendProfile {
   profileId?: string;
   name?: string;
   avatarUrl?: string | null;

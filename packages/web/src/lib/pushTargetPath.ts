@@ -2,7 +2,7 @@ import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import type { InboxItem } from '@festie/shared/stores/inboxStore';
 import { resolvePushTarget, type PushTarget } from '@festie/shared/utils/pushTarget';
 
-export interface PushTargetPath {
+interface PushTargetPath {
   to: string;
   search?: Record<string, string>;
   external?: boolean;

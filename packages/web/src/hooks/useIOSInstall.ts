@@ -14,7 +14,7 @@ const MAX_SHOWS = 3;
 const ENGAGEMENT_MIN_MS = 10_000; // 10s on site before we can prompt
 const ENGAGEMENT_MIN_INTERACTIONS = 1;
 
-export interface UseIOSInstallReturn {
+interface UseIOSInstallReturn {
   /** True when the install sheet should be rendered. */
   shouldShow: boolean;
   /** User dismissed the sheet. Recorded with a 30-day cooldown. */

@@ -7,7 +7,7 @@ import { makeStyles } from '../hooks/useTokens';
  * backdrop and the accessibilityViewIsModal card. The caller owns card sizing
  * and layout through `cardStyle`.
  */
-export interface DialogShellProps {
+interface DialogShellProps {
   visible: boolean;
   onClose: () => void;
   cardStyle: StyleProp<ViewStyle>;

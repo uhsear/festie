@@ -173,7 +173,7 @@ export function usePushTokenRotation(): void {
   }, []);
 }
 
-export type PushPermission = 'granted' | 'denied' | 'undetermined';
+type PushPermission = 'granted' | 'denied' | 'undetermined';
 
 export interface MobilePush {
   registered: boolean;

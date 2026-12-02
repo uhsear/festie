@@ -53,7 +53,7 @@ interface SavedOptions {
 }
 
 /** Look options from the last visit; mode and phone size are never restored. */
-export function readSavedOptions(): SavedOptions {
+function readSavedOptions(): SavedOptions {
   try {
     const o = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? '{}') as Record<string, unknown>;
     const list = Array.isArray(o.priorities) ? (o.priorities as unknown[]) : [];
@@ -92,7 +92,7 @@ export const GROUP_LABEL = 'block text-xs font-semibold uppercase tracking-wide 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'festival';
 
 /** The phone's own pixel size, or the generic 9:19.5 size when the screen is not a plausible portrait phone. */
-export function deviceSize(): { width: number; height: number } {
+function deviceSize(): { width: number; height: number } {
   const dpr = window.devicePixelRatio || 1;
   const width = Math.round(screen.width * dpr);
   const height = Math.round(screen.height * dpr);

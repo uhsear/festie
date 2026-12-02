@@ -1,7 +1,7 @@
 import { Share, Plus } from 'lucide-react';
 import Sheet from '../ui/Sheet';
 
-export type IOSInstallCloseReason = 'close' | 'later' | 'got-it' | 'scrim' | 'escape';
+type IOSInstallCloseReason = 'close' | 'later' | 'got-it' | 'scrim' | 'escape';
 
 /** The iOS "Add to Home Screen" steps. The caller decides when it opens and what closing records. */
 export default function IOSInstallDrawer({

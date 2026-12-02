@@ -85,7 +85,7 @@ export function useReauthPrompt(): {
 }
 
 /** Providers this device can use to re-confirm: Apple sign-in does not run in the Android app. */
-export function reauthProvidersFor(linked: ProviderName[], platform: string): ProviderName[] {
+function reauthProvidersFor(linked: ProviderName[], platform: string): ProviderName[] {
   return platform === 'android' ? linked.filter((p) => p !== 'apple') : linked;
 }
 

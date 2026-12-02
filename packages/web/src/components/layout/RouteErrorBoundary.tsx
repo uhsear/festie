@@ -110,7 +110,7 @@ export function describeError(error: unknown): ErrorPresentation & { kind: Error
 // RouteErrorBoundary — functional component for TanStack Router errorComponent
 // ---------------------------------------------------------------------------
 
-export interface RouteErrorBoundaryProps {
+interface RouteErrorBoundaryProps {
   /** `unknown`: newer router versions type a route error that way. */
   error: unknown;
   reset: () => void;

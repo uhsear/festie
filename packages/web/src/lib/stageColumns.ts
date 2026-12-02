@@ -1,5 +1,5 @@
 /** Columns of stage groups on the cards view at the md, lg and xl breakpoints. */
-export interface StageColumnCounts {
+interface StageColumnCounts {
   md: number;
   lg: number;
   xl: number;
