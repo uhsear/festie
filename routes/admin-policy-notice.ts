@@ -33,8 +33,9 @@ export default function mountAdminPolicyNoticeRoutes({ router, deps, ctx }: Admi
     while (progress.sent + progress.failed < MAX_PER_CALL) {
       // Keyset on id: a failed user is not in the ledger but is passed over, so the loop always ends.
       const rows = await stores.policyNotices.eligibleBatch(noticeId, lastId, BATCH_SIZE);
-      if (rows.length === 0) break;
-      lastId = rows[rows.length - 1].id;
+      const last = rows[rows.length - 1];
+      if (!last) break;
+      lastId = last.id;
       const results = await Promise.all(
         rows.map(async (row: any) => {
           const ok = await sendNotice({ to: row.email, subject, text, html, idempotencyKey: `${noticeId}:${row.id}`, config, log });
