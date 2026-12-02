@@ -697,12 +697,29 @@ describe('openPlannerDatabase idle-client errors', () => {
       databaseUrl: 'postgres://user:pw@127.0.0.1:1/none',
       log: { error: (...args: unknown[]) => { calls.push(args); } },
     });
-    const err = Object.assign(new Error('terminating connection due to administrator command'), {
-      code: '57P01',
+    const err = Object.assign(new Error('connection reset'), {
+      code: 'ECONNRESET',
       client: { connectionParameters: { user: 'u', database: 'd' } },
     });
     pool.emit('error', err, {} as never);
     await pool.end();
-    assert.deepEqual(calls, [['Unexpected error on idle client', { error: err.message, code: '57P01' }]]);
+    assert.deepEqual(calls, [['Unexpected error on idle client', { error: err.message, code: 'ECONNRESET' }]]);
+  });
+
+  it('logs PostgreSQL shutdown codes at warn, other codes at error', async () => {
+    const warns: unknown[][] = [];
+    const errors: unknown[][] = [];
+    const { pool } = openPlannerDatabase({
+      databaseUrl: 'postgres://user:pw@127.0.0.1:1/none',
+      log: { error: (...a: unknown[]) => { errors.push(a); }, warn: (...a: unknown[]) => { warns.push(a); } },
+    });
+    for (const code of ['57P01', '57P02', '57P03']) {
+      pool.emit('error', Object.assign(new Error('shutdown'), { code }), {} as never);
+    }
+    pool.emit('error', Object.assign(new Error('boom'), { code: '08006' }), {} as never);
+    await pool.end();
+    assert.deepEqual(warns.map((c) => (c[1] as { code: string }).code), ['57P01', '57P02', '57P03']);
+    assert.deepEqual(errors, [['Unexpected error on idle client', { error: 'boom', code: '08006' }]]);
+    assert.deepEqual(warns[0], ['Unexpected error on idle client', { error: 'shutdown', code: '57P01' }]);
   });
 });
