@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
@@ -11,7 +12,7 @@ import { TEST_DATABASE_URL, skip } from './_test-schema';
 
 describe('Integration — festival follows and co-picks', { skip, concurrency: 1 }, () => {
   let helpers: any;
-  let server: any;
+  let server: TestServer;
   let pool: Pool;
 
   before(async () => {

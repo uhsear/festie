@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import { afterEach, describe, mock, test } from 'node:test';
 import {
   assert,
@@ -15,6 +16,7 @@ import {
   connectSocket,
   waitForEvent,
   markTrustedMutation,
+  setCookies,
 } from './_integration-helpers';
 
 const servers: any[] = [];
@@ -91,7 +93,7 @@ describe('Integration — Auth', { concurrency: 1 }, () => {
       .send({ username: 'cookie-user', password: DEFAULT_PASSWORD, confirmPassword: DEFAULT_PASSWORD, dateOfBirth: '1995-01-01', tosAccepted: true, email: `${'cookie-user'}@example.com` })
       .expect(201);
 
-    assert.match(registration.headers['set-cookie'].join('; '), /festie_session=/);
+    assert.match(setCookies(registration).join('; '), /festie_session=/);
 
     await markTrustedMutation(userAgent.post('/api/v1/auth/verify')).expect(200);
 
@@ -104,7 +106,7 @@ describe('Integration — Auth', { concurrency: 1 }, () => {
       })
       .expect(200);
 
-    assert.match(changePassword.headers['set-cookie'].join('; '), /festie_session=/);
+    assert.match(setCookies(changePassword).join('; '), /festie_session=/);
 
     await server.request
       .post('/api/v1/auth/verify')
@@ -112,7 +114,7 @@ describe('Integration — Auth', { concurrency: 1 }, () => {
       .expect(401);
 
     const logout = await markTrustedMutation(userAgent.post('/api/v1/auth/logout')).expect(200);
-    assert.match(logout.headers['set-cookie'].join('; '), /festie_session=;/);
+    assert.match(setCookies(logout).join('; '), /festie_session=;/);
     await markTrustedMutation(userAgent.post('/api/v1/auth/verify')).expect(401);
 
     // Test admin auth through role-based system
@@ -328,7 +330,7 @@ describe('Integration — Auth', { concurrency: 1 }, () => {
 // ═══════════════════════════════════════════════════════════════════════
 
 describe('Password Boundary Validation', { concurrency: 1 }, () => {
-  let server: any;
+  let server: TestServer;
   afterEach(async () => { if (server) await server.close(); });
 
   test('rejects 7-character password (below minimum)', async () => {

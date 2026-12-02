@@ -2433,6 +2433,127 @@ describe('routes/account.js — POST /email notifies the address on file', () =>
 // ═══════════════════════════════════════════════════════════════════════
 // T4 P1: festival save guards and re-auth
 // ═══════════════════════════════════════════════════════════════════════
+// Characterisation of the festival read routes. They pin the registration order, the headers and the bodies,
+// so a move of these handlers to another module cannot change what a client sees.
+describe('routes/festivals.js — read routes (characterisation)', () => {
+  test('registers every route in the same order with the same middleware count', () => {
+    const router: any = createFestivalsRoutes(makeMockDeps());
+    const layout = router.stack.map((l: any) => `${Object.keys(l.route.methods).join(',').toUpperCase()} ${l.route.path} ${l.route.stack.length}`);
+    assert.deepEqual(layout, [
+      'GET / 2',
+      'GET /locate-set/:setId 2',
+      'GET /archived 3',
+      'GET /:id/basemap 2',
+      'GET /:id 4',
+      'POST / 4',
+      'PUT /:id 5',
+      'GET /:id/impact 3',
+      'POST /:id/publish 4',
+      'POST /:id/publish/decline 5',
+      'POST /:id/restore 4',
+      'DELETE /:id 6',
+      'PUT /:festivalId/sets/:setId/link 4',
+      'GET /:festivalId/sets/links 2',
+    ]);
+  });
+
+  test('locate-set answers the festival id, cached publicly only when published', async () => {
+    const locateSet = mock.fn(async (setId: string, _admin?: boolean) => (setId === 'set-live' ? { festivalId: 'f-1', published: true } : setId === 'set-draft' ? { festivalId: 'f-2', published: false } : null));
+    const app = createApp(createFestivalsRoutes(makeMockDeps({ stores: { festivals: { locateSet } } })));
+
+    const live = await request(app).get('/locate-set/set-live');
+    assert.equal(live.status, 200);
+    assert.deepEqual(live.body.data, { festivalId: 'f-1' });
+    assert.equal(live.headers['cache-control'], 'public, max-age=300');
+    const draft = await request(app).get('/locate-set/set-draft');
+    assert.equal(draft.headers['cache-control'], 'private, no-store');
+    assert.equal(locateSet.mock.calls[0]?.arguments[1], false, 'a guest never sees a draft');
+    const missing = await request(app).get('/locate-set/nope');
+    assert.equal(missing.status, 404);
+    assert.equal(missing.body.error.code, 'NOT_FOUND');
+  });
+
+  test('archived lists deleted festivals behind adminAuth', async () => {
+    const deps = makeMockDeps({ stores: { festivals: { listDeleted: mock.fn(async () => [{ id: 'f-old' }]) } } });
+    let adminChecked = 0;
+    const adminAuth = deps.adminAuth;
+    deps.adminAuth = (req: any, res: any, next: any) => {
+      adminChecked++;
+      return adminAuth(req, res, next);
+    };
+    const res = await request(createApp(createFestivalsRoutes(deps))).get('/archived');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data, [{ id: 'f-old' }]);
+    assert.equal(adminChecked, 1);
+  });
+
+  test('basemap redirects to an https archive with a short cache, and 404s anything else', async () => {
+    const festivals: Record<string, any> = {
+      'f-map': { id: 'f-map', publishedAt: '2026-01-01', mapConfig: { offlineBasemap: { pmtilesUrl: 'https://cdn.example/f.pmtiles' } } },
+      'f-http': { id: 'f-http', publishedAt: '2026-01-01', mapConfig: { offlineBasemap: { pmtilesUrl: 'http://cdn.example/f.pmtiles' } } },
+      'f-none': { id: 'f-none', publishedAt: '2026-01-01' },
+    };
+    const app = createApp(createFestivalsRoutes(makeMockDeps({ getFestivalById: mock.fn(async (id: string) => festivals[id] ?? null) })));
+
+    const ok = await request(app).get('/f-map/basemap');
+    assert.equal(ok.status, 302);
+    assert.equal(ok.headers.location, 'https://cdn.example/f.pmtiles');
+    assert.equal(ok.headers['cache-control'], 'public, max-age=300');
+    assert.equal((await request(app).get('/f-http/basemap')).status, 404);
+    assert.equal((await request(app).get('/f-none/basemap')).status, 404);
+    assert.equal((await request(app).get('/f-gone/basemap')).status, 404);
+  });
+
+  test('the public detail hides seriesId and revalidates', async () => {
+    const festival = { id: 'f-1', name: 'Fest', publishedAt: '2026-01-01', seriesId: 'series-1', stages: [], days: [] };
+    const res = await request(createApp(createFestivalsRoutes(makeMockDeps({ getFestivalById: mock.fn(async () => festival) })))).get('/f-1');
+    assert.equal(res.status, 200);
+    assert.equal('seriesId' in res.body.data, false);
+    assert.equal(res.headers['cache-control'], 'no-cache');
+  });
+
+  test('the list item shape, and the list cache that writers clear through deps', async () => {
+    let name = 'Before';
+    const deps = makeMockDeps({
+      getFestivals: mock.fn(async () => [
+        {
+          id: 'f-1', name, location: 'Here', stages: [{}], days: [{ date: '2026-03-02', sets: [] }, { date: '2026-03-01', sets: [] }],
+          timeZone: 'America/New_York', slug: 'fest', seriesId: 's-1', updatedAt: '2026-01-02', publishedAt: '2026-01-01',
+        },
+      ]),
+    });
+    const app = createApp(createFestivalsRoutes(deps));
+
+    const first = await request(app).get('/');
+    assert.equal(first.headers['cache-control'], 'no-cache');
+    assert.deepEqual(first.body.data, [
+      {
+        id: 'f-1', name: 'Before', location: 'Here', stageCount: 1, dayCount: 2, lineupCount: 0, scheduleProgress: first.body.data[0].scheduleProgress,
+        startDate: '2026-03-01', endDate: '2026-03-02', timeZone: 'America/New_York', slug: 'fest',
+      },
+    ]);
+    // Same version string, new content: the cache serves the old list until a writer clears it.
+    name = 'After';
+    assert.equal((await request(app).get('/')).body.data[0].name, 'Before');
+    assert.equal(typeof deps.invalidateFestivalListCache, 'function');
+    deps.invalidateFestivalListCache();
+    assert.equal((await request(app).get('/')).body.data[0].name, 'After');
+  });
+
+  test('a festival create clears the list cache', async () => {
+    let name = 'Before';
+    const deps = makeMockDeps({
+      getFestivals: mock.fn(async () => [{ id: 'f-1', name, location: '', stages: [], days: [], updatedAt: '2026-01-02', publishedAt: '2026-01-01' }]),
+    });
+    const app = createAdminApp(createFestivalsRoutes(deps));
+    await request(app).get('/');
+    name = 'After';
+    const created = await request(app).post('/').send({ id: 'f-new', name: 'New', location: 'Somewhere', latitude: 1 });
+    assert.equal(created.status, 201);
+    assert.equal((await request(app).get('/')).body.data[0].name, 'After');
+  });
+});
+
 describe('routes/festivals.js — PUT /:id save guards', () => {
   const stored = {
     id: 'f-1',

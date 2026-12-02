@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * Email-Auth Route Tests (Agent 5)
@@ -54,7 +55,7 @@ async function startServer(overrides: any = {}) {
   });
 }
 
-async function registerUser(server: any, username: any, password = DEFAULT_PASSWORD, email?: any) {
+async function registerUser(server: TestServer, username: any, password = DEFAULT_PASSWORD, email?: any) {
   const data = await registerSharedUser(server, username, password, email ? { email } : {});
   createdUserIds.push(data.user.id);
   return data;

@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * Profiles Route Tests (Agent 5)
@@ -144,13 +145,13 @@ async function startServer(overrides: any = {}) {
   return { ...server, festival };
 }
 
-async function registerUser(server: any, username: any, password = DEFAULT_PASSWORD) {
+async function registerUser(server: TestServer, username: any, password = DEFAULT_PASSWORD) {
   const data = await registerSharedUser(server, username, password);
   createdUserIds.push(data.user.id);
   return data;
 }
 
-async function joinFestival(server: any, token: any, festivalId: any) {
+async function joinFestival(server: TestServer, token: any, festivalId: any) {
   const res = await server.request
     .post('/api/v1/profiles')
     .set('x-user-token', token)

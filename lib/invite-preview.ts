@@ -60,7 +60,7 @@ export async function loadInvitePreview(
   // A draft festival is not public: the invite then shows no festival.
   const festival = festivalRow?.publishedAt ? festivalRow : null;
   const owner = members.find((m: any) => m.role === 'owner');
-  // Same derivation as the festival list (routes/festivals.ts): the festivals
+  // Same derivation as the festival list (routes/festival-reads.ts): the festivals
   // table has no start/end columns, so the range comes from the day dates.
   const dates = (festival?.days || [])
     .map((d: any) => d.date)

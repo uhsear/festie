@@ -8,6 +8,7 @@
  * passes, because they exit the process without a test database.
  */
 
+import type { TestServer } from './_boot-server';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { afterEach, describe, test } from 'node:test';
@@ -43,7 +44,7 @@ async function setUp(overrides: Record<string, any> = {}) {
   return { h, server, adminToken, adminId };
 }
 
-async function reauth(server: any, token: string) {
+async function reauth(server: TestServer, token: string) {
   await server.request
     .post('/api/v1/auth/reauth')
     .set('x-user-token', token)

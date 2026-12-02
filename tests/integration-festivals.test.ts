@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import {
   assert,
@@ -284,7 +285,7 @@ describe('Integration — Festivals', { concurrency: 1 }, () => {
 // ═══════════════════════════════════════════════════════════════════════
 
 describe('Database Transaction Rollback — festival', { concurrency: 1 }, () => {
-  let server: any;
+  let server: TestServer;
   afterEach(async () => { if (server) await server.close(); });
 
   test('festival soft-delete marks festival as deleted', async () => {
@@ -310,7 +311,7 @@ describe('Database Transaction Rollback — festival', { concurrency: 1 }, () =>
 });
 
 describe('Rate Limiting Edge Cases', { concurrency: 1 }, () => {
-  let server: any;
+  let server: TestServer;
   afterEach(async () => { if (server) await server.close(); });
 
   test('rate limit at exact boundary allows last request', async () => {
@@ -327,7 +328,7 @@ describe('Rate Limiting Edge Cases', { concurrency: 1 }, () => {
 });
 
 describe('Pagination Bounds', { concurrency: 1 }, () => {
-  let server: any;
+  let server: TestServer;
   afterEach(async () => { if (server) await server.close(); });
 
   test('limit=0 returns empty results or default', async () => {

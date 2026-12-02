@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * Integration tests: an admin days save (PUT /api/v1/admin/festivals/:id) keeps
@@ -106,7 +107,7 @@ async function startServer() {
   return bootServer(TEST_DATABASE_URL!, {}, () => withPool(seed));
 }
 
-async function loginAdmin(server: any) {
+async function loginAdmin(server: TestServer) {
   const username = `fsk-${RUN_ID}-admin`;
   const reg = await server.request.post('/api/v1/auth/register').set(TRUSTED_MUTATION_HEADER, '1').send({
     username,
@@ -134,7 +135,7 @@ async function loginAdmin(server: any) {
   return login.body.data.token;
 }
 
-function saveDays(server: any, token: string, overrides: Record<string, any> = {}, drop: string[] = []) {
+function saveDays(server: TestServer, token: string, overrides: Record<string, any> = {}, drop: string[] = []) {
   const sets = SEED_SETS.filter((s) => !drop.includes(s.id)).map((s) => ({
     id: s.id,
     artist: s.artist,

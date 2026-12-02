@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import {
   assert,
@@ -19,7 +20,7 @@ afterEach(async () => {
   }
 });
 
-async function withPool<T>(server: any, fn: (pool: any) => Promise<T>): Promise<T> {
+async function withPool<T>(server: TestServer, fn: (pool: any) => Promise<T>): Promise<T> {
   const pool = new Pool({ connectionString: server.databaseUrl, statement_timeout: 5000 });
   try {
     return await fn(pool);
@@ -30,7 +31,7 @@ async function withPool<T>(server: any, fn: (pool: any) => Promise<T>): Promise<
 
 // A draft festival with coordinates and one set, made through the admin API as
 // production makes it (this also refreshes the festival cache). fest-1 is published.
-async function seedDraft(server: any, adminToken: string): Promise<{ id: string; setId: string }> {
+async function seedDraft(server: TestServer, adminToken: string): Promise<{ id: string; setId: string }> {
   const res = await server.request
     .post('/api/v1/festivals')
     .set('x-user-token', adminToken)
@@ -52,7 +53,7 @@ async function seedDraft(server: any, adminToken: string): Promise<{ id: string;
   return { id, setId: 'draft-set-1' };
 }
 
-const profileCount = (server: any, festivalId: string) =>
+const profileCount = (server: TestServer, festivalId: string) =>
   withPool(server, async (pool) => {
     const { rows } = await pool.query('SELECT count(*)::int AS n FROM festival_profiles WHERE festival_id = $1', [festivalId]);
     return rows[0].n as number;

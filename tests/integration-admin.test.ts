@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import {
   assert,
@@ -15,7 +16,7 @@ import {
 const servers: any[] = [];
 
 // Gated admin actions need a fresh password confirmation (T4 re-auth window).
-async function reauth(server: any, token: string) {
+async function reauth(server: TestServer, token: string) {
   await server.request
     .post('/api/v1/auth/reauth')
     .set('x-user-token', token)

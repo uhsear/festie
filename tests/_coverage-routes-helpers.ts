@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
@@ -115,7 +116,7 @@ export async function startServer(overrides: any = {}) {
   );
 }
 
-export async function registerUser(server: any, username: any, password = DEFAULT_PASSWORD) {
+export async function registerUser(server: TestServer, username: any, password = DEFAULT_PASSWORD) {
   const res = await server.request
     .post('/api/v1/auth/register')
     .set(TRUSTED_MUTATION_HEADER, '1')
@@ -124,7 +125,7 @@ export async function registerUser(server: any, username: any, password = DEFAUL
   return res.body.data;
 }
 
-export async function joinFestival(server: any, userToken: any, festivalId = 'fest-1') {
+export async function joinFestival(server: TestServer, userToken: any, festivalId = 'fest-1') {
   const res = await server.request
     .post('/api/v1/profiles')
     .set('x-user-token', userToken)
@@ -133,7 +134,7 @@ export async function joinFestival(server: any, userToken: any, festivalId = 'fe
   return res.body.data;
 }
 
-export async function createCrew(server: any, token: any, name = 'Test Crew', festivalId = 'fest-p2') {
+export async function createCrew(server: TestServer, token: any, name = 'Test Crew', festivalId = 'fest-p2') {
   const res = await server.request
     .post('/api/v1/crews')
     .set('x-user-token', token)
@@ -143,7 +144,7 @@ export async function createCrew(server: any, token: any, name = 'Test Crew', fe
   return res.body.data;
 }
 
-export async function joinCrew(server: any, token: any, inviteCode: any) {
+export async function joinCrew(server: TestServer, token: any, inviteCode: any) {
   const res = await server.request
     .post('/api/v1/crews/join')
     .set('x-user-token', token)
@@ -153,7 +154,7 @@ export async function joinCrew(server: any, token: any, inviteCode: any) {
   return res.body.data;
 }
 
-export async function loginAdmin(server: any) {
+export async function loginAdmin(server: TestServer) {
   const adminUsername = 'testadmin-' + Date.now() + '-' + crypto.randomBytes(3).toString('hex');
   await server.request
     .post('/api/v1/auth/register')
@@ -176,7 +177,7 @@ export async function loginAdmin(server: any) {
 }
 
 // Festival delete needs a password re-entry within 15 minutes (requireRecentAuth).
-export async function reauthAdmin(server: any, adminToken: string) {
+export async function reauthAdmin(server: TestServer, adminToken: string) {
   await server.request
     .post('/api/v1/auth/reauth')
     .set('x-user-token', adminToken)

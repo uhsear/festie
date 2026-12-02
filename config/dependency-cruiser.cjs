@@ -52,21 +52,22 @@ module.exports = {
       severity: 'error',
       comment:
         'Route modules should not import from other route modules. Extract shared logic to lib/. ' +
-        'Exempted in `from` are the four aggregator routes that exist purely to compose child ' +
+        'Exempted in `from` are the five aggregator routes that exist purely to compose child ' +
         'routers (admin.ts mounts admin-users/audit/bulk, crews.ts mounts the crew-* routers, ' +
         'crew-features.ts mounts crew-meeting-points/crew-polls, health.ts mounts health-core/' +
-        'admin-status/admin-metrics). Every one of those imports is a default-exported router ' +
-        'factory that the parent invokes and mounts a few lines later; moving router factories ' +
+        'admin-status/admin-metrics, festivals.ts registers festival-reads on its own router, because ' +
+        'the mounts and the access-matrix test walk one router stack). Every one of those imports is a ' +
+        'router factory or registrar that the parent invokes a few lines later; moving router factories ' +
         'into lib/ would put HTTP handlers in the data layer and make this worse. Verified as ' +
         'exhaustive: when this gate was first made to run it also exposed ONE genuine shared- ' +
         'logic leak, generateUniqueInviteCode imported from crew-invites.ts, and that was moved ' +
         'to lib/invite-code.ts rather than exempted. Re-check that claim before widening this ' +
-        'list. The exemption is on `from` only, so the four aggregators remain forbidden as ' +
+        'list. The exemption is on `from` only, so the five aggregators remain forbidden as ' +
         'TARGETS, and the rule still catches every other route-to-route import, including a ' +
         'child route reaching back into an aggregator or sideways into a sibling.',
       from: {
         path: '^routes/',
-        pathNot: '^routes/(admin|crews|crew-features|health)\\.ts$',
+        pathNot: '^routes/(admin|crews|crew-features|festivals|health)\\.ts$',
       },
       to: {
         path: '^routes/',
