@@ -67,7 +67,7 @@ function makeLogger() {
   };
 }
 
-function makeStores(overrides: Record<string, any> = {}): Record<string, any> {
+function makeStores(overrides: Record<string, any> = {}) {
   const state: Record<string, any> = {
     prefs: new Map(),
     tokens: new Map(),
@@ -77,7 +77,7 @@ function makeStores(overrides: Record<string, any> = {}): Record<string, any> {
     profiles: [] as any[],
     topicUnsub: new Map(), // key: `${festivalId}:${topic}` -> Set<userId>
   };
-  const stores: Record<string, any> = {
+  const stores = {
     notificationPrefs: {
       get: async (uid: any) => state.prefs.get(uid) || null,
     },
@@ -294,7 +294,7 @@ describe('isInDndWindow — DND window math', () => {
 // ---------------------------------------------------------------------------
 
 describe('send() — core dispatch', () => {
-  let svc: any, stores: any, log: any, messaging: any;
+  let svc: any, stores: ReturnType<typeof makeStores>, log: any, messaging: any;
 
   beforeEach(() => {
     messaging = makePushClientStub();
@@ -456,7 +456,7 @@ describe('send() — core dispatch', () => {
 // ---------------------------------------------------------------------------
 
 describe('send() — 4 KB payload guard', () => {
-  let svc: any, stores: any, log: any, messaging: any;
+  let svc: any, stores: ReturnType<typeof makeStores>, log: any, messaging: any;
 
   beforeEach(() => {
     messaging = makePushClientStub();
@@ -502,7 +502,7 @@ describe('send() — 4 KB payload guard', () => {
 // ---------------------------------------------------------------------------
 
 describe('send() — multi-device fanout', () => {
-  let svc: any, stores: any, log: any, messaging: any;
+  let svc: any, stores: ReturnType<typeof makeStores>, log: any, messaging: any;
 
   beforeEach(() => {
     messaging = makePushClientStub();
@@ -612,8 +612,7 @@ describe('send() — multi-device fanout', () => {
   });
 
   it('falls back to badge=1 when notificationCounts store absent', async () => {
-    const storesNoCounts: any = makeStores();
-    delete storesNoCounts.notificationCounts;
+    const { notificationCounts: _omitted, ...storesNoCounts } = makeStores();
     storesNoCounts._state.tokens.set('u1', [{ token: 'x'.repeat(40), platform: 'android' }]);
     const localMessaging = makePushClientStub();
     const svc2 = createNotificationService({
@@ -636,7 +635,7 @@ describe('send() — multi-device fanout', () => {
 // retries up to `maxAttempts=2` with isRetryable checks matching the factory.
 
 describe('send() — retry backoff behavior', () => {
-  let svc: any, stores: any, log: any, messaging: any;
+  let svc: any, stores: ReturnType<typeof makeStores>, log: any, messaging: any;
 
   beforeEach(() => {
     messaging = makePushClientStub();
@@ -708,7 +707,7 @@ describe('send() — retry backoff behavior', () => {
 // ---------------------------------------------------------------------------
 
 describe('sendToOfflineUsers() — topic subscription + per-user filtering', () => {
-  let svc: any, stores: any, log: any, messaging: any;
+  let svc: any, stores: ReturnType<typeof makeStores>, log: any, messaging: any;
 
   beforeEach(() => {
     messaging = makePushClientStub();
@@ -954,7 +953,7 @@ describe('sendToOfflineUsers() — topic subscription + per-user filtering', () 
 // ---------------------------------------------------------------------------
 
 describe('sendSilentSync()', () => {
-  let svc: any, stores: any, log: any, messaging: any;
+  let svc: any, stores: ReturnType<typeof makeStores>, log: any, messaging: any;
 
   beforeEach(() => {
     messaging = makePushClientStub();
@@ -1015,7 +1014,7 @@ describe('sendSilentSync()', () => {
 
 describe('markRead()', () => {
   it('resets unread count for user+festival', async () => {
-    const stores: any = makeStores();
+    const stores = makeStores();
     stores._state.counts.set('u1', [{ festivalId: 'f1', unreadUpdates: 5 }]);
     const svc = buildService({ stores });
     await svc.markRead('u1', 'f1');
@@ -1023,8 +1022,7 @@ describe('markRead()', () => {
   });
 
   it('no-ops when notificationCounts store absent', async () => {
-    const stores: any = makeStores();
-    delete stores.notificationCounts;
+    const { notificationCounts: _omitted, ...stores } = makeStores();
     const svc = buildService({ stores });
     await svc.markRead('u1', 'f1'); // must not throw
   });
