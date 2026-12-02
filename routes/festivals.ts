@@ -24,6 +24,7 @@ import type { z } from 'zod';
 import type { RouteDeps } from '../lib/types';
 import type { Params, Query } from '../lib/types/app-context';
 import { evictCrewRoomSockets } from '../lib/presence.js';
+import { festivalExistsOr404 } from '../lib/helpers/festival-exists.js';
 
 export default function createFestivalsRoutes(deps: RouteDeps) {
   const {
@@ -1149,7 +1150,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
     try {
       const festivalId = (req as { festivalId?: string }).festivalId;
       if (!festivalId) return sendError(res, 400, 'Invalid festival ID', ErrorCodes.INVALID_INPUT);
-      if (!(await stores.festivals.exists(festivalId))) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
+      if (!(await festivalExistsOr404(res, stores.festivals.exists(festivalId)))) return;
       return sendSuccess(res, await stores.festivals.listSetLinks(festivalId));
     } catch (error) {
       log.error('set links list failed', { error: (error as NodeJS.ErrnoException).message });

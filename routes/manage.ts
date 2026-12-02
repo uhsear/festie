@@ -19,6 +19,7 @@ import { CAP_REACHED } from '../lib/response.js';
 import { OrganizationError } from '../lib/db/stores/organizations.js';
 import { sendOrganizationMemberEmail } from '../lib/email.js';
 import { publishChecklist, submitBlockers } from '../lib/helpers/validation.js';
+import { festivalExistsOr404 } from '../lib/helpers/festival-exists.js';
 import { appOrigin } from '../lib/notifications/links.js';
 import { ENGAGEMENT_MIN_JOINED, organizerAudience, organizerEngagement } from '../lib/organizer-engagement.js';
 import { firstRuleMessage, organizerFestivalRules } from '../lib/schemas/organizer-rules.js';
@@ -490,7 +491,7 @@ export default function createManageRoutes(
     async (req: any, res: any) => {
       try {
         // An admin reaches here for any id, so a missing festival is a 404 and not an empty answer.
-        if (!(await stores.festivals.exists(req.festivalId))) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
+        if (!(await festivalExistsOr404(res, stores.festivals.exists(req.festivalId)))) return;
         const joined = (await stores.profiles.userIdsByFestival(req.festivalId)).length;
         if (joined < ENGAGEMENT_MIN_JOINED) return sendSuccess(res, organizerEngagement(joined, [], []));
         const { picks, reminders } = await stores.analytics.setEngagement(req.festivalId);

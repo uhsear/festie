@@ -39,6 +39,7 @@ import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
 import { rewriteCopies, type ArtistRecord } from '../lib/db/stores/artists.js';
 import { recentRequestTotals } from '../lib/recent-requests.js';
+import { festivalExistsOr404 } from '../lib/helpers/festival-exists.js';
 import type { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { RouteDeps } from '../lib/types';
@@ -279,7 +280,7 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
       }
 
       const festivalId = req.params.id as string;
-      if (!(await stores.festivals.exists(festivalId))) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
+      if (!(await festivalExistsOr404(res, stores.festivals.exists(festivalId)))) return;
 
       // Optional body: verified overrides (artistName -> spotifyUrl) take
       // precedence over search. A guess never replaces a link, and never touches an artist that
@@ -487,7 +488,7 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
     try {
       setNoStore(res);
       const festivalId = req.params.id;
-      if (!(await stores.festivals.exists(festivalId as string))) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
+      if (!(await festivalExistsOr404(res, stores.festivals.exists(festivalId as string)))) return;
 
       const { picks, reminders } = await stores.analytics.setEngagement(festivalId as string);
       // A Map, because reminder keys come from user data and could be "__proto__".
