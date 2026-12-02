@@ -29,7 +29,7 @@
     "clsx": "^2.1.1",
     "html-to-image": "^1.11.13",
     "lucide-react": "^1.79.0",
-    "maplibre-gl": "^6.19.0",
+    "maplibre-gl": "^6.7.0",
     "motion": "^14.14.0",
     "pmtiles": "^4.5.0",
     "qrcode.react": "^4.2.0",
