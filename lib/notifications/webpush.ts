@@ -48,7 +48,7 @@ interface WebPushSendOpts {
   urgency?: 'very-low' | 'low' | 'normal' | 'high';
 }
 
-export interface VapidKeys {
+interface VapidKeys {
   publicKey: string;
   privateKey: string;
   subject: string;

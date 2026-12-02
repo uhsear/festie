@@ -27,7 +27,7 @@ import { verifiedOrganizationOnly, type FestivalAction } from '../lib/app-contex
 
 type ForwardTarget = 'festivals' | 'lineupImport' | 'siteplan' | 'announcements' | 'lineupAnnounce';
 
-export type ManageEntry = {
+type ManageEntry = {
   method: 'GET' | 'PUT' | 'POST' | 'DELETE';
   /** Where the target router is mounted under /manage. */
   mount: '/festivals' | '';

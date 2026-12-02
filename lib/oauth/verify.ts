@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 
-export type OAuthProvider = 'google' | 'apple';
+type OAuthProvider = 'google' | 'apple';
 
 export interface VerifiedIdToken {
   subject: string;

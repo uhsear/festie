@@ -10,7 +10,7 @@
 import fs from 'fs';
 import path from 'path';
 
-export interface AvatarStorage {
+interface AvatarStorage {
   /** Synchronous on purpose — see `ensureDir` below. */
   ensureDir(dir: string): void;
   writeFileAtomic(targetPath: string, buffer: any): Promise<void>;

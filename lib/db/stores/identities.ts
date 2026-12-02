@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { isoOrNull } from '../connection';
 
 export type IdentityProvider = 'google' | 'apple';
-export type OAuthStateKind = 'nonce' | 'signup' | 'token';
+type OAuthStateKind = 'nonce' | 'signup' | 'token';
 
 /** The public shape of an identity. The encrypted Apple token is never part of it. */
 export interface Identity {

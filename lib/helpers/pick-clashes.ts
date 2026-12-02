@@ -8,7 +8,7 @@
 import { validateTime } from './validation';
 import { setMinuteRange } from '../time-zone';
 
-export interface ClashCandidate { aId: string; bId: string; people: number }
+interface ClashCandidate { aId: string; bId: string; people: number }
 
 interface FestivalLike {
   days?: Array<{ sets?: Array<{ id: string; startTime?: string | null; endTime?: string | null }> }>;

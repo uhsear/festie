@@ -32,7 +32,7 @@ interface ExportFestival {
 }
 
 /** A set with its day, as buildFestivalSetList flattens it. */
-export interface ExportSet extends FestivalSet {
+interface ExportSet extends FestivalSet {
   dayIndex: number;
   dayLabel: string;
   dayDate: string;

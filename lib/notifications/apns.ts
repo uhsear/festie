@@ -41,7 +41,7 @@ export interface ApnsConfig {
   APNS_PRODUCTION?: boolean;
 }
 
-export interface ApnsResult {
+interface ApnsResult {
   sent: boolean;
   stale: boolean;
   error?: string;

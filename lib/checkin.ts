@@ -31,7 +31,7 @@ const BATCH = 50;
 const timerKey = (crewId: string, userId: string) => `checkin:${crewId}:${userId}`;
 const memberOf = (crewId: string, userId: string) => `${crewId}|${userId}`;
 
-export interface CheckinPosition {
+interface CheckinPosition {
   lat: number;
   lng: number;
   accuracy?: number;

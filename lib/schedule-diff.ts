@@ -25,7 +25,7 @@ export type SetChange =
   | { kind: 'moved'; setId: string; artist: string; before: SetSlot; after: SetSlot }
   | { kind: 'removed'; setId: string; artist: string };
 /** `setIds` are the stored sets that covered the act. The festival route fills them in. */
-export type EntryCancelled = { kind: 'entry_cancelled'; entryId: string; artist: string; setIds?: string[] };
+type EntryCancelled = { kind: 'entry_cancelled'; entryId: string; artist: string; setIds?: string[] };
 export type ScheduleChange = SetChange | EntryCancelled;
 export type SchedulePush = { userId: string; title: string; body: string; setId?: string };
 

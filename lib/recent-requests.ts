@@ -15,7 +15,7 @@ interface RecentBucket {
   serverErrors: number;
 }
 
-export interface RecentRequestTotals {
+interface RecentRequestTotals {
   minutes: typeof WINDOW_MINUTES;
   requests: number;
   serverErrors: number;

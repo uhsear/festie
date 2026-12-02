@@ -21,7 +21,7 @@ import { sanitizeIdentifier } from '../helpers/sanitize';
 
 export const REAUTH_WINDOW_MS = 15 * 60 * 1000;
 
-export type FestivalRole = 'viewer' | 'editor' | 'owner' | 'admin';
+type FestivalRole = 'viewer' | 'editor' | 'owner' | 'admin';
 const ROLE_RANK: Record<FestivalRole, number> = { viewer: 1, editor: 2, owner: 3, admin: 4 };
 type ActionSpec = { role: FestivalRole; write: boolean; activeOnly?: boolean };
 
