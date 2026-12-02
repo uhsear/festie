@@ -96,7 +96,7 @@ describe('festival detail exposes seriesId to admins only', () => {
 
 describe('Integration: festival series', { skip, concurrency: 1 }, () => {
   let pool: Pool;
-  let stores: any;
+  let stores: ReturnType<typeof createStores>;
 
   before(async () => {
     const { ensureTestSchema } = await import('./_test-schema.js');

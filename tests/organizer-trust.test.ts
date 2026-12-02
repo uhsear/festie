@@ -330,7 +330,7 @@ describe('Integration: organizer trust tier', { skip, concurrency: 1 }, () => {
 
 describe('Integration: moved-set alert runs, the lineup-drop audience and held user ids', { skip, concurrency: 1 }, () => {
   let pool: Pool;
-  let stores: any;
+  let stores: ReturnType<typeof createStores>;
 
   const log = { info() {}, warn() {}, debug() {}, error() {} };
   const festival = (id: string, name: string, organizationId: string | null) => ({

@@ -44,7 +44,7 @@ const FULL_DAYS = [
 
 describe('time-release routes', { skip, concurrency: 1 }, () => {
   let pool: Pool;
-  let stores: any;
+  let stores: ReturnType<typeof import('../lib/db/index.js').createStores>;
   let sendTimeRelease: ReturnType<typeof mock.fn>;
   let audit: any[];
   let audience: string[];
