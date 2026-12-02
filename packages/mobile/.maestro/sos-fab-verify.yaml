@@ -11,12 +11,13 @@
 #   maestro --device emulator-5554 test .maestro/sos-fab-verify.yaml \
 #     -e TEST_USERNAME=<u> -e TEST_PASSWORD=<p>
 # Deep-links past the nav with the `festie` scheme; the assertVisible on the
-# FAB testID is the hard gate.
+# FAB testID is the hard gate. The test account's crew belongs to EDC Orlando 2026;
+# the FAB stays hidden on any other festival (map shows "Your crew is for ...").
 appId: us.festie.app
 env:
   TEST_USERNAME: ${TEST_USERNAME}
   TEST_PASSWORD: ${TEST_PASSWORD}
-  CREW_FESTIVAL_ID: ${CREW_FESTIVAL_ID || 'fk-2026'}
+  CREW_FESTIVAL_ID: ${CREW_FESTIVAL_ID || 'edc-orlando-2026'}
 ---
 - launchApp:
     clearState: true
