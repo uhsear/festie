@@ -167,10 +167,10 @@ export default function createOAuthRoutes(deps: RouteDeps): Router {
           return sendError(res, 400, conflict, code);
         }
 
-        const pending = await stores.identities.takeState('signup', sha256hex(signupToken));
+        const pending = await stores.identities.takeState<PendingSignup>('signup', sha256hex(signupToken));
         if (!pending) return sendError(res, 400, OAUTH_MESSAGES.SIGNUP_EXPIRED, ErrorCodes.SIGNUP_EXPIRED);
         const { provider, subject, email, emailVerified, isPrivateEmail, appleRefreshTokenEnc, name } =
-          pending as PendingSignup;
+          pending;
         if (!isProviderEnabled(provider, config))
           return sendError(res, 404, OAUTH_MESSAGES.PROVIDER_NOT_CONFIGURED, ErrorCodes.PROVIDER_NOT_CONFIGURED);
 

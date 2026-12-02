@@ -15,7 +15,7 @@ export function createWeatherRoutes(deps: RouteDeps) {
   // GET /weather/:festivalId — returns weather for festival's coordinates
   router.get('/:festivalId', userAuth, rateLimit(30, 'weather'), validateParams(schemas.festivalIdParams), async (req: Request, res: Response) => {
     try {
-      const { festivalId } = req.validatedParams as Params;
+      const festivalId = (req.validatedParams as Params).festivalId as string;
 
       // Check the festival before the cache, so a draft is never served from a
       // cached entry and never cached itself.

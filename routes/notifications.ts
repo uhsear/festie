@@ -348,7 +348,7 @@ export default function createNotificationRoutes(deps: RouteDeps) {
         // each (N is tiny — at most the ALLOWED_TOPICS set).
         await Promise.all(
           changes.map(([topic, subscribed]) =>
-            stores.topicSubscriptions?.setSubscription(req.user.userId, festivalId, topic, subscribed),
+            stores.topicSubscriptions?.setSubscription(req.user.userId, festivalId, topic, subscribed as boolean),
           ),
         );
         const updated: any = Object.fromEntries(changes);

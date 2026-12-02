@@ -23,8 +23,9 @@ import type { AppConfig } from '../config';
 import type { FestivalAction, FestivalAllow, OrgAction } from '../app-context/session';
 import type { ErrorCodes } from '../response';
 import type { schemas } from '../schemas';
-import type { Crew, Profile, User } from './contracts';
+import type { Profile } from './contracts';
 import type { PublicUser } from '../helpers';
+import type { createStores } from '../db/index';
 
 export type { PublicUser };
 
@@ -54,103 +55,8 @@ type SendError = (
   data?: unknown,
 ) => Response;
 
-/**
- * Minimal store surface used by the currently-converted route modules. Stores
- * are loosely typed in the data layer (lib/db/stores/*); this enumerates only
- * the members the typed handlers touch and leaves the rest open via the index
- * signature. Tighten incrementally as more modules are converted.
- */
-export interface Stores {
-  users: {
-    update(userId: string, patch: Record<string, unknown>): Promise<User | null>;
-    // Other user-store methods (getByUsername, getById, …) are accessed
-    // dynamically by not-yet-typed call sites.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    [k: string]: any;
-  };
-  crews: {
-    getById(crewId: string): Promise<Crew | null>;
-    getMember(crewId: string, userId: string): Promise<{ role?: string; [k: string]: unknown } | null>;
-    updateHomeBase(
-      crewId: string,
-      args: {
-        location?: string | null;
-        time?: string | null;
-        planB?: string | null;
-      },
-    ): Promise<unknown>;
-    meetingPoints: {
-      listByCrew(crewId: string): Promise<unknown[]>;
-      countByCrew(crewId: string): Promise<number>;
-      listRecentlyExpired(crewId: string): Promise<unknown[]>;
-      create(data: Record<string, unknown>): Promise<unknown>;
-      getById(
-        id: string,
-      ): Promise<{ crew_id?: string; created_by?: string; active?: boolean; [k: string]: unknown } | null>;
-      update(id: string, patch: unknown): Promise<unknown>;
-      deactivate(id: string): Promise<unknown>;
-      setComing(mpId: string, crewId: string, userId: string, coming: boolean): Promise<unknown>;
-    };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    [k: string]: any;
-  };
-  organizations: {
-    listForUser(
-      userId: string,
-    ): Promise<Array<{ id: string; role: 'owner' | 'editor' | 'viewer'; status: 'pending' | 'active' | 'suspended' }>>;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    [k: string]: any;
-  };
-  activity: {
-    log(entry: Record<string, unknown>): Promise<string>;
-    getByCrew(
-      crewId: string,
-      opts?: { cursor?: unknown; limit?: number },
-      viewerId?: string,
-    ): Promise<{ items: unknown[]; nextCursor: string | null }>;
-  };
-  moderation: {
-    blockedIds(blockerId: string): Promise<string[]>;
-    hasBlocked(blockerId: string, blockedId: string): Promise<boolean>;
-    blockerIds(blockedId: string): Promise<string[]>;
-    listReportsSent(reporterId: string): Promise<unknown[]>;
-    purgeExpiredReports(days?: number): Promise<{ closed: number; open: number }>;
-    block(blockerId: string, blockedId: string): Promise<void>;
-    unblock(blockerId: string, blockedId: string): Promise<void>;
-    listBlocks(
-      blockerId: string,
-      limit?: number,
-    ): Promise<Array<{ userId: string; username: string; name: string | null; createdAt: string }>>;
-    createReport(input: {
-      id: string;
-      reporterId: string;
-      reportedUserId: string;
-      reporterUsername: string;
-      reportedUsername: string;
-      crewId: string;
-      crewName: string;
-      reason: string;
-      details: string;
-    }): Promise<{ id: string; created: boolean }>;
-    listReports(opts?: {
-      status?: 'open' | 'actioned' | 'dismissed' | 'all';
-      cursor?: unknown;
-      limit?: number;
-    }): Promise<{ items: unknown[]; nextCursor: string | null }>;
-    resolveReport(input: {
-      id: string;
-      status: 'actioned' | 'dismissed';
-      note?: string | null;
-      adminId: string;
-    }): Promise<unknown | null>;
-  };
-  // Other stores (profiles, sessions, deviceTokens, notificationPrefs, …) are
-  // accessed dynamically by not-yet-typed call sites. `any` (not `unknown`)
-  // because those modules destructure deep methods off them; tighten as each is
-  // converted.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  [store: string]: any;
-}
+/** The data-layer store bag: whatever `createStores` (lib/db) returns is the truth. */
+export type Stores = ReturnType<typeof createStores>;
 
 /** Fixed-window counter entry; `start` or `windowStart` holds the window's epoch ms. */
 interface RateLimitEntry {
