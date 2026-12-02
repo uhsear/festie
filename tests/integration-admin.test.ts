@@ -13,7 +13,7 @@ import {
   waitForEvent,
 } from './_integration-helpers';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 
 // Gated admin actions need a fresh password confirmation (T4 re-auth window).
 async function reauth(server: TestServer, token: string) {
@@ -27,7 +27,7 @@ async function reauth(server: TestServer, token: string) {
 afterEach(async () => {
   while (servers.length > 0) {
     const server = servers.pop();
-    await server.close();
+    await server?.close();
   }
 });
 

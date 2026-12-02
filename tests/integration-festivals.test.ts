@@ -11,12 +11,12 @@ import {
   loginAdmin,
 } from './_integration-helpers';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 
 afterEach(async () => {
   while (servers.length > 0) {
     const server = servers.pop();
-    await server.close();
+    await server?.close();
   }
 });
 

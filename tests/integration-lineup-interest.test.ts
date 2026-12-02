@@ -4,10 +4,11 @@
 import { afterEach, describe, test } from 'node:test';
 import { assert, Pool, startServer, loginAdmin, registerUser, joinFestivalProfile } from './_integration-helpers';
 import createProfilesStore from '../lib/db/stores/profiles';
+import type { TestServer } from './_boot-server';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
-  while (servers.length > 0) await servers.pop().close();
+  while (servers.length > 0) await servers.pop()?.close();
 });
 
 const act = (name: string) => ({ artists: [{ name, links: {} }] });

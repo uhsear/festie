@@ -2,12 +2,12 @@ import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import { assert, startServer, registerUser, joinFestivalProfile } from './_integration-helpers';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 
 afterEach(async () => {
   while (servers.length > 0) {
     const server = servers.pop();
-    await server.close();
+    await server?.close();
   }
 });
 

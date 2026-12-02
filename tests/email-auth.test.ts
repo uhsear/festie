@@ -61,12 +61,12 @@ async function registerUser(server: TestServer, username: any, password = DEFAUL
   return data;
 }
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
     try {
-      await s.close();
+      await s?.close();
     } catch (_) {
       /* noop */
     }

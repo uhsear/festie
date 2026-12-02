@@ -15,6 +15,7 @@ import request from 'supertest';
 import { Pool } from 'pg';
 import { bootServer } from './_boot-server';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import type { TestServer } from './_boot-server';
 
 const TRUSTED_MUTATION_HEADER = 'x-festie-request';
 
@@ -150,11 +151,11 @@ function pollIdOf(poll: any) {
   return poll.id || poll.pollId || poll.poll_id || null;
 }
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
-    try { await s.close(); } catch (_) { /* noop */ }
+    try { await s?.close(); } catch (_) { /* noop */ }
   }
 });
 

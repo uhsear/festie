@@ -7,7 +7,7 @@ import { TRUSTED_MUTATION_HEADER, TEST_DATABASE_URL, startServer, registerUser, 
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
-    await s.close();
+    await s?.close();
   }
 });
 

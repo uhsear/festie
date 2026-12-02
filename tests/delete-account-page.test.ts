@@ -10,11 +10,12 @@ import path from 'node:path';
 import { afterEach, describe, test } from 'node:test';
 import { bootServer } from './_boot-server';
 import { requireTestDatabaseUrl } from './_test-schema';
+import type { TestServer } from './_boot-server';
 
 const PAGE = path.join(import.meta.dirname, '..', 'public', 'delete-account.html');
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
-  while (servers.length > 0) await servers.pop().close();
+  while (servers.length > 0) await servers.pop()?.close();
 });
 
 describe('public/delete-account.html', () => {

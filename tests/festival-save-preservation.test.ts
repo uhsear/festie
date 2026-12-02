@@ -189,11 +189,11 @@ function editorDays(overrides: Record<string, any> = {}, drop: string[] = []) {
   return days;
 }
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     try {
-      await servers.pop().close();
+      await servers.pop()?.close();
     } catch (_) {
       /* best-effort */
     }

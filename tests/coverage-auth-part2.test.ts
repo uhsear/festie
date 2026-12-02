@@ -9,7 +9,7 @@ import { DEFAULT_PASSWORD, TRUSTED_MUTATION_HEADER, TEST_DATABASE_URL, startServ
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
-    try { await s.close(); } catch {}
+    try { await s?.close(); } catch {}
   }
 });
 

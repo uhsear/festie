@@ -186,4 +186,4 @@ export async function reauthAdmin(server: TestServer, adminToken: string) {
     .expect(200);
 }
 
-export const servers: any[] = [];
+export const servers: TestServer[] = [];
