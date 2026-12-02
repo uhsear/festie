@@ -117,7 +117,7 @@ async function nextImportMarks(client: any, festivalId: string, writes: SetWrite
 /**
  * Writes the sets' values in one statement. A displayName of undefined leaves the stored name alone: undo restores values
  * that an older import saved before imports wrote display names. A day move puts the set last on its new day,
- * one set at a time, because each move reads the sort order the one before it left.
+ * in write order, in a second statement.
  */
 async function writeSetValues(client: any, festivalId: string, writes: SetWrite[], ctx: MarkContext) {
   if (writes.length === 0) return;
@@ -178,29 +178,43 @@ async function writeSetValues(client: any, festivalId: string, writes: SetWrite[
       ),
     ],
   );
-  for (const { setId, move } of writes) {
-    if (!move) continue;
-    await client.query(
-      `
-  UPDATE festival_sets
+  const moves = writes.filter((w) => w.move);
+  if (moves.length === 0) return;
+  await client.query(
+    `
+  WITH moves AS (
+    SELECT
+      m.id,
+      m.to_day,
+      ROW_NUMBER() OVER (PARTITION BY m.to_day ORDER BY m.ord) AS rank
+    FROM
+      unnest($2::text[], $3::int[]) WITH ORDINALITY AS m (id, to_day, ord)
+  ),
+  tops AS (
+    SELECT
+      day_index,
+      MAX(sort_order) AS top
+    FROM
+      festival_sets
+    WHERE
+      festival_id = $1
+      AND day_index = ANY ($3::int[])
+    GROUP BY
+      day_index
+  )
+  UPDATE festival_sets AS s
   SET
-    day_index = $3,
-    sort_order = (
-      SELECT
-        COALESCE(MAX(sort_order), -1) + 1
-      FROM
-        festival_sets
-      WHERE
-        festival_id = $1
-        AND day_index = $3
-    )
+    day_index = m.to_day,
+    sort_order = COALESCE(t.top, -1) + m.rank
+  FROM
+    moves m
+    LEFT JOIN tops t ON t.day_index = m.to_day
   WHERE
-    id = $2
-    AND festival_id = $1
+    s.id = m.id
+    AND s.festival_id = $1
 `,
-      [festivalId, setId, move.to],
-    );
-  }
+    [festivalId, moves.map((w) => w.setId), moves.map((w) => w.move!.to)],
+  );
 }
 
 /** Adds and replaces announced lineup entries on the locked festival row. */
