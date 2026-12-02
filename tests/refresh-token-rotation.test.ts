@@ -1,12 +1,13 @@
 import { after, afterEach, describe, test } from 'node:test';
 import { assert, Pool, request, TEST_DATABASE_URL, startServer, registerUser, loginUser } from './_integration-helpers';
 import createSessionsStore from '../lib/db/stores/sessions';
+import type { TestServer } from './_boot-server';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 const pool = new Pool({ connectionString: TEST_DATABASE_URL, statement_timeout: 5000 });
 
 afterEach(async () => {
-  while (servers.length > 0) await servers.pop().close();
+  while (servers.length > 0) await servers.pop()?.close();
 });
 
 after(async () => {

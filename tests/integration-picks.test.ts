@@ -17,13 +17,14 @@ import {
   joinFestivalProfile,
   loginAdmin,
 } from './_integration-helpers';
+import type { TestServer } from './_boot-server';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 
 afterEach(async () => {
   while (servers.length > 0) {
     const server = servers.pop();
-    await server.close();
+    await server?.close();
   }
 });
 
@@ -541,7 +542,7 @@ describe('Malformed Input Handling', { concurrency: 1 }, () => {
 // Profile Soft-Delete Filtering (v1.7.3)
 // ============================================================================
 describe('profile soft-delete filtering', { concurrency: 1 }, () => {
-  const servers: any[] = [];
+  const servers: TestServer[] = [];
   afterEach(async () => {
     for (const s of servers) await s.close().catch(() => {});
     servers.length = 0;

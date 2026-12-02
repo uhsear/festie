@@ -3,10 +3,11 @@
 // reengagement.test.ts; these check the SQL and the routes together.
 import { afterEach, describe, test } from 'node:test';
 import { assert, startServer, loginAdmin, registerUser, joinFestivalProfile, Pool } from './_integration-helpers';
+import type { TestServer } from './_boot-server';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
-  while (servers.length > 0) await servers.pop().close();
+  while (servers.length > 0) await servers.pop()?.close();
 });
 
 const message = (res: any) => res.body.error?.message ?? res.body.error;

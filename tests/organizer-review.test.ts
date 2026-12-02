@@ -22,9 +22,9 @@ const ADMIN = '/api/v1/admin/festivals';
 const QUEUE = '/api/v1/admin/organizations';
 const FAR_FUTURE = '2999-01-01T00:00:00.000Z';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
-  while (servers.length > 0) await servers.pop().close();
+  while (servers.length > 0) await servers.pop()?.close();
 });
 
 async function boot() {

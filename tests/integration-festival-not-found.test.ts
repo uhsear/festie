@@ -1,10 +1,11 @@
 import { afterEach, describe, test } from 'node:test';
 import { assert, startServer, loginAdmin } from './_integration-helpers';
+import type { TestServer } from './_boot-server';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 
 afterEach(async () => {
-  while (servers.length > 0) await servers.pop().close();
+  while (servers.length > 0) await servers.pop()?.close();
 });
 
 // Every route that checks "does this festival exist" answers an unknown id with the same envelope.

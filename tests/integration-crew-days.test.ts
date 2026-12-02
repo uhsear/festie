@@ -5,12 +5,12 @@ import { assert, Pool, startServer, registerUser, joinFestivalProfile } from './
 // 090: crew days and "I'll be there" taps hang off crew_members with ON DELETE
 // CASCADE, so leave, kick and crew delete clear them with no route code.
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 
 afterEach(async () => {
   while (servers.length > 0) {
     const server = servers.pop();
-    await server.close();
+    await server?.close();
   }
 });
 

@@ -14,7 +14,7 @@ import { registerUser } from './_integration-helpers';
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
-    await s.close();
+    await s?.close();
   }
 });
 

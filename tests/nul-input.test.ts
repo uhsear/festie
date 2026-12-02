@@ -1,10 +1,11 @@
 import { afterEach, describe, test } from 'node:test';
 import { assert, startServer, registerUser, TRUSTED_MUTATION_HEADER } from './_integration-helpers';
+import type { TestServer } from './_boot-server';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 
 afterEach(async () => {
-  while (servers.length > 0) await servers.pop().close();
+  while (servers.length > 0) await servers.pop()?.close();
 });
 
 // Postgres cannot store U+0000. Each route class below used to answer a retryable 500 (SEC-NUL-500).

@@ -13,6 +13,7 @@ import express from 'express';
 import request from 'supertest';
 import createAccountRoutes from '../routes/account';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import type { TestServer } from './_boot-server';
 
 // The shared helpers exit the process without a test database, so load them only when it exists.
 const helpers = skip ? null : await import('./_integration-helpers');
@@ -148,9 +149,9 @@ describe('account stop-sharing (stub deps, no database)', () => {
 });
 
 describe('account stop-sharing (database)', { concurrency: 1, skip }, () => {
-  const servers: any[] = [];
+  const servers: TestServer[] = [];
   afterEach(async () => {
-    while (servers.length > 0) await servers.pop().close();
+    while (servers.length > 0) await servers.pop()?.close();
   });
 
   test('requires authentication (401)', async () => {

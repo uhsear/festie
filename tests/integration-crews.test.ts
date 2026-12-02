@@ -11,13 +11,14 @@ import {
   waitForEvent,
   markTrustedMutation,
 } from './_integration-helpers';
+import type { TestServer } from './_boot-server';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 
 afterEach(async () => {
   while (servers.length > 0) {
     const server = servers.pop();
-    await server.close();
+    await server?.close();
   }
 });
 
