@@ -427,7 +427,7 @@ ${prep.address}`,
 /**
  * "Your wrap-up is ready" — deep-links to /wrap for the finished festival.
  */
-export async function sendWrapReadyEmail({ to, userId, username, festivalName, festivalId, config, log, _client }: any) {
+export async function sendWrapReadyEmail({ to, userId, username, festivalName, festivalId, config, log, _client, redis }: any) {
   const prep = _marketingPrep('wrap_ready', userId, config, log);
   if (!prep) return false;
   const origin = _origin(config);
@@ -441,13 +441,13 @@ export async function sendWrapReadyEmail({ to, userId, username, festivalName, f
   const footer = _reengagementFooter('Wrap and rating nudges', config, prep);
   const html = _wrapTemplate('Your festival wrap-up', bodyHtml, footer.html);
   const text = `Hey ${username || 'there'},\n\n${name} wrapped up. Your recap is ready.\n\nSee your wrap-up: ${wrapUrl}\n\n${footer.text}`;
-  return sendEmail({ to, subject: `Your ${name} wrap-up is ready`, html, text, headers: prep.headers, config, log, _client, type: 'wrap_ready' });
+  return sendEmail({ to, subject: `Your ${name} wrap-up is ready`, html, text, headers: prep.headers, config, log, _client, type: 'wrap_ready', redis });
 }
 
 /**
  * "The lineup just dropped" — deep-links to the festival page.
  */
-export async function sendLineupDropEmail({ to, userId, username, festivalName, festivalId, hasTimes = true, config, log, _client }: any) {
+export async function sendLineupDropEmail({ to, userId, username, festivalName, festivalId, hasTimes = true, config, log, _client, redis }: any) {
   const prep = _marketingPrep('lineup_drop', userId, config, log);
   if (!prep) return false;
   const origin = _origin(config);
@@ -466,13 +466,13 @@ export async function sendLineupDropEmail({ to, userId, username, festivalName, 
   const html = _wrapTemplate('New lineup', bodyHtml, footer.html);
   const text = `Hey ${username || 'there'},\n\nThe lineup for ${name} ${hasTimes ? 'just dropped.' : sentence}\n\nSee the lineup: ${festivalUrl}\n\n${footer.text}`;
   const subject = hasTimes ? `${name} lineup just dropped` : `${name} lineup is out`;
-  return sendEmail({ to, subject, html, text, headers: prep.headers, config, log, _client, type: 'lineup_drop' });
+  return sendEmail({ to, subject, html, text, headers: prep.headers, config, log, _client, type: 'lineup_drop', redis });
 }
 
 /**
  * "{Festival} days are out" — sent from the admin "Announce days" action, before any set has a time.
  */
-export async function sendDaysOutEmail({ to, userId, username, festivalName, festivalId, config, log, _client }: any) {
+export async function sendDaysOutEmail({ to, userId, username, festivalName, festivalId, config, log, _client, redis }: any) {
   const prep = _marketingPrep('days_out', userId, config, log);
   if (!prep) return false;
   const origin = _origin(config);
@@ -487,7 +487,7 @@ export async function sendDaysOutEmail({ to, userId, username, festivalName, fes
   const footer = _reengagementFooter('New lineups, days and set times', config, prep);
   const html = _wrapTemplate('Days are out', bodyHtml, footer.html);
   const text = `Hey ${username || 'there'},\n\nThe days for ${name} are out. ${sentence}\n\nSee the lineup: ${festivalUrl}\n\n${footer.text}`;
-  return sendEmail({ to, subject: `${name} days are out`, html, text, headers: prep.headers, config, log, _client, type: 'days_out' });
+  return sendEmail({ to, subject: `${name} days are out`, html, text, headers: prep.headers, config, log, _client, type: 'days_out', redis });
 }
 
 /** "Friday", "Friday and Saturday", "Fri, Sat and Sun". The set-times push and email share it. */
@@ -500,7 +500,7 @@ export function joinDayLabels(labels: string[]): string {
  * "{Festival} set times are out" — deep-links to the festival page. `dayLabels` names the released days
  * ("Friday and Saturday"); without them the mail says "the set times". `note` is the admin's own line.
  */
-export async function sendSetTimesOutEmail({ to, userId, username, festivalName, festivalId, dayLabels = [], note, config, log, _client }: any) {
+export async function sendSetTimesOutEmail({ to, userId, username, festivalName, festivalId, dayLabels = [], note, config, log, _client, redis }: any) {
   const prep = _marketingPrep('set_times_out', userId, config, log);
   if (!prep) return false;
   const origin = _origin(config);
@@ -520,7 +520,7 @@ export async function sendSetTimesOutEmail({ to, userId, username, festivalName,
   const noteText = note ? `\n\n${note}` : '';
   const text = `Hey ${username || 'there'},\n\n${the} for ${name} are out. Pick your sets and spot clashes before the weekend.${noteText}\n\nSee the schedule: ${festivalUrl}\n\n${footer.text}`;
   const subject = days ? `${name}: ${days} set times are out` : `${name} set times are out`;
-  return sendEmail({ to, subject, html, text, headers: prep.headers, config, log, _client, type: 'set_times_out' });
+  return sendEmail({ to, subject, html, text, headers: prep.headers, config, log, _client, type: 'set_times_out', redis });
 }
 
 /**
@@ -536,6 +536,7 @@ export async function sendCrewReformEmail({
   config,
   log,
   _client,
+  redis,
 }: any) {
   const prep = _marketingPrep('crew_reformed', userId, config, log);
   if (!prep) return false;
@@ -553,7 +554,7 @@ export async function sendCrewReformEmail({
   const footer = _reengagementFooter('Crew re-forms', config, prep);
   const html = _wrapTemplate('Your crew is back together', bodyHtml, footer.html);
   const text = `Hey ${username || 'there'},\n\n${crew} is getting back together${fest}.\n\nJoin the crew: ${url}\n\n${footer.text}`;
-  return sendEmail({ to, subject: `${crew} reformed${fest}`, html, text, headers: prep.headers, config, log, _client, type: 'crew_reformed' });
+  return sendEmail({ to, subject: `${crew} reformed${fest}`, html, text, headers: prep.headers, config, log, _client, type: 'crew_reformed', redis });
 }
 
 const POLICY_NOTICE_LINE = 'This is a service notice about changes to the Festie Privacy Policy and Terms. We send it to every account.';

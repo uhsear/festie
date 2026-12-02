@@ -181,6 +181,7 @@ function wireServices(ctx: AppContext, deps: RouteDeps, { emitter, notificationS
     config,
     log,
     notificationService,
+    redis,
   });
   const reengagementQueue = createReengagementQueue({
     executor: reengagementExecutor,

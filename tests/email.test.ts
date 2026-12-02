@@ -836,3 +836,29 @@ describe('email: brand shell', () => {
     assert.ok(statSync(fileURLToPath(new URL('../public/icons/email-header.png', import.meta.url))).size < 40 * 1024);
   });
 });
+
+describe('email: re-engagement senders dedupe through the Redis client they are given', () => {
+  const config = createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 's', EMAIL_POSTAL_ADDRESS: 'PO Box 1' });
+  const senders: Array<[string, any]> = [
+    ['wrap ready', sendWrapReadyEmail],
+    ['lineup drop', sendLineupDropEmail],
+    ['days out', sendDaysOutEmail],
+    ['set times out', sendSetTimesOutEmail],
+    ['crew reform', sendCrewReformEmail],
+  ];
+  for (const [name, sender] of senders) {
+    it(`${name} checks and writes the Redis dedupe key`, async () => {
+      const store = new Map<string, string>();
+      const redis = {
+        exists: async (k: string) => (store.has(k) ? 1 : 0),
+        set: async (k: string, v: string) => { store.set(k, v); return 'OK'; },
+      };
+      const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
+      const args = { to: `redis-${name.replace(/ /g, '-')}@example.com`, userId: 'user-1', username: 'u', festivalName: 'F', festivalId: 'f1', crewName: 'C', config, log: createMockLog(), _client: createMockClient(send), redis };
+      assert.equal(await sender(args), true);
+      assert.equal(await sender(args), true);
+      assert.equal(send.mock.callCount(), 1, 'second send suppressed via Redis');
+      assert.equal(store.size, 1, 'the dedupe key was written to Redis');
+    });
+  }
+});
