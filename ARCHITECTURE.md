@@ -171,6 +171,7 @@ export function createFeatureRoutes({ stores, log, sendSuccess, sendError }: Rou
 | `account.ts` | Profile settings, avatar upload/delete, display name |
 | `admin-users.ts` | Admin user management, search, ban, password reset |
 | `festivals.ts` | Festival CRUD, publish, stage/day/set management |
+| `festival-reads.ts` | Festival list, detail, locate-set, basemap and archived reads (registered on the `festivals.ts` router) |
 | `lineup-import.ts` | Festival lineup import (CSV or TSV rows, parsed by the client and posted as JSON) |
 | `notifications.ts` | Push tokens, notification preferences, mark read |
 | `admin.ts` | Admin login, session management, role checks |
