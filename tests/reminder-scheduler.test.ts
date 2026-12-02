@@ -105,7 +105,7 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
     const localMinutes = startClock.getMinutes();
 
     // Build a festival query chain
-    let callIndex = 0;
+    const callIndex = 0;
     const queryFn = mock.fn(async (sql: string, params: any) => {
       if (sql.includes('festivals')) {
         return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
@@ -179,7 +179,7 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
     const localMinutes = startClock.getMinutes();
 
     // Build a festival query chain
-    let callIndex = 0;
+    const callIndex = 0;
     const queryFn = mock.fn(async (sql: string, params: any) => {
       if (sql.includes('festivals')) {
         return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
@@ -247,7 +247,7 @@ describe('reminder-scheduler: processProfileReminders (via tick)', () => {
     const localMinutes = startClock.getMinutes();
 
     // Build a festival query chain
-    let callIndex = 0;
+    const callIndex = 0;
     const queryFn = mock.fn(async (sql: string, params: any) => {
       if (sql.includes('festivals')) {
         return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };

@@ -391,9 +391,9 @@ describe('account export 1.2 records (database)', { concurrency: 1, skip }, () =
     const other = await register(`exp-ot-${tag}`);
 
     const pool = new h.Pool({ connectionString: h.TEST_DATABASE_URL });
-    let shareToken = '';
-    let hasCrewDays = false;
-    let hasIdentities = false;
+    let shareToken: string;
+    let hasCrewDays: boolean;
+    let hasIdentities: boolean;
     try {
       const q = (sql: string, params: unknown[] = []) => pool.query(sql, params);
       hasCrewDays = (await q("SELECT to_regclass('crew_member_days') IS NOT NULL AS ok")).rows[0].ok;
