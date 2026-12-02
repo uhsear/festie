@@ -55,7 +55,7 @@ module.exports = {
         'Exempted in `from` are the five aggregator routes that exist purely to compose child ' +
         'routers (admin.ts mounts admin-users/audit/bulk, crews.ts mounts the crew-* routers, ' +
         'crew-features.ts mounts crew-meeting-points/crew-polls, health.ts mounts health-core/' +
-        'admin-status/admin-metrics, festivals.ts registers festival-reads on its own router, because ' +
+        'admin-status/admin-metrics, festivals.ts registers festival-reads and festival-lifecycle on its own router, because ' +
         'the mounts and the access-matrix test walk one router stack). Every one of those imports is a ' +
         'router factory or registrar that the parent invokes a few lines later; moving router factories ' +
         'into lib/ would put HTTP handlers in the data layer and make this worse. Verified as ' +
