@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * Organizations: the admin routes, members and pending members, the claim in GET /manage/me, the
@@ -35,7 +36,7 @@ async function boot(overrides: Record<string, any> = {}) {
 }
 
 // The audit insert of a route that does not await it lands a moment later.
-async function auditRows(server: any, where: string, params: unknown[]) {
+async function auditRows(server: TestServer, where: string, params: unknown[]) {
   for (let attempt = 0; attempt < 20; attempt++) {
     const { rows } = await o.sql(server, `SELECT * FROM audit_log WHERE ${where} ORDER BY created_at`, params);
     if (rows.length > 0) return rows;

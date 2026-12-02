@@ -4,6 +4,7 @@
  * `fixtures` runs after the schema is ready and before the planner starts.
  */
 import path from 'path';
+import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { createFestivalPlanner } from '../server';
 import { ensureTestSchema } from './_test-schema';
@@ -12,7 +13,7 @@ const PUBLIC_DIR = path.join(import.meta.dirname, '..', 'public');
 
 export async function bootServer(
   databaseUrl: string,
-  overrides: Record<string, any> = {},
+  overrides: Record<string, unknown> = {},
   fixtures?: () => Promise<void>,
 ) {
   await ensureTestSchema(databaseUrl);
@@ -26,7 +27,7 @@ export async function bootServer(
     ...overrides,
   });
   await new Promise<void>((resolve) => planner.server.listen(0, '127.0.0.1', resolve));
-  const address = planner.server.address() as any;
+  const address = planner.server.address() as AddressInfo;
   return {
     baseUrl: `http://127.0.0.1:${address.port}`,
     databaseUrl,
@@ -37,3 +38,6 @@ export async function bootServer(
     },
   };
 }
+
+/** The handle `bootServer` and the `startServer` wrappers return. */
+export type TestServer = Awaited<ReturnType<typeof bootServer>>;

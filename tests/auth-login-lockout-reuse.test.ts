@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import { after, afterEach, describe, test, mock } from 'node:test';
 import { assert, Pool, TEST_DATABASE_URL, startServer, registerUser } from './_integration-helpers';
 import { createRateLimiters } from '../lib/rate-limiting.js';
@@ -20,9 +21,9 @@ after(async () => {
 
 const LOGIN_GLOBAL_LOCK_FAILURES = loadConfig({ DATABASE_URL: TEST_DATABASE_URL }).LOGIN_GLOBAL_LOCK_FAILURES;
 const PASSWORD = 'Str0ngTest!Pw';
-const login = (server: any, ip: string, username: string, password = PASSWORD) =>
+const login = (server: TestServer, ip: string, username: string, password = PASSWORD) =>
   server.request.post('/api/v1/auth/login').set('CF-Connecting-IP', ip).send({ username, password });
-const refresh = (server: any, refreshToken: string) =>
+const refresh = (server: TestServer, refreshToken: string) =>
   server.request.post('/api/v1/auth/refresh-token').send({ refreshToken });
 const boot = async (overrides: Record<string, any> = {}) => {
   const server = await startServer({ TRUST_PROXY: true, AUTH_RATE_LIMIT_MAX: 1000, ...overrides });

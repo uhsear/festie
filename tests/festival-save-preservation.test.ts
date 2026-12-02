@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * Integration tests: PUT /api/v1/admin/festivals/:id keeps data (T4 P1).
@@ -128,7 +129,7 @@ async function startServer() {
   return bootServer(TEST_DATABASE_URL!, {}, () => withPool(seed));
 }
 
-async function loginAdmin(server: any) {
+async function loginAdmin(server: TestServer) {
   const username = `fsp-${RUN_ID}-admin`;
   const reg = await server.request
     .post('/api/v1/auth/register')
@@ -153,7 +154,7 @@ async function loginAdmin(server: any) {
   return login.body.data.token;
 }
 
-function put(server: any, token: string, body: any) {
+function put(server: TestServer, token: string, body: any) {
   return server.request
     .put(`/api/v1/admin/festivals/${FEST_ID}`)
     .set('x-user-token', token)

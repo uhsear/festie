@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import {
   assert,
@@ -83,7 +84,7 @@ describe('Integration — Export', { concurrency: 1 }, () => {
 });
 
 describe('Edge Case: Empty Festivals', { concurrency: 1 }, () => {
-  let server: any;
+  let server: TestServer;
   afterEach(async () => { if (server) await server.close(); });
 
   test('export festival with no sets returns valid HTML', async () => {

@@ -9,10 +9,11 @@ import path from 'path';
 import request from 'supertest';
 import { io as createSocketClient, type Socket } from 'socket.io-client';
 import { Pool } from 'pg';
+import type { Test } from 'supertest';
 
 import { createFestivalPlanner } from '../server';
 import { ensureTestSchema as ensureTestSchemaFor, requireTestDatabaseUrl } from './_test-schema';
-import { bootServer } from './_boot-server';
+import { bootServer, type TestServer } from './_boot-server';
 import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -128,7 +129,7 @@ async function seedTestData(databaseUrl: string, festivals: any[] = createFestiv
 }
 
 async function startServer(
-  overrides: Record<string, any> = {},
+  overrides: Record<string, unknown> = {},
   fixtures: () => Promise<void> = async () => {
     await truncateAllTables(TEST_DATABASE_URL as string);
     await seedTestData(TEST_DATABASE_URL as string);
@@ -137,7 +138,7 @@ async function startServer(
   return bootServer(TEST_DATABASE_URL as string, overrides, fixtures);
 }
 
-async function registerUser(server: any, username: string, password: string = DEFAULT_PASSWORD, extra: Record<string, unknown> = {}) {
+async function registerUser(server: TestServer, username: string, password: string = DEFAULT_PASSWORD, extra: Record<string, unknown> = {}) {
   const response = await server.request
     .post('/api/v1/auth/register')
     .set(TRUSTED_MUTATION_HEADER, '1')
@@ -147,12 +148,12 @@ async function registerUser(server: any, username: string, password: string = DE
 }
 
 // Flattens the register response so callers read user.id and user.token directly.
-async function registerFlatUser(server: any, username: string, password: string = DEFAULT_PASSWORD) {
+async function registerFlatUser(server: TestServer, username: string, password: string = DEFAULT_PASSWORD) {
   const { user, token, refreshToken } = await registerUser(server, username, password);
   return { ...user, token, refreshToken };
 }
 
-async function loginUser(server: any, username: string, password: string = DEFAULT_PASSWORD) {
+async function loginUser(server: TestServer, username: string, password: string = DEFAULT_PASSWORD) {
   const response = await server.request
     .post('/api/v1/auth/login')
     .send({ username, password })
@@ -160,7 +161,7 @@ async function loginUser(server: any, username: string, password: string = DEFAU
   return response.body.data;
 }
 
-async function joinFestivalProfile(server: any, userToken: string, festivalId: string = 'fest-1') {
+async function joinFestivalProfile(server: TestServer, userToken: string, festivalId: string = 'fest-1') {
   const response = await server.request
     .post('/api/v1/profiles')
     .set('x-user-token', userToken)
@@ -169,7 +170,7 @@ async function joinFestivalProfile(server: any, userToken: string, festivalId: s
   return response.body.data;
 }
 
-async function loginAdmin(server: any) {
+async function loginAdmin(server: TestServer) {
   const adminUsername = 'testadmin-' + Date.now();
   await server.request
     .post('/api/v1/auth/register')
@@ -195,7 +196,12 @@ async function loginAdmin(server: any) {
   return loginRes.body.data.token;
 }
 
-function waitForEvent(emitter: any, event: string, predicate: (payload: any) => boolean = () => true, timeoutMs: number = 4_000) {
+type Emitter = {
+  on(event: string, handler: (payload: any) => void): unknown;
+  off(event: string, handler: (payload: any) => void): unknown;
+};
+
+function waitForEvent(emitter: Emitter, event: string, predicate: (payload: any) => boolean = () => true, timeoutMs: number = 4_000) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       cleanup();
@@ -217,7 +223,7 @@ function waitForEvent(emitter: any, event: string, predicate: (payload: any) => 
   });
 }
 
-function connectSocket(baseUrl: string, options: Record<string, any> = {}): Socket {
+function connectSocket(baseUrl: string, options: Record<string, unknown> = {}): Socket {
   return createSocketClient(baseUrl, {
     transports: ['websocket'],
     forceNew: true,
@@ -226,11 +232,16 @@ function connectSocket(baseUrl: string, options: Record<string, any> = {}): Sock
   });
 }
 
-function markTrustedMutation(requestBuilder: any) {
+// supertest types every header as a string; Node delivers `set-cookie` as an array.
+function setCookies(res: { headers: Record<string, unknown> }): string[] {
+  return (res.headers['set-cookie'] as string[] | undefined) ?? [];
+}
+
+function markTrustedMutation(requestBuilder: Test) {
   return requestBuilder.set(TRUSTED_MUTATION_HEADER, '1');
 }
 
-async function uploadAvatar(server: any, token: string) {
+async function uploadAvatar(server: TestServer, token: string) {
   const res = await server.request
     .post("/api/v1/account/avatar")
     .set("x-user-token", token)
@@ -268,4 +279,5 @@ export {
   waitForEvent,
   connectSocket,
   markTrustedMutation,
+  setCookies,
 };
