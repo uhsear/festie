@@ -809,6 +809,42 @@ describe('lineup-import P6: day moves, display names, links', { skip }, () => {
     assert.deepEqual(undo.body.data.kept.map((k: { reason: string }) => k.reason), ['edited']);
   });
 
+  test('several updated sets on a published festival: fields, move marks, day moves and sort order, and undo', async () => {
+    const { server, admin } = await adminServer();
+    const set = (row: number, artist: string, day: string, startTime: string, endTime: string) => ({ row, artist, stage: 'Main Stage', day, startTime, endTime });
+    const created = await postImport(server, admin, FEST_ID, {
+      rows: [set(2, 'DJ Alpha', 'Friday', '20:00', '20:45'), set(3, 'DJ Beta', 'Friday', '21:00', '21:45'), set(4, 'DJ Gamma', 'Saturday', '20:00', '20:45')], skipSpotify: true,
+    }).expect(200);
+    const [alphaId, betaId, gammaId] = created.body.data.result.rows.map((r: { setId: string }) => r.setId);
+    const read = () => withPool(async (pool) => (await pool.query(
+      `SELECT artist, day_index, sort_order, start_time, display_name, moved_at IS NOT NULL AS marked, moved_from FROM festival_sets WHERE festival_id = $1 ORDER BY artist`, [FEST_ID])).rows);
+    const before = await read();
+    await withPool((pool) => pool.query(`UPDATE festivals SET published_at = NOW() WHERE id = $1`, [FEST_ID]));
+    try {
+      const updated = await postImport(server, admin, FEST_ID, {
+        rows: [
+          { ...set(2, 'DJ Alpha', 'Saturday', '22:00', '22:45'), setId: alphaId },
+          { ...set(3, 'DJ Beta', 'Saturday', '23:00', '23:45'), setId: betaId },
+          { ...set(4, 'DJ Gamma', 'Saturday', '20:00', '20:45'), setId: gammaId, displayName: 'Gamma Live' },
+        ],
+        updateExisting: true, moveDays: true, skipSpotify: true,
+      }).expect(200);
+      assert.deepEqual(updated.body.data.result.rows.map((r: { status: string }) => r.status), ['updated', 'updated', 'updated']);
+      const after = await read();
+      assert.deepEqual(after.map((r) => [r.artist, r.day_index, r.sort_order, r.start_time, r.display_name, r.marked]), [
+        ['DJ Alpha', 1, 1, '22:00', null, true],
+        ['DJ Beta', 1, 2, '23:00', null, true],
+        ['DJ Gamma', 1, 0, '20:00', 'Gamma Live', false],
+      ]);
+      assert.deepEqual(after[0]!.moved_from, { dayIndex: 0, stageId: STAGE_MAIN, start: '20:00', end: '20:45' });
+      assert.equal(after[2]!.moved_from, null);
+      await undoImport(server, admin, FEST_ID, updated.body.data.result.importId).expect(200);
+      assert.deepEqual((await read()).map((r) => [r.artist, r.day_index, r.start_time, r.display_name]), before.map((r) => [r.artist, r.day_index, r.start_time, r.display_name]));
+    } finally {
+      await withPool((pool) => pool.query(`UPDATE festivals SET published_at = NULL WHERE id = $1`, [FEST_ID]));
+    }
+  });
+
   test('writes the display name and one link per platform, and undo puts the old name back', async () => {
     const { server, admin } = await adminServer();
     const first = await postImport(server, admin, FEST_ID, {
