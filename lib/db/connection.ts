@@ -10,6 +10,8 @@ const MAX_PARSE_CACHE_SIZE = 1000;
 
 const txLog = createLogger('db:connection');
 
+const POOL_RESTART_CODES = new Set(['57P01', '57P02', '57P03']);
+
 /**
  * Execute a function within a transaction
  * @param pool - PostgreSQL connection pool
@@ -100,7 +102,7 @@ export function serializeJson(value: unknown, fallback: unknown = {}): string {
  * @returns {pool} PostgreSQL connection pool
  * @throws If pool cannot be created
  */
-export function openPlannerDatabase({ databaseUrl, log = null, poolSize = 15, poolMin = 2 }: { databaseUrl: string; log?: { error?: (...args: unknown[]) => void } | null; poolSize?: number; poolMin?: number }): { pool: Pool } {
+export function openPlannerDatabase({ databaseUrl, log = null, poolSize = 15, poolMin = 2 }: { databaseUrl: string; log?: { error?: (...args: unknown[]) => void; warn?: (...args: unknown[]) => void } | null; poolSize?: number; poolMin?: number }): { pool: Pool } {
   const pool = new Pool({
     connectionString: databaseUrl,
     max: poolSize,
@@ -115,7 +117,9 @@ export function openPlannerDatabase({ databaseUrl, log = null, poolSize = 15, po
     // Log only the fields that explain the failure: pg attaches the whole client
     // (connection parameters, backend key, buffers) to errors it emits here.
     pool.on('error', (err: Error & { code?: string }) => {
-      log.error?.('Unexpected error on idle client', { error: err.message, code: err.code });
+      // A PostgreSQL restart (57P01/02/03) kills every idle client at once; the pool replaces them itself.
+      const level = err.code && POOL_RESTART_CODES.has(err.code) && log.warn ? 'warn' : 'error';
+      log[level]?.('Unexpected error on idle client', { error: err.message, code: err.code });
     });
   }
 
