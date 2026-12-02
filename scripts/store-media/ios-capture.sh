@@ -131,7 +131,8 @@ link festie://cards 'Ninth Floor Collective.*' || rc=1
 backend_pid=$(lsof -ti tcp:4000 -sTCP:LISTEN | head -n 1)
 kill "$backend_pid"
 shoot 06-offline store-android/offline.yaml
-DATABASE_URL="$SEED_DATABASE_URL" REDIS_URL=redis://localhost:6379 PORT=4000 \n  RATE_LIMIT_MAX=100000 PROFILE_RATE_LIMIT_MAX=100000 OVERLAP_RATE_LIMIT_MAX=100000 nohup npm start >> "$ROOT/backend-restart.log" 2>&1 &
+DATABASE_URL="$SEED_DATABASE_URL" REDIS_URL=redis://localhost:6379 PORT=4000 \
+  RATE_LIMIT_MAX=100000 PROFILE_RATE_LIMIT_MAX=100000 OVERLAP_RATE_LIMIT_MAX=100000 nohup npm start >> "$ROOT/backend-restart.log" 2>&1 &
 backend_up
 link festie://cards 'Ninth Floor Collective.*' || rc=1
 sleep 10 # lets the queued pick sync before the clips start
