@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const src = readFileSync(join(__dirname, '..', 'app/set/[setId].tsx'), 'utf8');
+const noteStatus = readFileSync(join(__dirname, '..', 'components/set-detail/NoteStatus.tsx'), 'utf8');
+const styles = readFileSync(join(__dirname, '..', 'components/set-detail/styles.ts'), 'utf8');
 
 describe('T3 mobile set sheet', () => {
   it('uses the shared note hook and the reminder delivery check', () => {
@@ -17,9 +19,9 @@ describe('T3 mobile set sheet', () => {
     expect(src).toContain('setReminderFailed({ minutes })');
   });
   it('matches web note copy and uses amber, not danger, for save failures', () => {
-    expect(src).toContain('>Not saved.<');
-    expect(src).not.toContain('Note not saved.');
-    expect(src).toMatch(/statusWarn: \{[^}]*accent\.amber/);
+    expect(noteStatus).toContain('>Not saved.<');
+    expect(src + noteStatus).not.toContain('Note not saved.');
+    expect(styles).toMatch(/statusWarn: \{[^}]*accent\.amber/);
   });
   it('no longer manages its own note timers', () => {
     expect(src).not.toContain('clearTimeout(personalTimer');

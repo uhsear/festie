@@ -15,7 +15,7 @@ describe('schedule view primitives (T18 MB0)', () => {
     expect(read('SetCardMobile.tsx')).toContain('testID={`set-card-${set.id}`}');
     const sheet = readFileSync(join(__dirname, '..', 'app', 'set', '[setId].tsx'), 'utf8');
     expect(sheet).toContain('testID="set-sheet"');
-    expect(sheet).toContain('testID="set-sheet-close"');
+    expect(read('set-detail/CloseButton.tsx')).toContain('testID="set-sheet-close"');
   });
   it('TBASection groups by stage', () => {
     expect(read('TBASection.tsx')).toContain('groupUntimedByStage(');

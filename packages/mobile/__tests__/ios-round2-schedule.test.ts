@@ -20,7 +20,7 @@ describe('iOS round 2 — schedule and set sheet (source-level guards)', () => {
   it('set sheet: iOS top inset skips the status bar and link buttons keep a 44pt target', () => {
     const src = read('app/set/[setId].tsx');
     expect(src).toContain("Platform.OS === 'ios' ? t.spacing[3]");
-    const linkButton = src.match(/\blinkButton:\s*\{([^}]*)\}/s);
+    const linkButton = read('components/set-detail/styles.ts').match(/\blinkButton:\s*\{([^}]*)\}/s);
     expect(linkButton).not.toBeNull();
     expect(linkButton![1]).toContain('minHeight: 44');
   });
