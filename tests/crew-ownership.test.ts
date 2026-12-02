@@ -99,7 +99,7 @@ describe('crews.handOverOwnedCrews (no database)', () => {
 
 describe('crews.transferOwnership (database)', { skip }, () => {
   let pool: Pool;
-  let stores: any;
+  let stores: ReturnType<typeof createStores>;
 
   before(async () => {
     pool = new Pool({ connectionString: TEST_DATABASE_URL });

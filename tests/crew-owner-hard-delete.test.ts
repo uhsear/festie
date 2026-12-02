@@ -14,7 +14,7 @@ import { TEST_DATABASE_URL, skip } from './_test-schema';
 
 describe('GDPR delete — owned-crew ownership handling', { skip }, () => {
   let pool: Pool;
-  let stores: any;
+  let stores: ReturnType<typeof createStores>;
 
   before(async () => {
     pool = new Pool({ connectionString: TEST_DATABASE_URL });
@@ -170,7 +170,7 @@ describe('GDPR delete — owned-crew ownership handling', { skip }, () => {
 // until day 30. This pins the query the sweep now uses.
 describe('avatar orphan sweep — soft-deleted accounts keep their file', { skip }, () => {
   let pool: Pool;
-  let stores: any;
+  let stores: ReturnType<typeof createStores>;
 
   before(async () => {
     pool = new Pool({ connectionString: TEST_DATABASE_URL });
