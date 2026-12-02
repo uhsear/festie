@@ -112,8 +112,10 @@ export function openPlannerDatabase({ databaseUrl, log = null, poolSize = 15, po
 
   // Optional error logging
   if (log?.error) {
-    pool.on('error', (err: Error) => {
-      log.error?.('Unexpected error on idle client', err);
+    // Log only the fields that explain the failure: pg attaches the whole client
+    // (connection parameters, backend key, buffers) to errors it emits here.
+    pool.on('error', (err: Error & { code?: string }) => {
+      log.error?.('Unexpected error on idle client', { error: err.message, code: err.code });
     });
   }
 
