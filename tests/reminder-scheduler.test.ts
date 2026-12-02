@@ -761,3 +761,117 @@ describe('reminder-scheduler: quiet hours', () => {
     assert.equal(notifyFn.mock.calls.length, 0);
   });
 });
+
+describe('reminder-scheduler: catch-up after a failed tick', () => {
+  it('fires a reminder that fell inside a failed tick once, and only once', async () => {
+    // fireAt is minute-aligned: start = X + 15 min lead. Ticks run at X-90s, X-30s (fails), X+30s, X+90s.
+    const fireAt = Math.ceil(Date.now() / 60_000) * 60_000;
+    const setStartMs = fireAt + 15 * 60_000;
+    const startClock = new Date(setStartMs);
+    const setDate = new Date(startClock.getHours() < 6 ? setStartMs - 86_400_000 : setStartMs);
+    const date = `${setDate.getFullYear()}-${String(setDate.getMonth() + 1).padStart(2, '0')}-${String(setDate.getDate()).padStart(2, '0')}`;
+    const startTime = `${String(startClock.getHours()).padStart(2, '0')}:${String(startClock.getMinutes()).padStart(2, '0')}`;
+    let poolDown = false;
+    const queryFn = mock.fn(async (sql: string) => {
+      if (poolDown) throw new Error('timeout exceeded when trying to connect');
+      if (sql.includes('festival_days')) return { rows: [{ day_index: 0, label: 'Day 1', date }] };
+      if (sql.includes('festival_stages')) return { rows: [] };
+      if (sql.includes('festival_sets')) {
+        return { rows: [{ id: 'set-1', day_index: 0, artist: 'DJ Alpha', artists: null, stage_id: null, startTime }] };
+      }
+      if (sql.includes('festival_profiles')) {
+        return { rows: [{ id: 'fp-1', userId: 'user-1', remindersJson: { 'set-1': 15 }, picksJson: '{}' }] };
+      }
+      if (sql.includes('FROM festivals')) return { rows: [{ id: 'fest-1', name: 'Test Fest' }] };
+      return { rows: [] };
+    });
+    const notifyFn = mock.fn(async () => ({ sent: 1 }));
+    const scheduler = createReminderScheduler(makeDeps({
+      pool: { query: queryFn },
+      notificationService: { send: notifyFn },
+    }));
+
+    mock.timers.enable({ apis: ['Date'], now: fireAt - 90_000 });
+    try {
+      await scheduler.tick();
+      assert.equal(notifyFn.mock.calls.length, 0);
+
+      poolDown = true;
+      mock.timers.setTime(fireAt - 30_000);
+      await scheduler.tick();
+      assert.equal(notifyFn.mock.calls.length, 0);
+
+      poolDown = false;
+      mock.timers.setTime(fireAt + 30_000); // fireAt is already past: only the catch-up window reaches it
+      await scheduler.tick();
+      assert.equal(notifyFn.mock.calls.length, 1);
+
+      mock.timers.setTime(fireAt + 90_000);
+      await scheduler.tick();
+      assert.equal(notifyFn.mock.calls.length, 1);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+});
+
+describe('reminder-scheduler: tick failure log level', () => {
+  function setup(err: any) {
+    let failure: any = err;
+    const warn = mock.fn();
+    const error = mock.fn();
+    const scheduler = createReminderScheduler(makeDeps({
+      pool: {
+        query: mock.fn(async () => {
+          if (failure) throw failure;
+          return { rows: [] };
+        }),
+      },
+      log: { info() {}, warn, error, debug() {} },
+    }));
+    return { scheduler, warn, error, fix: () => { failure = null; }, fail: (e: any) => { failure = e; } };
+  }
+  const connectTimeout = () => new Error('timeout exceeded when trying to connect');
+
+  it('warns on an isolated connect timeout and errors on the 3rd consecutive one', async () => {
+    const { scheduler, warn, error } = setup(connectTimeout());
+    await scheduler.tick();
+    assert.equal(warn.mock.calls.length, 1);
+    assert.equal(error.mock.calls.length, 0);
+    await scheduler.tick();
+    assert.equal(warn.mock.calls.length, 2);
+    assert.equal(error.mock.calls.length, 0);
+    await scheduler.tick();
+    assert.equal(error.mock.calls.length, 1);
+    assert.equal((error.mock.calls[0] as any).arguments[0], 'reminder scheduler tick failed');
+  });
+
+  it('resets the count after a successful tick', async () => {
+    const { scheduler, warn, error, fix, fail } = setup(connectTimeout());
+    await scheduler.tick();
+    await scheduler.tick();
+    fix();
+    await scheduler.tick();
+    fail(connectTimeout());
+    await scheduler.tick();
+    await scheduler.tick();
+    assert.equal(error.mock.calls.length, 0);
+    assert.equal(warn.mock.calls.length, 4);
+  });
+
+  it('treats ECONNREFUSED and ECONNRESET as transient', async () => {
+    for (const code of ['ECONNREFUSED', 'ECONNRESET']) {
+      const { scheduler, warn, error } = setup(Object.assign(new Error('connect failed'), { code }));
+      await scheduler.tick();
+      assert.equal(warn.mock.calls.length, 1, code);
+      assert.equal(error.mock.calls.length, 0, code);
+    }
+  });
+
+  it('logs any other error at error immediately', async () => {
+    const { scheduler, warn, error } = setup(new Error('relation does not exist'));
+    await scheduler.tick();
+    assert.equal(error.mock.calls.length, 1);
+    assert.equal(warn.mock.calls.length, 0);
+  });
+});
