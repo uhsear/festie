@@ -22,7 +22,7 @@ describe('T46 set moves (source-level guards)', () => {
   it('the set screen calls the hook null-safely and renders move.line', () => {
     expect(screen).toContain('useSetMove(set ?? null)');
     expect(screen).toContain('move.line');
-    expect(screen).toMatch(/moved: \{\s*\.\.\.typeStyle\('caption'\)/);
+    expect(fs.readFileSync(path.join(__dirname, '..', 'components/set-detail/styles.ts'), 'utf8')).toMatch(/moved: \{\s*\.\.\.typeStyle\('caption'\)/);
   });
 
   it('keeps no transitive import', () => {

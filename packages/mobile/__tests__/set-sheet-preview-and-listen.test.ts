@@ -16,7 +16,7 @@ describe('T19 mobile set sheet', () => {
     expect(src).toContain("listen === '1'");
   });
   it('drops the hero photo and the local preview fetch', () => {
-    expect(src).not.toContain('artistPhotoContainer');
+    expect(src + readFileSync(join(__dirname, '..', 'components/set-detail/styles.ts'), 'utf8')).not.toContain('artistPhotoContainer');
     expect(src).not.toContain('/spotify/preview/');
   });
 });
