@@ -71,7 +71,7 @@ function makePackingDeps(overrides: any = {}) {
   };
 
   // Deep-merge stores
-  const stores: any = { ...storesBase };
+  const stores = { ...storesBase };
   if (overrides.stores) {
     stores.crews = { ...storesBase.crews, ...overrides.stores.crews };
     stores.crewPacking = { ...storesBase.crewPacking, ...overrides.stores.crewPacking };

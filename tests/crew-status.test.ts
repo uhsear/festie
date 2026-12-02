@@ -46,7 +46,7 @@ function makeDeps(overrides: any = {}) {
     },
   };
 
-  const stores: any = { ...storesBase, moderation: { blockedIds: mock.fn(async () => overrides.blockedIds ?? []) } };
+  const stores = { ...storesBase, moderation: { blockedIds: mock.fn(async () => overrides.blockedIds ?? []) } };
   if (overrides.stores) {
     stores.crews = { ...storesBase.crews, ...(overrides.stores.crews || {}) };
     stores.crewStatus = { ...storesBase.crewStatus, ...(overrides.stores.crewStatus || {}) };

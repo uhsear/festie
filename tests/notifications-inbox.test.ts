@@ -21,6 +21,8 @@ function quietHoursNow() {
   return { dndStart: `${pad((h + 23) % 24)}:00`, dndEnd: `${pad((h + 1) % 24)}:59`, dndTimeZone: 'UTC' };
 }
 
+type FakeSendStores = ReturnType<typeof makeStores>;
+
 function makeStores({ prefs = {}, tokens = {}, unsubscribed = [], festivalUsers = [] }: any = {}) {
   return {
     notificationPrefs: { get: mock.fn(async (uid: string) => prefs[uid] ?? null) },
@@ -31,11 +33,11 @@ function makeStores({ prefs = {}, tokens = {}, unsubscribed = [], festivalUsers 
     notificationCounts: { getByUser: mock.fn(async () => []), increment: mock.fn(async () => {}) },
     notificationLog: { insert: mock.fn(async (_row: any) => null) },
     profiles: { userIdsByFestival: mock.fn(async () => festivalUsers) },
-    topicSubscriptions: { getUnsubscribedUsers: mock.fn(async () => new Set(unsubscribed)) },
+    topicSubscriptions: { getUnsubscribedUsers: mock.fn(async () => new Set<string>(unsubscribed)) },
   };
 }
 
-function build(stores: any) {
+function build(stores: FakeSendStores) {
   const messaging = {
     send: mock.fn(async (_m: any) => 'fcm-id'),
     sendEach: mock.fn(async (batch: any[]) => ({ responses: batch.map(() => ({ success: true })) })),
@@ -43,9 +45,9 @@ function build(stores: any) {
   return createSendService({ stores, config, log: fakeLog, messaging, retryQueue: { enqueue() {} } });
 }
 
-const rows = (stores: any) => stores.notificationLog.insert.mock.calls.map((c: any) => c.arguments[0]);
-const inboxRows = (stores: any) => rows(stores).filter((r: any) => r.platform === 'inbox');
-const deviceRows = (stores: any) => rows(stores).filter((r: any) => r.platform !== 'inbox');
+const rows = (stores: FakeSendStores) => stores.notificationLog.insert.mock.calls.map((c: any) => c.arguments[0]);
+const inboxRows = (stores: FakeSendStores) => rows(stores).filter((r: any) => r.platform === 'inbox');
+const deviceRows = (stores: FakeSendStores) => rows(stores).filter((r: any) => r.platform !== 'inbox');
 
 const update = {
   userId: 'u1',
