@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * A queued announcement of an organization is checked again when it is due: a suspended organization sends
@@ -29,7 +30,7 @@ async function boot() {
 }
 
 describe('a queued organization announcement is checked again when it is due', { skip }, () => {
-  async function queued(server: any, organizationId: string, push: boolean) {
+  async function queued(server: TestServer, organizationId: string, push: boolean) {
     const festivalId = `f-${organizationId}-live`;
     await o.seedFestival(server, festivalId, organizationId, true);
     const id = `ann-${organizationId}-${push ? 'push' : 'banner'}`;
@@ -41,7 +42,7 @@ describe('a queued organization announcement is checked again when it is due', {
     );
     return id;
   }
-  const claim = async (server: any) => {
+  const claim = async (server: TestServer) => {
     const pool = new Pool({ connectionString: server.databaseUrl });
     try {
       return await createAnnouncementsStore(pool).claimDue(50);

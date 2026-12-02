@@ -15,7 +15,7 @@ export interface ManageOrganization {
   verified: boolean;
 }
 
-export interface ManageMe {
+interface ManageMe {
   emailConfirmed: boolean;
   organizations: ManageOrganization[];
 }
@@ -47,9 +47,9 @@ export const submitForReview = (id: string) =>
 
 export const withdrawReview = (id: string) => api.delete<{ withdrawn: true }>(`${festivalPath(id)}/publish-request`);
 
-export type OrganizerFestivalState = 'draft' | 'review' | 'changes' | 'live';
+type OrganizerFestivalState = 'draft' | 'review' | 'changes' | 'live';
 
-export interface OrganizerFestivalStatus {
+interface OrganizerFestivalStatus {
   state: OrganizerFestivalState;
   chip: string;
   /** The one-line status text of plan-v3 5.6. */
@@ -104,7 +104,7 @@ export const canEditOrgFestival = (role: OrgRole | null | undefined) => role ===
 
 // ── The organization: profile, team and storage (plan-v3 5.7, 6.6) ──────────────────────────────
 
-export interface TeamMember {
+interface TeamMember {
   userId: string;
   /** The person's display name, or null when they set none. An owner also gets `email`. */
   name: string | null;
@@ -116,7 +116,7 @@ export interface TeamMember {
   createdAt: string;
 }
 
-export interface TeamInvitation {
+interface TeamInvitation {
   email: string;
   role: OrgRole;
   addedBy: string;
@@ -142,7 +142,7 @@ export interface ManageOrganizationDetail {
   upload: { usedBytes: number; capBytes: number };
 }
 
-export interface OrganizationProfilePatch {
+interface OrganizationProfilePatch {
   name?: string;
   displayName?: string | null;
   contactEmail?: string | null;
@@ -186,7 +186,7 @@ export interface ManageActivityEntry {
 export const fetchManageActivity = (id: string, cursor?: string | null) =>
   api.get<ManageActivityEntry[]>(`${orgPath(id)}/audit${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
 
-export interface ManageEngagement {
+interface ManageEngagement {
   /** False while fewer than `minJoined` people joined the festival. */
   available: boolean;
   minJoined: number;
@@ -219,7 +219,7 @@ export function describeUpload(upload: { usedBytes: number; capBytes: number }):
 /** The storage key of the edits a member had in the form when someone else saved first. */
 export const editBackupKey = (festivalId: string) => `festie:manage-edits:${festivalId}`;
 
-export interface EditBackup {
+interface EditBackup {
   savedAt: string;
   form: unknown;
 }

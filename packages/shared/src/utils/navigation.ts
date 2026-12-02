@@ -39,7 +39,7 @@ export function parseCrewTab(raw: unknown): CrewTabKey | null {
   return Object.hasOwn(CREW_TAB_ALIASES, raw) ? (CREW_TAB_ALIASES[raw] ?? null) : null;
 }
 
-export type PhaseActionKey = 'myPlan' | 'crew' | 'map' | 'nownext' | 'wrap';
+type PhaseActionKey = 'myPlan' | 'crew' | 'map' | 'nownext' | 'wrap';
 export const PHASE_ACTION_ORDER: Record<FestivalPhase, readonly PhaseActionKey[]> = {
   pre: ['myPlan', 'crew', 'nownext', 'map', 'wrap'],
   live: ['map', 'crew', 'nownext', 'myPlan', 'wrap'],

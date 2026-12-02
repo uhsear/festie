@@ -267,7 +267,7 @@ export function amenityCount(config: FestivalMapConfig | null | undefined): numb
  * distinguishable from amenity/stage/day/set ids in logs. Pure-enough for the
  * editor; not a security primitive.
  */
-export function makeZoneId(): string {
+function makeZoneId(): string {
   return `zone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 

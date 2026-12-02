@@ -61,6 +61,7 @@ export default function createAnalyticsInstallRoutes(deps: RouteDeps) {
       if (log && log.warn) log.warn('install analytics error', { message: err && (err as NodeJS.ErrnoException).message, code: err && (err as NodeJS.ErrnoException).code });
       res.status(204).end();
     }
+    return undefined;
   });
 
   return router;

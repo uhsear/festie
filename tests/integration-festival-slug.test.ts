@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -53,7 +54,7 @@ describe('festivals.publish slug race (mocked pool)', () => {
 
 describe('Integration — festival slugs', { skip, concurrency: 1 }, () => {
   let helpers: any;
-  let server: any;
+  let server: TestServer;
   let pool: Pool;
   let festivals: any;
 

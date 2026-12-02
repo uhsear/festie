@@ -2,7 +2,7 @@ import { create, StateCreator } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { getStorage } from '../platform/storage';
 
-export interface FestivalModeState {
+interface FestivalModeState {
   /**
    * Festival low-power mode (PERSISTED). Battery is a paired constraint with
    * no-signal at a festival: the phone has to last the whole day. When ON,
@@ -22,13 +22,13 @@ export interface FestivalModeState {
   lowPowerMode: boolean;
 }
 
-export interface FestivalModeActions {
+interface FestivalModeActions {
   /** Toggle festival low-power mode (persisted). See `lowPowerMode` docs. */
   setLowPowerMode: (on: boolean) => void;
   toggleLowPowerMode: () => void;
 }
 
-export type FestivalModeStore = FestivalModeState & FestivalModeActions;
+type FestivalModeStore = FestivalModeState & FestivalModeActions;
 
 const festivalModeStore: StateCreator<FestivalModeStore> = (set) => ({
   lowPowerMode: false,

@@ -5,7 +5,7 @@ import { buildClashMarks, type ClashMark } from '../utils/scheduleGrid';
 import { buildPickConflicts, type ConflictGroup } from '../utils/pickConflicts';
 import { resolveFestivalTimeZone } from '../utils/festivalTime';
 
-export interface DayClashes {
+interface DayClashes {
   count: number;
   marks: Map<string, ClashMark>;
   groups: ConflictGroup[];

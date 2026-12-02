@@ -3,9 +3,9 @@ import { api } from './api';
 // The admin side of organizer artist suggestions (routes/artists.ts): an organizer's change to an artist that another
 // organization or an admin-only festival also uses, and every organizer Spotify change, waits here for a decision.
 
-export type ArtistSuggestionStatus = 'pending' | 'accepted' | 'rejected';
+type ArtistSuggestionStatus = 'pending' | 'accepted' | 'rejected';
 
-export interface ArtistSuggestionChanges {
+interface ArtistSuggestionChanges {
   name?: string;
   label?: string;
   /** One raw link. The server detects the platform from the host. */

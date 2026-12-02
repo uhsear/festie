@@ -49,7 +49,7 @@ export type EditableFestival = {
   days?: { label?: string; date?: string; sets?: EditableSet[] }[];
   lineup?: EditableLineupEntry[];
 };
-export type EditableLineupEntry = {
+type EditableLineupEntry = {
   id?: string;
   artists: { name: string; links?: Record<string, string> }[];
   displayName?: string | null;

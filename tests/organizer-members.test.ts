@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * Owner-run members, the organization profile, the upload cap and the festival caps (plan-v3 3.3, 5.7, 6.6;
@@ -40,7 +41,7 @@ async function labelOf(userId: string) {
   }
 }
 
-const emailsOf = async (server: any, organizationId = 'org-a') =>
+const emailsOf = async (server: TestServer, organizationId = 'org-a') =>
   (await o.sql(server, 'SELECT email FROM organization_member_emails WHERE organization_id = $1 ORDER BY id', [organizationId])).rows.map((r: any) => r.email);
 
 describe('owner-run members: adding', { skip }, () => {
@@ -393,7 +394,7 @@ describe('upload accounting', { skip }, () => {
     return sharp({ create: { width, height: width, channels: 3, background: { r: 200, g: 30, b: 90 } } }).png().toBuffer();
   }
 
-  const upload = async (server: any, token: string, festivalId: string, image: Buffer) =>
+  const upload = async (server: TestServer, token: string, festivalId: string, image: Buffer) =>
     (server.request as any)
       .post(`/api/v1/manage/festivals/${festivalId}/siteplan-image`)
       .set(h.TRUSTED_MUTATION_HEADER, '1')
@@ -478,9 +479,9 @@ describe('festival caps', { skip }, () => {
 });
 
 describe('owner-run members: invitations expire after 90 days', { skip }, () => {
-  const age = (server: any, email: string, days: number) =>
+  const age = (server: TestServer, email: string, days: number) =>
     o.sql(server, "UPDATE organization_pending_members SET created_at = NOW() - make_interval(days => $2) WHERE email = $1", [email, days]);
-  const pendingOf = async (server: any, ownerToken: string) =>
+  const pendingOf = async (server: TestServer, ownerToken: string) =>
     (await o.as(server, ownerToken).get(ORG)).body.data.pending as Array<{ email: string; expired: boolean; expiresAt: string }>;
 
   test('an invitation older than 90 days cannot be claimed, but one 89 days old can', async () => {

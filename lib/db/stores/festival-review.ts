@@ -215,42 +215,47 @@ export function createFestivalReviewStore(pool: Pool) {
      */
     async hold(festivalId: string, alert: HeldAlert) {
       const people = new Set<string>();
-      let held = 0;
-      await withTransaction(pool, async (client) => {
-        for (const change of alert.changes) {
-          const pickers = change.kind === 'entry_cancelled' ? [] : [...new Set(alert.pickersBySet.get(change.setId) ?? [])];
-          const interested = change.kind === 'entry_cancelled' ? [...new Set(alert.interestedByEntry?.get(change.entryId) ?? [])] : [];
-          if (pickers.length + interested.length === 0) continue;
-          held++;
-          for (const id of [...pickers, ...interested]) people.add(id);
-          const key = change.kind === 'entry_cancelled' ? `${ENTRY_PREFIX}${change.entryId}` : change.setId;
-          await client.query(
-            `INSERT INTO festival_held_schedule_changes AS h
-               (festival_id, set_id, kind, artist, before_slot, after_slot, picker_ids, interest_holder_ids, covered_set_ids)
-             VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::text[], $8::text[], $9::text[])
-             ON CONFLICT (festival_id, set_id) DO UPDATE SET
-               kind = EXCLUDED.kind,
-               artist = EXCLUDED.artist,
-               before_slot = COALESCE(h.before_slot, EXCLUDED.before_slot),
-               after_slot = EXCLUDED.after_slot,
-               picker_ids = ARRAY(SELECT DISTINCT x FROM unnest(h.picker_ids || EXCLUDED.picker_ids) AS x),
-               interest_holder_ids = ARRAY(SELECT DISTINCT x FROM unnest(h.interest_holder_ids || EXCLUDED.interest_holder_ids) AS x),
-               covered_set_ids = ARRAY(SELECT DISTINCT x FROM unnest(h.covered_set_ids || EXCLUDED.covered_set_ids) AS x),
-               updated_at = NOW()`,
-            [
-              festivalId,
-              key,
-              change.kind,
-              change.artist,
-              change.kind === 'moved' ? JSON.stringify(change.before) : null,
-              change.kind === 'moved' ? JSON.stringify(change.after) : null,
-              pickers,
-              interested,
-              change.kind === 'entry_cancelled' ? (change.setIds ?? []) : [],
-            ],
-          );
-        }
-      });
+      const rows: Record<string, unknown>[] = [];
+      for (const change of alert.changes) {
+        const pickers = change.kind === 'entry_cancelled' ? [] : [...new Set(alert.pickersBySet.get(change.setId) ?? [])];
+        const interested = change.kind === 'entry_cancelled' ? [...new Set(alert.interestedByEntry?.get(change.entryId) ?? [])] : [];
+        if (pickers.length + interested.length === 0) continue;
+        for (const id of [...pickers, ...interested]) people.add(id);
+        rows.push({
+          set_id: change.kind === 'entry_cancelled' ? `${ENTRY_PREFIX}${change.entryId}` : change.setId,
+          kind: change.kind,
+          artist: change.artist,
+          before_slot: change.kind === 'moved' ? change.before : undefined,
+          after_slot: change.kind === 'moved' ? change.after : undefined,
+          picker_ids: pickers,
+          interest_holder_ids: interested,
+          covered_set_ids: change.kind === 'entry_cancelled' ? (change.setIds ?? []) : [],
+        });
+      }
+      const held = rows.length;
+      // One statement for the whole save. Every change has its own key (a set id, or an entry id with a prefix).
+      if (held > 0) {
+        await pool.query(
+          `INSERT INTO festival_held_schedule_changes AS h
+             (festival_id, set_id, kind, artist, before_slot, after_slot, picker_ids, interest_holder_ids, covered_set_ids)
+           SELECT $1, r.set_id, r.kind, r.artist, r.before_slot, r.after_slot,
+                  ARRAY(SELECT jsonb_array_elements_text(r.picker_ids)),
+                  ARRAY(SELECT jsonb_array_elements_text(r.interest_holder_ids)),
+                  ARRAY(SELECT jsonb_array_elements_text(r.covered_set_ids))
+             FROM jsonb_to_recordset($2::jsonb) AS r(set_id text, kind text, artist text, before_slot jsonb, after_slot jsonb,
+                                                      picker_ids jsonb, interest_holder_ids jsonb, covered_set_ids jsonb)
+           ON CONFLICT (festival_id, set_id) DO UPDATE SET
+             kind = EXCLUDED.kind,
+             artist = EXCLUDED.artist,
+             before_slot = COALESCE(h.before_slot, EXCLUDED.before_slot),
+             after_slot = EXCLUDED.after_slot,
+             picker_ids = ARRAY(SELECT DISTINCT x FROM unnest(h.picker_ids || EXCLUDED.picker_ids) AS x),
+             interest_holder_ids = ARRAY(SELECT DISTINCT x FROM unnest(h.interest_holder_ids || EXCLUDED.interest_holder_ids) AS x),
+             covered_set_ids = ARRAY(SELECT DISTINCT x FROM unnest(h.covered_set_ids || EXCLUDED.covered_set_ids) AS x),
+             updated_at = NOW()`,
+          [festivalId, JSON.stringify(rows)],
+        );
+      }
       return { held, people: people.size };
     },
 

@@ -77,7 +77,7 @@ function markPollClosed(p: CrewPoll): CrewPoll {
 }
 
 /** Reads `{ overlap: { [setId]: member[] } }` into the sets picked by 2+ members. */
-export function overlapFromResponse(res: unknown): Record<string, CrewOverlap> {
+function overlapFromResponse(res: unknown): Record<string, CrewOverlap> {
   const raw = (res as { overlap?: Record<string, CrewMember[]> } | null)?.overlap ?? {};
   const out: Record<string, CrewOverlap> = {};
   for (const [setId, members] of Object.entries(raw)) {
@@ -91,7 +91,7 @@ export function overlapFromResponse(res: unknown): Record<string, CrewOverlap> {
   return out;
 }
 
-export interface CrewState {
+interface CrewState {
   crews: Crew[];
   activeCrew: Crew | null;
   crewMembers: CrewMember[];
@@ -134,7 +134,7 @@ export interface CrewState {
   _cachedCrewId: string | null;
 }
 
-export interface CrewActions {
+interface CrewActions {
   loadCrews: () => Promise<void>;
   selectCrew: (crewId: string) => Promise<void>;
   createCrew: (request: CreateCrewRequest) => Promise<Crew>;
@@ -266,7 +266,7 @@ export interface CrewActions {
   setError: (error: string | null) => void;
 }
 
-export type CrewStore = CrewState & CrewActions;
+type CrewStore = CrewState & CrewActions;
 
 type CrewSet = Parameters<StateCreator<CrewStore>>[0];
 

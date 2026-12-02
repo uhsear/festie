@@ -15,7 +15,7 @@ export function memberDisplayName(members: CrewMember[], userId: string | null |
   return m?.name || m?.username || 'A former member';
 }
 
-export type PackingClaim =
+type PackingClaim =
   | { state: 'open' }
   | { state: 'mine'; packed: boolean }
   | { state: 'theirs'; userId: string; packed: boolean; canRelease: boolean };

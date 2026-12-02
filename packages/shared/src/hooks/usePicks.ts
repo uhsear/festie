@@ -27,7 +27,7 @@ export function useCanPick(): boolean {
   return hasProfile || hasFestival;
 }
 
-export interface UsePicksReturn {
+interface UsePicksReturn {
   canPick: boolean;
   savePick: (festivalId: string, setId: string, priority: Priority | null) => Promise<void>;
   removePick: (festivalId: string, setId: string) => Promise<void>;

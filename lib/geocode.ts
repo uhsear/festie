@@ -12,6 +12,10 @@
 
 import { createHash } from 'node:crypto';
 
+import type { createLogger } from './logger.js';
+
+type Log = ReturnType<typeof createLogger>;
+
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 const USER_AGENT = 'Festie/1.0 (+https://festie.us; security@festie.us)';
 const MIN_INTERVAL_MS = 1100;
@@ -61,7 +65,7 @@ type FetchLike = (url: string, init: { headers: Record<string, string>; signal: 
   json(): Promise<unknown>;
 }>;
 
-export function createVenueGeocoder({ fetchImpl = fetch as unknown as FetchLike, log }: { fetchImpl?: FetchLike; log?: any } = {}) {
+export function createVenueGeocoder({ fetchImpl = fetch, log }: { fetchImpl?: FetchLike; log?: Log } = {}) {
   let queue: Promise<unknown> = Promise.resolve();
   let nextSlotAt = 0;
 

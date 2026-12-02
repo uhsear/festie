@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * The trust tier of the organizer platform (plan-v3 phase 3): what a verified organization may do that an
@@ -117,7 +118,7 @@ describe('Integration: organizer trust tier', { skip, concurrency: 1 }, () => {
     return { server, users, adminToken };
   }
 
-  const announce = (server: any, token: string | undefined, festivalId: string, body: Record<string, unknown> = ANNOUNCE) =>
+  const announce = (server: TestServer, token: string | undefined, festivalId: string, body: Record<string, unknown> = ANNOUNCE) =>
     o.as(server, token).post(`${MANAGE}/festivals/${festivalId}/announcements`, body);
 
   describe('announcements', () => {
@@ -215,7 +216,7 @@ describe('Integration: organizer trust tier', { skip, concurrency: 1 }, () => {
   });
 
   describe('interest counts', () => {
-    const join = async (server: any, festivalId: string, count: number, start = 0) => {
+    const join = async (server: TestServer, festivalId: string, count: number, start = 0) => {
       for (let i = start; i < start + count; i++) {
         const id = `eng-${festivalId}-${i}`;
         await o.sql(server, 'INSERT INTO users (id, username, password_hash, created_at) VALUES ($1, $2, $3, NOW())', [id, id, 'x']);

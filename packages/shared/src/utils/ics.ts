@@ -49,7 +49,7 @@ export function foldIcsLine(line: string): string {
   return folded;
 }
 
-export interface IcsEvent {
+interface IcsEvent {
   uid: string;
   summary: string;
   dtstart: string;
@@ -126,14 +126,14 @@ function setArtistLabel(set: FestivalSet): string {
 }
 
 
-export interface PicksIcsResult {
+interface PicksIcsResult {
   ics: string;
   timed: number;
   timeTba: number;
   skipped: number;
 }
 
-export interface BuildPicksIcsOpts {
+interface BuildPicksIcsOpts {
   festival: { id: string; name?: string; location?: string; timeZone?: string | null };
   sets: FestivalSet[];
   stages: Stage[];

@@ -21,6 +21,7 @@
  * and is SKIPPED locally on a machine without a test database.
  */
 
+import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import {
   assert,
@@ -42,7 +43,7 @@ afterEach(async () => {
 });
 
 // Helper: connect a socket, join the festival (auth) and then the crew room.
-async function joinedCrewSocket(server: any, baseUrl: string, token: string, crewId: string) {
+async function joinedCrewSocket(server: TestServer, baseUrl: string, token: string, crewId: string) {
   const socket = connectSocket(baseUrl);
   await waitForEvent(socket, 'connect');
   socket.emit('join:festival', 'fest-1', { userToken: token });

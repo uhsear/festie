@@ -9,6 +9,7 @@ import { describe, mock, test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
+import { createPolicyNoticesStore } from '../lib/db/stores/policy-notices.js';
 import { sendPolicyNoticeEmail } from '../lib/email.js';
 import { policyNoticeSchema } from '../lib/schemas.js';
 import mountAdminPolicyNoticeRoutes from '../routes/admin-policy-notice.js';
@@ -93,7 +94,7 @@ function build(opts: Opts = {}) {
       req.user = { userId: 'admin1' };
       next();
     },
-    stores: { pool: { query, connect: async () => ({ query: lockQuery, release: mock.fn() }) }, auditLog: { insert } },
+    stores: { policyNotices: createPolicyNoticesStore({ query, connect: async () => ({ query: lockQuery, release: mock.fn() }) } as any), auditLog: { insert } },
     sendPolicyNoticeEmail: sendNotice,
     policyNoticeBatchDelayMs: 0,
   };

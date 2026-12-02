@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import { assert, startServer, registerUser, joinFestivalProfile } from './_integration-helpers';
 
@@ -35,7 +36,7 @@ async function crewOfThree() {
   return { server, crew, alice, bob, charlie };
 }
 
-async function postRide(server: any, crewId: string, token: string, seats: number) {
+async function postRide(server: TestServer, crewId: string, token: string, seats: number) {
   const res = await server.request
     .post(`/api/v1/crews/${crewId}/rides`)
     .set('x-user-token', token)

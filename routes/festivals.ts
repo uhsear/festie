@@ -4,7 +4,6 @@
 import crypto from 'crypto';
 import { planPickerAlerts } from '../lib/picker-alerts.js';
 import { diffCancelledEntries } from '../lib/schedule-diff.js';
-import { withFreshMoves } from '../lib/set-moves.js';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { auditContext } from '../lib/audit-middleware.js';
 import { deliverScheduleAlert } from '../lib/alert-hold.js';
@@ -13,9 +12,10 @@ import { sendPublishDecisionEmail } from '../lib/email.js';
 import { appOrigin } from '../lib/notifications/links.js';
 import { absolutizeTilesUrl } from '../lib/tiles.js';
 import { firstRuleMessage, organizerFestivalRules } from '../lib/schemas/organizer-rules.js';
-import { coverLineup, scheduleProgress } from '../lib/lineup.js';
+import { coverLineup } from '../lib/lineup.js';
 import { resolveArtistRefs, type RefsResult } from '../lib/artist-refs.js';
 import { artistViewerOf } from '../lib/artist-viewer.js';
+import type { ArtistViewer } from '../lib/db/stores/artist-visibility.js';
 import { ENGAGEMENT_MIN_COUNT, organizerAudience } from '../lib/organizer-engagement.js';
 import { FestivalChangedError } from '../lib/db/stores/festivals.js';
 import { ArtistError } from '../lib/db/stores/artists.js';
@@ -24,6 +24,8 @@ import type { z } from 'zod';
 import type { RouteDeps } from '../lib/types';
 import type { Params, Query } from '../lib/types/app-context';
 import { evictCrewRoomSockets } from '../lib/presence.js';
+import { festivalExistsOr404 } from '../lib/helpers/festival-exists.js';
+import { registerFestivalReadRoutes } from './festival-reads.js';
 
 export default function createFestivalsRoutes(deps: RouteDeps) {
   const {
@@ -34,9 +36,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
     festivalAccess,
     hasRecentAuth,
     requireRecentAuth,
-    getFestivals,
     getFestivalById,
-    getUserById,
     validateFestivalIssues,
     publishChecklist,
     sanitizeFestivalPayload,
@@ -104,7 +104,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
   // What artists a request may see (artist plan 8.5): everything for an admin, the member's view for a member.
   async function memberViewer(req: Request) {
     if (!isMemberReq(req)) return undefined;
-    const viewer = await artistViewerOf(stores as any, req as any);
+    const viewer = await artistViewerOf(stores, req as any);
     if (!viewer) throw new Error('a member request without an organization');
     return viewer;
   }
@@ -151,7 +151,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
   async function staleDetails(req: Request): Promise<{ updatedAt: string | null; updatedBy: string | null } | undefined> {
     if (!isMemberReq(req)) return undefined;
     try {
-      const info = await stores.festivalReview.editInfo((req.validatedParams as Params).id);
+      const info = await stores.festivalReview.editInfo((req.validatedParams as Params).id as string);
       if (!info) return undefined;
       return {
         updatedAt: new Date(info.editedAt).toISOString(),
@@ -174,20 +174,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
     return sendError(res, 409, message, ErrorCodes.ALREADY_EXISTS);
   }
 
-  // Two lists from one build: admins see every festival (drafts too), with
-  // `published` and `updatedAt`; the public list keeps its old shape.
-  let _festivalListCache: { admin: { items: any[]; etag: string }; public: { items: any[]; etag: string } } | null = null;
-  let _festivalListVersion: any = null;
-
-  function invalidateFestivalListCache() {
-    _festivalListCache = null;
-    _festivalListVersion = null;
-  }
-  // Writers outside this router (lineup import and undo) change the sets, which the list's lineupCount reads.
-  deps.invalidateFestivalListCache = invalidateFestivalListCache;
-
-  const listETag = (items: any[]) =>
-    `"${crypto.createHash('md5').update(JSON.stringify(items)).digest('hex').slice(0, 16)}"`;
+  const { invalidateFestivalListCache } = registerFestivalReadRoutes(router, deps, { isAdminReq, isMemberReq, visible, ambiguousNamesOf });
 
   /**
    * H1 (festival hard delete): evict members from every `crew:${crewId}` room under a
@@ -336,217 +323,6 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
       marked: marked.size,
     };
   }
-
-  router.get('/', rateLimit(120, 'festival-list'), async (req: Request, res: Response) => {
-    try {
-      const festivals = await getFestivals();
-      // Lightweight cache: recompute only when festival data changes
-      const version = festivals
-        .map((f: any) => `${f.updatedAt || f.createdAt || ''}|${f.publishedAt ?? ''}`)
-        .join(',');
-      if (!_festivalListCache || version !== _festivalListVersion) {
-        const all = festivals.map((festival: any) => {
-          // Derive the date range from the already-loaded day dates (the
-          // festivals table has no start/end columns). Lets the picker show the
-          // date + an upcoming/past status without a detail fetch.
-          const dates = (festival.days || [])
-            .map((d: any) => d.date)
-            .filter(Boolean)
-            .sort();
-          return {
-            id: festival.id,
-            name: festival.name,
-            location: festival.location,
-            stageCount: festival.stages?.length || 0,
-            dayCount: festival.days?.length || 0,
-            // Announced acts that no set covers yet. Cancelled acts do not count.
-            lineupCount: Object.values(coverLineup(festival.lineup ?? [], festival.days ?? [], festival.b2bSeparator)).filter(
-              (cover) => cover.state === 'announced',
-            ).length,
-            // How far the schedule has come: set times, days only, lineup only, or nothing yet.
-            scheduleProgress: scheduleProgress(festival),
-            startDate: dates[0] || null,
-            endDate: dates[dates.length - 1] || null,
-            // Lets clients decide upcoming/past in the festival's own zone, not the device's.
-            timeZone: festival.timeZone ?? null,
-            slug: festival.slug ?? null,
-            seriesId: festival.seriesId ?? null,
-            published: !!festival.publishedAt,
-            updatedAt: festival.updatedAt,
-          };
-        });
-        const published = all
-          .filter((item: any) => item.published)
-          .map(({ published: _published, updatedAt: _updatedAt, seriesId: _seriesId, ...item }: any) => item);
-        _festivalListCache = {
-          admin: { items: all, etag: listETag(all) },
-          public: { items: published, etag: listETag(published) },
-        };
-        _festivalListVersion = version;
-      }
-      const list = isAdminReq(req) ? _festivalListCache.admin : _festivalListCache.public;
-      res.setHeader('ETag', list.etag);
-      res.setHeader('Cache-Control', 'no-cache');
-      if (req.headers['if-none-match'] === list.etag) {
-        return res.status(304).end();
-      }
-      return sendSuccess(res, list.items);
-    } catch (error) {
-      log.error('festivals list failed', { error: (error as NodeJS.ErrnoException).message });
-      return sendError(res, 500, 'Failed to load festivals', ErrorCodes.INTERNAL_ERROR);
-    }
-  });
-
-  // Resolve which festival a set belongs to — powers https deep links
-  // (festie.us/set/:id): web + mobile look up the festival, load it, then open
-  // the set. Public, no user data; just the festivalId. Declared before `/:id`
-  // for clarity (the two-segment path can't collide with the one-segment one).
-  router.get('/locate-set/:setId', rateLimit(120, 'festival-locate-set'), async (req: Request, res: Response) => {
-    try {
-      const setId = String(req.params.setId || '');
-      if (!setId) return sendError(res, 400, 'Set ID required', ErrorCodes.INVALID_INPUT);
-      const located = await stores.festivals.locateSet(setId, isAdminReq(req));
-      if (!located) return sendError(res, 404, 'Set not found', ErrorCodes.NOT_FOUND);
-      res.setHeader('Cache-Control', located.published ? 'public, max-age=300' : 'private, no-store');
-      return sendSuccess(res, { festivalId: located.festivalId });
-    } catch (error) {
-      log.error('locate-set failed', { error: (error as NodeJS.ErrnoException).message });
-      return sendError(res, 500, 'Failed to locate set', ErrorCodes.INTERNAL_ERROR);
-    }
-  });
-
-  // Deleted festivals for the admin "Archived" view. Declared before `/:id`.
-  router.get('/archived', adminAuth, rateLimit(60, 'festival-archived'), async (_req: Request, res: Response) => {
-    try {
-      return sendSuccess(res, await stores.festivals.listDeleted());
-    } catch (error) {
-      log.error('archived festivals list failed', { error: (error as NodeJS.ErrnoException).message });
-      return sendError(res, 500, 'Failed to load archived festivals', ErrorCodes.INTERNAL_ERROR);
-    }
-  });
-
-  // GET /:id/basemap — resolve a festival's offline PMTiles vector basemap (Phase
-  // 3B). A STABLE, app-facing endpoint that decouples clients from where the
-  // archive is hosted: the persisted reference lives in
-  // map_config.offlineBasemap.pmtilesUrl (Phase 3A schema). When set, we 302 to
-  // that https URL (which may be Festie's own /uploads/basemaps/<file>.pmtiles
-  // static path, or an external CDN). When the festival has no offline basemap we
-  // 404 — the client already falls back to the online OSM raster (graceful, the
-  // online path is never regressed). Lets the mobile app prefetch via one stable
-  // URL without re-reading the whole festival document.
-  router.get('/:id/basemap', rateLimit(120, 'festival-basemap'), async (req: Request, res: Response) => {
-    try {
-      const id = String(req.params.id || '');
-      if (!id) return sendError(res, 400, 'Festival ID required', ErrorCodes.INVALID_INPUT);
-      const festival = visible(await getFestivalById(id), req);
-      if (!festival) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
-
-      const url = festival.mapConfig?.offlineBasemap?.pmtilesUrl;
-      // Re-assert https before redirecting (defense in depth — the schema already
-      // enforces it on write, but never emit a Location header to a non-https /
-      // unparseable target). Absent ⇒ no offline basemap ⇒ honest 404.
-      if (typeof url !== 'string' || !/^https:\/\//i.test(url)) {
-        return sendError(res, 404, 'No offline basemap for this festival', ErrorCodes.NOT_FOUND);
-      }
-
-      // Short cache on the REDIRECT (not the archive) so a re-extract that swaps
-      // the pointer propagates within minutes; the archive itself is immutably
-      // long-cached by the static handler.
-      res.setHeader('Cache-Control', 'public, max-age=300');
-      return res.redirect(302, url);
-    } catch (error) {
-      log.error('festival basemap resolve failed', { error: (error as NodeJS.ErrnoException).message, festivalId: req.params?.id });
-      return sendError(res, 500, 'Failed to resolve basemap', ErrorCodes.INTERNAL_ERROR);
-    }
-  });
-
-  // Tiered data loading (OpenViking L0/L1/L2 pattern):
-  //   ?depth=0 → name, id, location only (already served by GET /)
-  //   ?depth=1 → stages + days with set names (no profiles/messages) — default for mobile initial load
-  //   ?depth=2 (or omitted) → full festival data (backward compatible default)
-  router.get(
-    '/:id',
-    rateLimit(120, 'festival-detail'),
-    validateParams(schemas.genericIdParams),
-    validateQuery(schemas.festivalDepthQuery),
-    async (req: Request, res: Response) => {
-      try {
-        const cached = visible(await getFestivalById((req.validatedParams as Params).id), req);
-        if (!cached) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
-        // The cached record can outlive a mark's 48 hours, so drop stale marks per response.
-        const festival = withFreshMoves(cached, Date.now());
-        // Public festival structure (stages/days/sets) — no user data. Use
-        // `no-cache` (revalidate) rather than `no-store` (never cache) so the
-        // service worker can serve the last-known copy when offline while
-        // still fetching fresh data when the network is available.
-        res.setHeader('Cache-Control', 'no-cache');
-
-        const depth = (req.validatedQuery as Query).depth;
-        if (depth === 1) {
-          // L1: structural overview — stages, days with set names/times, no full profile data
-          return sendSuccess(res, {
-            id: festival.id,
-            name: festival.name,
-            location: festival.location,
-            latitude: festival.latitude ?? null,
-            longitude: festival.longitude ?? null,
-            stages: (festival.stages || []).map((s: any) => ({
-              id: s.id,
-              name: s.name,
-              color: s.color,
-              latitude: s.latitude ?? null,
-              longitude: s.longitude ?? null,
-            })),
-            days: (festival.days || []).map((d: any) => ({
-              label: d.label,
-              date: d.date,
-              sets: (d.sets || []).map((s: any) => ({
-                id: s.id,
-                artist: s.artist,
-                artists: s.artists || [],
-                stageId: s.stageId,
-                startTime: s.startTime,
-                endTime: s.endTime,
-                ...(s.movedAt ? { movedAt: s.movedAt, movedFrom: s.movedFrom } : {}),
-              })),
-            })),
-            lineup: festival.lineup ?? [],
-            slug: festival.slug ?? null,
-            mapConfig: festival.mapConfig ?? null,
-            createdAt: festival.createdAt,
-            updatedAt: festival.updatedAt,
-          });
-        }
-
-        // depth=2 or omitted: full festival (backward compatible)
-        if (isAdminReq(req) || isMemberReq(req)) {
-          const editorId = await stores.festivals.getEditor(festival.id);
-          const editor = editorId ? await getUserById(editorId) : null;
-          // A member sees "<display name> at <organization>" for a teammate. An edit by anyone else, an admin
-          // included, reads "Festie support". The attendee username is never shown to a member.
-          const updatedByUsername = !editor
-            ? null
-            : isMemberReq(req)
-              ? await stores.organizations.editorLabel((req as any).organizationId, editor.id)
-              : editor.username;
-          // The state of a publish request, so the editor can show "Waiting for review" or the note of a decline.
-          const review = await stores.festivalReview?.reviewState?.(festival.id);
-          return sendSuccess(res, {
-            ...festival,
-            publishedAt: festival.publishedAt ?? null,
-            updatedByUsername,
-            ...(review ? { publishRequestedAt: review.requestedAt, publishReviewNote: review.note } : {}),
-            checklist: publishChecklist(config, festival, { ambiguousNames: await ambiguousNamesOf(festival, req) }),
-          });
-        }
-        const { seriesId: _seriesId, ...publicFestival } = festival;
-        return sendSuccess(res, publicFestival);
-      } catch (error) {
-        log.error('festival load failed', { error: (error as NodeJS.ErrnoException).message, festivalId: (req.validatedParams as Params)?.id });
-        return sendError(res, 500, 'Failed to load festival', ErrorCodes.INTERNAL_ERROR);
-      }
-    },
-  );
 
   router.post(
     '/',
@@ -731,7 +507,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
         const refsNeeded = daysSent || body.lineup !== undefined;
         const artistViewer = refsNeeded ? await memberViewer(req) : undefined;
         const festival = await stores.festivals.update(
-          (req.validatedParams as Params).id,
+          (req.validatedParams as Params).id as string,
           {
             name: nextFestival.name,
             location: nextFestival.location,
@@ -966,7 +742,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
     validate(schemas.publishDecline),
     async (req: Request, res: Response) => {
       try {
-        const id = (req.validatedParams as Params).id;
+        const id = (req.validatedParams as Params).id as string;
         const { note } = req.validatedBody as { note: string };
         const declined = await stores.festivalReview.declinePublish(id, note);
         if (!declined) {
@@ -993,7 +769,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
     validateParams(schemas.genericIdParams),
     async (req: Request, res: Response) => {
       try {
-        const id = (req.validatedParams as Params).id;
+        const id = (req.validatedParams as Params).id as string;
         const row = await stores.festivals.restore(id, req.user?.userId ?? null);
         if (!row) return sendError(res, 404, 'This festival is not in Archived.', ErrorCodes.NOT_FOUND);
         invalidateFestivalCache();
@@ -1105,13 +881,15 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
         if (outcome.missing) return sendError(res, 404, outcome.missing, ErrorCodes.NOT_FOUND);
         if (outcome.badIndex) return sendError(res, 400, 'That artist is not on this set.', ErrorCodes.INVALID_INPUT);
         if (outcome.artistId) {
-          const current = await stores.artists.getById(outcome.artistId);
+          // shortcut: setSpotifyLink returned this artistId, so the row exists; a null would still throw as before. Guard it if artists can be hard-deleted mid-request.
+          const current = (await stores.artists.getById(outcome.artistId))!;
           // A member never writes a Spotify link: it is a suggestion that an admin decides (artist plan 8.3).
           if (isMemberReq(req)) {
             const suggested = await stores.artists.organizerUpdate(
               outcome.artistId,
               { expectedUpdatedAt: new Date(current.updated_at).toISOString(), changes: { spotifyLink: cleanUrl }, festivalId, ip: getRequestIp(req) },
-              await memberViewer(req),
+              // shortcut: isMemberReq above guarantees memberViewer returns a viewer (it throws otherwise).
+              (await memberViewer(req)) as ArtistViewer,
             );
             return sendSuccess(res, { setId, artistIndex, linkUrl: current.links?.spotify ?? null, suggested: suggested.status === 'suggested' });
           }
@@ -1149,7 +927,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
     try {
       const festivalId = (req as { festivalId?: string }).festivalId;
       if (!festivalId) return sendError(res, 400, 'Invalid festival ID', ErrorCodes.INVALID_INPUT);
-      if (!(await stores.festivals.exists(festivalId))) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
+      if (!(await festivalExistsOr404(res, stores.festivals.exists(festivalId)))) return;
       return sendSuccess(res, await stores.festivals.listSetLinks(festivalId));
     } catch (error) {
       log.error('set links list failed', { error: (error as NodeJS.ErrnoException).message });

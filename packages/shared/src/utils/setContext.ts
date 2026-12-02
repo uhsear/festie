@@ -5,7 +5,7 @@ import { getSetTimeBounds } from './setStatus';
 // Set detail context: the neighbours on the same stage and what else plays at the same time.
 // All time math goes through getSetTimeBounds (festival zone, past-midnight roll, dayIndex).
 
-export interface SetContextOptions {
+interface SetContextOptions {
   days: FestivalDay[];
   timeZone?: string;
 }

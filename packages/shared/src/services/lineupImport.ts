@@ -15,7 +15,7 @@ import type { FestivalScope } from './festivalAdmin';
 
 const base = (festivalId: string, scope: FestivalScope = 'admin') => `/${scope}/festivals/${encodeURIComponent(festivalId)}`;
 
-export type LineupImportCommitResponse =
+type LineupImportCommitResponse =
   | { committed: false; plan: LineupImportPlan }
   | { committed: true; result: LineupImportCommitResult; plan: LineupImportPlan };
 

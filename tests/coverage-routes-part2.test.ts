@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import assert from 'node:assert/strict';
 import path from 'path';
 import { afterEach, after as afterAll, describe, test } from 'node:test';
@@ -504,7 +505,7 @@ describe('Socket.IO event validation', () => {
     });
   }
 
-  async function getAuthToken(server: any) {
+  async function getAuthToken(server: TestServer) {
     const username = `socktest_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const reg = await server.request
       .post('/api/v1/auth/register')

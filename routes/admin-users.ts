@@ -448,7 +448,7 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
         await revokeAppleForUser(targetUserId, deps);
 
         // Delete profiles first — to capture them for socket cleanup
-        const removedProfiles = await stores.profiles.deleteByUserId(targetUserId);
+        const removedProfiles = (await stores.profiles.deleteByUserId(targetUserId)) as Array<{ id: string; userId: string; festivalId: string }>;
 
         // Hard-delete the user — admin deletions are permanent (no reactivation grace period)
         const removedUser = await (stores.users.hardDelete || stores.users.delete).call(stores.users, targetUserId);

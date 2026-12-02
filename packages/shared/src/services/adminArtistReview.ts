@@ -3,9 +3,9 @@ import { api } from './api';
 // The admin artist review queue (routes/artists.ts, /admin/artists/review): researched link, merge and rename
 // proposals that an admin approves one by one.
 
-export type ArtistReviewKind = 'link' | 'merge' | 'rename';
-export type ArtistReviewStatus = 'pending' | 'approved' | 'rejected';
-export type ArtistReviewConfidence = 'high' | 'medium' | 'low';
+type ArtistReviewKind = 'link' | 'merge' | 'rename';
+type ArtistReviewStatus = 'pending' | 'approved' | 'rejected';
+type ArtistReviewConfidence = 'high' | 'medium' | 'low';
 
 export interface ArtistReviewCandidate {
   /** An open.spotify.com artist link, or empty (a rename has none). */
@@ -38,7 +38,7 @@ export interface ArtistReviewItem {
   current: { name: string; spotifyUrl: string | null } | null;
 }
 
-export interface ArtistReviewPage {
+interface ArtistReviewPage {
   items: ArtistReviewItem[];
   total: number;
 }

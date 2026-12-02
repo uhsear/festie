@@ -48,7 +48,7 @@ interface TimedSet {
   endMs: number;
 }
 
-export interface OngoingNotificationModelInput {
+interface OngoingNotificationModelInput {
   /** The user's picked sets (already filtered to picks) + resolved names. */
   sets: OngoingSetInput[];
   /** Festival days for TZ-safe date resolution (same array getSetStatus uses). */
@@ -68,7 +68,7 @@ export interface OngoingNotificationModelInput {
   meetingPointSyncedAt?: number | null;
 }
 
-export interface OngoingNotificationModel {
+interface OngoingNotificationModel {
   /**
    * True while we are inside the festival's overall set window (from the first
    * picked set's start to the last picked set's end, with a small lead-in so the

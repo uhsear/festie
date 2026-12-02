@@ -3,6 +3,7 @@
  * test database, and signed-in users with a confirmed (or unconfirmed) email. Imported only by suites that
  * already skip without TEST_DATABASE_URL.
  */
+import type { TestServer } from './_boot-server';
 import { Pool } from 'pg';
 import { DEFAULT_PASSWORD, TRUSTED_MUTATION_HEADER, loginUser, registerUser } from './_integration-helpers';
 
@@ -11,7 +12,7 @@ export const ADMIN_PASSWORD = 'test-admin-password';
 export type TestUser = { id: string; username: string; email: string; token: string };
 
 /** Registers a user and signs in. The email is confirmed unless `confirmed` is false. */
-export async function makeUser(server: any, username: string, { confirmed = true } = {}): Promise<TestUser> {
+export async function makeUser(server: TestServer, username: string, { confirmed = true } = {}): Promise<TestUser> {
   const registered = await registerUser(server, username);
   const pool = new Pool({ connectionString: server.databaseUrl });
   try {
@@ -24,7 +25,7 @@ export async function makeUser(server: any, username: string, { confirmed = true
 }
 
 /** Runs one or more statements on the test database. */
-export async function sql(server: any, text: string, params: unknown[] = []) {
+export async function sql(server: TestServer, text: string, params: unknown[] = []) {
   const pool = new Pool({ connectionString: server.databaseUrl });
   try {
     return await pool.query(text, params);
@@ -33,17 +34,17 @@ export async function sql(server: any, text: string, params: unknown[] = []) {
   }
 }
 
-export const seedOrg = (server: any, id: string, status: 'pending' | 'active' | 'suspended' = 'active', verified = false) =>
+export const seedOrg = (server: TestServer, id: string, status: 'pending' | 'active' | 'suspended' = 'active', verified = false) =>
   sql(
     server,
     `INSERT INTO organizations (id, name, kind, status, verified_at) VALUES ($1, $2, 'venue', $3, ${verified ? 'NOW()' : 'NULL'})`,
     [id, `Org ${id}`, status],
   );
 
-export const addMember = (server: any, organizationId: string, userId: string, role: 'owner' | 'editor' | 'viewer') =>
+export const addMember = (server: TestServer, organizationId: string, userId: string, role: 'owner' | 'editor' | 'viewer') =>
   sql(server, 'INSERT INTO organization_members (organization_id, user_id, role) VALUES ($1, $2, $3)', [organizationId, userId, role]);
 
-export const seedFestival = (server: any, id: string, organizationId: string | null, published = false) =>
+export const seedFestival = (server: TestServer, id: string, organizationId: string | null, published = false) =>
   sql(
     server,
     `INSERT INTO festivals (id, name, location, created_at, updated_at, published_at, organization_id, slug)
@@ -52,7 +53,7 @@ export const seedFestival = (server: any, id: string, organizationId: string | n
   );
 
 /** Re-enters the password, which destructive routes need within 15 minutes of it. */
-export async function reauth(server: any, token: string, password = DEFAULT_PASSWORD) {
+export async function reauth(server: TestServer, token: string, password = DEFAULT_PASSWORD) {
   await server.request
     .post('/api/v1/auth/reauth')
     .set('x-user-token', token)
@@ -62,7 +63,7 @@ export async function reauth(server: any, token: string, password = DEFAULT_PASS
 }
 
 /** A request builder for one signed-in caller. Mutations carry the trusted-request header. */
-export function as(server: any, token?: string) {
+export function as(server: TestServer, token?: string) {
   const call = (method: 'get' | 'put' | 'post' | 'patch' | 'delete', url: string, body?: unknown) => {
     let req = (server.request as any)[method](url).set(TRUSTED_MUTATION_HEADER, '1');
     if (token) req = req.set('x-user-token', token);
@@ -81,7 +82,7 @@ export function as(server: any, token?: string) {
  * The tenants every isolation test uses: organizations A (active), B (active), S (suspended) and P (pending),
  * their festivals, and one signed-in user per role. Call it right after startServer.
  */
-export async function seedScenario(server: any) {
+export async function seedScenario(server: TestServer) {
   const stamp = Date.now();
   const user = (name: string, opts?: { confirmed?: boolean }) => makeUser(server, `${name}-${stamp}`, opts);
   const [stranger, unconfirmed, viewerA, editorA, ownerA, ownerB, ownerS, ownerP, ghostA] = await Promise.all([

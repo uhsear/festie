@@ -219,7 +219,7 @@ export interface FestivalDataActions {
   mergeGuestPicks: () => Promise<void>;
 }
 
-export type FestivalDataStore = FestivalDataState & FestivalDataActions;
+type FestivalDataStore = FestivalDataState & FestivalDataActions;
 
 /** The picks the current viewer sees: the profile's, else a guest's for this festival. */
 export function selectMyPicks(state: FestivalDataState): Record<string, Priority> | null {

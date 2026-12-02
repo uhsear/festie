@@ -16,12 +16,12 @@ export interface InboxItem {
   data: { deepLink?: string; setId?: string; festivalId?: string; crewId?: string };
 }
 
-export const INBOX_LIMIT = 50;
+const INBOX_LIMIT = 50;
 
 /** Seen-marker for an empty first load: a fast device clock must not hide later items. */
 const EPOCH_ISO = '1970-01-01T00:00:00.000Z';
 
-export interface InboxState {
+interface InboxState {
   items: InboxItem[];
   /** Device-local: items newer than this are unread. Persisted. */
   seenAt: string | null;

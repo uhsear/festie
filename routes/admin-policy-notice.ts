@@ -12,19 +12,10 @@ import { createHash } from 'node:crypto';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { sendPolicyNoticeEmail } from '../lib/email.js';
 
-// Postgres advisory lock key ("FESTIE_P"), next to the backfill and migration keys. Two sends never overlap.
-const POLICY_NOTICE_LOCK_KEY = '5063544977519632208';
 const BATCH_SIZE = 5;
 const BATCH_DELAY_MS = 1100;
 // One HTTP request must finish inside the proxy timeout (about 100 s). The rest goes out on the next call.
 const MAX_PER_CALL = 250;
-
-// Not deleted, has a verified email, not yet sent this notice. Sent regardless of marketing and re-engagement opt-outs:
-// this is a transactional legal notice.
-const ELIGIBLE_SQL = `
-  FROM users u
-  WHERE u.deleted_at IS NULL AND u.email IS NOT NULL AND u.email_verified_at IS NOT NULL
-    AND NOT EXISTS (SELECT 1 FROM policy_notice_sends s WHERE s.notice_id = $1 AND s.user_id = u.id)`;
 
 export default function mountAdminPolicyNoticeRoutes({ router, deps, ctx }: AdminMountArgs<'adminWriteLimit'>): void {
   const { log, config, setNoStore, sendSuccess, sendError, ErrorCodes, adminAuth, stores, schemas, validate, requireRecentAuth, getRequestIp, rateLimit } = deps;
@@ -38,11 +29,10 @@ export default function mountAdminPolicyNoticeRoutes({ router, deps, ctx }: Admi
   const sendOnlyReauth = (req: any, res: any, next: any) => (req.validatedBody.mode === 'send' ? requireRecentAuth(req, res, next) : next());
 
   async function sendBatches(noticeId: string, { subject, text, html }: any, progress: { sent: number; failed: number }) {
-    const pool = stores.pool;
     let lastId = '';
     while (progress.sent + progress.failed < MAX_PER_CALL) {
       // Keyset on id: a failed user is not in the ledger but is passed over, so the loop always ends.
-      const { rows } = await pool.query(`SELECT u.id, u.email ${ELIGIBLE_SQL} AND u.id > $2 ORDER BY u.id LIMIT $3`, [noticeId, lastId, BATCH_SIZE]);
+      const rows = await stores.policyNotices.eligibleBatch(noticeId, lastId, BATCH_SIZE);
       if (rows.length === 0) break;
       lastId = rows[rows.length - 1].id;
       const results = await Promise.all(
@@ -50,7 +40,7 @@ export default function mountAdminPolicyNoticeRoutes({ router, deps, ctx }: Admi
           const ok = await sendNotice({ to: row.email, subject, text, html, idempotencyKey: `${noticeId}:${row.id}`, config, log });
           if (!ok) return false;
           try {
-            await pool.query('INSERT INTO policy_notice_sends (notice_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [noticeId, row.id]);
+            await stores.policyNotices.recordSend(noticeId, row.id);
           } catch (error: any) {
             // Mailed but not recorded: a re-run would mail this user again, so say so loudly.
             log.error('policy notice ledger write failed', { noticeId, userId: row.id, error: error?.message });
@@ -80,37 +70,30 @@ export default function mountAdminPolicyNoticeRoutes({ router, deps, ctx }: Admi
 
   router.post('/policy-notice', adminAuth, validate(schemas.policyNotice), onlyMode('dry-run', adminWriteLimit), onlyMode('send', rateLimit(2, 'policy-notice')), sendOnlyReauth, async (req: any, res: any) => {
     const { noticeId, mode, subject, text, html } = req.validatedBody;
-    let lock: any = null;
-    let held = false;
+    let lock: { held: boolean; release(): Promise<void> } | null = null;
     let started = false;
     const progress = { sent: 0, failed: 0 };
     try {
       setNoStore(res);
-      const pool = stores.pool;
-      const { rows: skippedRows } = await pool.query('SELECT count(*)::int AS n FROM policy_notice_sends WHERE notice_id = $1', [noticeId]);
-      const skipped = skippedRows[0]?.n ?? 0;
+      const skipped = await stores.policyNotices.countSent(noticeId);
       if (mode === 'dry-run') {
-        const { rows } = await pool.query(`SELECT count(*)::int AS n ${ELIGIBLE_SQL}`, [noticeId]);
-        return sendSuccess(res, { mode, recipients: rows[0]?.n ?? 0, skipped });
+        return sendSuccess(res, { mode, recipients: await stores.policyNotices.countEligible(noticeId), skipped });
       }
 
-      lock = await pool.connect();
-      const { rows: lockRows } = await lock.query('SELECT pg_try_advisory_lock($1::bigint) AS locked', [POLICY_NOTICE_LOCK_KEY]);
-      held = !!lockRows[0]?.locked;
-      if (!held) return sendError(res, 409, 'A policy notice is already being sent. Wait for it to finish.', ErrorCodes.ALREADY_EXISTS);
+      const sendLock = await stores.policyNotices.acquireSendLock();
+      lock = sendLock;
+      if (!sendLock.held) return sendError(res, 409, 'A policy notice is already being sent. Wait for it to finish.', ErrorCodes.ALREADY_EXISTS);
 
       // A different notice inside 24 hours is refused: a stolen admin session cannot fan out several mailings.
-      const { rows: recent } = await pool.query("SELECT 1 FROM policy_notice_sends WHERE notice_id <> $1 AND sent_at > now() - interval '24 hours' LIMIT 1", [noticeId]);
-      if (recent.length > 0) return sendError(res, 409, 'Another policy notice was sent in the last 24 hours. Wait, or continue that notice.', ErrorCodes.ALREADY_EXISTS);
+      if (await stores.policyNotices.hasOtherRecentSend(noticeId)) return sendError(res, 409, 'Another policy notice was sent in the last 24 hours. Wait, or continue that notice.', ErrorCodes.ALREADY_EXISTS);
 
       // The first send pins the content; a later send of the same noticeId must match it.
       const actor = req.user?.userId || 'admin';
       const contentHash = createHash('sha256').update(`${subject}
 ${text}
 ${html ?? ''}`).digest('hex');
-      await pool.query('INSERT INTO policy_notices (notice_id, content_hash, subject, created_by) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [noticeId, contentHash, subject, actor]);
-      const { rows: pinned } = await pool.query('SELECT content_hash FROM policy_notices WHERE notice_id = $1', [noticeId]);
-      if (pinned[0]?.content_hash !== contentHash) return sendError(res, 409, 'content differs from the first send of this noticeId', ErrorCodes.ALREADY_EXISTS);
+      const pinnedHash = await stores.policyNotices.pinContent(noticeId, contentHash, subject, actor);
+      if (pinnedHash !== contentHash) return sendError(res, 409, 'content differs from the first send of this noticeId', ErrorCodes.ALREADY_EXISTS);
 
       // Written before the first mail, so a crash mid-run still leaves a record of who started it.
       await writeAudit(req, res, AUDIT_ACTIONS.POLICY_NOTICE_STARTED, noticeId, { subject, contentHash }, 'success');
@@ -118,8 +101,7 @@ ${html ?? ''}`).digest('hex');
 
       await sendBatches(noticeId, { subject, text, html }, progress);
       const { sent, failed } = progress;
-      const { rows: left } = await pool.query(`SELECT count(*)::int AS n ${ELIGIBLE_SQL}`, [noticeId]);
-      const remaining = left[0]?.n ?? 0;
+      const remaining = await stores.policyNotices.countEligible(noticeId);
       log.info('policy notice sent', { noticeId, sent, failed, skipped, remaining });
       await writeAudit(req, res, AUDIT_ACTIONS.POLICY_NOTICE_SENT, noticeId, { subject, sent, failed, skipped, remaining }, failed > 0 ? 'failure' : 'success');
       return sendSuccess(res, { mode, sent, failed, skipped, remaining });
@@ -135,17 +117,12 @@ ${html ?? ''}`).digest('hex');
       return sendError(res, 500, 'The policy notice stopped part way. Run a dry run to see who is left; users already sent are not mailed again.', ErrorCodes.INTERNAL_ERROR);
     } finally {
       if (lock) {
-        let unlocked = !held;
-        if (held) {
-          try {
-            await lock.query('SELECT pg_advisory_unlock($1::bigint)', [POLICY_NOTICE_LOCK_KEY]);
-            unlocked = true;
-          } catch (error: any) {
-            log.warn('policy notice unlock failed', { error: error?.message });
-          }
+        // The store destroys a session that kept the lock instead of returning it to the pool.
+        try {
+          await lock.release();
+        } catch (error: any) {
+          log.warn('policy notice unlock failed', { error: error?.message });
         }
-        // A session that kept the lock is destroyed, not returned to the pool.
-        lock.release(!unlocked);
       }
     }
   });

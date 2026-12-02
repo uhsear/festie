@@ -18,7 +18,7 @@
 import { timeAgo } from './timeAgo';
 
 /** A surface that has never been cached has no honest claim to make. */
-export type LastSyncedLabel = 'offline-ready';
+type LastSyncedLabel = 'offline-ready';
 
 /**
  * Honest "Updated Xm ago" label from an **epoch-ms** cache timestamp.

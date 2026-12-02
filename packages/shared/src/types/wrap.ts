@@ -1,4 +1,4 @@
-export interface WrapStats {
+interface WrapStats {
   totalRated: number;
   avgRating: number | null;
   stagesVisited: number;
@@ -57,7 +57,7 @@ export interface WrapFestival {
   days: Array<{ date: string; label: string | null }>;
 }
 
-export interface WrapCrew {
+interface WrapCrew {
   id: string;
   name: string;
   memberCount: number;
@@ -88,7 +88,7 @@ export interface WrapCard {
 }
 
 /** Server shape from GET /ratings/lifetime (cross-festival history). */
-export interface LifetimeTotals {
+interface LifetimeTotals {
   totalRated: number;
   avgRating: number | null;
   festivalsAttended: number;
@@ -97,7 +97,7 @@ export interface LifetimeTotals {
   totalHours: number | null;
 }
 
-export interface LifetimeFestivalRow {
+interface LifetimeFestivalRow {
   festivalId: string;
   festivalName: string | null;
   startDate: string | null;
@@ -109,7 +109,7 @@ export interface LifetimeFestivalRow {
   totalHours: number | null;
 }
 
-export interface LifetimeTopArtist {
+interface LifetimeTopArtist {
   artist: string;
   timesRated: number;
   bestRating: number;

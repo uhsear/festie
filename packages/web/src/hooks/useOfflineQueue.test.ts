@@ -38,7 +38,7 @@ vi.mock('@festie/shared/stores/uiStore', () => {
 });
 
 // Import AFTER mocks are set up
-import { MAX_RETRIES, MAX_EDGE_RETRIES } from '@festie/shared/services';
+import { MAX_RETRIES, MAX_EDGE_RETRIES, OFFLINE_QUEUE_KEY, OFFLINE_QUEUE_CORRUPT_KEY } from '@festie/shared/services';
 import { useOfflineQueue, clearOfflineQueue } from './useOfflineQueue';
 
 const LS_KEY = 'festie-offline-queue';
@@ -169,6 +169,31 @@ describe('useOfflineQueue — localStorage fallback', () => {
     );
     renderHook(() => useOfflineQueue());
     await waitFor(() => expect(ui.setPendingSync).toHaveBeenCalledWith(1));
+  });
+
+  it('uses the shared service key names, so web and mobile read the same stored queue', () => {
+    expect(OFFLINE_QUEUE_KEY).toBe(LS_KEY);
+    expect(OFFLINE_QUEUE_CORRUPT_KEY).toBe(`${LS_KEY}-corrupt`);
+  });
+
+  it('a write queued before a reload is rehydrated by a new mount and replayed once', async () => {
+    const first = renderHook(() => useOfflineQueue());
+    await act(async () => {
+      await first.result.current.queueMutation({ clientId: 'reload-1', type: 'api', url: '/api/profiles/p1', method: 'PUT', body: { a: 1 } });
+    });
+    first.unmount();
+
+    ui.setPendingSync.mockClear();
+    const second = renderHook(() => useOfflineQueue());
+    await waitFor(() => expect(ui.setPendingSync).toHaveBeenCalledWith(1));
+
+    const apiFn = vi.fn().mockResolvedValue({ ok: true });
+    await act(async () => {
+      await second.result.current.processQueue(apiFn);
+    });
+    expect(apiFn).toHaveBeenCalledTimes(1);
+    expect(apiFn).toHaveBeenCalledWith('/api/profiles/p1', { method: 'PUT', body: { a: 1 }, idempotencyKey: 'reload-1' });
+    expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toHaveLength(0);
   });
 
   it('counts pending writes after the stale prune, so expired ones are not shown as pending', async () => {

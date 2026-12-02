@@ -17,7 +17,7 @@ export interface TimeReleaseDate {
 }
 
 /** A release row whose date no current day uses, for example after a date correction. */
-export interface TimeReleaseOrphan {
+interface TimeReleaseOrphan {
   date: string;
   claimedAt: string;
   sentAt: string | null;
@@ -55,13 +55,13 @@ export interface TimeReleaseSendResult {
 }
 
 /** A claim with no `sentAt` after this long counts as stuck, and the admin may retry it. Matches the server. */
-export const TIME_RELEASE_STUCK_AFTER_MS = 10 * 60 * 1000;
+const TIME_RELEASE_STUCK_AFTER_MS = 10 * 60 * 1000;
 
 export const TIME_RELEASE_NOTE_MAX = 200;
 
 export const TIME_RELEASE_HELP = 'People who turned off lineup alerts, or have no app or email, get nothing.';
 
-export type TimeReleaseState = 'unsent' | 'sending' | 'stuck' | 'sent';
+type TimeReleaseState = 'unsent' | 'sending' | 'stuck' | 'sent';
 
 export function timeReleaseState(row: Pick<TimeReleaseDate, 'claimedAt' | 'sentAt'>, nowMs: number): TimeReleaseState {
   if (row.sentAt) return 'sent';

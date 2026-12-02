@@ -104,7 +104,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
   const duplicatesLimit = rateLimit(30, 'artist-duplicates');
   router.get('/', validateQuery(schemas.artistListQuery), (req: Request, res: Response, next: NextFunction) => ((req.validatedQuery as Query).duplicates === 'true' ? duplicatesLimit(req, res, next) : next()), async (req: Request, res: Response) => {
     try {
-      const { festivalId, q, limit, duplicates } = req.validatedQuery as Query;
+      const { festivalId, q, limit, duplicates } = req.validatedQuery as z.infer<typeof schemas.artistListQuery>;
       const artists = await stores.artists.list({
         festivalId,
         query: q,
@@ -290,7 +290,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
         let skipped = 0;
         let unavailable = 0;
         for (const row of rows) {
-          const spotifyArtist = details.get(row.spotifyId);
+          const spotifyArtist = details.get(row.spotifyId as string);
           if (!spotifyArtist) {
             unavailable++;
             results.push({ artistId: row.id, status: 'unavailable' });
@@ -465,7 +465,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
    */
   router.get('/suggestions', validateQuery(schemas.artistSuggestionListQuery), async (req: Request, res: Response) => {
     try {
-      const { status, limit } = req.validatedQuery as Query;
+      const { status, limit } = req.validatedQuery as z.infer<typeof schemas.artistSuggestionListQuery>;
       return sendSuccess(res, { suggestions: await stores.artists.listSuggestions({ status: status ?? 'pending', limit: limit ?? 100 }) });
     } catch (error) {
       return sendArtistError(res, error, 'load the suggestions');
@@ -480,7 +480,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
     async (req: Request, res: Response) => {
       try {
         const { decision, note } = req.validatedBody as z.infer<typeof schemas.artistSuggestionDecision>;
-        const result = await stores.artists.decideSuggestion((req.validatedParams as Params).id, {
+        const result = await stores.artists.decideSuggestion((req.validatedParams as Params).id as string, {
           decision,
           note: note ?? null,
           userId: req.user?.userId ?? null,
@@ -515,7 +515,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
 
   router.get('/review', validateQuery(schemas.artistReviewList), async (req: Request, res: Response) => {
     try {
-      const { status, limit, offset } = req.validatedQuery as Query;
+      const { status, limit, offset } = req.validatedQuery as z.infer<typeof schemas.artistReviewList>;
       return sendSuccess(res, await stores.artistMatchReview.list({ status: status ?? 'pending', limit: limit ?? 50, offset: offset ?? 0 }));
     } catch (error) {
       return sendArtistError(res, error, 'load the review queue');
@@ -579,7 +579,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
   // An organizer's artist stays unverified until an admin says otherwise; another tenant never gets it linked by name until then.
   router.post('/:id/verify', rateLimit(60, 'artist-verify'), validateParams(schemas.genericIdParams), async (req: Request, res: Response) => {
     try {
-      const artist = await stores.artists.verify((req.validatedParams as Params).id, { userId: req.user?.userId ?? null, ip: getRequestIp(req) });
+      const artist = await stores.artists.verify((req.validatedParams as Params).id as string, { userId: req.user?.userId ?? null, ip: getRequestIp(req) });
       if (req.res?.locals) req.res.locals.auditWritten = true;
       return sendSuccess(res, { artist: publicArtist(artist) });
     } catch (error) {
@@ -589,7 +589,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
 
   router.get('/:id/impact',validateParams(schemas.genericIdParams), async (req: Request, res: Response) => {
     try {
-      return sendSuccess(res, await stores.artists.impact((req.validatedParams as Params).id));
+      return sendSuccess(res, await stores.artists.impact((req.validatedParams as Params).id as string));
     } catch (error) {
       return sendArtistError(res, error, 'count where the artist plays');
     }
@@ -602,7 +602,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
     validate(schemas.artistUpdate),
     async (req: Request, res: Response) => {
       try {
-        const id = (req.validatedParams as Params).id;
+        const id = (req.validatedParams as Params).id as string;
         const { expectedUpdatedAt, changes } = req.validatedBody as z.infer<typeof schemas.artistUpdate>;
         const result = await stores.artists.update(id, { expectedUpdatedAt, changes, userId: req.user?.userId ?? null, ip: getRequestIp(req) });
         await afterSync(result.synced);
@@ -632,7 +632,7 @@ export default function createArtistsRoutes(deps: RouteDeps) {
       try {
         const { loserId, survivorUpdatedAt, loserUpdatedAt, acceptedFestivals, pick } = req.validatedBody as z.infer<typeof schemas.artistMerge>;
         const result = await stores.artists.merge({
-          survivorId: (req.validatedParams as Params).id,
+          survivorId: (req.validatedParams as Params).id as string,
           loserId,
           survivorUpdatedAt,
           loserUpdatedAt,

@@ -102,7 +102,8 @@ env:
     id: "segment-cards"
     selected: true
 - extendedWaitUntil:
-    visible: "^Must See.*|Set times not announced yet|No sets for this day"
+    visible:
+      id: "set-card-.*"
     timeout: 30000
 # The default day depends on the run date, so pick Saturday before asserting it.
 - tapOn:
@@ -121,7 +122,8 @@ env:
 - waitForAnimationToEnd:
     timeout: 6000
 - extendedWaitUntil:
-    visible: "^Must See.*|Set times not announced yet|No sets for this day"
+    visible:
+      id: "set-card-.*"
     timeout: 30000
 - takeScreenshot: 07-cards-sunday
 - openLink: "festie://timeline"
@@ -141,13 +143,15 @@ env:
     timeout: 6000
 - takeScreenshot: 09-grid
 - openLink: "festie://picks"
-- assertVisible:
-    id: "picks-screen"
+- extendedWaitUntil:
+    visible:
+      id: "picks-screen"
+    timeout: 30000
 - takeScreenshot: 10-picks
 - openLink: "festie://crew"
 - extendedWaitUntil:
     visible:
-      id: "crew-tab-members"
+      id: "crew-tab-find"
       selected: true
     timeout: 30000
 - waitForAnimationToEnd:

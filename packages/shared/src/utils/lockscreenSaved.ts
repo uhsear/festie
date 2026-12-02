@@ -3,7 +3,7 @@ import { artistDisplayName, formatTime } from './format';
 import { getSetTimeBounds } from './setStatus';
 
 /** One set as it was drawn on a saved lock-screen image. */
-export interface SavedImageSet {
+interface SavedImageSet {
   id: string;
   artist: string;
   start: string;
@@ -12,7 +12,7 @@ export interface SavedImageSet {
 }
 
 /** What a saved lock-screen image showed for one day, kept on the device. */
-export interface SavedImageRecord {
+interface SavedImageRecord {
   v: 1;
   festivalId: string;
   dayIndex: number;
@@ -20,7 +20,7 @@ export interface SavedImageRecord {
   sets: SavedImageSet[];
 }
 
-export interface LockscreenChange {
+interface LockscreenChange {
   setId: string;
   text: string;
 }

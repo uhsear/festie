@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * Admin tools of the organizer platform (plan-v3 section 7), on the real app and the throwaway test database:
@@ -27,7 +28,7 @@ describe('admin tools of the organizer platform', { skip }, () => {
     return { server, users, adminToken };
   }
 
-  const auditRows = async (server: any, action: string) =>
+  const auditRows = async (server: TestServer, action: string) =>
     (await o.sql(server, 'SELECT target_id, organization_id, details_json FROM audit_log WHERE action = $1 ORDER BY created_at', [action])).rows;
 
   test('transfer moves a platform festival into an active organization, refuses an inactive one and hands it back', async () => {

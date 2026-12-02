@@ -27,7 +27,7 @@ export function useAnnouncedLineup(nowMs: number): AnnouncedLineupModel {
 }
 
 /** One act with no set, with the placeholder set its card renders. */
-export interface UnscheduledCard {
+interface UnscheduledCard {
   entry: LineupEntry;
   set: FestivalSet;
 }

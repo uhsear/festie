@@ -61,7 +61,7 @@ import type {
   CrewPhotoAlbumUpdatedPayload,
 } from '../types/socket-events';
 
-export interface UseCrewRealtimeOptions {
+interface UseCrewRealtimeOptions {
   /** A socket from the caller. The hook registers/cleans up listeners on it. */
   socket: Socket | null;
   /**

@@ -63,7 +63,8 @@ export default function createProfilesRoutes(deps: RouteDeps) {
             : (await getProfiles()).filter((profile: any) => profile.festivalId === festivalId);
       // Counts cover every other attendee, so take them before the list narrows to the visible users.
       let pickCounts: Record<string, number> = {};
-      if (page || (stores.profiles.listPicksByFestival && stores.profiles.pickCountsByFestival)) {
+      // shortcut: the cast keeps the runtime presence check that tests with partial stores rely on; drop it once no test stubs profiles.
+      if (page || ((stores.profiles.listPicksByFestival as unknown) && stores.profiles.pickCountsByFestival)) {
         pickCounts = await stores.profiles.pickCountsByFestival(festivalId, req.user.userId);
       } else {
         for (const profile of rawProfiles) {

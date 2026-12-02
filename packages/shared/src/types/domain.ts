@@ -346,7 +346,7 @@ export interface Crew {
  * via the shared link. Consent-safe: members without a profile are NEVER
  * silently added.
  */
-export interface CrewReformOutcome {
+interface CrewReformOutcome {
   autoAdded: string[];
   invited: string[];
 }
@@ -739,7 +739,7 @@ export interface SettleCrewExpenseRequest {
 }
 
 /** Payee payment handles attached to a settlement row (null when unset). */
-export interface SettlementPayeeHandles {
+interface SettlementPayeeHandles {
   venmo: string | null;
   cashapp: string | null;
   paypal: string | null;

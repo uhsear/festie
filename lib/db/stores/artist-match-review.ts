@@ -340,7 +340,7 @@ export function createArtistMatchReviewStore(pool: Pool, artists: ReturnType<typ
             }
             const [survivor, loser] = await Promise.all([artists.getById(pair.survivorId, client), artists.getById(pair.loserId, client)]);
             if (!survivor || !loser) throw new ArtistError(404, 'NOT_FOUND', 'Artist not found.');
-            const token = (artist: ArtistRecord) => new Date(artist.updated_at as unknown as string).toISOString();
+            const token = (artist: ArtistRecord) => artist.updated_at.toISOString();
             const merged = await artists.merge({
               ...pair,
               survivorUpdatedAt: token(survivor),

@@ -60,7 +60,7 @@ export function formatMeetWhen(meetAt: string, timeZone?: string): string | null
   });
 }
 
-export interface SlotPick {
+interface SlotPick {
   memberId: string;
   memberName: string;
   set: FestivalSet;

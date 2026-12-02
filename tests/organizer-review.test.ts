@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import 'dotenv/config';
 /**
  * Review, publish requests and held alerts for organizations (plan-v3 4.3, 5.9, 6.1 to 6.3, master plan C10).
@@ -51,16 +52,16 @@ const dated = (organizationId: string, name = 'Dated Fest') => ({
   days: [{ label: 'Friday', date: '2027-06-04', sets: [{ id: 'set-alpha', artist: 'Alpha', stageId: 'main', startTime: '20:00', endTime: '21:00' }] }],
 });
 
-async function create(server: any, token: string, body: unknown) {
+async function create(server: TestServer, token: string, body: unknown) {
   const res = await o.as(server, token).post(MANAGE, body);
   assert.equal(res.status, 201, JSON.stringify(res.body));
   return res.body.data.id as string;
 }
 
-const row = async (server: any, id: string) =>
+const row = async (server: TestServer, id: string) =>
   (await o.sql(server, 'SELECT published_at, publish_requested_at, publish_review_note FROM festivals WHERE id = $1', [id])).rows[0];
 // audit() is fire-and-forget, so the row can land after the response. Wait up to 2 s for it.
-const auditRows = async (server: any, action: string, id: string) => {
+const auditRows = async (server: TestServer, action: string, id: string) => {
   for (let attempt = 0; ; attempt++) {
     const { rows } = await o.sql(server, 'SELECT actor_type, organization_id, details_json FROM audit_log WHERE action = $1 AND target_id = $2', [action, id]);
     if (rows.length > 0 || attempt >= 40) return rows;
@@ -214,7 +215,7 @@ describe('the admin decision', { skip }, () => {
 });
 
 describe('held alerts: the review queue, release and discard', { skip }, () => {
-  const hold = (server: any, festival: string, setId: string, people: string[]) =>
+  const hold = (server: TestServer, festival: string, setId: string, people: string[]) =>
     o.sql(
       server,
       `INSERT INTO festival_held_schedule_changes (festival_id, set_id, kind, artist, before_slot, after_slot, picker_ids)
@@ -291,7 +292,7 @@ describe('which routes that send to attendees an organizer reaches', { skip }, (
 });
 
 describe('links, hosting and live edits', { skip }, () => {
-  const put = (server: any, token: string, id: string, body: any) => o.as(server, token).put(`${MANAGE}/${id}`, { expectedUpdatedAt: FAR_FUTURE, ...body });
+  const put = (server: TestServer, token: string, id: string, body: any) => o.as(server, token).put(`${MANAGE}/${id}`, { expectedUpdatedAt: FAR_FUTURE, ...body });
   const withArtist = (links: Record<string, string>) => ({
     stages: [{ id: 'main', name: 'Main' }],
     days: [{ label: 'Fri', date: '2027-06-04', sets: [{ id: 'set-alpha', artist: 'Alpha', artists: [{ name: 'Alpha', links }], stageId: 'main' }] }],

@@ -57,7 +57,7 @@ export function reminderIdentifier(setId: string): string {
 // Lower PRIORITY_RANK = higher priority (kept first when the 64-notification
 // cap forces us to drop the long tail).
 
-export interface BuildReminderPlanArgs {
+interface BuildReminderPlanArgs {
   /** `setId -> lead minutes` from `currentProfile.reminders`. */
   reminders: Record<string, number> | undefined | null;
   /** `setId -> priority` from `currentProfile.picks` (drives cap tie-breaks). */
@@ -142,7 +142,7 @@ export function soonestReminders(entries: ReminderPlanEntry[], max: number = MAX
   return [...entries].sort((a, b) => a.fireAtMs - b.fireAtMs).slice(0, max);
 }
 
-export interface ReminderDiff {
+interface ReminderDiff {
   /** Entries whose schedule is new or changed — (re)schedule these. */
   toSchedule: ReminderPlanEntry[];
   /** Identifiers that were scheduled before but should no longer exist. */

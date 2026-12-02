@@ -36,7 +36,7 @@ export interface SectionReadiness {
 }
 
 /** The five downloadable sections of a festival. */
-export type ReadinessSection = 'schedule' | 'picks' | 'crew' | 'weather' | 'art';
+type ReadinessSection = 'schedule' | 'picks' | 'crew' | 'weather' | 'art';
 
 export interface FestivalReadiness {
   schedule: SectionReadiness;
@@ -134,14 +134,14 @@ export function collectArtUrls(sets: FestivalSet[], limit = MAX_ART_PREFETCH): s
   return urls;
 }
 
-export interface OfflineReadinessState {
+interface OfflineReadinessState {
   /** Per-festival readiness, keyed by festivalId. */
   byFestival: Record<string, FestivalReadiness>;
   /** The festivalId currently downloading, or null when idle. */
   downloadingFestivalId: string | null;
 }
 
-export interface OfflineReadinessActions {
+interface OfflineReadinessActions {
   /**
    * Orchestrate a full offline download for `festivalId` (and `crewId` if the
    * user has an active crew). Drives the existing loaders so each populates its
@@ -156,7 +156,7 @@ export interface OfflineReadinessActions {
   clearReadiness: (festivalId: string) => void;
 }
 
-export type OfflineReadinessStore = OfflineReadinessState & OfflineReadinessActions;
+type OfflineReadinessStore = OfflineReadinessState & OfflineReadinessActions;
 
 const store: StateCreator<OfflineReadinessStore> = (set, get) => {
   // Patch a single section of a festival's readiness, preserving the others.

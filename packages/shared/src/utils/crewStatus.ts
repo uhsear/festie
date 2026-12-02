@@ -3,7 +3,7 @@ import type { NowNextSelection } from './dayOf';
 import { haversineMeters } from './geo';
 
 /** A status is shown for this long after `updated_at`; the server keeps the row. */
-export const STATUS_TTL_MS = 4 * 60 * 60_000;
+const STATUS_TTL_MS = 4 * 60 * 60_000;
 /** Within this distance of the pinned meeting point, "On my way" becomes "I'm here". */
 export const ARRIVE_RADIUS_M = 50;
 

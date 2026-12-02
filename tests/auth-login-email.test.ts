@@ -1,3 +1,4 @@
+import type { TestServer } from './_boot-server';
 import { afterEach, describe, test } from 'node:test';
 import crypto from 'crypto';
 import { Pool } from 'pg';
@@ -12,7 +13,7 @@ afterEach(async () => {
   }
 });
 
-async function registerWithEmail(server: any, username: string, email: string) {
+async function registerWithEmail(server: TestServer, username: string, email: string) {
   await server.request
     .post('/api/v1/auth/register')
     .send({
