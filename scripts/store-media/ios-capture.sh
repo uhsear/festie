@@ -128,7 +128,9 @@ DELETE FROM festival_profile_picks
  WHERE profile_id = 'demo-profile-shots'
    AND set_id IN ('demo-moonlit-orchard-ninth-floor-collective', 'demo-moonlit-orchard-cobalt-pantry');
 SQL
-xcrun simctl terminate "$UDID" us.festie.app || true
+# A cold relaunch came up signed out on the simulator, so sign in again from a clear state; the app
+# then loads the picks without the two removed above.
+flow store-shots-login.yaml -e SHOTS_USERNAME="$SHOTS_USERNAME" -e SHOTS_PASSWORD="$SHOTS_PASSWORD" || rc=1
 link festie://cards 'Set priority for Ninth Floor Collective' || rc=1
 record beat-1 store-android/beat-1.yaml
 flow store-shot-timeline.yaml || rc=1
@@ -144,8 +146,7 @@ link festie://set/demo-moonlit-orchard-ninth-floor-collective 'Your pick' || rc=
 record beat-5 store-android/beat-5.yaml
 
 # Shot 6 goes last of all: the backend stops, so the app's next request fails as it does with no
-# network, and the app queues the pick behind its offline banner. After a backend restart the app
-# came back signed out, so nothing runs after this frame.
+# network, and the app queues the pick behind its offline banner. Nothing needs the backend after it.
 link festie://cards 'Ninth Floor Collective.*' || rc=1
 backend_pid=$(lsof -ti tcp:4000 -sTCP:LISTEN | head -n 1)
 kill "$backend_pid"
