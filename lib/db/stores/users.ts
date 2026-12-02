@@ -312,6 +312,74 @@ export default function createUsersStore(pool: Pool, utils: any) {
         await client.query('DELETE FROM users WHERE id = $1', [userId]);
       });
     },
+    /** Admin user detail: the user's live festival profiles with pick counts, newest first. */
+    async detailFestivals(userId: string) {
+      const { rows } = await pool.query(
+        `
+  SELECT
+    fp.festival_id AS "festivalId",
+    f.name AS "festivalName",
+    fp.name AS "profileName",
+    fp.created_at AS "joinedAt",
+    COUNT(p.set_id)::int AS picks
+  FROM
+    festival_profiles fp
+    LEFT JOIN festivals f ON f.id = fp.festival_id
+    LEFT JOIN festival_profile_picks p ON p.profile_id = fp.id
+  WHERE
+    fp.user_id = $1
+    AND fp.deleted_at IS NULL
+  GROUP BY
+    fp.id,
+    f.name
+  ORDER BY
+    fp.created_at DESC
+`,
+        [userId],
+      );
+      return rows;
+    },
+
+    /** Admin user detail: the user's crews with member counts, newest membership first. */
+    async detailCrews(userId: string) {
+      const { rows } = await pool.query(
+        `
+  SELECT
+    c.id,
+    c.name,
+    c.festival_id AS "festivalId",
+    f.name AS "festivalName",
+    cm.role,
+    cm.joined_at AS "joinedAt",
+    (
+      SELECT
+        COUNT(*)::int
+      FROM
+        crew_members x
+      WHERE
+        x.crew_id = c.id
+    ) AS "memberCount"
+  FROM
+    crew_members cm
+    JOIN crews c ON c.id = cm.crew_id
+    LEFT JOIN festivals f ON f.id = c.festival_id
+  WHERE
+    cm.user_id = $1
+  ORDER BY
+    cm.joined_at DESC
+`,
+        [userId],
+      );
+      return rows;
+    },
+
+    /** Latest session access time for a user, or undefined when they never signed in. */
+    async lastActiveAt(userId: string) {
+      const { rows } = await pool.query('SELECT MAX(last_access) AS "lastActiveAt" FROM user_sessions WHERE user_id = $1', [
+        userId,
+      ]);
+      return rows[0]?.lastActiveAt;
+    },
   };
 
   return users;

@@ -17,14 +17,14 @@
 // unit-tested with a mock pool / plain arrays. The route (routes/crews.ts) does
 // the IO (read members, check profiles, create crew, add members) around it.
 
-export interface ReformMemberInput {
+interface ReformMemberInput {
   /** Source-crew member's user id. */
   userId: string;
   /** Source-crew role ('owner' | 'member'); informational only. */
   role?: string;
 }
 
-export interface ReformRosterPlan {
+interface ReformRosterPlan {
   /** Members to auto-add to the new crew (already have a target-festival profile). */
   toAutoAdd: string[];
   /** Members to invite + notify instead (no target-festival profile yet). */

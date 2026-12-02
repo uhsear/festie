@@ -73,7 +73,7 @@ export function nextMoveMark(prior: MoveMark, before: SlotAt, after: SlotAt, now
   };
 }
 
-export type StoredDay = DayLike & { dayIndex: number };
+type StoredDay = DayLike & { dayIndex: number };
 export type StoredSet = {
   id: string;
   dayIndex: number;

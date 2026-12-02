@@ -58,4 +58,4 @@ export async function registerUser(server: TestServer, username: any, password =
   return res.body.data;
 }
 
-export const servers: any[] = [];
+export const servers: TestServer[] = [];

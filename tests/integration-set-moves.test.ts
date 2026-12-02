@@ -17,6 +17,7 @@ import { Pool } from 'pg';
 import { bootServer } from './_boot-server';
 import { createLineupImportsStore } from '../lib/db/stores/lineup-imports';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import type { TestServer } from './_boot-server';
 
 
 const TRUSTED_MUTATION_HEADER = 'x-festie-request';
@@ -173,11 +174,11 @@ const fromFri = (over: Record<string, any> = {}) => ({
   ...over,
 });
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     try {
-      await servers.pop().close();
+      await servers.pop()?.close();
     } catch (_) {
       /* best-effort */
     }

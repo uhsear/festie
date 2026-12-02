@@ -4,10 +4,11 @@
 import { afterEach, describe, test } from 'node:test';
 import { assert, Pool, startServer, loginAdmin, registerUser, joinFestivalProfile } from './_integration-helpers';
 import { detectConflicts } from '../packages/shared/src/utils/conflicts';
+import type { TestServer } from './_boot-server';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
-  while (servers.length > 0) await servers.pop().close();
+  while (servers.length > 0) await servers.pop()?.close();
 });
 
 /** Retries until the check passes: conversion runs after the response. */

@@ -14,6 +14,7 @@ import { Pool } from 'pg';
 import { createFestivalPlanner } from '../server';
 import { bootServer } from './_boot-server';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import type { TestServer } from './_boot-server';
 
 // DB skip-gate: these integration tests require a live Postgres database.
 // Set TEST_DATABASE_URL to run them (always set in CI). See tests/README.md.
@@ -129,11 +130,11 @@ async function shareToken(server: any, userToken: any) {
   return res.body.data.token as string;
 }
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
-    try { await s.close(); } catch (_) { /* best-effort */ }
+    try { await s?.close(); } catch (_) { /* best-effort */ }
   }
 });
 

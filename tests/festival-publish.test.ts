@@ -22,10 +22,10 @@ import { TEST_DATABASE_URL, skip } from './_test-schema';
 
 const h: any = skip ? null : await import('./_integration-helpers');
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 
 afterEach(async () => {
-  while (servers.length > 0) await servers.pop().close();
+  while (servers.length > 0) await servers.pop()?.close();
 });
 
 after(() => {

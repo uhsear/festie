@@ -16,7 +16,7 @@ import { TEST_DATABASE_URL, skip } from './_test-schema';
 
 
 const ADMIN_PASSWORD = 'test-admin-password';
-const servers: any[] = [];
+const servers: TestServer[] = [];
 
 async function helpers() {
   return import('./_integration-helpers');
@@ -68,7 +68,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
 afterEach(async () => {
   while (servers.length > 0) {
     const server = servers.pop();
-    await server.close();
+    await server?.close();
   }
 });
 

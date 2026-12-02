@@ -529,9 +529,9 @@ const BASELINE: Record<string, [number, number, number]> = {
 };
 
 describe('festival access: every route through the real app', { skip }, () => {
-  const servers: any[] = [];
+  const servers: TestServer[] = [];
   afterEach(async () => {
-    while (servers.length > 0) await servers.pop().close();
+    while (servers.length > 0) await servers.pop()?.close();
   });
   after(() => {
     if (skip) console.log('festival-access-matrix: database half skipped (TEST_DATABASE_URL not set)');
@@ -587,9 +587,9 @@ describe('festival access: every route through the real app', { skip }, () => {
 // festival of a suspended and of a pending organization. The /manage mount grants the role; every other
 // mount keeps today's admin-only answer. Statuses are the whole contract, so they are pinned.
 describe('festival access: organization cells', { skip }, () => {
-  const servers: any[] = [];
+  const servers: TestServer[] = [];
   afterEach(async () => {
-    while (servers.length > 0) await servers.pop().close();
+    while (servers.length > 0) await servers.pop()?.close();
   });
 
   const MANAGE = '/api/v1/manage/festivals';

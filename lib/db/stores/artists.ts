@@ -95,7 +95,7 @@ export interface UpdateInput {
   via?: Record<string, unknown>;
 }
 
-export type UpdateOutcome =
+type UpdateOutcome =
   | { status: 'updated'; artist: ArtistRecord; synced: SyncedFestival[]; before: ArtistRecord; fill: boolean }
   | { status: 'suggested'; suggestionId: string };
 

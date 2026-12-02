@@ -11,7 +11,7 @@ import type { Pool } from 'pg';
 /** A claim older than this with no `sent_at` is stuck, and the admin may reclaim it. */
 const STUCK_AFTER_MINUTES = 10;
 
-export type ClaimedRelease = { date: string; eventKey: string };
+type ClaimedRelease = { date: string; eventKey: string };
 
 export function createTimeReleasesStore(pool: Pool) {
   return {

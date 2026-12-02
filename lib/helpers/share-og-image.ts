@@ -26,7 +26,7 @@ const BAND_HEIGHT = 24;
 /** 24-hour `HH:MM`, the stored set time format. */
 export const CLOCK_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export interface ShareOgInput {
+interface ShareOgInput {
   username: string;
   festivalName: string;
   location: string;
@@ -91,7 +91,7 @@ export function buildShareOgSvg(input: ShareOgInput): string {
   return svgDocument(lines);
 }
 
-export interface FestivalOgInput {
+interface FestivalOgInput {
   festivalName: string;
   dateRange: string | null;
   location: string;

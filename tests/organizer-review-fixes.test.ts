@@ -18,6 +18,7 @@ import { createAnnouncementsStore } from '../lib/db/stores/announcements.js';
 import { createFestivalReviewStore } from '../lib/db/stores/festival-review.js';
 import { createOrganizationsStore } from '../lib/db/stores/organizations.js';
 import { ensureTestSchema, skip, TEST_DATABASE_URL } from './_test-schema';
+import type { TestServer } from './_boot-server';
 
 const h: any = skip ? null : await import('./_integration-helpers');
 const o: any = skip ? null : await import('./_organizer-helpers');
@@ -300,9 +301,9 @@ describe('the stores, on a database', { skip }, () => {
 });
 
 describe('the real app with the organizer platform off', { skip }, () => {
-  const servers: any[] = [];
+  const servers: TestServer[] = [];
   afterEach(async () => {
-    while (servers.length > 0) await servers.pop().close();
+    while (servers.length > 0) await servers.pop()?.close();
   });
 
   test('an admin has no organizations routes and /auth/me reports the platform as off for a former member', async () => {

@@ -6,6 +6,7 @@ import request from 'supertest';
 import { fileURLToPath } from 'url';
 import createFestivalsStore from '../lib/db/stores/festivals.js';
 import { createAnalyticsStore } from '../lib/db/stores/analytics.js';
+import createUsersStore from '../lib/db/stores/users.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -1210,6 +1211,9 @@ describe('routes/admin-users.js', () => {
       if (sql.includes('user_sessions')) return { rows: [{ lastActiveAt: new Date('2026-03-01T00:00:00.000Z') }] };
       return { rows: [] };
     });
+    // The detail queries live in the users store now; run the real ones over the mocked pool.
+    const realUsers = createUsersStore(deps.stores.pool, { toISOString: (v: any) => v });
+    for (const m of ['detailFestivals', 'detailCrews', 'lastActiveAt'] as const) deps.stores.users[m] = (id: string) => realUsers[m](id);
     deps.stores.auditLog.listForUser = mock.fn(async () => [
       {
         id: 'a1',

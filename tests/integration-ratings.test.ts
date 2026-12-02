@@ -10,7 +10,7 @@ import {
   TRUSTED_MUTATION_HEADER,
 } from './_integration-helpers';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 
 async function savePicks(server: TestServer, token: string, profileId: string, picks: Record<string, string>) {
   await server.request.put(`/api/v1/profiles/${profileId}`).set('x-user-token', token).send({ picks }).expect(200);
@@ -47,7 +47,7 @@ async function markCaught(server: TestServer, token: string, setId: string, caug
 afterEach(async () => {
   while (servers.length > 0) {
     const server = servers.pop();
-    await server.close();
+    await server?.close();
   }
 });
 

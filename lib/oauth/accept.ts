@@ -31,7 +31,7 @@ export class ProviderRejection extends Error {
   }
 }
 
-export interface AcceptedProviderToken {
+interface AcceptedProviderToken {
   claims: VerifiedIdToken;
   /** The sealed Apple refresh token, when an authorization code was exchanged. */
   appleRefreshTokenEnc: string | null;
