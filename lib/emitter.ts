@@ -59,7 +59,7 @@ interface EmitterDeps {
   config: AppConfig;
 }
 
-interface EmitterProfile {
+export interface EmitterProfile {
   id: string;
   festivalId: string;
   userId?: string;

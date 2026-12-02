@@ -36,7 +36,7 @@ interface DayInput {
 }
 
 /** The festival fields create() and update() write. */
-interface FestivalWrite {
+export interface FestivalWrite {
   id?: string;
   name?: string;
   location?: string;
@@ -78,7 +78,7 @@ export class FestivalChangedError extends Error {
 }
 
 /** What update() may do inside its transaction, after it holds the festival row lock. */
-interface FestivalUpdateOptions {
+export interface FestivalUpdateOptions {
   /** The updatedAt the form loaded. The save fails when another save changed the festival after that. */
   expectedUpdatedAt?: string;
   /**

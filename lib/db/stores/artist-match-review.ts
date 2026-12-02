@@ -36,7 +36,7 @@ interface ReviewCandidate {
   evidence: string;
 }
 
-interface ReviewItemInput {
+export interface ReviewItemInput {
   kind: ReviewKind;
   artistName: string;
   festival: string;

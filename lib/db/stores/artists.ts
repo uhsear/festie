@@ -84,7 +84,7 @@ export {
 } from './artists-helpers';
 export type { ArtistViewer } from './artist-visibility';
 
-interface UpdateInput {
+export interface UpdateInput {
   expectedUpdatedAt?: string;
   changes: ArtistChanges;
   userId: string | null;
