@@ -190,51 +190,6 @@ export interface CrewStatusUpdatedPayload extends VersionedPayload {
 
 // ── Live Location + SOS events (ephemeral; routes/socket.ts + crew-sos.ts) ────
 
-/** client→server: declare intent to START sharing to the active crew. */
-interface LocationSharePayload extends VersionedPayload {
-  crewId: string;
-  position?: {
-    lat: number;
-    lng: number;
-    accuracy?: number;
-    heading?: number;
-    /** Phase 4C: sharer battery % (0–100); only present when a native/web source supplies it. */
-    battery?: number;
-    /** Peer low-power flag (#5): sharer's device is in battery-saver mode; absent → omitted. */
-    lowPower?: boolean;
-    capturedAt: string;
-  };
-  /** Phase 4C: ISO expiry of this time-boxed share ("sharing ends in Nm"). */
-  expiresAt?: string;
-}
-
-/** client→server: a periodic high-frequency GPS fix while sharing. */
-interface LocationUpdatePayload extends VersionedPayload {
-  crewId: string;
-  lat: number;
-  lng: number;
-  accuracy?: number;
-  heading?: number;
-  speed?: number;
-  /** Phase 4C: sharer battery % (0–100); only present when a source supplies it. */
-  battery?: number;
-  /** Peer low-power flag (#5): sharer's device is in battery-saver mode; absent → omitted. */
-  lowPower?: boolean;
-  /** Phase 4C: ISO expiry of this time-boxed share. */
-  expiresAt?: string;
-  capturedAt: string;
-}
-
-/** client→server: explicit opt-out of sharing. */
-interface LocationStopPayload extends VersionedPayload {
-  crewId: string;
-}
-
-/** client→server: late-joiner snapshot request. */
-interface LocationSyncPayload extends VersionedPayload {
-  crewId: string;
-}
-
 /** server→client: a peer's new position. UI renders staleness from serverAt. */
 export interface LocationPeerUpdatePayload extends VersionedPayload {
   crewId: string;
@@ -372,46 +327,8 @@ export interface ServerToClientEvents {
   disconnect: (reason: string) => void;
 }
 
-// ════════════════════════════════════════════════════════════════════════════════
-// Client → Server event map
-// ════════════════════════════════════════════════════════════════════════════════
-
-/** Failure fields every socket ack carries when ok is false. code is the stable machine-readable value. */
-interface SocketAckFailure {
-  error?: string;
-  code?: string;
-}
-
-/** Async failure pushed on the 'error' event. code is the same vocabulary as SocketAckFailure.code. */
+/** Async failure pushed on the 'error' event. code is a stable machine-readable value. */
 interface SocketErrorPayload {
   message: string;
   code?: string;
-}
-
-export interface ClientToServerEvents {
-  'join:festival': (
-    festivalId: string,
-    data: { _v?: number; userToken?: string | null },
-    ack: (response: { ok: boolean; profileId?: string } & SocketAckFailure) => void,
-  ) => void;
-  'leave:festival': () => void;
-  'join:crew': (
-    data: { _v?: number; crewId: string },
-    ack: (response: { ok: boolean; crewId?: string } & SocketAckFailure) => void,
-  ) => void;
-  'leave:crew': (data: { _v?: number; crewId: string }) => void;
-  'reconnect:restore': (
-    data: { _v?: number; festivalId: string; userToken?: string | null },
-    ack: (response: { ok: boolean; profileId?: string } & SocketAckFailure) => void,
-  ) => void;
-
-  // Live Location (ephemeral). SOS raise/clear are HTTP POSTs, not socket emits.
-  'location:share': (data: LocationSharePayload, ack: (response: { ok: boolean } & SocketAckFailure) => void) => void;
-  'location:update': (data: LocationUpdatePayload) => void;
-  'location:stop': (data: LocationStopPayload, ack: (response: { ok: boolean } & SocketAckFailure) => void) => void;
-  // Late-joiner snapshot request; handled by the server in routes/socket.ts.
-  'location:sync': (
-    data: LocationSyncPayload,
-    ack: (response: { ok: boolean; peers: LocationPeerUpdatePayload[] } & SocketAckFailure) => void,
-  ) => void;
 }
