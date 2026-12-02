@@ -152,8 +152,9 @@ export function timeReleaseCopy(
  * @param deps.log     Logger
  * @param deps.notificationService  The push service ({ send, sendToOfflineUsers, isConfigured })
  * @param deps.pool    Optional pg Pool override (defaults to stores.pool) — handy for tests.
+ * @param deps.redis   Optional ioredis client; makes the email dedupe cluster-safe (per-process without it).
  */
-export function createReengagementTriggers({ stores, config, log, notificationService, pool }: any) {
+export function createReengagementTriggers({ stores, config, log, notificationService, pool, redis }: any) {
   const db = pool || stores?.pool;
   const notify = notificationService || {};
 
@@ -241,6 +242,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
         festivalId,
         config,
         log,
+        redis,
       }),
     );
 
@@ -487,7 +489,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     const emailSent = organizationId
       ? 0
       : await alertEmailFanout(followerIds, 'lineup_drop', eventKey, async (user) =>
-          sendLineupDropEmail({ to: user.email, userId: user.id, username: user.username, festivalName, festivalId, hasTimes, config, log }),
+          sendLineupDropEmail({ to: user.email, userId: user.id, username: user.username, festivalName, festivalId, hasTimes, config, log, redis }),
         );
 
     log?.info?.('sendLineupDrop: done', { festivalId, followers: followerIds.length, priorEdition: priorEditionIds.length, pushSent, emailSent });
@@ -602,7 +604,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
       data: { festivalId, eventKey, deepLink },
     }));
     const emailSent = await alertEmailFanout(userIds, 'days_out', eventKey, async (user) =>
-      sendDaysOutEmail({ to: user.email, userId: user.id, username: user.username, festivalName, festivalId, config, log }),
+      sendDaysOutEmail({ to: user.email, userId: user.id, username: user.username, festivalName, festivalId, config, log, redis }),
     );
 
     log?.info?.('sendDaysOut: done', { festivalId, recipients: userIds.length, pushSent, emailSent });
@@ -707,6 +709,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
             note,
             config,
             log,
+            redis,
           }),
         )
       : 0;
@@ -766,6 +769,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
         inviteUrl,
         config,
         log,
+        redis,
       }),
     );
 
