@@ -26,7 +26,6 @@
     "@tanstack/react-query-persist-client": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
     "@use-gesture/react": "^10.3.1",
-    "clsx": "^2.1.1",
     "html-to-image": "^1.11.13",
     "lucide-react": "^1.79.0",
     "maplibre-gl": "^6.7.0",

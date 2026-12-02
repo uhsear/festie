@@ -285,7 +285,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
-| `cn` | `packages/web/src/lib/utils.ts:4` | clsx + merge class helper used by all ui/ components. | `packages/web/src/components/ui/Switch.tsx:1` |
+| `cn` | `packages/web/src/lib/utils.ts:4` | tailwind-merge class helper used by all ui/ components. | `packages/web/src/components/ui/Switch.tsx:1` |
 | `downloadExport` | `packages/web/src/lib/downloadExport.ts` | Saves the account export JSON. | `packages/web/src/components/account/DataExportSection.tsx:6` |
 | `ScrollRow / useScrollFade` | `packages/web/src/components/ui/ScrollRow.tsx` | Horizontal chip row that scrolls when it overflows. It shows an edge fade and a chevron on each side with hidden chips, and scrolls the pressed chip into view. | `packages/web/src/components/layout/SubHeader.tsx` |
 
