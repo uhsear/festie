@@ -151,67 +151,15 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
         );
       }
 
-      const [roles, festivalsResult, crewsResult, sessionResult, activityRows] = await Promise.all([
+      const [roles, festivals, crews, lastActiveAt, activityRows] = await Promise.all([
         stores.roles.getUserRoles(targetUserId),
-        stores.pool.query(
-          `
-  SELECT
-    fp.festival_id AS "festivalId",
-    f.name AS "festivalName",
-    fp.name AS "profileName",
-    fp.created_at AS "joinedAt",
-    COUNT(p.set_id)::int AS picks
-  FROM
-    festival_profiles fp
-    LEFT JOIN festivals f ON f.id = fp.festival_id
-    LEFT JOIN festival_profile_picks p ON p.profile_id = fp.id
-  WHERE
-    fp.user_id = $1
-    AND fp.deleted_at IS NULL
-  GROUP BY
-    fp.id,
-    f.name
-  ORDER BY
-    fp.created_at DESC
-`,
-          [targetUserId],
-        ),
-        stores.pool.query(
-          `
-  SELECT
-    c.id,
-    c.name,
-    c.festival_id AS "festivalId",
-    f.name AS "festivalName",
-    cm.role,
-    cm.joined_at AS "joinedAt",
-    (
-      SELECT
-        COUNT(*)::int
-      FROM
-        crew_members x
-      WHERE
-        x.crew_id = c.id
-    ) AS "memberCount"
-  FROM
-    crew_members cm
-    JOIN crews c ON c.id = cm.crew_id
-    LEFT JOIN festivals f ON f.id = c.festival_id
-  WHERE
-    cm.user_id = $1
-  ORDER BY
-    cm.joined_at DESC
-`,
-          [targetUserId],
-        ),
-        stores.pool.query('SELECT MAX(last_access) AS "lastActiveAt" FROM user_sessions WHERE user_id = $1', [
-          targetUserId,
-        ]),
+        stores.users.detailFestivals(targetUserId),
+        stores.users.detailCrews(targetUserId),
+        stores.users.lastActiveAt(targetUserId),
         stores.auditLog.listForUser(targetUserId, 20),
       ]);
 
       const toIso = (value: any) => (value ? new Date(value).toISOString() : null);
-      const lastActiveAt = sessionResult.rows[0]?.lastActiveAt;
       return sendSuccess(res, {
         user: {
           id: user.id,
@@ -224,8 +172,8 @@ export default function mountAdminUserRoutes({ router, deps, ctx }: AdminMountAr
           roles,
           publicSchedule: user.publicSchedule === true,
         },
-        festivals: festivalsResult.rows.map((row: any) => ({ ...row, joinedAt: toIso(row.joinedAt) })),
-        crews: crewsResult.rows.map((row: any) => ({ ...row, joinedAt: toIso(row.joinedAt) })),
+        festivals: festivals.map((row: any) => ({ ...row, joinedAt: toIso(row.joinedAt) })),
+        crews: crews.map((row: any) => ({ ...row, joinedAt: toIso(row.joinedAt) })),
         activity: await enrichAuditEntries(activityRows),
       });
     } catch (error: any) {
