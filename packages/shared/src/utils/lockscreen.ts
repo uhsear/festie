@@ -16,7 +16,7 @@ export type LockscreenCanvas = 'lockscreen' | 'poster';
 /** 'poster' adds stage-colour beams, a panel behind the schedule and a gradient headline; layout and safe zones are the same. */
 export type LockscreenStyle = 'standard' | 'poster';
 
-export interface LockscreenPreset {
+interface LockscreenPreset {
   id: string;
   label: string;
   width: number;
@@ -81,7 +81,7 @@ export interface LockscreenPalette {
   clash: string;
 }
 
-export interface LockscreenBackground {
+interface LockscreenBackground {
   color: string;
   /** Light theme: white sheet from `topU` down; the area above stays `color`. */
   sheet: { color: string; topU: number; radiusU: number } | null;
@@ -109,7 +109,7 @@ export interface LockscreenHeader {
   height: number;
 }
 
-export interface LockscreenCrewMarks {
+interface LockscreenCrewMarks {
   /** Up to 3 initials. */
   initials: string[];
   /** Further members beyond the shown initials. */
@@ -175,7 +175,7 @@ export interface LockscreenListPage {
   divider: { beforeIndex: number; y: number; label: string } | null;
 }
 
-export interface LockscreenGridColumn {
+interface LockscreenGridColumn {
   stageId: string;
   name: string;
   short: string;
@@ -259,7 +259,7 @@ export interface LockscreenGridPage {
   labelSizeU: number;
 }
 
-export interface LockscreenRect {
+interface LockscreenRect {
   x: number;
   y: number;
   width: number;
@@ -281,7 +281,7 @@ export interface LockscreenPosterPage {
   rule: Array<LockscreenRect & { color: string }>;
 }
 
-export type LockscreenPage = LockscreenListPage | LockscreenGridPage;
+type LockscreenPage = LockscreenListPage | LockscreenGridPage;
 
 export interface LockscreenPageModel {
   header: LockscreenHeader;

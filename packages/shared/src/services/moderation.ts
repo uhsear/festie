@@ -7,7 +7,7 @@ import type { ReportCreated, ReportUserBody } from '../types/moderation';
 // Report and block are online only. They match no offline-queue pattern in api.ts, so a failed
 // request throws instead of queueing.
 
-export type ReportUserInput = ReportUserBody;
+type ReportUserInput = ReportUserBody;
 
 export const reportUser = (input: ReportUserInput) =>
   api.post<ReportCreated>('/moderation/reports', {

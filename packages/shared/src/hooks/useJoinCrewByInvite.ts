@@ -3,7 +3,7 @@ import { useCrewStore } from '../stores/crewStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import type { Crew } from '../types/domain';
 
-export type JoinOutcome = { kind: 'joined' | 'already'; crew: Crew } | { kind: 'queued' };
+type JoinOutcome = { kind: 'joined' | 'already'; crew: Crew } | { kind: 'queued' };
 
 /**
  * Joins a crew by invite code, then switches to the crew's festival and

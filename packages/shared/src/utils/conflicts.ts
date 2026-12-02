@@ -18,7 +18,7 @@ export interface ConflictDetected {
   hard: boolean;
 }
 
-export type GetMyPickFn = (setId: string) => Priority | undefined | null;
+type GetMyPickFn = (setId: string) => Priority | undefined | null;
 
 /** True when both sides of a detected clash are `must` picks. */
 export function isHardConflict(c: ConflictDetected): boolean {
@@ -89,7 +89,7 @@ export function hasConflict(setId: string, sets: FestivalSet[], getMyPick: GetMy
 }
 
 /** The clash badge for one set: the other set it clashes with most, and the label to show. */
-export interface ClashBadge {
+interface ClashBadge {
   otherSetId: string;
   otherName: string;
   /** 0 for a tight change. */

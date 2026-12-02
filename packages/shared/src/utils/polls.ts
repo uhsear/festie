@@ -1,7 +1,7 @@
 import type { CrewMember, CrewPoll, FestivalSet } from '../types/domain';
 import { festivalStartMinutes } from './setStatus';
 
-export interface PollTally {
+interface PollTally {
   counts: number[];
   /** User ids per option, in vote order. */
   voters: string[][];

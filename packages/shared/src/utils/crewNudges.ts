@@ -53,7 +53,7 @@ export function buildOverlapBreakdown(friends: readonly { priority: Priority }[]
 
 // ── Crew "is seeing this — add it?" nudge ────────────────────────────────────
 
-export interface CrewNudgeBacker {
+interface CrewNudgeBacker {
   userId: string;
   name?: string;
   priority: Priority;
@@ -77,7 +77,7 @@ interface ProfilePicks {
   picks: Record<string, Priority>;
 }
 
-export interface BuildCrewNudgesInput {
+interface BuildCrewNudgesInput {
   sets: FestivalSet[];
   selectedDay: number;
   myPicks: Record<string, Priority>;

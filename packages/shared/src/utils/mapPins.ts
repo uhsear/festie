@@ -164,7 +164,7 @@ export function extractAmenityPins(mapConfig: FestivalMapConfig | null | undefin
  * read the web theme tokens; the values are picked to read on the dark basemap
  * and are consistent with the app's accent palette.
  */
-export interface AmenityGlyph {
+interface AmenityGlyph {
   /** Single-grapheme emoji rendered inside the marker disc. */
   glyph: string;
   /** Marker fill color (hex). */

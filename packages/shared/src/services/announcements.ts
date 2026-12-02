@@ -9,7 +9,7 @@ import type {
 
 const enc = encodeURIComponent;
 
-export interface CreateAnnouncementBody {
+interface CreateAnnouncementBody {
   severity: AnnouncementSeverity;
   title: string;
   body: string;

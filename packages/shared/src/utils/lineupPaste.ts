@@ -16,7 +16,7 @@ const LINK_PLATFORMS = ['spotify', 'soundcloud', 'instagram', 'twitter', 'tiktok
 const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export type LineFlagKind =
+type LineFlagKind =
   | 'list'
   | 'too_many'
   | 'brackets'
@@ -26,7 +26,7 @@ export type LineFlagKind =
   | 'invalid'
   | 'duplicate';
 
-export interface LineFlag {
+interface LineFlag {
   /** 1-based line (text) or position in the array (JSON). */
   line: number;
   kind: LineFlagKind;
@@ -35,7 +35,7 @@ export interface LineFlag {
   blocking: boolean;
 }
 
-export interface ParsedLine {
+interface ParsedLine {
   line: number;
   artists: Artist[];
   displayName: string | null;
@@ -47,7 +47,7 @@ export interface ParsedLine {
   status?: 'announced' | 'cancelled';
 }
 
-export interface ParseResult {
+interface ParseResult {
   entries: ParsedLine[];
   flags: LineFlag[];
   /** Empty lines that were skipped. */
@@ -234,7 +234,7 @@ export function describeParse(result: ParseResult): string {
 
 // ── Merge ────────────────────────────────────────────────────────────────
 
-export interface MergeOptions {
+interface MergeOptions {
   /** "add": never remove an entry. "replace": entries that are not in the paste go. */
   mode: 'add' | 'replace';
   /** A day to put every pasted line on. null leaves matched entries on their day and new ones on "Day TBA". */
@@ -247,7 +247,7 @@ export interface MergeOptions {
   exactNames?: boolean;
 }
 
-export interface MergeResult {
+interface MergeResult {
   lineup: LineupDraft[];
   summary: { matched: number; added: number; kept: number; removed: number };
   removedEntries: LineupDraft[];
@@ -283,7 +283,7 @@ function findMatch(prev: LineupDraft[], used: Set<number>, parsed: ParsedLine, s
 
 const NEAR_MIN_KEY_LENGTH = 4;
 
-export interface NearMatch {
+interface NearMatch {
   line: number;
   name: string;
   existingId: string;

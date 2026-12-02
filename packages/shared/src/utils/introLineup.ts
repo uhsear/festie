@@ -1,6 +1,6 @@
 import type { Priority } from '../types';
 
-export interface IntroLineupSet {
+interface IntroLineupSet {
   id: string;
   artist: string;
   /** Display time, e.g. "8:30". */

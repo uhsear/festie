@@ -55,7 +55,7 @@ export interface GeoFix {
  */
 export type GeoWatcher = (onFix: (fix: GeoFix) => void, onError?: (err: unknown) => void) => () => void;
 
-export interface UseLiveLocationPublisherOptions {
+interface UseLiveLocationPublisherOptions {
   /** A connected (or connecting) socket. */
   socket: Socket | null;
   /** The crew to share to, or null. */

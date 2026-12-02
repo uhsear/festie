@@ -12,7 +12,7 @@ import {
 } from '../types';
 import type { AvatarUploadFile } from '../utils/avatarFile';
 
-export interface UseAuthReturn {
+interface UseAuthReturn {
   login: (request: LoginRequest) => Promise<{ reactivated: boolean }>;
   register: (request: RegisterRequest) => Promise<{ emailVerificationSent: boolean }>;
   signInWithProvider: (provider: ProviderName, body: ProviderCredentialBody) => Promise<ProviderSignInResult>;

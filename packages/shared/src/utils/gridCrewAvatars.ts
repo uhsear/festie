@@ -2,10 +2,10 @@ import type { Priority } from '../types';
 import { PRIORITY_WEIGHT } from './crewNudges';
 
 /** Name shown when a crew member's profile is not cached. */
-export const GRID_CREW_FALLBACK_NAME = 'Crew member';
+const GRID_CREW_FALLBACK_NAME = 'Crew member';
 
 /** Avatars drawn on one grid tile; the rest collapse into "+N". */
-export const GRID_CREW_AVATAR_MAX = 3;
+const GRID_CREW_AVATAR_MAX = 3;
 
 export interface GridCrewProfile {
   id: string;
@@ -14,7 +14,7 @@ export interface GridCrewProfile {
   avatarUrl?: string | null;
 }
 
-export interface GridCrewAvatar {
+interface GridCrewAvatar {
   key: string;
   name: string;
   avatarUrl?: string | null;
@@ -70,7 +70,7 @@ export function buildGridCrewAvatars(
   };
 }
 
-export interface GridCrewSource {
+interface GridCrewSource {
   hasActiveCrew: boolean;
   /** getCrewScopedOtherPicks */
   getCrewPicks: (setId: string) => readonly CrewPick[];

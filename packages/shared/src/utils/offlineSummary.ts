@@ -2,9 +2,9 @@ import type { FestivalReadiness, SectionReadiness } from '../stores/offlineReadi
 import type { FestivalPhase } from './festivalTime';
 import { timeAgo } from './timeAgo';
 
-export interface OfflineStep { key: string; label: string; section: SectionReadiness; detail?: string }
-export type OfflineOverall = 'none' | 'syncing' | 'ready' | 'partial';
-export interface OfflineSummary {
+interface OfflineStep { key: string; label: string; section: SectionReadiness; detail?: string }
+type OfflineOverall = 'none' | 'syncing' | 'ready' | 'partial';
+interface OfflineSummary {
   overall: OfflineOverall;
   /** Any step ready, the map step included. */
   hasDownloaded: boolean;

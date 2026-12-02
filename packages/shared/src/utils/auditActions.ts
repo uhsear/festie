@@ -100,7 +100,7 @@ export function auditRowLabel(action: string, status: string): string {
   return status === 'success' ? label : `Attempted: ${label}`;
 }
 
-export interface AuditChange {
+interface AuditChange {
   field: string;
   label: string;
   before: string;
@@ -133,7 +133,7 @@ export function describeAuditChanges(details: Record<string, unknown> | null | u
   });
 }
 
-export type AuditQueryKey = 'actor' | 'user' | 'action' | 'after' | 'before';
+type AuditQueryKey = 'actor' | 'user' | 'action' | 'after' | 'before';
 
 export interface AuditQueryFilters {
   actor?: string;
@@ -143,13 +143,13 @@ export interface AuditQueryFilters {
   to?: string;
 }
 
-export interface AuditQueryToken {
+interface AuditQueryToken {
   key: AuditQueryKey;
   value: string;
   raw: string;
 }
 
-export interface ParsedAuditQuery {
+interface ParsedAuditQuery {
   filters: AuditQueryFilters;
   tokens: AuditQueryToken[];
   errors: string[];
@@ -204,7 +204,7 @@ export function setAuditQueryAction(text: string, prefix: string): string {
   return [...rest, ...(prefix ? [`action:${prefix}`] : [])].join(' ');
 }
 
-export interface AuditCsvEntry {
+interface AuditCsvEntry {
   action: string;
   actorUsername?: string | null;
   targetLabel?: string | null;

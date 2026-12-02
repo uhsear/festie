@@ -70,7 +70,7 @@ export function setLabel(set: FestivalSet | undefined, fallbackId: string): stri
   return `${artist}${time}`;
 }
 
-export interface DayChip {
+interface DayChip {
   label: string;
   /** Compact chip text: a weekday label shortened to 'Sat'; any other label kept whole. */
   short: string;
@@ -170,7 +170,7 @@ export function reminderNoteSummary(minutes: number | null | undefined, hasNote:
   return parts.join(' · ');
 }
 
-export interface ListenRow {
+interface ListenRow {
   setId: string;
   name: string;
   /** The primary artist's Spotify page (https only), or null. */

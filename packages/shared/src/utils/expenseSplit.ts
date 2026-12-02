@@ -8,7 +8,7 @@ import { memberDisplayName } from './crewLogistics';
 import { ZERO_EPSILON, formatAmount, formatCents, toCents } from './money';
 import { timeAgo } from './timeAgo';
 
-export type ExpenseShare = { userId: string; cents: number };
+type ExpenseShare = { userId: string; cents: number };
 
 /** Equal split: the leftover cents go one each to the first ids, in order. */
 export function evenShares(totalCents: number, userIds: string[]): ExpenseShare[] {

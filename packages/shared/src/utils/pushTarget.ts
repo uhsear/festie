@@ -1,4 +1,4 @@
-export type PushScreen =
+type PushScreen =
   | 'picks'
   | 'compare'
   | 'wrap'

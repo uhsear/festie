@@ -20,7 +20,7 @@ export interface AdminOrganization {
   ownerCount?: number;
 }
 
-export interface OrgMember {
+interface OrgMember {
   userId: string;
   username: string;
   email: string | null;
@@ -30,7 +30,7 @@ export interface OrgMember {
   createdAt: string;
 }
 
-export interface OrgPendingMember {
+interface OrgPendingMember {
   email: string;
   role: OrgRole;
   addedBy: string | null;
@@ -41,7 +41,7 @@ export interface OrgPendingMember {
 }
 
 /** What an organization used: the festivals it holds, this month's announcements and its stored images. */
-export interface OrganizationUsage {
+interface OrganizationUsage {
   festivals: number;
   drafts: number;
   announcementsThisMonth: number;
@@ -64,14 +64,14 @@ export interface ReviewRequest {
   requestedAt: string;
 }
 
-export interface HeldChangeItem {
+interface HeldChangeItem {
   kind: 'moved' | 'removed' | 'entry_cancelled';
   artist: string;
   before: HeldSlot | null;
   after: HeldSlot | null;
 }
 
-export interface HeldSlot {
+interface HeldSlot {
   dayLabel: string;
   startTime: string | null;
   stageName: string | null;
@@ -91,7 +91,7 @@ export interface HeldAlertGroup {
 }
 
 /** One change an organization member made to a live festival, for the admin's list of recent organizer edits. */
-export interface RecentOrganizerEdit {
+interface RecentOrganizerEdit {
   id: string;
   createdAt: string;
   action: string;

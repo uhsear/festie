@@ -11,7 +11,7 @@ export function maskEmail(email: string | null | undefined): string {
   return `${email[0]}@…${email.slice(at + 1).slice(-5)}`;
 }
 
-export interface ConfirmCopy {
+interface ConfirmCopy {
   title: string;
   message: string;
   confirmLabel: string;
@@ -52,7 +52,7 @@ export function removeMemberCopy(username: string, crewName: string): ConfirmCop
   };
 }
 
-export type BulkKind = 'force-logout' | 'archive';
+type BulkKind = 'force-logout' | 'archive';
 
 export function bulkConfirmCopy(kind: BulkKind, n: number): ConfirmCopy {
   if (kind === 'force-logout') {

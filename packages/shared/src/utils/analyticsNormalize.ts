@@ -11,7 +11,7 @@
 
 import { pluralize } from './format';
 
-export interface TopSetData {
+interface TopSetData {
   artist: string;
   stageId: string | null;
   dayIndex: number | null;
@@ -26,7 +26,7 @@ export interface TopSetData {
   dayLabel: string | null;
 }
 
-export interface ActiveUser {
+interface ActiveUser {
   id: string;
   username: string;
   profileCount: number;
@@ -34,7 +34,7 @@ export interface ActiveUser {
   lastActive: string;
 }
 
-export interface CrewSummary {
+interface CrewSummary {
   id: string;
   name: string;
   festivalId: string;
@@ -43,7 +43,7 @@ export interface CrewSummary {
   festivalName: string;
 }
 
-export interface FestivalStatData {
+interface FestivalStatData {
   id: string;
   name: string;
   profileCount: number;
@@ -51,7 +51,7 @@ export interface FestivalStatData {
   totalPicks: number;
 }
 
-export interface AnalyticsTotals {
+interface AnalyticsTotals {
   signedUp: number;
   usersWithPlan: number;
   plans: number;
@@ -64,7 +64,7 @@ export interface AnalyticsTotals {
   crewsWithTwoPlus: number;
 }
 
-export interface AnalyticsInstall {
+interface AnalyticsInstall {
   days: number;
   shown: number;
   accepted: number;

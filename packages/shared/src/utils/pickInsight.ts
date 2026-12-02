@@ -1,7 +1,7 @@
 import { csvCell } from './auditActions';
 import { formatTime } from './format';
 
-export interface PickInsightSet {
+interface PickInsightSet {
   setId: string;
   dayIndex: number;
   dayLabel: string;
@@ -16,7 +16,7 @@ export interface PickInsightSet {
   maybe: number;
 }
 
-export interface PickInsightClash {
+interface PickInsightClash {
   aSetId: string;
   bSetId: string;
   people: number;
@@ -31,7 +31,7 @@ export interface PickInsight {
   generatedAt: string;
 }
 
-export interface PickClashRow {
+interface PickClashRow {
   key: string;
   people: number;
   peopleText: string;

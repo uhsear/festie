@@ -6,7 +6,7 @@
 import type { CrewWrapData, CrewWrapSeenTogether } from '../types/crewWrap';
 import { formatAmount } from './money';
 
-export interface CrewPosterContent {
+interface CrewPosterContent {
   dominant: { value: string; label: string };
   spotlight: { label: string; value: string; sub?: string };
   stats: { label: string; value: string }[];

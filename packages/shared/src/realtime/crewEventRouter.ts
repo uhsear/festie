@@ -63,7 +63,7 @@ import type {
 // Intent descriptors — the typed output of the router.
 // ════════════════════════════════════════════════════════════════════════════
 
-export interface HomeBaseUpdatedIntent {
+interface HomeBaseUpdatedIntent {
   kind: 'home-base-updated';
   crewId: string;
   location: string | null;
@@ -71,13 +71,13 @@ export interface HomeBaseUpdatedIntent {
   planB?: string | null;
 }
 
-export interface MeetingPointUpsertIntent {
+interface MeetingPointUpsertIntent {
   kind: 'meeting-point-upsert';
   crewId: string;
   meetingPoint: CrewMeetingPoint;
 }
 
-export interface MeetingPointRemovedIntent {
+interface MeetingPointRemovedIntent {
   kind: 'meeting-point-removed';
   crewId: string;
   mpId: string;
@@ -89,7 +89,7 @@ export interface MeetingPointRemovedIntent {
  * insert — mirrors mobile's debounced `loadPolls`. The raw fields are carried so
  * a consumer that wants to insert optimistically still can.
  */
-export interface PollCreatedIntent {
+interface PollCreatedIntent {
   kind: 'poll-created';
   crewId: string;
   pollId: string;
@@ -98,7 +98,7 @@ export interface PollCreatedIntent {
   createdBy: string;
 }
 
-export interface PollVotedIntent {
+interface PollVotedIntent {
   kind: 'poll-voted';
   crewId: string;
   pollId: string;
@@ -108,28 +108,28 @@ export interface PollVotedIntent {
   optionIndexes: number[];
 }
 
-export interface PollClosedIntent {
+interface PollClosedIntent {
   kind: 'poll-closed';
   crewId: string;
   pollId: string;
 }
 
-export interface ExpensesChangedIntent {
+interface ExpensesChangedIntent {
   kind: 'expenses-changed';
   crewId: string;
 }
 
-export interface PackingChangedIntent {
+interface PackingChangedIntent {
   kind: 'packing-changed';
   crewId: string;
 }
 
-export interface RidesChangedIntent {
+interface RidesChangedIntent {
   kind: 'rides-changed';
   crewId: string;
 }
 
-export interface ActivityLoggedIntent {
+interface ActivityLoggedIntent {
   kind: 'activity-logged';
   crewId: string;
 }
@@ -139,26 +139,26 @@ export interface ActivityLoggedIntent {
 // on room-scoping like the poll events). Unlike the reload-style intents above,
 // these carry full payloads and are applied IMMEDIATELY (no debounce).
 
-export interface LocationPeerUpdateIntent {
+interface LocationPeerUpdateIntent {
   kind: 'location-peer-update';
   crewId: string;
   peer: PeerLocation;
 }
 
-export interface LocationPeerStoppedIntent {
+interface LocationPeerStoppedIntent {
   kind: 'location-peer-stopped';
   crewId: string;
   userId: string;
   reason: LocationPeerStoppedReason;
 }
 
-export interface SosRaisedIntent {
+interface SosRaisedIntent {
   kind: 'sos-raised';
   crewId: string;
   sos: SosEntry;
 }
 
-export interface SosClearedIntent {
+interface SosClearedIntent {
   kind: 'sos-cleared';
   crewId: string;
   userId: string;

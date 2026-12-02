@@ -10,7 +10,7 @@ import {
   type ScheduleView,
 } from '../utils/scheduleFilters';
 
-export interface FestivalUIScope {
+interface FestivalUIScope {
   stageIds: string[];
   dayCount: number;
 }
@@ -42,7 +42,7 @@ export interface FestivalUIState {
 }
 
 /** A refresh or resume moves to today unless the user picked a day this recently. */
-export const FOLLOW_TODAY_IDLE_MS = 30 * 60 * 1000;
+const FOLLOW_TODAY_IDLE_MS = 30 * 60 * 1000;
 
 export interface FestivalUIActions {
   setSelectedDay: (dayIndex: number) => void;
@@ -58,7 +58,7 @@ export interface FestivalUIActions {
   restoreForFestival: (festivalId: string, scope: FestivalUIScope & { todayIdx: number; isLive?: boolean }) => void;
 }
 
-export type FestivalUIStore = FestivalUIState & FestivalUIActions;
+type FestivalUIStore = FestivalUIState & FestivalUIActions;
 
 // Filters must keep working when storage is unavailable (private window, quota).
 // They are then just not remembered. Warn once, never throw.

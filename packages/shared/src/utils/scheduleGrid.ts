@@ -71,7 +71,7 @@ export function buildClashMarks(
   return marks;
 }
 
-export interface UntimedStageGroup { stage: Stage | null; sets: FestivalSet[] }
+interface UntimedStageGroup { stage: Stage | null; sets: FestivalSet[] }
 
 /** Stage order from `stages`; sets sorted by display name; sets with an unknown stage last (stage: null). Empty groups left out. */
 export function groupUntimedByStage(

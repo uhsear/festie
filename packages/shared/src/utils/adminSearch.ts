@@ -5,7 +5,7 @@ export interface AdminTarget {
   hint: string;
 }
 
-export interface AdminSearchData {
+interface AdminSearchData {
   festivals: Array<{ id: string; name: string; location?: string | null }>;
   crews: Array<{ id: string; name: string; inviteCode?: string | null; festivalName?: string | null }>;
 }

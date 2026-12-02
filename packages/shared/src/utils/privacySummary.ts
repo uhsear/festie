@@ -1,6 +1,6 @@
 import { PRIVACY_COPY } from '../constants/privacyCopy';
 
-export type PrivacyRowKey =
+type PrivacyRowKey =
   | 'publicPage'
   | 'picksLinks'
   | 'paymentHandles'
@@ -8,7 +8,7 @@ export type PrivacyRowKey =
   | 'statusLocation'
   | 'profile';
 
-export interface PrivacyRow {
+interface PrivacyRow {
   key: PrivacyRowKey;
   label: string;
   value: string;

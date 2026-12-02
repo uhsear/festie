@@ -7,7 +7,7 @@ import { useFestivalStore } from '../stores/festivalStore';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { OnlineUser } from '../types';
 
-export interface UseSocketReturn {
+interface UseSocketReturn {
   socket: Socket | null;
   connected: boolean;
   onlineUsers: OnlineUser[];

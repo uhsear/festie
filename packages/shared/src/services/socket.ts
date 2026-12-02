@@ -1,7 +1,7 @@
 import { io, Socket } from 'socket.io-client';
 import { SOCKET_RECONNECTION_CONFIG } from '../constants/config';
 
-export interface SocketOptions {
+interface SocketOptions {
   auth?: {
     token: string;
   };

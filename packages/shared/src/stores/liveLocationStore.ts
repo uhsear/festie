@@ -34,7 +34,7 @@ import { api } from '../services/api';
 
 export type LiveShareEndReason = 'expired' | 'background' | 'low-power' | 'error' | 'denied' | 'rejected' | 'user';
 
-export interface LiveShareIntent {
+interface LiveShareIntent {
   crewId: string;
   /** ISO time the session ends. It keeps running while paused. */
   expiresAt: string;
@@ -44,7 +44,7 @@ export interface LiveShareIntent {
   background: boolean;
 }
 
-export interface LiveLocationState {
+interface LiveLocationState {
   /** The crew this store is scoped to (viewing/sharing), or null when inactive. */
   crewId: string | null;
   /** The crew we are actively publishing our own position to, or null. */
@@ -87,7 +87,7 @@ export interface LiveLocationState {
   activeSosList: SosEntry[];
 }
 
-export interface LiveLocationActions {
+interface LiveLocationActions {
   /**
    * Scope the store to a crew (viewing). Resets peers + SOS + sharing bookkeeping
    * when the crew changes so stale markers from another crew never render.
@@ -134,7 +134,7 @@ export interface LiveLocationActions {
   reset: () => void;
 }
 
-export type LiveLocationStore = LiveLocationState & LiveLocationActions;
+type LiveLocationStore = LiveLocationState & LiveLocationActions;
 
 const EMPTY: LiveLocationState = {
   crewId: null,

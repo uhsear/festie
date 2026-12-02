@@ -52,7 +52,7 @@ export const MAX_ENCODED_LENGTH = 4096;
 export const MAX_PICKS = 50;
 
 /** Priority a pick can carry. Mirrors the app's must/want/maybe model. */
-export const PICK_PRIORITIES = ['must', 'want', 'maybe'] as const;
+const PICK_PRIORITIES = ['must', 'want', 'maybe'] as const;
 export type PickPriority = (typeof PICK_PRIORITIES)[number];
 
 /**
@@ -109,7 +109,7 @@ export interface PlanSnapshotInput {
 }
 
 /** Result of decoding untrusted input — a discriminated union, never a throw. */
-export type DecodeResult = { ok: true; data: PlanSnapshot } | { ok: false; error: string };
+type DecodeResult = { ok: true; data: PlanSnapshot } | { ok: false; error: string };
 
 // ---------------------------------------------------------------------------
 // app <-> codec priority mapping
@@ -124,7 +124,7 @@ export type DecodeResult = { ok: true; data: PlanSnapshot } | { ok: false; error
 // inputs fall back to 'maybe'.
 
 /** Map an app domain priority string to the compact wire {@link PickPriority}. */
-export function toPickPriority(appPriority: string): PickPriority {
+function toPickPriority(appPriority: string): PickPriority {
   if (appPriority === 'must') return 'must';
   if (appPriority === 'want-to-see' || appPriority === 'want') return 'want';
   return 'maybe';

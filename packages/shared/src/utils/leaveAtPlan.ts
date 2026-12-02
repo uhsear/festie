@@ -10,7 +10,7 @@ export const DEFAULT_WALK_MIN = 5;
 /** Minimum minutes each set must keep inside the overlap, after the walk. */
 export const MIN_SET_MIN = 10;
 
-export interface LeaveAtPlan {
+interface LeaveAtPlan {
   kind: 'plan';
   /** Starts first: stay here until `leaveAtMs`. */
   stayAt: FestivalSet;
@@ -26,13 +26,13 @@ export interface LeaveAtPlan {
   leaveAtLabel: string;
 }
 
-export interface HardChoice {
+interface HardChoice {
   kind: 'hard';
   /** Minutes both sets run at once. */
   overlapMin: number;
 }
 
-export interface LeaveAtInput {
+interface LeaveAtInput {
   a: FestivalSet;
   b: FestivalSet;
   days: FestivalDay[];

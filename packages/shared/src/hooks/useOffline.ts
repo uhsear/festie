@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useUIStore } from '../stores/uiStore';
 
-export interface UseOfflineReturn {
+interface UseOfflineReturn {
   isOffline: boolean;
   pendingSync: number;
 }

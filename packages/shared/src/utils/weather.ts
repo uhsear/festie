@@ -8,7 +8,7 @@ export type WeatherForecast =
       hourly: { times: string[]; temp: number[]; precipChance: number[]; weatherCode: number[] };
     };
 
-export interface WeatherHour { label: string; temp: string; precipChance: number; a11y: string }
+interface WeatherHour { label: string; temp: string; precipChance: number; a11y: string }
 export interface WeatherNow {
   temp: string;
   condition: string;

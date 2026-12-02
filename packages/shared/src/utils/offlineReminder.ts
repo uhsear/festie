@@ -13,7 +13,7 @@ export function offlineReminderId(festivalId: string): string {
   return `festie-offline-pack-${festivalId}`;
 }
 
-export interface QuietHours {
+interface QuietHours {
   dndStart?: string | null;
   dndEnd?: string | null;
   dndTimeZone?: string | null;
