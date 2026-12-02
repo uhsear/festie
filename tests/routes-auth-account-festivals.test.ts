@@ -1453,7 +1453,7 @@ describe('routes/account.js — createAccountRoutes', () => {
             ]),
           },
           crews: {
-            listForUser: mock.fn(async () => [
+            listByUser: mock.fn(async () => [
               { id: 'c-1', name: 'Crew One', festivalId: 'f-1', role: 'member', joinedAt: '2026-01-01' },
             ]),
           },
