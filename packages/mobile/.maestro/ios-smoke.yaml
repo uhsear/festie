@@ -10,6 +10,8 @@ onFlowComplete:
 env:
   TEST_USERNAME: ${TEST_USERNAME || MAESTRO_TEST_USERNAME}
   TEST_PASSWORD: ${TEST_PASSWORD || MAESTRO_TEST_PASSWORD}
+  # The test account's crew is on edc-orlando-2026; crew-plan shows 'Meet up' only for the crew's festival.
+  FESTIVAL_ID: ${FESTIVAL_ID || 'edc-orlando-2026'}
 ---
 - launchApp:
     clearState: true
@@ -29,17 +31,15 @@ env:
     visible:
       id: "festival-card-.*"
     timeout: 30000
-- assertVisible:
-    id: "festival-card-fk-2026"
 - takeScreenshot: screenshots/02-festival-picker
 # At large Dynamic Type a festival card is taller than half the screen and its
 # centre sits under the tab bar, so a plain tap lands on a tab. Centre it first.
 - scrollUntilVisible:
     element:
-      id: "festival-card-fk-2026"
+      id: "festival-card-${FESTIVAL_ID}"
     centerElement: true
 - tapOn:
-    id: "festival-card-fk-2026"
+    id: "festival-card-${FESTIVAL_ID}"
 - extendedWaitUntil:
     visible:
       text: "Timeline|Cards"

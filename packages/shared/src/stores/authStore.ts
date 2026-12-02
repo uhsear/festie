@@ -23,7 +23,7 @@ import {
   ProviderSignupCompleteRequest,
 } from '../types';
 
-export interface AuthState {
+interface AuthState {
   user: User | null;
   userToken: string | null;
   isAdmin: boolean;
@@ -36,7 +36,7 @@ export interface AuthState {
   sessionChecked: boolean;
 }
 
-export interface AuthActions {
+interface AuthActions {
   login: (request: LoginRequest) => Promise<{ reactivated: boolean }>;
   register: (request: RegisterRequest) => Promise<{ emailVerificationSent: boolean }>;
   /** Neither provider action writes `error`; the caller maps the thrown error. */
@@ -66,7 +66,7 @@ export interface AuthActions {
   setError: (error: string | null) => void;
 }
 
-export type AuthStore = AuthState & AuthActions;
+type AuthStore = AuthState & AuthActions;
 
 /** True for a network error, 429 or 5xx: not an auth verdict, so keep the session. */
 export function isTransientAuthError(err: unknown): boolean {

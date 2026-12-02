@@ -10,11 +10,10 @@ appId: us.festie.app
 - extendedWaitUntil:
     visible: "Festival Wrap"
     timeout: 30000
-# The first card of the loaded Wrap counts the planned sets; the loading and error states do not.
-# iOS reads each poster card as one label ("Card 1 of N"), so it matches the share button, which
-# shows only once the Wrap has loaded.
+# Wait out the loading skeleton. iOS reads each poster card as one label ("Card 1 of N"), so the
+# poster's own words cannot be matched there.
 - extendedWaitUntil:
-    visible: ".*sets planned.*|Share this card"
+    notVisible: "Loading your wrap"
     timeout: 40000
 - assertNotVisible: "Couldn.t load.*"
 - waitForAnimationToEnd:

@@ -8,7 +8,8 @@ tags:
 env:
   TEST_USERNAME: ${TEST_USERNAME}
   TEST_PASSWORD: ${TEST_PASSWORD}
-  FESTIVAL_ID: ${FESTIVAL_ID || 'fk-2026'}
+  # The test account's crew is on edc-orlando-2026; crew-plan shows 'Meet up' only for the crew's festival.
+  FESTIVAL_ID: ${FESTIVAL_ID || 'edc-orlando-2026'}
 ---
 - launchApp:
     clearState: true
