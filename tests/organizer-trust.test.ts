@@ -89,9 +89,9 @@ describe('the announcer pushes only a row that asks for it', () => {
 });
 
 describe('Integration: organizer trust tier', { skip, concurrency: 1 }, () => {
-  const servers: any[] = [];
+  const servers: TestServer[] = [];
   afterEach(async () => {
-    while (servers.length > 0) await servers.pop().close();
+    while (servers.length > 0) await servers.pop()?.close();
   });
   after(() => {
     if (skip) console.log('organizer-trust: database half skipped (TEST_DATABASE_URL not set)');

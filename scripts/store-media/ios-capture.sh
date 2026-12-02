@@ -91,12 +91,6 @@ record() {
   [ -s "$RAW_VIDEO/$name.mp4" ] || { echo "::error::Clip $name was not recorded"; rc=1; }
 }
 
-backend_up() {
-  for _ in $(seq 1 100); do curl -fsS http://127.0.0.1:4000/api/ready >/dev/null 2>&1 && return 0; sleep 3; done
-  echo "::error::The backend did not come back after the offline frame"
-  rc=1
-}
-
 xcrun simctl privacy "$UDID" grant location us.festie.app || true
 device_fix
 # The crew's map dots are live positions, which the server drops after two minutes. Post them for
@@ -125,18 +119,6 @@ shoot 05-leave-at store-android/leave-at.yaml
 shoot 07-expenses store-android/money.yaml
 shoot 08-wrap store-android/wrap.yaml # the ended festival's Wrap; the flow rejects the error state
 
-# Shot 6 goes last among the stills: the backend stops, so the app's next request fails as it does
-# with no network, and the app queues the pick behind its offline banner.
-link festie://cards 'Ninth Floor Collective.*' || rc=1
-backend_pid=$(lsof -ti tcp:4000 -sTCP:LISTEN | head -n 1)
-kill "$backend_pid"
-shoot 06-offline store-android/offline.yaml
-DATABASE_URL="$SEED_DATABASE_URL" REDIS_URL=redis://localhost:6379 PORT=4000 \
-  RATE_LIMIT_MAX=100000 PROFILE_RATE_LIMIT_MAX=100000 OVERLAP_RATE_LIMIT_MAX=100000 nohup npm start >> "$ROOT/backend-restart.log" 2>&1 &
-backend_up
-link festie://cards 'Ninth Floor Collective.*' || rc=1
-sleep 10 # lets the queued pick sync before the clips start
-
 # Preview clips. Beats 1 and 2 show the two Must taps, so the two clash picks are removed first.
 psql "$SEED_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL' || rc=1
 UPDATE festival_profiles
@@ -160,6 +142,14 @@ device_fix
 # The set link can take a minute to open, so it opens before the recording starts.
 link festie://set/demo-moonlit-orchard-ninth-floor-collective 'Your pick' || rc=1
 record beat-5 store-android/beat-5.yaml
+
+# Shot 6 goes last of all: the backend stops, so the app's next request fails as it does with no
+# network, and the app queues the pick behind its offline banner. After a backend restart the app
+# came back signed out, so nothing runs after this frame.
+link festie://cards 'Ninth Floor Collective.*' || rc=1
+backend_pid=$(lsof -ti tcp:4000 -sTCP:LISTEN | head -n 1)
+kill "$backend_pid"
+shoot 06-offline store-android/offline.yaml
 
 kill "$dots_pid" 2>/dev/null
 echo "Crew position posts:"

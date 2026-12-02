@@ -67,7 +67,7 @@ interface ReengagementExecutor {
   sendDaysOut: (festivalId: string) => Promise<any>;
 }
 
-export interface ReengagementQueueDeps {
+interface ReengagementQueueDeps {
   executor: ReengagementExecutor;
   log?: any;
   redisUrl?: string;

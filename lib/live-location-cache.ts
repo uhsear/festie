@@ -66,7 +66,7 @@ export function clampCapturedAt(capturedAt: any, serverNow: number, serverNowIso
 }
 
 /** The sender-supplied fields of one live fix, as validated by the socket and HTTP schemas. */
-export interface PeerUpdateFix {
+interface PeerUpdateFix {
   lat: number;
   lng: number;
   accuracy?: number;
@@ -187,12 +187,12 @@ export async function readLivePosition(
 }
 
 /** A raw cache entry as read back from the Redis hash (value is JSON text). */
-export interface SnapshotEntry {
+interface SnapshotEntry {
   userId: string;
   value: string | Record<string, unknown> | null | undefined;
 }
 
-export interface AssembleSnapshotOptions {
+interface AssembleSnapshotOptions {
   /** Epoch ms "now" used for the staleness cutoff. */
   now: number;
   /** Exclude this user (the requester renders their own marker locally). */

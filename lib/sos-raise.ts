@@ -17,7 +17,7 @@ export function coarse(n: number): number {
   return Math.round(n * 1e4) / 1e4;
 }
 
-export interface SosRaiseInput {
+interface SosRaiseInput {
   crewId: string;
   userId: string;
   username: string;

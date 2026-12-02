@@ -845,6 +845,33 @@ describe('lineup-import P6: day moves, display names, links', { skip }, () => {
     }
   });
 
+  test('a day swap puts each moved set last on its new day, in file order, and undo restores both', async () => {
+    const { server, admin } = await adminServer();
+    const set = (row: number, artist: string, day: string) => ({ row, artist, stage: 'Main Stage', day, startTime: `${row + 10}:00`, endTime: `${row + 10}:45` });
+    const created = await postImport(server, admin, FEST_ID, {
+      rows: [set(2, 'DJ Alpha', 'Friday'), set(3, 'DJ Beta', 'Friday'), set(4, 'DJ Gamma', 'Saturday'), set(5, 'DJ Delta', 'Saturday')], skipSpotify: true,
+    }).expect(200);
+    const [alphaId, betaId, gammaId, deltaId] = created.body.data.result.rows.map((r: { setId: string }) => r.setId);
+    const read = () => withPool(async (pool) => (await pool.query(
+      `SELECT artist, day_index, sort_order FROM festival_sets WHERE festival_id = $1 ORDER BY artist`, [FEST_ID])).rows.map((r) => [r.artist, r.day_index, r.sort_order]));
+    const before = await read();
+    const moved = await postImport(server, admin, FEST_ID, {
+      rows: [
+        { ...set(2, 'DJ Alpha', 'Saturday'), setId: alphaId },
+        { ...set(4, 'DJ Gamma', 'Friday'), setId: gammaId },
+        { ...set(3, 'DJ Beta', 'Saturday'), setId: betaId },
+        { ...set(5, 'DJ Delta', 'Friday'), setId: deltaId },
+      ],
+      updateExisting: true, moveDays: true, skipSpotify: true,
+    }).expect(200);
+    const swapped = await read();
+    const order = (day: number) => swapped.filter((r) => r[1] === day).sort((a, b) => (a[2] as number) - (b[2] as number)).map((r) => r[0]);
+    assert.deepEqual(order(0), ['DJ Gamma', 'DJ Delta']);
+    assert.deepEqual(order(1), ['DJ Alpha', 'DJ Beta']);
+    await undoImport(server, admin, FEST_ID, moved.body.data.result.importId).expect(200);
+    assert.deepEqual((await read()).map((r) => [r[0], r[1]]), before.map((r) => [r[0], r[1]]));
+  });
+
   test('writes the display name and one link per platform, and undo puts the old name back', async () => {
     const { server, admin } = await adminServer();
     const first = await postImport(server, admin, FEST_ID, {

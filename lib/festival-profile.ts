@@ -6,7 +6,7 @@
 // crew creates the profile in the crew's festival on the server, which serves
 // web, mobile and offline replays from one place.
 
-export type EnsureFestivalProfileResult =
+type EnsureFestivalProfileResult =
   | { profile: any; user: any; error?: undefined }
   | { error: 'limit' }
   | { error: 'user-missing' }

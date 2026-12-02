@@ -20,7 +20,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
  * RULE: squish-for-small-controls (PressableScale), fade/ripple-for-large-surfaces
  * (AppPressable). Cards keep the opacity/ripple feel; buttons/chips/pills squish.
  */
-export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
+interface PressableScaleProps extends Omit<PressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
   /** Scale while pressed. Defaults to the shared `pressScale` token (0.96). */
   pressedScale?: number;

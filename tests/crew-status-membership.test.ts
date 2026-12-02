@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 import createCrewsStore from '../lib/db/stores/crews.js';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import type { TestServer } from './_boot-server';
 
 // The shared helpers exit the process without a test database, so load them only when it exists.
 const helpers = skip ? null : await import('./_integration-helpers');
@@ -38,9 +39,9 @@ describe('crewStatus membership queries (stub pool, no database)', () => {
 });
 
 describe('crew status hides members who left (database)', { concurrency: 1, skip }, () => {
-  const servers: any[] = [];
+  const servers: TestServer[] = [];
   afterEach(async () => {
-    while (servers.length > 0) await servers.pop().close();
+    while (servers.length > 0) await servers.pop()?.close();
   });
 
   test('after a member leaves, GET /crews/:id/status lists only the remaining member', async () => {

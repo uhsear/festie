@@ -2,7 +2,7 @@ import { Switch } from 'react-native';
 import type { SwitchProps } from 'react-native';
 import { useTokens } from '../hooks/useTokens';
 
-export interface AppSwitchProps extends SwitchProps {
+interface AppSwitchProps extends SwitchProps {
   tone?: 'aqua' | 'amber';
 }
 

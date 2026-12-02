@@ -19,6 +19,7 @@ import { bootServer } from './_boot-server';
 import { serializeExportCrewProfile } from '../lib/helpers/export-utils.js';
 import { fileURLToPath } from 'url';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import type { TestServer } from './_boot-server';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -136,11 +137,11 @@ async function joinFestival(server: any, userToken: any) {
   return res.body.data;
 }
 
-const servers: any[] = [];
+const servers: Pick<TestServer, 'close'>[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
-    try { await s.close(); } catch (_) { /* best-effort */ }
+    try { await s?.close(); } catch (_) { /* best-effort */ }
   }
 });
 

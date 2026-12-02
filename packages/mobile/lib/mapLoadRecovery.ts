@@ -9,7 +9,7 @@
 // first failure remounts once, and only a second failure shows "The map didn't load".
 
 /** Automatic remounts allowed before the banner and "Retry map" button show. */
-export const MAX_AUTO_REMOUNTS = 1;
+const MAX_AUTO_REMOUNTS = 1;
 /** Load window for the first WebView of a cold app (WebView and renderer start are slow). */
 export const COLD_LOAD_TIMEOUT_MS = 15000;
 /** Load window for the remounted WebView, which starts on a warm WebView provider. */
@@ -34,7 +34,7 @@ export type RecoveryEvent =
   | { type: 'retry' };
 
 /** none: ignore. remount: new WebView key. fallback: show the banner. reload: manual retry. */
-export type RecoveryAction = 'none' | 'remount' | 'fallback' | 'reload';
+type RecoveryAction = 'none' | 'remount' | 'fallback' | 'reload';
 
 export function loadTimeoutMs(state: RecoveryState): number {
   return state.remounts === 0 ? COLD_LOAD_TIMEOUT_MS : WARM_LOAD_TIMEOUT_MS;

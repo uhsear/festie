@@ -83,7 +83,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
  * links reopen the same view. The edit form itself (stages, days, per-set artist rows) is
  * split into FestivalEditForm → DayEditor → SetEditor.
  */
-export interface AdminFestivalsProps {
+interface AdminFestivalsProps {
   /**
    * `organizer` is the /manage page of an organization member (plan-v3 5.5): the same editor over the organizer
    * API, with the admin-only controls left out. Admins never pass it.

@@ -8,13 +8,14 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { after, afterEach, describe, test } from 'node:test';
 import { skip } from './_test-schema';
+import type { TestServer } from './_boot-server';
 
 const h: any = skip ? null : await import('./_integration-helpers');
 const o: any = skip ? null : await import('./_organizer-helpers');
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
-  while (servers.length > 0) await servers.pop().close();
+  while (servers.length > 0) await servers.pop()?.close();
 });
 after(() => {
   if (skip) console.log('organizer-isolation: skipped (TEST_DATABASE_URL not set)');

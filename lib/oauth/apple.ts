@@ -10,7 +10,7 @@ import { SignJWT, importPKCS8, type CryptoKey } from 'jose';
 const APPLE_ORIGIN = 'https://appleid.apple.com';
 const TIMEOUT_MS = 8000;
 
-export interface AppleClientConfig {
+interface AppleClientConfig {
   APPLE_TEAM_ID: string;
   APPLE_SIGNIN_KEY_ID: string;
   APPLE_SIGNIN_KEY_PATH: string;

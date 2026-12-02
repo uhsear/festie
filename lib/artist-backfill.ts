@@ -713,7 +713,7 @@ function countPlan(owners: Owner[], festivals: FestivalInfo[], changed: Owner[],
 
 // ── Apply ──────────────────────────────────────────────────────────────────────────────────────
 
-export interface ApplyResult {
+interface ApplyResult {
   runId: string;
   festivalsWritten: string[];
   festivalsSkipped: Array<{ festivalId: string; reason: string }>;
@@ -934,7 +934,7 @@ export async function runBackfill(pool: Pool, options: { runId?: string } = {}) 
 
 // ── Verify ─────────────────────────────────────────────────────────────────────────────────────
 
-export interface VerifyCheck {
+interface VerifyCheck {
   name: string;
   ok: boolean;
   details: string[];

@@ -39,7 +39,7 @@ interface QueuedMutation {
   createdAt: number;
 }
 
-export interface UseOfflineQueueReturn {
+interface UseOfflineQueueReturn {
   queueMutation: (mutation: Omit<QueuedMutation, 'status' | 'retries' | 'createdAt'>) => Promise<string>;
   pendingCount: number;
   processQueue: (

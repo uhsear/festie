@@ -5,7 +5,7 @@ import { useHaptics } from './useHaptics';
 const AXIS_LOCK_PX = 8;
 const PROGRESS_LEVELS = 20;
 
-export interface UsePullToRefreshReturn {
+interface UsePullToRefreshReturn {
   pullProgress: number;
   isRefreshing: boolean;
   bind: {
@@ -16,7 +16,7 @@ export interface UsePullToRefreshReturn {
   };
 }
 
-export interface UsePullToRefreshProps {
+interface UsePullToRefreshProps {
   /**
    * Threshold in pixels to trigger refresh (default: 80)
    */

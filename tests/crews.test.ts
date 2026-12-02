@@ -26,6 +26,7 @@ import { Pool } from 'pg';
 import { bootServer } from './_boot-server';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
 import { ioEmitter } from './_io-emitter';
+import type { TestServer } from './_boot-server';
 
 const TRUSTED_MUTATION_HEADER = 'x-festie-request';
 
@@ -145,11 +146,11 @@ async function createCrew(server: any, token: any, name = `Crew ${Date.now()}-${
   return res.body.data;
 }
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
-    try { await s.close(); } catch (_) { /* noop */ }
+    try { await s?.close(); } catch (_) { /* noop */ }
   }
 });
 

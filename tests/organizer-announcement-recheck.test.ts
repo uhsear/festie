@@ -14,9 +14,9 @@ import { skip } from './_test-schema';
 const h: any = skip ? null : await import('./_integration-helpers');
 const o: any = skip ? null : await import('./_organizer-helpers');
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
-  while (servers.length > 0) await servers.pop().close();
+  while (servers.length > 0) await servers.pop()?.close();
 });
 after(() => {
   if (skip) console.log('organizer-announcement-recheck: skipped (TEST_DATABASE_URL not set)');

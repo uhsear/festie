@@ -71,7 +71,7 @@ export function todayInZone(timeZone: string | null | undefined, now: Date = new
   return now.toISOString().slice(0, 10);
 }
 
-export interface LineupIssue {
+interface LineupIssue {
   code: 'lineup_duplicate' | 'lineup_id_duplicate';
   message: string;
 }
@@ -216,7 +216,7 @@ export function coverLineup(lineup: any[], days: any[], separator: string): Reco
   return cover;
 }
 
-export interface ActsDayCoverage {
+interface ActsDayCoverage {
   /** Acts that are not cancelled, plus the sets that no listed act covers. */
   actsTotal: number;
   /** Acts on the timetable or with a day of their own. Every set sits on a day. */
@@ -249,7 +249,7 @@ export function actsDayCoverage(festival: any): ActsDayCoverage {
   return { actsTotal, actsWithDay };
 }
 
-export type ScheduleProgress = 'times' | 'days' | 'lineup';
+type ScheduleProgress = 'times' | 'days' | 'lineup';
 
 /** How far a festival's schedule has come, for the picker badge. Null when it has no acts at all. */
 export function scheduleProgress(festival: any): ScheduleProgress | null {

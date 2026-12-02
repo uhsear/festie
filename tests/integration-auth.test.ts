@@ -19,12 +19,12 @@ import {
   setCookies,
 } from './_integration-helpers';
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 
 afterEach(async () => {
   while (servers.length > 0) {
     const server = servers.pop();
-    await server.close();
+    await server?.close();
   }
 });
 
@@ -386,7 +386,7 @@ describe('Password Boundary Validation', { concurrency: 1 }, () => {
 // userAuthRateLimits Stale Entry Cleanup (v1.7.3)
 // ============================================================================
 describe('userAuthRateLimits stale entry cleanup', { concurrency: 1 }, () => {
-  const servers: any[] = [];
+  const servers: TestServer[] = [];
   afterEach(async () => { mock.timers.reset(); for (const s of servers) await s.close().catch(() => {}); servers.length = 0; });
 
   test('stale entries are purged after 2× the auth rate limit window', async () => {

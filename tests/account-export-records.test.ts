@@ -13,6 +13,7 @@ import express from 'express';
 import request from 'supertest';
 import createAccountRoutes from '../routes/account';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import type { TestServer } from './_boot-server';
 
 // The shared helpers exit the process without a test database, so load them only when it exists.
 const helpers = skip ? null : await import('./_integration-helpers');
@@ -373,9 +374,9 @@ describe('account export 1.2 records (stub pool, no database)', () => {
 });
 
 describe('account export 1.2 records (database)', { concurrency: 1, skip }, () => {
-  const servers: any[] = [];
+  const servers: TestServer[] = [];
   afterEach(async () => {
-    while (servers.length > 0) await servers.pop().close();
+    while (servers.length > 0) await servers.pop()?.close();
   });
 
   test('exports every record of the user and nothing private of another member', async () => {

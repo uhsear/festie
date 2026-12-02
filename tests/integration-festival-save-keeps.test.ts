@@ -161,11 +161,11 @@ function rowsFor(table: string, cols: string) {
   });
 }
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     try {
-      await servers.pop().close();
+      await servers.pop()?.close();
     } catch (_) {
       /* best-effort */
     }

@@ -58,7 +58,7 @@ export function invalidateCrewMoney(qc: QueryClient, crewId: string): void {
   }
 }
 
-export const queryPersister = createSyncStoragePersister({
+const queryPersister = createSyncStoragePersister({
   storage: typeof window !== 'undefined' ? window.localStorage : undefined,
   key: STORAGE_KEY,
 });

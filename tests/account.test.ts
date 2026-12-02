@@ -15,6 +15,7 @@ import { Pool } from 'pg';
 import { bootServer } from './_boot-server';
 import createAccountRoutes from '../routes/account';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import type { TestServer } from './_boot-server';
 
 const DEFAULT_PASSWORD = 'Str0ngTest!Pw';
 const TRUSTED_MUTATION_HEADER = 'x-festie-request';
@@ -77,12 +78,12 @@ function uniqueUsername(prefix: string) {
   return `${prefix}-${RUN_TAG}-${userCounter}`.slice(0, 30);
 }
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
     try {
-      await s.close();
+      await s?.close();
     } catch (_) {
       /* noop */
     }

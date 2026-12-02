@@ -10,7 +10,7 @@ export interface Day {
   sets: SetRow[];
 }
 
-export interface DayEditorProps {
+interface DayEditorProps {
   day: Day;
   stages: Stage[];
   separator?: string;

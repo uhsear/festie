@@ -11,6 +11,7 @@ import { afterEach, describe, it } from 'node:test';
 
 import createNotificationsStore from '../lib/db/stores/notifications.js';
 import { TEST_DATABASE_URL, skip } from './_test-schema';
+import type { TestServer } from './_boot-server';
 
 // The shared helpers exit the process without a test database, so load them only when it exists.
 const helpers = skip ? null : await import('./_integration-helpers');
@@ -18,9 +19,9 @@ const helpers = skip ? null : await import('./_integration-helpers');
 const runTag = () => Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
 
 describe('GET /notifications/history (database)', { concurrency: 1, skip }, () => {
-  const servers: any[] = [];
+  const servers: TestServer[] = [];
   afterEach(async () => {
-    while (servers.length > 0) await servers.pop().close();
+    while (servers.length > 0) await servers.pop()?.close();
   });
 
   it('returns only inbox rows, newest first, and data holds only the four allowed keys', async () => {

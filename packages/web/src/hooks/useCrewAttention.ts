@@ -3,7 +3,7 @@ import { api } from '@festie/shared';
 import { useAuthStore, useCrewStore, useUIStore } from '@festie/shared/stores';
 import { crewTabBadge } from '@festie/shared/utils';
 
-export type AttentionPoll = { id: string; closed?: boolean; votes?: { user_id?: string | null }[] };
+type AttentionPoll = { id: string; closed?: boolean; votes?: { user_id?: string | null }[] };
 type Balance = { userId: string; balance: number };
 
 export const pollsQueryOptions = (crewId: string | undefined) => ({

@@ -23,7 +23,7 @@ import { registerUser } from './_integration-helpers';
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
-    try { await s.close(); } catch {}
+    try { await s?.close(); } catch {}
   }
 });
 

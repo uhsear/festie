@@ -16,9 +16,9 @@ const h: any = skip ? null : await import('./_integration-helpers');
 const o: any = skip ? null : await import('./_organizer-helpers');
 
 const ORG = '/api/v1/manage/organizations/org-a';
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
-  while (servers.length > 0) await servers.pop().close();
+  while (servers.length > 0) await servers.pop()?.close();
 });
 
 async function boot(overrides: Record<string, any> = {}) {

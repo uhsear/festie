@@ -1,6 +1,6 @@
 import React from 'react';
 
-export interface PickDistributionProps {
+interface PickDistributionProps {
   must: number;
   want: number;
   maybe: number;

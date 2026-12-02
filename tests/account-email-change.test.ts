@@ -219,12 +219,12 @@ function resetPassword(server: TestServer, token: string) {
     .send({ token, newPassword: 'N3wStr0ng!Pw22', confirmPassword: 'N3wStr0ng!Pw22' });
 }
 
-const servers: any[] = [];
+const servers: TestServer[] = [];
 afterEach(async () => {
   while (servers.length > 0) {
     const s = servers.pop();
     try {
-      await s.close();
+      await s?.close();
     } catch {
       /* noop */
     }
