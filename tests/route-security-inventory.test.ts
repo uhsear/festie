@@ -101,7 +101,7 @@ const HAND_VALIDATED_QUERY: Record<string, string> = {
 const REQUIRE_RECENT_AUTH = [
   'admin-users.ts POST /users/:id/roles', 'admin-users.ts DELETE /users/:id/roles/:role', 'admin-users.ts POST /users/:id/reset-link',
   'admin-users.ts PUT /users/:id/reset-password', 'admin-users.ts DELETE /users/:id', 'admin-bulk.ts DELETE /crews/:id',
-  'admin-bulk.ts POST /bulk/deactivate', 'admin-bulk.ts POST /bulk/archive-festivals', 'festivals.ts DELETE /:id',
+  'admin-bulk.ts POST /bulk/deactivate', 'admin-bulk.ts POST /bulk/archive-festivals', 'festival-lifecycle.ts DELETE /:id',
   'identities.ts POST /identities/:provider', 'identities.ts DELETE /identities/:provider', 'identities.ts POST /set-password',
   'organizations.ts POST /:id/members', 'organizations.ts PUT /:id/members/:userId', 'organizations.ts DELETE /:id/members/:userId',
   'organizations.ts DELETE /:id/pending-members/:email',
