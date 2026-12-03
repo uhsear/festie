@@ -12,7 +12,9 @@ import { useToast } from '../../lib/toastContext';
 import EmptyState from '../ui/EmptyState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
+import Button from '../ui/Button';
 import { adminKeys, useArtistSuggestions } from './adminQueries';
+import { useAdminSearch } from './useAdminSearch';
 
 type Action = { kind: 'accept' | 'reject'; suggestion: ArtistSuggestion } | null;
 
@@ -35,6 +37,7 @@ export default function AdminArtistSuggestions() {
   const queryClient = useQueryClient();
   const { toast, toastError } = useToast();
   const suggestions = useArtistSuggestions();
+  const [, setAdminSearch] = useAdminSearch();
   const [action, setAction] = useState<Action>(null);
   const [busy, setBusy] = useState(false);
 
@@ -89,6 +92,9 @@ export default function AdminArtistSuggestions() {
         <p className="text-sm text-text-muted">
           Until you decide, every festival keeps the artist&apos;s current details. Accepting changes the artist everywhere it plays.
         </p>
+        <Button size="sm" variant="secondary" onClick={() => setAdminSearch({ tab: 'artists' })}>
+          Open the Artists tab
+        </Button>
         {list.length === 0 ? (
           <EmptyState icon={<SearchX className="h-9 w-9" aria-hidden="true" />} title="No artist suggestions are waiting." />
         ) : (

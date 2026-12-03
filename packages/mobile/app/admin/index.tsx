@@ -28,6 +28,7 @@ import {
   describeHealth,
   healthDetailRows,
   searchAdminTargets,
+  type AdminTarget,
   toggleSelection,
   bulkConfirmCopy,
   summarizeBulkResults,
@@ -223,13 +224,13 @@ export default function AdminScreen() {
   );
 
   const openTarget = useCallback(
-    (target: { kind: 'festival' | 'crew' | 'user'; id: string; label: string }) => {
+    (target: AdminTarget) => {
       if (target.kind === 'festival') {
         router.push(`/admin/festival-edit?id=${encodeURIComponent(target.id)}`);
       } else if (target.kind === 'crew') {
         const crew = crews?.find((c) => c.id === target.id);
         router.push(`/admin/crews?q=${encodeURIComponent(crew?.inviteCode || target.label)}`);
-      } else {
+      } else if (target.kind === 'user') {
         router.push(`/admin/users?q=${encodeURIComponent(target.id)}`);
       }
     },
@@ -552,7 +553,7 @@ export default function AdminScreen() {
             ))}
           </View>
           <Text style={styles.webNote}>
-            Organizations, artist backfill and the artist review queue are on the web admin.
+            Organizations, the artist repository and the artist review queue are on the web admin.
           </Text>
           <TouchableOpacity
             style={styles.webNoteLink}

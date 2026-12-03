@@ -1,10 +1,11 @@
 import { useCallback } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
-export const ADMIN_TABS = ['dashboard', 'festivals', 'users', 'crews', 'audit', 'analytics', 'backfill', 'review', 'organizations', 'reports'] as const;
+export const ADMIN_TABS = ['dashboard', 'festivals', 'users', 'crews', 'audit', 'analytics', 'artists', 'review', 'organizations', 'reports'] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
 const ADMIN_VIEWS = ['edit', 'map', 'import'] as const;
+const ADMIN_SECTIONS = ['artists'] as const;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
 
 export type AdminSearch = {
@@ -12,6 +13,8 @@ export type AdminSearch = {
   festival?: string;
   view?: (typeof ADMIN_VIEWS)[number];
   q?: string;
+  /** Opens the Artist suggestions section of the Organizations tab. */
+  section?: (typeof ADMIN_SECTIONS)[number];
   /** T35 user detail deep link. */
   user?: string;
   /** T35 preview deep link. */
@@ -24,6 +27,7 @@ const asId = (v: unknown): string | undefined => (typeof v === 'string' && ID_PA
 export function parseAdminSearch(raw: Record<string, unknown>): AdminSearch {
   const tab = ADMIN_TABS.find((t) => t === raw.tab);
   const view = ADMIN_VIEWS.find((v) => v === raw.view);
+  const section = ADMIN_SECTIONS.find((v) => v === raw.section);
   const festival = asId(raw.festival);
   const user = asId(raw.user);
   const preview = asId(raw.preview);
@@ -33,6 +37,7 @@ export function parseAdminSearch(raw: Record<string, unknown>): AdminSearch {
     ...(festival && { festival }),
     ...(view && { view }),
     ...(q && q.length <= 200 && { q }),
+    ...(section && { section }),
     ...(user && { user }),
     ...(preview && { preview }),
   };

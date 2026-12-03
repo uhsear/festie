@@ -47,6 +47,30 @@ describe('searchAdminTargets', () => {
     expect(u).toEqual([{ kind: 'user', id: 'sam', label: 'Search users for "sam"', hint: 'Opens the user list' }]);
   });
 
+  it('adds artist, organization and report groups', () => {
+    const more = {
+      ...data,
+      artists: [{ id: 'a1', name: 'Samba Kid', label: 'UK' }],
+      organizations: [
+        { id: 'o1', name: 'Sam Venue', kind: 'venue', status: 'active' },
+        { id: 'o2', name: 'Other Org', kind: 'promoter', status: 'active' },
+      ],
+      reports: [
+        { id: 'r1', reportedUsername: 'samuel', reporterUsername: 'amy', crewName: 'Sam Squad', reason: 'spam', details: '' },
+        { id: 'r2', reportedUsername: 'bob', reporterUsername: 'amy', crewName: 'Other', reason: 'spam', details: 'x' },
+      ],
+    };
+    const r = searchAdminTargets('sam', more);
+    expect(r.filter((t) => t.kind === 'artist')).toEqual([{ kind: 'artist', id: 'a1', label: 'Samba Kid', hint: 'UK' }]);
+    expect(r.filter((t) => t.kind === 'organization')).toEqual([
+      { kind: 'organization', id: 'o1', label: 'Sam Venue', hint: 'venue · active' },
+    ]);
+    expect(r.filter((t) => t.kind === 'report').map((t) => t.id)).toEqual(['r1']);
+    expect(searchAdminTargets('o sam', more).map((t) => t.kind)).toEqual(['organization']);
+    expect(searchAdminTargets('r sam', more).map((t) => t.kind)).toEqual(['report']);
+    expect(searchAdminTargets('a sam', more).map((t) => t.kind)).toEqual(['artist']);
+  });
+
   it('holds the limit', () => {
     const many = {
       festivals: Array.from({ length: 9 }, (_, i) => ({ id: `f${i}`, name: `Fest ${i}` })),

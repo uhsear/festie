@@ -15,6 +15,7 @@ import EmptyState from '../ui/EmptyState';
 import { cn } from '../../lib/utils';
 import { INPUT_CLASS } from './adminStyles';
 import { adminKeys, useOrganizations, useReviewQueue } from './adminQueries';
+import { useAdminSearch } from './useAdminSearch';
 import AdminOrganizationDetail from './AdminOrganizationDetail';
 import AdminReviewQueue from './AdminReviewQueue';
 import AdminArtistSuggestions from './AdminArtistSuggestions';
@@ -57,7 +58,8 @@ export default function AdminOrganizations() {
   const { askPassword, reauthDialog } = useReauthPrompt();
   const orgs = useOrganizations();
   const queue = useReviewQueue();
-  const [section, setSection] = useState<Section>('organizations');
+  const [{ section: linkedSection }] = useAdminSearch();
+  const [section, setSection] = useState<Section>(linkedSection ?? 'organizations');
   const [openId, setOpenId] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [ownerless, setOwnerless] = useState(false);

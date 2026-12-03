@@ -21,6 +21,12 @@ describe('parseAdminSearch', () => {
     expect(parseAdminSearch({ q: 'x'.repeat(200) }).q).toHaveLength(200);
   });
 
+  it('keeps the artists tab and the artists section, and drops the retired backfill tab', () => {
+    expect(parseAdminSearch({ tab: 'artists', q: 'Avello' })).toEqual({ tab: 'artists', q: 'Avello' });
+    expect(parseAdminSearch({ tab: 'organizations', section: 'artists' })).toEqual({ tab: 'organizations', section: 'artists' });
+    expect(parseAdminSearch({ tab: 'backfill', section: 'nope' })).toEqual({});
+  });
+
   it('drops unknown keys', () => {
     expect(parseAdminSearch({ tab: 'users', evil: '1' })).toEqual({ tab: 'users' });
   });

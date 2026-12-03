@@ -19,9 +19,12 @@ import ArtistMerge from './ArtistMerge';
 import SpotifyCandidates from './SpotifyCandidates';
 
 interface FestivalArtistsProps {
-  festivalId: string;
-  festivalName: string;
-  onClose: () => void;
+  /** Leave out with `festivalName` and `onClose` for the global repository: the festival-only controls are hidden. */
+  festivalId?: string;
+  festivalName?: string;
+  onClose?: () => void;
+  /** Starts the All artists search with this name. */
+  initialQuery?: string;
 }
 
 type Scope = 'festival' | 'all' | 'duplicates';
@@ -47,13 +50,13 @@ const SEARCH_DELAY_MS = 300;
  * past ones too, so the first save of an artist on other festivals asks "Change it everywhere?".
  * Each row saves on its own. "Find Spotify links" opens the candidate picker: nothing is linked without a pick.
  */
-export default function FestivalArtists({ festivalId, festivalName, onClose }: FestivalArtistsProps) {
+export default function FestivalArtists({ festivalId, festivalName = '', onClose, initialQuery = '' }: FestivalArtistsProps) {
   const [artists, setArtists] = useState<AdminArtistRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [reloading, setReloading] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [scope, setScope] = useState<Scope>('festival');
-  const [query, setQuery] = useState('');
+  const [scope, setScope] = useState<Scope>(festivalId ? 'festival' : 'all');
+  const [query, setQuery] = useState(initialQuery);
   const [noLinksOnly, setNoLinksOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -70,7 +73,7 @@ export default function FestivalArtists({ festivalId, festivalName, onClose }: F
   const load = useCallback(async () => {
     const mine = ++latestLoad.current;
     const list =
-      scope === 'festival'
+      scope === 'festival' && festivalId
         ? await listFestivalArtists(festivalId)
         : scope === 'duplicates'
           ? await listDuplicateArtists()
@@ -143,6 +146,7 @@ export default function FestivalArtists({ festivalId, festivalName, onClose }: F
   };
 
   const fillPhotos = async () => {
+    if (!festivalId) return;
     setFilling(true);
     setFillNote(null);
     try {
@@ -185,10 +189,12 @@ export default function FestivalArtists({ festivalId, festivalName, onClose }: F
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="type-label text-text-primary">Artists: {festivalName || 'Untitled'}</h2>
-        <Button variant="secondary" size="sm" onClick={onClose}>
-          Back
-        </Button>
+        <h2 className="type-label text-text-primary">{festivalId ? `Artists: ${festivalName || 'Untitled'}` : 'Artists'}</h2>
+        {onClose && (
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            Back
+          </Button>
+        )}
       </div>
       <p className="text-sm text-text-secondary">
         {linked} of {artists.length} {artists.length === 1 ? 'artist has' : 'artists have'} a link.
@@ -196,7 +202,7 @@ export default function FestivalArtists({ festivalId, festivalName, onClose }: F
 
       <div role="group" aria-label="Show" className="flex flex-wrap items-center gap-2">
         {([
-          { label: 'On this festival', active: scope === 'festival', toggle: () => setScope('festival') },
+          ...(festivalId ? [{ label: 'On this festival', active: scope === 'festival', toggle: () => setScope('festival') }] : []),
           { label: 'All artists', active: scope === 'all', toggle: () => setScope('all') },
           { label: 'Possible duplicates', active: scope === 'duplicates', toggle: () => setScope('duplicates') },
           { label: 'No links', active: noLinksOnly, toggle: () => setNoLinksOnly((v) => !v) },
@@ -216,12 +222,16 @@ export default function FestivalArtists({ festivalId, festivalName, onClose }: F
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-glass-border pt-3">
-        <Button size="sm" variant="secondary" disabled={findOpen} onClick={() => setFindOpen(true)}>
-          Find Spotify links
-        </Button>
-        <Button size="sm" variant="secondary" disabled={filling} onClick={() => void fillPhotos()}>
-          {filling ? 'Filling…' : 'Fill photos from Spotify'}
-        </Button>
+        {festivalId && (
+          <>
+            <Button size="sm" variant="secondary" disabled={findOpen} onClick={() => setFindOpen(true)}>
+              Find Spotify links
+            </Button>
+            <Button size="sm" variant="secondary" disabled={filling} onClick={() => void fillPhotos()}>
+              {filling ? 'Filling…' : 'Fill photos from Spotify'}
+            </Button>
+          </>
+        )}
         <Button size="sm" variant="secondary" disabled={filling} onClick={() => void refreshStale()}>
           Refresh old Spotify data
         </Button>
@@ -240,7 +250,7 @@ export default function FestivalArtists({ festivalId, festivalName, onClose }: F
         />
       )}
 
-      {findOpen && <SpotifyCandidates festivalId={festivalId} onApplied={() => void refresh()} onClose={() => setFindOpen(false)} />}
+      {findOpen && festivalId && <SpotifyCandidates festivalId={festivalId} onApplied={() => void refresh()} onClose={() => setFindOpen(false)} />}
 
       {loadError && (
         <div role="alert" className="flex items-center gap-3 text-sm text-text-secondary">
@@ -254,7 +264,7 @@ export default function FestivalArtists({ festivalId, festivalName, onClose }: F
       {!loadError && !reloading && shown.length === 0 && (
         <p className="text-sm text-text-muted">
           No artists to show.
-          {scope === 'festival' && artists.length === 0 && ' If this festival already has sets, run Artist backfill from the Admin menu to create their artist records.'}
+          {scope === 'festival' && artists.length === 0 && ' This festival has no artist records yet. Use All artists to look an artist up by name.'}
         </p>
       )}
       <ul className="space-y-2">

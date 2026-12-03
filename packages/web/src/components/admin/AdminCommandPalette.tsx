@@ -2,14 +2,20 @@ import React, { useEffect, useMemo, useState } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { searchAdminTargets, type AdminTarget } from '@festie/shared/utils';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
-import { useAdminCrews, useAdminFestivals } from './adminQueries';
+import { useAuthStore } from '@festie/shared';
+import { useAdminArtistSearch, useAdminCrews, useAdminFestivals, useOpenReports, useOrganizations } from './adminQueries';
 import { useAdminSearch, type AdminSearch } from './useAdminSearch';
 
 const PALETTE_EVENT = 'festie:admin-palette';
+const FIND_LABEL = 'Find a festival, artist, organization, report, user, crew or invite code';
+const ARTIST_SEARCH_DELAY_MS = 300;
 const LISTBOX_ID = 'admin-palette-results';
 const GROUPS: Array<{ kind: AdminTarget['kind']; heading: string }> = [
   { kind: 'festival', heading: 'Festivals' },
   { kind: 'crew', heading: 'Crews' },
+  { kind: 'artist', heading: 'Artists' },
+  { kind: 'organization', heading: 'Organizations' },
+  { kind: 'report', heading: 'Open reports' },
   { kind: 'user', heading: 'Users' },
 ];
 
@@ -24,6 +30,11 @@ export default function AdminCommandPalette() {
   const [, setAdminSearch] = useAdminSearch();
   const festivals = useAdminFestivals();
   const crews = useAdminCrews(open);
+  const organizerPlatform = useAuthStore((state) => state.user?.organizerPlatform !== false);
+  const orgs = useOrganizations(open && organizerPlatform);
+  const reports = useOpenReports(open);
+  const [artistNeedle, setArtistNeedle] = useState('');
+  const artists = useAdminArtistSearch(artistNeedle, open);
   const returnFocus = useReturnFocus();
 
   useEffect(() => {
@@ -42,9 +53,25 @@ export default function AdminCommandPalette() {
     };
   }, []);
 
+  // Artists are matched by the server, so typing waits a moment before it asks. A prefix other than "a " skips the lookup.
+  useEffect(() => {
+    const text = query.trim();
+    const prefix = /^([fucaor])\s+/i.exec(text);
+    const needle = prefix ? (prefix[1]!.toLowerCase() === 'a' ? text.slice(prefix[0].length).trim() : '') : text;
+    const timer = setTimeout(() => setArtistNeedle(needle), ARTIST_SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
+
   const results = useMemo(
-    () => searchAdminTargets(query, { festivals: festivals.data ?? [], crews: crews.data ?? [] }),
-    [query, festivals.data, crews.data],
+    () =>
+      searchAdminTargets(query, {
+        festivals: festivals.data ?? [],
+        crews: crews.data ?? [],
+        artists: artists.data ?? [],
+        organizations: orgs.data ?? [],
+        reports: reports.data?.items ?? [],
+      }),
+    [query, festivals.data, crews.data, artists.data, orgs.data, reports.data],
   );
   // Rows follow the drawn group order so the arrow keys move down the visible list.
   const ordered = useMemo(() => GROUPS.flatMap((g) => results.filter((r) => r.kind === g.kind)), [results]);
@@ -65,7 +92,13 @@ export default function AdminCommandPalette() {
         ? { tab: 'festivals', festival: target.id, view: 'edit' }
         : target.kind === 'crew'
           ? { tab: 'crews', q: inviteCode || target.label }
-          : { tab: 'users', q: target.id };
+          : target.kind === 'artist'
+            ? { tab: 'artists', q: target.label }
+            : target.kind === 'organization'
+              ? { tab: 'organizations' }
+              : target.kind === 'report'
+                ? { tab: 'reports' }
+                : { tab: 'users', q: target.id };
     onOpenChange(false);
     setAdminSearch(next);
   };
@@ -97,11 +130,11 @@ export default function AdminCommandPalette() {
           <input
             type="text"
             role="combobox"
-            aria-label="Find a festival, user, crew or invite code"
+            aria-label={FIND_LABEL}
             aria-expanded={ordered.length > 0}
             aria-controls={LISTBOX_ID}
             aria-activedescendant={ordered[active] ? `admin-palette-option-${active}` : undefined}
-            placeholder="Find a festival, user, crew or invite code"
+            placeholder={FIND_LABEL}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -111,7 +144,7 @@ export default function AdminCommandPalette() {
             className="w-full min-h-11 rounded-md border border-glass-border bg-bg-primary px-3 text-sm text-text-primary"
           />
           <p className="text-xs text-text-muted">
-            Type f, u or c and a space to search only festivals, users or crews.
+            Type f, a, o, r, u or c and a space to search only festivals, artists, organizations, reports, users or crews.
           </p>
           {loadFailed && (
             <p role="alert" className="text-sm text-text-danger">
@@ -119,7 +152,7 @@ export default function AdminCommandPalette() {
             </p>
           )}
           {!loadFailed && trimmed && ordered.length === 0 && (
-            <p className="text-sm text-text-muted">No festivals or crews match &quot;{trimmed}&quot;.</p>
+            <p className="text-sm text-text-muted">No results match &quot;{trimmed}&quot;.</p>
           )}
           <div id={LISTBOX_ID} role="listbox" aria-label="Results">
             {GROUPS.map(({ kind, heading }) => {

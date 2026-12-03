@@ -35,13 +35,13 @@ describe('admin hub web note', () => {
   const hub = readFileSync(join(here, 'index.tsx'), 'utf8');
 
   it('points to the web admin for the features mobile does not have', () => {
-    expect(hub).toContain('Organizations, artist backfill and the artist review queue are on the web admin.');
+    expect(hub).toContain('Organizations, the artist repository and the artist review queue are on the web admin.');
     expect(hub).toContain("const WEB_ADMIN_URL = 'https://festie.us/admin';");
     expect(hub).toContain('Linking.openURL(WEB_ADMIN_URL)');
   });
 
   it('names real web admin tabs', () => {
     const webTabs = readFileSync(join(here, '..', '..', '..', 'web', 'src', 'components', 'admin', 'useAdminSearch.ts'), 'utf8');
-    for (const tab of ['organizations', 'backfill', 'review']) expect(webTabs).toContain(`'${tab}'`);
+    for (const tab of ['organizations', 'artists', 'review']) expect(webTabs).toContain(`'${tab}'`);
   });
 });
