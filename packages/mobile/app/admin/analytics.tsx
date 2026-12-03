@@ -13,7 +13,7 @@ import {
   formatDate,
   type AnalyticsData,
 } from '@festie/shared/utils';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
