@@ -187,6 +187,10 @@ vi.mock('@tanstack/react-router', () => ({
   useLocation: () => ({ pathname: mockPathname.value }),
 }));
 const mockViewAs = vi.hoisted(() => ({ start: vi.fn(), canView: vi.fn(() => true) }));
+vi.mock('./ReportSetDialog', () => ({
+  default: ({ open, festivalId, setId }: { open: boolean; festivalId: string; setId: string }) =>
+    open ? <div data-testid="report-set-dialog">{festivalId}:{setId}</div> : null,
+}));
 vi.mock('./AlsoPlaysSection', () => ({ default: () => <div data-testid="also-plays" /> }));
 vi.mock('./SetContextSection', () => ({ default: () => <div data-testid="set-context" /> }));
 
@@ -391,6 +395,20 @@ describe('DetailPanel', () => {
     expect(actions.className).toContain('gap-[var(--space-4)]');
     expect(actions.className).toContain('mb-[var(--space-4)]');
     expect(actions.className).toContain('empty:hidden');
+  });
+
+  it('opens the report dialog for the set from Report a problem with this set', async () => {
+    const user = userEvent.setup();
+    render(<DetailPanel {...defaultProps} />);
+    expect(screen.queryByTestId('report-set-dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Report a problem with this set' }));
+    expect(screen.getByTestId('report-set-dialog')).toHaveTextContent(`fest-1:${defaultProps.set.id}`);
+  });
+
+  it('hides Report a problem with this set from a guest', () => {
+    useAuthStore.setState({ user: null } as never);
+    render(<DetailPanel {...defaultProps} />);
+    expect(screen.queryByRole('button', { name: 'Report a problem with this set' })).not.toBeInTheDocument();
   });
 
   it('renders the priority picker when user has a profile', () => {

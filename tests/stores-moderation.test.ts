@@ -90,6 +90,21 @@ describe('moderation store', { skip }, () => {
     assert.ok(!(await store.listReports({ status: 'open' })).items.some((r) => r.id === `${run}r1`));
   });
 
+  test('createSetReport snapshots the set, dedupes per member and set, and rejects a set of another festival', async () => {
+    const setId = `${run}-set`;
+    await pool.query(`INSERT INTO festival_sets (id, festival_id, artist) VALUES ($1, $2, 'Artist X')`, [setId, festId]);
+    const input = { id: `${run}s1`, reporterId: a, reporterUsername: a, festivalId: festId, setId, reason: 'wrong_time' as const, details: 'x' };
+    assert.deepEqual(await store.createSetReport(input), { id: `${run}s1`, created: true });
+    assert.deepEqual(await store.createSetReport({ ...input, id: `${run}s2`, reason: 'cancelled' }), { id: `${run}s1`, created: false });
+    assert.deepEqual(await store.createSetReport({ ...input, id: `${run}s3`, reporterId: b }), { id: `${run}s3`, created: true });
+    assert.equal(await store.createSetReport({ ...input, id: `${run}s4`, festivalId: 'no-such-festival' }), null);
+    const item = (await store.listReports({ status: 'open' })).items.find((r) => r.id === `${run}s1`);
+    assert.equal(item?.setId, setId);
+    assert.equal(item?.festivalId, festId);
+    assert.equal(item?.setLabel, 'Mod Fest - Artist X');
+    assert.equal(item?.reason, 'wrong_time');
+  });
+
   test('hasBlocked and blockerIds read one direction each', async () => {
     await store.block(a, c);
     try {

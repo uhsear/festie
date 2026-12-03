@@ -13,6 +13,15 @@ export const reportCreateSchema = z.object({
   details: z.string().trim().max(500).default(''),
 });
 
+export const SET_REPORT_REASONS = ['wrong_time', 'wrong_stage', 'cancelled', 'other'] as const;
+
+export const setReportCreateSchema = z.object({
+  festivalId: identifier,
+  setId: identifier,
+  reason: z.enum(SET_REPORT_REASONS),
+  details: z.string().trim().max(500).default(''),
+});
+
 export const blockCreateSchema = z.object({ userId: identifier });
 
 export const blockUserParams = z.object({ userId: identifier });

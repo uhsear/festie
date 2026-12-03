@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import { describe, mock, test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
-import { blockCreateSchema, blockUserParams, reportCreateSchema } from '../lib/schemas/moderation.js';
+import { blockCreateSchema, blockUserParams, reportCreateSchema, setReportCreateSchema } from '../lib/schemas/moderation.js';
 import { buildReportNoticeText } from '../lib/moderation-email.js';
 import createModerationRoutes from '../routes/moderation.js';
 
 const noop = () => {};
+const SET_REPORT = { festivalId: 'fest-1', setId: 'set-1', reason: 'wrong_time', details: 'starts at 9' };
 const REPORT = { reportedUserId: 'user-2', crewId: 'crew-1', reason: 'harassment', details: 'rude messages' };
 
-function build(opts: { members?: string[]; mailThrows?: boolean; created?: boolean; users?: Record<string, any> } = {}) {
+function build(opts: { setFound?: boolean; members?: string[]; mailThrows?: boolean; created?: boolean; users?: Record<string, any> } = {}) {
   const members = new Set(opts.members ?? ['user-1', 'user-2']);
   const users: Record<string, any> = opts.users ?? { 'user-1': { username: 'ann' }, 'user-2': { username: 'bob' } };
   const sendNotice = mock.fn(async (_arg: any) => {
@@ -20,6 +21,8 @@ function build(opts: { members?: string[]; mailThrows?: boolean; created?: boole
     return true;
   });
   const createReport = mock.fn(async (input: any) => ({ id: opts.created === false ? 'rep-existing' : input.id, created: opts.created !== false }));
+  const createSetReport = mock.fn(async (input: any) => (opts.setFound === false ? null : { id: opts.created === false ? 'rep-existing' : input.id, created: opts.created !== false }));
+  const rateLimits: Array<[number, string]> = [];
   const block = mock.fn(async () => {});
   const unblock = mock.fn(async () => {});
   const clearBlockCache = mock.fn(async (_userId: string) => {});
@@ -43,14 +46,17 @@ function build(opts: { members?: string[]; mailThrows?: boolean; created?: boole
     sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
     sendError: (res: any, status: number, message: string, code: string) => res.status(status).json({ data: null, error: { message, code } }),
     ErrorCodes: { INVALID_INPUT: 'INVALID_INPUT', FORBIDDEN: 'FORBIDDEN', NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
-    rateLimit: () => (_req: any, _res: any, next: any) => next(),
+    rateLimit: (max: number, name: string) => {
+      rateLimits.push([max, name]);
+      return (_req: any, _res: any, next: any) => next();
+    },
     validate: (schema: any) => parse(schema, 'body'),
     validateParams: (schema: any) => parse(schema, 'params'),
-    schemas: { reportCreate: reportCreateSchema, blockCreate: blockCreateSchema, blockUserParams },
+    schemas: { reportCreate: reportCreateSchema, setReportCreate: setReportCreateSchema, blockCreate: blockCreateSchema, blockUserParams },
     getUserById: async (id: string) => users[id] ?? null,
     stores: {
       crews: { getMember: async (_crew: string, user: string) => (members.has(user) ? { role: 'member' } : null), getById: async () => ({ name: 'Tent 9' }) },
-      moderation: { createReport, block, unblock, listBlocks },
+      moderation: { createReport, createSetReport, block, unblock, listBlocks },
     },
     emitter: { clearBlockCache },
     sendReportNoticeEmail: sendNotice,
@@ -58,7 +64,7 @@ function build(opts: { members?: string[]; mailThrows?: boolean; created?: boole
   const app = express();
   app.use(express.json());
   app.use('/api/v1/moderation', createModerationRoutes(deps));
-  return { app, sendNotice, createReport, block, unblock, logs, clearBlockCache };
+  return { app, rateLimits, createSetReport, sendNotice, createReport, block, unblock, logs, clearBlockCache };
 }
 
 describe('POST /moderation/reports', () => {
@@ -111,6 +117,54 @@ describe('POST /moderation/reports', () => {
     const { app, logs } = build();
     await request(app).post('/api/v1/moderation/reports').send(REPORT);
     assert.ok(!JSON.stringify(logs.info.mock.calls.map((c) => c.arguments)).includes('rude messages'));
+  });
+});
+
+describe('POST /moderation/set-reports', () => {
+  test('201, stores the report for the caller and sends one notice with the id and reason only', async () => {
+    const { app, sendNotice, createSetReport } = build();
+    const res = await request(app).post('/api/v1/moderation/set-reports').send(SET_REPORT);
+    assert.equal(res.status, 201);
+    assert.match(res.body.data.id, /^rep-/);
+    const stored = createSetReport.mock.calls[0]!.arguments[0];
+    assert.deepEqual({ ...stored, id: undefined }, { id: undefined, reporterId: 'user-1', reporterUsername: 'ann', festivalId: 'fest-1', setId: 'set-1', reason: 'wrong_time', details: 'starts at 9' });
+    assert.deepEqual(Object.keys(sendNotice.mock.calls[0]!.arguments[0].report).sort(), ['id', 'reason']);
+  });
+
+  test('a repeat open report returns the same id and sends no second mail', async () => {
+    const { app, sendNotice } = build({ created: false });
+    const res = await request(app).post('/api/v1/moderation/set-reports').send(SET_REPORT);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.id, 'rep-existing');
+    assert.equal(sendNotice.mock.callCount(), 0);
+  });
+
+  test('404 when the set is not in that festival', async () => {
+    const { app, sendNotice } = build({ setFound: false });
+    const res = await request(app).post('/api/v1/moderation/set-reports').send(SET_REPORT);
+    assert.equal(res.status, 404);
+    assert.equal(sendNotice.mock.callCount(), 0);
+  });
+
+  test('400 for a bad reason, a member-only reason, a missing set id or details over 500 characters', async () => {
+    const { app, createSetReport } = build();
+    for (const bad of [{ reason: 'because' }, { reason: 'harassment' }, { setId: undefined }, { details: 'x'.repeat(501) }]) {
+      const res = await request(app).post('/api/v1/moderation/set-reports').send({ ...SET_REPORT, ...bad });
+      assert.equal(res.status, 400);
+    }
+    assert.equal(createSetReport.mock.callCount(), 0);
+  });
+
+  test('is rate limited like the member report, in its own bucket', () => {
+    const { rateLimits } = build();
+    assert.ok(rateLimits.some(([max, name]) => max === 10 && name === 'moderation-set-report'));
+    assert.ok(rateLimits.some(([max, name]) => max === 10 && name === 'moderation-report'));
+  });
+
+  test('never logs the report details', async () => {
+    const { app, logs } = build();
+    await request(app).post('/api/v1/moderation/set-reports').send(SET_REPORT);
+    assert.ok(!JSON.stringify(logs.info.mock.calls.map((c) => c.arguments)).includes('starts at 9'));
   });
 });
 

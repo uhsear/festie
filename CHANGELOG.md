@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Merged to `main` but not yet deployed to production.
 
+- **Report a problem with a set**: a signed-in member can report a wrong time, wrong stage or cancelled set from the set detail on web and mobile (`POST /api/v1/moderation/set-reports`, online only, 10 per window). It lands in the same admin Reports queue, with a link to the set. Migration 129 adds `festival_id`, `set_id` and `set_label` to `user_reports`.
+
 ## [2026-11-29] deploy-20261129-222614
 
 Reject offensive names and fix store-listing facts.

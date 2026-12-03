@@ -6,6 +6,8 @@ type Json<T> = T extends { content: { 'application/json': infer B } } ? B : neve
 
 /** POST /moderation/reports body. */
 export type ReportUserBody = Json<NonNullable<paths['/api/v1/moderation/reports']['post']['requestBody']>>;
+/** POST /moderation/set-reports body. */
+export type ReportSetBody = Json<NonNullable<paths['/api/v1/moderation/set-reports']['post']['requestBody']>>;
 /** POST /moderation/reports response: the new or the already open report. */
 export type ReportCreated = Json<paths['/api/v1/moderation/reports']['post']['responses'][201]>;
 /** GET /moderation/blocks response. */
@@ -16,6 +18,10 @@ export type BlockedFlag = Json<paths['/api/v1/moderation/blocks']['post']['respo
 export type ReportReason = ReportUserBody['reason'];
 /** The picker order. `satisfies` fails the typecheck if the server list changes and this one does not. */
 export const REPORT_REASONS = ['harassment', 'inappropriate', 'spam', 'impersonation', 'safety', 'other'] as const satisfies readonly ReportReason[];
+
+export type SetReportReason = ReportSetBody['reason'];
+/** The picker order for a set report. */
+export const SET_REPORT_REASONS = ['wrong_time', 'wrong_stage', 'cancelled', 'other'] as const satisfies readonly SetReportReason[];
 
 export type ReportStatus = 'open' | 'actioned' | 'dismissed';
 
@@ -31,7 +37,11 @@ export interface UserReport {
   reportedUserId: string | null;
   crewId: string | null;
   crewName: string;
-  reason: ReportReason;
+  reason: ReportReason | SetReportReason;
+  /** Set when the report is about a set, not a member. `setLabel` is the festival and artist at report time. */
+  festivalId: string | null;
+  setId: string | null;
+  setLabel: string;
   /** Plain text. Render it as text, never as markup. */
   details: string;
   status: ReportStatus;

@@ -62,7 +62,7 @@ import { useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../../hoo
 import { setReturnTo } from '../../lib/returnTo';
 import { safeStageColor } from '../../lib/stageColor';
 import { priorityColor } from '../../lib/priorityColor';
-import { PRIORITY_SYMBOLS, GUEST_PROMPT_COPY, genreChipLabel } from '@festie/shared/constants';
+import { PRIORITY_SYMBOLS, GUEST_PROMPT_COPY, MODERATION_COPY, genreChipLabel } from '@festie/shared/constants';
 import { PRIORITY_BUTTONS, priorityIconName } from '../../lib/prioritySymbol';
 import { useListBottomInset } from '../../hooks/useListBottomInset';
 import { ensureStageTextContrast } from '../../lib/stageTextContrast';
@@ -80,6 +80,7 @@ import { ArtistNameButton, ArtistNameRuns } from '../../components/ArtistName';
 import AlsoPickedSection from '../../components/AlsoPickedSection';
 import AlsoPlaysSection from '../../components/AlsoPlaysSection';
 import SetContextSection from '../../components/SetContextSection';
+import SetReportSheet from '../../components/SetReportSheet';
 import AppPressable from '../../components/AppPressable';
 import { undoNotifier } from '../../lib/undoNotifier';
 import { compassHref, stageMapHref } from '../../lib/dayOfRoutes';
@@ -380,6 +381,7 @@ export default function SetDetailScreen() {
   const embedUrl = preview?.embedUrl;
   const [spotifyOpen, setSpotifyOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   // Opened from a card's Listen button: open the player once it is ready.
   const listenHandled = useRef(false);
   useEffect(() => {
@@ -647,6 +649,24 @@ export default function SetDetailScreen() {
 
         <AlsoPlaysSection set={set} nowMs={nowMs} />
         <SetContextSection set={set} />
+        {user && currentFestival ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon="flag-outline"
+            label={MODERATION_COPY.reportSetAction}
+            onPress={() => setReportOpen(true)}
+          />
+        ) : null}
+        {reportOpen && currentFestival ? (
+          <SetReportSheet
+            visible
+            festivalId={currentFestival.id}
+            setId={set.id}
+            setName={artistName}
+            onClose={() => setReportOpen(false)}
+          />
+        ) : null}
 
         {/* Reminder and note / guest sign-in prompt */}
         {user ? (

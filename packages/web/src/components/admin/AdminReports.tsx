@@ -4,7 +4,8 @@ import { Flag } from 'lucide-react';
 import { MODERATION_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { fetchAdminReports, resolveAdminReport } from '@festie/shared/services/adminReports';
-import type { UserReport } from '@festie/shared/types';
+import { buildSetUrl } from '@festie/shared/utils';
+import type { ReportReason, SetReportReason, UserReport } from '@festie/shared/types';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
@@ -26,13 +27,20 @@ interface RowProps {
 function ReportRow({ report, busy, onResolve, onOpenCrews }: RowProps) {
   const [note, setNote] = useState('');
   const noteId = `report-${report.id}-note`;
+  const isSet = !!report.setId;
+  const subject = isSet ? report.setLabel : report.reportedUsername;
+  const reasonLabel = isSet
+    ? MODERATION_COPY.setReasonLabels[report.reason as SetReportReason]
+    : MODERATION_COPY.reasonLabels[report.reason as ReportReason];
   return (
     <li className="rounded-xl border border-glass-border p-3 space-y-2">
       <p className="font-semibold text-text-primary break-words">
-        {MODERATION_COPY.reasonLabels[report.reason] ?? report.reason}
+        {reasonLabel ?? report.reason}
       </p>
       <p className="text-sm text-text-secondary break-words">
-        Reported: {report.reportedUsername} · By: {report.reporterUsername} · Crew: {report.crewName}
+        {isSet
+          ? `Set: ${report.setLabel} · By: ${report.reporterUsername}`
+          : `Reported: ${report.reportedUsername} · By: ${report.reporterUsername} · Crew: ${report.crewName}`}
       </p>
       <p className="text-xs text-text-muted">{new Date(report.createdAt).toLocaleString()}</p>
       {report.details && <p className="text-sm text-text-primary whitespace-pre-wrap break-words">{report.details}</p>}
@@ -54,7 +62,7 @@ function ReportRow({ report, busy, onResolve, onOpenCrews }: RowProps) {
           className={smallButton}
           disabled={busy}
           onClick={() => onResolve(report, 'actioned', note)}
-          aria-label={`Resolve report about ${report.reportedUsername} as actioned`}
+          aria-label={`Resolve report about ${subject} as actioned`}
         >
           Actioned
         </button>
@@ -63,13 +71,19 @@ function ReportRow({ report, busy, onResolve, onOpenCrews }: RowProps) {
           className={smallButton}
           disabled={busy}
           onClick={() => onResolve(report, 'dismissed', note)}
-          aria-label={`Resolve report about ${report.reportedUsername} as dismissed`}
+          aria-label={`Resolve report about ${subject} as dismissed`}
         >
           Dismissed
         </button>
-        <button type="button" className={smallButton} onClick={onOpenCrews}>
-          Open Crews to remove a member
-        </button>
+        {report.setId ? (
+          <a className={smallButton} href={buildSetUrl(report.setId)} target="_blank" rel="noopener noreferrer">
+            {MODERATION_COPY.openSet}
+          </a>
+        ) : (
+          <button type="button" className={smallButton} onClick={onOpenCrews}>
+            Open Crews to remove a member
+          </button>
+        )}
       </div>
     </li>
   );
