@@ -9,7 +9,7 @@ import {
   Pressable,
   Alert,
 } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
@@ -30,8 +30,7 @@ import {
   removeAuditQueryToken,
   setAuditQueryAction,
 } from '@festie/shared/utils';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
-import DisplayWords from '../../components/DisplayWords';
+import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -57,7 +56,6 @@ export default function AdminAuditScreen() {
   const t = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const isAdmin = useAuthStore((s) => s.isAdmin);
 
   // Search text: draft is what is typed, applied is what the list was fetched with.
@@ -223,7 +221,7 @@ export default function AdminAuditScreen() {
   if (!isAdmin) {
     return (
       <View style={styles.screen}>
-        <Stack.Screen options={{ headerShown: false }} />
+        <Stack.Screen options={{ headerShown: true, title: 'Audit Log' }} />
         <EmptyState
           icon="lock-closed-outline"
           title="Admins only"
@@ -235,36 +233,13 @@ export default function AdminAuditScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: false }} />
+      <Stack.Screen options={{ headerShown: true, title: 'Audit Log' }} />
 
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + t.spacing[4] }]}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="chevron-back" size={t.iconSize.md} color={t.colors.accent.aqua} />
-        </TouchableOpacity>
-        <View style={styles.headerTitle}>
-          <Text
-            style={styles.headerTitleText}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-            accessibilityRole="header"
-          >
-            <DisplayWords text="Audit Log" fontSize={styles.headerTitleText.fontSize} />
-          </Text>
-          {total !== null ? (
-            <Text style={styles.headerSubtitle} numberOfLines={1}>
-              {total.toLocaleString()} entries{hasActiveFilters ? ' (filtered)' : ''}
-            </Text>
-          ) : null}
-        </View>
-      </View>
+      {total !== null ? (
+        <Text style={styles.headerSubtitle} numberOfLines={1}>
+          {total.toLocaleString()} entries{hasActiveFilters ? ' (filtered)' : ''}
+        </Text>
+      ) : null}
 
       <View style={styles.scopeRow} accessibilityRole="tablist">
         {(['admin', 'user'] as const).map((value) => {
@@ -595,32 +570,11 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     backgroundColor: t.colors.bg.primary,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[4],
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  headerTitle: {
-    flex: 1,
-    gap: t.spacing[1],
-  },
-  headerTitleText: {
-    ...typeStyle('heading'),
-    lineHeight: undefined,
-    color: t.colors.text.primary,
-  },
   headerSubtitle: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
+    paddingHorizontal: t.spacing[4],
+    paddingBottom: t.spacing[2],
   },
   scopeRow: {
     flexDirection: 'row',

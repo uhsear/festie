@@ -4,6 +4,7 @@ import { setReturnTo } from '../../lib/returnTo';
 import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import ScreenHeader from '../ScreenHeader';
 import EmptyState from '../EmptyState';
+import GuestLegalFooter from '../GuestLegalFooter';
 
 import { useStyles } from './styles';
 
@@ -32,6 +33,7 @@ export default function CrewGuestState() {
         },
       }}
     />
+    <GuestLegalFooter />
   </View>
   );
 }

@@ -15,6 +15,8 @@ describe('rewriteWebPathForApp', () => {
 
   it.each([
     'https://festie.us/join/ABC',
+    'https://festie.us/wrap',
+    'https://festie.us/rate',
     'https://festie.us/set/1',
     'https://festie.us/f/edc',
     'https://festie.us/s/abc/json',

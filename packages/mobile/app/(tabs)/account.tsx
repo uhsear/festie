@@ -363,7 +363,7 @@ export default function AccountScreen() {
         />
       </View>
     ),
-    // Admin — only visible to administrators (read-only dashboard)
+    // Admin — only visible to administrators (dashboard and admin tools)
     admin: (
       <View style={styles.card}>
         <LinkRow

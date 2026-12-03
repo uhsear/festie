@@ -48,11 +48,10 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  *   POST   /admin/users/:id/roles            { role: 'admin' }   → grant admin
  *   DELETE /admin/users/:id/roles/admin                          → revoke admin
  *   POST   /admin/users/:id/reset-link                           → one-time reset link
- *   PUT    /admin/users/:id/reset-password   { newPassword }     → admin reset
  *   DELETE /admin/users/:id                                      → delete user
  *   POST   /admin/bulk/force-logout                              → bulk force-logout
  *
- * EVERY destructive write (grant/revoke admin, reset link, reset password,
+ * EVERY destructive write (grant/revoke admin, reset link,
  * delete, force-logout) is gated behind ConfirmDialog before the call fires.
  */
 
@@ -61,7 +60,6 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 type PendingAction =
   | { kind: 'toggle-admin'; user: AdminUserRow; grant: boolean }
   | { kind: 'reset-link'; user: AdminUserRow }
-  | { kind: 'reset-password'; user: AdminUserRow; newPassword: string }
   | { kind: 'force-logout' }
   | { kind: 'delete'; user: AdminUserRow };
 
@@ -86,10 +84,8 @@ export default function AdminUsersScreen() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [limited, setLimited] = useState(false);
 
-  // Which user's inline action panel (reset-password form) is expanded.
+  // Which user's inline action panel is expanded.
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [newPassword, setNewPassword] = useState('');
-  const [pwError, setPwError] = useState<string | null>(null);
 
   // Pending destructive intent + in-flight guard for the ConfirmDialog.
   const [pending, setPending] = useState<PendingAction | null>(null);
@@ -111,11 +107,9 @@ export default function AdminUsersScreen() {
     [selected],
   );
 
-  // ── Open the reset-password panel for a user (collapse others) ──────────
+  // ── Open the action panel for a user (collapse others) ──────────
   const toggleExpanded = useCallback((id: string) => {
     setExpandedId((prev) => (prev === id ? null : id));
-    setNewPassword('');
-    setPwError(null);
   }, []);
 
   // ── Stage a destructive intent into the ConfirmDialog ───────────────────
@@ -123,19 +117,6 @@ export default function AdminUsersScreen() {
     const grant = !user.roles.includes('admin');
     setPending({ kind: 'toggle-admin', user, grant });
   }, []);
-
-  const requestResetPassword = useCallback(
-    (user: AdminUserRow) => {
-      const pw = newPassword;
-      if (pw.length < 8) {
-        setPwError('Password must be at least 8 characters.');
-        return;
-      }
-      setPwError(null);
-      setPending({ kind: 'reset-password', user, newPassword: pw });
-    },
-    [newPassword],
-  );
 
   const requestResetLink = useCallback((user: AdminUserRow) => {
     setPending({ kind: 'reset-link', user });
@@ -190,20 +171,6 @@ export default function AdminUsersScreen() {
         setPending(null);
         leaveSelectMode();
         Alert.alert('Force-logout', summarizeBulkResults('force-logout', done.results));
-      } else if (pending.kind === 'reset-password') {
-        const { user, newPassword: pw } = pending;
-        await withReauth(
-          () => api.put<unknown>(`/admin/users/${user.id}/reset-password`, { newPassword: pw }),
-          askPassword,
-        );
-        if (cancelled) {
-          setPending(null);
-          return;
-        }
-        setPending(null);
-        setExpandedId(null);
-        setNewPassword('');
-        Alert.alert('Password reset', `A new password has been set for @${user.username}.`);
       } else {
         const { user } = pending;
         await withReauth(() => api.delete<unknown>(`/admin/users/${user.id}`), askPassword);
@@ -236,15 +203,6 @@ export default function AdminUsersScreen() {
     }
     if (pending.kind === 'force-logout') {
       return { ...bulkConfirmCopy('force-logout', selected.size), destructive: true };
-    }
-    if (pending.kind === 'reset-password') {
-      return {
-        title: `Reset password for @${pending.user.username}?`,
-        message:
-          'This sets a new password and signs the user out of all sessions. Share the new password with them securely.',
-        confirmLabel: 'Reset Password',
-        destructive: true,
-      };
     }
     return {
       title: `Delete @${pending.user.username}?`,
@@ -443,31 +401,6 @@ export default function AdminUsersScreen() {
                           accessibilityLabel={`Share reset link for ${user.username}`}
                         />
 
-                        <View style={styles.resetBlock}>
-                          <LabeledTextInput
-                            label="New password"
-                            value={newPassword}
-                            onChangeText={(v) => {
-                              setNewPassword(v);
-                              if (pwError) setPwError(null);
-                            }}
-                            placeholder="At least 8 characters"
-                            hint="Sets a new password and signs the user out everywhere."
-                            error={pwError}
-                            autoCapitalize="none"
-                            maxLength={200}
-                            accessibilityLabel={`New password for ${user.username}`}
-                          />
-                          <Button
-                            label="Set password yourself"
-                            variant="secondary"
-                            size="sm"
-                            icon="key-outline"
-                            onPress={() => requestResetPassword(user)}
-                            accessibilityLabel={`Reset password for ${user.username}`}
-                          />
-                        </View>
-
                         {!isSelf ? (
                           <Button
                             label="Delete User"
@@ -636,8 +569,5 @@ const useStyles = makeStyles((t) => ({
   },
   touch: {
     minHeight: 44,
-  },
-  resetBlock: {
-    gap: t.spacing[3],
   },
 }));
