@@ -82,7 +82,7 @@ export default function ManageTeam({ organization }: Props) {
   }
 
   const data = detail.data;
-  const isOwner = data.role === 'owner';
+  const isOwner = data.role === 'owner' || data.role === 'admin';
   const suspended = data.status === 'suspended';
   const canManage = isOwner && data.status === 'active';
   const owners = data.members.filter((m) => m.role === 'owner' && m.active).flatMap((m) => (m.name ? [m.name] : []));
@@ -117,7 +117,11 @@ export default function ManageTeam({ organization }: Props) {
       <div className="space-y-1">
         <h2 className="type-heading text-text-primary">{data.displayName || data.name}</h2>
         <p className="text-sm text-text-secondary">
-          {data.role === 'owner' ? 'You are an owner.' : `You are ${data.role === 'editor' ? 'an editor' : 'a viewer'}.`}{' '}
+          {data.role === 'owner'
+            ? 'You are an owner.'
+            : data.role === 'admin'
+              ? 'You are a Festie admin.'
+              : `You are ${data.role === 'editor' ? 'an editor' : 'a viewer'}.`}{' '}
           {!isOwner && `Only an owner of ${data.name} can change the team${owners.length > 0 ? `: ${owners.join(', ')}` : ''}.`}
         </p>
         {suspended && (
