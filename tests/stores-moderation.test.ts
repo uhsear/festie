@@ -47,6 +47,8 @@ describe('moderation store', { skip }, () => {
     await pool.query('DELETE FROM user_reports WHERE id LIKE $1', [`${run}%`]);
     await pool.query('DELETE FROM crew_activity WHERE crew_id = $1', [crewId]);
     await pool.query('DELETE FROM crews WHERE id = $1', [crewId]);
+    await pool.query('DELETE FROM festival_sets WHERE festival_id = $1', [festId]);
+    await pool.query('DELETE FROM festival_stages WHERE festival_id = $1', [festId]);
     await pool.query('DELETE FROM festivals WHERE id = $1', [festId]);
     await pool.query('DELETE FROM users WHERE id = ANY($1)', [[a, b, c]]);
     await pool.end();
