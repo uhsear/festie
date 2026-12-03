@@ -44,9 +44,9 @@ module.exports = {
     node_args: ['--import', './dist/instrument.js'],
 
     exec_mode: 'fork',
-    // Stays 1. The routes/email-auth.ts limiters now share state through Redis,
-    // but five notification senders call lib/email.ts without Redis, so their
-    // send dedupe is still per-process. Thread Redis through them before cluster mode.
+    // Stays 1. Email limiters and dedupe are cluster-safe, but the routes/export.ts
+    // cooldowns and the lib/idempotency-middleware.ts in-flight cache are per process,
+    // and the lib/rate-limiting.ts fallback stores need CLUSTER_SIZE. Fix them before cluster mode.
     instances: 1,
     autorestart: true,
     watch: false,
