@@ -1,0 +1,78 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ManageOrganization } from '@festie/shared/services/organizer';
+import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
+import ManageArtists from './ManageArtists';
+
+const toast = vi.fn();
+const toastError = vi.fn();
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError }) }));
+
+const mockGet = vi.fn();
+const mockPost = vi.fn();
+const mockPatch = vi.fn();
+vi.mock('@festie/shared/services/api', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  api: { get: (...a: unknown[]) => mockGet(...a), post: (...a: unknown[]) => mockPost(...a), patch: (...a: unknown[]) => mockPatch(...a) },
+}));
+
+const org = (over: Partial<ManageOrganization> = {}): ManageOrganization => ({ id: 'org-a', name: 'Venue A', role: 'editor', status: 'active', verified: false, ...over });
+const artist = { id: 'a1', name: 'Avello', label: '', links: { spotify: 'https://open.spotify.com/artist/x' }, photo: null, genres: [], spotifyId: null, updatedAt: '2026-12-01T00:00:00.000Z', alsoOn: 0, sameName: false, linkCount: 1 };
+
+const render = (o: ManageOrganization) =>
+  renderWithQueryClient(<ManageArtists organization={o} />, createTestQueryClient({ queries: { gcTime: 0, retry: false } }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockGet.mockImplementation(async (path: string) =>
+    path.startsWith('/manage/artists/suggestions')
+      ? { suggestions: [{ id: 's1', artistId: 'a1', artistName: 'Avello', status: 'rejected', changes: { addLink: 'https://x.example' }, note: 'Wrong page', createdAt: '2026-12-01T12:00:00.000Z', decidedAt: '2026-12-02T00:00:00.000Z' }] }
+      : { artists: [artist] },
+  );
+});
+
+describe('ManageArtists', () => {
+  it('lists artists and the status and note of each suggestion', async () => {
+    render(org());
+    expect(await screen.findByText('Avello: Rejected (sent Dec 1)')).toBeInTheDocument();
+    expect(screen.getByText('Festie says: Wrong page')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Edit Avello' })).toBeEnabled();
+  });
+
+  it('sends an edit with the loaded updatedAt and shows the suggestion message', async () => {
+    mockPatch.mockResolvedValue({ status: 'suggested', suggestionId: 's2', message: 'Sent for review.' });
+    render(org());
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
+    await userEvent.type(screen.getByLabelText('Add a link'), 'https://x.example');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mockPatch).toHaveBeenCalledWith('/manage/artists/a1', {
+        expectedUpdatedAt: artist.updatedAt,
+        changes: { addLink: 'https://x.example' },
+        organizationId: 'org-a',
+      }),
+    );
+    expect(toast).toHaveBeenCalledWith('Sent for review.', 'success');
+  });
+
+  it('creates an artist for the organization', async () => {
+    mockPost.mockResolvedValue({ artist: { ...artist, id: 'a2', name: 'New One' } });
+    render(org({ role: 'owner' }));
+    await userEvent.type(screen.getByLabelText('New artist name'), 'New One');
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/manage/artists', { name: 'New One', organizationId: 'org-a' }));
+  });
+
+  it.each([
+    ['a viewer', org({ role: 'viewer' }), /Only an owner or editor/],
+    ['a suspended organization', org({ status: 'suspended' }), /access is paused/],
+  ])('keeps %s read only with the reason shown', async (_n, o, reason) => {
+    render(o);
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Edit Avello' })).toBeDisabled();
+    expect(screen.getByLabelText('New artist name')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled();
+  });
+});

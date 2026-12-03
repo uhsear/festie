@@ -5,7 +5,7 @@ import { api } from './api';
 
 type ArtistSuggestionStatus = 'pending' | 'accepted' | 'rejected';
 
-interface ArtistSuggestionChanges {
+export interface ArtistSuggestionChanges {
   name?: string;
   label?: string;
   /** One raw link. The server detects the platform from the host. */

@@ -1,6 +1,8 @@
 import { api } from './api';
 import { buildFestivalPageUrl } from '../utils/links';
 import type { ChecklistItem } from '../utils/festivalAdmin';
+import type { AdminArtist, AdminArtistRow, ArtistChanges, ArtistMatchResult } from './adminArtists';
+import type { ArtistSuggestionChanges } from './adminArtistSuggestions';
 
 // The organizer API behind /manage (routes/manage.ts). A member sees only the festivals of their own organizations.
 
@@ -97,10 +99,10 @@ export function describeStaleSave(details: { updatedBy?: unknown; updatedAt?: un
   return `${name} saved this festival${at}. Your changes are still in the form. Reload, then make your change again.`;
 }
 
-/** Whether a member of this role may use the owner-only actions. */
-export const isOrgOwner = (role: OrgRole | null | undefined) => role === 'owner';
-/** Viewers read; editors and owners edit. */
-export const canEditOrgFestival = (role: OrgRole | null | undefined) => role === 'owner' || role === 'editor';
+/** Whether a member of this role may use the owner-only actions. The platform admin ("admin") counts as an owner. */
+export const isOrgOwner = (role: OrgRole | 'admin' | null | undefined) => role === 'owner' || role === 'admin';
+/** Viewers read; editors, owners and the platform admin edit. */
+export const canEditOrgFestival = (role: OrgRole | 'admin' | null | undefined) => role === 'editor' || isOrgOwner(role);
 
 // ── The organization: profile, team and storage (plan-v3 5.7, 6.6) ──────────────────────────────
 
@@ -253,4 +255,53 @@ export function clearEditBackup(storage: BackupStorage, festivalId: string): voi
   } catch {
     /* storage is blocked: there is nothing to clear */
   }
+}
+
+// ── Artists (routes/manage-artists.ts) ───────────────────────────────────────────────────────────
+// Reads need any role. Writes need an owner or editor of an organization that is not suspended.
+
+export interface ManageArtistSuggestion {
+  id: string;
+  artistId: string;
+  artistName: string;
+  status: 'pending' | 'accepted' | 'rejected';
+  changes: ArtistSuggestionChanges;
+  /** The admin's note on the decision. */
+  note: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+export type ManageArtistUpdateResult =
+  | { status: 'saved'; artist: AdminArtist; festivalsUpdated: number; flagged?: boolean }
+  | { status: 'suggested'; suggestionId: string; message: string };
+
+export async function searchManageArtists(q: string, limit?: number): Promise<AdminArtistRow[]> {
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (limit) params.set('limit', String(limit));
+  const qs = params.toString();
+  const data = await api.get<{ artists: AdminArtistRow[] }>(`/manage/artists${qs ? `?${qs}` : ''}`);
+  return data.artists;
+}
+
+export async function matchManageArtists(items: Array<{ name: string; spotify?: string | null }>): Promise<ArtistMatchResult[]> {
+  const data = await api.post<{ results: ArtistMatchResult[] }>('/manage/artists/match', { items });
+  return data.results;
+}
+
+export async function createManageArtist(
+  input: { name: string; label?: string; link?: string },
+  organizationId?: string,
+): Promise<AdminArtist> {
+  const data = await api.post<{ artist: AdminArtist }>('/manage/artists', { ...input, organizationId });
+  return data.artist;
+}
+
+export const updateManageArtist = (id: string, expectedUpdatedAt: string, changes: ArtistChanges, organizationId?: string) =>
+  api.patch<ManageArtistUpdateResult>(`/manage/artists/${encodeURIComponent(id)}`, { expectedUpdatedAt, changes, organizationId });
+
+export async function fetchManageArtistSuggestions(): Promise<ManageArtistSuggestion[]> {
+  const data = await api.get<{ suggestions: ManageArtistSuggestion[] }>('/manage/artists/suggestions');
+  return data.suggestions;
 }
