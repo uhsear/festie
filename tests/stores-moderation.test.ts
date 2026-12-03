@@ -92,7 +92,7 @@ describe('moderation store', { skip }, () => {
 
   test('createSetReport snapshots the set, dedupes per member and set, and rejects a set of another festival', async () => {
     const setId = `${run}-set`;
-    await pool.query(`INSERT INTO festival_sets (id, festival_id, artist) VALUES ($1, $2, 'Artist X')`, [setId, festId]);
+    await pool.query(`INSERT INTO festival_sets (id, festival_id, day_index, artist) VALUES ($1, $2, 0, 'Artist X')`, [setId, festId]);
     const input = { id: `${run}s1`, reporterId: a, reporterUsername: a, festivalId: festId, setId, reason: 'wrong_time' as const, details: 'x' };
     assert.deepEqual(await store.createSetReport(input), { id: `${run}s1`, created: true });
     assert.deepEqual(await store.createSetReport({ ...input, id: `${run}s2`, reason: 'cancelled' }), { id: `${run}s1`, created: false });
