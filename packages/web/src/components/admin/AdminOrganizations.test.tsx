@@ -10,7 +10,8 @@ const toastError = vi.fn();
 const setAdminSearch = vi.fn();
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError }) }));
 vi.mock('../../hooks/useReauthPrompt', () => ({ useReauthPrompt: () => ({ askPassword: vi.fn(), reauthDialog: null }) }));
-vi.mock('./useAdminSearch', () => ({ useAdminSearch: () => [{}, setAdminSearch] }));
+let linkedSearch: { section?: string } = {};
+vi.mock('./useAdminSearch', () => ({ useAdminSearch: () => [linkedSearch, setAdminSearch] }));
 vi.mock('@festie/shared/services/admin', () => ({ withReauth: (run: () => unknown) => run() }));
 
 const svc = {
@@ -93,12 +94,27 @@ const render = () => renderWithQueryClient(<AdminOrganizations />, createTestQue
 
 beforeEach(() => {
   vi.clearAllMocks();
+  linkedSearch = {};
   svc.fetchOrganizations.mockResolvedValue([org(), org({ id: 'o2', name: 'Promoter B', status: 'active', verifiedAt: '2026-11-01', ownerCount: 1 })]);
   svc.fetchOrganization.mockResolvedValue(detail());
   svc.fetchReviewQueue.mockResolvedValue(queue());
 });
 
 describe('AdminOrganizations', () => {
+  it('opens on Artist suggestions when the link names that section', async () => {
+    linkedSearch = { section: 'artists' };
+    render();
+    expect(await screen.findByRole('button', { name: 'Artist suggestions' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('follows the linked section when it changes while mounted', async () => {
+    const view = render();
+    expect(await screen.findByRole('button', { name: 'Artist suggestions' })).toHaveAttribute('aria-pressed', 'false');
+    linkedSearch = { section: 'artists' };
+    view.rerender(<AdminOrganizations />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Artist suggestions' })).toHaveAttribute('aria-pressed', 'true'));
+  });
+
   it('lists organizations with plain status words and filters them', async () => {
     render();
     expect(await screen.findByText('Venue A')).toBeInTheDocument();

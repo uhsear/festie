@@ -5,6 +5,8 @@ import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import { ApiClientError } from '@festie/shared/services/api';
 import AdminArtistReview from './AdminArtistReview';
 
+const setAdminSearch = vi.fn();
+vi.mock('./useAdminSearch', () => ({ useAdminSearch: () => [{}, setAdminSearch] }));
 const toast = vi.fn();
 const toastError = vi.fn();
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError }) }));
@@ -58,6 +60,12 @@ beforeEach(() => {
 });
 
 describe('AdminArtistReview', () => {
+  it('links back to the Artists tab', async () => {
+    render();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open the Artists tab' }));
+    expect(setAdminSearch).toHaveBeenCalledWith({ tab: 'artists' });
+  });
+
   it('lists the item with safe links, a confidence badge and evidence as plain text', async () => {
     const { container } = render();
     expect(await screen.findByText('Galactic Effect')).toBeInTheDocument();

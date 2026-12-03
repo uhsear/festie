@@ -5,6 +5,8 @@ import { fetchManageFestivals, fetchManageOrganization } from '@festie/shared/se
 import { fetchOrganizations, fetchOrganization, fetchReviewQueue } from '@festie/shared/services/adminOrganizations';
 import { fetchArtistSuggestions } from '@festie/shared/services/adminArtistSuggestions';
 import { fetchArtistReview } from '@festie/shared/services/adminArtistReview';
+import { searchArtists } from '@festie/shared/services/adminArtists';
+import { fetchAdminReports } from '@festie/shared/services/adminReports';
 
 export const adminKeys = {
   dashboard: ['admin', 'dashboard'] as const,
@@ -18,6 +20,8 @@ export const adminKeys = {
   artistSuggestions: ['admin', 'artist-suggestions'] as const,
   artistReview: ['admin', 'artist-review'] as const,
   crews: ['admin', 'crews'] as const,
+  artistSearch: (q: string) => ['admin', 'artist-search', q] as const,
+  openReports: ['admin', 'open-reports'] as const,
   audit: (filters: unknown, cursor: unknown) => ['admin', 'audit', filters, cursor] as const,
   analytics: (festivalId?: string | null) => ['admin', 'analytics', festivalId ?? 'all'] as const,
   growth: ['admin', 'growth'] as const,
@@ -46,8 +50,8 @@ export function useManageOrganization(id: string | null) {
   });
 }
 
-export function useOrganizations() {
-  return useQuery({ queryKey: adminKeys.organizations, queryFn: fetchOrganizations, ...ADMIN_QUERY_OPTIONS });
+export function useOrganizations(enabled = true) {
+  return useQuery({ queryKey: adminKeys.organizations, queryFn: fetchOrganizations, enabled, ...ADMIN_QUERY_OPTIONS });
 }
 
 export function useOrganization(id: string | null) {
@@ -79,4 +83,14 @@ export function useArtistReview(offset: number, limit: number) {
 
 export function useAdminCrews(enabled = true) {
   return useQuery({ queryKey: adminKeys.crews, queryFn: fetchAdminCrews, enabled, ...ADMIN_QUERY_OPTIONS });
+}
+
+/** Artists whose name matches `q` (GET /admin/artists?q=), for the Find palette. */
+export function useAdminArtistSearch(q: string, enabled = true) {
+  return useQuery({ queryKey: adminKeys.artistSearch(q), queryFn: () => searchArtists(q), enabled: enabled && q.length >= 2, ...ADMIN_QUERY_OPTIONS });
+}
+
+/** The first page of open member reports (GET /admin/reports), for the Find palette. */
+export function useOpenReports(enabled = true) {
+  return useQuery({ queryKey: adminKeys.openReports, queryFn: () => fetchAdminReports('open'), enabled, ...ADMIN_QUERY_OPTIONS });
 }

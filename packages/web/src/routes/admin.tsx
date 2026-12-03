@@ -6,7 +6,7 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import AdminCommandPalette, { openAdminPalette } from '../components/admin/AdminCommandPalette';
 import { useReviewQueue } from '../components/admin/adminQueries';
 import { ADMIN_TABS, useAdminSearch, type AdminTab } from '../components/admin/useAdminSearch';
-import { LayoutDashboard, Tent, Users, UsersRound, ClipboardList, TrendingUp, Search, DatabaseZap, Building2, ListChecks, Flag } from 'lucide-react';
+import { LayoutDashboard, Tent, Users, UsersRound, ClipboardList, TrendingUp, Search, MicVocal, Building2, ListChecks, Flag } from 'lucide-react';
 
 const AdminDashboard = lazy(() => import('../components/admin/AdminDashboard'));
 const AdminFestivals = lazy(() => import('../components/admin/AdminFestivals'));
@@ -14,7 +14,7 @@ const AdminUsers = lazy(() => import('../components/admin/AdminUsers'));
 const AdminCrews = lazy(() => import('../components/admin/AdminCrews'));
 const AdminAudit = lazy(() => import('../components/admin/AdminAudit'));
 const AdminAnalytics = lazy(() => import('../components/admin/AdminAnalytics'));
-const AdminArtistBackfill = lazy(() => import('../components/admin/AdminArtistBackfill'));
+const AdminArtists = lazy(() => import('../components/admin/AdminArtists'));
 const AdminArtistReview = lazy(() => import('../components/admin/AdminArtistReview'));
 const AdminOrganizations = lazy(() => import('../components/admin/AdminOrganizations'));
 const AdminReports = lazy(() => import('../components/admin/AdminReports'));
@@ -61,7 +61,7 @@ function AdminPanelInner() {
     { id: 'audit', label: 'Audit Log', icon: <ClipboardList /> },
     { id: 'analytics', label: 'Analytics', icon: <TrendingUp /> },
     { id: 'organizations', label: waiting ? `Organizations (${waiting})` : 'Organizations', icon: <Building2 /> },
-    { id: 'backfill', label: 'Artist backfill', icon: <DatabaseZap /> },
+    { id: 'artists', label: 'Artists', icon: <MicVocal /> },
     { id: 'review', label: 'Artist review', icon: <ListChecks /> },
     { id: 'reports', label: 'Reports', icon: <Flag /> },
   ].filter((t) => t.id !== 'organizations' || user.organizerPlatform !== false) as Array<{
@@ -84,8 +84,8 @@ function AdminPanelInner() {
         return <AdminAudit />;
       case 'organizations':
         return <AdminOrganizations />;
-      case 'backfill':
-        return <AdminArtistBackfill />;
+      case 'artists':
+        return <AdminArtists />;
       case 'review':
         return <AdminArtistReview />;
       case 'reports':
@@ -108,7 +108,7 @@ function AdminPanelInner() {
         <button
           type="button"
           onClick={openAdminPalette}
-          aria-label="Find a festival, user, crew or invite code"
+          aria-label="Find a festival, artist, organization, report, user, crew or invite code"
           className="inline-flex items-center gap-2 min-h-11 px-3 rounded-md border border-glass-border text-sm text-text-secondary hover:text-text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
         >
           <Search className="w-4 h-4" aria-hidden="true" />

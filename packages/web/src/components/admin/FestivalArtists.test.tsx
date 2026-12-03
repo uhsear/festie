@@ -68,13 +68,30 @@ describe('FestivalArtists', () => {
     expect(screen.getByText(/Spotify · Also on 2 festivals/)).toBeTruthy();
   });
 
-  it('points at Artist backfill when the festival has no artist records, and groups filters apart from actions', async () => {
+  it('says the festival has no artist records, without pointing at the retired backfill, and groups filters apart from actions', async () => {
     listFestivalArtists.mockResolvedValue([]);
     render(<FestivalArtists festivalId="f1" festivalName="Fest" onClose={() => {}} />);
-    expect(await screen.findByText(/run Artist backfill/)).toBeTruthy();
+    expect(await screen.findByText(/no artist records yet/)).toBeTruthy();
+    expect(screen.queryByText(/backfill/i)).toBeNull();
     const filters = screen.getByRole('group', { name: 'Show' });
     expect(filters.contains(screen.getByRole('button', { name: 'On this festival' }))).toBe(true);
     expect(filters.contains(screen.getByRole('button', { name: 'Find Spotify links' }))).toBe(false);
+  });
+
+  it('without a festival opens on All artists, searches by the starting name and hides the festival-only controls', async () => {
+    searchArtists.mockResolvedValue(rows());
+    render(<FestivalArtists initialQuery="Avel" />);
+    await screen.findByText('Avello');
+    expect(searchArtists).toHaveBeenCalledWith('Avel');
+    expect(listFestivalArtists).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Search artists')).toHaveValue('Avel');
+    expect(screen.getByRole('heading', { name: 'Artists' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'On this festival' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Find Spotify links' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Fill photos/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Refresh old Spotify data' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Possible duplicates' })).toBeTruthy();
   });
 
   it('expands a row in place and saves that row on its own', async () => {

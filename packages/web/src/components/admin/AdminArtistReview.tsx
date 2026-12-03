@@ -18,7 +18,9 @@ import EmptyState from '../ui/EmptyState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
 import { INPUT_CLASS } from './adminStyles';
+import Button from '../ui/Button';
 import { adminKeys, useArtistReview } from './adminQueries';
+import { useAdminSearch } from './useAdminSearch';
 
 const PAGE_SIZE = 25;
 const MAX_BATCH_BYTES = 200_000;
@@ -193,6 +195,7 @@ function ReviewRow({ item, busy, onApprove, onReject }: RowProps) {
  */
 export default function AdminArtistReview() {
   const queryClient = useQueryClient();
+  const [, setAdminSearch] = useAdminSearch();
   const { toast, toastError } = useToast();
   const { askPassword, reauthDialog } = useReauthPrompt();
   const [offset, setOffset] = useState(0);
@@ -373,6 +376,9 @@ export default function AdminArtistReview() {
       {importSection}
       <section aria-label="Review queue" className="space-y-3">
         <h2 className="type-heading text-text-primary">Artist review{queue.data ? ` (${queue.data.total})` : ''}</h2>
+        <Button size="sm" variant="secondary" onClick={() => setAdminSearch({ tab: 'artists' })}>
+          Open the Artists tab
+        </Button>
         {body}
       </section>
       <ConfirmDialog

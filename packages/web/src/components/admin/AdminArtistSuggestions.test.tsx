@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import AdminArtistSuggestions from './AdminArtistSuggestions';
 
+const setAdminSearch = vi.fn();
+vi.mock('./useAdminSearch', () => ({ useAdminSearch: () => [{}, setAdminSearch] }));
 const toast = vi.fn();
 const toastError = vi.fn();
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError }) }));
@@ -51,6 +53,12 @@ describe('AdminArtistSuggestions', () => {
     expect(screen.getByText('Rename it to "INFEKT Live"')).toBeInTheDocument();
     expect(screen.getByText('Add the link https://open.spotify.com/artist/abc')).toBeInTheDocument();
     expect(svc.fetchArtistSuggestions).toHaveBeenCalledWith('pending');
+  });
+
+  it('links back to the Artists tab', async () => {
+    render();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open the Artists tab' }));
+    expect(setAdminSearch).toHaveBeenCalledWith({ tab: 'artists' });
   });
 
   it('accepts after a confirmation that names the festivals it changes', async () => {

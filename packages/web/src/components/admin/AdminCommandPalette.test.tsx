@@ -4,7 +4,13 @@ import AdminCommandPalette from './AdminCommandPalette';
 
 const setAdminSearch = vi.fn();
 vi.mock('./useAdminSearch', () => ({ useAdminSearch: () => [{}, setAdminSearch] }));
+const artistSearch = vi.fn();
 vi.mock('./adminQueries', () => ({
+  useAdminArtistSearch: (q: string) => ({ data: q ? artistSearch(q) : undefined }),
+  useOrganizations: () => ({ data: [{ id: 'o1', name: 'Forbidden Events', kind: 'promoter', status: 'active' }] }),
+  useOpenReports: () => ({
+    data: { items: [{ id: 'r1', reportedUsername: 'forbidden_fan', reporterUsername: 'amy', crewName: 'Crew', reason: 'spam', details: '' }] },
+  }),
   useAdminFestivals: () => ({
     data: [{ id: 'f1', name: 'Forbidden Kingdom', location: 'Orlando' }],
     isError: false,
@@ -15,7 +21,7 @@ vi.mock('./adminQueries', () => ({
   }),
 }));
 
-const PLACEHOLDER = 'Find a festival, user, crew or invite code';
+const PLACEHOLDER = 'Find a festival, artist, organization, report, user, crew or invite code';
 
 function openPalette() {
   render(<AdminCommandPalette />);
@@ -24,7 +30,11 @@ function openPalette() {
 }
 
 describe('AdminCommandPalette', () => {
-  beforeEach(() => setAdminSearch.mockReset());
+  beforeEach(() => {
+    setAdminSearch.mockReset();
+    artistSearch.mockReset();
+    artistSearch.mockReturnValue([{ id: 'a1', name: 'Forbidden Beat', label: '' }]);
+  });
 
   it('opens on Ctrl+K and lists the invite-code crew first', () => {
     const input = openPalette();
@@ -46,6 +56,29 @@ describe('AdminCommandPalette', () => {
     fireEvent.change(input, { target: { value: 'ABC123' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(setAdminSearch).toHaveBeenCalledWith({ tab: 'crews', q: 'ABC123' });
+  });
+
+  it('opens the Artists tab with the artist name as the query', async () => {
+    const input = openPalette();
+    fireEvent.change(input, { target: { value: 'a forbidden' } });
+    expect(await screen.findByRole('option', { name: /Forbidden Beat/ })).toBeTruthy();
+    expect(artistSearch).toHaveBeenCalledWith('forbidden');
+    fireEvent.click(screen.getByRole('option', { name: /Forbidden Beat/ }));
+    expect(setAdminSearch).toHaveBeenCalledWith({ tab: 'artists', q: 'Forbidden Beat' });
+  });
+
+  it('opens the Organizations tab from its group', () => {
+    const input = openPalette();
+    fireEvent.change(input, { target: { value: 'o forbidden' } });
+    fireEvent.click(screen.getByRole('option', { name: /Forbidden Events/ }));
+    expect(setAdminSearch).toHaveBeenLastCalledWith({ tab: 'organizations' });
+  });
+
+  it('opens the Reports tab from its group', () => {
+    const input = openPalette();
+    fireEvent.change(input, { target: { value: 'r forbidden' } });
+    fireEvent.click(screen.getByRole('option', { name: /Report on forbidden_fan/ }));
+    expect(setAdminSearch).toHaveBeenLastCalledWith({ tab: 'reports' });
   });
 
   it('names the search input for assistive technology, not only by its placeholder', () => {

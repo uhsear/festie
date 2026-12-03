@@ -82,6 +82,14 @@ describe('AdminPanel route gate', () => {
     expect(await screen.findByText('dashboard content')).toBeInTheDocument();
   });
 
+  it('lists an Artists tab and no Artist backfill tab', async () => {
+    useAuthStore.setState({ user: { ...baseUser, isAdmin: true } as never });
+    render(<AdminPanel />);
+    expect(screen.getByText('Artists')).toBeInTheDocument();
+    expect(screen.queryByText('Artist backfill')).not.toBeInTheDocument();
+    expect(await screen.findByText('dashboard content')).toBeInTheDocument();
+  });
+
   it('shows the Organizations tab unless the server reports the organizer platform off', async () => {
     useAuthStore.setState({ user: { ...baseUser, isAdmin: true } as never });
     const { unmount } = render(<AdminPanel />);
