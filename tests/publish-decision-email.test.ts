@@ -9,7 +9,7 @@ import { describe, mock, test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
 import createFestivalsRoutes from '../routes/festivals.js';
-import { sendPublishDecisionEmail } from '../lib/email.js';
+import { sendOrganizationStatusEmail, sendPublishDecisionEmail } from '../lib/email.js';
 
 const pass = () => (req: any, _res: any, next: any) => {
   req.validatedBody = req.body;
@@ -58,6 +58,50 @@ describe('sendPublishDecisionEmail', () => {
     assert.equal(message.subject, 'Fest Subject is live on Festie');
     assert.match(message.text, /it is live/);
     assert.doesNotMatch(message.text, /asked for changes/);
+  });
+});
+
+describe('sendOrganizationStatusEmail', () => {
+  const run = async (args: object) => {
+    const send = mock.fn(async (_message: any) => ({ data: { id: 'm1' }, error: null }));
+    const ok = await sendOrganizationStatusEmail({
+      to: 'owner@example.com',
+      organizationName: 'Venue X',
+      config: { RESEND_API_KEY: 'key', PUBLIC_ORIGIN: 'https://festie.example' },
+      log: { info() {}, warn() {}, error() {} },
+      _client: { emails: { send } },
+      ...args,
+    });
+    return { ok, message: send.mock.calls[0]?.arguments[0] as any };
+  };
+
+  test('a suspension with a reason carries the reason and links to /manage', async () => {
+    const { ok, message } = await run({ status: 'suspended', reason: 'Spam festivals.' });
+    assert.equal(ok, true);
+    assert.deepEqual(message.to, ['owner@example.com']);
+    assert.equal(message.subject, 'Your Festie organization is paused');
+    assert.match(message.text, /Reason: Spam festivals\./);
+    assert.doesNotMatch(message.text, /support@festie\.us/);
+    assert.match(message.html, /https:\/\/festie\.example\/manage/);
+  });
+
+  test('a suspension with no reason points to support', async () => {
+    const { message } = await run({ status: 'suspended' });
+    assert.match(message.text, /Contact support@festie\.us\./);
+    assert.doesNotMatch(message.text, /Reason:/);
+  });
+
+  test('a reason with HTML is escaped', async () => {
+    const { message } = await run({ status: 'suspended', reason: '<script>x</script>' });
+    assert.match(message.html, /Reason: &lt;script&gt;x&lt;\/script&gt;\./);
+    assert.doesNotMatch(message.html, /<script>/);
+  });
+
+  test('activating says the organization is active again, with no reason', async () => {
+    const { message } = await run({ status: 'active', reason: 'ignored' });
+    assert.equal(message.subject, 'Your Festie organization is active again');
+    assert.match(message.text, /Venue X is active again on Festie/);
+    assert.doesNotMatch(message.text, /Reason:|support@festie\.us/);
   });
 });
 

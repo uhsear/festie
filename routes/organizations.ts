@@ -189,7 +189,13 @@ export default function createOrganizationsRoutes(deps: any) {
       try {
         const { id } = req.validatedParams;
         const { status, reason } = req.validatedBody;
-        const before = await stores.organizations.getById(id);
+        // The prior status only decides whether to send mail, so a failed lookup must not block the change.
+        let lookupFailed = false;
+        const before = await stores.organizations.getById(id).catch((error: Error) => {
+          lookupFailed = true;
+          log.error('organization status lookup failed', { organizationId: id, error: error.message });
+          return null;
+        });
         const organization = await stores.organizations.setStatus(id, status);
         if (!organization) return notFound(res);
         await audit(
@@ -199,7 +205,7 @@ export default function createOrganizationsRoutes(deps: any) {
           id,
           reason ? { reason } : {},
         );
-        if (before?.status !== status) emailOwnersOfStatus(id, organization.name, status, reason);
+        if (!lookupFailed && before?.status !== status) emailOwnersOfStatus(id, organization.name, status, reason);
         return sendSuccess(res, organization);
       } catch (error) {
         return fail(res, error, 'change organization status');
