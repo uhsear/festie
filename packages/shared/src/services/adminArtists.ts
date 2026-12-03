@@ -9,7 +9,7 @@
 import { api, ApiClientError } from './api';
 import type { BackfillReportInput } from '../utils/artistBackfillReview';
 
-interface AdminArtist {
+export interface AdminArtist {
   id: string;
   name: string;
   /** The note that tells same-name artists apart. Empty when there is none. */
@@ -47,7 +47,7 @@ export interface ArtistCandidate {
 
 type ArtistMatchOutcome = 'linked' | 'pick' | 'new';
 
-interface ArtistMatchResult {
+export interface ArtistMatchResult {
   name: string;
   outcome: ArtistMatchOutcome;
   candidates: ArtistCandidate[];

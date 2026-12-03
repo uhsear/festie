@@ -1,10 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }));
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
 vi.mock('./api', () => ({ api }));
 
 import {
   addManageMember,
+  createManageArtist,
+  fetchManageArtistSuggestions,
+  searchManageArtists,
+  updateManageArtist,
   canEditOrgFestival,
   changeManageMemberRole,
   clearEditBackup,
@@ -110,6 +114,8 @@ describe('role helpers', () => {
     expect(canEditOrgFestival('editor')).toBe(true);
     expect(canEditOrgFestival('viewer')).toBe(false);
     expect(canEditOrgFestival(null)).toBe(false);
+    expect(isOrgOwner('admin')).toBe(true);
+    expect(canEditOrgFestival('admin')).toBe(true);
   });
 });
 
@@ -206,5 +212,26 @@ describe('the trust tier calls and wording', () => {
     expect(describeAlertConfirm(40, 2)).toBe('This save tells 40 people that a set they picked moved or was removed.');
     expect(describeAlertConfirm(40, 0)).toContain('used its alerts for this hour');
     expect(describeAlertConfirm(undefined)).toBe('This save tells a small group of people that a set they picked moved or was removed.');
+  });
+});
+
+describe('organizer artist API paths', () => {
+  it('calls /manage/artists with the query, the organization and encoded ids', async () => {
+    api.get.mockResolvedValue({ artists: [], suggestions: [] });
+    api.post.mockResolvedValue({ artist: { id: 'a1' } });
+    await searchManageArtists('a b', 5);
+    await searchManageArtists('');
+    await createManageArtist({ name: 'Avello' }, 'org-a');
+    await updateManageArtist('a/1', '2026-12-01T00:00:00.000Z', { addLink: 'https://x.example' }, 'org-a');
+    await fetchManageArtistSuggestions();
+    expect(api.get).toHaveBeenCalledWith('/manage/artists?q=a+b&limit=5');
+    expect(api.get).toHaveBeenCalledWith('/manage/artists');
+    expect(api.post).toHaveBeenCalledWith('/manage/artists', { name: 'Avello', organizationId: 'org-a' });
+    expect(api.patch).toHaveBeenCalledWith('/manage/artists/a%2F1', {
+      expectedUpdatedAt: '2026-12-01T00:00:00.000Z',
+      changes: { addLink: 'https://x.example' },
+      organizationId: 'org-a',
+    });
+    expect(api.get).toHaveBeenCalledWith('/manage/artists/suggestions');
   });
 });

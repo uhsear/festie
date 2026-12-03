@@ -6,6 +6,7 @@ import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import AdminFestivals from '../components/admin/AdminFestivals';
 import { useAdminSearch } from '../components/admin/useAdminSearch';
+import ManageArtists from '../components/manage/ManageArtists';
 import ManageActivity from '../components/manage/ManageActivity';
 import ManageTeam from '../components/manage/ManageTeam';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
@@ -32,7 +33,7 @@ function ManagePageInner() {
   // The organization the team screen and a new festival start from, and which screen is open. An open festival
   // or an import owns the page, so the tabs step aside until the member goes back to the list.
   const [orgId, setOrgId] = useState('');
-  const [section, setSection] = useState<'festivals' | 'team' | 'activity'>('festivals');
+  const [section, setSection] = useState<'festivals' | 'team' | 'artists' | 'activity'>('festivals');
   const [search] = useAdminSearch('/manage');
   const editing = !!(search.festival || search.view);
   const me = useQuery({ queryKey: ['manage', 'me'], queryFn: fetchManageMe, retry: false, refetchOnMount: 'always' });
@@ -73,7 +74,7 @@ function ManagePageInner() {
     const organizations = me.data.organizations;
     const current = organizations.find((o) => o.id === orgId) ?? organizations[0]!;
     // A refetch can demote the member while Activity is open; the open section follows the tabs they still have.
-    const tabs = current.role === 'owner' ? (['festivals', 'team', 'activity'] as const) : (['festivals', 'team'] as const);
+    const tabs = current.role === 'owner' ? (['festivals', 'team', 'artists', 'activity'] as const) : (['festivals', 'team', 'artists'] as const);
     const active = (tabs as readonly string[]).includes(section) ? section : 'festivals';
     body = (
       <>
@@ -110,7 +111,7 @@ function ManagePageInner() {
                   onClick={() => setSection(id)}
                   className={`min-h-11 rounded-xl border px-4 text-sm font-medium ${active === id ? 'border-accent-aqua bg-accent-aqua/20 text-accent-aqua' : 'border-glass-border text-text-primary'}`}
                 >
-                  {id === 'festivals' ? 'Festivals' : id === 'team' ? 'Team' : 'Activity'}
+                  {id === 'festivals' ? 'Festivals' : id === 'team' ? 'Team' : id === 'artists' ? 'Artists' : 'Activity'}
                 </button>
               ))}
             </div>
@@ -118,6 +119,8 @@ function ManagePageInner() {
         )}
         {active === 'team' && !editing ? (
           <ManageTeam key={current.id} organization={current} />
+        ) : active === 'artists' && !editing ? (
+          <ManageArtists key={current.id} organization={current} />
         ) : active === 'activity' && !editing ? (
           <ManageActivity key={current.id} organizationId={current.id} />
         ) : (

@@ -1,0 +1,250 @@
+import React, { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { artistTitle, type AdminArtistRow, type ArtistMatchResult } from '@festie/shared/services/adminArtists';
+import { describeSuggestedChanges } from '@festie/shared/services/adminArtistSuggestions';
+import {
+  canEditOrgFestival,
+  createManageArtist,
+  fetchManageArtistSuggestions,
+  matchManageArtists,
+  searchManageArtists,
+  updateManageArtist,
+  type ManageOrganization,
+} from '@festie/shared/services/organizer';
+import { useToast } from '../../lib/toastContext';
+import EmptyState from '../ui/EmptyState';
+import { INPUT_CLASS } from '../admin/adminStyles';
+
+interface Props {
+  organization: ManageOrganization;
+}
+
+const smallButton =
+  'inline-flex items-center justify-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors disabled:opacity-50';
+
+const STATUS_TEXT = { pending: 'Pending review', accepted: 'Accepted', rejected: 'Rejected' } as const;
+const MATCH_TEXT = { linked: 'Already on Festie', pick: 'Several match: pick one', new: 'Not on Festie yet' } as const;
+
+const day = (iso: string) => {
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+};
+
+/**
+ * The artists screen of /manage: search and match artists, create one, edit one, and read the verdicts on the
+ * suggestions the organization sent (routes/manage-artists.ts). The server decides whether an edit saves at once or
+ * becomes a suggestion for an admin.
+ */
+export default function ManageArtists({ organization }: Props) {
+  const queryClient = useQueryClient();
+  const { toast, toastError } = useToast();
+  const [q, setQ] = useState('');
+  const [submitted, setSubmitted] = useState('');
+  const [names, setNames] = useState('');
+  const [matches, setMatches] = useState<ArtistMatchResult[] | null>(null);
+  const [newName, setNewName] = useState('');
+  const [newLabel, setNewLabel] = useState('');
+  const [newLink, setNewLink] = useState('');
+  const [editing, setEditing] = useState<AdminArtistRow | null>(null);
+  const [draft, setDraft] = useState({ name: '', label: '', addLink: '' });
+  const [busy, setBusy] = useState(false);
+
+  // A suspended organization reads only; so does a viewer. Both see why the controls are off.
+  const suspended = organization.status === 'suspended';
+  const canWrite = canEditOrgFestival(organization.role) && !suspended;
+  const reason = suspended
+    ? "Your organization's access is paused. You can look but not change artists."
+    : 'Only an owner or editor can change artists. You can look.';
+
+  const found = useQuery({
+    queryKey: ['manage', 'artists', submitted],
+    queryFn: () => searchManageArtists(submitted),
+    retry: false,
+  });
+  const suggestions = useQuery({ queryKey: ['manage', 'artist-suggestions'], queryFn: fetchManageArtistSuggestions, retry: false });
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['manage'] });
+
+  const match = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const items = names.split('\n').map((n) => n.trim()).filter(Boolean).slice(0, 50).map((name) => ({ name }));
+    if (items.length === 0) return;
+    setBusy(true);
+    try {
+      setMatches(await matchManageArtists(items));
+    } catch (err) {
+      toastError(err, "Couldn't match the names. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const artist = await createManageArtist(
+        { name: newName.trim(), ...(newLabel.trim() && { label: newLabel.trim() }), ...(newLink.trim() && { link: newLink.trim() }) },
+        organization.id,
+      );
+      toast(`Created ${artistTitle(artist)}. It stays unverified until Festie checks it.`, 'success');
+      setNewName('');
+      setNewLabel('');
+      setNewLink('');
+      await refresh();
+    } catch (err) {
+      toastError(err, "Couldn't create the artist. Check the name and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startEdit = (artist: AdminArtistRow) => {
+    setEditing(artist);
+    setDraft({ name: artist.name, label: artist.label, addLink: '' });
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    const changes = {
+      ...(draft.name.trim() !== editing.name && { name: draft.name.trim() }),
+      ...(draft.label.trim() !== editing.label && { label: draft.label.trim() }),
+      ...(draft.addLink.trim() && { addLink: draft.addLink.trim() }),
+    };
+    if (Object.keys(changes).length === 0) return toast('Nothing changed.', 'info');
+    setBusy(true);
+    try {
+      const result = await updateManageArtist(editing.id, editing.updatedAt, changes, organization.id);
+      toast(result.status === 'suggested' ? result.message : `Saved. ${result.festivalsUpdated} festival${result.festivalsUpdated === 1 ? '' : 's'} updated.`, 'success');
+      setEditing(null);
+      await refresh();
+    } catch (err) {
+      toastError(err, "Couldn't save the artist. Reload the list and try again.");
+      setEditing(null);
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {!canWrite && (
+        <p role="status" className="text-sm text-text-secondary">
+          {reason}
+        </p>
+      )}
+
+      <section aria-labelledby="manage-artists-find" className="space-y-3">
+        <h2 id="manage-artists-find" className="type-subheading text-text-primary">Find an artist</h2>
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSubmitted(q.trim());
+          }}
+          className="flex gap-2"
+        >
+          <input aria-label="Search artists" value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} className={INPUT_CLASS} placeholder="Artist name" />
+          <button type="submit" className={smallButton}>Search</button>
+        </form>
+        {found.isError ? (
+          <EmptyState title="Couldn't load artists" description={mapErrorToUserMessage(found.error, 'Try again.')} cta={{ label: 'Retry', onClick: () => void found.refetch() }} />
+        ) : found.data?.length === 0 ? (
+          <p className="text-sm text-text-muted">No artist matches. Create it below.</p>
+        ) : (
+          <ul className="space-y-2">
+            {found.data?.map((artist) => (
+              <li key={artist.id} className="flex items-center justify-between gap-3 rounded-xl border border-glass-border p-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm text-text-primary">{artistTitle(artist)}</p>
+                  <p className="text-xs text-text-muted">
+                    {artist.verified === false ? 'Unverified. ' : ''}
+                    {artist.linkCount === 0 ? 'No links.' : `${Object.keys(artist.links).join(', ')}.`}
+                  </p>
+                </div>
+                <button type="button" disabled={!canWrite} title={canWrite ? undefined : reason} aria-label={`Edit ${artistTitle(artist)}`} onClick={() => startEdit(artist)} className={smallButton}>
+                  Edit
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {editing && (
+        <form aria-label={`Edit ${artistTitle(editing)}`} onSubmit={(e) => void save(e)} className="space-y-3 rounded-xl border border-accent-aqua p-3">
+          <label className="flex flex-col gap-1 text-xs text-text-muted">
+            Name
+            <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={300} className={INPUT_CLASS} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-text-muted">
+            Note that tells same-name artists apart
+            <input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} maxLength={200} className={INPUT_CLASS} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-text-muted">
+            Add a link
+            <input value={draft.addLink} onChange={(e) => setDraft({ ...draft, addLink: e.target.value })} maxLength={500} className={INPUT_CLASS} placeholder="https://" />
+          </label>
+          <p className="text-xs text-text-muted">An artist that other festivals also list goes to Festie for review. Until then every festival shows the current details.</p>
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy || !canWrite} className={smallButton}>Save</button>
+            <button type="button" onClick={() => setEditing(null)} className={smallButton}>Cancel</button>
+          </div>
+        </form>
+      )}
+
+      <section aria-labelledby="manage-artists-match" className="space-y-3">
+        <h2 id="manage-artists-match" className="type-subheading text-text-primary">Match names</h2>
+        <form onSubmit={(e) => void match(e)} className="space-y-2">
+          <textarea aria-label="Artist names, one per line" value={names} onChange={(e) => setNames(e.target.value)} rows={3} className={INPUT_CLASS} placeholder="One name per line" />
+          <button type="submit" disabled={busy} className={smallButton}>Match</button>
+        </form>
+        {matches && (
+          <ul className="space-y-1 text-sm text-text-primary">
+            {matches.map((m, i) => (
+              <li key={`${m.name}-${i}`}>
+                {m.name}: {MATCH_TEXT[m.outcome]}
+                {m.candidates.length > 0 && ` (${m.candidates.map((c) => artistTitle(c)).join(', ')})`}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="manage-artists-create" className="space-y-3">
+        <h2 id="manage-artists-create" className="type-subheading text-text-primary">Create an artist</h2>
+        <form aria-label="Create an artist" onSubmit={(e) => void create(e)} className="space-y-2">
+          <input aria-label="New artist name" value={newName} onChange={(e) => setNewName(e.target.value)} required maxLength={300} disabled={!canWrite} className={INPUT_CLASS} placeholder="Name" />
+          <input aria-label="New artist note" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} maxLength={200} disabled={!canWrite} className={INPUT_CLASS} placeholder="Note, only if another artist has this name" />
+          <input aria-label="New artist link" value={newLink} onChange={(e) => setNewLink(e.target.value)} maxLength={500} disabled={!canWrite} className={INPUT_CLASS} placeholder="Link (optional)" />
+          <button type="submit" disabled={busy || !canWrite || !newName.trim()} title={canWrite ? undefined : reason} className={smallButton}>Create</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="manage-artists-suggestions" className="space-y-3">
+        <h2 id="manage-artists-suggestions" className="type-subheading text-text-primary">Your suggestions (all organizations)</h2>
+        {suggestions.isError ? (
+          <EmptyState title="Couldn't load your suggestions" description={mapErrorToUserMessage(suggestions.error, 'Try again.')} cta={{ label: 'Retry', onClick: () => void suggestions.refetch() }} />
+        ) : suggestions.data?.length === 0 ? (
+          <p className="text-sm text-text-muted">No suggestions yet. A change to an artist that other festivals share appears here.</p>
+        ) : (
+          <ul className="space-y-2">
+            {suggestions.data?.map((s) => (
+              <li key={s.id} className="rounded-xl border border-glass-border p-3 text-sm text-text-primary">
+                <p>
+                  {s.artistName}: {STATUS_TEXT[s.status]}
+                  {day(s.createdAt) && ` (sent ${day(s.createdAt)})`}
+                </p>
+                <p className="text-xs text-text-muted">{describeSuggestedChanges(s.changes).join('. ')}.</p>
+                {s.note && <p className="text-xs text-text-secondary">Festie says: {s.note}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
