@@ -31,7 +31,7 @@ export default function GuestFooter() {
       </a>
       {EXTRA_LINKS.map(({ label, href }) => (
         <span key={href} className="contents">
-          <span aria-hidden="true" className="text-xs text-text-muted">·</span>
+          <span aria-hidden="true" className="text-xs text-text-muted">Â·</span>
           <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>
             {label}
           </a>
