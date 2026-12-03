@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { resetAllStores } from './resetStores';
 import { useCrewStore } from './crewStore';
 import { useUIStore } from './uiStore';
@@ -10,6 +10,7 @@ import { useInboxStore } from './inboxStore';
 import { useOfflineReadinessStore } from './offlineReadinessStore';
 import { useNotificationPrefsStore, DEFAULT_NOTIFICATION_PREFS } from './notificationPrefsStore';
 import { useModerationStore } from './moderationStore';
+import * as ratings from '../services/ratings';
 
 describe('resetAllStores', () => {
   beforeEach(() => {
@@ -173,5 +174,12 @@ describe('resetAllStores', () => {
     expect(inbox.items).toEqual([]);
     expect(inbox.seenAt).toBeNull();
     expect(inbox.loaded).toBe(false);
+  });
+
+  it('clears the ratings cache', () => {
+    const spy = vi.spyOn(ratings, 'clearRatingsCache');
+    resetAllStores();
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
   });
 });

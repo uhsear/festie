@@ -142,7 +142,6 @@ export interface ArtistUse {
 }
 
 export const ARTIST_CHANGED = 'ARTIST_CHANGED';
-export const ARTIST_EXISTS = 'ARTIST_EXISTS';
 
 export async function listFestivalArtists(festivalId: string): Promise<AdminArtistRow[]> {
   const data = await api.get<{ artists: AdminArtistRow[] }>(`/admin/artists?festivalId=${encodeURIComponent(festivalId)}`);

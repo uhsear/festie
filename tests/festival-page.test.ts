@@ -350,6 +350,19 @@ describe('festival page: GET /f/:slug/og.png', () => {
     assert.equal(third._headers['Content-Type'], 'image/png');
   });
 
+  it('renders again as soon as the festival updatedAt changes', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+    const { deps, getFestivalById } = buildDeps();
+    const og = handlerFor(deps, '/f/:slug/og.png');
+    getFestivalById.mock.mockImplementation(async () => ({ ...FESTIVAL, updatedAt: '2026-12-01T00:00:00.000Z' }));
+    const first = await getOg(deps, 'edc-orlando-2026', og);
+    const same = await getOg(deps, 'edc-orlando-2026', og);
+    assert.equal(same._sent, first._sent, 'unchanged version: cached');
+    getFestivalById.mock.mockImplementation(async () => ({ ...FESTIVAL, name: 'Renamed', updatedAt: '2026-12-01T00:05:00.000Z' }));
+    const edited = await getOg(deps, 'edc-orlando-2026', og);
+    assert.notEqual(edited._sent, first._sent, 'new version: rendered again');
+  });
+
   it('does not serve a cached image once the festival stops being public', async (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
     const { deps, findPublicIdBySlug } = buildDeps();

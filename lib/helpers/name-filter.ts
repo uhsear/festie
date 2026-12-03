@@ -8,14 +8,16 @@ const BLOCKED_WORDS = new Set([
   'nigger', 'nigga', 'faggot', 'fag', 'retard', 'retarded', 'kike', 'spic', 'chink', 'tranny',
 ]);
 
-const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '@': 'a', $: 's' };
-const fold = (s: string) => s.replace(/[01345@$]/g, (c) => LEET[c] ?? c);
+const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', $: 's' };
+const fold = (s: string) => s.replace(/[01345@$7]/g, (c) => LEET[c] ?? c);
+// NFKC folds full-width and compatibility forms; NFD then lets us drop accents ("fück" -> "fuck").
+const normalise = (s: string) => s.normalize('NFKC').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export const blockedNameMsg = "Pick a different name: this one contains a word we don't allow.";
 
-/** True when a name has a blocked word as a whole word, after leetspeak folding and separator removal. */
+/** True when a name has a blocked word as a whole word, after Unicode normalisation, leetspeak folding and punctuation collapse. */
 export function hasBlockedWord(name: string): boolean {
-  const tokens = name.toLowerCase().split(/[\s_.-]+/).filter(Boolean);
+  const tokens = normalise(name).split(/[^\p{L}\p{N}@$]+/u).filter(Boolean);
   // "f.u.c.k" splits into single letters, so join each run of them back into one word.
   const candidates = [...tokens];
   let run = '';
