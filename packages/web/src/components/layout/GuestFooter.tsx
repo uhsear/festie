@@ -7,6 +7,12 @@ const linkClass = cn(
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
 );
 
+const EXTRA_LINKS = [
+  { label: 'Support', href: '/support.html' },
+  { label: 'DMCA', href: '/dmca.html' },
+  { label: 'Security', href: '/security-whitepaper.html' },
+] as const;
+
 /** Privacy, Terms and Help for signed-out visitors. Sits in the page flow, so it never overlays the tab bar or SOS. */
 export default function GuestFooter() {
   const { ariaLabel, privacy, terms, help, privacyPath, termsPath, helpHref } = GUEST_LEGAL_COPY;
@@ -23,6 +29,14 @@ export default function GuestFooter() {
       <a href={helpHref} className={linkClass}>
         {help}
       </a>
+      {EXTRA_LINKS.map(({ label, href }) => (
+        <span key={href} className="contents">
+          <span aria-hidden="true" className="text-xs text-text-muted">·</span>
+          <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>
+            {label}
+          </a>
+        </span>
+      ))}
     </footer>
   );
 }

@@ -61,7 +61,7 @@ function RouteFallback() {
 }
 
 // Routes where the global festival/day/stage sub-header has no purpose.
-// The first-visit walkthrough shows on the lineup only, never over a deep link (/set/:id, /join, /u/:username).
+// The first-visit walkthrough shows on the lineup only, never over the /set/:id deep link. /join and /u/:username are server pages, not SPA routes.
 const onboardingRoutes = ['/', '/cards'];
 const noSubHeaderRoutes = ['/account', '/crew'];
 
