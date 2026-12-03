@@ -39,6 +39,7 @@ const BADGE: Record<ArtistReviewCandidate['confidence'], string> = {
 const KIND_LABEL = { link: 'Link', merge: 'Merge', rename: 'Rename' } as const;
 
 function ExternalLink({ url }: { url: string }) {
+  if (!/^https?:\/\//i.test(url)) return <span className="break-all">{url}</span>;
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className={linkClass}>
       {url}

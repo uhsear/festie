@@ -334,8 +334,8 @@ async function applyOneMigration(client: any, migration: any, log: any) {
 function stripOuterTxBoundaries(sql: string) {
   if (!sql || typeof sql !== 'string') return sql;
   let out = sql;
-  out = out.replace(/^(\s*(?:--[^\n]*\n|\/\*[\s\S]*?\*\/|\s)*)BEGIN(?:\s+TRANSACTION)?\s*;\s*/i, '$1');
-  out = out.replace(/;?\s*COMMIT\s*;?\s*(?:(?:--[^\n]*|\/\*[\s\S]*?\*\/)\s*)*$/i, ';');
+  out = out.replace(/^((?:--[^\n]*\n|\/\*(?:[^*]|\*(?!\/))*\*\/|\s)*)BEGIN(?:\s+TRANSACTION)?\s*;\s*/i, '$1');
+  out = out.replace(/;?\s*COMMIT\s*;?(?:--[^\n]*(?:\n|$)|\/\*(?:[^*]|\*(?!\/))*\*\/|\s)*$/i, ';');
   return out;
 }
 

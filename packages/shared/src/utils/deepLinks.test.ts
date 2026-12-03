@@ -27,4 +27,8 @@ describe('rewriteWebPathForApp', () => {
   ])('leaves %s alone', (input) => {
     expect(rewriteWebPathForApp(input)).toBeNull();
   });
+
+  it('rejects an oversized link', () => {
+    expect(rewriteWebPathForApp(`https://festie.us/s/${'a'.repeat(3000)}`)).toBeNull();
+  });
 });
