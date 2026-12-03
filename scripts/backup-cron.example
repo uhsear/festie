@@ -54,8 +54,8 @@ APP_DIR=/opt/festie
 # Nightly E2E smoke run, 3:30 AM
 30 3 * * * cd $APP_DIR && bash scripts/e2e-nightly.sh >> logs/e2e-nightly.log 2>&1 && curl -fsS -m 10 --retry 3 -o /dev/null https://hc-ping.com/<uuid>
 
-# Optional, not on the live crontab: liveness check every 5 minutes (alerts via webhook,
-# auto-restarts after 3 fails). Add it only if nothing else restarts a hung process.
+# Recommended: liveness check every 5 minutes (alerts via webhook, auto-restarts after 3
+# fails). Not on the live crontab yet, so it stays commented here. Matches scripts/setup-crons.sh.
 # */5 * * * * cd $APP_DIR && bash scripts/health-check.sh >> logs/health-check.log 2>&1
 
 # ── Maintenance ──────────────────────────────────────────────────────────────
@@ -63,9 +63,9 @@ APP_DIR=/opt/festie
 # Application log cleanup daily at 3:00 AM (rotate deploy.log, migrate.log)
 0 3 * * * cd $APP_DIR && bash scripts/log-cleanup.sh >> logs/log-cleanup.log 2>&1 && curl -fsS -m 10 --retry 3 -o /dev/null https://hc-ping.com/<uuid>
 
-# Spotify data refresh daily at 3:30 AM: re-reads artist photos and genres older than 30 days
+# Spotify data refresh daily at 3:45 AM: re-reads artist photos and genres older than 30 days
 # (Spotify Developer Terms IV.3.1.1). Needs SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in .env.
-30 3 * * * cd $APP_DIR && node --import tsx/esm scripts/spotify-refresh-stale.ts >> logs/spotify-refresh.log 2>&1
+45 3 * * * cd $APP_DIR && node --import tsx/esm scripts/spotify-refresh-stale.ts >> logs/spotify-refresh.log 2>&1
 
 # Audit log cleanup: 1st of each month at 2:15 AM (prune rows older than 90d)
 15 2 1 * * cd $APP_DIR && bash scripts/audit-log-cleanup.sh >> logs/audit-log-cleanup.log 2>&1 && curl -fsS -m 10 --retry 3 -o /dev/null https://hc-ping.com/<uuid>
