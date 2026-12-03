@@ -9,7 +9,7 @@ import { describe, mock, test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
 import createFestivalsRoutes from '../routes/festivals.js';
-import { sendPublishDecisionEmail } from '../lib/email.js';
+import { sendOrganizationStatusEmail, sendPublishDecisionEmail } from '../lib/email.js';
 
 const pass = () => (req: any, _res: any, next: any) => {
   req.validatedBody = req.body;
@@ -61,8 +61,52 @@ describe('sendPublishDecisionEmail', () => {
   });
 });
 
+describe('sendOrganizationStatusEmail', () => {
+  const run = async (args: object) => {
+    const send = mock.fn(async (_message: any) => ({ data: { id: 'm1' }, error: null }));
+    const ok = await sendOrganizationStatusEmail({
+      to: 'owner@example.com',
+      organizationName: 'Venue X',
+      config: { RESEND_API_KEY: 'key', PUBLIC_ORIGIN: 'https://festie.example' },
+      log: { info() {}, warn() {}, error() {} },
+      _client: { emails: { send } },
+      ...args,
+    });
+    return { ok, message: send.mock.calls[0]?.arguments[0] as any };
+  };
+
+  test('a suspension with a reason carries the reason and links to /manage', async () => {
+    const { ok, message } = await run({ status: 'suspended', reason: 'Spam festivals.' });
+    assert.equal(ok, true);
+    assert.deepEqual(message.to, ['owner@example.com']);
+    assert.equal(message.subject, 'Your Festie organization is paused');
+    assert.match(message.text, /Reason: Spam festivals\./);
+    assert.doesNotMatch(message.text, /support@festie\.us/);
+    assert.match(message.html, /https:\/\/festie\.example\/manage/);
+  });
+
+  test('a suspension with no reason points to support', async () => {
+    const { message } = await run({ status: 'suspended' });
+    assert.match(message.text, /Contact support@festie\.us\./);
+    assert.doesNotMatch(message.text, /Reason:/);
+  });
+
+  test('a reason with HTML is escaped', async () => {
+    const { message } = await run({ status: 'suspended', reason: '<script>x</script>' });
+    assert.match(message.html, /Reason: &lt;script&gt;x&lt;\/script&gt;\./);
+    assert.doesNotMatch(message.html, /<script>/);
+  });
+
+  test('activating says the organization is active again, with no reason', async () => {
+    const { message } = await run({ status: 'active', reason: 'ignored' });
+    assert.equal(message.subject, 'Your Festie organization is active again');
+    assert.match(message.text, /Venue X is active again on Festie/);
+    assert.doesNotMatch(message.text, /Reason:|support@festie\.us/);
+  });
+});
+
 describe('the routes send one decision email per owner', () => {
-  function build({ role, requested, verified = false }: { role: 'admin' | 'owner'; requested: boolean; verified?: boolean }) {
+  function build({ role, requested, verified = false, requesterEmail = 'editor@example.com' as string | null }: { role: 'admin' | 'owner'; requested: boolean; verified?: boolean; requesterEmail?: string | null }) {
     const sendDecision = mock.fn(async (_args: any) => true);
     const festival: any = { id: 'f-1', name: 'Fest', publishedAt: null };
     const deps: any = {
@@ -85,6 +129,8 @@ describe('the routes send one decision email per owner', () => {
           reviewState: async () => ({ requestedAt: requested ? new Date() : null, note: null }),
           declinePublish: async (_id: string, _note: string) => (requested ? { name: 'Fest', organizationId: 'org-a' } : null),
         },
+        auditLog: { query: async () => ({ rows: requesterEmail ? [{ actorId: 'editor-1' }] : [], nextCursor: null }) },
+        users: { getById: async () => ({ email: requesterEmail, emailVerifiedAt: '2026-01-01T00:00:00.000Z' }) },
         organizations: {
           getById: async () => ({ id: 'org-a', name: 'Org A' }),
           ownerEmails: async () => ['one@example.com', 'two@example.com'],
@@ -112,13 +158,13 @@ describe('the routes send one decision email per owner', () => {
     return { app, sendDecision };
   }
 
-  test('a decline emails every owner once, with the note', async () => {
+  test('a decline emails every owner and the member who requested, once each, with the note', async () => {
     const { app, sendDecision } = build({ role: 'admin', requested: true });
     await request(app).post('/f-1/publish/decline').send({ note: 'Add the address' }).expect(200);
     await settle();
-    assert.equal(sendDecision.mock.callCount(), 2);
+    assert.equal(sendDecision.mock.callCount(), 3);
     const sent = sendDecision.mock.calls.map((call) => call.arguments[0]);
-    assert.deepEqual(sent.map((a: any) => a.to), ['one@example.com', 'two@example.com']);
+    assert.deepEqual(sent.map((a: any) => a.to), ['one@example.com', 'two@example.com', 'editor@example.com']);
     assert.ok(sent.every((a: any) => a.decision === 'declined' && a.note === 'Add the address' && a.organizationName === 'Org A'));
   });
 
@@ -133,7 +179,7 @@ describe('the routes send one decision email per owner', () => {
     const answered = build({ role: 'admin', requested: true });
     await request(answered.app).post('/f-1/publish').expect(200);
     await settle();
-    assert.deepEqual(answered.sendDecision.mock.calls.map((c) => (c.arguments[0] as any).decision), ['approved', 'approved']);
+    assert.deepEqual(answered.sendDecision.mock.calls.map((c) => (c.arguments[0] as any).decision), ['approved', 'approved', 'approved']);
     const unprompted = build({ role: 'admin', requested: false });
     await request(unprompted.app).post('/f-1/publish').expect(200);
     await settle();
@@ -145,5 +191,16 @@ describe('the routes send one decision email per owner', () => {
     await request(verified.app).post('/f-1/publish').expect(200);
     await settle();
     assert.equal(verified.sendDecision.mock.callCount(), 0);
+  });
+
+  test('a requester who is also an owner gets one email, and a missing requester adds nobody', async () => {
+    const same = build({ role: 'admin', requested: true, requesterEmail: 'One@Example.com' });
+    await request(same.app).post('/f-1/publish').expect(200);
+    await settle();
+    assert.deepEqual(same.sendDecision.mock.calls.map((c) => (c.arguments[0] as any).to), ['one@example.com', 'two@example.com']);
+    const none = build({ role: 'admin', requested: true, requesterEmail: null });
+    await request(none.app).post('/f-1/publish').expect(200);
+    await settle();
+    assert.equal(none.sendDecision.mock.callCount(), 2);
   });
 });

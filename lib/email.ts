@@ -326,6 +326,36 @@ export async function sendPublishDecisionEmail({ to, organizationName, festivalN
 }
 
 /**
+ * Tells the owners of an organization that an admin suspended it or set it active again. The text is fixed: only
+ * the organization name and the admin's reason are filled in, and each is escaped. With no reason, the mail points
+ * to support.
+ */
+export async function sendOrganizationStatusEmail({ to, organizationName, status, reason, config, log, _client }: any) {
+  const suspended = status === 'suspended';
+  const reasonText = String(reason ?? '').trim().replace(/\.+$/, '');
+  const lines = suspended
+    ? [
+        `Festie paused ${organizationName}. You cannot edit its festivals until it is active again. Live festivals stay visible to attendees.`,
+        reasonText ? `Reason: ${reasonText}${/[?!]$/.test(reasonText) ? '' : '.'}` : 'Contact support@festie.us.',
+      ]
+    : [`${organizationName} is active again on Festie. You can edit its festivals now.`];
+  const bodyHtml = `${lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ')}
+    ${_buttonHtml(`${_origin(config)}/manage`, 'Open your festivals')}`;
+  const footer = `You get this email because you are an owner of ${escapeHtml(organizationName)} on Festie.`;
+  return sendEmail({
+    to,
+    subject: suspended ? 'Your Festie organization is paused' : 'Your Festie organization is active again',
+    html: _wrapTemplate(suspended ? 'Organization paused' : 'Organization active', bodyHtml, footer),
+    text: `${lines.join('\n\n')}\n\nOpen your festivals: ${_origin(config)}/manage\n\nYou get this email because you are an owner of ${organizationName} on Festie.`,
+    config,
+    log,
+    _client,
+    type: suspended ? 'organization_suspended' : 'organization_activated',
+    dedupe: false,
+  });
+}
+
+/**
  * Tells a person that an organization added them. The text is fixed: only the organization name and the role are
  * filled in, and the name is escaped. It carries nothing the person who added them typed (plan-v3 5.7). A name that
  * is not a plain name (a row from before the rule, or a link) is replaced by fixed words, so this mail never

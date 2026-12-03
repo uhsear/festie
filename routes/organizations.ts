@@ -13,7 +13,7 @@ import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { createAdminAuditWriter } from '../lib/audit-middleware.js';
 import { CAP_REACHED } from '../lib/response.js';
 import { OrganizationError } from '../lib/db/stores/organizations.js';
-import { sendOrganizationMemberEmail } from '../lib/email.js';
+import { sendOrganizationMemberEmail, sendOrganizationStatusEmail } from '../lib/email.js';
 
 export default function createOrganizationsRoutes(deps: any) {
   const {
@@ -169,6 +169,17 @@ export default function createOrganizationsRoutes(deps: any) {
     }
   });
 
+  // The owners hear a suspension, or the return to active, by email. Fire and forget: the status is already saved,
+  // so a mail failure only logs.
+  function emailOwnersOfStatus(organizationId: string, organizationName: string, status: string, reason?: string) {
+    void (async () => {
+      const owners: string[] = await stores.organizations.ownerEmails(organizationId);
+      // A test seam: deps.sendOrganizationStatusEmail replaces the mail send.
+      const send = deps.sendOrganizationStatusEmail ?? sendOrganizationStatusEmail;
+      for (const to of owners) await send({ to, organizationName, status, reason, config, log });
+    })().catch((error: Error) => log.warn('organization status email failed', { organizationId, error: error.message }));
+  }
+
   router.put(
     '/:id/status',
     rateLimit(30, 'admin-org-write'),
@@ -178,6 +189,13 @@ export default function createOrganizationsRoutes(deps: any) {
       try {
         const { id } = req.validatedParams;
         const { status, reason } = req.validatedBody;
+        // The prior status only decides whether to send mail, so a failed lookup must not block the change.
+        let lookupFailed = false;
+        const before = await stores.organizations.getById(id).catch((error: Error) => {
+          lookupFailed = true;
+          log.error('organization status lookup failed', { organizationId: id, error: error.message });
+          return null;
+        });
         const organization = await stores.organizations.setStatus(id, status);
         if (!organization) return notFound(res);
         await audit(
@@ -187,6 +205,7 @@ export default function createOrganizationsRoutes(deps: any) {
           id,
           reason ? { reason } : {},
         );
+        if (!lookupFailed && before?.status !== status) emailOwnersOfStatus(id, organization.name, status, reason);
         return sendSuccess(res, organization);
       } catch (error) {
         return fail(res, error, 'change organization status');
