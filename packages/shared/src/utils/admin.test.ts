@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   AUDIT_ACTION_FILTERS,
   maskEmail,
+  orgStatusLabel,
   summarizeBulkResults,
   toggleSelection,
   filterAdminCrews,
@@ -164,5 +165,13 @@ describe('AUDIT_ACTION_FILTERS', () => {
     const by = (l: string) => AUDIT_ACTION_FILTERS.find((f) => f.label === l)?.prefix;
     expect(by('Passwords')).toBe('user.password.*,user.password_reset_link.*');
     expect(by('Reset links')).toBe('user.password_reset_link.*');
+  });
+});
+
+describe('orgStatusLabel', () => {
+  it('words each organization status', () => {
+    expect(orgStatusLabel('pending')).toBe('Waiting for activation');
+    expect(orgStatusLabel('active')).toBe('Active');
+    expect(orgStatusLabel('suspended')).toBe('Suspended');
   });
 });

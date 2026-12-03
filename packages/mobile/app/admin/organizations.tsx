@@ -1,0 +1,215 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, FlatList, TouchableOpacity } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fetchOrganizations, type AdminOrganization } from '@festie/shared/services';
+import { useAuthStore } from '@festie/shared/stores';
+import { orgStatusLabel } from '@festie/shared/utils';
+import SectionLabel from '../../components/SectionLabel';
+import EmptyState from '../../components/EmptyState';
+import LoadErrorState from '../../components/LoadErrorState';
+import LoadingState from '../../components/LoadingState';
+import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
+
+/**
+ * Admin — Organizations. The native mirror of the Organizations section of the
+ * web admin (packages/web/src/components/admin/AdminOrganizations.tsx).
+ * Read-and-open only: GET /admin/organizations, a status filter, and a row that
+ * opens /admin/organization-detail. Hidden when ORGANIZER_PLATFORM_ENABLED is
+ * off (user.organizerPlatform === false), as on the web.
+ *
+ * Route: /admin/organizations.
+ */
+
+const STATUS_FILTERS = [
+  { value: '', label: 'All' },
+  { value: 'pending', label: 'Waiting' },
+  { value: 'active', label: 'Active' },
+  { value: 'suspended', label: 'Suspended' },
+] as const;
+
+function orgSubLine(o: AdminOrganization): string {
+  const parts = [`${o.kind}`, orgStatusLabel(o.status)];
+  if (o.verifiedAt) parts.push('Verified');
+  if (o.ownerCount === 0) parts.push('No owner');
+  return parts.join(' · ');
+}
+
+export default function AdminOrganizationsScreen() {
+  const t = useTokens();
+  const styles = useStyles();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const isAdmin = useAuthStore((s) => s.isAdmin);
+  const organizerPlatform = useAuthStore((s) => s.user?.organizerPlatform);
+
+  const [orgs, setOrgs] = useState<AdminOrganization[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [status, setStatus] = useState('');
+
+  const load = useCallback(async () => {
+    setError(false);
+    try {
+      const rows = await fetchOrganizations();
+      setOrgs(Array.isArray(rows) ? rows : []);
+    } catch {
+      setError(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAdmin || organizerPlatform === false) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- load-once guard: nothing to fetch, so clear the initial loading flag.
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    load().finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, organizerPlatform, load]);
+
+  const visible = useMemo(() => orgs.filter((o) => !status || o.status === status), [orgs, status]);
+
+  const header = <Stack.Screen options={{ headerShown: true, title: 'Organizations' }} />;
+
+  if (!isAdmin || organizerPlatform === false) {
+    return (
+      <View style={styles.screen}>
+        <EmptyState
+          icon="lock-closed-outline"
+          title={isAdmin ? 'Organizations are off' : 'Admins only'}
+          message={isAdmin ? 'The organizer platform is not turned on.' : 'This area is restricted to festival administrators.'}
+        />
+        {header}
+      </View>
+    );
+  }
+
+  if (loading) {
+    return (
+      <View style={styles.screen}>
+        <LoadingState label="Loading organizations" />
+        {header}
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.screen}>
+        <LoadErrorState
+          title="Couldn't load organizations"
+          message="Something went wrong reaching the server."
+          action={{ label: 'Try again', onPress: () => { setLoading(true); void load().finally(() => setLoading(false)); } }}
+        />
+        {header}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.screen}>
+      <FlatList
+        data={visible}
+        keyExtractor={(o) => o.id}
+        contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) }]}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View style={styles.headerBlock}>
+            <SectionLabel>Organizations ({visible.length})</SectionLabel>
+            <View style={styles.filters}>
+              {STATUS_FILTERS.map((f) => (
+                <TouchableOpacity
+                  key={f.value}
+                  style={[styles.chip, status === f.value && styles.chipActive]}
+                  activeOpacity={0.7}
+                  onPress={() => setStatus(f.value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: status === f.value }}
+                  accessibilityLabel={`Show ${f.label} organizations`}
+                >
+                  <Text style={[styles.chipText, status === f.value && styles.chipTextActive]}>{f.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        }
+        renderItem={({ item: o }) => (
+          <TouchableOpacity
+            style={styles.row}
+            activeOpacity={0.7}
+            onPress={() => router.push(`/admin/organization-detail?id=${encodeURIComponent(o.id)}`)}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${o.name}`}
+          >
+            <View style={styles.rowBody}>
+              <Text style={styles.rowTitle} numberOfLines={1}>
+                {o.name}
+              </Text>
+              <Text style={styles.rowHint}>{orgSubLine(o)}</Text>
+              <Text style={styles.rowHint}>
+                {o.memberCount ?? 0} member{o.memberCount === 1 ? '' : 's'} · {o.festivalCount ?? 0} festival
+                {o.festivalCount === 1 ? '' : 's'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
+          </TouchableOpacity>
+        )}
+        ListEmptyComponent={
+          <EmptyState
+            icon="business-outline"
+            title="No organizations found"
+            message={status ? 'No organization has this status.' : 'No organization has been created yet.'}
+          />
+        }
+      />
+      {header}
+    </View>
+  );
+}
+
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.colors.bg.primary },
+  scroll: {
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
+    paddingHorizontal: t.spacing[4],
+    paddingBottom: t.spacing[6],
+    gap: t.spacing[2],
+  },
+  headerBlock: { gap: t.spacing[2] },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
+  chip: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: t.spacing[3],
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.secondary,
+  },
+  chipActive: { borderColor: t.colors.accent.aqua },
+  chipText: { ...typeStyle('label'), color: t.colors.text.secondary },
+  chipTextActive: { color: t.colors.accent.aqua },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
+    padding: t.spacing[4],
+    backgroundColor: t.colors.bg.secondary,
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+  },
+  rowBody: { flex: 1, gap: t.spacing[1] },
+  rowTitle: { ...typeStyle('title', 600), color: t.colors.text.primary },
+  rowHint: { ...typeStyle('caption'), color: t.colors.text.secondary },
+}));

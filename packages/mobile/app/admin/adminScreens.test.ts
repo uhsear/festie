@@ -35,7 +35,7 @@ describe('admin hub web note', () => {
   const hub = readFileSync(join(here, 'index.tsx'), 'utf8');
 
   it('points to the web admin for the features mobile does not have', () => {
-    expect(hub).toContain('Organizations, the artist repository and the artist review queue are on the web admin.');
+    expect(hub).toContain('The artist repository and the artist review queue are on the web admin.');
     expect(hub).toContain("const WEB_ADMIN_URL = 'https://festie.us/admin';");
     expect(hub).toContain('Linking.openURL(WEB_ADMIN_URL)');
   });
@@ -43,5 +43,33 @@ describe('admin hub web note', () => {
   it('names real web admin tabs', () => {
     const webTabs = readFileSync(join(here, '..', '..', '..', 'web', 'src', 'components', 'admin', 'useAdminSearch.ts'), 'utf8');
     for (const tab of ['organizations', 'artists', 'review']) expect(webTabs).toContain(`'${tab}'`);
+  });
+});
+
+describe('organizations and publish requests', () => {
+  const read = (f: string) => readFileSync(join(here, f), 'utf8');
+
+  it('the hub links both screens and hides them when the organizer platform is off', () => {
+    const hub = read('index.tsx');
+    expect(hub).toContain("route: '/admin/organizations'");
+    expect(hub).toContain("route: '/admin/publish-requests'");
+    expect(hub).toContain('organizerPlatform === false');
+  });
+
+  it.each(['organizations.tsx', 'organization-detail.tsx', 'publish-requests.tsx'])('%s respects the organizer platform flag', (file) => {
+    expect(read(file)).toMatch(/organizerPlatform [!=]== false/);
+  });
+
+  it('suspend needs a reason and a confirm step', () => {
+    const src = read('organization-detail.tsx');
+    expect(src).toContain('disabled={reasonMissing || busy}');
+    expect(src).toContain("setOrganizationStatus(id, status, confirm === 'suspend' ? reason.trim() : undefined)");
+  });
+
+  it('approve and decline are confirmed, and decline needs a note', () => {
+    const src = read('publish-requests.tsx');
+    expect(src).toContain("setConfirm({ kind: 'approve', request: r })");
+    expect(src).toContain("setConfirm({ kind: 'decline', request: r })");
+    expect(src).toContain('note.trim().length === 0');
   });
 });
