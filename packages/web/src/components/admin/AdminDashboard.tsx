@@ -13,7 +13,7 @@ import {
 import { CircleCheck, CircleHelp, ClipboardList, Music, Tent, TriangleAlert, Users } from 'lucide-react';
 import EmptyState from '../ui/EmptyState';
 import { cn } from '../../lib/utils';
-import { ADMIN_QUERY_OPTIONS, adminKeys, useReviewQueue } from './adminQueries';
+import { ADMIN_QUERY_OPTIONS, adminKeys, useOpenReportCount, usePendingArtistReviewCount, useReviewQueue } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
 
 const STAT_ICONS = {
@@ -42,6 +42,8 @@ export default function AdminDashboard() {
   // The same query the Organizations tab label reads, so the admin sees the count here without a second request.
   const organizerPlatformOn = useAuthStore((state) => state.user?.organizerPlatform !== false);
   const waiting = useReviewQueue(organizerPlatformOn).data?.requests.length ?? 0;
+  const artistReviews = usePendingArtistReviewCount().data ?? 0;
+  const openReports = useOpenReportCount().data;
 
   if (isPending) {
     return (
@@ -68,15 +70,34 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-8">
-      {waiting > 0 && (
-        <button
-          type="button"
-          onClick={() => setAdminSearch({ tab: 'organizations' })}
-          className="w-full text-left rounded-xl border border-accent-amber p-4 min-h-11 text-sm text-accent-amber hover:bg-bg-card/80 transition-colors"
-        >
-          {waiting === 1 ? '1 festival is waiting for review.' : `${waiting} festivals are waiting for review.`} Open Organizations.
-        </button>
-      )}
+      {[
+        waiting > 0 && {
+          tab: 'organizations' as const,
+          text: `${waiting === 1 ? '1 festival is waiting' : `${waiting} festivals are waiting`} for review.`,
+          open: 'Organizations',
+        },
+        artistReviews > 0 && {
+          tab: 'review' as const,
+          text: `${artistReviews === 1 ? '1 artist review item is' : `${artistReviews} artist review items are`} waiting.`,
+          open: 'Artist review',
+        },
+        !!openReports?.count && {
+          tab: 'reports' as const,
+          text: `${openReports.count}${openReports.more ? '+' : ''} ${openReports.count === 1 && !openReports.more ? 'report is' : 'reports are'} open.`,
+          open: 'Reports',
+        },
+      ]
+        .filter((banner) => banner !== false)
+        .map((banner) => (
+          <button
+            key={banner.tab}
+            type="button"
+            onClick={() => setAdminSearch({ tab: banner.tab })}
+            className="w-full text-left rounded-xl border border-accent-amber p-4 min-h-11 text-sm text-accent-amber hover:bg-bg-card/80 transition-colors"
+          >
+            {banner.text} Open {banner.open}.
+          </button>
+        ))}
       {/* Stats Grid */}
       <div>
         <h2 className="type-heading text-text-primary mb-4">Statistics</h2>

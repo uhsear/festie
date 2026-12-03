@@ -29,7 +29,11 @@ vi.mock('../components/admin/AdminCommandPalette', () => ({
   openAdminPalette: vi.fn(),
 }));
 let waitingRequests = 0;
+let artistReviews = 0;
+let openReports = { count: 0, more: false };
 vi.mock('../components/admin/adminQueries', () => ({
+  usePendingArtistReviewCount: () => ({ data: artistReviews }),
+  useOpenReportCount: () => ({ data: openReports }),
   useReviewQueue: () => ({ data: { requests: Array.from({ length: waitingRequests }, (_, i) => ({ festivalId: `f${i}` })) } }),
 }));
 vi.mock('../components/admin/AdminDashboard', () => ({
@@ -45,6 +49,8 @@ describe('AdminPanel route gate', () => {
     navigate.mockClear();
     useAuthStore.setState({ user: null });
     waitingRequests = 0;
+    artistReviews = 0;
+    openReports = { count: 0, more: false };
   });
 
   it('denies a signed-out visitor and renders no admin UI', () => {
@@ -79,6 +85,16 @@ describe('AdminPanel route gate', () => {
     useAuthStore.setState({ user: { ...baseUser, isAdmin: true } as never });
     render(<AdminPanel />);
     expect(screen.getByText('Organizations (2)')).toBeInTheDocument();
+    expect(await screen.findByText('dashboard content')).toBeInTheDocument();
+  });
+
+  it('puts pending counts on the Artist review and Reports tabs', async () => {
+    artistReviews = 4;
+    openReports = { count: 50, more: true };
+    useAuthStore.setState({ user: { ...baseUser, isAdmin: true } as never });
+    render(<AdminPanel />);
+    expect(screen.getByText('Artist review (4)')).toBeInTheDocument();
+    expect(screen.getByText('Reports (50+)')).toBeInTheDocument();
     expect(await screen.findByText('dashboard content')).toBeInTheDocument();
   });
 
