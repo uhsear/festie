@@ -36,7 +36,7 @@ function buildApp(stores: any) {
     sendSuccess: (res: any, data: any) => res.json({ data, error: null }),
     sendError: (res: any, status: number, message: string, code: string) =>
       res.status(status).json({ data: null, error: { message, code } }),
-    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INVALID_INPUT: 'INVALID_INPUT', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+    ErrorCodes: { NOT_FOUND: 'NOT_FOUND', INVALID_INPUT: 'INVALID_INPUT', INTERNAL_ERROR: 'INTERNAL_ERROR', LAST_ORG_OWNER: 'LAST_ORG_OWNER' },
     getUserById: async () => ({ id: 'owner-a', username: 'owner-a', passwordHash: 'h', deletedAt: null }),
     verifyPassword: async () => true,
     invalidateUserSessions: async () => {},
@@ -79,6 +79,33 @@ describe('DELETE /account — crew handover (no database)', () => {
       [{ crewId: 'c1', newOwnerId: 'member-c' }],
     ]);
     assert.deepEqual(calls, ['handover', 'soft-delete']);
+  });
+
+  test('refuses with LAST_ORG_OWNER while the user is the last owner of an organization', async () => {
+    const update = mock.fn(async () => {});
+    const app = buildApp({
+      organizations: { lastOwnerOrganizationNames: async () => ['Venue X', 'Venue Y'] },
+      users: { update },
+    });
+
+    const res = await request(app).delete('/').send({ password: 'pw' });
+
+    assert.equal(res.status, 409);
+    assert.equal(res.body.error.code, 'LAST_ORG_OWNER');
+    assert.match(res.body.error.message, /Venue X, Venue Y/);
+    assert.match(res.body.error.message, /Manage > Team/);
+    assert.equal(update.mock.calls.length, 0);
+  });
+
+  test('deletes when the user is not the last owner of any organization', async () => {
+    const app = buildApp({
+      organizations: { lastOwnerOrganizationNames: async () => [] },
+      users: { update: async () => {} },
+    });
+
+    const res = await request(app).delete('/').send({ password: 'pw' });
+
+    assert.equal(res.status, 200);
   });
 
   test('a failed handover deletes nothing', async () => {
@@ -197,5 +224,41 @@ describe('crews.handOverOwnedCrews (database)', { skip }, () => {
     const members = await stores.crews.getMembers(id('crew'));
     assert.equal(members.find((m: any) => m.role === 'owner')?.userId, id('b'), 'B is the visible owner');
     assert.equal((await stores.crews.getMember(id('crew'), id('b'))).role, 'owner', 'B passes the owner check');
+  });
+});
+
+describe('organizations.lastOwnerOrganizationNames (database)', { skip }, () => {
+  let pool: Pool;
+  let stores: any;
+
+  before(async () => {
+    await ensureTestSchema(TEST_DATABASE_URL!);
+    pool = new Pool({ connectionString: TEST_DATABASE_URL });
+    stores = createStores(pool);
+    for (const id of ['lo-a', 'lo-b', 'lo-c']) {
+      await pool.query(
+        `INSERT INTO users (id, username, email, email_verified_at, password_hash) VALUES ($1, $1, $1 || '@example.test', now(), 'h')
+         ON CONFLICT DO NOTHING`,
+        [id],
+      );
+    }
+    await pool.query("INSERT INTO organizations (id, name, kind) VALUES ('lo-org-solo', 'Solo Venue', 'venue'), ('lo-org-duo', 'Duo Venue', 'venue') ON CONFLICT DO NOTHING");
+    await pool.query(
+      `INSERT INTO organization_members (organization_id, user_id, role) VALUES
+         ('lo-org-solo', 'lo-a', 'owner'), ('lo-org-duo', 'lo-a', 'owner'), ('lo-org-duo', 'lo-b', 'owner'), ('lo-org-solo', 'lo-c', 'editor')
+       ON CONFLICT DO NOTHING`,
+    );
+  });
+
+  after(async () => {
+    await pool.query("DELETE FROM organizations WHERE id IN ('lo-org-solo', 'lo-org-duo')");
+    await pool.query("DELETE FROM users WHERE id IN ('lo-a', 'lo-b', 'lo-c')");
+    await pool.end();
+  });
+
+  test('lists only organizations where the user is the sole active owner', async () => {
+    assert.deepEqual(await stores.organizations.lastOwnerOrganizationNames('lo-a'), ['Solo Venue']);
+    assert.deepEqual(await stores.organizations.lastOwnerOrganizationNames('lo-b'), []);
+    assert.deepEqual(await stores.organizations.lastOwnerOrganizationNames('lo-c'), []);
   });
 });
