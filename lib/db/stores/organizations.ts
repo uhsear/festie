@@ -418,6 +418,24 @@ export function createOrganizationsStore(pool: Pool) {
       return rows as Array<{ id: string; name: string; kind: string; status: OrgStatus; verified: boolean; role: OrgRole }>;
     },
 
+    /** Names of the organizations where this user is the only active owner. Account deletion refuses while any exist. */
+    async lastOwnerOrganizationNames(userId: string): Promise<string[]> {
+      const { rows } = await pool.query(
+        `SELECT o.name
+           FROM organization_members m
+           JOIN users u ON u.id = m.user_id
+           JOIN organizations o ON o.id = m.organization_id
+          WHERE m.user_id = $1 AND m.role = 'owner' AND ${ACTIVE_USER}
+            AND NOT EXISTS (
+              SELECT 1 FROM organization_members m2 JOIN users u ON u.id = m2.user_id
+               WHERE m2.organization_id = m.organization_id AND m2.user_id <> m.user_id
+                 AND m2.role = 'owner' AND ${ACTIVE_USER})
+          ORDER BY o.name, o.id`,
+        [userId],
+      );
+      return rows.map((r: any) => r.name as string);
+    },
+
     /** Same-organization check for masking: is this user a current member? */
     async isMember(organizationId: string, userId: string) {
       const { rows } = await pool.query(

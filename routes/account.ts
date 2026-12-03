@@ -807,6 +807,17 @@ export default function createAccountRoutes(deps: RouteDeps) {
 
         if (await refuseUnconfirmed(req, res, currentUser.passwordHash, password, 403)) return undefined;
 
+        // An organization needs an owner, and only Festie can add one. Deleting the last owner would orphan it.
+        const lastOwnerOf = (await stores.organizations?.lastOwnerOrganizationNames(req.user.userId)) ?? [];
+        if (lastOwnerOf.length > 0) {
+          return sendError(
+            res,
+            409,
+            `You are the only owner of ${lastOwnerOf.join(', ')}. Contact support@festie.us to transfer ownership before you delete your account.`,
+            ErrorCodes.LAST_ORG_OWNER,
+          );
+        }
+
         // Soft-delete: set deleted_at and hide the profiles. Picks and notes stay
         // until the 30-day purge, so a sign-in before then restores them.
         // Sessions, refresh tokens and device tokens go now.
