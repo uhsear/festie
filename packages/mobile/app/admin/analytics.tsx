@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchAdminAnalytics, mapErrorToUserMessage } from '@festie/shared/services';
@@ -13,8 +13,7 @@ import {
   formatDate,
   type AnalyticsData,
 } from '@festie/shared/utils';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
-import DisplayWords from '../../components/DisplayWords';
+import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -75,7 +74,6 @@ export default function AdminAnalyticsScreen() {
   const t = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const isAdmin = useAuthStore((s) => s.isAdmin);
 
   const [data, setData] = useState<AnalyticsData | null>(null);
@@ -126,7 +124,7 @@ export default function AdminAnalyticsScreen() {
   if (!isAdmin) {
     return (
       <View style={styles.screen}>
-        <Stack.Screen options={{ headerShown: false }} />
+        <Stack.Screen options={{ headerShown: true, title: 'Analytics' }} />
         <EmptyState
           icon="lock-closed-outline"
           title="Admins only"
@@ -138,42 +136,23 @@ export default function AdminAnalyticsScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: false }} />
-
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + t.spacing[4] }]}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="chevron-back" size={t.iconSize.md} color={t.colors.accent.aqua} />
-        </TouchableOpacity>
-        <Text
-          style={styles.headerTitle}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-          accessibilityRole="header"
-        >
-          <DisplayWords text="Analytics" fontSize={styles.headerTitle.fontSize} />
-        </Text>
-        {!loading && !error ? (
-          <TouchableOpacity
-            onPress={onRefresh}
-            style={styles.refreshBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Refresh analytics"
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Ionicons name="refresh-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.refreshBtn} />
-        )}
-      </View>
+      <Stack.Screen
+        options={{
+          headerShown: true,
+          title: 'Analytics',
+          headerRight: () =>
+            !loading && !error ? (
+              <TouchableOpacity
+                onPress={onRefresh}
+                accessibilityRole="button"
+                accessibilityLabel="Refresh analytics"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Ionicons name="refresh-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
+              </TouchableOpacity>
+            ) : null,
+        }}
+      />
 
       {loading ? (
         <LoadingState label="Loading analytics" />
@@ -454,33 +433,6 @@ const useStyles = makeStyles((t) => ({
   screen: {
     flex: 1,
     backgroundColor: t.colors.bg.primary,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[4],
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  headerTitle: {
-    ...typeStyle('heading'),
-    lineHeight: undefined,
-    color: t.colors.text.primary,
-    flex: 1,
-  },
-  refreshBtn: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
   },
   scroll: {
     width: '100%',

@@ -4,6 +4,7 @@ import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle } from '../hooks/useTokens';
 import { setReturnTo } from '../lib/returnTo';
 import Button from './Button';
+import GuestLegalFooter from './GuestLegalFooter';
 
 const useStyles = makeStyles((t) => ({
   card: {
@@ -46,6 +47,7 @@ export default function GuestPicksBanner({ pickCount }: { pickCount: number }) {
         <Button label={cta} onPress={() => go('/(auth)/register')} />
         <Button label={signIn} variant="secondary" onPress={() => go('/(auth)/login')} />
       </View>
+      <GuestLegalFooter />
     </View>
   );
 }
