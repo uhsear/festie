@@ -237,9 +237,9 @@ describe('organizations.lastOwnerOrganizationNames (database)', { skip }, () => 
     stores = createStores(pool);
     for (const id of ['lo-a', 'lo-b', 'lo-c']) {
       await pool.query(
-        `INSERT INTO users (id, username, password_hash, email, email_verified_at, created_at) VALUES ($1, $1, 'h', $1 || '@example.test', NOW(), NOW())
+        `INSERT INTO users (id, username, password_hash, email, email_verified_at, created_at) VALUES ($1, $1, 'h', $2, NOW(), NOW())
          ON CONFLICT DO NOTHING`,
-        [id],
+        [id, `${id}@example.test`],
       );
     }
     await pool.query("INSERT INTO organizations (id, name, kind) VALUES ('lo-org-solo', 'Solo Venue', 'venue'), ('lo-org-duo', 'Duo Venue', 'venue') ON CONFLICT DO NOTHING");
