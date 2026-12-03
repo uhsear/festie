@@ -26,7 +26,7 @@ import { isoOrNull } from '../lib/db/connection';
  * account (email, display name, date of birth, payment handles, sharing
  * settings), profiles with picks, notes and reminders, device tokens, crews,
  * sessions with their device label, notification preferences, topic
- * subscriptions, Spotify linkage, linked Google and Apple sign-ins, and the
+ * subscriptions, linked Google and Apple sign-ins, and the
  * crew statuses the user has posted (with their stored location). Then the
  * records the user wrote (lib/account-export-records.ts): ratings, caught
  * sets, followed festivals, expenses, polls created, poll votes, packing
@@ -166,40 +166,6 @@ async function collectGdprData(
       }),
     );
     exportData.topicSubscriptions = results.filter(Boolean);
-  }
-
-  // Get Spotify linked-account status (Art. 20: linked third-party identity).
-  // Export spotify_user_id and connection metadata only — NEVER the encrypted
-  // refresh token (that is a credential, not personal data in scope of Art. 20).
-  try {
-    const spotifyRow = await stores.pool.query(
-      `
-      SELECT
-        spotify_user_id,
-        scopes,
-        connected_at,
-        updated_at
-      FROM
-        spotify_accounts
-      WHERE
-        user_id = $1
-    `,
-      [userId],
-    );
-    if (spotifyRow.rows.length > 0) {
-      const r = spotifyRow.rows[0];
-      exportData.spotifyAccount = {
-        spotifyUserId: r.spotify_user_id ?? null,
-        scopes: r.scopes ?? null,
-        connectedAt: r.connected_at ? new Date(r.connected_at).toISOString() : null,
-        updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : null,
-      };
-    } else {
-      exportData.spotifyAccount = null;
-    }
-  } catch (error) {
-    log.warn('gdpr-export:partial-failure', { section: 'spotifyAccount', userId, error: (error as Error).message });
-    exportData.spotifyAccount = null;
   }
 
   // Linked Google and Apple accounts (T45). Never the encrypted Apple token.
