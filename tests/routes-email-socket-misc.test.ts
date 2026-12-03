@@ -1220,10 +1220,10 @@ describe('routes/socket', () => {
 });
 
 // ════════════════════════════════════════════════════════════════════════════
-// 3. crew-features.js
+// 3. crew-meeting-points.ts + crew-polls.ts
 // ════════════════════════════════════════════════════════════════════════════
 
-describe('routes/crew-features', () => {
+describe('routes/crew-meeting-points and routes/crew-polls', () => {
   function buildCrewFeaturesDeps(overrides: any = {}) {
     return baseDeps({
       stores: {
@@ -1262,9 +1262,11 @@ describe('routes/crew-features', () => {
   }
 
   async function mountCrewFeatures(deps: any) {
-    const { default: mountCrewFeaturesFactory } = await import('../routes/crew-features.js');
+    const { default: createMeetingPointRoutes } = await import('../routes/crew-meeting-points.js');
+    const { default: createPollRoutes } = await import('../routes/crew-polls.js');
     const router = express.Router();
-    mountCrewFeaturesFactory(router, deps);
+    router.use('/', createMeetingPointRoutes(deps));
+    router.use('/', createPollRoutes(deps));
     return mountApp(router);
   }
 

@@ -353,43 +353,10 @@ describe('links, hosting and live edits', { skip }, () => {
     assert.equal(resave.status, 200, JSON.stringify(resave.body));
   });
 
-  test('create applies the same rules, and the set-link route takes only a Spotify artist link', async () => {
+  test('create applies the same rules for a member', async () => {
     const { server, users } = await boot();
     const bad = await o.as(server, users.ownerA.token).post(MANAGE, { ...namesOnly('org-a'), lineup: [{ artists: [{ name: 'Alpha', links: { soundcloud: 'https://evil.example/a' } }] }] });
     rejected(bad, /lineup\.0\.artists\.0\.links\.soundcloud/);
-    const link = (url: string) => o.as(server, users.editorA.token).put(`${MANAGE}/f-a/sets/x1/link`, { linkUrl: url });
-    assert.equal((await link('https://evil.example/a')).status, 400);
-    assert.equal((await link('https://open.spotify.com/album/abc')).status, 400);
-    assert.equal((await link('https://open.spotify.com/artist/0TnOYISbd1XYRBk9myaseg')).status, 404, 'past the rule, the set does not exist');
-  });
-
-  test('an organizer Spotify link on a set artist is a suggestion, whoever else lists the artist', async () => {
-    const { server, users, adminToken } = await boot();
-    const festival = (setId: string, artist: string) => ({
-      stages: [{ id: 'main', name: 'Main' }],
-      days: [{ label: 'Fri', date: '2027-06-04', sets: [{ id: setId, artist, artists: [{ name: artist, links: {} }], stageId: 'main' }] }],
-    });
-    const link = { linkUrl: 'https://open.spotify.com/artist/0TnOYISbd1XYRBk9myaseg' };
-    // The admin puts one artist on a festival of A and on a festival of B, so one artists row backs both sets.
-    await o.as(server, adminToken).put(`${ADMIN}/f-a`, festival('sa-shared', 'Shared Act')).expect(200);
-    await o.as(server, adminToken).put(`${ADMIN}/f-b`, festival('sb-shared', 'Shared Act')).expect(200);
-    const ids = await o.sql(server, "SELECT DISTINCT artists->0->>'id' AS id FROM festival_sets WHERE id = ANY($1)", [['sa-shared', 'sb-shared']]);
-    assert.equal(ids.rows.length, 1, 'both sets carry the same artist id');
-    const artistId = ids.rows[0].id;
-
-    const shared = await o.as(server, users.editorA.token).put(`${MANAGE}/f-a/sets/sa-shared/link`, link);
-    assert.equal(shared.status, 200, JSON.stringify(shared.body));
-    assert.equal(shared.body.data.suggested, true);
-
-    // Once only festivals of A list the artist, the Spotify link is still a suggestion: only an admin writes it.
-    await o.as(server, adminToken).put(`${ADMIN}/f-b`, festival('sb-other', 'Other Act')).expect(200);
-    const sole = await o.as(server, users.editorA.token).put(`${MANAGE}/f-a/sets/sa-shared/link`, link);
-    assert.equal(sole.status, 200, JSON.stringify(sole.body));
-    assert.equal(sole.body.data.suggested, true);
-    const stored = await o.sql(server, 'SELECT links, spotify_id FROM artists WHERE id = $1', [artistId]);
-    assert.deepEqual([stored.rows[0].links, stored.rows[0].spotify_id], [{}, null], 'the artist row is untouched');
-    const pending = await o.sql(server, "SELECT organization_id FROM artist_suggestions WHERE artist_id = $1 AND status = 'pending'", [artistId]);
-    assert.deepEqual(pending.rows.map((r: any) => r.organization_id), ['org-a']);
   });
 
   test('a live festival keeps its name and place until the organization is verified', async () => {

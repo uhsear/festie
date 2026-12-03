@@ -34,15 +34,6 @@ describe('Integration — Notifications', { concurrency: 1 }, () => {
       .expect(200);
     assert.equal(dupRes.body.data.success, true);
 
-    // Get unread count (should be 0 for new user)
-    const unreadRes = await server.request
-      .get('/api/v1/notifications/unread')
-      .set('x-user-token', alice.token)
-      .expect(200);
-    assert.ok(unreadRes.body.data);
-    assert.equal(unreadRes.body.data.total, 0);
-    assert.ok(Array.isArray(unreadRes.body.data.byFestival));
-
     // Mark as read (should succeed even with 0 unread)
     const readRes = await server.request
       .post('/api/v1/notifications/read')
@@ -105,7 +96,6 @@ describe('Integration — Notifications', { concurrency: 1 }, () => {
     servers.push(server);
 
     // All notification endpoints should require auth
-    await server.request.get('/api/v1/notifications/unread').expect(401);
     await server.request.get('/api/v1/notifications/prefs').expect(401);
     await server.request.get('/api/v1/notifications/history').expect(401);
     await server.request.post('/api/v1/notifications/token').send({ token: 'x' }).expect(401);

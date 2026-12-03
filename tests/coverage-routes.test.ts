@@ -31,22 +31,15 @@ afterEach(async () => {
 afterAll(() => { setTimeout(() => process.exit(0), 2000).unref?.(); });
 
 // ════════════════════════════════════════════════════════════════════════
-// Health / Info / Ready
+// Health / Ready
 // ════════════════════════════════════════════════════════════════════════
 
-describe('GET /api/health /api/info /api/ready', () => {
+describe('GET /api/health /api/ready', () => {
   test('/api/health returns 200 with ok status', async () => {
     const server = await startServer(); servers.push(server);
     const res = await server.request.get('/api/health');
     assert.equal(res.status, 200);
     assert.equal(res.body.data.status, 'ok');
-  });
-
-  test('/api/info returns feature flags and version', async () => {
-    const server = await startServer(); servers.push(server);
-    const res = await server.request.get('/api/info');
-    assert.equal(res.status, 200);
-    assert.ok(res.body.data);
   });
 
   test('/api/ready returns 503 until the server is marked ready', async () => {
@@ -70,32 +63,6 @@ describe('GET /api/health /api/info /api/ready', () => {
 // ════════════════════════════════════════════════════════════════════════
 
 describe('metrics endpoints', () => {
-  test('POST /api/metrics/client accepts valid payload', async () => {
-    const server = await startServer(); servers.push(server);
-    const res = await server.request
-      .post('/api/metrics/client')
-      .send({ lcp: 1500, fid: 50, cls: 0.1, avgRenderMs: 16, renders: 120 })
-      .expect(200);
-    assert.ok(res.body.data !== undefined);
-  });
-
-  test('POST /api/metrics/client rejects unknown payload shape', async () => {
-    const server = await startServer(); servers.push(server);
-    const res = await server.request
-      .post('/api/metrics/client')
-      .send({ invalidField: 'value' });
-    assert.equal(res.status, 400);
-  });
-
-  test('POST /api/v1/metrics/client has rate-limit headers', async () => {
-    const server = await startServer(); servers.push(server);
-    const res = await server.request.post('/api/v1/metrics/client')
-      .set(TRUSTED_MUTATION_HEADER, '1')
-      .send({ lcp: 1200, fid: 50, cls: 0.05 });
-    assert.equal(res.status, 200);
-    assert.ok(res.headers['x-ratelimit-limit']);
-  });
-
   test('GET /api/v1/metrics returns Prometheus-compatible format', async () => {
     const server = await startServer(); servers.push(server);
     const adminToken = await loginAdmin(server);
@@ -344,7 +311,7 @@ describe('export routes', () => {
 });
 
 // ════════════════════════════════════════════════════════════════════════
-// Notifications (badge / unread / history)
+// Notifications (badge / history)
 // ════════════════════════════════════════════════════════════════════════
 
 describe('notifications routes', () => {
@@ -356,17 +323,6 @@ describe('notifications routes', () => {
       .set('x-user-token', user.token)
       .set(TRUSTED_MUTATION_HEADER, '1');
     assert.equal(res.status, 404);
-  });
-
-  test('unread counts returns object or number when implemented', async () => {
-    const server = await startServer(); servers.push(server);
-    const user = await registerUser(server, 'unreaduser');
-    const res = await server.request
-      .get('/api/v1/notifications/unread')
-      .set('x-user-token', user.token);
-    if (res.status === 200) {
-      assert.ok(typeof res.body.data === 'object' || typeof res.body.data === 'number');
-    }
   });
 
   test('delivery history returns array or object when implemented', async () => {

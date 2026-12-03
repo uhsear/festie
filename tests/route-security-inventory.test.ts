@@ -48,10 +48,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'festival-reads.ts GET /:id/basemap': PUBLIC_FESTIVAL,
   'festival-reads.ts GET /:id': PUBLIC_FESTIVAL,
   'health-core.ts GET /health': 'Health probe.',
-  'health-core.ts POST /metrics/client': 'Client metrics beacon.',
   'health-core.ts POST /csp-report': 'Browser CSP report.',
   'health-core.ts GET /ready': 'Readiness probe.',
-  'health-core.ts GET /info': 'Build info probe.',
   'notifications.ts GET /vapid-key': 'Public web-push key.',
   'oauth.ts GET /providers': SIGN_IN,
   'oauth.ts POST /oauth/nonce': SIGN_IN,
@@ -86,7 +84,6 @@ const HAND_VALIDATED_BODY: Record<string, string> = {
   'admin.ts POST /festivals/:id/backfill-spotify': 'Parsed with spotifyBackfillSchema.safeParse in the handler.',
   'analytics-install.ts POST /install': BEACON,
   'client-metrics.ts POST /web-vitals': BEACON,
-  'health-core.ts POST /metrics/client': BEACON,
   'health-core.ts POST /csp-report': BEACON,
 };
 const HAND_VALIDATED_QUERY: Record<string, string> = {

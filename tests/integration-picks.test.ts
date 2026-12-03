@@ -334,22 +334,6 @@ describe('Integration — Picks', { concurrency: 1 }, () => {
     // At least one update should be present (last-write-wins without If-Match)
     assert.ok(ownProfile.picks['set-a'] || ownProfile.picks['set-b']);
   });
-
-  test('presence endpoint requires festival membership', async () => {
-    const server = await startServer();
-    servers.push(server);
-
-    const alice = await registerUser(server, 'alice');
-
-    // Without joining the festival, presence should be forbidden
-    const res = await server.request.get('/api/v1/presence/fest-1').set('x-user-token', alice.token);
-    assert.equal(res.status, 403);
-
-    // After joining, it should work
-    await joinFestivalProfile(server, alice.token);
-    const res2 = await server.request.get('/api/v1/presence/fest-1').set('x-user-token', alice.token).expect(200);
-    assert.ok(Array.isArray(res2.body.data.online));
-  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════

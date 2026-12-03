@@ -4,7 +4,7 @@
 import { genericAuditAction } from './audit-actions.js';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-// Telemetry beacons (web-vitals, /metrics/client, install ping) are not user actions.
+// Telemetry beacons (web-vitals, install ping) are not user actions.
 const SKIPPED_PATHS = /^\/api(?:\/v1)?\/(?:metrics|analytics)(?:\/|$)/;
 
 const ORGANIZER_ROLES = new Set(['owner', 'editor', 'viewer']);

@@ -4,21 +4,6 @@
 import { z } from 'zod';
 import { identifier } from './primitives';
 
-// ── Set link schema (admin) ──────────────────────────────────────
-// https-only to avoid javascript:/data: schemes (mirrors crewPhotoAlbumSchema).
-export const setLinkSchema = z.object({
-  linkUrl: z
-    .string()
-    .url('Must be a valid URL')
-    .max(500)
-    .refine((u) => u.startsWith('https://'), 'Must be an https URL')
-    .nullable()
-    .optional()
-    .or(z.literal('')),
-  // Which artist of a B2B set the link belongs to (default 0).
-  artistIndex: z.number().int().min(0).max(3).optional(),
-});
-
 // ── Artist schemas (admin) ───────────────────────────────────────
 // The artist routes check links with lib/artist-links.ts, so a raw link is only length-bounded here.
 export const artistMatchSchema = z.object({

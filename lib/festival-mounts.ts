@@ -18,7 +18,7 @@ export type FestivalMount = {
   guards: any[];
   router: any;
   /** Set on the /manage mount: the routers it forwards to, which the matrix test reads for its rows. */
-  forwarded?: Record<'festivals' | 'lineupImport' | 'siteplan' | 'announcements' | 'lineupAnnounce', any>;
+  forwarded?: Record<'festivals' | 'lineupImport' | 'announcements' | 'lineupAnnounce', any>;
 };
 
 /**
@@ -40,7 +40,6 @@ export function buildFestivalMounts(deps: any): FestivalMount[] {
   const forwarded = {
     festivals: festivalRoutes,
     lineupImport: lineupImportRoutes,
-    siteplan: adminSiteplanRoutes,
     announcements: adminAnnouncementRoutes,
     lineupAnnounce: lineupAnnounceRoutes,
   };
@@ -54,7 +53,6 @@ export function buildFestivalMounts(deps: any): FestivalMount[] {
             router: createManageRoutes(deps, {
               festivalRoutes,
               lineupImportRoutes,
-              siteplanRoutes: adminSiteplanRoutes,
               announcementRoutes: adminAnnouncementRoutes,
               lineupAnnounceRoutes,
               artistRoutes: createManageArtistsRoutes(deps),

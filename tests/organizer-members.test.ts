@@ -396,15 +396,16 @@ describe('upload accounting', { skip }, () => {
 
   const upload = async (server: TestServer, token: string, festivalId: string, image: Buffer) =>
     (server.request as any)
-      .post(`/api/v1/manage/festivals/${festivalId}/siteplan-image`)
+      .post(`/api/v1/admin/festivals/${festivalId}/siteplan-image`)
       .set(h.TRUSTED_MUTATION_HEADER, '1')
       .set('x-user-token', token)
       .attach('image', image, { filename: 'plan.png', contentType: 'image/png' });
 
-  test('a stored image counts its bytes; at the cap the next upload is refused, and Festie staff are counted but never refused', async () => {
+  // The organizer mount no longer carries the upload route, so only Festie staff upload; their uploads still count.
+  test('a stored image counts its bytes against the organization, and Festie staff are counted but never refused at the cap', async () => {
     const { server, users, adminToken } = await boot({ PUBLIC_ORIGIN: 'https://festie.test', ORGANIZER_UPLOAD_MB_CAP: '1' });
     const image = await png();
-    const first = await upload(server, users.ownerA.token, 'f-a', image);
+    const first = await upload(server, adminToken, 'f-a', image);
     assert.equal(first.status, 201, JSON.stringify(first.body));
     const stored = (await o.sql(server, "SELECT key, festival_id, bytes FROM organization_uploads WHERE organization_id = 'org-a'")).rows;
     assert.equal(stored.length, 1);
@@ -414,14 +415,6 @@ describe('upload accounting', { skip }, () => {
 
     // Fill the organization to within a few bytes of the 1 MB cap.
     await o.sql(server, "INSERT INTO organization_uploads (key, organization_id, festival_id, bytes) VALUES ('filler', 'org-a', 'f-a', $1)", [MB - stored[0].bytes - 5]);
-    const refused = await upload(server, users.editorA.token, 'f-a', image);
-    assert.equal(refused.status, 413);
-    assert.match(refused.body.error.message, /used its 1 MB of image uploads/);
-    assert.equal((await o.sql(server, "SELECT 1 FROM organization_uploads WHERE organization_id = 'org-a'")).rowCount, 2, 'a refused upload is not counted');
-
-    // Another organization is unaffected, and Festie staff pass over the cap.
-    await o.addMember(server, 'org-b', users.editorA.id, 'editor');
-    assert.equal((await upload(server, users.editorA.token, 'f-b', image)).status, 201);
     assert.equal((await upload(server, adminToken, 'f-a', image)).status, 201);
     assert.equal((await o.sql(server, "SELECT 1 FROM organization_uploads WHERE organization_id = 'org-a'")).rowCount, 3);
   });
@@ -430,13 +423,6 @@ describe('upload accounting', { skip }, () => {
     const { server, adminToken } = await boot({ PUBLIC_ORIGIN: 'https://festie.test' });
     const res = await upload(server, adminToken, 'f-plat', await png());
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    assert.equal((await o.sql(server, 'SELECT 1 FROM organization_uploads')).rowCount, 0);
-  });
-
-  test('a viewer and a pending organization cannot upload at all', async () => {
-    const { server, users } = await boot({ PUBLIC_ORIGIN: 'https://festie.test' });
-    assert.equal((await upload(server, users.viewerA.token, 'f-a', await png())).status, 403);
-    assert.equal((await upload(server, users.ownerP.token, 'f-p', await png())).status, 403);
     assert.equal((await o.sql(server, 'SELECT 1 FROM organization_uploads')).rowCount, 0);
   });
 

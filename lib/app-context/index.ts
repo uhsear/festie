@@ -382,7 +382,6 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
   const {
     removeSocketPresence,
     setSocketPresence,
-    getPresenceList,
     emitPresence,
     clearPresenceTimers,
     emitProfileIdentity,
@@ -549,7 +548,6 @@ async function createAppContext(overrides: any = {}): Promise<AppContext> {
     emitProfileIdentity: emitProfileIdentityWrapped,
     removeSocketPresence,
     setSocketPresence,
-    getPresenceList,
     clearPresenceTimers,
     clearSocketSession,
     leaveFestivalRealtime,

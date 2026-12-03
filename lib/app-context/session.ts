@@ -40,7 +40,6 @@ export const FESTIVAL_ACTIONS = {
   'publish.withdraw': { role: 'owner', write: true },
   'publish.direct': { role: 'owner', write: true, activeOnly: true },
   'alert.release': { role: 'admin', write: true },
-  'links.edit': { role: 'editor', write: true },
   'lineup.import': { role: 'editor', write: true },
   'lineup.history': { role: 'viewer', write: false },
   'lineup.drop': { role: 'admin', write: true },

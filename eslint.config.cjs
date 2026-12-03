@@ -142,7 +142,6 @@ module.exports = [
       'lib/socket-setup.ts',
       'lib/time-zone.ts',
       'routes/analytics-install.ts',
-      'routes/crew-features.ts',
       'routes/health.ts',
       'routes/weather.ts',
       'scripts/artist-backfill.ts',

@@ -115,12 +115,6 @@ describe('Integration — Festivals', { concurrency: 1 }, () => {
       .expect(200);
     assert.equal(profilesResponse.headers['cache-control'], 'no-store');
 
-    const presenceResponse = await server.request
-      .get('/api/v1/presence/fest-1')
-      .set('x-user-token', alice.token)
-      .expect(200);
-    assert.equal(presenceResponse.headers['cache-control'], 'no-store');
-
     const adminUsersResponse = await server.request
       .get('/api/v1/admin/users')
       .set('x-user-token', adminToken)
@@ -230,26 +224,6 @@ describe('Integration — Festivals', { concurrency: 1 }, () => {
     const festivals = await server.request.get('/api/v1/festivals').expect(200);
     assert.equal(festivals.body.data.length, 1);
     assert.equal(festivals.body.data[0].name, 'Test Fest');
-  });
-
-  test('rejects malicious festivalId in API endpoints', async () => {
-    const server = await startServer();
-    servers.push(server);
-
-    const alice = await registerUser(server, 'alice');
-    await joinFestivalProfile(server, alice.token);
-
-    // Festival ID with path traversal characters should fail
-    const res1 = await server.request
-      .get('/api/v1/presence/fest%00evil')
-      .set('x-user-token', alice.token);
-    assert.ok(res1.status >= 400, `Expected 4xx/5xx for null-byte festivalId, got ${res1.status}`);
-
-    // Non-existent festival returns 404
-    const res2 = await server.request
-      .get('/api/v1/presence/nonexistent-fest')
-      .set('x-user-token', alice.token);
-    assert.equal(res2.status, 404);
   });
 
   // Service-worker caching correctness (api-cache StaleWhileRevalidate + the

@@ -6,7 +6,7 @@
 // Historically this file contained every liveness / admin / Prometheus
 // route on a single router. It was split into three focused modules:
 //
-//   ./health-core.js    — /health, /metrics/client, /ready, /info
+//   ./health-core.js    — /health, /csp-report, /ready
 //   ./admin-status.js   — /admin/health, /admin/status, /admin/analytics
 //   ./admin-metrics.js  — /metrics, /internal/metrics-json
 //
@@ -16,12 +16,6 @@
 // instantiates all three sub-factories and mounts them onto a parent
 // Express router. Every previous URL continues to resolve exactly as
 // before.
-//
-// The shared client-perf counters (`clientMetrics`, `clientMetricsBuckets`)
-// are OWNED by the health-core module — they are mutated in-place by the
-// POST /metrics/client handler. We forward the SAME object references
-// through `deps` to admin-metrics so the Prometheus exposition reads the
-// live counters. Reference identity is load-bearing here.
 
 import { Router } from 'express';
 import createHealthCoreRoutes from './health-core.js';
@@ -32,19 +26,14 @@ import type { RouteDeps } from '../lib/types';
 export default function createHealthRoutes(deps: RouteDeps) {
   const router = Router();
 
-  // 1. Health-core owns the client-metrics counters.
+  // 1. Health-core: liveness and readiness.
   const healthCore = createHealthCoreRoutes(deps);
 
   // 2. Admin status dashboard — independent of client metrics.
   const adminStatus = createAdminStatusRoutes(deps);
 
-  // 3. Admin metrics (Prometheus) — needs reference-identical counters
-  //    from health-core so the exposition sees live writes.
-  const adminMetrics = createAdminMetricsRoutes({
-    ...deps,
-    clientMetrics:        healthCore.clientMetrics,
-    clientMetricsBuckets: healthCore.clientMetricsBuckets,
-  });
+  // 3. Admin metrics (Prometheus).
+  const adminMetrics = createAdminMetricsRoutes(deps);
 
   // Mount all three sub-routers at the root of this composer router.
   // server.js then mounts the whole thing on `/api/v1` and `/api`,
@@ -56,10 +45,5 @@ export default function createHealthRoutes(deps: RouteDeps) {
   return {
     router,
     setReady: healthCore.setReady,
-    // Re-expose for any external callers that previously reached into
-    // the return object. These are the SAME refs held by admin-metrics,
-    // so mutations remain visible everywhere.
-    clientMetrics:        healthCore.clientMetrics,
-    clientMetricsBuckets: healthCore.clientMetricsBuckets,
   };
 }

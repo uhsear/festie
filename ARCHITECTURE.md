@@ -178,7 +178,6 @@ export function createFeatureRoutes({ stores, log, sendSuccess, sendError }: Rou
 | `admin.ts` | Admin login, session management, role checks |
 | `admin-metrics.ts` | Prometheus metrics endpoint, custom dashboards |
 | `profiles.ts` | Join festival, update picks/notes/reminders, live status |
-| `crew-features.ts` | Crew feature aggregation (legacy; sub-features extracted below) |
 | `crew-invites.ts` | Crew invite link generation and redemption |
 | `crew-members.ts` | Crew member management (add, remove, role) |
 | `crew-meeting-points.ts` | Crew meeting point CRUD |

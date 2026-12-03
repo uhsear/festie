@@ -35,7 +35,6 @@ function makeDeps(overrides: any = {}, configOverrides: any = {}) {
     validateParams: () => (req: any, _res: any, next: any) => { req.validatedParams = req.params; next(); },
     exportContentSecurityPolicy: "default-src 'self'",
     encodeContentDispositionFilename: encodeURIComponent,
-    getPresenceList: async () => ['user-1'],
     stores: {
       profiles: {
         getById: async (id: string) => (id === 'p1' || id === 'p2' ? { id, userId: id === 'p1' ? 'user-1' : 'user-2', festivalId: 'f1', name: 'Mine', picks: { s1: 'must' }, notes: {} } : null),
@@ -129,23 +128,5 @@ describe('export cooldown map cap', () => {
     await request(app).get('/export/f1/p1').expect(429);
     mock.timers.tick(61_000);
     await request(app).get('/export/f1/p1').expect(200);
-  });
-});
-
-describe('GET /presence/:festivalId', () => {
-  test('lists online users for a member', async () => {
-    const res = await request(await appFor(makeDeps())).get('/presence/f1').expect(200);
-    assert.deepEqual(res.body.data, { online: ['user-1'] });
-  });
-
-  test('404 for an unknown festival and 403 for a non-member', async () => {
-    const app = await appFor(makeDeps());
-    await request(app).get('/presence/nope').expect(404);
-    await request(app).get('/presence/f1').set('x-uid', 'user-2').expect(403);
-  });
-
-  test('500 when the presence lookup throws', async () => {
-    const res = await request(await appFor(makeDeps({ getPresenceList: async () => { throw new Error('redis down'); } }))).get('/presence/f1').expect(500);
-    assert.equal(res.body.error.message, 'Failed to load presence');
   });
 });

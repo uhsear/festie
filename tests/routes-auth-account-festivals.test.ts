@@ -129,7 +129,6 @@ function makeMockDeps(overrides: any = {}) {
       festivalDeleteQuery: {},
       festivalCreate: {},
       festivalUpdate: {},
-      setLink: {},
     },
     validate: () => (req: any, _res: any, next: any) => {
       req.validatedBody = req.body;
@@ -2132,192 +2131,6 @@ describe('routes/festivals.js — createFestivalsRoutes', () => {
       assert.equal(res.body.error.code, 'INTERNAL_ERROR');
     });
   });
-
-  // ── PUT /:festivalId/sets/:setId/link ─────────────────────────────
-  describe('PUT /:festivalId/sets/:setId/link', () => {
-    // The route runs in one transaction under the festival lock and reads the set row itself.
-    const txPool = (setRow: any, query = mock.fn(async (_sql: string, _params?: unknown[]): Promise<any> => ({ rows: [], rowCount: 0 }))) => {
-      const answer = async (sql: string, params?: unknown[]) => {
-        if (sql.startsWith('SELECT id, published_at, deleted_at FROM festivals')) return { rows: [{ id: 'f-1', deleted_at: null }] };
-        if (sql.startsWith('SELECT artist, artists FROM festival_sets')) return { rows: setRow ? [setRow] : [] };
-        return query(sql, params);
-      };
-      return { query: answer, connect: async () => ({ query: answer, release() {} }) };
-    };
-
-    test('updates set link successfully', async () => {
-      const festival = {
-        id: 'f-1',
-        name: 'Fest',
-        days: [
-          {
-            label: 'Day 1',
-            sets: [{ id: 'set-1', artist: 'DJ Test', artists: [{ name: 'DJ Test', links: {} }] }],
-          },
-        ],
-      };
-      const poolQuery = mock.fn(async (_sql: string, _params?: unknown[]): Promise<any> => ({ rows: [], rowCount: 0 }));
-      const deps = makeMockDeps({
-        getFestivalById: mock.fn(async () => festival),
-        stores: {
-          festivals: {
-            create: mock.fn(async (d) => d),
-            update: mock.fn(async (id, d) => ({ id, ...d })),
-            softDelete: mock.fn(async () => {}),
-          },
-          users: { create: mock.fn(async (d) => d) },
-          profiles: { update: mock.fn(async () => {}) },
-          pool: txPool({ artist: 'DJ Test', artists: [{ name: 'DJ Test', links: {} }] }, poolQuery),
-          roles: { getUserRoles: mock.fn(async () => []) },
-          sessions: { deleteUserSession: mock.fn(async () => {}), listUserSessions: mock.fn(async () => []) },
-        },
-      });
-      const router = createFestivalsRoutes(deps);
-      const app = createApp(router);
-
-      const res = await request(app)
-        .put('/f-1/sets/set-1/link')
-        .send({ linkUrl: 'https://open.spotify.com/track/123' });
-
-      assert.equal(res.status, 200);
-      assert.equal(res.body.error, null);
-      assert.equal(res.body.data.setId, 'set-1');
-      // The set row and the festival's updated_at and edited_at are written.
-      assert.ok(poolQuery.mock.calls.length >= 2);
-    });
-
-    test('returns 404 when festival not found', async () => {
-      const deps = makeMockDeps({
-        getFestivalById: mock.fn(async () => null),
-      });
-      const router = createFestivalsRoutes(deps);
-      const app = createApp(router);
-
-      const res = await request(app).put('/f-missing/sets/set-1/link').send({ linkUrl: 'https://example.com' });
-
-      assert.equal(res.status, 404);
-      assert.equal(res.body.error.code, 'NOT_FOUND');
-    });
-
-    test('returns 404 when set not found in festival', async () => {
-      const festival = {
-        id: 'f-1',
-        name: 'Fest',
-        days: [{ label: 'Day 1', sets: [{ id: 'set-other', artist: 'Other' }] }],
-      };
-      const deps = makeMockDeps({
-        getFestivalById: mock.fn(async () => festival),
-        stores: { pool: txPool(null), festivals: {}, roles: { getUserRoles: mock.fn(async () => []) } },
-      });
-      const router = createFestivalsRoutes(deps);
-      const app = createApp(router);
-
-      const res = await request(app).put('/f-1/sets/set-missing/link').send({ linkUrl: 'https://example.com' });
-
-      assert.equal(res.status, 404);
-      assert.equal(res.body.error.code, 'NOT_FOUND');
-    });
-
-    test('clears link when linkUrl is empty', async () => {
-      const festival = {
-        id: 'f-1',
-        name: 'Fest',
-        days: [{ label: 'Day 1', sets: [{ id: 'set-1', artist: 'DJ', artists: [] }] }],
-      };
-      const deps = makeMockDeps({
-        getFestivalById: mock.fn(async () => festival),
-        stores: {
-          festivals: {
-            create: mock.fn(async (d) => d),
-            update: mock.fn(async (id, d) => ({ id, ...d })),
-            softDelete: mock.fn(async () => {}),
-          },
-          users: { create: mock.fn(async (d) => d) },
-          profiles: { update: mock.fn(async () => {}) },
-          pool: txPool({ artist: 'DJ', artists: [] }),
-          roles: { getUserRoles: mock.fn(async () => []) },
-          sessions: { deleteUserSession: mock.fn(async () => {}), listUserSessions: mock.fn(async () => []) },
-        },
-      });
-      const router = createFestivalsRoutes(deps);
-      const app = createApp(router);
-
-      const res = await request(app).put('/f-1/sets/set-1/link').send({ linkUrl: '' });
-
-      assert.equal(res.status, 200);
-      assert.equal(res.body.error, null);
-      assert.equal(res.body.data.linkUrl, null);
-    });
-  });
-
-  // ── GET /:festivalId/sets/links ───────────────────────────────────
-  describe('GET /:festivalId/sets/links', () => {
-    test('returns list of set links', async () => {
-      const poolQuery = mock.fn(async () => ({
-        rows: [{ id: 'set-1', artist: 'DJ One', linkUrl: 'https://example.com', artists: [] }],
-      }));
-      const deps = makeMockDeps({
-        stores: {
-          festivals: {
-            create: mock.fn(async (d) => d),
-            update: mock.fn(async (id, d) => ({ id, ...d })),
-            softDelete: mock.fn(async () => {}),
-          },
-          users: { create: mock.fn(async (d) => d) },
-          profiles: { update: mock.fn(async () => {}) },
-          pool: { query: poolQuery },
-          roles: { getUserRoles: mock.fn(async () => []) },
-          sessions: { deleteUserSession: mock.fn(async () => {}), listUserSessions: mock.fn(async () => []) },
-        },
-      });
-      const router = createFestivalsRoutes(deps);
-      const app = createApp(router);
-
-      const res = await request(app).get('/f-1/sets/links');
-
-      assert.equal(res.status, 200);
-      assert.equal(res.body.error, null);
-    });
-
-    test('returns 404 for an unknown festival', async () => {
-      const deps = makeMockDeps({
-        stores: {
-          festivals: { create: mock.fn(async (d) => d) },
-          users: { create: mock.fn(async (d) => d) },
-          profiles: { update: mock.fn(async () => {}) },
-          pool: { query: mock.fn(async () => ({ rows: [] })) },
-          roles: { getUserRoles: mock.fn(async () => []) },
-          sessions: { deleteUserSession: mock.fn(async () => {}), listUserSessions: mock.fn(async () => []) },
-        },
-      });
-      const res = await request(createApp(createFestivalsRoutes(deps))).get('/qa-nonexistent/sets/links');
-      assert.equal(res.status, 404);
-    });
-
-    test('returns 500 on internal error', async () => {
-      const deps = makeMockDeps({
-        stores: {
-          festivals: { create: mock.fn(async (d) => d) },
-          users: { create: mock.fn(async (d) => d) },
-          profiles: { update: mock.fn(async () => {}) },
-          pool: {
-            query: mock.fn(async () => {
-              throw new Error('db error');
-            }),
-          },
-          roles: { getUserRoles: mock.fn(async () => []) },
-          sessions: { deleteUserSession: mock.fn(async () => {}), listUserSessions: mock.fn(async () => []) },
-        },
-      });
-      const router = createFestivalsRoutes(deps);
-      const app = createApp(router);
-
-      const res = await request(app).get('/f-1/sets/links');
-
-      assert.equal(res.status, 500);
-      assert.equal(res.body.error.code, 'INTERNAL_ERROR');
-    });
-  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -2452,8 +2265,6 @@ describe('routes/festivals.js — read routes (characterisation)', () => {
       'POST /:id/publish/decline 5',
       'POST /:id/restore 4',
       'DELETE /:id 6',
-      'PUT /:festivalId/sets/:setId/link 4',
-      'GET /:festivalId/sets/links 2',
     ]);
   });
 
