@@ -45,3 +45,24 @@ describe('admin hub web note', () => {
     for (const tab of ['organizations', 'artists', 'review']) expect(webTabs).toContain(`'${tab}'`);
   });
 });
+
+describe('admin reports screen', () => {
+  const src = readFileSync(join(here, 'reports.tsx'), 'utf8');
+  const hub = readFileSync(join(here, 'index.tsx'), 'utf8');
+
+  it('confirms before it resolves a report and names each button per report', () => {
+    expect(src).toContain('<ConfirmDialog');
+    expect(src).toContain('setPending({ report, status:');
+    expect(src).toContain('accessibilityLabel={`Resolve report about ${subjectOf(report)} as actioned`}');
+    expect(src).toContain('accessibilityLabel={`Resolve report about ${subjectOf(report)} as dismissed`}');
+  });
+
+  it('opens a set report through buildSetUrl', () => {
+    expect(src).toContain('Linking.openURL(buildSetUrl(report.setId!))');
+  });
+
+  it('is linked from the hub with an open count', () => {
+    expect(hub).toContain("route: '/admin/reports'");
+    expect(hub).toContain("fetchAdminReports('open')");
+  });
+});
