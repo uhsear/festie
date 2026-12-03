@@ -92,19 +92,34 @@ export function registerFestivalLifecycleRoutes(
     }
   });
 
-  // The owners of an organization hear the decision on a publish request by email. Fire and forget: the
-  // decision is already saved, so a mail failure only logs.
-  function emailDecision(organizationId: string | null | undefined, festivalName: string, decision: 'approved' | 'declined', note?: string) {
+  // The member who submitted the request, read from the audit row the submit wrote. Null when the row is gone
+  // (the log is pruned) or the member has no confirmed email.
+  async function requesterEmail(festivalId: string): Promise<string | null> {
+    const { rows } = await stores.auditLog.query({ targetId: festivalId, actions: [AUDIT_ACTIONS.FESTIVAL_PUBLISH_REQUESTED], limit: 1 });
+    const actorId = rows[0]?.actorId;
+    if (!actorId) return null;
+    const user = await stores.users.getById(actorId);
+    return user?.email && user.emailVerifiedAt ? user.email : null;
+  }
+
+  // The owners of an organization, and the member who submitted the request, hear the decision on a publish
+  // request by email. Fire and forget: the decision is already saved, so a mail failure only logs.
+  function emailDecision(organizationId: string | null | undefined, festivalId: string, festivalName: string, decision: 'approved' | 'declined', note?: string) {
     if (!organizationId) return;
     void (async () => {
-      const [organization, owners] = await Promise.all([
+      const [organization, owners, requester] = await Promise.all([
         stores.organizations.getById(organizationId),
         stores.organizations.ownerEmails(organizationId),
+        requesterEmail(festivalId).catch((err: Error) => {
+          log.warn('publish requester lookup failed', { festivalId, error: err.message });
+          return null;
+        }),
       ]);
       if (!organization) return;
       // A test seam: deps.sendPublishDecisionEmail replaces the mail send.
       const send = deps.sendPublishDecisionEmail ?? sendPublishDecisionEmail;
-      for (const to of owners) {
+      const recipients = requester && !owners.some((owner: string) => owner.toLowerCase() === requester.toLowerCase()) ? [...owners, requester] : owners;
+      for (const to of recipients) {
         await send({ to, organizationName: organization.name, festivalName, decision, note, config, log });
       }
     })().catch((err: Error) => log.warn('publish decision email failed', { organizationId, error: err.message }));
@@ -146,7 +161,7 @@ export function registerFestivalLifecycleRoutes(
         });
         log.info('festival:published', { festivalId: festival.id, name: festival.name });
         emitter.festivalCreated({ id: festival.id, name: festival.name });
-        if (waiting) emailDecision((req as any).organizationId, festival.name, 'approved');
+        if (waiting) emailDecision((req as any).organizationId, festival.id, festival.name, 'approved');
         return sendSuccess(res, { publishedAt: row.publishedAt, checklist });
       } catch (error) {
         log.error('festival publish failed', { error: (error as NodeJS.ErrnoException).message, festivalId: (req.validatedParams as Params)?.id });
@@ -175,7 +190,7 @@ export function registerFestivalLifecycleRoutes(
         }
         audit(AUDIT_ACTIONS.FESTIVAL_PUBLISH_DECLINED, 'festival', id, req, { name: declined.name, note });
         log.info('festival:publish-declined', { festivalId: id });
-        emailDecision(declined.organizationId, declined.name, 'declined', note);
+        emailDecision(declined.organizationId, id, declined.name, 'declined', note);
         return sendSuccess(res, { declined: true });
       } catch (error) {
         log.error('festival publish decline failed', { error: (error as NodeJS.ErrnoException).message, festivalId: (req.validatedParams as Params)?.id });

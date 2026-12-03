@@ -37,7 +37,8 @@ const ErrorCodes = {
 };
 
 describe('admin organization routes with mocked deps', () => {
-  function build({ scheduleChanged = mock.fn(async (_arg: unknown) => ({ ok: true })) } = {}) {
+  function build({ scheduleChanged = mock.fn(async (_arg: unknown) => ({ ok: true })), priorStatus = 'active' } = {}) {
+    const sendStatus = mock.fn(async (_arg: any) => true);
     const hold = mock.fn(async (_id: string, _alert: unknown) => ({ held: 1, people: 1 }));
     const send = mock.fn(async (_arg: any) => true);
     const alert = { changes: [{ kind: 'removed', setId: 's1', artist: 'A' }], pickersBySet: new Map([['s1', ['u1']]]) };
@@ -49,7 +50,9 @@ describe('admin organization routes with mocked deps', () => {
       stores: {
         organizations: {
           addByEmail: async (_id: string, email: string, role: string) => ({ kind: 'pending', email, role }),
-          getById: async () => ({ id: 'org-a', name: 'Org A' }),
+          getById: async () => ({ id: 'org-a', name: 'Org A', status: priorStatus }),
+          setStatus: async (id: string, status: string) => ({ id, name: 'Org A', status }),
+          ownerEmails: async () => ['one@example.com', 'two@example.com'],
         },
         festivals: { getById: async (id: string) => ({ id, name: 'Fest' }) },
         festivalReview: { claimHeld: async () => ({ rows: 1, alert }), hold },
@@ -71,6 +74,7 @@ describe('admin organization routes with mocked deps', () => {
       sendError,
       ErrorCodes,
       sendOrganizationMemberEmail: send,
+      sendOrganizationStatusEmail: sendStatus,
     };
     const app = express();
     app.use(express.json());
@@ -81,7 +85,7 @@ describe('admin organization routes with mocked deps', () => {
       next();
     });
     app.use('/orgs', createOrganizationsRoutes(deps));
-    return { app, send, hold, scheduleChanged, alert };
+    return { app, send, sendStatus, hold, scheduleChanged, alert };
   }
 
   test('an admin who adds a member sends the fixed-template email, the same as an owner does', async () => {
@@ -91,6 +95,31 @@ describe('admin organization routes with mocked deps', () => {
     assert.equal(send.mock.callCount(), 1);
     const arg = send.mock.calls[0]!.arguments[0];
     assert.deepEqual([arg.to, arg.organizationName, arg.role], ['venue@example.com', 'Org A', 'owner']);
+  });
+
+  test('suspending emails every owner with the admin reason, or support when there is none', async () => {
+    const { app, sendStatus } = build();
+    await request(app).put('/orgs/org-a/status').send({ status: 'suspended', reason: 'Spam festivals' }).expect(200);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const sent = sendStatus.mock.calls.map((c) => c.arguments[0]);
+    assert.deepEqual(sent.map((a: any) => [a.to, a.status, a.reason, a.organizationName]), [
+      ['one@example.com', 'suspended', 'Spam festivals', 'Org A'],
+      ['two@example.com', 'suspended', 'Spam festivals', 'Org A'],
+    ]);
+  });
+
+  test('activating a suspended organization emails the owners, and an unchanged status sends nothing', async () => {
+    const back = build({ priorStatus: 'suspended' });
+    await request(back.app).put('/orgs/org-a/status').send({ status: 'active' }).expect(200);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(back.sendStatus.mock.calls.map((c) => [(c.arguments[0] as any).to, (c.arguments[0] as any).status]), [
+      ['one@example.com', 'active'],
+      ['two@example.com', 'active'],
+    ]);
+    const same = build();
+    await request(same.app).put('/orgs/org-a/status').send({ status: 'active' }).expect(200);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(same.sendStatus.mock.callCount(), 0);
   });
 
   test('a mail failure does not fail the add', async () => {
