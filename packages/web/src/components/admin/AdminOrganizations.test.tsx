@@ -107,6 +107,14 @@ describe('AdminOrganizations', () => {
     expect(await screen.findByRole('button', { name: 'Artist suggestions' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('follows the linked section when it changes while mounted', async () => {
+    const view = render();
+    expect(await screen.findByRole('button', { name: 'Artist suggestions' })).toHaveAttribute('aria-pressed', 'false');
+    linkedSearch = { section: 'artists' };
+    view.rerender(<AdminOrganizations />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Artist suggestions' })).toHaveAttribute('aria-pressed', 'true'));
+  });
+
   it('lists organizations with plain status words and filters them', async () => {
     render();
     expect(await screen.findByText('Venue A')).toBeInTheDocument();

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { SearchX } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -60,6 +60,10 @@ export default function AdminOrganizations() {
   const queue = useReviewQueue();
   const [{ section: linkedSection }] = useAdminSearch();
   const [section, setSection] = useState<Section>(linkedSection ?? 'organizations');
+  // The palette changes the link while this tab is already mounted, so follow it.
+  useEffect(() => {
+    if (linkedSection) setSection(linkedSection);
+  }, [linkedSection]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [ownerless, setOwnerless] = useState(false);

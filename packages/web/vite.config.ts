@@ -20,7 +20,7 @@ function buildId(): string {
 }
 
 const SHARED_SRC = /[\\/]packages[\\/]shared[\\/]src[\\/]/;
-const LAZY_ONLY_SHARED = /[\\/]shared[\\/]src[\\/](utils[\\/](lineup(Import|Paste)|lockscreen(Model|Poster)|scheduleImage|crewWrapPoster|artistBackfillReview)|services[\\/](lineupImport|adminArtists))\.ts$/;
+const LAZY_ONLY_SHARED = /[\\/]shared[\\/]src[\\/](utils[\\/](lineup(Import|Paste)|lockscreen(Model|Poster)|scheduleImage|crewWrapPoster)|services[\\/](lineupImport|adminArtists))\.ts$/;
 
 export default defineConfig({
   define: {
