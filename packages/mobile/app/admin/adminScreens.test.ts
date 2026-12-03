@@ -82,6 +82,34 @@ describe('admin artist screens', () => {
   });
 });
 
+describe('organizations and publish requests', () => {
+  const read = (f: string) => readFileSync(join(here, f), 'utf8');
+
+  it('the hub links both screens and hides them when the organizer platform is off', () => {
+    const hub = read('index.tsx');
+    expect(hub).toContain("route: '/admin/organizations'");
+    expect(hub).toContain("route: '/admin/publish-requests'");
+    expect(hub).toContain('organizerPlatform === false');
+  });
+
+  it.each(['organizations.tsx', 'organization-detail.tsx', 'publish-requests.tsx'])('%s respects the organizer platform flag', (file) => {
+    expect(read(file)).toMatch(/organizerPlatform [!=]== false/);
+  });
+
+  it('suspend needs a reason and a confirm step', () => {
+    const src = read('organization-detail.tsx');
+    expect(src).toContain('disabled={reasonMissing || busy}');
+    expect(src).toContain("setOrganizationStatus(id, status, confirm === 'suspend' ? reason.trim() : undefined)");
+  });
+
+  it('approve and decline are confirmed, and decline needs a note', () => {
+    const src = read('publish-requests.tsx');
+    expect(src).toContain("setConfirm({ kind: 'approve', request: r })");
+    expect(src).toContain("setConfirm({ kind: 'decline', request: r })");
+    expect(src).toContain('note.trim().length === 0');
+  });
+});
+
 describe('admin reports screen', () => {
   const src = readFileSync(join(here, 'reports.tsx'), 'utf8');
   const hub = readFileSync(join(here, 'index.tsx'), 'utf8');
