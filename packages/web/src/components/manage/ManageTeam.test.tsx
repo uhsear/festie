@@ -128,6 +128,14 @@ describe('ManageTeam', () => {
     expect(await screen.findByText(/Only an owner of Venue A can change the team.$/)).toBeInTheDocument();
   });
 
+  it('gives a Festie admin the owner controls and says so', async () => {
+    mockGet.mockResolvedValue(detail({ role: 'admin' }));
+    render();
+    expect(await screen.findByText(/You are a Festie admin\./)).toBeInTheDocument();
+    expect(screen.getByRole('form', { name: 'Add a member' })).toBeInTheDocument();
+    expect(screen.queryByText(/Only an owner of Venue A can change the team/)).not.toBeInTheDocument();
+  });
+
   it('shows an editor the team without addresses, controls or the add form', async () => {
     mockGet.mockResolvedValue(
       detail({
