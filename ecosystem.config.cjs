@@ -44,8 +44,9 @@ module.exports = {
     node_args: ['--import', './dist/instrument.js'],
 
     exec_mode: 'fork',
-    // Stays 1. Bundling did NOT unblock cluster mode: lib/email.ts send-idempotency
-    // and the two in-memory limiters in routes/email-auth.ts are per-process state.
+    // Stays 1. The routes/email-auth.ts limiters now share state through Redis,
+    // but five notification senders call lib/email.ts without Redis, so their
+    // send dedupe is still per-process. Thread Redis through them before cluster mode.
     instances: 1,
     autorestart: true,
     watch: false,
