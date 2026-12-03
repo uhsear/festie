@@ -57,6 +57,16 @@ describe('ManageArtists', () => {
     expect(toast).toHaveBeenCalledWith('Sent for review.', 'success');
   });
 
+  it('closes the edit form after a failed save so a retry reopens it from the refreshed row', async () => {
+    mockPatch.mockRejectedValue(new Error('conflict'));
+    render(org());
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
+    await userEvent.type(screen.getByLabelText('Add a link'), 'https://x.example');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByLabelText('Add a link')).not.toBeInTheDocument());
+  });
+
   it('creates an artist for the organization', async () => {
     mockPost.mockResolvedValue({ artist: { ...artist, id: 'a2', name: 'New One' } });
     render(org({ role: 'owner' }));

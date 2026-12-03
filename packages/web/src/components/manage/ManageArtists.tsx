@@ -122,6 +122,7 @@ export default function ManageArtists({ organization }: Props) {
       await refresh();
     } catch (err) {
       toastError(err, "Couldn't save the artist. Reload the list and try again.");
+      setEditing(null);
       await refresh();
     } finally {
       setBusy(false);
@@ -224,7 +225,7 @@ export default function ManageArtists({ organization }: Props) {
       </section>
 
       <section aria-labelledby="manage-artists-suggestions" className="space-y-3">
-        <h2 id="manage-artists-suggestions" className="type-subheading text-text-primary">Your suggestions</h2>
+        <h2 id="manage-artists-suggestions" className="type-subheading text-text-primary">Your suggestions (all organizations)</h2>
         {suggestions.isError ? (
           <EmptyState title="Couldn't load your suggestions" description={mapErrorToUserMessage(suggestions.error, 'Try again.')} cta={{ label: 'Retry', onClick: () => void suggestions.refetch() }} />
         ) : suggestions.data?.length === 0 ? (
