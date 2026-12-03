@@ -223,6 +223,7 @@ const LIVE_SHARE_ENDED_TEXT: Record<LiveShareEndReason, string> = {
   'low-power': 'Live location stopped because low-power mode is on.',
   error: "Couldn't read your location, so sharing stopped. Check that location is on and try again.",
   denied: 'Location permission is off. Turn it on in your settings to share.',
+  disabled: 'Live location is turned off right now.',
   rejected: "Couldn't share your location with this crew. Try again.",
   user: '',
 };

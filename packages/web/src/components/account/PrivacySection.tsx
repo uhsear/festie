@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
+import { useModerationStore } from '@festie/shared/stores/moderationStore';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { PRIVACY_COPY } from '@festie/shared/constants';
+import { MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { buildPrivacySummary } from '@festie/shared/utils/privacySummary';
 import {
   fetchSharingStatus,
@@ -23,7 +25,7 @@ const formatClock = (iso: string) =>
 
 /** "Who can see what": one place that lists every way the user's data is shared, with a stop-all button. */
 export default function PrivacySection() {
-  const { toast } = useToast();
+  const { toast, toastError } = useToast();
   const user = useAuthStore((s) => s.user);
   const shareIntent = useLiveLocationStore((s) => s.shareIntent);
   const crews = useCrewStore((s) => s.crews);
@@ -33,6 +35,8 @@ export default function PrivacySection() {
   const [statusLocations, setStatusLocations] = useState<StatusLocations | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const blockedUsers = useModerationStore((s) => s.blockedUsers);
+  const [unblockingId, setUnblockingId] = useState<string | null>(null);
 
   const loadStatus = useCallback(() => {
     fetchSharingStatus()
@@ -46,6 +50,10 @@ export default function PrivacySection() {
   useEffect(() => {
     loadStatus();
   }, [loadStatus]);
+
+  useEffect(() => {
+    if (user) useModerationStore.getState().load().catch((err) => console.error('Could not load blocked people', err));
+  }, [user]);
 
   if (!user) return null;
 
@@ -72,6 +80,18 @@ export default function PrivacySection() {
     } finally {
       setStopping(false);
       setConfirmOpen(false);
+    }
+  };
+
+  const handleUnblock = async (userId: string) => {
+    setUnblockingId(userId);
+    try {
+      await useModerationStore.getState().unblock(userId);
+      toast(MODERATION_COPY.unblockDone, 'success');
+    } catch (err) {
+      toastError(err, mapErrorToUserMessage(err, MODERATION_COPY.unblockFailed));
+    } finally {
+      setUnblockingId(null);
     }
   };
 
@@ -110,6 +130,30 @@ export default function PrivacySection() {
         {PRIVACY_COPY.stopButton}
       </Button>
       {!canStop && <p className="text-xs text-text-muted">{PRIVACY_COPY.stopHintNone}</p>}
+
+      <div className="space-y-1">
+        <h4 className="text-sm font-medium text-text-primary">{MODERATION_COPY.blockedListTitle}</h4>
+        {blockedUsers.length === 0 ? (
+          <p className="text-xs text-text-muted">{MODERATION_COPY.blockedListEmpty}</p>
+        ) : (
+          <ul>
+            {blockedUsers.map((b) => (
+              <li key={b.userId} className="flex items-center justify-between gap-3">
+                <span className="text-sm text-text-secondary truncate">{b.name || b.username}</span>
+                <Button
+                  variant="secondary"
+                  disabled={offlineMode || unblockingId === b.userId}
+                  onClick={() => void handleUnblock(b.userId)}
+                  className="min-h-[44px]"
+                  aria-label={`${MODERATION_COPY.unblockAction} ${b.name || b.username}`}
+                >
+                  {MODERATION_COPY.unblockAction}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <a
         href="/privacy.html"
