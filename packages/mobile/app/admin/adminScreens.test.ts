@@ -35,13 +35,41 @@ describe('admin hub web note', () => {
   const hub = readFileSync(join(here, 'index.tsx'), 'utf8');
 
   it('points to the web admin for the features mobile does not have', () => {
-    expect(hub).toContain('Organizations, the artist repository and the artist review queue are on the web admin.');
+    expect(hub).toContain('Organizations are on the web admin.');
     expect(hub).toContain("const WEB_ADMIN_URL = 'https://festie.us/admin';");
     expect(hub).toContain('Linking.openURL(WEB_ADMIN_URL)');
   });
 
   it('names real web admin tabs', () => {
     const webTabs = readFileSync(join(here, '..', '..', '..', 'web', 'src', 'components', 'admin', 'useAdminSearch.ts'), 'utf8');
-    for (const tab of ['organizations', 'artists', 'review']) expect(webTabs).toContain(`'${tab}'`);
+    for (const tab of ['organizations']) expect(webTabs).toContain(`'${tab}'`);
+  });
+});
+
+describe('admin artist screens', () => {
+  const hub = readFileSync(join(here, 'index.tsx'), 'utf8');
+
+  it('links the three artist screens from the hub, suggestions only with the organizer platform on', () => {
+    expect(hub).toContain("route: '/admin/artists'");
+    expect(hub).toContain("route: '/admin/artist-review'");
+    expect(hub).toMatch(/organizerPlatform \? \[\{ label: 'Artist suggestions'.*route: '\/admin\/artist-suggestions'/);
+  });
+
+  it('suggestions and the Artists links respect organizerPlatform like the web tab', () => {
+    for (const file of ['artists.tsx', 'artist-suggestions.tsx']) {
+      expect(readFileSync(join(here, file), 'utf8')).toContain('s.user?.organizerPlatform !== false');
+    }
+  });
+
+  it.each(['artist-review.tsx', 'artist-suggestions.tsx'])('%s confirms before it decides', (file) => {
+    const src = readFileSync(join(here, file), 'utf8');
+    expect(src).toContain('<ConfirmDialog');
+    expect(src).not.toMatch(/onPress=\{\(\) => void (decide|run)\(/);
+  });
+
+  it('the merge panel confirms, then re-authenticates', () => {
+    const src = readFileSync(join(here, '..', '..', 'components', 'admin', 'ArtistMergePanel.tsx'), 'utf8');
+    expect(src).toContain('<ConfirmDialog');
+    expect(src).toContain('withReauth(');
   });
 });

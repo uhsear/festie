@@ -5,6 +5,7 @@ import { ApiClientError, mapErrorToUserMessage } from '@festie/shared/services/a
 import { withReauth } from '@festie/shared/services/admin';
 import {
   approveArtistReview,
+  artistReviewApproveBody,
   describeBatchIssue,
   importArtistReview,
   parseArtistReviewBatch,
@@ -241,11 +242,7 @@ export default function AdminArtistReview() {
   const approve = async (item: ArtistReviewItem, pick: { candidateIndex: number; url?: string }) => {
     setBusy(true);
     try {
-      const body = {
-        ...(item.candidates[pick.candidateIndex] ? { candidateIndex: pick.candidateIndex } : {}),
-        ...(pick.url ? { url: pick.url } : {}),
-        ...(item.kind === 'merge' ? { acceptedFestivals: item.festivalCount ?? 0, ...(item.merge ? { expectedSurvivorId: item.merge.survivorId } : {}) } : {}),
-      };
+      const body = artistReviewApproveBody(item, pick);
       const result = await withReauth(() => approveArtistReview(item.id, body), askPassword, { retryWrongPassword: true });
       if (result === null) return;
       toast(`Applied to ${item.artistName}. ${result.festivalsUpdated} ${result.festivalsUpdated === 1 ? 'festival' : 'festivals'} updated.`, 'success');

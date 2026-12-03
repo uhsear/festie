@@ -34,3 +34,5 @@ export type {
 
 export { default as ShiftTimesDialog } from './ShiftTimesDialog';
 export type { ShiftTimesDialogProps } from './ShiftTimesDialog';
+export { default as ArtistMergePanel } from './ArtistMergePanel';
+export type { ArtistMergePanelProps } from './ArtistMergePanel';

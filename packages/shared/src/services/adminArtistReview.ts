@@ -61,6 +61,17 @@ export const approveArtistReview = (
 export const rejectArtistReview = (id: string, note?: string) =>
   api.post<{ status: 'rejected' }>(`/admin/artists/review/${enc(id)}/reject`, note ? { note } : {});
 
+/** The approve body for an item: the chosen candidate or typed link, and for a merge the counts the server checks. */
+export function artistReviewApproveBody(item: ArtistReviewItem, pick: { candidateIndex: number; url?: string }) {
+  return {
+    ...(item.candidates[pick.candidateIndex] ? { candidateIndex: pick.candidateIndex } : {}),
+    ...(pick.url ? { url: pick.url } : {}),
+    ...(item.kind === 'merge'
+      ? { acceptedFestivals: item.festivalCount ?? 0, ...(item.merge ? { expectedSurvivorId: item.merge.survivorId } : {}) }
+      : {}),
+  };
+}
+
 /** Reads the text of a batch file. The server checks every field; this only catches a bad paste early. */
 export function parseArtistReviewBatch(text: string): { ok: true; batch: unknown; count: number } | { ok: false; message: string } {
   let batch: unknown;

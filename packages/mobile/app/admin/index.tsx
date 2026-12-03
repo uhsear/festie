@@ -92,6 +92,7 @@ export default function AdminScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const isAdmin = useAuthStore((s) => s.isAdmin);
+  const organizerPlatform = useAuthStore((s) => s.user?.organizerPlatform !== false);
   const stacked = useWindowDimensions().fontScale > LARGE_FONT_SCALE;
 
   const [stats, setStats] = useState<AdminDashboardData['stats'] | null>(null);
@@ -299,6 +300,10 @@ export default function AdminScreen() {
     { label: 'Manage crews', icon: 'people-circle-outline', route: '/admin/crews' },
     { label: 'Audit log', icon: 'document-text-outline', route: '/admin/audit' },
     { label: 'Analytics', icon: 'bar-chart-outline', route: '/admin/analytics' },
+    { label: 'Artists', icon: 'musical-notes-outline', route: '/admin/artists' },
+    { label: 'Artist review', icon: 'git-compare-outline', route: '/admin/artist-review' },
+    // Organizer suggestions exist only while the organizer platform is on, as on the web.
+    ...(organizerPlatform ? [{ label: 'Artist suggestions', icon: 'bulb-outline' as const, route: '/admin/artist-suggestions' }] : []),
   ];
 
   return (
@@ -553,7 +558,7 @@ export default function AdminScreen() {
             ))}
           </View>
           <Text style={styles.webNote}>
-            Organizations, the artist repository and the artist review queue are on the web admin.
+            Organizations are on the web admin.
           </Text>
           <TouchableOpacity
             style={styles.webNoteLink}
