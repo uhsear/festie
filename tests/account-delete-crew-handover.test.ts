@@ -93,7 +93,7 @@ describe('DELETE /account — crew handover (no database)', () => {
     assert.equal(res.status, 409);
     assert.equal(res.body.error.code, 'LAST_ORG_OWNER');
     assert.match(res.body.error.message, /Venue X, Venue Y/);
-    assert.match(res.body.error.message, /Manage > Team/);
+    assert.match(res.body.error.message, /support@festie\.us/);
     assert.equal(update.mock.calls.length, 0);
   });
 
@@ -237,9 +237,9 @@ describe('organizations.lastOwnerOrganizationNames (database)', { skip }, () => 
     stores = createStores(pool);
     for (const id of ['lo-a', 'lo-b', 'lo-c']) {
       await pool.query(
-        `INSERT INTO users (id, username, password_hash, email, email_verified_at, created_at) VALUES ($1, $1, 'h', $2, NOW(), NOW())
+        `INSERT INTO users (id, username, password_hash, email, email_verified_at, created_at) VALUES ($1, $2, 'h', $3, NOW(), NOW())
          ON CONFLICT DO NOTHING`,
-        [id, `${id}@example.test`],
+        [id, id, `${id}@example.test`],
       );
     }
     await pool.query("INSERT INTO organizations (id, name, kind) VALUES ('lo-org-solo', 'Solo Venue', 'venue'), ('lo-org-duo', 'Duo Venue', 'venue') ON CONFLICT DO NOTHING");

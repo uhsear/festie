@@ -813,7 +813,7 @@ export default function createAccountRoutes(deps: RouteDeps) {
           return sendError(
             res,
             409,
-            `You are the only owner of ${lastOwnerOf.join(', ')}. Transfer ownership in Manage > Team before you delete your account.`,
+            `You are the only owner of ${lastOwnerOf.join(', ')}. Contact support@festie.us to transfer ownership before you delete your account.`,
             ErrorCodes.LAST_ORG_OWNER,
           );
         }
