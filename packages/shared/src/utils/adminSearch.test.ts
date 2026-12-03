@@ -66,6 +66,10 @@ describe('searchAdminTargets', () => {
       { kind: 'organization', id: 'o1', label: 'Sam Venue', hint: 'venue · active' },
     ]);
     expect(r.filter((t) => t.kind === 'report').map((t) => t.id)).toEqual(['r1']);
+    const setReport = { id: 'r3', reportedUsername: '', reporterUsername: 'amy', crewName: '', setLabel: 'Mod Fest - Artist X', reason: 'wrong_time', details: '' };
+    expect(searchAdminTargets('r artist x', { ...more, reports: [setReport] })).toEqual([
+      { kind: 'report', id: 'r3', label: 'Report on Mod Fest - Artist X', hint: 'wrong_time · from amy' },
+    ]);
     expect(searchAdminTargets('o sam', more).map((t) => t.kind)).toEqual(['organization']);
     expect(searchAdminTargets('r sam', more).map((t) => t.kind)).toEqual(['report']);
     expect(searchAdminTargets('a sam', more).map((t) => t.kind)).toEqual(['artist']);

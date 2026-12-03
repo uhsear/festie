@@ -39,7 +39,7 @@ describe('moderation store', { skip }, () => {
     for (const id of [a, b, c]) {
       await pool.query(`INSERT INTO users (id, username, password_hash, created_at) VALUES ($1::text, $1::text, 'x', NOW())`, [id]);
     }
-    await pool.query(`INSERT INTO festivals (id, name) VALUES ($1, 'Mod Fest')`, [festId]);
+    await pool.query(`INSERT INTO festivals (id, name, published_at) VALUES ($1, 'Mod Fest', NOW())`, [festId]);
     await pool.query(`INSERT INTO crews (id, festival_id, name, created_by) VALUES ($1, $2, 'Crew', $3)`, [crewId, festId, a]);
   });
 
@@ -97,8 +97,12 @@ describe('moderation store', { skip }, () => {
     const input = { id: `${run}s1`, reporterId: a, reporterUsername: a, festivalId: festId, setId, reason: 'wrong_time' as const, details: 'x' };
     assert.deepEqual(await store.createSetReport(input), { id: `${run}s1`, created: true });
     assert.deepEqual(await store.createSetReport({ ...input, id: `${run}s2`, reason: 'cancelled' }), { id: `${run}s1`, created: false });
-    assert.deepEqual(await store.createSetReport({ ...input, id: `${run}s3`, reporterId: b }), { id: `${run}s3`, created: true });
+    assert.deepEqual(await store.createSetReport({ ...input, id: `${run}s3`, reporterId: c }), { id: `${run}s3`, created: true });
     assert.equal(await store.createSetReport({ ...input, id: `${run}s4`, festivalId: 'no-such-festival' }), null);
+    await pool.query('UPDATE festivals SET published_at = NULL WHERE id = $1', [festId]);
+    assert.equal(await store.createSetReport({ ...input, id: `${run}s5`, reporterId: c }), null);
+    assert.equal(await store.createSetReport({ ...input, id: `${run}s6` }), null);
+    await pool.query('UPDATE festivals SET published_at = NOW() WHERE id = $1', [festId]);
     const item = (await store.listReports({ status: 'open' })).items.find((r) => r.id === `${run}s1`);
     assert.equal(item?.setId, setId);
     assert.equal(item?.festivalId, festId);

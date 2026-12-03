@@ -162,7 +162,7 @@ export function createModerationStore(pool: Pool) {
     },
 
     /**
-     * Stores a set report. Returns null when the set is not in that live festival. A repeat open report of the same
+     * Stores a set report. Returns null when the set is not in that published, live festival. A repeat open report of the same
      * set by the same member returns the existing id with `created: false`.
      */
     async createSetReport(input: SetReportInput): Promise<{ id: string; created: boolean } | null> {
@@ -170,7 +170,7 @@ export function createModerationStore(pool: Pool) {
         const inserted = await pool.query(
           `INSERT INTO user_reports (id, reporter_id, reported_user_id, reporter_username, reported_username, festival_id, set_id, set_label, reason, details)
            SELECT $1::text, $2::text, NULL, $3::text, '', f.id, fs.id, left(f.name || ' - ' || coalesce(fs.artist, ''), 300), $6::text, $7::text
-           FROM festival_sets fs JOIN festivals f ON f.id = fs.festival_id AND f.deleted_at IS NULL
+           FROM festival_sets fs JOIN festivals f ON f.id = fs.festival_id AND f.deleted_at IS NULL AND f.published_at IS NOT NULL
            WHERE fs.id = $5 AND f.id = $4
            ON CONFLICT (reporter_id, set_id) WHERE status = 'open' AND set_id IS NOT NULL DO NOTHING
            RETURNING id`,
@@ -178,7 +178,7 @@ export function createModerationStore(pool: Pool) {
         );
         if (inserted.rows[0]) return { id: inserted.rows[0].id, created: true };
         const target = await pool.query(
-          'SELECT 1 FROM festival_sets fs JOIN festivals f ON f.id = fs.festival_id AND f.deleted_at IS NULL WHERE fs.id = $1 AND f.id = $2',
+          'SELECT 1 FROM festival_sets fs JOIN festivals f ON f.id = fs.festival_id AND f.deleted_at IS NULL AND f.published_at IS NOT NULL WHERE fs.id = $1 AND f.id = $2',
           [input.setId, input.festivalId],
         );
         if (!target.rows[0]) return null;

@@ -48,7 +48,8 @@ function build(opts: { setFound?: boolean; members?: string[]; mailThrows?: bool
     ErrorCodes: { INVALID_INPUT: 'INVALID_INPUT', FORBIDDEN: 'FORBIDDEN', NOT_FOUND: 'NOT_FOUND', INTERNAL_ERROR: 'INTERNAL_ERROR' },
     rateLimit: (max: number, name: string) => {
       rateLimits.push([max, name]);
-      return (_req: any, _res: any, next: any) => next();
+      let calls = 0;
+      return (_req: any, res: any, next: any) => (++calls > max ? res.status(429).json({ data: null, error: { code: 'RATE_LIMITED' } }) : next());
     },
     validate: (schema: any) => parse(schema, 'body'),
     validateParams: (schema: any) => parse(schema, 'params'),
@@ -159,6 +160,13 @@ describe('POST /moderation/set-reports', () => {
     const { rateLimits } = build();
     assert.ok(rateLimits.some(([max, name]) => max === 10 && name === 'moderation-set-report'));
     assert.ok(rateLimits.some(([max, name]) => max === 10 && name === 'moderation-report'));
+  });
+
+  test('the set-report route runs its limiter: the 11th call gets 429', async () => {
+    const { app, createSetReport } = build();
+    for (let i = 0; i < 10; i++) assert.equal((await request(app).post('/api/v1/moderation/set-reports').send(SET_REPORT)).status, 201);
+    assert.equal((await request(app).post('/api/v1/moderation/set-reports').send(SET_REPORT)).status, 429);
+    assert.equal(createSetReport.mock.callCount(), 10);
   });
 
   test('never logs the report details', async () => {

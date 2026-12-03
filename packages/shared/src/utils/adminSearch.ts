@@ -12,7 +12,7 @@ interface AdminSearchData {
   artists?: Array<{ id: string; name: string; label?: string | null }>;
   organizations?: Array<{ id: string; name: string; kind?: string | null; status?: string | null }>;
   /** The open member reports. */
-  reports?: Array<{ id: string; reportedUsername: string; reporterUsername: string; crewName: string; reason: string; details: string }>;
+  reports?: Array<{ id: string; reportedUsername: string; reporterUsername: string; crewName: string; setLabel?: string | null; reason: string; details: string }>;
 }
 
 const PREFIX_KINDS = { f: 'festival', u: 'user', c: 'crew', a: 'artist', o: 'organization', r: 'report' } as const;
@@ -64,13 +64,13 @@ export function searchAdminTargets(query: string, data: AdminSearchData, limit =
   }
   if (!only || only === 'report') {
     (data.reports ?? [])
-      .filter((r) => has(r.reportedUsername) || has(r.reporterUsername) || has(r.crewName) || has(r.details))
+      .filter((r) => has(r.reportedUsername) || has(r.reporterUsername) || has(r.crewName) || has(r.setLabel) || has(r.details))
       .slice(0, limit)
       .forEach((r) =>
         out.push({
           kind: 'report',
           id: r.id,
-          label: `Report on ${r.reportedUsername || r.crewName}`,
+          label: `Report on ${r.reportedUsername || r.crewName || r.setLabel}`,
           hint: `${r.reason} · from ${r.reporterUsername}`,
         }),
       );
