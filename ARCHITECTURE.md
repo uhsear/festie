@@ -23,7 +23,7 @@ server.ts ─── orchestrator
   lib/socket-setup.ts  Socket.IO server + Redis adapter
   lib/shutdown.ts ──── graceful shutdown
   lib/background-tasks.ts ─ leader-only background jobs (timers)
-  routes/*.ts ──────── 57 API route modules (factory pattern)
+  routes/*.ts ──────── 59 API route modules (factory pattern)
 ```
 
 `server.ts` calls `createAppContext()` to build the dependency injection container, applies middleware, mounts routes, starts Socket.IO, and registers shutdown handlers. It validates startup configuration (PUBLIC_ORIGIN, SESSION_SECRET, webhook keys) before any initialization runs.
@@ -146,7 +146,7 @@ Push notification subsystem (FCM for Android, APNs for iOS, Web Push for browser
 
 ### Routes: `routes/`
 
-57 route modules, each a factory function receiving the `deps` object and returning an Express Router. The types live in `lib/types/`.
+59 route modules, each a factory function receiving the `deps` object and returning an Express Router. The types live in `lib/types/`.
 
 ```ts
 import { Router } from 'express';
@@ -171,6 +171,7 @@ export function createFeatureRoutes({ stores, log, sendSuccess, sendError }: Rou
 | `account.ts` | Profile settings, avatar upload/delete, display name |
 | `admin-users.ts` | Admin user management, search, ban, password reset |
 | `festivals.ts` | Festival CRUD, publish, stage/day/set management |
+| `festival-lifecycle.ts` | Festival impact preview, publish, decline, restore and delete (registered on the `festivals.ts` router) |
 | `festival-reads.ts` | Festival list, detail, locate-set, basemap and archived reads (registered on the `festivals.ts` router) |
 | `lineup-import.ts` | Festival lineup import (CSV or TSV rows, parsed by the client and posted as JSON) |
 | `notifications.ts` | Push tokens, notification preferences, mark read |

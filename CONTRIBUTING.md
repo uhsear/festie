@@ -11,5 +11,5 @@ If you've found a security vulnerability, please report it privately per [SECURI
 - Write commit subjects in the imperative mood, without a type prefix: "Fix race condition in token refresh".
 - Explain why the change is needed, not what the diff already shows.
 - Make one logical change per commit.
-- Name branches with a `feat/`, `fix/` or `chore/` prefix and kebab-case words, such as `fix/parcel-query-timeout`.
+- Name branches with a `feat/`, `fix/` or `chore/` prefix and kebab-case words, such as `fix/crew-invite-expiry`.
 - Production tracks `main`. Open a pull request against `main`.

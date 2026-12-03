@@ -33,6 +33,7 @@
     "check:migrations": "node scripts/ci/check-migrations.mjs",
     "gen:api-types": "node scripts/gen-api-types.mjs",
     "gen:api-types:check": "node scripts/gen-api-types.mjs && git diff --exit-code -- lib/openapi.generated.json packages/shared/src/types/api.gen.ts",
+    "gen:festival-pmtiles": "node scripts/gen-festival-pmtiles.mjs",
     "build": "node scripts/build.mjs",
     "test": "node --import tsx/esm --test --test-force-exit --test-concurrency=1 tests/*.test.ts",
     "test:unit": "node --import tsx/esm --test --test-force-exit tests/unit.test.ts",
