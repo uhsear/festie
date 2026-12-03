@@ -36,7 +36,7 @@ import { organizationCreateSchema, organizationFestivalParams, organizationIdPar
 import { crewAddMemberSchema, crewCreateSchema, crewDaysSchema, crewInviteCodeParams, crewJoinSchema, crewReformSchema, crewTransferSchema, crewUpdateSchema, meetingPointComingSchema, meetingPointCreateSchema, meetingPointUpdateSchema } from './schemas/crew';
 import { artistBackfillSchema, artistReviewApproveSchema, artistReviewImportSchema, artistReviewListQuerySchema, artistReviewRejectSchema, artistCreateSchema, artistListQuerySchema, artistMatchSchema, artistMergeSchema, artistSpotifyCandidatesSchema, artistSpotifyPicksSchema, artistSpotifyRefreshSchema, artistSpotifyRefreshStaleSchema, artistSuggestionDecisionSchema, artistSuggestionListQuerySchema, artistUpdateSchema, organizerArtistCreateSchema, organizerArtistListQuerySchema, organizerArtistUpdateSchema, policyNoticeSchema, spotifyBackfillSchema } from './schemas/artist';
 import { caughtUpdateSchema, checkinStartSchema, crewHomeBaseSchema, crewPhotoAlbumSchema, crewStatusSchema, liveLocationFixSchema, locationShareSchema, locationStopSchema, locationSyncSchema, locationUpdateSchema, packingBatchSchema, packingCreateSchema, packingUpdateSchema, pollCreateSchema, pollVoteSchema, ratingCreateSchema, refreshTokenSchema, rideCreateSchema, rideUpdateSchema, sosClearSchema, sosRaiseSchema, sosSeenSchema, wrapQuery } from './schemas/crew-activity';
-import { adminReportListQuery, adminReportResolveSchema, blockCreateSchema, blockUserParams, reportCreateSchema, reportIdParams } from './schemas/moderation';
+import { adminReportListQuery, adminReportResolveSchema, blockCreateSchema, blockUserParams, reportCreateSchema, reportIdParams, setReportCreateSchema } from './schemas/moderation';
 import { expenseConfirmSchema, expenseCreateSchema, expenseCurrencySchema, expenseRemindSchema } from './schemas/expenses';
 import { adminAddRoleSchema, adminAnalyticsQuery, adminAuditQuery, adminBulkArchiveSchema, adminBulkDeactivateSchema, adminRefCountsQuery, adminUserSearchQuery, crewListQuery, crewUserSearchQuery, expenseSettleFullSchema, festivalDeleteQuery, festivalDepthQuery, paginationQuery } from './schemas/query';
 import { alsoPickedParams, crewIdExpenseIdParams, crewIdFestivalIdParams, crewIdItemIdParams, crewIdMpIdParams, crewIdParams, crewIdPollIdParams, crewIdUserIdParams, festivalIdParams, genericIdParams, idRoleParams, idUserIdParams, profileIdParams, setIdParams } from './schemas/params';
@@ -142,6 +142,7 @@ export const schemas = {
   crewDays: crewDaysSchema,
   pollCreate: pollCreateSchema,
   reportCreate: reportCreateSchema,
+  setReportCreate: setReportCreateSchema,
   blockCreate: blockCreateSchema,
   blockUserParams,
   adminReportList: adminReportListQuery,

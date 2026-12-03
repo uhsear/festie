@@ -37,7 +37,7 @@ import {
   crewDaysSchema,
   meetingPointComingSchema,
 } from './schemas';
-import { blockCreateSchema, reportCreateSchema } from './schemas/moderation';
+import { blockCreateSchema, reportCreateSchema, setReportCreateSchema } from './schemas/moderation';
 import { responseSchemas } from './responseSchemas';
 
 /**
@@ -363,6 +363,9 @@ export function generateOpenAPISpec(config: any) {
       },
       '/api/v1/moderation/reports': {
         post: { tags: ['Moderation'], summary: 'Report a member of a crew you are in (online only)', security: [{ bearerAuth: [] }], requestBody: jsonBody(reportCreateSchema), responses: { 201: { description: 'Report stored', content: { 'application/json': { schema: reportId } } }, 200: { description: 'An open report of this member in this crew already exists; its id', content: { 'application/json': { schema: reportId } } }, 400: { description: 'Invalid body, or reporting yourself' }, 403: { description: 'You or the member are not in the crew' }, 404: { description: 'Member not found' } } },
+      },
+      '/api/v1/moderation/set-reports': {
+        post: { tags: ['Moderation'], summary: 'Report a problem with a festival set: wrong time, wrong stage, cancelled (online only)', security: [{ bearerAuth: [] }], requestBody: jsonBody(setReportCreateSchema), responses: { 201: { description: 'Report stored', content: { 'application/json': { schema: reportId } } }, 200: { description: 'You already have an open report of this set; its id', content: { 'application/json': { schema: reportId } } }, 400: { description: 'Invalid body' }, 404: { description: 'Set not found in that festival' } } },
       },
       '/api/v1/moderation/blocks': {
         get: { tags: ['Moderation'], summary: 'List the members you blocked (newest 200)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Blocked members', ...jsonResponseWrapper({ blocks: { type: 'array', items: blockedMember } }) } } },

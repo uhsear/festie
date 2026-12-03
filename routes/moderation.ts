@@ -8,6 +8,7 @@ import type { RouteDeps } from '../lib/types';
 /**
  * Report and block another member. Mounted at /api/v1/moderation.
  *   POST   /reports        { reportedUserId, crewId, reason, details? }  both users must be in the crew
+ *   POST   /set-reports    { festivalId, setId, reason, details? }  a problem with a set; same queue and notice
  *   POST   /blocks         { userId }   idempotent
  *   DELETE /blocks/:userId              idempotent
  *   GET    /blocks
@@ -66,6 +67,38 @@ export default function createModerationRoutes(deps: RouteDeps) {
       return sendSuccess(res, { id });
     } catch (error: any) {
       log.error('moderation report error', { error: error.message });
+      return sendError(res, 500, 'Failed to send the report', ErrorCodes.INTERNAL_ERROR);
+    }
+  });
+
+  router.post('/set-reports', userAuth, rateLimit(10, 'moderation-set-report'), validate(schemas.setReportCreate), async (req: any, res: any) => {
+    try {
+      const reporterId = req.user.userId;
+      const { reason, details } = req.validatedBody;
+      const festivalId = sanitizeIdentifier(req.validatedBody.festivalId);
+      const setId = sanitizeIdentifier(req.validatedBody.setId);
+      const result = await stores.moderation.createSetReport({
+        id: `rep-${randomUUID()}`,
+        reporterId,
+        reporterUsername: req.user.username ?? (await getUserById(reporterId))?.username ?? '',
+        festivalId,
+        setId,
+        reason,
+        details,
+      });
+      if (!result) return sendError(res, 404, 'That set was not found.', ErrorCodes.NOT_FOUND);
+      if (result.created) {
+        try {
+          await sendNotice({ report: { id: result.id, reason }, config, log });
+        } catch (error: any) {
+          log.warn('moderation:report-email-failed', { reportId: result.id, error: error?.message });
+        }
+      }
+      log.info('moderation:set-report', { reportId: result.id, festivalId, setId });
+      res.status(result.created ? 201 : 200);
+      return sendSuccess(res, { id: result.id });
+    } catch (error: any) {
+      log.error('moderation set report error', { error: error.message });
       return sendError(res, 500, 'Failed to send the report', ErrorCodes.INTERNAL_ERROR);
     }
   });

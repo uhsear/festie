@@ -130,7 +130,7 @@ Push notification subsystem (FCM for Android, APNs for iOS, Web Push for browser
 | `festival-lock.ts` | Festival row locks shared by the artist and lineup-import stores |
 | `time-releases.ts` | `festival_time_releases` -- per-date "set times are out" claims |
 | `organizations.ts` | `organizations`, `organization_members`, `organization_pending_members` -- organizations, members and by-email invitations; a member counts only with a confirmed email |
-| `moderation.ts` | `user_blocks`, `user_reports` -- one-way member blocks and member reports; the crew read stores use its `notBlockedBy` predicate, and `notBlockerOf` for status and SOS, which hides rows from a member who blocked the viewer |
+| `moderation.ts` | `user_blocks`, `user_reports` -- one-way member blocks, member reports and set reports (migration 129); the crew read stores use its `notBlockedBy` predicate, and `notBlockerOf` for status and SOS, which hides rows from a member who blocked the viewer |
 | `festival-review.ts` | An organizer's publish request (two columns on `festivals`) and `festival_held_schedule_changes`, the attendee alerts held for admin review |
 | `artist-suggestions.ts` | `artist_suggestions` -- the rules for an organizer's artist edit and the suggestion rows, called inside the artist store's transaction |
 | `analytics.ts` | Read-only admin reports over festivals, crews and picks |

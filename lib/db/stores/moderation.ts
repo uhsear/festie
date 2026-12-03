@@ -9,9 +9,9 @@
 import type { Pool } from 'pg';
 import { isoOrNull } from '../connection';
 import { decodeTimeIdCursor, encodeTimeIdCursor, takePage } from '../../pagination';
-import { REPORT_REASONS } from '../../schemas/moderation';
+import { REPORT_REASONS, SET_REPORT_REASONS } from '../../schemas/moderation';
 
-type ReportReason = (typeof REPORT_REASONS)[number];
+type ReportReason = (typeof REPORT_REASONS)[number] | (typeof SET_REPORT_REASONS)[number];
 export type ReportStatus = 'open' | 'actioned' | 'dismissed';
 
 export interface ReportInput {
@@ -23,6 +23,16 @@ export interface ReportInput {
   crewId: string;
   crewName: string;
   reason: ReportReason;
+  details: string;
+}
+
+export interface SetReportInput {
+  id: string;
+  reporterId: string;
+  reporterUsername: string;
+  festivalId: string;
+  setId: string;
+  reason: (typeof SET_REPORT_REASONS)[number];
   details: string;
 }
 
@@ -51,7 +61,7 @@ function checkArgs(authorColumn: string, viewerParam: string) {
 }
 
 const REPORT_COLUMNS = `id, reporter_id, reported_user_id, reporter_username, reported_username, crew_id, crew_name,
-  reason, details, status, resolution_note, resolved_at, created_at`;
+  reason, details, status, resolution_note, resolved_at, created_at, festival_id, set_id, set_label`;
 
 function mapReport(r: any) {
   return {
@@ -68,6 +78,9 @@ function mapReport(r: any) {
     resolutionNote: r.resolution_note as string | null,
     resolvedAt: isoOrNull(r.resolved_at),
     createdAt: isoOrNull(r.created_at) as string,
+    festivalId: r.festival_id as string | null,
+    setId: r.set_id as string | null,
+    setLabel: r.set_label as string,
   };
 }
 
@@ -146,6 +159,36 @@ export function createModerationStore(pool: Pool) {
         if (existing.rows[0]) return { id: existing.rows[0].id, created: false };
       }
       throw new Error('createReport: open report vanished twice while reading it back');
+    },
+
+    /**
+     * Stores a set report. Returns null when the set is not in that published, live festival. A repeat open report of the same
+     * set by the same member returns the existing id with `created: false`.
+     */
+    async createSetReport(input: SetReportInput): Promise<{ id: string; created: boolean } | null> {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const inserted = await pool.query(
+          `INSERT INTO user_reports (id, reporter_id, reported_user_id, reporter_username, reported_username, festival_id, set_id, set_label, reason, details)
+           SELECT $1::text, $2::text, NULL, $3::text, '', f.id, fs.id, left(f.name || ' - ' || coalesce(fs.artist, ''), 300), $6::text, $7::text
+           FROM festival_sets fs JOIN festivals f ON f.id = fs.festival_id AND f.deleted_at IS NULL AND f.published_at IS NOT NULL
+           WHERE fs.id = $5 AND f.id = $4
+           ON CONFLICT (reporter_id, set_id) WHERE status = 'open' AND set_id IS NOT NULL DO NOTHING
+           RETURNING id`,
+          [input.id, input.reporterId, input.reporterUsername, input.festivalId, input.setId, input.reason, input.details],
+        );
+        if (inserted.rows[0]) return { id: inserted.rows[0].id, created: true };
+        const target = await pool.query(
+          'SELECT 1 FROM festival_sets fs JOIN festivals f ON f.id = fs.festival_id AND f.deleted_at IS NULL AND f.published_at IS NOT NULL WHERE fs.id = $1 AND f.id = $2',
+          [input.setId, input.festivalId],
+        );
+        if (!target.rows[0]) return null;
+        const existing = await pool.query(
+          `SELECT id FROM user_reports WHERE reporter_id = $1 AND set_id = $2 AND status = 'open'`,
+          [input.reporterId, input.setId],
+        );
+        if (existing.rows[0]) return { id: existing.rows[0].id, created: false };
+      }
+      throw new Error('createSetReport: open report vanished twice while reading it back');
     },
 
     async listReports({ status = 'open', cursor, limit = 50 }: { status?: ReportStatus | 'all'; cursor?: unknown; limit?: number } = {}) {

@@ -3,7 +3,7 @@ import { FestivalSet, Priority } from '@festie/shared/types';
 import { formatTime, artistDisplayName, hasSetStarted, buildSetUrl, formatSetWhen, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, MAP_COPY } from '@festie/shared/utils';
 import { useDebouncedNote, useSpotifyPreview, usePickClear, useCanPick, useSetMove, useViewAs } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
+import { GUEST_PROMPT_COPY, MODERATION_COPY } from '@festie/shared/constants';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { Drawer } from 'vaul';
@@ -29,9 +29,10 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
 import { useToast } from '../../lib/toastContext';
 import { useUndoNotifier } from '../../hooks/useUndoNotifier';
-import { MapPin, Share2 } from 'lucide-react';
+import { Flag, MapPin, Share2 } from 'lucide-react';
 import LiveBadge from './LiveBadge';
 import Button from '../ui/Button';
+import ReportSetDialog from './ReportSetDialog';
 import { CHIP_TINT_ALPHA, inactiveChipTextColor } from '../ui/StageBadge';
 
 interface DetailPanelProps {
@@ -98,6 +99,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
     onSaved: successHaptic,
     onError: warningHaptic,
   });
+  const [reportOpen, setReportOpen] = useState(false);
   const [spotifyVisible, setSpotifyVisible] = useState(false);
   const [priorityBusy, setPriorityBusy] = useState<Priority | null | 'clear'>(null);
   const [reminderBusy, setReminderBusy] = useState<number | null | 'clear'>(null);
@@ -386,6 +388,17 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
               )}
               <AlsoPlaysSection set={set} />
               <SetContextSection set={set} />
+              {user && currentFestival && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-11 self-start mt-2"
+                  icon={<Flag className="w-4 h-4" aria-hidden="true" />}
+                  onClick={() => setReportOpen(true)}
+                >
+                  {MODERATION_COPY.reportSetAction}
+                </Button>
+              )}
             </div>
 
             {user && currentProfile ? (
@@ -460,6 +473,15 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
               </>
             )}
           </div>
+          {currentFestival && (
+            <ReportSetDialog
+              open={reportOpen}
+              onOpenChange={setReportOpen}
+              festivalId={currentFestival.id}
+              setId={set.id}
+              setName={artistName}
+            />
+          )}
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>

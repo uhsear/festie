@@ -1,5 +1,5 @@
 import { SUPPORT_EMAIL } from './accountCopy';
-import type { ReportReason } from '../types/moderation';
+import type { ReportReason, SetReportReason } from '../types/moderation';
 
 /** One source of words for the report and block UI on web and mobile. */
 export const MODERATION_COPY = {
@@ -11,6 +11,17 @@ export const MODERATION_COPY = {
     safety: 'Safety concern',
     other: 'Something else',
   } satisfies Record<ReportReason, string>,
+  setReasonLabels: {
+    wrong_time: 'Wrong time',
+    wrong_stage: 'Wrong stage',
+    cancelled: 'Cancelled or not playing',
+    other: 'Something else',
+  } satisfies Record<SetReportReason, string>,
+  reportSetAction: 'Report a problem with this set',
+  reportSetTitle: 'Report a problem with this set',
+  setReasonLegend: 'What is wrong with this set?',
+  setDetailsPlaceholder: 'Tell us what the correct time or stage is',
+  openSet: 'Open set',
   menuLabel: 'Report or block',
   reportAction: 'Report',
   blockAction: 'Block',

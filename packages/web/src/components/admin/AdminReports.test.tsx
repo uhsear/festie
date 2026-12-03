@@ -28,6 +28,9 @@ const report = (over: Record<string, unknown> = {}) => ({
   resolutionNote: null,
   createdAt: '2026-11-26T12:00:00.000Z',
   resolvedAt: null,
+  festivalId: null,
+  setId: null,
+  setLabel: '',
   ...over,
 });
 
@@ -43,6 +46,18 @@ describe('AdminReports', () => {
     expect(screen.getByText(MARKUP)).toBeInTheDocument();
     expect(container.querySelector('img')).toBeNull();
     expect(screen.getByText(/Reported: bob/)).toBeInTheDocument();
+  });
+
+  it('shows a set report with its reason and a link to the set', async () => {
+    svc.fetchAdminReports.mockResolvedValue({
+      items: [report({ reason: 'wrong_time', reportedUserId: null, crewId: null, crewName: '', festivalId: 'f1', setId: 's1', setLabel: 'Fest - Artist', details: 'starts at 9' })],
+      nextCursor: null,
+    });
+    render();
+    expect(await screen.findByText('Wrong time')).toBeInTheDocument();
+    expect(screen.getByText(/Set: Fest - Artist/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open set' })).toHaveAttribute('href', 'https://festie.us/set/s1');
+    expect(screen.queryByRole('button', { name: /Open Crews/ })).toBeNull();
   });
 
   it('shows an empty state when nothing is open', async () => {
