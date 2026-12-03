@@ -143,7 +143,7 @@ const indexRoute = new Route({
   path: '/',
   // /cards is the canonical lineup URL (tab href, post-login target); one URL keeps bookmarks and analytics together.
   beforeLoad: () => {
-    throw redirect({ to: '/cards' });
+    throw redirect({ to: '/cards', search: true });
   },
 });
 
