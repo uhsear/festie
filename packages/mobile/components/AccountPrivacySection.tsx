@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { PRIVACY_COPY } from '@festie/shared/constants';
+import { MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { fetchSharingStatus, stopAllSharing } from '@festie/shared/services';
 import type { SharingStatus } from '@festie/shared/services';
-import { useAuthStore, useCrewStore, useLiveLocationStore, useUIStore } from '@festie/shared/stores';
+import { useAuthStore, useCrewStore, useLiveLocationStore, useModerationStore, useUIStore } from '@festie/shared/stores';
 import { buildPrivacySummary } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -31,6 +32,8 @@ export default function AccountPrivacySection() {
   const offlineMode = useUIStore((s) => s.offlineMode);
   const [statusLocations, setStatusLocations] = useState<SharingStatus['statusLocations'] | null>(null);
   const [busy, setBusy] = useState(false);
+  const blockedUsers = useModerationStore((s) => s.blockedUsers);
+  const [unblockingId, setUnblockingId] = useState<string | null>(null);
 
   const load = useCallback(() => {
     fetchSharingStatus()
@@ -44,6 +47,10 @@ export default function AccountPrivacySection() {
   useEffect(() => {
     if (user) load();
   }, [user, load]);
+
+  useEffect(() => {
+    if (user) useModerationStore.getState().load().catch((err) => console.error('Could not load blocked people', err));
+  }, [user]);
 
   const summary = useMemo(
     () =>
@@ -85,6 +92,20 @@ export default function AccountPrivacySection() {
     ], { cancelable: true });
   };
 
+  const unblock = async (userId: string) => {
+    setUnblockingId(userId);
+    try {
+      await useModerationStore.getState().unblock(userId);
+      haptics.success();
+      useUIStore.getState().showToast(MODERATION_COPY.unblockDone);
+    } catch (err) {
+      haptics.warning();
+      useUIStore.getState().showToast(mapErrorToUserMessage(err, MODERATION_COPY.unblockFailed), { kind: 'error' });
+    } finally {
+      setUnblockingId(null);
+    }
+  };
+
   const stopDisabled = !summary.canStop || busy || offlineMode;
 
   return (
@@ -119,6 +140,27 @@ export default function AccountPrivacySection() {
         <Text style={styles.stopText}>{PRIVACY_COPY.stopButton}</Text>
       </TouchableOpacity>
       {!summary.canStop ? <Text style={styles.guarantee}>{PRIVACY_COPY.stopHintNone}</Text> : null}
+      <Text style={styles.blockedTitle} accessibilityRole="header">{MODERATION_COPY.blockedListTitle}</Text>
+      {blockedUsers.length === 0 ? <Text style={styles.guarantee}>{MODERATION_COPY.blockedListEmpty}</Text> : null}
+      {blockedUsers.map((b) => {
+        const disabled = offlineMode || unblockingId === b.userId;
+        return (
+          <View key={b.userId} style={styles.blockedRow}>
+            <Text style={styles.blockedName}>{b.name || b.username}</Text>
+            <TouchableOpacity
+              style={[styles.unblock, disabled && styles.disabled]}
+              onPress={() => void unblock(b.userId)}
+              disabled={disabled}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`${MODERATION_COPY.unblockAction} ${b.name || b.username}`}
+              accessibilityState={{ disabled }}
+            >
+              <Text style={styles.policyText}>{MODERATION_COPY.unblockAction}</Text>
+            </TouchableOpacity>
+          </View>
+        );
+      })}
       <TouchableOpacity
         style={styles.policy}
         onPress={() => router.push('/privacy')}
@@ -175,6 +217,16 @@ const useStyles = makeStyles((t) => ({
   },
   disabled: { opacity: 0.5 },
   stopText: { ...typeStyle('body'), color: t.colors.text.danger },
+  blockedTitle: { ...typeStyle('body'), color: t.colors.text.primary, paddingHorizontal: t.spacing[4], paddingTop: t.spacing[3] },
+  blockedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: t.spacing[3],
+    paddingHorizontal: t.spacing[4],
+  },
+  blockedName: { ...typeStyle('caption'), color: t.colors.text.secondary, flex: 1 },
+  unblock: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
   policy: {
     flexDirection: 'row',
     alignItems: 'center',

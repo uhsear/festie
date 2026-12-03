@@ -45,6 +45,15 @@ describe('/manage', () => {
     expect(screen.queryByText(/Confirm your email/)).not.toBeInTheDocument();
   });
 
+  it('says organizer tools are paused instead of an error when the platform flag is off', async () => {
+    useAuthStore.setState({ user: { id: 'u1', organizerPlatform: false } } as never);
+    mockGet.mockRejectedValue(new ApiClientError('Not found', 404));
+    render();
+    expect(await screen.findByText('Organizer tools are paused right now')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    useAuthStore.setState({ user: null } as never);
+  });
+
   it('does not add a second main landmark; the app shell owns it', async () => {
     mockGet.mockResolvedValue({ emailConfirmed: true, organizations: [] });
     render();

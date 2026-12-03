@@ -31,5 +31,7 @@ export const MODERATION_COPY = {
   blockDone: 'Member blocked',
   blockFailed: 'Could not block this member. Check your connection and try again.',
   unblockDone: 'Member unblocked',
+  blockedListTitle: 'Blocked people',
+  blockedListEmpty: 'You have not blocked anyone.',
   unblockFailed: 'Could not unblock this member. Check your connection and try again.',
 } as const;
