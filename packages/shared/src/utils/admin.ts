@@ -208,3 +208,8 @@ export function buildFestivalPreview(detail: FestivalPreviewInput): FestivalPrev
     warnings,
   };
 }
+
+/** The admin's wording for an organization's status. */
+export function orgStatusLabel(status: string): string {
+  return status === 'pending' ? 'Waiting for activation' : status === 'active' ? 'Active' : 'Suspended';
+}

@@ -94,6 +94,7 @@ export default function AdminScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const isAdmin = useAuthStore((s) => s.isAdmin);
+  const organizerPlatform = useAuthStore((s) => s.user?.organizerPlatform);
   const stacked = useWindowDimensions().fontScale > LARGE_FONT_SCALE;
 
   const [stats, setStats] = useState<AdminDashboardData['stats'] | null>(null);
@@ -306,6 +307,13 @@ export default function AdminScreen() {
     { label: 'Reports', icon: 'flag-outline', route: '/admin/reports' },
     { label: 'Audit log', icon: 'document-text-outline', route: '/admin/audit' },
     { label: 'Analytics', icon: 'bar-chart-outline', route: '/admin/analytics' },
+    // Organizer screens hide when ORGANIZER_PLATFORM_ENABLED is off, as on the web.
+    ...(organizerPlatform === false
+      ? []
+      : [
+          { label: 'Organizations', icon: 'business-outline' as const, route: '/admin/organizations' },
+          { label: 'Publish requests', icon: 'send-outline' as const, route: '/admin/publish-requests' },
+        ]),
   ];
 
   return (
@@ -564,7 +572,7 @@ export default function AdminScreen() {
             ))}
           </View>
           <Text style={styles.webNote}>
-            Organizations, the artist repository and the artist review queue are on the web admin.
+            The artist repository and the artist review queue are on the web admin.
           </Text>
           <TouchableOpacity
             style={styles.webNoteLink}
