@@ -12,7 +12,7 @@
  * It uses the same Spotify lookup (getArtistsByIds) and the same festival-copy rewrite as the admin
  * "fill photos from Spotify" route. Two callers: the admin route POST /api/v1/admin/artists/spotify-refresh-stale,
  * and scripts/spotify-refresh-stale.ts, which a cron runs. Crontab line (documented, not installed):
- *   30 3 * * * cd $APP_DIR && node --import tsx/esm scripts/spotify-refresh-stale.ts >> logs/spotify-refresh.log 2>&1
+ *   45 3 * * * cd $APP_DIR && node --import tsx/esm scripts/spotify-refresh-stale.ts >> logs/spotify-refresh.log 2>&1
  */
 
 import * as spotify from './spotify.js';
