@@ -1,0 +1,108 @@
+import { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { mapErrorToUserMessage } from '@festie/shared/services';
+import { useAuthStore, useUIStore } from '@festie/shared/stores';
+import { ACCOUNT_COPY } from '@festie/shared/constants';
+import { shouldShowVerifyEmailBanner } from '@festie/shared/utils';
+import { makeStyles, typeStyle, useTokens, iconSize } from '../hooks/useTokens';
+import AppPressable from './AppPressable';
+
+interface VerifyEmailBannerProps {
+  /** Pad for the status bar. False when a bar above already does. */
+  padTop: boolean;
+  /** Reports whether the banner is showing, so the chrome applies the top inset once. */
+  onActiveChange?: (active: boolean) => void;
+}
+
+/** Persistent, dismissible nudge for a signed-in user whose email is not confirmed yet. Blocks nothing. */
+export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmailBannerProps) {
+  const t = useTokens();
+  const s = useStyles();
+  const insets = useSafeAreaInsets();
+  const user = useAuthStore((st) => st.user);
+  const resendVerification = useAuthStore((st) => st.resendVerification);
+  const dismissed = useUIStore((st) => st.verifyBannerDismissed);
+  const dismiss = useUIStore((st) => st.dismissVerifyBanner);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
+
+  const active = shouldShowVerifyEmailBanner(user, dismissed);
+  useEffect(() => {
+    onActiveChange?.(active);
+    return () => onActiveChange?.(false);
+  }, [active, onActiveChange]);
+
+  if (!active || !user?.email) return null;
+
+  const resend = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await resendVerification();
+      setSent(true);
+    } catch (err) {
+      setError(mapErrorToUserMessage(err, ACCOUNT_COPY.emailSendFailed));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={[s.banner, { paddingTop: (padTop ? insets.top : 0) + t.spacing[2] }]}>
+      <Ionicons name="mail-unread-outline" size={iconSize.md} color={t.colors.accent.amber} />
+      <Text style={s.text} accessibilityLiveRegion="polite">
+        {error || (sent ? ACCOUNT_COPY.verifyBannerSent(user.email) : ACCOUNT_COPY.verifyBannerBody(user.email))}
+      </Text>
+      <AppPressable
+        style={s.action}
+        onPress={() => void resend()}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel={ACCOUNT_COPY.verifySendA11y}
+        accessibilityState={{ disabled: busy }}
+      >
+        <Text style={s.actionText}>{sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink}</Text>
+      </AppPressable>
+      <AppPressable
+        style={s.action}
+        onPress={dismiss}
+        accessibilityRole="button"
+        accessibilityLabel={ACCOUNT_COPY.verifyBannerDismiss}
+      >
+        <Ionicons name="close" size={iconSize.md} color={t.colors.text.primary} />
+      </AppPressable>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((t) => ({
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+    paddingHorizontal: t.spacing[4],
+    paddingBottom: t.spacing[2],
+    minHeight: 48,
+    backgroundColor: t.colors.bg.secondary,
+    borderBottomWidth: 2,
+    borderColor: t.colors.accent.amber,
+  },
+  text: {
+    flex: 1,
+    ...typeStyle('body'),
+    color: t.colors.text.secondary,
+  },
+  action: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionText: {
+    ...typeStyle('label', 600),
+    color: t.colors.accent.aqua,
+  },
+}));

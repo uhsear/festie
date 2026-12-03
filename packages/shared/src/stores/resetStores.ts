@@ -74,6 +74,7 @@ export function resetAllStores(): void {
     onlineUsers: [],
     toasts: [],
     crewBadgeSeen: {},
+    verifyBannerDismissed: false,
   });
   useInboxStore.setState({ items: [], seenAt: null, loaded: false, loading: false, error: null });
   useFestivalModeStore.setState({ lowPowerMode: false });
