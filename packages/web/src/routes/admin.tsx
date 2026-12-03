@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import AdminLayout from '../components/admin/AdminLayout';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import AdminCommandPalette, { openAdminPalette } from '../components/admin/AdminCommandPalette';
-import { useReviewQueue } from '../components/admin/adminQueries';
+import { useOpenReportCount, usePendingArtistReviewCount, useReviewQueue } from '../components/admin/adminQueries';
 import { ADMIN_TABS, useAdminSearch, type AdminTab } from '../components/admin/useAdminSearch';
 import { LayoutDashboard, Tent, Users, UsersRound, ClipboardList, TrendingUp, Search, MicVocal, Building2, ListChecks, Flag } from 'lucide-react';
 
@@ -37,6 +37,10 @@ function AdminPanelInner() {
   // The owner of a festival waiting for review is promised a reply, so the admin sees the count without opening Organizations.
   const reviewQueue = useReviewQueue(!!user?.isAdmin && user.organizerPlatform !== false);
   const waiting = reviewQueue.data?.requests.length ?? 0;
+  const isAdmin = !!user?.isAdmin;
+  const artistReviews = usePendingArtistReviewCount(isAdmin).data ?? 0;
+  const openReports = useOpenReportCount(isAdmin).data;
+  const withCount = (label: string, count: number, more = false) => (count ? `${label} (${count}${more ? '+' : ''})` : label);
 
   if (!user?.isAdmin) {
     return (
@@ -62,8 +66,8 @@ function AdminPanelInner() {
     { id: 'analytics', label: 'Analytics', icon: <TrendingUp /> },
     { id: 'organizations', label: waiting ? `Organizations (${waiting})` : 'Organizations', icon: <Building2 /> },
     { id: 'artists', label: 'Artists', icon: <MicVocal /> },
-    { id: 'review', label: 'Artist review', icon: <ListChecks /> },
-    { id: 'reports', label: 'Reports', icon: <Flag /> },
+    { id: 'review', label: withCount('Artist review', artistReviews), icon: <ListChecks /> },
+    { id: 'reports', label: withCount('Reports', openReports?.count ?? 0, openReports?.more), icon: <Flag /> },
   ].filter((t) => t.id !== 'organizations' || user.organizerPlatform !== false) as Array<{
     id: AdminTab;
     label: string;

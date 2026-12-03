@@ -748,7 +748,7 @@ export default function FestivalEditForm({
               Tell people whose picks changed
             </label>
             <span className="text-xs text-text-muted">
-              Sends one alert to each person who picked a set you moved, removed or gave its first time on a day whose set-time alert already went out, and to each person who marked an act you cancelled.
+              Sends one alert to each person who picked a set you moved, removed or gave its first time on a day whose set-time alert already went out, and, when cancel alerts are on, to each person who marked an act you cancelled.
             </span>
           </div>
         </div>

@@ -9,6 +9,7 @@ import {
   refreshStaleSpotifyDetails,
   searchArtists,
   updateArtist,
+  verifyArtist,
 } from '@festie/shared/services';
 import type { AdminArtistRow } from '@festie/shared/services';
 import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
@@ -58,6 +59,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
   const [scope, setScope] = useState<Scope>(festivalId ? 'festival' : 'all');
   const [query, setQuery] = useState(initialQuery);
   const [noLinksOnly, setNoLinksOnly] = useState(false);
+  const [unverifiedOnly, setUnverifiedOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [status, setStatus] = useState<Record<string, RowStatus>>({});
@@ -175,12 +177,23 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
     }
   };
 
+  const verify = async (artist: AdminArtistRow) => {
+    setRowStatus(artist.id, { kind: 'saving' });
+    try {
+      const done = await verifyArtist(artist.id);
+      replaceArtist(artist.id, { ...artist, ...done });
+      setRowStatus(artist.id, { kind: 'saved', message: 'Verified' });
+    } catch (err) {
+      setRowStatus(artist.id, { kind: 'error', message: err instanceof Error ? err.message : "Couldn't verify. Try again." });
+    }
+  };
+
   const requestSave = (artist: AdminArtistRow) => {
     if (artist.alsoOn > 0 && !asked.has(artist.id)) setConfirmId(artist.id);
     else void save(artist);
   };
 
-  const shown = useMemo(() => artists.filter((a) => !noLinksOnly || a.linkCount === 0), [artists, noLinksOnly]);
+  const shown = useMemo(() => artists.filter((a) => (!noLinksOnly || a.linkCount === 0) && (!unverifiedOnly || a.verified === false)), [artists, noLinksOnly, unverifiedOnly]);
   const linked = artists.filter((a) => a.linkCount > 0).length;
   const confirming = artists.find((a) => a.id === confirmId) ?? null;
 
@@ -206,6 +219,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
           { label: 'All artists', active: scope === 'all', toggle: () => setScope('all') },
           { label: 'Possible duplicates', active: scope === 'duplicates', toggle: () => setScope('duplicates') },
           { label: 'No links', active: noLinksOnly, toggle: () => setNoLinksOnly((v) => !v) },
+          { label: 'Unverified', active: unverifiedOnly, toggle: () => setUnverifiedOnly((v) => !v) },
         ] as const).map(({ label, active, toggle }) => (
           <button
             key={label}
@@ -285,6 +299,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
                 <span className="text-sm text-text-primary break-words">
                   {artist.name}
                   {artist.label && <span className="ml-1 text-text-muted">({artist.label})</span>}
+                  {artist.verified === false && <span className="ml-2 rounded-full bg-accent-amber/20 px-2 py-0.5 text-xs text-accent-amber">Unverified</span>}
                 </span>
                 <span className="text-xs text-text-muted">
                   {links.length === 0 ? 'No links' : links.map(([platform]) => platformLabel(platform)).join(', ')}
@@ -384,10 +399,21 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
                     >
                       Merge into…
                     </Button>
+                    {artist.verified === false && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={rowStatus?.kind === 'saving'}
+                        aria-label={`Verify ${artist.name}`}
+                        onClick={() => void verify(artist)}
+                      >
+                        Verify
+                      </Button>
+                    )}
                     {rowStatus?.kind === 'saving' && <span className="text-xs text-text-muted">Saving…</span>}
                     {rowStatus?.kind === 'saved' && (
                       <span role="status" className="text-xs text-accent-aqua">
-                        Saved
+                        {rowStatus.message ?? 'Saved'}
                       </span>
                     )}
                   </div>

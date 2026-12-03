@@ -173,6 +173,12 @@ export async function updateArtist(
   return api.patch(`/admin/artists/${encodeURIComponent(id)}`, { expectedUpdatedAt, changes });
 }
 
+/** Admin: marks an organizer's artist verified, so other organizers can link it by name. */
+export async function verifyArtist(id: string): Promise<AdminArtist> {
+  const data = await api.post<{ artist: AdminArtist }>(`/admin/artists/${encodeURIComponent(id)}/verify`, {});
+  return data.artist;
+}
+
 /** Where the artist plays: the festivals (archived ones marked) and the number of sets and announced-lineup entries. */
 export async function getArtistUse(id: string): Promise<ArtistUse> {
   return api.get<ArtistUse>(`/admin/artists/${encodeURIComponent(id)}/impact`);
