@@ -24,7 +24,7 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 const STATUS_FILTERS = [
   { value: '', label: 'All' },
-  { value: 'pending', label: 'Waiting' },
+  { value: 'pending', label: orgStatusLabel('pending') },
   { value: 'active', label: 'Active' },
   { value: 'suspended', label: 'Suspended' },
 ] as const;

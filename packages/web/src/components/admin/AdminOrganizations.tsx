@@ -4,6 +4,7 @@ import { SearchX } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { withReauth } from '@festie/shared/services/admin';
 import { pluralize } from '@festie/shared/utils/format';
+import { orgStatusLabel } from '@festie/shared/utils/admin';
 import {
   createOrganization,
   type AdminOrganization,
@@ -34,9 +35,6 @@ const KINDS: ReadonlyArray<{ value: OrgKind; label: string }> = [
   { value: 'promoter', label: 'Promoter' },
   { value: 'other', label: 'Other' },
 ];
-
-const orgStatusLabel = (status: string) =>
-  status === 'pending' ? 'Waiting for activation' : status === 'active' ? 'Active' : 'Suspended';
 
 // Active is the good state, so it is green. Amber is only for an organization that still waits on us.
 const STATUS_CHIP: Record<string, string> = {

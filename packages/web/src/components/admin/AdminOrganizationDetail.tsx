@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, SearchX } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { pluralize } from '@festie/shared/utils/format';
+import { orgStatusLabel } from '@festie/shared/utils/admin';
 import {
   addOrganizationMember,
   handBackFestival,
@@ -142,7 +143,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
 
   const data = org.data;
   const verified = !!data.verifiedAt;
-  const statusText = data.status === 'pending' ? 'Waiting for activation' : data.status === 'active' ? 'Active' : 'Suspended';
+  const statusText = orgStatusLabel(data.status);
 
   const setStatus = (status: 'active' | 'suspended') => () => setOrganizationStatus(organizationId, status);
   const ownIds = new Set(data.festivals.map((f) => f.id));

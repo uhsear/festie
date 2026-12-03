@@ -9,6 +9,7 @@ import {
   fetchAdminDashboard,
   fetchAdminFestivals,
   fetchAdminEnv,
+  fetchAdminReports,
   fetchArchivedFestivals,
   restoreFestival,
   withReauth,
@@ -58,6 +59,7 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  *   /admin/users          — manage users
  *   /admin/crews          — manage crews
  *   /admin/analytics      — analytics
+ *   /admin/reports        — member, crew and set reports
  *   /admin/audit          — full audit log
  *   /admin/festival-edit  — create (no id) or edit (?id=) a festival
  *   /admin/lineup-import?id=  — CSV lineup import for a festival
@@ -104,6 +106,7 @@ export default function AdminScreen() {
   const [statsOpen, setStatsOpen] = useState(false);
   const [healthOpen, setHealthOpen] = useState(false);
   const [festivals, setFestivals] = useState<AdminFestivalSummary[]>([]);
+  const [openReports, setOpenReports] = useState<{ count: number; more: boolean } | null>(null);
   const [envLabel, setEnvLabel] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [archived, setArchived] = useState<ArchivedFestival[]>([]);
@@ -122,14 +125,17 @@ export default function AdminScreen() {
   const load = useCallback(async () => {
     setError(false);
     try {
-      const [dashboard, festivalList, env] = await Promise.all([
+      const [dashboard, festivalList, env, reports] = await Promise.all([
         fetchAdminDashboard(),
         fetchAdminFestivals(),
         fetchAdminEnv().catch(() => null),
+        fetchAdminReports('open').catch(() => null),
       ]);
       setCrews(null);
       setCrewsFailed(false);
       setEnvLabel(env?.label ?? null);
+      // A failed count only hides the badge. `more` means a next page exists, so the count is a floor.
+      setOpenReports(reports ? { count: reports.items.length, more: reports.nextCursor !== null } : null);
       setStats(dashboard?.stats ?? null);
       setHealth(dashboard?.health ?? null);
       setActivity(Array.isArray(dashboard?.recentActivity) ? dashboard.recentActivity : []);
@@ -298,6 +304,7 @@ export default function AdminScreen() {
   const adminActions: { label: string; icon: keyof typeof Ionicons.glyphMap; route: string }[] = [
     { label: 'Manage users', icon: 'people-outline', route: '/admin/users' },
     { label: 'Manage crews', icon: 'people-circle-outline', route: '/admin/crews' },
+    { label: 'Reports', icon: 'flag-outline', route: '/admin/reports' },
     { label: 'Audit log', icon: 'document-text-outline', route: '/admin/audit' },
     { label: 'Analytics', icon: 'bar-chart-outline', route: '/admin/analytics' },
     // Organizer screens hide when ORGANIZER_PLATFORM_ENABLED is off, as on the web.
@@ -554,7 +561,11 @@ export default function AdminScreen() {
               >
                 <Ionicons name={act.icon} size={t.iconSize.md} color={t.colors.accent.aqua} />
                 <View style={styles.rowBody}>
-                  <Text style={styles.rowTitle}>{act.label}</Text>
+                  <Text style={styles.rowTitle}>
+                    {act.route === '/admin/reports' && openReports?.count
+                      ? `${act.label} (${openReports.count}${openReports.more ? '+' : ''} open)`
+                      : act.label}
+                  </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
               </TouchableOpacity>
