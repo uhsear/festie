@@ -141,7 +141,10 @@ const festivalSearch = (s: Record<string, unknown>): { festival?: string } => ({
 const indexRoute = new Route({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: CardsView,
+  // /cards is the canonical lineup URL (tab href, post-login target); one URL keeps bookmarks and analytics together.
+  beforeLoad: () => {
+    throw redirect({ to: '/cards', search: true });
+  },
 });
 
 const cardsRoute = new Route({

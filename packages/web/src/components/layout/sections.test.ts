@@ -14,8 +14,13 @@ describe('activeSection', () => {
     expect(activeSection('/wrap')).toBe('more');
     expect(activeSection('/map')).toBe('map');
   });
+  it('maps secondary routes to their section', () => {
+    expect(activeSection('/festival-mode')).toBe('lineup');
+    expect(activeSection('/set/abc')).toBe('lineup');
+    expect(activeSection('/friend-picks')).toBe('myPlan');
+    for (const p of ['/inbox', '/rate', '/caught', '/manage']) expect(activeSection(p)).toBe('more');
+  });
   it('returns null for unrelated paths', () => {
-    expect(activeSection('/festival-mode')).toBeNull();
     expect(activeSection('/login')).toBeNull();
   });
 });

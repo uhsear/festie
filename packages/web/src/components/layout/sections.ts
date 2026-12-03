@@ -9,14 +9,15 @@ export const SECTION_HREF: Record<AppSectionKey, string> = {
 };
 
 const SECTION_PATHS: Record<AppSectionKey, readonly string[]> = {
-  lineup: ['/', '/cards', '/timeline', '/grid'],
-  myPlan: ['/picks'],
+  lineup: ['/', '/cards', '/timeline', '/grid', '/festival-mode', '/set'],
+  myPlan: ['/picks', '/friend-picks'],
   crew: ['/crew', '/crew-plan', '/compare'],
   map: ['/map'],
-  more: ['/account', '/wrap', '/admin'],
+  more: ['/account', '/wrap', '/admin', '/inbox', '/rate', '/caught', '/manage'],
 };
 
 export function activeSection(pathname: string): AppSectionKey | null {
-  const hit = (Object.keys(SECTION_PATHS) as AppSectionKey[]).find((key) => SECTION_PATHS[key].includes(pathname));
+  const path = pathname.startsWith('/set/') ? '/set' : pathname;
+  const hit = (Object.keys(SECTION_PATHS) as AppSectionKey[]).find((key) => SECTION_PATHS[key].includes(path));
   return hit ?? null;
 }

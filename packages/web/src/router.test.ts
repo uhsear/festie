@@ -46,3 +46,16 @@ describe('login and register next param', () => {
     }
   });
 });
+
+describe('index route redirect', () => {
+  it('sends / to /cards and keeps the query string', async () => {
+    const { createMemoryHistory } = await import('@tanstack/react-router');
+    const memoryRouter = new (router.constructor as new (o: unknown) => typeof router)({
+      ...router.options,
+      history: createMemoryHistory({ initialEntries: ['/?festival=fk-2026&ref=share-picks'] }),
+    });
+    await memoryRouter.load();
+    expect(memoryRouter.state.location.pathname).toBe('/cards');
+    expect(memoryRouter.state.location.search).toMatchObject({ festival: 'fk-2026', ref: 'share-picks' });
+  });
+});
