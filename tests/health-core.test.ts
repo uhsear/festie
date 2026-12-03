@@ -142,72 +142,6 @@ describe('health-core: GET /ready', () => {
   });
 });
 
-// ─── /info ───────────────────────────────────────────────────────────────────
-
-describe('health-core: GET /info', () => {
-  it('returns API version and features', async () => {
-    const deps = makeDeps();
-    const { app } = testApp(deps);
-    const res = await request(app, 'GET', '/info');
-    assert.equal(res.status, 200);
-    assert.equal(res.body.data.apiVersion, '1');
-    assert.ok(res.body.data.features);
-    assert.equal(res.body.data.features.export, true);
-    assert.equal(res.body.data.features.avatars, true);
-  });
-
-  it('returns limits from config', async () => {
-    const deps = makeDeps();
-    const { app } = testApp(deps);
-    const res = await request(app, 'GET', '/info');
-    assert.equal(res.body.data.limits.maxPicks, 100);
-    assert.equal(res.body.data.limits.maxNotes, 20);
-  });
-
-  it('returns mobile auth methods', async () => {
-    const deps = makeDeps();
-    const { app } = testApp(deps);
-    const res = await request(app, 'GET', '/info');
-    assert.ok(Array.isArray(res.body.data.mobile.authMethods));
-    assert.ok(res.body.data.mobile.authMethods.includes('bearer'));
-  });
-});
-
-// ─── POST /metrics/client ────────────────────────────────────────────────────
-
-describe('health-core: POST /metrics/client', () => {
-  it('accepts valid metrics', async () => {
-    const deps = makeDeps();
-    const { app } = testApp(deps);
-    const res = await request(app, 'POST', '/metrics/client', { lcp: 1500, fid: 50 });
-    assert.equal(res.status, 200);
-    assert.equal(res.body.data.received, true);
-  });
-
-  it('rejects missing lcp/fid', async () => {
-    const deps = makeDeps();
-    const { app } = testApp(deps);
-    const res = await request(app, 'POST', '/metrics/client', { cls: 0.1 });
-    assert.equal(res.status, 400);
-  });
-
-  it('rejects non-numeric metrics', async () => {
-    const deps = makeDeps();
-    const { app, clientMetrics } = testApp(deps);
-    const res = await request(app, 'POST', '/metrics/client', { lcp: '1500', fid: 50 });
-    assert.equal(res.status, 400);
-    assert.equal(clientMetrics.samples, 0);
-  });
-
-  it('increments client metrics counters', async () => {
-    const deps = makeDeps();
-    const { app, clientMetrics } = testApp(deps);
-    const before = clientMetrics.samples;
-    await request(app, 'POST', '/metrics/client', { lcp: 2000, fid: 80 });
-    assert.equal(clientMetrics.samples, before + 1);
-  });
-});
-
 // ─── setReady ────────────────────────────────────────────────────────────────
 
 describe('health-core: setReady', () => {
@@ -215,14 +149,6 @@ describe('health-core: setReady', () => {
     const deps = makeDeps();
     const result = createHealthCoreRoutes(deps);
     assert.equal(typeof result.setReady, 'function');
-  });
-
-  it('clientMetrics and clientMetricsBuckets are exposed', () => {
-    const deps = makeDeps();
-    const result = createHealthCoreRoutes(deps);
-    assert.ok(result.clientMetrics);
-    assert.ok(result.clientMetricsBuckets);
-    assert.equal(typeof result.clientMetrics.samples, 'number');
   });
 });
 

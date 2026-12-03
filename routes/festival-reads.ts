@@ -151,8 +151,10 @@ export function registerFestivalReadRoutes(
   // that https URL (which may be Festie's own /uploads/basemaps/<file>.pmtiles
   // static path, or an external CDN). When the festival has no offline basemap we
   // 404 — the client already falls back to the online OSM raster (graceful, the
-  // online path is never regressed). Lets the mobile app prefetch via one stable
-  // URL without re-reading the whole festival document.
+  // online path is never regressed). No client calls this route: the mobile app reads
+  // map_config.offlineBasemap.pmtilesUrl from the festival document directly
+  // (OfflineMap.tsx, hooks/useOfflineDownload.ts). It stays as a stable URL for
+  // anything that wants the archive without parsing the festival document.
   router.get('/:id/basemap', rateLimit(120, 'festival-basemap'), async (req: Request, res: Response) => {
     try {
       const id = String(req.params.id || '');

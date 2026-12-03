@@ -183,25 +183,6 @@ export default function createNotificationRoutes(deps: RouteDeps) {
     }
   });
 
-  // ── GET /unread — get current unread counts ────────────────────────
-  router.get('/unread', userAuth, rl(120, 'notif-unread'), async (req: any, res: any) => {
-    try {
-      setNoStore(res);
-      const counts = await stores.notificationCounts.getByUser(req.user.userId);
-      const total = counts.reduce((sum: any, c: any) => sum + (c.unreadUpdates || 0), 0);
-      return sendSuccess(res, {
-        total,
-        byFestival: counts.map((c: any) => ({
-          festivalId: c.festivalId,
-          updates: c.unreadUpdates || 0,
-        })),
-      });
-    } catch (error: any) {
-      log.error('get unread counts failed', { error: error.message, userId: req.user.userId });
-      return sendError(res, 500, 'Failed to get unread counts', ErrorCodes.INTERNAL_ERROR);
-    }
-  });
-
   // ── GET /history — the in-app inbox: one row per notification, newest first ──
   router.get('/history', userAuth, rl(60, 'notif-history'), async (req: any, res: any) => {
     try {

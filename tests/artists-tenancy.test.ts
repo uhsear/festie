@@ -514,19 +514,6 @@ describe('a festival save and a lineup import resolve names for an organizer', {
     assert.deepEqual([own.label, own.label_auto, own.verified], ['unnamed 1', true, false]);
   });
 
-  test('the set link route sends a member Spotify link to review and leaves the artist alone', async () => {
-    const id = await seedArtist({ name: 'Setlink Act', createdBy: users.editorA.id });
-    await sql(`UPDATE festivals SET lineup = '[]'::jsonb WHERE id = 'f-a'`);
-    const saved = await put(users.editorA.token, 'f-a', day([{ id: 'sv-link', artists: [{ id, name: 'Setlink Act' }] }]));
-    assert.equal(saved.status, 200, JSON.stringify(saved.body));
-    const setId = (await sql(`SELECT id FROM festival_sets WHERE festival_id = 'f-a' LIMIT 1`)).rows[0].id;
-    const res = await as('editorA').put(`${MANAGE}/f-a/sets/${setId}/link`, { linkUrl: SPOTIFY });
-    assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal(res.body.data.suggested, true);
-    assert.deepEqual((await artistRow(id)).links, {});
-    assert.equal((await suggestions(id)).length, 1);
-    assert.deepEqual((await suggestions(id))[0].changes, { spotifyLink: SPOTIFY });
-  });
 });
 
 describe('rows of the new tables when a festival or a user goes away', { skip }, () => {

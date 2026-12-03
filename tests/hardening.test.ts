@@ -545,27 +545,6 @@ describe('Hardening Tests', { concurrency: 1 }, () => {
       assert.equal(res.status, 200);
     });
 
-    test('GET /api/info returns feature flags and limits', async () => {
-      await ensureTestSchema(TEST_DATABASE_URL);
-      await truncateAllTables(TEST_DATABASE_URL);
-      const { app: testApp, server: testServer } = await createFestivalPlanner({
-        DATABASE_URL: TEST_DATABASE_URL,
-        NODE_ENV: 'test',
-        REDIS_ENABLED: 'false',
-        PUBLIC_DIR,
-        AUTH_RATE_LIMIT_MAX: 1000,
-        PUBLIC_ORIGIN: '',
-      });
-      app = testApp;
-      server = testServer;
-
-      const res = await request(app).get('/api/info');
-      assert.equal(res.status, 200);
-      assert(res.body.data?.features);
-      assert(res.body.data?.limits);
-      assert(typeof res.body.data.features.export === 'boolean');
-    });
-
     test('GET /health returns ok status', async () => {
       await ensureTestSchema(TEST_DATABASE_URL);
       await truncateAllTables(TEST_DATABASE_URL);

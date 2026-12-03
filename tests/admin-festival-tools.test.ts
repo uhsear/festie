@@ -2,7 +2,7 @@
 // All Rights Reserved. See the LICENSE file.
 
 // Admin festival tools (T34 P1): Spotify backfill body, setIds and unmatched;
-// per-artist set links; the festival venue rule and its geocode condition;
+// the festival venue rule and its geocode condition;
 // per-set engagement. All dependencies are mocked; no database is needed.
 
 import assert from 'node:assert/strict';
@@ -345,124 +345,6 @@ describe('GET /festivals/:id/set-engagement', () => {
     const app = appFor(createAdminRoutes(baseDeps({ stores: withDb({ query }) })));
     await request(app).get('/festivals/gone/set-engagement').expect(404);
     assert.equal(query.mock.callCount(), 1);
-  });
-});
-
-// ── Set link per artist ─────────────────────────────────────────────
-
-describe('PUT /:festivalId/sets/:setId/link', () => {
-  function linkApp(set: any, extra: { hasArtistRow?: boolean } = {}) {
-    const festival = { id: 'f1', days: [{ label: 'Day 1', sets: [set] }] };
-    const { pool, query } = txPool((sql) => {
-      if (sql.startsWith('SELECT id, published_at, deleted_at FROM festivals')) return { rows: [{ id: 'f1', deleted_at: null }] };
-      if (sql.startsWith('SELECT artist, artists FROM festival_sets')) return { rows: [{ artist: set.artist, artists: set.artists }] };
-      if (sql.startsWith('SELECT 1 FROM artists')) return { rows: extra.hasArtistRow ? [{}] : [], rowCount: extra.hasArtistRow ? 1 : 0 };
-      return null;
-    });
-    const artists = {
-      getById: mock.fn(async () => ({ updated_at: new Date('2026-06-01T00:00:00.123Z') })),
-      update: mock.fn(async () => ({ synced: [] })),
-    };
-    const deps = baseDeps({ getFestivalById: mock.fn(async () => festival), stores: withDb(pool, { artists }) });
-    return { app: appFor(createFestivalsRoutes(deps)), query, artists };
-  }
-  const writeOf = (query: any) => query.mock.calls.find((c: any) => String(c.arguments[0]).startsWith('UPDATE festival_sets'))!;
-  const twoArtists = () => ({
-    id: 's1',
-    artist: 'A b2b B',
-    artists: [
-      { name: 'A', links: { spotify: 'https://open.spotify.com/artist/a' } },
-      { name: 'B', links: {} },
-    ],
-  });
-
-  test('changes only the chosen artist and keeps link_url on the first', async () => {
-    const { app, query } = linkApp(twoArtists());
-    const res = await request(app)
-      .put('/f1/sets/s1/link')
-      .send({ linkUrl: 'https://open.spotify.com/artist/x', artistIndex: 1 })
-      .expect(200);
-    assert.deepEqual(res.body.data, { setId: 's1', artistIndex: 1, linkUrl: 'https://open.spotify.com/artist/x' });
-    const [sql, params] = writeOf(query).arguments as any;
-    assert.equal(sql, 'UPDATE festival_sets SET artists = $1, link_url = $2 WHERE id = $3 AND festival_id = $4');
-    assert.deepEqual(JSON.parse(params[0]), [
-      { name: 'A', links: { spotify: 'https://open.spotify.com/artist/a' } },
-      { name: 'B', links: { spotify: 'https://open.spotify.com/artist/x' } },
-    ]);
-    assert.deepEqual(params.slice(1), ['https://open.spotify.com/artist/a', 's1', 'f1']);
-  });
-
-  test('runs interest conversion after the link write', async () => {
-    const convert = mock.fn(async () => 0);
-    const festival = { id: 'f1', days: [{ label: 'Day 1', sets: [{ id: 's1', artist: 'Solo', artists: [] }] }] };
-    const deps = baseDeps({
-      getFestivalById: mock.fn(async () => festival),
-      stores: withDb(
-        txPool((sql) => {
-          if (sql.startsWith('SELECT id, published_at, deleted_at FROM festivals')) return { rows: [{ id: 'f1', deleted_at: null }] };
-          if (sql.startsWith('SELECT artist, artists FROM festival_sets')) return { rows: [{ artist: 'Solo', artists: [] }] };
-          return null;
-        }).pool,
-      ),
-      interestConversion: { convert },
-    });
-    await request(appFor(createFestivalsRoutes(deps))).put('/f1/sets/s1/link').send({ linkUrl: '' }).expect(200);
-    assert.deepEqual(convert.mock.calls.map((c: any) => c.arguments), [['f1']]);
-  });
-
-  test('runs in one transaction: lock the festival, read the set row, write, bump edited_at, commit', async () => {
-    const { app, query } = linkApp(twoArtists());
-    await request(app).put('/f1/sets/s1/link').send({ linkUrl: 'https://open.spotify.com/artist/x', artistIndex: 1 }).expect(200);
-    const sql = statements(query);
-    const order = [
-      'BEGIN',
-      'SELECT id, published_at, deleted_at FROM festivals',
-      'SELECT artist, artists FROM festival_sets',
-      'UPDATE festival_sets',
-      'UPDATE festivals SET updated_at = NOW(), edited_at = NOW()',
-      'COMMIT',
-    ].map((prefix) => sql.findIndex((statement: string) => statement.startsWith(prefix)));
-    assert.ok(order.every((index, i) => index >= 0 && (i === 0 || index > order[i - 1]!)), sql.join(' | '));
-    assert.match(sql.find((statement: string) => statement.startsWith('SELECT artist, artists FROM festival_sets'))!, /FOR UPDATE/);
-  });
-
-  test('refuses an artist that is not on the set', async () => {
-    const { app, query } = linkApp(twoArtists());
-    const res = await request(app)
-      .put('/f1/sets/s1/link')
-      .send({ linkUrl: 'https://open.spotify.com/artist/x', artistIndex: 2 })
-      .expect(400);
-    assert.equal(res.body.error.message, 'That artist is not on this set.');
-    assert.ok(!statements(query).some((sql: string) => sql.startsWith('UPDATE festival_sets')));
-  });
-
-  test('builds the artists array for a set saved without one', async () => {
-    const { app, query } = linkApp({ id: 's1', artist: 'Solo', artists: [] });
-    await request(app).put('/f1/sets/s1/link').send({ linkUrl: 'https://open.spotify.com/artist/s' }).expect(200);
-    const params = (writeOf(query).arguments as any)[1];
-    assert.deepEqual(JSON.parse(params[0]), [
-      { name: 'Solo', links: { spotify: 'https://open.spotify.com/artist/s' } },
-    ]);
-    assert.equal(params[1], 'https://open.spotify.com/artist/s');
-  });
-
-  test('removing the first artist link clears link_url', async () => {
-    const { app, query } = linkApp(twoArtists());
-    await request(app).put('/f1/sets/s1/link').send({ linkUrl: '' }).expect(200);
-    const params = (writeOf(query).arguments as any)[1];
-    assert.deepEqual(JSON.parse(params[0])[0].links, {});
-    assert.equal(params[1], null);
-  });
-
-  test('an artist that has a row owns the link: the row is edited, which rewrites every festival', async () => {
-    const set = { id: 's1', artist: 'A', artists: [{ id: 'art-1', name: 'A', links: {} }] };
-    const { app, query, artists } = linkApp(set, { hasArtistRow: true });
-    await request(app).put('/f1/sets/s1/link').send({ linkUrl: 'https://open.spotify.com/artist/x' }).expect(200);
-    assert.ok(!statements(query).some((sql: string) => sql.startsWith('UPDATE festival_sets')));
-    const [artistId, input] = artists.update.mock.calls[0]!.arguments as any;
-    assert.equal(artistId, 'art-1');
-    assert.equal(input.expectedUpdatedAt, '2026-06-01T00:00:00.123Z');
-    assert.deepEqual(input.changes, { spotifyLink: 'https://open.spotify.com/artist/x' });
   });
 });
 

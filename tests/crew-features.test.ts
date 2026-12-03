@@ -1,9 +1,9 @@
 import 'dotenv/config';
 /**
- * Integration tests for routes/crew-features.js
+ * Integration tests for routes/crew-polls.ts and routes/crew-meeting-points.ts
  * Covers: crew polls (create/list/vote/close) + meeting points (create/list/update/delete/home-base).
  *
- * NOTE: The actual routes/crew-features.js does NOT expose any expense routes.
+ * NOTE: The crew routes do NOT expose any expense routes.
  * Expense test blocks from the old parked file were removed to match real routes.
  *
  * Mirrors the setup pattern from tests/critical-paths.test.js.
@@ -504,5 +504,5 @@ describe('crew meeting points', { concurrency: 1, skip }, () => {
   });
 });
 
-// NOTE: Expense routes skipped — routes/crew-features.js does not implement any
+// NOTE: Expense routes skipped — the crew routes do not implement any
 // expense endpoints. (Old parked tests referenced nonexistent expense APIs.)

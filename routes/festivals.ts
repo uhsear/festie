@@ -7,22 +7,18 @@ import { diffCancelledEntries } from '../lib/schedule-diff.js';
 import { AUDIT_ACTIONS } from '../lib/audit-actions.js';
 import { auditContext } from '../lib/audit-middleware.js';
 import { deliverScheduleAlert } from '../lib/alert-hold.js';
-import { normalizeArtistLink } from '../lib/artist-links.js';
 import { appOrigin } from '../lib/notifications/links.js';
 import { absolutizeTilesUrl } from '../lib/tiles.js';
 import { firstRuleMessage, organizerFestivalRules } from '../lib/schemas/organizer-rules.js';
 import { coverLineup } from '../lib/lineup.js';
 import { resolveArtistRefs, type RefsResult } from '../lib/artist-refs.js';
 import { artistViewerOf } from '../lib/artist-viewer.js';
-import type { ArtistViewer } from '../lib/db/stores/artist-visibility.js';
 import { organizerAudience } from '../lib/organizer-engagement.js';
 import { FestivalChangedError } from '../lib/db/stores/festivals.js';
-import { ArtistError } from '../lib/db/stores/artists.js';
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
 import type { RouteDeps } from '../lib/types';
 import type { Params } from '../lib/types/app-context';
-import { festivalExistsOr404 } from '../lib/helpers/festival-exists.js';
 import { registerFestivalReadRoutes } from './festival-reads.js';
 import { registerFestivalLifecycleRoutes } from './festival-lifecycle.js';
 
@@ -619,92 +615,6 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
   );
 
   registerFestivalLifecycleRoutes(router, deps, { audit, isMemberReq, refusal, ambiguousNamesOf, invalidateFestivalListCache });
-
-  // PUT /:festivalId/sets/:setId/link — Admin: set a Spotify/SoundCloud link on a set
-  router.put(
-    '/:festivalId/sets/:setId/link',
-    festivalAccess({ action: 'links.edit', param: 'festivalId' }),
-    rateLimit(10, 'set-link'),
-    validate(schemas.setLink),
-    async (req: Request, res: Response) => {
-      try {
-        const festivalId = (req as { festivalId?: string }).festivalId as string;
-        const setId = req.params.setId as string;
-        const { linkUrl, artistIndex = 0 } = req.validatedBody as z.infer<typeof schemas.setLink>;
-
-        if (!festivalId || !setId)
-          return sendError(res, 400, 'Festival and set IDs required', ErrorCodes.INVALID_INPUT);
-
-        const festival = await getFestivalById(festivalId);
-        if (!festival) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
-
-        // Validated by Zod schema — normalize to null if empty
-        const cleanUrl = linkUrl && typeof linkUrl === 'string' && linkUrl.trim() ? linkUrl.trim() : null;
-        // A member's link must be a profile on Spotify (lib/artist-links.ts); an admin's keeps the wider rule.
-        if (isMemberReq(req) && cleanUrl) {
-          const checked = normalizeArtistLink('spotify', cleanUrl);
-          if (!checked.ok) return sendError(res, 400, checked.message, ErrorCodes.INVALID_INPUT);
-        }
-
-        // One transaction under the festival lock, reading the set row itself, so a link edit never
-        // rebuilds a set from a cache and never races a festival save.
-        const outcome = await stores.festivals.setSpotifyLink(festivalId, setId, artistIndex, cleanUrl);
-        if (outcome.missing) return sendError(res, 404, outcome.missing, ErrorCodes.NOT_FOUND);
-        if (outcome.badIndex) return sendError(res, 400, 'That artist is not on this set.', ErrorCodes.INVALID_INPUT);
-        if (outcome.artistId) {
-          // shortcut: setSpotifyLink returned this artistId, so the row exists; a null would still throw as before. Guard it if artists can be hard-deleted mid-request.
-          const current = (await stores.artists.getById(outcome.artistId))!;
-          // A member never writes a Spotify link: it is a suggestion that an admin decides (artist plan 8.3).
-          if (isMemberReq(req)) {
-            const suggested = await stores.artists.organizerUpdate(
-              outcome.artistId,
-              { expectedUpdatedAt: new Date(current.updated_at).toISOString(), changes: { spotifyLink: cleanUrl }, festivalId, ip: getRequestIp(req) },
-              // shortcut: isMemberReq above guarantees memberViewer returns a viewer (it throws otherwise).
-              (await memberViewer(req)) as ArtistViewer,
-            );
-            return sendSuccess(res, { setId, artistIndex, linkUrl: current.links?.spotify ?? null, suggested: suggested.status === 'suggested' });
-          }
-          const result = await stores.artists.update(outcome.artistId, {
-            expectedUpdatedAt: new Date(current.updated_at).toISOString(),
-            changes: { spotifyLink: cleanUrl },
-            userId: req.user?.userId ?? null,
-            ip: getRequestIp(req),
-          });
-          await deps.afterArtistSync?.(result.synced);
-        }
-        invalidateFestivalCache();
-        // A flat set becomes an artists array here, which can change the name key that covers an act.
-        void deps.interestConversion?.convert(festivalId);
-
-        audit(AUDIT_ACTIONS.SET_LINK_UPDATED, 'set', setId, req, { festivalId, artistIndex, linkUrl: cleanUrl });
-        log.info('set link updated', {
-          festivalId,
-          setId,
-          artistIndex,
-          linkUrl: cleanUrl ? 'set' : 'cleared',
-          ip: getRequestIp(req),
-        });
-        return sendSuccess(res, { setId, artistIndex, linkUrl: cleanUrl });
-      } catch (error) {
-        if (error instanceof ArtistError) return sendError(res, error.status, error.message, ErrorCodes[error.code], error.details);
-        log.error('set link update failed', { error: (error as NodeJS.ErrnoException).message });
-        return sendError(res, 500, 'Failed to update set link', ErrorCodes.INTERNAL_ERROR);
-      }
-    },
-  );
-
-  // GET /:festivalId/sets/links — Admin: list all set links for a festival
-  router.get('/:festivalId/sets/links', festivalAccess({ action: 'links.edit', param: 'festivalId' }), async (req: Request, res: Response) => {
-    try {
-      const festivalId = (req as { festivalId?: string }).festivalId;
-      if (!festivalId) return sendError(res, 400, 'Invalid festival ID', ErrorCodes.INVALID_INPUT);
-      if (!(await festivalExistsOr404(res, stores.festivals.exists(festivalId)))) return;
-      return sendSuccess(res, await stores.festivals.listSetLinks(festivalId));
-    } catch (error) {
-      log.error('set links list failed', { error: (error as NodeJS.ErrnoException).message });
-      return sendError(res, 500, 'Failed to load set links', ErrorCodes.INTERNAL_ERROR);
-    }
-  });
 
   return router;
 }

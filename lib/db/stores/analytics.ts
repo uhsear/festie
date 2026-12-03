@@ -275,10 +275,6 @@ const REMINDERS_PER_SET_SQL = `
 
 export function createAnalyticsStore(pool: Pool) {
   return {
-    async refCounts(days: number) {
-      return (await pool.query(REF_COUNTS_SQL, [days])).rows;
-    },
-
     async growth(days: number) {
       const [signups, followsPerDay, followers, news] = await Promise.all([
         pool.query(REF_COUNTS_SQL, [days]),

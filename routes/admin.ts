@@ -231,17 +231,6 @@ export default function createAdminRoutes(deps: RouteDeps): Router {
   mountAdminPolicyNoticeRoutes({ router, deps, ctx }); // /policy-notice
   mountAdminReportRoutes({ router, deps, ctx }); // /reports
 
-  // ── GET /ref-counts — anonymous sign-ups per ?ref= source (migration 070) ──
-  router.get('/ref-counts', adminAuth, validateQuery(schemas.adminRefCountsQuery), async (req: Request, res: Response) => {
-    try {
-      setNoStore(res);
-      return sendSuccess(res, await stores.analytics.refCounts((req.validatedQuery as Query).days as number));
-    } catch (error) {
-      log.error('admin ref counts failed', { error: (error as NodeJS.ErrnoException).message });
-      return sendError(res, 500, 'Failed to load sign-up ref counts', ErrorCodes.INTERNAL_ERROR);
-    }
-  });
-
   // ── GET /growth — read-only growth report: sign-ups by ref, follows, and people reached by news pushes, emails and held pushes ──
   // Every ref count is a floor: mobile sign-ups and visitors who cleared storage carry no ref.
   router.get('/growth', adminAuth, validateQuery(schemas.adminRefCountsQuery), async (req: Request, res: Response) => {

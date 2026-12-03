@@ -37,11 +37,6 @@ describe('Integration — Crews (membership + realtime)', { concurrency: 1 }, ()
       .expect(200)
       .expect((res: any) => assert.deepEqual(res.body.data, []));
 
-    await server.request
-      .get('/api/v1/presence/fest-1')
-      .set('x-user-token', charlie.token)
-      .expect(403);
-
     const aliceSocket = connectSocket(server.baseUrl);
     const charlieSocket = connectSocket(server.baseUrl);
     await Promise.all([waitForEvent(aliceSocket, 'connect'), waitForEvent(charlieSocket, 'connect')]);

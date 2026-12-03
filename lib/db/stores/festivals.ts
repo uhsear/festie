@@ -906,58 +906,6 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
       return result.rows[0] ?? null;
     },
 
-    /** Sets of a festival that hold a link or an artists array, for the admin link list. */
-    async listSetLinks(festivalId: string) {
-      const result = await pool.query(
-        'SELECT id, artist, link_url AS "linkUrl", artists FROM festival_sets WHERE festival_id = $1 AND (link_url IS NOT NULL OR artists != \'[]\'::jsonb) ORDER BY artist',
-        [festivalId],
-      );
-      return result.rows;
-    },
-
-    /**
-     * Set or clear the Spotify link of one artist on a set, under the festival lock. An artist that has a
-     * row owns its link, so the result names it and writes nothing.
-     */
-    async setSpotifyLink(
-      festivalId: string,
-      setId: string,
-      artistIndex: number,
-      cleanUrl: string | null,
-    ): Promise<{ missing?: string; badIndex?: boolean; artistId?: string }> {
-      return withTransactionRetry(pool, async (client: any) => {
-        const locked = await lockFestivalAny(client, festivalId);
-        if (!locked || locked.deleted_at) return { missing: 'Festival not found' };
-        const { rows } = await client.query(
-          'SELECT artist, artists FROM festival_sets WHERE id = $1 AND festival_id = $2 FOR UPDATE',
-          [setId, festivalId],
-        );
-        if (!rows[0]) return { missing: 'Set not found' };
-        // A set saved before the artists array existed has only its display name.
-        const artists: any[] = rows[0].artists?.length
-          ? rows[0].artists.map((a: any) => ({ ...a, links: { ...(a?.links || {}) } }))
-          : [{ name: rows[0].artist, links: {} }];
-        if (artistIndex >= artists.length) return { badIndex: true };
-        const artistId = artists[artistIndex].id;
-        // An artist that has a row owns its link: the caller writes the row, which rewrites every copy.
-        if (artistId && (await client.query('SELECT 1 FROM artists WHERE id = $1 AND merged_into IS NULL', [artistId])).rowCount) {
-          return { artistId };
-        }
-        if (cleanUrl) artists[artistIndex].links.spotify = cleanUrl;
-        else delete artists[artistIndex].links.spotify;
-        // link_url mirrors the first artist's Spotify link (backward compat).
-        const firstLink = artists[0].links.spotify || null;
-        await client.query('UPDATE festival_sets SET artists = $1, link_url = $2 WHERE id = $3 AND festival_id = $4', [
-          JSON.stringify(artists),
-          firstLink,
-          setId,
-          festivalId,
-        ]);
-        await client.query('UPDATE festivals SET updated_at = NOW(), edited_at = NOW() WHERE id = $1', [festivalId]);
-        return {};
-      });
-    },
-
     /** Sets that have no link, or a B2B set where only some artists are linked; optionally limited to `setIds`. */
     async findSetsMissingSpotify(festivalId: string, setIds?: string[]) {
       const setFilter = setIds ? ' AND id = ANY($2::text[])' : '';

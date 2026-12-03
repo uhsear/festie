@@ -20,9 +20,9 @@ export default function createExportRoutes(deps: RouteDeps) {
   const {
     express, log,
     userAuth, setNoStore,
-    getFestivalById, getProfiles, getUserFestivalProfile, getUserById,
+    getFestivalById, getProfiles, getUserById,
     serializeOwnProfile, serializeExportCrewProfile,
-    sendSuccess, sendError, ErrorCodes,
+    sendError, ErrorCodes,
     sanitizeIdentifier,
     rateLimit,
     schemas, validateParams,
@@ -298,25 +298,6 @@ export default function createExportRoutes(deps: RouteDeps) {
   // JSON and NDJSON exports removed as part of Finding #37: feature bloat reduction.
   // The server ICS, calendar JSON and picks-card PNG routes were removed in T38
   // (planning-56): the apps build ICS themselves and render share images on the device.
-
-  router.get('/presence/:festivalId', userAuth, rateLimit(60, 'presence'), validateParams(schemas.festivalIdParams), async (req: any, res: any) => {
-    try {
-      setNoStore(res);
-      const festivalId = sanitizeIdentifier(req.validatedParams.festivalId);
-      if (!festivalId) return sendError(res, 400, 'Invalid festival ID', ErrorCodes.INVALID_INPUT);
-      const festival = await getFestivalById(festivalId);
-      if (!festival) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
-      if (!await getUserFestivalProfile(req.user.userId, festivalId)) {
-        return sendError(res, 403, 'Join this festival to view presence', ErrorCodes.FORBIDDEN);
-      }
-      const getPresenceList = deps.getPresenceList;
-      const online = await getPresenceList(festivalId);
-      return sendSuccess(res, { online });
-    } catch (error: any) {
-      log.error('presence load failed', { error: error.message, festivalId: req.validatedParams?.festivalId });
-      return sendError(res, 500, 'Failed to load presence', ErrorCodes.INTERNAL_ERROR);
-    }
-  });
 
   return router;
 }

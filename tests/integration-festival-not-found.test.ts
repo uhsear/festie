@@ -11,7 +11,6 @@ afterEach(async () => {
 // Every route that checks "does this festival exist" answers an unknown id with the same envelope.
 const NOT_FOUND_ROUTES = [
   '/api/v1/admin/festivals/nope/set-engagement',
-  '/api/v1/festivals/nope/sets/links',
   '/api/v1/manage/festivals/nope/engagement',
 ];
 
@@ -36,6 +35,6 @@ describe('Integration — unknown festival id', { concurrency: 1 }, () => {
     servers.push(server);
     const adminToken = await loginAdmin(server);
 
-    await server.request.get('/api/v1/festivals/fest-1/sets/links').set('x-user-token', adminToken).expect(200);
+    await server.request.get('/api/v1/admin/festivals/fest-1/set-engagement').set('x-user-token', adminToken).expect(200);
   });
 });

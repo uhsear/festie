@@ -151,7 +151,6 @@ function makeDeps(overrides: any = {}) {
     buildAvatarUrl: () => null,
     encodeContentDispositionFilename: (f: any) => encodeURIComponent(f),
     exportContentSecurityPolicy: "default-src 'self'",
-    getPresenceList: mock.fn(async () => ['user-1']),
     validatePasswordStrength: (p: any) => p && p.length >= 8 && p.length <= 100,
     // admin reset-password gates on checkPasswordPolicy (destructured from deps);
     // default to "acceptable" and let the weak-password test override it.
@@ -1784,41 +1783,6 @@ describe('routes/export.js', () => {
     const res = await request(app).get('/export/missing/p1').expect(404);
     assert.equal(res.body.data, null);
   });
-
-  test('GET /presence/:festivalId returns online users', async () => {
-    const { app } = await buildExportApp();
-    const res = await request(app).get('/presence/f1').expect(200);
-    assert.equal(res.body.error, null);
-    assert.ok(Array.isArray(res.body.data.online));
-  });
-
-  test('GET /presence/:festivalId returns 404 for missing festival', async () => {
-    const { app } = await buildExportApp();
-    const res = await request(app).get('/presence/missing').expect(404);
-    assert.equal(res.body.data, null);
-  });
-
-  test('GET /presence/:festivalId returns 403 when not joined', async () => {
-    const deps = makeDeps();
-    deps.getUserFestivalProfile = mock.fn(async () => null);
-    const { default: createExportRoutes } = await import('../routes/export.js');
-    const router = createExportRoutes(deps);
-    const app = buildApp(router);
-
-    const res = await request(app).get('/presence/f1').expect(403);
-    assert.equal(res.body.data, null);
-  });
-
-  test('GET /presence/:festivalId returns 400 for invalid ID', async () => {
-    const deps = makeDeps();
-    deps.sanitizeIdentifier = () => null;
-    const { default: createExportRoutes } = await import('../routes/export.js');
-    const router = createExportRoutes(deps);
-    const app = buildApp(router);
-
-    const res = await request(app).get('/presence/%20').expect(400);
-    assert.equal(res.body.data, null);
-  });
 });
 
 // =====================================================================
@@ -2033,16 +1997,6 @@ describe('routes/notifications.js', () => {
     assert.equal(res.body.data, null);
   });
 
-  test('GET /unread returns unread counts', async () => {
-    const { app } = await buildNotifApp();
-    const res = await request(app).get('/unread').expect(200);
-    assert.equal(res.body.error, null);
-    assert.equal(res.body.data.total, 3);
-    assert.ok(Array.isArray(res.body.data.byFestival));
-    assert.equal(res.body.data.byFestival[0].festivalId, 'f1');
-    assert.equal(res.body.data.byFestival[0].updates, 3);
-  });
-
   test('GET /history returns notification history', async () => {
     const { app } = await buildNotifApp();
     const res = await request(app).get('/history').expect(200);
@@ -2189,40 +2143,9 @@ describe('routes/notifications.js', () => {
 });
 
 // =====================================================================
-// admin.js — GET /ref-counts (anonymous sign-up counts, migration 070)
+// admin.js — GET /growth (anonymous sign-up counts, migration 070)
 // =====================================================================
-describe('routes/admin.js — GET /ref-counts', () => {
-  test('returns { day, ref, signups } rows newest first for the requested window', async () => {
-    const { default: createAdminRoutes } = await import('../routes/admin.js');
-    const rows = [
-      { day: '2026-11-01', ref: 'insta', signups: 3 },
-      { day: '2026-10-31', ref: 'tiktok', signups: 1 },
-    ];
-    const deps = makeDeps();
-    deps.stores.pool.query = mock.fn(async () => ({ rows }));
-    const app = buildApp(createAdminRoutes(deps));
-
-    const res = await request(app).get('/ref-counts?days=7').expect(200);
-
-    assert.deepEqual(res.body.data, rows);
-    const [sql, params] = (deps.stores.pool.query.mock.calls[0] as any).arguments;
-    assert.match(sql, /FROM\s+signup_ref_counts/);
-    assert.match(sql, /ORDER BY\s+day DESC/);
-    assert.deepEqual(params, ['7']);
-  });
-
-  test('is admin-only', async () => {
-    const { default: createAdminRoutes } = await import('../routes/admin.js');
-    const deps = makeDeps({
-      adminAuth: (_req: any, res: any) => res.status(403).json({ data: null, error: { code: 'FORBIDDEN' } }),
-    });
-    deps.stores.pool.query = mock.fn(async () => ({ rows: [] }));
-    const app = buildApp(createAdminRoutes(deps));
-
-    await request(app).get('/ref-counts').expect(403);
-    assert.equal(deps.stores.pool.query.mock.calls.length, 0);
-  });
-
+describe('routes/admin.js — GET /growth', () => {
   test('GET /growth returns sign-ups by ref, follows, followers, people reached by news pushes and emails, and held pushes, read-only', async () => {
     const { default: createAdminRoutes } = await import('../routes/admin.js');
     const deps = makeDeps();

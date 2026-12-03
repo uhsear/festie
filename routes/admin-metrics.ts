@@ -9,8 +9,8 @@
 //   GET /internal/metrics-json     — localhost-only metrics JSON (cron use)
 //
 // The client-side Web-Vitals counters (`clientMetrics`, `clientMetricsBuckets`)
-// are OWNED by routes/health.js and passed in via `deps` — see its return
-// object. They are optional; if absent, the client-perf block is skipped.
+// are optional `deps`; if absent, the client-perf block is skipped. No route feeds them
+// since POST /metrics/client was removed, so the block never emits in production.
 
 import { Router } from 'express';
 import type { RouteDeps } from '../lib/types';
@@ -24,7 +24,7 @@ export default function createAdminMetricsRoutes(deps: RouteDeps): { router: Rou
 
   const router = Router();
 
-  // Shared client-perf counters (set by routes/health.js on POST /metrics/client).
+  // Client-perf counters (nothing sets them in production since POST /metrics/client was removed).
   // Optional — default to empty shapes so the exposition logic is safe when the
   // health module hasn't been wired (e.g. isolated test harness).
   const clientMetrics = deps.clientMetrics || { samples: 0, lcpSum: 0, fidSum: 0, clsSum: 0, renderMsSum: 0, renderCount: 0 };

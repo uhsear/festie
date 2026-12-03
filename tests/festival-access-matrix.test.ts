@@ -170,7 +170,6 @@ describe('festival access: route inventory', () => {
     assert.deepEqual(listed, [
       'DELETE /festivals/:id',
       'DELETE /festivals/:id/announcements/:announcementId',
-      'GET /festivals/:festivalId/sets/links',
       'GET /festivals/:id',
       'GET /festivals/:id/announcements',
       'GET /festivals/:id/impact',
@@ -182,8 +181,6 @@ describe('festival access: route inventory', () => {
       'POST /festivals/:id/imports/:importId/undo',
       'POST /festivals/:id/lineup-announcement',
       'POST /festivals/:id/publish',
-      'POST /festivals/:id/siteplan-image',
-      'PUT /festivals/:festivalId/sets/:setId/link',
       'PUT /festivals/:id',
     ]);
     // listRows asserts that every entry resolves to a real route. Each must also carry a festivalAccess guard.
@@ -282,11 +279,11 @@ describe('festival access: the guard', () => {
     assert.equal(byId.organizationId, 'org-a', 'an admin action on an organization festival is audited with its organization');
     assert.equal(first.res.headers.Vary, 'Cookie');
     const byName: any = { params: { festivalId: 'f2' } };
-    const guard = helpers.festivalAccess({ action: 'links.edit', param: 'festivalId' });
+    const guard = helpers.festivalAccess({ action: 'map.edit', param: 'festivalId' });
     await run(guard, byName);
     assert.equal(byName.festivalId, 'f2');
     assert.equal(byName.organizationId, null);
-    assert.equal((guard as any).action, 'links.edit');
+    assert.equal((guard as any).action, 'map.edit');
     assert.equal((guard as any).param, 'festivalId');
   });
 
@@ -448,8 +445,6 @@ const BASELINE: Record<string, [number, number, number]> = {
   'POST /api/v1/admin/festivals/:id/publish/decline': [401, 403, 400],
   'POST /api/v1/admin/festivals/:id/restore': [401, 403, 404],
   'DELETE /api/v1/admin/festivals/:id': [401, 403, 403],
-  'PUT /api/v1/admin/festivals/:festivalId/sets/:setId/link': [401, 403, 404],
-  'GET /api/v1/admin/festivals/:festivalId/sets/links': [401, 403, 404],
   'POST /api/v1/admin/festivals/:id/import-lineup/preview': [401, 403, 400],
   'POST /api/v1/admin/festivals/:id/import-lineup': [401, 403, 400],
   'GET /api/v1/admin/festivals/:id/imports': [401, 403, 404],
@@ -476,8 +471,6 @@ const BASELINE: Record<string, [number, number, number]> = {
   'POST /api/v1/festivals/:id/publish/decline': [401, 403, 400],
   'POST /api/v1/festivals/:id/restore': [401, 403, 404],
   'DELETE /api/v1/festivals/:id': [401, 403, 403],
-  'PUT /api/v1/festivals/:festivalId/sets/:setId/link': [401, 403, 404],
-  'GET /api/v1/festivals/:festivalId/sets/links': [401, 403, 404],
   // Organizations (admin only). A member change asks an admin for a recent password first.
   'POST /api/v1/admin/organizations/': [401, 403, 400],
   'GET /api/v1/admin/organizations/': [401, 403, 200],
@@ -506,9 +499,6 @@ const BASELINE: Record<string, [number, number, number]> = {
   'POST /api/v1/manage/festivals/:id/import-lineup': [401, 404, 400],
   'GET /api/v1/manage/festivals/:id/imports': [401, 404, 404],
   'POST /api/v1/manage/festivals/:id/imports/:importId/undo': [401, 404, 404],
-  'PUT /api/v1/manage/festivals/:festivalId/sets/:setId/link': [401, 404, 404],
-  'GET /api/v1/manage/festivals/:festivalId/sets/links': [401, 404, 404],
-  'POST /api/v1/manage/festivals/:id/siteplan-image': [401, 404, 404],
   'POST /api/v1/manage/festivals/:id/publish-request': [401, 404, 404],
   'DELETE /api/v1/manage/festivals/:id/publish-request': [401, 404, 404],
   'GET /api/v1/manage/organizations/:id': [401, 404, 404],
@@ -679,12 +669,6 @@ describe('festival access: organization cells', { skip }, () => {
       ['ownerB', `POST ${MANAGE}/f-a/import-lineup/preview`, 404],
       ['editorA', `POST ${MANAGE}/f-a/imports/x1/undo`, 404],
       // Links and the site plan.
-      ['viewerA', `PUT ${MANAGE}/f-a/sets/x1/link`, 403],
-      ['ownerB', `PUT ${MANAGE}/f-a/sets/x1/link`, 404],
-      ['ownerB', `GET ${MANAGE}/f-a/sets/links`, 404],
-      ['ownerB', `POST ${MANAGE}/f-a/siteplan-image`, 404],
-      ['viewerA', `POST ${MANAGE}/f-a/siteplan-image`, 403],
-      ['ownerP', `POST ${MANAGE}/f-p/siteplan-image`, 403],
     ];
     // A member's save names the version it started from. A far-future token is never stale.
     const body = (url: string) =>
@@ -707,8 +691,6 @@ describe('festival access: organization cells', { skip }, () => {
       [`POST ${MANAGE}/f-a/import-lineup/preview`, { rows: [] }],
       [`POST ${MANAGE}/f-a/import-lineup`, { rows: [] }],
       [`POST ${MANAGE}/f-a/imports/x1/undo`, {}],
-      [`PUT ${MANAGE}/f-a/sets/x1/link`, {}],
-      [`POST ${MANAGE}/f-a/siteplan-image`, {}],
       [`PUT ${ORGS}`, { name: 'Renamed' }],
       [`POST ${ORGS}/members`, { email: 'x@example.com', role: 'viewer' }],
       [`PUT ${ORGS}/members/${users.editorA.id}`, { role: 'viewer' }],
@@ -838,8 +820,6 @@ describe('festival access: organization cells', { skip }, () => {
         [who, 'PUT /api/v1/admin/festivals/f-a', 403],
         [who, 'DELETE /api/v1/festivals/f-a', 403],
         [who, 'GET /api/v1/festivals/f-a/impact', 403],
-        [who, 'PUT /api/v1/festivals/f-a/sets/x1/link', 403],
-        [who, 'GET /api/v1/festivals/f-a/sets/links', 403],
         [who, 'POST /api/v1/admin/festivals/f-a/import-lineup', 403],
         [who, 'POST /api/v1/admin/festivals/f-a/siteplan-image', 403],
         [who, 'POST /api/v1/admin/festivals/f-a/publish', 403],
@@ -928,7 +908,6 @@ describe('festival access: organization cells', { skip }, () => {
       ['ownerA', `POST ${ARTISTS}`, 404],
       ['anon', `GET ${MANAGE}/f-a`, 404],
       ['editorA', 'PUT /api/v1/festivals/f-a', 403],
-      ['editorA', 'PUT /api/v1/festivals/f-a/sets/x1/link', 403],
       ['admin', 'PUT /api/v1/festivals/f-a', 400],
     ];
     assert.deepEqual(await runCells(server, tokensOf(users, adminToken), cells), []);
@@ -992,11 +971,10 @@ describe('festival access: organization cells', { skip }, () => {
     assert.deepEqual(await runCells(server, tokensOf(users, adminToken), adminOnly, () => ({ decision: 'accept' })), []);
   });
 
-  test('with the flag on, an editor of A is 403 on PUT /festivals/:id and its set-link route', async () => {
+  test('with the flag on, an editor of A is 403 on PUT /festivals/:id', async () => {
     const { server, users } = await boot();
     const cells: Cell[] = [
       ['editorA', 'PUT /api/v1/festivals/f-a', 403],
-      ['editorA', 'PUT /api/v1/festivals/f-a/sets/x1/link', 403],
     ];
     assert.deepEqual(await runCells(server, tokensOf(users, ''), cells), []);
   });

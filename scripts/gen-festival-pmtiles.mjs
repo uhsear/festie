@@ -51,8 +51,9 @@
 //   2. The persisted pointer is map_config.offlineBasemap.pmtilesUrl (Phase 3A
 //      schema). Set it (admin festival editor, or --db here) to:
 //        https://<public-origin>/uploads/basemaps/<festivalId>.pmtiles
-//      The mobile app GET /api/v1/festivals/:id/basemap 302-redirects to it; the
-//      client caches it locally (packages/mobile/lib/basemapCache.ts).
+//      The mobile app reads that URL from the festival's mapConfig and caches the
+//      archive locally (packages/mobile/lib/basemapCache.ts). GET
+//      /api/v1/festivals/:id/basemap also 302-redirects to it, but no app calls it.
 //
 // IDEMPOTENT + SAFE: this script only READS the source and WRITES the output (and
 // optionally updates the one map_config row). It never deletes source data. If

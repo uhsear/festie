@@ -13,14 +13,6 @@ export const installEventSchema = z.object({
   engagement_ms: z.number().optional().catch(undefined),
 });
 
-export const clientPerfBeaconSchema = z.object({
-  lcp: z.number(),
-  fid: z.number(),
-  cls: z.number().optional(),
-  avgRenderMs: z.number().optional(),
-  renders: z.number().optional(),
-});
-
 export const webVitalsBeaconSchema = z.object({
   name: z.string(),
   value: z.number(),

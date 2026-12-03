@@ -25,7 +25,7 @@ import { ENGAGEMENT_MIN_JOINED, organizerAudience, organizerEngagement } from '.
 import { firstRuleMessage, organizerFestivalRules } from '../lib/schemas/organizer-rules.js';
 import { verifiedOrganizationOnly, type FestivalAction } from '../lib/app-context/session.js';
 
-type ForwardTarget = 'festivals' | 'lineupImport' | 'siteplan' | 'announcements' | 'lineupAnnounce';
+type ForwardTarget = 'festivals' | 'lineupImport' | 'announcements' | 'lineupAnnounce';
 
 type ManageEntry = {
   method: 'GET' | 'PUT' | 'POST' | 'DELETE';
@@ -55,9 +55,6 @@ export const MANAGE_WHITELIST: ManageEntry[] = [
   { method: 'POST', mount: '/festivals', path: '/:id/import-lineup', target: 'lineupImport' },
   { method: 'GET', mount: '/festivals', path: '/:id/imports', target: 'lineupImport' },
   { method: 'POST', mount: '/festivals', path: '/:id/imports/:importId/undo', target: 'lineupImport' },
-  { method: 'PUT', mount: '/festivals', path: '/:festivalId/sets/:setId/link', target: 'festivals' },
-  { method: 'GET', mount: '/festivals', path: '/:festivalId/sets/links', target: 'festivals' },
-  { method: 'POST', mount: '', path: '/festivals/:id/siteplan-image', target: 'siteplan' },
   // Banners for every organization, with a push only for a verified one; the lineup drop for a verified one.
   { method: 'GET', mount: '/festivals', path: '/:id/announcements', target: 'announcements' },
   { method: 'POST', mount: '/festivals', path: '/:id/announcements', target: 'announcements' },
@@ -86,7 +83,6 @@ export default function createManageRoutes(
   forwarded: {
     festivalRoutes: any;
     lineupImportRoutes: any;
-    siteplanRoutes: any;
     artistRoutes: any;
     announcementRoutes: any;
     lineupAnnounceRoutes: any;
@@ -586,7 +582,6 @@ export default function createManageRoutes(
   });
 
   router.use('/festivals', forwarded.festivalRoutes, forwarded.lineupImportRoutes, forwarded.announcementRoutes, forwarded.lineupAnnounceRoutes);
-  router.use(forwarded.siteplanRoutes);
   // A listed route the forwarded routers did not answer (a whitelist entry with no matching route).
   router.use((_req: any, res: any) => sendError(res, 404, 'Not found', ErrorCodes.NOT_FOUND));
 
