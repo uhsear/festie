@@ -177,16 +177,16 @@ export function createModerationStore(pool: Pool) {
           [input.id, input.reporterId, input.reporterUsername, input.festivalId, input.setId, input.reason, input.details],
         );
         if (inserted.rows[0]) return { id: inserted.rows[0].id, created: true };
-        const existing = await pool.query(
-          `SELECT id FROM user_reports WHERE reporter_id = $1 AND set_id = $2 AND status = 'open'`,
-          [input.reporterId, input.setId],
-        );
-        if (existing.rows[0]) return { id: existing.rows[0].id, created: false };
         const target = await pool.query(
           'SELECT 1 FROM festival_sets fs JOIN festivals f ON f.id = fs.festival_id AND f.deleted_at IS NULL WHERE fs.id = $1 AND f.id = $2',
           [input.setId, input.festivalId],
         );
         if (!target.rows[0]) return null;
+        const existing = await pool.query(
+          `SELECT id FROM user_reports WHERE reporter_id = $1 AND set_id = $2 AND status = 'open'`,
+          [input.reporterId, input.setId],
+        );
+        if (existing.rows[0]) return { id: existing.rows[0].id, created: false };
       }
       throw new Error('createSetReport: open report vanished twice while reading it back');
     },
