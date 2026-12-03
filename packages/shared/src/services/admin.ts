@@ -227,16 +227,6 @@ function describeCancel(cancel: NonNullable<RemovalSummary['cancel']>, notify = 
   return `Cancelling ${one ? cancel.acts[0] : `${cancel.acts.length} acts`} removes ${removes}. ${told}`;
 }
 
-export function formatImportCounts(counts: LineupImportCounts): string {
-  const parts = [
-    counts.new > 0 && `${counts.new} new`,
-    counts.update > 0 && `${counts.update} will change`,
-    counts.unchanged > 0 && `${counts.unchanged} unchanged`,
-    counts.error > 0 && `${counts.error} need fixing`,
-  ].filter((p): p is string => typeof p === 'string');
-  return parts.length ? parts.join(' · ') : '0 new';
-}
-
 export interface AdminUserRow {
   id: string;
   username: string;

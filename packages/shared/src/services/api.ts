@@ -54,16 +54,8 @@ export function setOnUnauthorized(handler: () => Promise<boolean>): void {
   _onUnauthorized = handler;
 }
 
-export function setApiBase(base: string): void {
-  _apiBase = base;
-}
-
 export function getApiBase(): string {
   return _apiBase;
-}
-
-export function setAuthMode(mode: AuthMode): void {
-  _authMode = mode;
 }
 
 export function setAuthToken(token: string | null): void {

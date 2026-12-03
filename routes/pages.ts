@@ -116,12 +116,12 @@ export default function createPageRoutes(deps: RouteDeps) {
     }
   });
 
-  // shortcut: stale up to 10 minutes after an edit, key by a version if organizers complain.
+  // An entry is reused only while the festival's updatedAt is unchanged, so an edit shows at once.
   // The cache sits behind loadPublicFestival, so an unpublished festival still 404s at once.
   const OG_TTL_MS = 10 * 60 * 1000;
   const OG_MAX_ENTRIES = 200;
   // shortcut: ogCache is per process, so an edit can show stale on other instances; share it through Redis if the app scales out.
-  const ogCache = new Map<string, { png: Buffer; expires: number }>();
+  const ogCache = new Map<string, { png: Buffer; expires: number; version: string }>();
 
   router.get('/f/:slug/og.png', rateLimit(30, 'festival-og'), async (req: any, res: any) => {
     try {
@@ -129,8 +129,9 @@ export default function createPageRoutes(deps: RouteDeps) {
       const festival = await loadPublicFestival(slug);
       // Crawlers need no HTML error page.
       if (!festival) return res.status(404).end();
+      const version = String(festival.updatedAt ?? '');
       const cached = ogCache.get(slug);
-      let png = cached && cached.expires > Date.now() ? cached.png : undefined;
+      let png = cached && cached.expires > Date.now() && cached.version === version ? cached.png : undefined;
       if (!png) {
         const days = festival.days || [];
         const svg = buildFestivalOgSvg({
@@ -144,7 +145,7 @@ export default function createPageRoutes(deps: RouteDeps) {
         png = await sharp(Buffer.from(svg)).png().toBuffer();
         ogCache.delete(slug);
         if (ogCache.size >= OG_MAX_ENTRIES) ogCache.delete(ogCache.keys().next().value!);
-        ogCache.set(slug, { png, expires: Date.now() + OG_TTL_MS });
+        ogCache.set(slug, { png, expires: Date.now() + OG_TTL_MS, version });
       }
       res.setHeader('Content-Type', 'image/png');
       res.setHeader('Cache-Control', 'public, max-age=3600');

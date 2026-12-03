@@ -9,6 +9,7 @@ import { useOfflineReadinessStore } from './offlineReadinessStore';
 import { useFollowStore } from './followStore';
 import { useModerationStore } from './moderationStore';
 import { useNotificationPrefsStore, DEFAULT_NOTIFICATION_PREFS } from './notificationPrefsStore';
+import { clearRatingsCache } from '../services/ratings';
 import { clearPersistedFailed, clearQueue } from '../services/offlineQueue';
 
 export function resetAllStores(): void {
@@ -91,6 +92,9 @@ export function resetAllStores(): void {
   });
   useFollowStore.setState({ festivalIds: [], loaded: false });
   useModerationStore.setState({ blockedUserIds: [], loaded: false });
+  // The ratings cache is keyed by festival, not user, so user A's crowd/crew ratings
+  // must not paint under user B.
+  clearRatingsCache();
   void clearPersistedFailed();
   // Drop any pending offline writes so user A's unsynced mutations can't replay
   // under user B's session on a shared device (the RN queue; web clears its own

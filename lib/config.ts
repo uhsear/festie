@@ -314,7 +314,6 @@ export function loadConfig(overrides: Record<string, any> = {}): {
   PORT: number;
   BIND_ADDRESS: string;
   TRUST_PROXY: boolean | number | string;
-  DATA_DIR: string;
   DATABASE_URL: string;
   PUBLIC_DIR: string;
   TILES_DIR: string;
@@ -476,7 +475,6 @@ export function loadConfig(overrides: Record<string, any> = {}): {
   const webDist = path.resolve(
     overrides.WEB_DIST || process.env.WEB_DIST || path.join(publicDir, '..', 'packages', 'web', 'dist'),
   );
-  const dataDir = path.resolve(overrides.DATA_DIR || process.env.DATA_DIR || path.join(import.meta.dirname, 'data'));
   const databaseUrl = overrides.DATABASE_URL || process.env.DATABASE_URL || 'postgresql://localhost/festival_planner';
   if (!process.env.DATABASE_URL && !overrides.DATABASE_URL && process.env.NODE_ENV === 'production') {
     throw new Error('DATABASE_URL environment variable is required in production. Set it in .env.');
@@ -527,7 +525,6 @@ export function loadConfig(overrides: Record<string, any> = {}): {
     PORT: port,
     BIND_ADDRESS: overrides.BIND_ADDRESS || process.env.BIND_ADDRESS || '127.0.0.1',
     TRUST_PROXY: readTrustProxy(overrides.TRUST_PROXY || process.env.TRUST_PROXY, false),
-    DATA_DIR: dataDir,
     DATABASE_URL: databaseUrl,
     PUBLIC_DIR: publicDir,
     // Directory of self-hosted .pmtiles files served at /tiles/<name>.pmtiles. Empty = feature off (404).

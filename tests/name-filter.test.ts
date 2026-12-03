@@ -8,13 +8,14 @@ import { schemas, validate } from '../lib/schemas.js';
 
 describe('name filter', () => {
   test('blocks words, case, leetspeak, separators and spaced letters', () => {
-    for (const n of ['fuck', 'FUCK you', 'Sh1t', '$hit', 'n1gg3r', 'f.u.c.k', 'f_u_c_k', 'the-bitch', 'cunt99', 'F U C K']) {
+    for (const n of ['fuck', 'FUCK you', 'Sh1t', '$hit', 'n1gg3r', 'f.u.c.k', 'f_u_c_k', 'the-bitch', 'cunt99', 'F U C K',
+      'ｆｕｃｋ', 'fück', 'FUCK!', 'f*u*c*k', 'b17ch', 'a$$hole', '@sshole']) {
       assert.equal(hasBlockedWord(n), true, n);
     }
   });
 
   test('passes ordinary names and Scunthorpe cases', () => {
-    for (const n of ['Scunthorpe', 'Essex', 'assassin', 'classic', 'Shitake Fan', 'Dick Smith', 'Night Owls', 'Crew 4 Life', 'A B']) {
+    for (const n of ['Scunthorpe', 'Essex', 'assassin', 'classic', 'Shitake Fan', 'Dick Smith', 'Night Owls', 'Crew 4 Life', 'A B', 'Cassandra', 'Zoë', 'Ångström']) {
       assert.equal(hasBlockedWord(n), false, n);
     }
   });

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { api, ApiClientError } from '../api';
-import { fetchAdminPickInsight, fetchAuditPage, exportAuditCsv, fetchAdminUsers, fetchAdminUserDetail, withReauth, describeRemovals, formatImportCounts, removalFromError } from '../admin';
+import { fetchAdminPickInsight, fetchAuditPage, exportAuditCsv, fetchAdminUsers, fetchAdminUserDetail, withReauth, describeRemovals, removalFromError } from '../admin';
 
 const jsonResponse = (status: number, body: unknown) =>
   ({
@@ -208,16 +208,6 @@ describe('describeRemovals: cancelled acts', () => {
     );
     const err = await api.put('/admin/festivals/f1', {}).catch((e: unknown) => e);
     expect(removalFromError(err)).toEqual(removal);
-  });
-});
-
-describe('formatImportCounts', () => {
-  it('leaves out zero parts', () => {
-    expect(formatImportCounts({ new: 3, update: 0, unchanged: 2, error: 0 })).toBe('3 new · 2 unchanged');
-    expect(formatImportCounts({ new: 0, update: 1, unchanged: 0, error: 2 })).toBe('1 will change · 2 need fixing');
-  });
-  it('shows 0 new when everything is zero', () => {
-    expect(formatImportCounts({ new: 0, update: 0, unchanged: 0, error: 0 })).toBe('0 new');
   });
 });
 

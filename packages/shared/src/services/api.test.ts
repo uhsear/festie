@@ -2,9 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   api,
   ApiClientError,
-  setApiBase,
+  configureApi,
   getApiBase,
-  setAuthMode,
   setAuthToken,
   getAuthToken,
   clearAuthToken,
@@ -32,8 +31,7 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
 describe('api service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    setApiBase('/api/v1');
-    setAuthMode('cookie');
+    configureApi({ baseUrl: '/api/v1', authMode: 'cookie' });
     clearAuthToken();
     setOnUnauthorized(null as unknown as () => Promise<boolean>);
   });
@@ -58,13 +56,13 @@ describe('api service', () => {
     });
   });
 
-  describe('setApiBase / getApiBase', () => {
+  describe('configureApi / getApiBase', () => {
     it('defaults to /api/v1', () => {
       expect(getApiBase()).toBe('/api/v1');
     });
 
     it('updates the base URL', () => {
-      setApiBase('http://localhost:3000/api');
+      configureApi({ baseUrl: 'http://localhost:3000/api' });
       expect(getApiBase()).toBe('http://localhost:3000/api');
     });
   });
@@ -252,7 +250,7 @@ describe('api service', () => {
 
   describe('bearer auth mode', () => {
     it('adds Authorization header when in bearer mode with token', async () => {
-      setAuthMode('bearer');
+      configureApi({ authMode: 'bearer' });
       setAuthToken('my-token');
       mockFetch.mockResolvedValue(jsonResponse({ ok: true }));
       await api.get('/test');
@@ -261,7 +259,7 @@ describe('api service', () => {
     });
 
     it('does not add Authorization in cookie mode', async () => {
-      setAuthMode('cookie');
+      configureApi({ authMode: 'cookie' });
       setAuthToken('my-token');
       mockFetch.mockResolvedValue(jsonResponse({ ok: true }));
       await api.get('/test');
@@ -270,7 +268,7 @@ describe('api service', () => {
     });
 
     it('omits credentials in bearer mode', async () => {
-      setAuthMode('bearer');
+      configureApi({ authMode: 'bearer' });
       mockFetch.mockResolvedValue(jsonResponse({ ok: true }));
       await api.get('/test');
       expect(mockFetch.mock.calls[0]![1]!.credentials).toBe('omit');

@@ -142,11 +142,9 @@ describe('Config Loading', () => {
       PUBLIC_ORIGIN: '',
       ADMIN_USER: 'admin',
       ADMIN_PASSWORD: 'Str0ngTest!Pw',
-      DATA_DIR: tmpDir,
       PUBLIC_DIR: tmpDir,
     });
 
-    assert(config.DATA_DIR.includes('fest-test-'));
     assert(config.PUBLIC_DIR.includes('fest-test-'));
   });
 });
@@ -844,18 +842,6 @@ describe('Config Loading - Additional Cases', () => {
 
     assert.equal(config.PORT, 3000);
     assert.equal(config.RATE_LIMIT_MAX, 250);
-  });
-
-  test('loadConfig creates consistent paths', () => {
-    const config = loadConfig({
-      PUBLIC_ORIGIN: '',
-      ADMIN_USER: 'admin',
-      ADMIN_PASSWORD: 'Str0ngTest!Pw',
-      DATA_DIR: '/custom/data',
-    });
-
-    assert(config.DATA_DIR.endsWith('custom' + path.sep + 'data') || config.DATA_DIR.endsWith('custom/data'));
-    assert(path.isAbsolute(config.DATA_DIR));
   });
 
   test('loadConfig includes all expected security settings', () => {
