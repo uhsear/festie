@@ -32,7 +32,7 @@ import type { PeerLocation, SosEntry, SosViewer } from '../types';
 import { LIVE_LOCATION } from '../constants/config';
 import { api } from '../services/api';
 
-export type LiveShareEndReason = 'expired' | 'background' | 'low-power' | 'error' | 'denied' | 'rejected' | 'user';
+export type LiveShareEndReason = 'expired' | 'background' | 'low-power' | 'error' | 'denied' | 'rejected' | 'disabled' | 'user';
 
 interface LiveShareIntent {
   crewId: string;

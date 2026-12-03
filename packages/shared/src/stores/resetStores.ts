@@ -75,6 +75,7 @@ export function resetAllStores(): void {
     onlineUsers: [],
     toasts: [],
     crewBadgeSeen: {},
+    verifyBannerDismissed: false,
   });
   useInboxStore.setState({ items: [], seenAt: null, loaded: false, loading: false, error: null });
   useFestivalModeStore.setState({ lowPowerMode: false });
@@ -91,7 +92,7 @@ export function resetAllStores(): void {
     error: null,
   });
   useFollowStore.setState({ festivalIds: [], loaded: false });
-  useModerationStore.setState({ blockedUserIds: [], loaded: false });
+  useModerationStore.setState({ blockedUserIds: [], blockedUsers: [], loaded: false });
   // The ratings cache is keyed by festival, not user, so user A's crowd/crew ratings
   // must not paint under user B.
   clearRatingsCache();

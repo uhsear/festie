@@ -183,7 +183,7 @@ function FestivalCard({ festival, onPress, isSelecting }: FestivalCardProps) {
 
   // Compose the card's pieces into one accessible name so a screen reader reads
   // "<name>, <status>, <dates>, <location>" as a single button instead of fragments.
-  const progressLabel = festival.scheduleProgress ? DISCOVER_COPY.scheduleProgress[festival.scheduleProgress] : null;
+  const progressLabel = festival.scheduleProgress && !isPast ? DISCOVER_COPY.scheduleProgress[festival.scheduleProgress] : null;
   const a11yLabel = [festival.name, badgeSpec?.label, progressLabel, dateRange, festival.location].filter(Boolean).join(', ');
 
   const followable = status === 'upcoming' || status === null;

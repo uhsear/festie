@@ -90,6 +90,18 @@ describe('useLiveShareSession', () => {
     expect(useLiveLocationStore.getState().shareEndedReason).toBe('denied');
   });
 
+  it('a FEATURE_DISABLED rejection ends the session as disabled, any other as rejected', () => {
+    const { socket, emit } = makeSocket();
+    const w = makeWatcher();
+    renderHook(() => useLiveShareSession({ socket, watchPosition: w.watchPosition }));
+    act(() => useLiveLocationStore.getState().beginShare('c1', END, false));
+    act(() => emit.mock.calls[0]![2]({ ok: false, code: 'FEATURE_DISABLED' }));
+    expect(useLiveLocationStore.getState().shareEndedReason).toBe('disabled');
+    act(() => useLiveLocationStore.getState().beginShare('c1', END, false));
+    act(() => emit.mock.calls[1]![2]({ ok: false, code: 'NOT_A_MEMBER' }));
+    expect(useLiveLocationStore.getState().shareEndedReason).toBe('rejected');
+  });
+
   it('a background intent emits no location:share and starts no watcher, but still expires', () => {
     const { socket, emit } = makeSocket();
     const w = makeWatcher();

@@ -142,6 +142,11 @@ describe('FestivalEditForm lineup tools', () => {
     expect((screen.getByText('Save') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('does not promise cancel alerts that are off by default', () => {
+    renderForm();
+    expect(screen.getByText(/when cancel alerts are on, to each person who marked an act you cancelled/)).toBeTruthy();
+  });
+
   it('reports the notify checkbox', () => {
     const onNotifyPickersChange = vi.fn();
     renderForm({ onNotifyPickersChange });

@@ -28,6 +28,7 @@ export default function ManagePage() {
  */
 function ManagePageInner() {
   const resendVerification = useAuthStore((s) => s.resendVerification);
+  const user = useAuthStore((s) => s.user);
   const { toast } = useToast();
   const [resending, setResending] = useState(false);
   // The organization the team screen and a new festival start from, and which screen is open. An open festival
@@ -53,6 +54,8 @@ function ManagePageInner() {
   let body: React.ReactNode;
   if (me.isPending) {
     body = <div className="text-center py-12 text-text-muted">Loading…</div>;
+  } else if (user?.organizerPlatform === false) {
+    body = <EmptyState title="Organizer tools are paused right now" description="Check back soon. Your festivals and team are safe." />;
   } else if (me.isError) {
     body = (
       <EmptyState
