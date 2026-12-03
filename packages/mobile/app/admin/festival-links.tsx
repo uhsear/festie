@@ -26,7 +26,8 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  * rows with no links first. Tap a row to add or remove a link or change the note. An edit changes
  * every festival that lists the artist, past ones too, so the first save of an artist on other
  * festivals asks "Change it everywhere?". Each row saves on its own. It is a separate screen from
- * the festival editor. Merge and verify are on the Artists screen. Spotify candidates are picked on the web: mobile has no picker.
+ * the festival editor. Merge and verify are on the Artists screen.
+ * Spotify candidates are picked on the web: mobile has no picker.
  *
  *   ?id=<festivalId>  (required)
  */

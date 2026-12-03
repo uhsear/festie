@@ -195,8 +195,8 @@ export default function AdminArtistsScreen() {
       <View style={styles.toolbar}>
         {(
           [
-            { label: 'All artists', active: scope === 'all', toggle: () => setScope('all') },
-            { label: 'Possible duplicates', active: scope === 'duplicates', toggle: () => setScope('duplicates') },
+            { label: 'All artists', active: scope === 'all', toggle: () => { setScope('all'); setMergeId(null); } },
+            { label: 'Possible duplicates', active: scope === 'duplicates', toggle: () => { setScope('duplicates'); setMergeId(null); } },
             { label: 'No links', active: noLinksOnly, toggle: () => setNoLinksOnly((v) => !v) },
             { label: 'Unverified', active: unverifiedOnly, toggle: () => setUnverifiedOnly((v) => !v) },
           ] as const
@@ -217,7 +217,7 @@ export default function AdminArtistsScreen() {
         <TextInput
           style={styles.search}
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(text) => { setQuery(text); setMergeId(null); }}
           placeholder="Search by name"
           placeholderTextColor={t.colors.text.placeholder}
           autoCapitalize="none"
@@ -324,7 +324,10 @@ export default function AdminArtistsScreen() {
           return (
             <View style={styles.card}>
               <TouchableOpacity
-                onPress={() => setOpenId(open ? null : artist.id)}
+                onPress={() => {
+                  setOpenId(open ? null : artist.id);
+                  if (open) setMergeId(null);
+                }}
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: open }}

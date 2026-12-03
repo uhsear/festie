@@ -35,7 +35,7 @@ describe('admin hub web note', () => {
   const hub = readFileSync(join(here, 'index.tsx'), 'utf8');
 
   it('points to the web admin for the features mobile does not have', () => {
-    expect(hub).toContain('Organizations are on the web admin.');
+    expect(hub).toContain('The Spotify picker and artist batch import are on the web admin.');
     expect(hub).toContain("const WEB_ADMIN_URL = 'https://festie.us/admin';");
     expect(hub).toContain('Linking.openURL(WEB_ADMIN_URL)');
   });
@@ -65,6 +65,14 @@ describe('admin artist screens', () => {
     const src = readFileSync(join(here, file), 'utf8');
     expect(src).toContain('<ConfirmDialog');
     expect(src).not.toMatch(/onPress=\{\(\) => void (decide|run)\(/);
+  });
+
+  it('Artists clears the open merge panel on collapse, scope change and search', () => {
+    const src = readFileSync(join(here, 'artists.tsx'), 'utf8');
+    expect(src).toContain('if (open) setMergeId(null);');
+    expect(src).toContain("setScope('all'); setMergeId(null);");
+    expect(src).toContain("setScope('duplicates'); setMergeId(null);");
+    expect(src).toContain('setQuery(text); setMergeId(null);');
   });
 
   it('the merge panel confirms, then re-authenticates', () => {

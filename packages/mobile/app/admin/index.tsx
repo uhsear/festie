@@ -569,7 +569,7 @@ export default function AdminScreen() {
             ))}
           </View>
           <Text style={styles.webNote}>
-            Organizations are on the web admin.
+            The Spotify picker and artist batch import are on the web admin.
           </Text>
           <TouchableOpacity
             style={styles.webNoteLink}
