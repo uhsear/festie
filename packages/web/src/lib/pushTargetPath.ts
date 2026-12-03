@@ -18,9 +18,10 @@ const SCREEN_PATHS: Record<string, string> = {
   grid: '/grid',
   timeline: '/timeline',
   map: '/map',
-  find: '/crew',
-  'plan-share': '/crew',
 };
+
+// Web has no dedicated screens for these; mobile does. They open the matching tab of /crew.
+const CREW_TAB_SCREENS: Record<string, string> = { find: 'find', 'plan-share': 'plan' };
 
 export function pushTargetPath(target: PushTarget): PushTargetPath {
   switch (target.kind) {
@@ -34,6 +35,8 @@ export function pushTargetPath(target: PushTarget): PushTargetPath {
       return { to: `/join/${target.code}`, external: true };
     case 'screen': {
       if (target.screen === 'privacy') return { to: '/privacy.html', external: true };
+      const crewTab = CREW_TAB_SCREENS[target.screen];
+      if (crewTab) return { to: '/crew', search: { tab: crewTab } };
       const to = SCREEN_PATHS[target.screen] ?? '/';
       const withFestival = (target.screen === 'wrap' || target.screen === 'rate') && target.festivalId;
       return withFestival ? { to, search: { festival: target.festivalId as string } } : { to };
