@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('./api', () => ({ api }));
 
-import { approveArtistReview, describeBatchIssue, fetchArtistReview, importArtistReview, parseArtistReviewBatch, rejectArtistReview } from './adminArtistReview';
+import { approveArtistReview, artistReviewApproveBody, describeBatchIssue, fetchArtistReview, importArtistReview, parseArtistReviewBatch, rejectArtistReview } from './adminArtistReview';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -52,5 +52,21 @@ describe('describeBatchIssue', () => {
     expect(describeBatchIssue('items.2.candidates.0.spotifyUrl: Invalid URL')).toBe('Item 3, field "candidates.0.spotifyUrl": Invalid URL');
     expect(describeBatchIssue('items: Too small')).toBeNull();
     expect(describeBatchIssue('generatedAt: Required')).toBeNull();
+  });
+});
+
+describe('artistReviewApproveBody', () => {
+  const base = { candidates: [{ spotifyUrl: 'https://open.spotify.com/artist/1' }], festivalCount: 3, merge: { survivorId: 's1' } } as never;
+  it('sends the candidate, and the merge counts only for a merge', () => {
+    expect(artistReviewApproveBody({ ...(base as object), kind: 'link' } as never, { candidateIndex: 0 })).toEqual({ candidateIndex: 0 });
+    expect(artistReviewApproveBody({ ...(base as object), kind: 'merge' } as never, { candidateIndex: 0 })).toEqual({
+      candidateIndex: 0,
+      acceptedFestivals: 3,
+      expectedSurvivorId: 's1',
+    });
+  });
+
+  it('drops a missing candidate and keeps a typed link', () => {
+    expect(artistReviewApproveBody({ ...(base as object), kind: 'link' } as never, { candidateIndex: 4, url: 'https://x.test' })).toEqual({ url: 'https://x.test' });
   });
 });

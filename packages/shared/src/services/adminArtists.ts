@@ -7,6 +7,7 @@
  */
 
 import { api, ApiClientError } from './api';
+import { platformLabel } from '../utils/format';
 
 export interface AdminArtist {
   id: string;
@@ -291,4 +292,68 @@ export function changeEverywhereText(name: string, others: number): string {
 /** "Avello (NL)": the name with its note. */
 export function artistTitle(artist: { name: string; label?: string }): string {
   return artist.label ? `${artist.name} (${artist.label})` : artist.name;
+}
+
+export interface ArtistDraft {
+  name: string;
+  addLink: string;
+  label: string;
+  removed: string[];
+}
+
+export const emptyArtistDraft = (artist: AdminArtist): ArtistDraft => ({ name: artist.name, addLink: '', label: artist.label, removed: [] });
+
+/** The edit an artist row sends: only what the draft changed. Empty when the draft changes nothing. */
+export function artistDraftChanges(artist: AdminArtist, draft: ArtistDraft): ArtistChanges {
+  const changes: ArtistChanges = {};
+  if (draft.name.trim() && draft.name.trim() !== artist.name) changes.name = draft.name.trim();
+  if (draft.addLink.trim()) changes.addLink = draft.addLink.trim();
+  if (draft.removed.length > 0) changes.removeLinks = draft.removed;
+  if (draft.label.trim() !== artist.label) changes.label = draft.label.trim();
+  return changes;
+}
+
+export const artistDraftHasChanges = (artist: AdminArtist, draft: ArtistDraft) => Object.keys(artistDraftChanges(artist, draft)).length > 0;
+
+/** The two artists in a merge: `this` is the open row, `other` the one picked. */
+export type MergeSelection = 'this' | 'other';
+export type MergeField = 'name' | 'label' | 'photo' | 'genres' | `link:${string}`;
+
+export interface MergeFieldOption {
+  field: MergeField;
+  label: string;
+  /** What each artist has for the field, as text. */
+  this: string;
+  other: string;
+}
+
+/** The fields where both artists have a value and the values differ. An empty field fills from the other artist on the server. */
+export function differingMergeFields(a: AdminArtist, b: AdminArtist): MergeFieldOption[] {
+  const out: MergeFieldOption[] = [];
+  const add = (field: MergeField, label: string, x: string, y: string) => {
+    if (x !== y) out.push({ field, label, this: x, other: y });
+  };
+  add('name', 'Name', a.name, b.name);
+  // A note is never filled from the other artist, so an empty note on one side is also a choice.
+  add('label', 'Note', a.label || 'No note', b.label || 'No note');
+  if (a.photo && b.photo && a.photo !== b.photo) add('photo', 'Photo', 'This photo', 'That photo');
+  const genres = (row: AdminArtist) => row.genres.join(', ');
+  if (a.genres.length > 0 && b.genres.length > 0) add('genres', 'Genres', genres(a), genres(b));
+  for (const platform of new Set([...Object.keys(a.links), ...Object.keys(b.links)])) {
+    const x = a.links[platform];
+    const y = b.links[platform];
+    if (x && y) add(`link:${platform}`, `${platformLabel(platform)} link`, x, y);
+  }
+  return out;
+}
+
+/** Turns the editor's per-field choices into the server's pick. A field with no choice keeps the survivor's value. */
+export function buildMergePick(choice: Partial<Record<MergeField, MergeSelection>>, survivor: MergeSelection): ArtistMergePick {
+  const pick: ArtistMergePick = {};
+  for (const [field, side] of Object.entries(choice) as Array<[MergeField, MergeSelection]>) {
+    const value: MergeSide = side === survivor ? 'survivor' : 'loser';
+    if (field.startsWith('link:')) pick.links = { ...pick.links, [field.slice(5)]: value };
+    else pick[field as 'name' | 'label' | 'photo' | 'genres'] = value;
+  }
+  return pick;
 }

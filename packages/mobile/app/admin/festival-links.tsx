@@ -3,13 +3,16 @@ import { View, Text, ScrollView, TouchableOpacity, RefreshControl, Linking } fro
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  artistDraftChanges,
+  artistDraftHasChanges,
   artistTitle,
   changeEverywhereText,
   changedArtistFrom,
+  emptyArtistDraft,
   listFestivalArtists,
   updateArtist,
 } from '@festie/shared/services';
-import type { AdminArtistRow, ArtistChanges } from '@festie/shared/services';
+import type { AdminArtistRow, ArtistDraft } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import EmptyState from '../../components/EmptyState';
@@ -23,30 +26,18 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  * rows with no links first. Tap a row to add or remove a link or change the note. An edit changes
  * every festival that lists the artist, past ones too, so the first save of an artist on other
  * festivals asks "Change it everywhere?". Each row saves on its own. It is a separate screen from
- * the festival editor. Spotify candidates are picked on the web: mobile has no picker.
+ * the festival editor. Merge and verify are on the Artists screen.
+ * Spotify candidates are picked on the web: mobile has no picker.
  *
  *   ?id=<festivalId>  (required)
  */
 
 type Notice = { text: string; error?: boolean };
-interface Draft {
-  name: string;
-  addLink: string;
-  label: string;
-  removed: string[];
-}
 
 const HEADER_TITLE = 'Artists';
 /** Mobile has no Spotify picker: the candidates and "None of these" are on the web Artists screen. */
 const PICK_ON_WEB = 'Pick the artist on the web. Open Artists there and choose Find Spotify links.';
-/** Mobile has no merge screen: two artists are merged on the web Artists screen. */
-const MERGE_ON_WEB = 'Merge on the web. Open Artists there and choose Merge into.';
-const emptyDraft = (artist: AdminArtistRow): Draft => ({ name: artist.name, addLink: '', label: artist.label, removed: [] });
-const hasChanges = (artist: AdminArtistRow, draft: Draft) =>
-  draft.addLink.trim() !== '' ||
-  draft.removed.length > 0 ||
-  draft.label.trim() !== artist.label ||
-  (draft.name.trim() !== '' && draft.name.trim() !== artist.name);
+const MERGE_HINT = 'To merge or verify an artist, open Artists from the admin home.';
 
 function errorText(err: unknown, fallback: string) {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -66,7 +57,7 @@ export default function FestivalArtistsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [noLinksOnly, setNoLinksOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [drafts, setDrafts] = useState<Record<string, ArtistDraft>>({});
   const [asked, setAsked] = useState<Set<string>>(new Set());
   const [confirmId, setConfirmId] = useState<string | null>(null);
   // Key of the running request: 'save:<artistId>'.
@@ -109,22 +100,17 @@ export default function FestivalArtistsScreen() {
   const linked = (artists ?? []).filter((a) => a.linkCount > 0).length;
   const confirming = (artists ?? []).find((a) => a.id === confirmId) ?? null;
 
-  const draftOf = (artist: AdminArtistRow) => drafts[artist.id] ?? emptyDraft(artist);
-  const patchDraft = (artist: AdminArtistRow, patch: Partial<Draft>) =>
+  const draftOf = (artist: AdminArtistRow) => drafts[artist.id] ?? emptyArtistDraft(artist);
+  const patchDraft = (artist: AdminArtistRow, patch: Partial<ArtistDraft>) =>
     setDrafts((d) => ({ ...d, [artist.id]: { ...draftOf(artist), ...patch } }));
 
   const replaceArtist = (artistId: string, next: AdminArtistRow) => {
     setArtists((list) => (list ?? []).map((a) => (a.id === artistId ? next : a)));
-    setDrafts((d) => ({ ...d, [artistId]: emptyDraft(next) }));
+    setDrafts((d) => ({ ...d, [artistId]: emptyArtistDraft(next) }));
   };
 
   const save = async (artist: AdminArtistRow) => {
-    const draft = draftOf(artist);
-    const changes: ArtistChanges = {};
-    if (draft.name.trim() && draft.name.trim() !== artist.name) changes.name = draft.name.trim();
-    if (draft.addLink.trim()) changes.addLink = draft.addLink.trim();
-    if (draft.removed.length > 0) changes.removeLinks = draft.removed;
-    if (draft.label.trim() !== artist.label) changes.label = draft.label.trim();
+    const changes = artistDraftChanges(artist, draftOf(artist));
     setAsked((s) => new Set(s).add(artist.id));
     setBusy(`save:${artist.id}`);
     setNotice(null);
@@ -240,7 +226,7 @@ export default function FestivalArtistsScreen() {
         </View>
 
         <Text style={styles.emptyHint}>{PICK_ON_WEB}</Text>
-        <Text style={styles.emptyHint}>{MERGE_ON_WEB}</Text>
+        <Text style={styles.emptyHint}>{MERGE_HINT}</Text>
 
         {notice ? (
           <View style={styles.card} accessibilityLiveRegion="polite">
@@ -332,12 +318,12 @@ export default function FestivalArtistsScreen() {
                     ) : null}
                     <TouchableOpacity
                       onPress={() => requestSave(artist)}
-                      disabled={busy !== null || !hasChanges(artist, draft)}
-                      style={[styles.secondaryBtn, busy !== null || !hasChanges(artist, draft) ? styles.btnDisabled : null]}
+                      disabled={busy !== null || !artistDraftHasChanges(artist, draft)}
+                      style={[styles.secondaryBtn, busy !== null || !artistDraftHasChanges(artist, draft) ? styles.btnDisabled : null]}
                       activeOpacity={0.7}
                       accessibilityRole="button"
                       accessibilityLabel={`Save ${artist.name}`}
-                      accessibilityState={{ busy: saving, disabled: busy !== null || !hasChanges(artist, draft) }}
+                      accessibilityState={{ busy: saving, disabled: busy !== null || !artistDraftHasChanges(artist, draft) }}
                     >
                       <Text style={styles.secondaryBtnText}>{saving ? 'Saving…' : 'Save'}</Text>
                     </TouchableOpacity>

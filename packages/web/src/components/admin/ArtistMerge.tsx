@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ARTIST_CHANGED,
   artistTitle,
+  buildMergePick,
+  differingMergeFields,
   getArtistUse,
   mergeArtists,
   mergeFestivalCount,
@@ -10,8 +12,7 @@ import {
 } from '@festie/shared/services';
 import { ApiClientError } from '@festie/shared/services/api';
 import { withReauth } from '@festie/shared/services/admin';
-import type { AdminArtistRow, ArtistMergePick, ArtistUse } from '@festie/shared/services';
-import { platformLabel } from '@festie/shared/utils';
+import type { AdminArtistRow, ArtistUse, MergeField, MergeSelection } from '@festie/shared/services';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
@@ -29,39 +30,11 @@ interface ArtistMergeProps {
   onClose: () => void;
 }
 
-type Side = 'this' | 'other';
-type Field = 'name' | 'label' | 'photo' | 'genres' | `link:${string}`;
+type Side = MergeSelection;
+type Field = MergeField;
 
 const SEARCH_DELAY_MS = 300;
 const appearances = (use: ArtistUse) => use.counts.sets + use.counts.lineupEntries;
-
-interface Option {
-  field: Field;
-  label: string;
-  /** What each artist has for the field, as text. */
-  this: string;
-  other: string;
-}
-
-/** The fields where both artists have a value and the values differ. An empty field fills from the other artist on the server. */
-function differingFields(a: AdminArtistRow, b: AdminArtistRow): Option[] {
-  const out: Option[] = [];
-  const add = (field: Field, label: string, x: string, y: string) => {
-    if (x !== y) out.push({ field, label, this: x, other: y });
-  };
-  add('name', 'Name', a.name, b.name);
-  // A note is never filled from the other artist, so an empty note on one side is also a choice.
-  add('label', 'Note', a.label || 'No note', b.label || 'No note');
-  if (a.photo && b.photo && a.photo !== b.photo) add('photo', 'Photo', 'This photo', 'That photo');
-  const genres = (row: AdminArtistRow) => row.genres.join(', ');
-  if (a.genres.length > 0 && b.genres.length > 0) add('genres', 'Genres', genres(a), genres(b));
-  for (const platform of new Set([...Object.keys(a.links), ...Object.keys(b.links)])) {
-    const x = a.links[platform];
-    const y = b.links[platform];
-    if (x && y) add(`link:${platform}`, `${platformLabel(platform)} link`, x, y);
-  }
-  return out;
-}
 
 /**
  * Admin, web only: merge two artists. The editor picks the other artist, which one survives (default:
@@ -119,18 +92,13 @@ export default function ArtistMerge({ artist, suggested = [], onMerged, onStale,
 
   // The list's suggested partners lead: a name search cannot find a partner whose name differs by one letter.
   const candidates = [...suggested, ...found.filter((row) => !suggested.some((s) => s.id === row.id))];
-  const options = useMemo(() => (other ? differingFields(artist, other) : []), [artist, other]);
+  const options = useMemo(() => (other ? differingMergeFields(artist, other) : []), [artist, other]);
 
   const merge = async () => {
     if (!other || !uses) return;
     const winner = survivor === 'this' ? artist : other;
     const loser = survivor === 'this' ? other : artist;
-    const pick: ArtistMergePick = {};
-    for (const [field, side] of Object.entries(choice) as Array<[Field, Side]>) {
-      const value = side === survivor ? 'survivor' : 'loser';
-      if (field.startsWith('link:')) pick.links = { ...pick.links, [field.slice(5)]: value };
-      else pick[field as 'name' | 'label' | 'photo' | 'genres'] = value;
-    }
+    const pick = buildMergePick(choice, survivor);
     const acceptedFestivals = mergeFestivalCount(uses.this, uses.other);
     setError(null);
     setBusy(true);
