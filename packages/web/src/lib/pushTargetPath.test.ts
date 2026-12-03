@@ -32,6 +32,8 @@ describe('pushTargetPath', () => {
     [{ kind: 'crew' }, { to: '/crew' }],
     [{ kind: 'crew', sosUserId: 'u9' }, { to: '/crew', search: { sos: 'u9' } }],
     [{ kind: 'join', code: 'ABC' }, { to: '/join/ABC', external: true }],
+    [{ kind: 'screen', screen: 'find' }, { to: '/crew', search: { tab: 'find' } }],
+    [{ kind: 'screen', screen: 'plan-share' }, { to: '/crew', search: { tab: 'plan' } }],
     [{ kind: 'screen', screen: 'picks' }, { to: '/picks' }],
     [{ kind: 'screen', screen: 'compare' }, { to: '/compare' }],
     [{ kind: 'screen', screen: 'wrap' }, { to: '/wrap' }],
@@ -43,8 +45,6 @@ describe('pushTargetPath', () => {
     [{ kind: 'screen', screen: 'timeline' }, { to: '/timeline' }],
     [{ kind: 'screen', screen: 'map' }, { to: '/map' }],
     [{ kind: 'screen', screen: 'privacy' }, { to: '/privacy.html', external: true }],
-    [{ kind: 'screen', screen: 'find' }, { to: '/crew' }],
-    [{ kind: 'screen', screen: 'plan-share' }, { to: '/crew' }],
   ])('maps %j', (target, expected) => {
     expect(pushTargetPath(target)).toEqual(expected);
   });

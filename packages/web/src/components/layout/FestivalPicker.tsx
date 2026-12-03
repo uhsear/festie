@@ -4,6 +4,7 @@ import { useFestivalStore } from '@festie/shared/stores';
 import {
   buildFestivalPageUrl,
   festivalPickerSections,
+  festivalStatus,
   formatFestivalDateRange,
 } from '@festie/shared/utils';
 import { DISCOVER_COPY, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
@@ -99,7 +100,7 @@ export default function FestivalPicker() {
           {dates && <span className="block truncate text-xs text-text-muted">{dates}</span>}
           {f.location && <span className="block truncate text-xs text-text-muted">{f.location}</span>}
           {/* 'Set times' is the normal case and says nothing: only the exceptions get a chip. */}
-          {f.scheduleProgress && f.scheduleProgress !== 'times' && (
+          {f.scheduleProgress && f.scheduleProgress !== 'times' && festivalStatus(f) !== 'past' && (
             <span
               data-testid={`festival-progress-${f.id}`}
               className="mt-1 inline-block rounded-full border border-border px-2 py-0.5 text-xs font-medium text-text-secondary"
