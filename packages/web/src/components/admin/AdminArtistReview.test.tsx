@@ -83,6 +83,16 @@ describe('AdminArtistReview', () => {
     expect(svc.fetchArtistReview).toHaveBeenCalledWith('pending', 25, 0);
   });
 
+  it('renders a non-http link as plain text, never an anchor', async () => {
+    svc.fetchArtistReview.mockResolvedValue({
+      items: [item({ candidates: [{ spotifyUrl: 'javascript:alert(1)', otherUrls: [], confidence: 'low', evidence: 'x' }] })],
+      total: 1,
+    });
+    const { container } = render();
+    expect(await screen.findByText('javascript:alert(1)')).toBeInTheDocument();
+    expect(container.querySelector('a[href^="javascript"]')).toBeNull();
+  });
+
   it('approves the first candidate by default and the picked candidate when one is chosen', async () => {
     render();
     await userEvent.click(await screen.findByRole('button', { name: 'Approve Galactic Effect' }));

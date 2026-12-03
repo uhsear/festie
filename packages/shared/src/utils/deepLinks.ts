@@ -10,6 +10,7 @@ const OWN_LINK = /^(?:https:\/\/festie\.us|festie:\/\/)\/*/i;
  * `/f/<slug>` has no mobile screen and stays out of the Android intent filter on purpose.
  */
 export function rewriteWebPathForApp(raw: string): string | null {
+  if (raw.length > 2048) return null;
   const own = OWN_LINK.exec(raw);
   if (!own) return null;
   const rest = '/' + raw.slice(own[0].length);

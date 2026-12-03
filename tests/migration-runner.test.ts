@@ -43,6 +43,19 @@ describe('stripOuterTxBoundaries', () => {
     const sql = 'DO $$ BEGIN PERFORM 1; END $$;';
     assert.equal(stripOuterTxBoundaries(sql), sql);
   });
+
+  test('strips a wrapped file with leading comments', () => {
+    const out = stripOuterTxBoundaries('-- a\n/* b */\nBEGIN;\nSELECT 1;\nCOMMIT;\n-- end\n');
+    assert.ok(!/BEGIN|COMMIT/i.test(out));
+    assert.match(out, /SELECT 1/);
+  });
+
+  test('returns quickly on adversarial comment input', () => {
+    const start = Date.now();
+    stripOuterTxBoundaries('/**/'.repeat(5000) + 'x');
+    stripOuterTxBoundaries('/**/'.repeat(30) + 'x');
+    assert.ok(Date.now() - start < 200);
+  });
 });
 
 describe('runPostgresMigrations failure handling (fake client)', () => {
