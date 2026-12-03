@@ -43,6 +43,6 @@ export function useLiveShareSession({ socket, watchPosition }: { socket: Socket 
     shareBattery: intent?.shareBattery ?? false,
     onAutoStop: () => endShare('expired'),
     onError: (err) => endShare(isPermissionDenied(err) ? 'denied' : 'error'),
-    onShareRejected: () => endShare('rejected'),
+    onShareRejected: (code) => endShare(code === 'FEATURE_DISABLED' ? 'disabled' : 'rejected'),
   });
 }

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { api } from '../services/api';
 import { useAuthStore } from './authStore';
-import type { BlockedFlag, BlockListResponse } from '../types/moderation';
+import type { BlockedFlag, BlockedUser, BlockListResponse } from '../types/moderation';
 
 /**
  * Users the signed-in user has blocked, backed by /moderation/blocks.
@@ -10,6 +10,8 @@ import type { BlockedFlag, BlockListResponse } from '../types/moderation';
  */
 interface ModerationState {
   blockedUserIds: string[];
+  /** The same people with display names, as of the last load. A block made since then appears after the next load. */
+  blockedUsers: BlockedUser[];
   loaded: boolean;
   load: () => Promise<void>;
   block: (userId: string) => Promise<void>;
@@ -24,6 +26,7 @@ let writes = 0;
 
 export const useModerationStore = create<ModerationState>((set, get) => ({
   blockedUserIds: [],
+  blockedUsers: [],
   loaded: false,
 
   load: () => {
@@ -36,7 +39,8 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
       .then((res) => {
         // A sign-out or account switch while the request ran makes this snapshot someone else's.
         if (useAuthStore.getState().user?.id !== userId) return;
-        const ids = (res.blocks ?? []).map((b) => b.userId);
+        const blocks = res.blocks ?? [];
+        const ids = blocks.map((b) => b.userId);
         // A write landed while this read ran, so the local list is newer: keep it and read again.
         if (writes !== writesAtStart) {
           set({ loaded: true });
@@ -44,7 +48,7 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
           get().load().catch((err) => console.warn('[moderation] block list reload failed', err));
           return;
         }
-        set({ blockedUserIds: ids, loaded: true });
+        set({ blockedUserIds: ids, blockedUsers: blocks, loaded: true });
       })
       .finally(() => {
         if (inflight?.promise === promise) inflight = null;
@@ -62,7 +66,10 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
   unblock: async (userId) => {
     await api.delete<BlockedFlag>(`/moderation/blocks/${encodeURIComponent(userId)}`);
     writes++;
-    set((s) => ({ blockedUserIds: s.blockedUserIds.filter((id) => id !== userId) }));
+    set((s) => ({
+      blockedUserIds: s.blockedUserIds.filter((id) => id !== userId),
+      blockedUsers: s.blockedUsers.filter((b) => b.userId !== userId),
+    }));
   },
 
   isBlocked: (userId) => !!userId && get().blockedUserIds.includes(userId),

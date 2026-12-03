@@ -154,6 +154,17 @@ describe('FestivalPicker dialog', () => {
     expect(screen.queryByTestId('festival-progress-o')).not.toBeInTheDocument();
   });
 
+  it('drops the schedule badge once the festival has ended', () => {
+    state.festivals = [
+      { ...fest('p', 'Past Fest', -9, -7), scheduleProgress: 'days' },
+      { ...fest('u', 'Next Fest', 10, 12), scheduleProgress: 'days' },
+    ];
+    render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    expect(screen.queryByTestId('festival-progress-p')).not.toBeInTheDocument();
+    expect(screen.getByTestId('festival-progress-u')).toBeInTheDocument();
+  });
+
   it('shows search only above 8 festivals and filters by name or location', () => {
     state.festivals = Array.from({ length: 8 }, (_, i) => fest(`f${i}`, `Fest ${i}`, 10 + i, 12 + i));
     const { unmount } = render(<FestivalPicker />);

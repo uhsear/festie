@@ -35,6 +35,7 @@ import Toaster from '../components/Toaster';
 import SosBanner from '../components/SosBanner';
 import LiveSharePublisher from '../components/LiveSharePublisher';
 import AnnouncementBanner from '../components/AnnouncementBanner';
+import VerifyEmailBanner from '../components/VerifyEmailBanner';
 import BootOverlay from '../components/BootOverlay';
 import FirstRunIntro from '../components/FirstRunIntro';
 import { shouldSkipIntro } from '../lib/pendingInvite';
@@ -353,6 +354,7 @@ function AuthGate() {
   // The app-wide SOS banner sits under the OfflineBanner and takes the inset
   // only when the OfflineBanner is not showing.
   const [sosActive, setSosActive] = useState(false);
+  const [announcementActive, setAnnouncementActive] = useState(false);
   // Screen headers pad by the overlay's height, so no strip covers a header.
   const setTopBannerHeight = useSetTopBannerHeight();
 
@@ -670,7 +672,8 @@ function AuthGate() {
         >
           <OfflineBanner onActiveChange={setBannerActive} />
           <SosBanner padTop={!bannerActive} onActiveChange={setSosActive} />
-          <AnnouncementBanner padTop={!bannerActive && !sosActive} />
+          <AnnouncementBanner padTop={!bannerActive && !sosActive} onActiveChange={setAnnouncementActive} />
+          <VerifyEmailBanner padTop={!bannerActive && !sosActive && !announcementActive} />
         </View>
       )}
       {!loading && <Toaster />}

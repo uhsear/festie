@@ -15,6 +15,7 @@ import {
   mergePreviewText,
   pickSpotifyCandidates,
   updateArtist,
+  verifyArtist,
 } from '../adminArtists';
 
 const res = (status: number, body: unknown) =>
@@ -68,6 +69,15 @@ describe('admin artist routes', () => {
     expect(init.body).toBe(
       JSON.stringify({ expectedUpdatedAt: '2026-01-01T00:00:00.000Z', changes: { addLink: 'https://x.com/hol' } }),
     );
+  });
+
+  it('verifies an artist by id', async () => {
+    const spy = vi.fn(async () => res(200, { data: { artist: { id: 'art 3', verified: true } }, error: null }));
+    vi.stubGlobal('fetch', spy);
+    await expect(verifyArtist('art 3')).resolves.toMatchObject({ verified: true });
+    const [url, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain('/admin/artists/art%203/verify');
+    expect(init.method).toBe('POST');
   });
 
   it('reads the current artist out of a 409 ARTIST_CHANGED', () => {

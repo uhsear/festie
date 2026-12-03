@@ -101,6 +101,7 @@ export * from './lockscreenSaved';
 export * from './sharedPicks';
 export * from './ratingSummary';
 export * from './announcements';
+export * from './verifyEmailBanner';
 export * from './onboarding';
 export * from './introLineup';
 export * from './festivalReady';

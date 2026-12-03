@@ -14,8 +14,12 @@ vi.mock('@festie/shared/services/admin', () => ({
 }));
 
 let waitingRequests: unknown[] = [];
+let artistReviews = 0;
+let openReports = { count: 0, more: false };
 vi.mock('./adminQueries', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./adminQueries')>()),
+  usePendingArtistReviewCount: () => ({ data: artistReviews }),
+  useOpenReportCount: () => ({ data: openReports }),
   useReviewQueue: () => ({ data: { requests: waitingRequests, held: [] } }),
 }));
 
@@ -42,6 +46,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockFetch.mockResolvedValue(dashboard);
   waitingRequests = [];
+  artistReviews = 0;
+  openReports = { count: 0, more: false };
 });
 
 describe('AdminDashboard', () => {
@@ -63,6 +69,16 @@ describe('AdminDashboard', () => {
     renderDashboard();
     await screen.findByText('Statistics');
     expect(screen.queryByText(/waiting for review/)).not.toBeInTheDocument();
+  });
+
+  it('says how many artist review items and reports wait and opens each tab', async () => {
+    artistReviews = 3;
+    openReports = { count: 1, more: false };
+    renderDashboard();
+    await userEvent.click(await screen.findByRole('button', { name: /3 artist review items are waiting/ }));
+    expect(setAdminSearch).toHaveBeenCalledWith({ tab: 'review' });
+    await userEvent.click(screen.getByRole('button', { name: /1 report is open/ }));
+    expect(setAdminSearch).toHaveBeenCalledWith({ tab: 'reports' });
   });
 
   it('marks a failed activity row', async () => {

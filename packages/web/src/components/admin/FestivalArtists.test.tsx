@@ -7,6 +7,7 @@ const listFestivalArtists = vi.fn();
 const searchArtists = vi.fn();
 const listDuplicateArtists = vi.fn();
 const updateArtist = vi.fn();
+const verifyArtist = vi.fn();
 const findSpotifyCandidates = vi.fn();
 const refreshSpotifyDetails = vi.fn();
 const refreshStaleSpotifyDetails = vi.fn();
@@ -17,6 +18,7 @@ vi.mock('@festie/shared/services', async (orig) => ({
   searchArtists: (...a: unknown[]) => searchArtists(...a),
   listDuplicateArtists: (...a: unknown[]) => listDuplicateArtists(...a),
   updateArtist: (...a: unknown[]) => updateArtist(...a),
+  verifyArtist: (...a: unknown[]) => verifyArtist(...a),
   findSpotifyCandidates: (...a: unknown[]) => findSpotifyCandidates(...a),
   refreshSpotifyDetails: (...a: unknown[]) => refreshSpotifyDetails(...a),
   refreshStaleSpotifyDetails: (...a: unknown[]) => refreshStaleSpotifyDetails(...a),
@@ -92,6 +94,21 @@ describe('FestivalArtists', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Refresh old Spotify data' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Possible duplicates' })).toBeTruthy();
+  });
+
+  it('badges an unverified artist, filters to them and verifies one in place', async () => {
+    listFestivalArtists.mockResolvedValue([artist({ verified: false }), artist({ id: 'art-2', name: 'Cyclops', verified: true })]);
+    verifyArtist.mockResolvedValue(artist({ verified: true }));
+    await open();
+    expect(screen.getAllByText('Unverified', { selector: 'span' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Unverified' }));
+    expect(screen.queryByText('Cyclops')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Unverified' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Avello, edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Verify Avello' }));
+    await waitFor(() => expect(verifyArtist).toHaveBeenCalledWith('art-1'));
+    expect(await screen.findByText('Verified')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Verify Avello' })).toBeNull();
   });
 
   it('expands a row in place and saves that row on its own', async () => {

@@ -6,11 +6,12 @@ import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { PRIVACY_COPY } from '@festie/shared/constants';
+import { useModerationStore } from '@festie/shared/stores/moderationStore';
+import { MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
 
 const mockToast = vi.fn();
 vi.mock('../../lib/toastContext', () => ({
-  useToast: () => ({ toast: mockToast }),
+  useToast: () => ({ toast: mockToast, toastError: vi.fn() }),
 }));
 
 const mockFetchStatus = vi.fn();
@@ -34,9 +35,24 @@ beforeEach(() => {
   useLiveLocationStore.setState({ shareIntent: null });
   useCrewStore.setState({ crews: [], activeCrew: null, crewStatuses: [] });
   useUIStore.setState({ offlineMode: false });
+  useModerationStore.setState({ load: vi.fn().mockResolvedValue(undefined), unblock: vi.fn().mockResolvedValue(undefined), blockedUsers: [] });
 });
 
 describe('PrivacySection', () => {
+  it('shows the empty state when nobody is blocked', async () => {
+    render(<PrivacySection />);
+    expect(await screen.findByText(MODERATION_COPY.blockedListEmpty)).toBeInTheDocument();
+  });
+
+  it('lists blocked people and unblocks one', async () => {
+    useModerationStore.setState({
+      blockedUsers: [{ userId: 'u2', username: 'bob', name: 'Bob B', createdAt: '2026-11-26T00:00:00.000Z' }],
+    });
+    render(<PrivacySection />);
+    await userEvent.click(await screen.findByRole('button', { name: `${MODERATION_COPY.unblockAction} Bob B` }));
+    expect(useModerationStore.getState().unblock).toHaveBeenCalledWith('u2');
+  });
+
   it('renders the six labels and both guarantee lines', async () => {
     render(<PrivacySection />);
     await waitFor(() => expect(mockFetchStatus).toHaveBeenCalled());

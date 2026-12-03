@@ -19,6 +19,7 @@ import FestivalDayBanner from '../features/FestivalDayBanner';
 import SosBanner from '../features/SosBanner';
 import SosDock from './SosDock';
 import AnnouncementBanner from '../features/AnnouncementBanner';
+import VerifyEmailBanner from '../features/VerifyEmailBanner';
 import LiveLocationSharing from '../crew/LiveLocationSharing';
 import Onboarding from '../features/Onboarding';
 import JoinCrewSheet from '../crew/JoinCrewSheet';
@@ -215,6 +216,7 @@ export default function AppShell() {
         <OfflineBanner />
         <SosBanner />
         <AnnouncementBanner />
+        <VerifyEmailBanner />
         <LiveLocationSharing />
 
         {showDayBanner && <FestivalDayBanner />}

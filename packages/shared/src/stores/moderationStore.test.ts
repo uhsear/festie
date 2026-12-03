@@ -12,7 +12,7 @@ const mockApi = api as unknown as Record<'get' | 'post' | 'delete', ReturnType<t
 
 describe('moderationStore', () => {
   beforeEach(() => {
-    useModerationStore.setState({ blockedUserIds: [], loaded: false });
+    useModerationStore.setState({ blockedUserIds: [], blockedUsers: [], loaded: false });
     useAuthStore.setState({ user: null });
     Object.values(mockApi).forEach((m) => m.mockReset());
   });
@@ -58,6 +58,17 @@ describe('moderationStore', () => {
     mockApi.post.mockRejectedValue(new Error('offline'));
     await expect(useModerationStore.getState().block('u2')).rejects.toThrow('offline');
     expect(useModerationStore.getState().blockedUserIds).toEqual([]);
+  });
+
+  it('load keeps the display names and unblock removes the person from the list', async () => {
+    useAuthStore.setState({ user: { id: 'u1' } as never });
+    const bob = { userId: 'u2', username: 'bob', name: 'Bob B', createdAt: '2026-11-26T00:00:00.000Z' };
+    mockApi.get.mockResolvedValue({ blocks: [bob] });
+    await useModerationStore.getState().load();
+    expect(useModerationStore.getState().blockedUsers).toEqual([bob]);
+    mockApi.delete.mockResolvedValue({ blocked: false });
+    await useModerationStore.getState().unblock('u2');
+    expect(useModerationStore.getState().blockedUsers).toEqual([]);
   });
 
   it('isBlocked is false for a missing id', () => {

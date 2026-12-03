@@ -74,6 +74,7 @@ export function resetAllStores(): void {
     onlineUsers: [],
     toasts: [],
     crewBadgeSeen: {},
+    verifyBannerDismissed: false,
   });
   useInboxStore.setState({ items: [], seenAt: null, loaded: false, loading: false, error: null });
   useFestivalModeStore.setState({ lowPowerMode: false });
@@ -90,7 +91,7 @@ export function resetAllStores(): void {
     error: null,
   });
   useFollowStore.setState({ festivalIds: [], loaded: false });
-  useModerationStore.setState({ blockedUserIds: [], loaded: false });
+  useModerationStore.setState({ blockedUserIds: [], blockedUsers: [], loaded: false });
   void clearPersistedFailed();
   // Drop any pending offline writes so user A's unsynced mutations can't replay
   // under user B's session on a shared device (the RN queue; web clears its own

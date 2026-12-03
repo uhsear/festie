@@ -145,7 +145,7 @@ export default function LiveSharePublisher() {
 
   // 'background' and 'low-power' get an inline notice in CrewLiveLocation.
   useEffect(() => {
-    if (shareEndedReason !== 'expired' && shareEndedReason !== 'error' && shareEndedReason !== 'denied') return;
+    if (!shareEndedReason || shareEndedReason === 'background' || shareEndedReason === 'low-power' || shareEndedReason === 'user') return;
     Alert.alert('Sharing stopped', liveShareEndedText(shareEndedReason));
     clearShareEnded();
   }, [shareEndedReason, clearShareEnded]);

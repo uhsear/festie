@@ -82,6 +82,8 @@ export interface UIState {
   crewBadgeSeen: Record<string, CrewBadgeSeen>;
   /** Mobile: asks AuthGate to replay the first-run intro. Not persisted. */
   introReplay: boolean;
+  /** Verify-email banner dismissed. Not persisted: it comes back on the next launch while the email stays unverified. */
+  verifyBannerDismissed: boolean;
 }
 
 interface UIActions {
@@ -110,6 +112,7 @@ interface UIActions {
   setHapticsEnabled: (enabled: boolean) => void;
   setWrapShowHandle: (v: boolean) => void;
   setIntroReplay: (v: boolean) => void;
+  dismissVerifyBanner: () => void;
   /** Merge `patch` into the crew's seen entry; pollIds keeps the newest 100. */
   markCrewBadgeSeen: (crewId: string, patch: Partial<CrewBadgeSeen>) => void;
 }
@@ -132,6 +135,7 @@ const uiStore: StateCreator<UIStore> = (set, get) => ({
   wrapShowHandle: false,
   crewBadgeSeen: {},
   introReplay: false,
+  verifyBannerDismissed: false,
 
   setDetailSet: (detailSet: FestivalSet | null) => {
     set({ detailSet });
@@ -230,6 +234,10 @@ const uiStore: StateCreator<UIStore> = (set, get) => ({
 
   setIntroReplay: (introReplay: boolean) => {
     set({ introReplay });
+  },
+
+  dismissVerifyBanner: () => {
+    set({ verifyBannerDismissed: true });
   },
 
   markCrewBadgeSeen: (crewId: string, patch: Partial<CrewBadgeSeen>) => {

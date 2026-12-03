@@ -22,6 +22,9 @@ export const adminKeys = {
   crews: ['admin', 'crews'] as const,
   artistSearch: (q: string) => ['admin', 'artist-search', q] as const,
   openReports: ['admin', 'open-reports'] as const,
+  // Under the keys the Reports and Artist review tabs invalidate, so a decision refreshes the badge.
+  openReportCount: ['admin', 'reports', 'open-count'] as const,
+  artistReviewCount: ['admin', 'artist-review', 'count'] as const,
   audit: (filters: unknown, cursor: unknown) => ['admin', 'audit', filters, cursor] as const,
   analytics: (festivalId?: string | null) => ['admin', 'analytics', festivalId ?? 'all'] as const,
   growth: ['admin', 'growth'] as const,
@@ -77,6 +80,28 @@ export function useArtistReview(offset: number, limit: number) {
   return useQuery({
     queryKey: [...adminKeys.artistReview, offset, limit] as const,
     queryFn: () => fetchArtistReview('pending', limit, offset),
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
+/** How many artist review items wait (GET /admin/artists/review, one row, the total). */
+export function usePendingArtistReviewCount(enabled = true) {
+  return useQuery({
+    queryKey: adminKeys.artistReviewCount,
+    queryFn: () => fetchArtistReview('pending', 1, 0),
+    select: (page) => page.total,
+    enabled,
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
+/** How many reports are open. `more` is true when a next page exists, so the count is a floor. */
+export function useOpenReportCount(enabled = true) {
+  return useQuery({
+    queryKey: adminKeys.openReportCount,
+    queryFn: () => fetchAdminReports('open'),
+    select: (page) => ({ count: page.items.length, more: page.nextCursor !== null }),
+    enabled,
     ...ADMIN_QUERY_OPTIONS,
   });
 }
