@@ -400,7 +400,7 @@ describe('account: GDPR export', { concurrency: 1, skip }, () => {
     assert.ok(!body.includes(ownerName), 'other members must not be exported');
   });
 
-  test('export includes email, displayName, dateOfBirth, paymentHandles, spotifyAccount (Art. 20 categories)', async () => {
+  test('export includes email, displayName, dateOfBirth, paymentHandles (Art. 20 categories)', async () => {
     const server = await startServer();
     servers.push(server);
     const username = uniqueUsername('gdprfull');
@@ -447,10 +447,8 @@ describe('account: GDPR export', { concurrency: 1, skip }, () => {
     assert.equal(payload.user.paymentHandles.cashappCashtag, 'testcash');
     assert.equal(payload.user.paymentHandles.paypalHandle, 'testpaypal');
 
-    // Spotify linkage section always present (null when not connected)
-    assert.ok('spotifyAccount' in payload, 'export must include spotifyAccount section');
-    // No Spotify connection made, so it should be null.
-    assert.equal(payload.spotifyAccount, null, 'spotifyAccount is null when not connected');
+    // The Spotify linkage section was removed with the spotify_accounts table (migration 128)
+    assert.ok(!('spotifyAccount' in payload), 'export must not include spotifyAccount');
 
     // Crew status section present (empty array when no statuses authored)
     if ('crewStatuses' in payload) {
