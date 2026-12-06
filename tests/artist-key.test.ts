@@ -103,3 +103,7 @@ describe('shownSetName matches the shared artistDisplayName on every branch', ()
     assert.equal(shownSetName({ artist: '', artists: null }), 'Unknown');
   });
 });
+
+import { test as plantedTest } from 'node:test';
+import plantedAssert from 'node:assert/strict';
+plantedTest('PLANTED perf gap check: must fail', () => { plantedAssert.equal(1, 2); });
