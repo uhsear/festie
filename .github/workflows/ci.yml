@@ -509,11 +509,15 @@ jobs:
         run: |
           python3 -m pip install --user pipx
           python3 -m pipx ensurepath
+      - name: Locate pipx cache directory
+        id: pipxdir
+        # The runner ships pipx with PIPX_HOME=/opt/pipx, not ~/.local/pipx.
+        run: echo "dir=$(pipx environment --value PIPX_HOME)/.cache" >> "$GITHUB_OUTPUT"
       - name: Cache semgrep pipx environment
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.local/pipx/.cache
-          key: ${{ runner.os }}-pipx-semgrep-1.166.0
+          path: ${{ steps.pipxdir.outputs.dir }}
+          key: ${{ runner.os }}-pipx-semgrep-1.166.0-v2
       - name: Semgrep scan (React + OWASP Top Ten)
         # Pinned for determinism + faster, cached resolution (P9).
         run: pipx run semgrep==1.166.0 scan --config=p/react --config=p/owasp-top-ten --error packages/
