@@ -47,11 +47,15 @@ jobs:
               - 'packages/shared/**'
               - 'packages/pnpm-lock.yaml'
               - 'packages/package.json'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/pnpm-setup/**'
             mobile:
               - 'packages/mobile/**'
               - 'packages/shared/**'
               - 'packages/pnpm-lock.yaml'
               - 'packages/package.json'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/pnpm-setup/**'
 
   secrets:
     runs-on: ubuntu-latest
