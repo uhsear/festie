@@ -41,14 +41,20 @@ status_bar() {
 flow() {
   local file=$1 attempt
   shift
-  for attempt in 1 2; do
+  for attempt in 1 2 3; do
     if MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$UDID" test "$@" \
       --test-output-dir="$DEBUG/maestro" --debug-output="$DEBUG/maestro" --flatten-debug-output \
       "$FLOWS/$file"; then
       return 0
     fi
     xcrun simctl io "$UDID" screenshot "$DEBUG/failed-$(basename "${file%.yaml}")-$attempt.png" >/dev/null 2>&1 || true
-    [ "$attempt" = 1 ] && { echo "::warning::Maestro $file failed; retrying once after 15 s"; sleep 15; }
+    [ "$attempt" != 3 ] && {
+      echo "::warning::Maestro $file failed (attempt $attempt); restarting the driver and retrying after 20 s"
+      # Run 1 hit "iOS driver not ready in time", then a dead launch: stop the half-started runner.
+      xcrun simctl terminate "$UDID" dev.mobile.maestro-driver-iosUITests.xctrunner >/dev/null 2>&1 || true
+      pkill -f maestro-driver >/dev/null 2>&1 || true
+      sleep 20
+    }
   done
   return 1
 }
@@ -96,6 +102,11 @@ xcrun simctl privacy "$UDID" grant location us.festie.app || true
 device_fix
 SHOTS_API_ORIGIN=http://127.0.0.1:4000 node --import tsx/esm scripts/staging/drive-demo-crew.ts > "$ROOT/crew-dots.log" 2>&1 &
 dots_pid=$!
+
+# Warm the app once outside Maestro so a slow first launch does not eat the driver's window.
+xcrun simctl launch "$UDID" us.festie.app >/dev/null 2>&1 || true
+sleep 20
+xcrun simctl terminate "$UDID" us.festie.app >/dev/null 2>&1 || true
 
 if ! flow store-shots-login.yaml -e SHOTS_USERNAME="$SHOTS_USERNAME" -e SHOTS_PASSWORD="$SHOTS_PASSWORD"; then
   echo "::error::Sign-in failed, so no screen can be captured"
