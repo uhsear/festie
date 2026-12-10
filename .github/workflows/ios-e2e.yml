@@ -108,7 +108,7 @@ jobs:
           test -n "$TEST_USERNAME" || { echo "::error::TEST_USERNAME is not configured"; exit 1; }
           test -n "$TEST_PASSWORD" || { echo "::error::TEST_PASSWORD is not configured"; exit 1; }
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
@@ -413,7 +413,7 @@ jobs:
       - name: Publish Maestro test results
         if: always() && env.RUN_MAESTRO == 'true'
         continue-on-error: true
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
         with:
           name: iOS Maestro Results
           path: packages/mobile/maestro-ios-*report.xml
