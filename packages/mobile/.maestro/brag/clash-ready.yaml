@@ -1,0 +1,19 @@
+# Brag capture helper: open the Picks tab and bring the clash card's Keep buttons into view.
+appId: us.festie.app
+---
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: "festie://picks"
+      - tapOn:
+          text: "^Open$"
+          optional: true
+      - extendedWaitUntil:
+          visible: "Schedule clash"
+          timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: "Keep Cobalt Pantry.*"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 4000

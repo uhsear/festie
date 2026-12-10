@@ -1,0 +1,21 @@
+# Brag clip C2 (recorded): tap an empty spot on the map, name the meeting point and add it.
+# The live dots keep the map from settling, so taps skip Maestro's settle wait.
+appId: us.festie.app
+---
+- tapOn:
+    point: "62%,38%"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: "mp-label-input"
+    timeout: 30000
+- tapOn:
+    id: "mp-label-input"
+- inputText: "Meet at the lemonade cart"
+- tapOn:
+    id: "mp-location-input"
+- inputText: "East path"
+- hideKeyboard
+- tapOn: "Add meeting point"
+- waitForAnimationToEnd:
+    timeout: 5000

@@ -1,0 +1,25 @@
+# Brag clip E (recorded): a quick scroll down the lineup and back.
+appId: us.festie.app
+---
+- swipe:
+    start: 50%, 80%
+    end: 50%, 25%
+    duration: 400
+- swipe:
+    start: 50%, 80%
+    end: 50%, 25%
+    duration: 400
+- swipe:
+    start: 50%, 80%
+    end: 50%, 25%
+    duration: 400
+- swipe:
+    start: 50%, 25%
+    end: 50%, 85%
+    duration: 500
+- swipe:
+    start: 50%, 25%
+    end: 50%, 85%
+    duration: 500
+- waitForAnimationToEnd:
+    timeout: 3000

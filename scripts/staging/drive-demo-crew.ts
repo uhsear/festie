@@ -17,9 +17,9 @@ import { CREW_FIXES, MEETING_POINT, PEOPLE } from './seed-demo-festival';
 
 const CREW = 'demo-crew-orchard';
 const EVERY_MS = 20_000;
-// Metres east and north of the meeting point. The seed puts these four within 10 m of the pin,
-// where their map dots cover it. A 20 m ring leaves the pin in view between them.
-const AROUND_PIN: Record<string, [number, number]> = { ben: [20, 8], cleo: [-19, -9], mika: [9, -21], tomas: [-10, 20] };
+// Metres east and north of the meeting point. Brag capture: spread all five across the site, at
+// least 45 m from every stage pin, amenity and the meeting point, so no dot or label overlaps.
+const AROUND_PIN: Record<string, [number, number]> = { ava: [-100, 15], ben: [70, 45], cleo: [-60, -85], mika: [40, -100], tomas: [-5, 60] };
 
 function position(key: string): { lat: number; lng: number } {
   const ring = AROUND_PIN[key];

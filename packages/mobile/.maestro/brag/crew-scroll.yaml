@@ -1,0 +1,19 @@
+# Brag clip B (recorded): scroll the crew plan slowly down to the "Up next" card.
+appId: us.festie.app
+---
+- swipe:
+    start: 50%, 75%
+    end: 50%, 50%
+    duration: 1800
+- swipe:
+    start: 50%, 75%
+    end: 50%, 50%
+    duration: 1800
+- scrollUntilVisible:
+    element:
+      text: "Up next"
+    speed: 20
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000

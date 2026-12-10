@@ -250,7 +250,7 @@ jobs:
           SHOTS_PASSWORD="Aa1-$(openssl rand -hex 12)"
           echo "::add-mask::$SHOTS_PASSWORD"
           echo "SHOTS_PASSWORD=$SHOTS_PASSWORD" >> "$GITHUB_ENV"
-          SLOT=$(node -e 'const t = new Date(Date.now() + 8 * 60_000); t.setUTCSeconds(0, 0); while (t.getUTCMinutes() !== 41) t.setTime(t.getTime() + 60_000); console.log(t.toISOString())')
+          SLOT=$(node -e 'const t = new Date(Date.now() + 1 * 60_000); t.setUTCSeconds(0, 0); while (t.getUTCMinutes() !== 41) t.setTime(t.getTime() + 60_000); console.log(t.toISOString())')
           SEEDED=$(SHOTS_API_ORIGIN=http://127.0.0.1:4000 SHOTS_PASSWORD="$SHOTS_PASSWORD"             node --import tsx/esm scripts/staging/seed-store-shots-android.ts --now "$SLOT" | tail -n 1)
           echo "$SEEDED"
           ZONE=$(node -p 'JSON.parse(process.argv[1]).timeZone' "$SEEDED")
@@ -275,43 +275,14 @@ jobs:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
           UDID: ${{ steps.sim.outputs.udid }}
           SEED_DATABASE_URL: postgresql://localhost/${{ env.SHOTS_DB_NAME }}
-        run: bash scripts/store-media/ios-capture.sh
-
-      # App Store Connect rejects an alpha channel and any size it does not list.
-      - name: Check dimensions and strip alpha
-        run: |
-          fail=0
-          for f in shots/*.png; do
-            if [ "$(sips -g hasAlpha "$f" | awk '/hasAlpha/ {print $2}')" = "yes" ]; then
-              sips -s format jpeg -s formatOptions 100 "$f" --out "$f.jpg" >/dev/null
-              sips -s format png "$f.jpg" --out "$f" >/dev/null
-              rm "$f.jpg"
-            fi
-            W=$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}')
-            H=$(sips -g pixelHeight "$f" | awk '/pixelHeight/ {print $2}')
-            A=$(sips -g hasAlpha "$f" | awk '/hasAlpha/ {print $2}')
-            echo "$f ${W}x${H} alpha=$A"
-            if [ "$W" != "1320" ] || [ "$H" != "2868" ] || [ "$A" != "no" ]; then fail=1; fi
-          done
-          test "$fail" = 0 || { echo "::error::A screenshot is not 1320x2868 without alpha"; exit 1; }
-
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-store-shots
-          path: |
-            shots/*.png
-            shots/facts.json
-          retention-days: 3
-          if-no-files-found: error
+        run: bash scripts/store-media/ios-brag.sh
 
       # Maestro writes the typed password into its command logs, so publish only its screenshots.
       - name: Upload raw App Preview footage
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-preview-raw
+          name: ios-brag-raw
           path: video/raw/*.mp4
           retention-days: 3
           if-no-files-found: ignore
