@@ -5,10 +5,12 @@ appId: us.festie.app
     start: 50%, 75%
     end: 50%, 50%
     duration: 1800
+    waitToSettleTimeoutMs: 300
 - swipe:
     start: 50%, 75%
     end: 50%, 50%
     duration: 1800
+    waitToSettleTimeoutMs: 300
 - scrollUntilVisible:
     element:
       text: "Up next"

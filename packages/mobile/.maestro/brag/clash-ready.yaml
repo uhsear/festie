@@ -1,15 +1,15 @@
-# Brag capture helper: open the Picks tab and bring the clash card's Keep buttons into view.
+# Brag capture helper: open the Picks tab scrolled to the clash cards (show=clashes).
 appId: us.festie.app
 ---
 - retry:
     maxRetries: 3
     commands:
-      - openLink: "festie://picks"
+      - openLink: "festie://picks?show=clashes"
       - tapOn:
           text: "^Open$"
           optional: true
       - extendedWaitUntil:
-          visible: "Schedule clash"
+          visible: "Keep Ninth Floor Collective.*"
           timeout: 30000
 - scrollUntilVisible:
     element:

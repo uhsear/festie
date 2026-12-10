@@ -113,6 +113,8 @@ if ! flow store-shots-login.yaml -e SHOTS_USERNAME="$SHOTS_USERNAME" -e SHOTS_PA
   exit 1
 fi
 
+flow brag/dismiss-banner.yaml || true
+
 wait_s=$((SHOTS_CAPTURE_EPOCH - $(date +%s)))
 echo "Waiting ${wait_s} s for the 9:41 PM capture slot"
 [ "$wait_s" -gt 0 ] && sleep "$wait_s"
@@ -126,7 +128,12 @@ if flow brag/clash-ready.yaml; then record a-clash brag/clash-keep.yaml; else rc
 # C: the map with the spread crew dots, then a new meeting pin.
 device_fix
 if flow store-android/map-open.yaml; then
-  record c-map store-android/hold.yaml -e WAIT='.*'
+  # Maestro's hold flow waited 10 minutes on the live map, so record this one with a plain sleep.
+  status_bar
+  xcrun simctl io "$UDID" recordVideo --codec h264 --force "$RAW_VIDEO/c-map.mp4" &
+  map_pid=$!
+  sleep 12
+  kill -INT "$map_pid"; wait "$map_pid" || true
   record c-pin brag/map-pin.yaml
 else
   rc=1

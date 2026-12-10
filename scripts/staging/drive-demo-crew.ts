@@ -18,8 +18,8 @@ import { CREW_FIXES, MEETING_POINT, PEOPLE } from './seed-demo-festival';
 const CREW = 'demo-crew-orchard';
 const EVERY_MS = 20_000;
 // Metres east and north of the meeting point. Brag capture: spread all five across the site, at
-// least 45 m from every stage pin, amenity and the meeting point, so no dot or label overlaps.
-const AROUND_PIN: Record<string, [number, number]> = { ava: [-100, 15], ben: [70, 45], cleo: [-60, -85], mika: [40, -100], tomas: [-5, 60] };
+// least 60 m from every stage pin, label, amenity and the meeting point (run 2 map frame).
+const AROUND_PIN: Record<string, [number, number]> = { ava: [-90, 90], ben: [60, 110], cleo: [-195, -110], mika: [-60, -115], tomas: [45, -110] };
 
 function position(key: string): { lat: number; lng: number } {
   const ring = AROUND_PIN[key];

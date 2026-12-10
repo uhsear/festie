@@ -5,21 +5,26 @@ appId: us.festie.app
     start: 50%, 80%
     end: 50%, 25%
     duration: 400
+    waitToSettleTimeoutMs: 300
 - swipe:
     start: 50%, 80%
     end: 50%, 25%
     duration: 400
+    waitToSettleTimeoutMs: 300
 - swipe:
     start: 50%, 80%
     end: 50%, 25%
     duration: 400
+    waitToSettleTimeoutMs: 300
 - swipe:
     start: 50%, 25%
     end: 50%, 85%
     duration: 500
+    waitToSettleTimeoutMs: 300
 - swipe:
     start: 50%, 25%
     end: 50%, 85%
     duration: 500
+    waitToSettleTimeoutMs: 300
 - waitForAnimationToEnd:
     timeout: 3000

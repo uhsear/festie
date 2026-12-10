@@ -1,0 +1,8 @@
+# Brag capture helper: close the "confirm your email" banner so it stays out of every clip.
+appId: us.festie.app
+---
+- tapOn:
+    text: "Dismiss"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
