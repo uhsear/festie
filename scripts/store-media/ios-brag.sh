@@ -119,10 +119,7 @@ wait_s=$((SHOTS_CAPTURE_EPOCH - $(date +%s)))
 echo "Waiting ${wait_s} s for the 9:41 PM capture slot"
 [ "$wait_s" -gt 0 ] && sleep "$wait_s"
 
-# E: lineup scroll (changes nothing).
-if link festie://cards 'Ninth Floor Collective.*'; then record e-lineup brag/lineup-scroll.yaml; else rc=1; fi
-# B: crew plan.
-if link festie://crew-plan 'Meet up.*'; then record b-crew brag/crew-scroll.yaml; else rc=1; fi
+# E (lineup) and B (crew plan) came out clean in run 48458588449, so this run skips them.
 # A: the clash card, then Keep one. Both clash picks are Must in the seed.
 if flow brag/clash-ready.yaml; then record a-clash brag/clash-keep.yaml; else rc=1; fi
 # C: the map with the spread crew dots, then a new meeting pin.

@@ -1,6 +1,7 @@
 # Brag clip A (recorded): the clash card is on screen; keep Ninth Floor Collective, Cobalt Pantry clears.
 appId: us.festie.app
 ---
+- assertVisible: "Schedule clash"
 - tapOn:
     text: "Keep Ninth Floor Collective.*"
     waitToSettleTimeoutMs: 300

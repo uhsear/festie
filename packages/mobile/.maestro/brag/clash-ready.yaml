@@ -11,9 +11,13 @@ appId: us.festie.app
       - extendedWaitUntil:
           visible: "Keep Ninth Floor Collective.*"
           timeout: 30000
+# Run 3 ended with the card hidden under the header: bring its heading to the middle first.
 - scrollUntilVisible:
     element:
-      text: "Keep Cobalt Pantry.*"
+      text: "Schedule clash"
+    direction: UP
+    centerElement: true
     timeout: 20000
+- assertVisible: "Keep Cobalt Pantry.*"
 - waitForAnimationToEnd:
     timeout: 4000
