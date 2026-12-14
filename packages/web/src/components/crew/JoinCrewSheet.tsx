@@ -4,6 +4,7 @@ import { useFestivalStore } from '@festie/shared/stores';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useInvitePreview, useJoinCrewByInvite } from '@festie/shared/hooks';
 import { crewCopy, describeInvitePreview, inviteIsDead, inviteStatusMessage } from '@festie/shared/utils';
+import { AUTH_COPY } from '@festie/shared/constants';
 import { useToast } from '../../lib/toastContext';
 import Sheet from '../ui/Sheet';
 import Dialog from '../ui/Dialog';
@@ -33,6 +34,7 @@ export default function JoinCrewSheet({ code, onClose }: JoinCrewSheetProps) {
   const lines = preview ? describeInvitePreview(preview) : null;
   const full = preview?.spotsLeft === 0;
   const unusable = inviteIsDead(status);
+  const checking = status === 'loading';
   const switchNote =
     preview?.festivalId && preview.festivalName && preview.festivalId !== currentFestivalId
       ? `Joining switches you to ${preview.festivalName}.`
@@ -74,7 +76,8 @@ export default function JoinCrewSheet({ code, onClose }: JoinCrewSheetProps) {
       <div className="space-y-1 text-sm text-text-secondary">
         {lines?.festivalLine && <p>{lines.festivalLine}</p>}
         {lines?.ownerLine && <p>{lines.ownerLine}</p>}
-        {!unusable && !full && <p>Crew members can see your picks and your status.</p>}
+        {checking && <p role="status">{AUTH_COPY.inviteChecking}</p>}
+        {!unusable && !full && !checking && <p>Crew members can see your picks and your status.</p>}
         {switchNote && <p>{switchNote}</p>}
         {statusMessage && <p role="status">{statusMessage}</p>}
         {joinError && <p role="alert">{joinError}</p>}
@@ -92,7 +95,7 @@ export default function JoinCrewSheet({ code, onClose }: JoinCrewSheetProps) {
             <Button
               type="button"
               className="flex-1"
-              disabled={full}
+              disabled={full || checking}
               isLoading={busy}
               onClick={handleJoin}
             >

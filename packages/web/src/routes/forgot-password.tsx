@@ -26,10 +26,19 @@ function ForgotPasswordPageInner() {
   const [emailError, setEmailError] = useState('');
   const [serverError, setServerError] = useState('');
   const successHeadingRef = useRef<HTMLHeadingElement>(null);
+  const retryEmail = useRef(false);
 
   // The submit button unmounts on success, so move focus to the new heading.
+  // "Use a different email" unmounts its own button, so focus the email field again.
   useEffect(() => {
-    if (submitted) successHeadingRef.current?.focus();
+    if (submitted) {
+      successHeadingRef.current?.focus();
+    } else if (retryEmail.current) {
+      retryEmail.current = false;
+      const field = document.getElementById('forgot-email') as HTMLInputElement | null;
+      field?.focus();
+      field?.select();
+    }
   }, [submitted]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -40,7 +49,11 @@ function ForgotPasswordPageInner() {
   };
 
   const validate = () => {
-    const message = !email ? 'Email is required' : !/^\S+@\S+\.[a-zA-Z]{2,}$/.test(email) ? 'Invalid email address' : '';
+    const message = !email
+      ? AUTH_COPY.forgotEmailRequired
+      : !/^\S+@\S+\.[a-zA-Z]{2,}$/.test(email)
+        ? AUTH_COPY.forgotEmailInvalid
+        : '';
     if (!message) return true;
     setEmailError(message);
     document.getElementById('forgot-email')?.focus();
@@ -61,6 +74,8 @@ function ForgotPasswordPageInner() {
       // from before the request failed.
       const msg = mapErrorToUserMessage(err, "We couldn't send the reset link right now. Please try again in a moment.");
       setServerError(msg);
+      // The submit button was disabled while the request ran, so focus fell to the page.
+      document.getElementById('forgot-email')?.focus();
     }
   };
 
@@ -90,10 +105,10 @@ function ForgotPasswordPageInner() {
               onChange={handleChange}
               error={emailError}
               placeholder="you@example.com"
-              disabled={isLoading}
-              helperText="We'll send you a link to reset your password"
+              readOnly={isLoading}
+              aria-describedby="forgot-hint"
             />
-            <p className="text-xs text-text-muted">{AUTH_COPY.forgotUsernameHint}</p>
+            <p id="forgot-hint" className="text-xs text-text-muted">{AUTH_COPY.forgotUsernameHint}</p>
 
             {serverError && !emailError && (
               <div role="alert" className="p-3 bg-accent-coral/10 border border-accent-coral/30 rounded-xl text-sm text-[var(--color-text-danger)]">
@@ -109,8 +124,6 @@ function ForgotPasswordPageInner() {
           // Success message
           <div
             className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4 dialog-enter"
-            role="status"
-            aria-live="polite"
           >
             <div className="flex justify-center">
               <CheckCircle className="w-12 h-12 text-accent-green" aria-hidden="true" />
@@ -122,7 +135,10 @@ function ForgotPasswordPageInner() {
               <p className="text-text-muted text-xs">{AUTH_COPY.forgotSentHint}</p>
             </div>
 
-            <Button variant="secondary" fullWidth onClick={() => setSubmitted(false)}>
+            <Button variant="secondary" fullWidth onClick={() => {
+                retryEmail.current = true;
+                setSubmitted(false);
+              }}>
               {AUTH_COPY.useDifferentEmail}
             </Button>
           </div>
@@ -132,13 +148,13 @@ function ForgotPasswordPageInner() {
           {AUTH_COPY.noEmailHint.split(AUTH_COPY.supportEmail).map((part, i) =>
             i === 0 ? (
               <React.Fragment key={i}>
-                {part}
-                <a href={`mailto:${AUTH_COPY.supportEmail}`} className="text-accent-aqua underline underline-offset-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua">
+                <span className="block">{part}</span>
+                <a href={`mailto:${AUTH_COPY.supportEmail}`} className="flex min-h-11 items-center justify-center text-accent-aqua underline underline-offset-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua">
                   {AUTH_COPY.supportEmail}
                 </a>
               </React.Fragment>
             ) : (
-              part
+              <span key={i} className="block">{part.trimStart()}</span>
             ),
           )}
         </p>

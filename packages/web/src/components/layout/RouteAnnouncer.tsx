@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { useFestivalStore } from '@festie/shared/stores';
+import { INBOX_COPY } from '@festie/shared/constants';
 
 const ROUTE_TITLES: Record<string, { page: string; festival: boolean }> = {
   '/': { page: 'Schedule', festival: true },
@@ -19,7 +20,7 @@ const ROUTE_TITLES: Record<string, { page: string; festival: boolean }> = {
   '/map': { page: 'Map', festival: true },
   '/rate': { page: 'Rate sets', festival: true },
   '/caught': { page: 'Sets caught', festival: true },
-  '/inbox': { page: 'Inbox', festival: false },
+  '/inbox': { page: INBOX_COPY.title, festival: false },
   '/friend-picks': { page: 'Friend picks', festival: true },
   '/p': { page: 'Shared plan', festival: false },
   '/signup/finish': { page: 'Finish sign-up', festival: false },
@@ -27,7 +28,7 @@ const ROUTE_TITLES: Record<string, { page: string; festival: boolean }> = {
   '/verify-email': { page: 'Confirm email', festival: false },
   '/login': { page: 'Sign in', festival: false },
   '/register': { page: 'Create account', festival: false },
-  '/forgot-password': { page: 'Reset password', festival: false },
+  '/forgot-password': { page: 'Forgot password', festival: false },
 };
 
 export function routeTitle(pathname: string): { page: string; festival: boolean } {

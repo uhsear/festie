@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -243,6 +243,7 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label', 600),
     color: t.colors.accent.aqua,
   },
+  iosPickerDoneButton: { minHeight: 44, minWidth: 44, alignItems: 'flex-end' as const, justifyContent: 'center' as const },
 }));
 
 export default function RegisterScreen() {
@@ -271,6 +272,11 @@ export default function RegisterScreen() {
       setError(null);
     }, [setError]),
   );
+
+  // accessibilityLiveRegion is Android-only, so tell VoiceOver about an error directly.
+  useEffect(() => {
+    if (error) AccessibilityInfo.announceForAccessibility(error);
+  }, [error]);
 
   const usernameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
@@ -338,6 +344,15 @@ export default function RegisterScreen() {
     Keyboard.dismiss();
     if (Platform.OS === 'android') openAndroidPicker();
     else setShowIosPicker(true);
+  };
+
+  const closeIosPicker = () => {
+    // Commit the date the spinner shows, so what is displayed is what is saved.
+    if (!dob) {
+      setDob(defaultDob);
+      clearError('dateOfBirth');
+    }
+    setShowIosPicker(false);
   };
 
   const handleRegister = async () => {
@@ -434,6 +449,7 @@ export default function RegisterScreen() {
             clearError('username');
           }}
           autoCapitalize="none"
+          autoCorrect={false}
           autoComplete="username-new"
           textContentType="username"
           returnKeyType="next"
@@ -672,7 +688,7 @@ export default function RegisterScreen() {
           onRequestClose={() => setShowIosPicker(false)}
           accessibilityViewIsModal
         >
-          <Pressable style={styles.iosModalOverlay} onPress={() => setShowIosPicker(false)}>
+          <Pressable style={styles.iosModalOverlay} onPress={closeIosPicker}>
             <Pressable
               style={[styles.iosPickerCard, { paddingBottom: t.spacing[6] + insets.bottom }]}
               // Prevent overlay tap-through closing when tapping the card itself.
@@ -681,13 +697,9 @@ export default function RegisterScreen() {
               <View style={styles.iosPickerHeader}>
                 <Text style={styles.iosPickerLabel}>Date of birth</Text>
                 <TouchableOpacity
-                  onPress={() => {
-                    if (!dob) {
-                      setDob(defaultDob);
-                      clearError('dateOfBirth');
-                    }
-                    setShowIosPicker(false);
-                  }}
+                  style={styles.iosPickerDoneButton}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  onPress={closeIosPicker}
                   accessibilityRole="button"
                   accessibilityLabel="Done"
                 >

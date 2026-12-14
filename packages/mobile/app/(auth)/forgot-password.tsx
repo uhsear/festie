@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,8 +8,10 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
+  AccessibilityInfo,
   Linking,
   Alert,
+  type TextInputInstance,
 } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -132,6 +134,8 @@ const useStyles = makeStyles((t) => ({
     textAlign: 'center',
     marginTop: t.spacing[5],
   },
+  supportButton: { alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: 44 },
+  supportHintTail: { ...typeStyle('label'), color: t.colors.text.muted, textAlign: 'center' },
   supportLink: {
     ...typeStyle('label', 600),
     color: t.colors.accent.aqua,
@@ -156,6 +160,18 @@ export default function ForgotPasswordScreen() {
   const isLoading = useAuthStore((s) => s.isLoading);
   const error = useAuthStore((s) => s.error);
   const setError = useAuthStore((s) => s.setError);
+  const emailRef = useRef<TextInputInstance>(null);
+
+  // accessibilityLiveRegion is Android-only, so tell VoiceOver about errors and the sent state directly.
+  useEffect(() => {
+    const message = emailError || error;
+    if (message) AccessibilityInfo.announceForAccessibility(message);
+  }, [emailError, error]);
+  useEffect(() => {
+    if (submitted) AccessibilityInfo.announceForAccessibility(`Check your email. ${AUTH_COPY.forgotSent(email.trim())}`);
+    // Announce once when the state flips; later edits to the address must not re-announce.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submitted]);
 
   // Drop an error left over from another auth screen (the store is shared).
   useFocusEffect(
@@ -165,16 +181,13 @@ export default function ForgotPasswordScreen() {
   );
 
   const handleSubmit = async () => {
-    Keyboard.dismiss();
     const trimmed = email.trim();
-    if (!trimmed) {
-      setEmailError(AUTH_COPY.forgotEmailRequired);
+    if (!trimmed || !isValidEmail(trimmed)) {
+      setEmailError(trimmed ? AUTH_COPY.forgotEmailInvalid : AUTH_COPY.forgotEmailRequired);
+      emailRef.current?.focus();
       return;
     }
-    if (!isValidEmail(trimmed)) {
-      setEmailError(AUTH_COPY.forgotEmailInvalid);
-      return;
-    }
+    Keyboard.dismiss();
     setEmailError('');
     setError(null);
     try {
@@ -213,6 +226,7 @@ export default function ForgotPasswordScreen() {
               {AUTH_COPY.emailLabel}
             </Text>
             <TextInput
+              ref={emailRef}
               style={[styles.input, emailFocused && styles.inputFocused]}
               onFocus={() => setEmailFocused(true)}
               onBlur={() => setEmailFocused(false)}
@@ -267,22 +281,21 @@ export default function ForgotPasswordScreen() {
           </View>
         )}
 
-        <Text style={styles.supportHint}>
-          {AUTH_COPY.noEmailHint.split(AUTH_COPY.supportEmail)[0]}
-          <Text
-            style={styles.supportLink}
-            accessibilityRole="link"
-            onPress={() =>
-              // No mail account set up: show the address instead of a dead tap (same fallback as Account).
-              Linking.openURL(`mailto:${AUTH_COPY.supportEmail}`).catch(() =>
-                Alert.alert(ACCOUNT_COPY.contactSupport, ACCOUNT_COPY.contactSupportNoMail(AUTH_COPY.supportEmail)),
-              )
-            }
-          >
-            {AUTH_COPY.supportEmail}
-          </Text>
-          {AUTH_COPY.noEmailHint.split(AUTH_COPY.supportEmail)[1]}
-        </Text>
+        <Text style={styles.supportHint}>{AUTH_COPY.noEmailHint.split(AUTH_COPY.supportEmail)[0]}</Text>
+        <TouchableOpacity
+          style={styles.supportButton}
+          accessibilityRole="link"
+          accessibilityLabel="Email support"
+          onPress={() =>
+            // No mail account set up: show the address instead of a dead tap (same fallback as Account).
+            Linking.openURL(`mailto:${AUTH_COPY.supportEmail}`).catch(() =>
+              Alert.alert(ACCOUNT_COPY.contactSupport, ACCOUNT_COPY.contactSupportNoMail(AUTH_COPY.supportEmail)),
+            )
+          }
+        >
+          <Text style={styles.supportLink}>{AUTH_COPY.supportEmail}</Text>
+        </TouchableOpacity>
+        <Text style={styles.supportHintTail}>{(AUTH_COPY.noEmailHint.split(AUTH_COPY.supportEmail)[1] ?? '').trim()}</Text>
 
         <Link href="/(auth)/login" asChild>
           <TouchableOpacity

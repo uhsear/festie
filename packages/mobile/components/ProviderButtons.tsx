@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ACCOUNT_REACTIVATED_MESSAGE, useAuthStore, useUIStore } from '@festie/shared/stores';
-import { PROVIDER_COPY } from '@festie/shared/constants';
+import { COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { availableProviders, getNonce, getProviders, mapErrorToUserMessage } from '@festie/shared/services';
 import type { ProviderCredentialBody, ProviderName, ProviderSignupPayload, ProvidersConfig } from '@festie/shared/types';
 import Button from './Button';
@@ -31,6 +31,8 @@ const useStyles = makeStyles((t) => ({
   wrap: { marginTop: t.spacing[4], gap: t.spacing[3] },
   divider: { ...typeStyle('caption'), color: t.colors.text.muted, textAlign: 'center' as const },
   apple: { height: 48, width: '100%' as const },
+  appleBusy: { opacity: 0.6, justifyContent: 'center' as const },
+  spinner: { position: 'absolute' as const, alignSelf: 'center' as const },
   error: { ...typeStyle('label'), color: t.colors.text.danger, textAlign: 'center' as const },
 }));
 
@@ -57,6 +59,11 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
+
+  // accessibilityLiveRegion is Android-only, so tell VoiceOver about a failure directly.
+  useEffect(() => {
+    if (error) AccessibilityInfo.announceForAccessibility(error);
+  }, [error]);
 
   useEffect(() => {
     let live = true;
@@ -128,8 +135,8 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
       <Text style={styles.divider}>{PROVIDER_COPY.divider}</Text>
       {providers.map((p) =>
         p === 'apple' && apple ? (
+          <View key={p} style={busy ? styles.appleBusy : undefined} pointerEvents={busy ? 'none' : 'auto'}>
           <apple.AppleAuthenticationButton
-            key={p}
             buttonType={
               mode === 'signin' && !register
                 ? apple.AppleAuthenticationButtonType.SIGN_IN
@@ -143,6 +150,8 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
             style={styles.apple}
             onPress={() => void run('apple')}
           />
+          {busy ? <ActivityIndicator style={styles.spinner} accessibilityLabel={COPY.auth.signingIn} /> : null}
+          </View>
         ) : (
           <Button
             key={p}

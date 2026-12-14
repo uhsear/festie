@@ -56,6 +56,11 @@ describe('LoginPage', () => {
     });
   });
 
+  it('names the page with a Sign in heading, not only the wordmark', () => {
+    render(<LoginPage />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sign in');
+  });
+
   it('renders the FESTIE logo', () => {
     render(<LoginPage />);
     expect(screen.getByText('FESTIE')).toBeInTheDocument();
@@ -95,7 +100,7 @@ describe('LoginPage', () => {
     render(<LoginPage />);
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(screen.getByText('Enter your username or email.')).toBeInTheDocument();
-    expect(screen.getByText('Password is required')).toBeInTheDocument();
+    expect(screen.getByText('Enter your password.')).toBeInTheDocument();
   });
 
   it('moves focus to the first invalid field on an empty submit', async () => {
@@ -118,7 +123,7 @@ describe('LoginPage', () => {
     render(<LoginPage />);
     await user.type(screen.getByLabelText('Username or email'), 'testuser');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Password is required');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter your password.');
   });
 
   it('shows loading state when isLoading is true', () => {

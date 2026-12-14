@@ -100,6 +100,7 @@ function RegisterPageInner() {
         document.getElementById(FIELD_IDS[field])?.focus();
       } else {
         setFormError(msg);
+        document.getElementById(FIELD_IDS.username)?.focus();
       }
     }
   };
@@ -108,7 +109,7 @@ function RegisterPageInner() {
     'text-accent-aqua underline underline-offset-2 hover:text-[var(--color-accent-aqua-hover)] rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
   return (
-    <AuthLayout phoneSample>
+    <AuthLayout phoneSample heading={AUTH_COPY.createAccount}>
       <InviteBanner />
 
       <AuthTabs active="register" />
@@ -130,7 +131,7 @@ function RegisterPageInner() {
               setUsername(e.target.value);
               clearError('username');
             }}
-            disabled={isLoading}
+            readOnly={isLoading}
             error={errors.username}
             helperText={AUTH_COPY.usernameHint}
             onBlur={() => {
@@ -152,7 +153,7 @@ function RegisterPageInner() {
               setEmail(e.target.value);
               clearError('email');
             }}
-            disabled={isLoading}
+            readOnly={isLoading}
             error={errors.email}
           />
         </div>
@@ -168,7 +169,7 @@ function RegisterPageInner() {
               setPassword(e.target.value);
               clearError('password');
             }}
-            disabled={isLoading}
+            readOnly={isLoading}
             error={errors.password}
             helperText={AUTH_COPY.passwordHint}
           />
@@ -187,7 +188,7 @@ function RegisterPageInner() {
               setDateOfBirth(e.target.value);
               clearError('dateOfBirth');
             }}
-            disabled={isLoading}
+            readOnly={isLoading}
             error={errors.dateOfBirth}
           />
         </div>

@@ -34,7 +34,7 @@ describe('crew compare source guards', () => {
   });
   it('the crew full notice shows in the members invite bar and the join consent line hides when full', () => {
     expect(read('components/crew/CrewMembersTab.tsx')).toContain('crewCopy.inviteCrewFull(isOwner)');
-    expect(read('app/join/[code].tsx')).toMatch(/\{!full \? \(\s*<Text[^>]*>\s*Crew members can see your picks/);
+    expect(read('app/join/[code].tsx')).toMatch(/\{!full && !checking \? \(\s*<Text[^>]*>\s*Crew members can see your picks/);
   });
   it('crew screens never switch the festival to fit a crew', () => {
     expect(read('app/crew-compare.tsx')).not.toContain('useCrewFestival');

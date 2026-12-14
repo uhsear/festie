@@ -119,18 +119,20 @@ describe('Input', () => {
       expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
     });
 
-    it('sets aria-pressed on the toggle button', async () => {
+    it('uses a changing label without aria-pressed, so a screen reader hears one state', async () => {
       const user = userEvent.setup();
       render(<Input label="Password" isPassword />);
 
       const toggle = screen.getByRole('button', { name: 'Show password' });
-      expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      expect(toggle).not.toHaveAttribute('aria-pressed');
 
       await user.click(toggle);
-      expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
+      expect(screen.getByRole('button', { name: 'Hide password' })).not.toHaveAttribute('aria-pressed');
+    });
+
+    it('pads the right side so typed text stays clear of the reveal button', () => {
+      render(<Input label="Password" isPassword />);
+      expect(screen.getByLabelText('Password')).toHaveClass('pr-12');
     });
 
     it('does not show toggle when isPassword is false', () => {
