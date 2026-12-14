@@ -34,6 +34,7 @@ export const FESTIVAL_ACTIONS = {
   'festival.impact': { role: 'owner', write: false },
   'festival.delete': { role: 'owner', write: true },
   'festival.restore': { role: 'admin', write: true },
+  'festival.archive': { role: 'admin', write: true },
   'publish.decide': { role: 'admin', write: true },
   // An owner asks for a review, takes the request back, or (verified organizations only, see the route) publishes.
   'publish.request': { role: 'owner', write: true, activeOnly: true },

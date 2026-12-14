@@ -428,6 +428,32 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
       await pool.query('UPDATE festivals SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL', [festivalId]);
     },
 
+    /**
+     * Archive (kept, read-only) or unarchive a festival. Archiving again keeps the first timestamp. An unarchive sets
+     * archive_exempt, so the auto-archive job leaves the festival alone; an archive clears it. Null when the festival
+     * is missing or deleted.
+     */
+    async setArchived(festivalId: string, archived: boolean): Promise<{ archivedAt: Date | null } | null> {
+      const result = await pool.query(
+        `
+  UPDATE festivals
+  SET
+    archived_at = CASE
+      WHEN $2::boolean THEN COALESCE(archived_at, NOW())
+      ELSE NULL
+    END,
+    archive_exempt = NOT $2::boolean
+  WHERE
+    id = $1
+    AND deleted_at IS NULL
+  RETURNING
+    archived_at AS "archivedAt"
+`,
+        [festivalId, archived],
+      );
+      return result.rows[0] ?? null;
+    },
+
     async restore(festivalId: string, userId: string | null = null) {
       const result = await pool.query(
         `
@@ -575,6 +601,7 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
           f.created_at AS "createdAt",
           f.updated_at AS "updatedAt",
           f.published_at AS "publishedAt",
+          f.archived_at AS "archivedAt",
           f.slug,
           f.lineup,
           COALESCE(

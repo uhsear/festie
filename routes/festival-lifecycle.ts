@@ -226,6 +226,35 @@ export function registerFestivalLifecycleRoutes(
     },
   );
 
+  // Archive a festival now, or bring it back to the main list. Archived is not deleted: the festival stays readable
+  // and read-only (lib/archived-guard.ts). An unarchive also exempts the festival from the auto-archive job, so it
+  // stays active until an admin archives it again.
+  for (const [path, archived] of [['archive', true], ['unarchive', false]] as const) {
+    router.post(
+      `/:id/${path}`,
+      festivalAccess({ action: 'festival.archive' }),
+      rateLimit(10, `festival-${path}`),
+      requireRecentAuth,
+      validateParams(schemas.genericIdParams),
+      async (req: Request, res: Response) => {
+        try {
+          const id = (req.validatedParams as Params).id as string;
+          const row = await stores.festivals.setArchived(id, archived);
+          if (!row) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
+          invalidateFestivalCache();
+          invalidateFestivalListCache();
+          const festival = await getFestivalById(id);
+          audit(archived ? AUDIT_ACTIONS.FESTIVAL_PAST_ARCHIVED : AUDIT_ACTIONS.FESTIVAL_UNARCHIVED, 'festival', id, req, { name: festival?.name ?? null });
+          log.info(`festival:${path}d`, { festivalId: id });
+          return sendSuccess(res, { id, archivedAt: row.archivedAt });
+        } catch (error) {
+          log.error(`festival ${path} failed`, { error: (error as NodeJS.ErrnoException).message, festivalId: (req.validatedParams as Params)?.id });
+          return sendError(res, 500, `Failed to ${path} festival`, ErrorCodes.INTERNAL_ERROR);
+        }
+      },
+    );
+  }
+
   // P3.18: Soft-delete (default). Pass ?hard=true for permanent removal.
   router.delete(
     '/:id',

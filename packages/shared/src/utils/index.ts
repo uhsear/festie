@@ -5,6 +5,7 @@ export * from './contrast';
 export * from './conflicts';
 export * from './leaveAtPlan';
 export * from './festivalTime';
+export * from './festivalArchive';
 export * from './setStatus';
 export * from './reminderSchedule';
 export * from './timeAgo';

@@ -558,10 +558,10 @@ describe('lib/shutdown.js', () => {
       for (const t of ctx.state.timers) clearInterval(t);
     });
 
-    it('registers 8 timers in state.timers', () => {
+    it('registers 9 timers in state.timers', () => {
       createBackgroundTasks(ctx, { io: ioStub });
-      // session, avatar, token, audit, retention, retention first run, memory, meeting-point = 8
-      assert.equal(ctx.state.timers.length, 8);
+      // session, avatar, token, audit, retention, retention first run, memory, meeting-point, festival archive = 9
+      assert.equal(ctx.state.timers.length, 9);
     });
 
     it('runs retention cleanup once ten minutes after boot', () => {

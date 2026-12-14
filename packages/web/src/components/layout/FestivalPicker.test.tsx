@@ -25,6 +25,10 @@ const state = {
   isLoading: false,
   error: null as string | null,
   loadFestivals: vi.fn(async () => {}),
+  archivedFestivals: [] as TestFestival[],
+  archivedLoaded: false,
+  archivedError: null as string | null,
+  loadArchivedFestivals: vi.fn(async () => {}),
 };
 
 vi.mock('@festie/shared/stores', () => ({
@@ -58,6 +62,9 @@ afterEach(() => {
   state.currentFestival = null;
   state.isLoading = false;
   state.error = null;
+  state.archivedFestivals = [];
+  state.archivedLoaded = false;
+  state.archivedError = null;
   vi.clearAllMocks();
 });
 
@@ -265,5 +272,66 @@ describe('FestivalPicker share', () => {
     open();
     fireEvent.click(screen.getByLabelText('Share Alpha'));
     await waitFor(() => expect(toastMock).toHaveBeenCalledWith("Couldn't share this festival. Try again.", 'error'));
+  });
+});
+
+describe('FestivalPicker past festivals', () => {
+  it('puts a Past festivals row at the bottom of the list, below every group', () => {
+    state.festivals = [fest('up', 'Upcoming Fest', 20, 22), fest('old', 'Over Fest', -30, -28)];
+    render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    const open = screen.getByTestId('festival-past-open');
+    const lastGroup = screen.getByRole('heading', { name: 'Past' }).closest('section')!;
+    expect(lastGroup.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(open).toHaveTextContent('Past festivals');
+  });
+
+  it('opens the archive, loads it once, and lists archived festivals', () => {
+    state.festivals = [fest('up', 'Upcoming Fest', 20, 22)];
+    state.archivedFestivals = [fest('arch', 'Archived Fest', -400, -398, 'Orlando')];
+    state.archivedLoaded = true;
+    render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    fireEvent.click(screen.getByTestId('festival-past-open'));
+    expect(screen.getByTestId('festival-past-view')).toBeInTheDocument();
+    expect(screen.getByTestId('festival-option-arch')).toHaveTextContent('Orlando');
+    expect(screen.queryByTestId('festival-option-up')).not.toBeInTheDocument();
+    expect(state.loadArchivedFestivals).not.toHaveBeenCalled();
+  });
+
+  it('asks the store for the archive the first time it opens', () => {
+    render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    fireEvent.click(screen.getByTestId('festival-past-open'));
+    expect(state.loadArchivedFestivals).toHaveBeenCalledTimes(1);
+  });
+
+  it('choosing an archived festival selects it, and Back returns to the main list', async () => {
+    state.festivals = [fest('up', 'Upcoming Fest', 20, 22)];
+    state.archivedFestivals = [fest('arch', 'Archived Fest', -400, -398)];
+    state.archivedLoaded = true;
+    render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    fireEvent.click(screen.getByTestId('festival-past-open'));
+    fireEvent.click(screen.getByTestId('festival-past-back'));
+    expect(screen.getByTestId('festival-option-up')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('festival-past-open'));
+    fireEvent.click(screen.getByTestId('festival-option-arch'));
+    await waitFor(() => expect(state.selectFestival).toHaveBeenCalledWith('arch'));
+  });
+
+  it('says so when nothing is archived, and offers Retry when the load failed', () => {
+    state.archivedLoaded = true;
+    const { unmount } = render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    fireEvent.click(screen.getByTestId('festival-past-open'));
+    expect(screen.getByText('No past festivals yet.')).toBeInTheDocument();
+    unmount();
+    state.archivedLoaded = false;
+    state.archivedError = "Couldn't load past festivals. Try again.";
+    render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    fireEvent.click(screen.getByTestId('festival-past-open'));
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load past festivals");
   });
 });

@@ -45,6 +45,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'festival-discovery.ts GET /:festivalId/sets/:setId/also-picked': 'Anonymous set ids behind the CO_PICK_MIN_USERS floor.',
   'festival-reads.ts GET /': PUBLIC_FESTIVAL,
   'festival-reads.ts GET /locate-set/:setId': PUBLIC_FESTIVAL,
+  'festival-reads.ts GET /past': PUBLIC_FESTIVAL,
   'festival-reads.ts GET /:id/basemap': PUBLIC_FESTIVAL,
   'festival-reads.ts GET /:id': PUBLIC_FESTIVAL,
   'health-core.ts GET /health': 'Health probe.',

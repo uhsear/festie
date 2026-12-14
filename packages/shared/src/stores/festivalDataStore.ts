@@ -2,6 +2,8 @@ import { create, StateCreator } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { api } from '../services/api';
 import { mapErrorToUserMessage } from '../services/errors';
+import { festivalArchivedError, onFestivalArchivedConflict } from '../services/festivalArchive';
+import { isFestivalArchived } from '../utils/festivalArchive';
 import { extractRealId, isOffline, registerCreateReconciler } from '../services/offlineQueue';
 import { bulkPickClientId, changedPickDeltas, pickDeltaBody } from '../services/pickDeltas';
 import { getStorage } from '../platform/storage';
@@ -88,6 +90,11 @@ interface FestivalDetailResponse extends Festival {
 
 export interface FestivalDataState {
   festivals: Festival[];
+  /** Past festivals (archived: kept for good, read-only), newest first. Loaded on demand by the picker; never persisted. */
+  archivedFestivals: Festival[];
+  /** True once the archived list has loaded, so an empty list reads as empty and not as not-loaded. */
+  archivedLoaded: boolean;
+  archivedError: string | null;
   currentFestivalId: string | null;
   currentFestival: Festival | null;
   currentProfile: Profile | null;
@@ -142,6 +149,8 @@ export interface PickSyncEntry {
 
 export interface FestivalDataActions {
   loadFestivals: () => Promise<void>;
+  /** GET /festivals/past. An old server answers 404: the list stays empty and the picker shows no archive. */
+  loadArchivedFestivals: () => Promise<void>;
   selectFestival: (festivalId: string) => Promise<void>;
   loadProfiles: (festivalId: string) => Promise<void>;
   /**
@@ -495,8 +504,16 @@ export function followTodayOnResume(): void {
   if (f && days.length > 0) restoreUIForFestival(f.id, f, stages, days);
 }
 
+/** A write to the archived festival on screen fails here, before an optimistic update, with the message the server would send. */
+function refuseIfArchived(get: () => FestivalDataStore): void {
+  if (isFestivalArchived(get().currentFestival)) throw festivalArchivedError();
+}
+
 const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   festivals: [],
+  archivedFestivals: [],
+  archivedLoaded: false,
+  archivedError: null,
   currentFestivalId: null,
   currentFestival: null,
   currentProfile: null,
@@ -526,6 +543,23 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load festivals');
       set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  loadArchivedFestivals: async () => {
+    set({ archivedError: null });
+    try {
+      const archived = await withRetry(() => api.get<Festival[]>('/festivals/past'));
+      if (!Array.isArray(archived)) throw new Error("Couldn't load past festivals");
+      set({ archivedFestivals: archived, archivedLoaded: true });
+    } catch (err) {
+      // A server from before archiving has no /festivals/past (404): there is nothing archived to show.
+      if ((err as { status?: number }).status === 404) {
+        set({ archivedFestivals: [], archivedLoaded: true });
+        return;
+      }
+      set({ archivedError: mapErrorToUserMessage(err, "Couldn't load past festivals. Try again.") });
       throw err;
     }
   },
@@ -775,6 +809,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
 
   // PUT /profiles/:profileId with a pick delta for this one set (see services/pickDeltas.ts).
   savePick: async (request: SavePickRequest) => {
+    refuseIfArchived(get);
     if (isGuestWrite(get)) {
       const festivalId = guestFestivalKey(request.festivalId);
       const next = { ...(get().guestPicks[festivalId] ?? {}) };
@@ -855,6 +890,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   // the write entirely rather than queue a redundant replay. Returns the real
   // count of sets changed so the caller never reports "Added N" on 0 changes.
   bulkSavePicks: async (setIds: string[], priority: Priority): Promise<number> => {
+    refuseIfArchived(get);
     if (isGuestWrite(get)) {
       const festivalId = guestFestivalKey(get().currentFestivalId);
       const next = { ...(get().guestPicks[festivalId] ?? {}) };
@@ -926,6 +962,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
 
   // PUT /profiles/:profileId with a null delta for this set (removes the pick).
   removePick: async (festivalId: string, setId: string) => {
+    refuseIfArchived(get);
     if (isGuestWrite(get)) {
       const key = guestFestivalKey(festivalId);
       const { [setId]: _removed, ...rest } = get().guestPicks[key] ?? {};
@@ -977,6 +1014,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   // FIX: PUT /profiles/:profileId with full notes map.
   //      Was incorrectly hitting PUT /profiles/:festivalId/notes.
   saveNote: async (request: SaveNoteRequest) => {
+    refuseIfArchived(get);
     // Snapshot only this set's note, not the whole profile (see rollbackKeys).
     const prevNote = get().currentProfile?.notes[request.setId];
     set({ error: null });
@@ -1017,6 +1055,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   // The reminder backend (scheduler/FCM/DND) is live; this is the write path
   // no client previously exercised. minutes=null clears the set's reminder.
   saveReminder: async (request: SaveReminderRequest) => {
+    refuseIfArchived(get);
     if (!get().currentProfile) await joinBeforeWrite(get, request.festivalId);
     // Snapshot only this set's reminder, not the whole profile (see rollbackKeys).
     const prevReminder = get().currentProfile?.reminders?.[request.setId];
@@ -1387,6 +1426,15 @@ export const useFestivalDataStore = create<FestivalDataStore>()(
     },
   }),
 );
+
+// A write the server refused because the festival is archived (this client loaded it before it was archived):
+// show the festival on screen as read-only without a reload.
+onFestivalArchivedConflict(() => {
+  const festival = useFestivalDataStore.getState().currentFestival;
+  if (festival && !festival.archivedAt) {
+    useFestivalDataStore.setState({ currentFestival: { ...festival, archivedAt: new Date().toISOString() } });
+  }
+});
 
 // A drained offline queue means every queued write was replayed. One that failed
 // for good lands in uiStore.failedSync, which the offline banner already shows

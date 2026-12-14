@@ -101,6 +101,7 @@ initSentry({ release: _bootConfig.SENTRY_RELEASE || _bootConfig.APP_VERSION || '
 import { createAppContext, buildContentSecurityPolicy, collectInlineHashes, loadConfig } from './lib/app-context';
 import { configureMiddleware } from './lib/middleware';
 import { buildFestivalMounts } from './lib/festival-mounts';
+import { createArchivedGuard } from './lib/archived-guard';
 import { configureSocketIO } from './lib/socket-setup';
 import { createBackgroundTasks } from './lib/background-tasks';
 import { createCloseHandler } from './lib/shutdown';
@@ -275,6 +276,8 @@ function mountRoutes(app: Express, ctx: AppContext, deps: RouteDeps) {
   const healthRoutes = healthRoutesModule.router;
   const setHealthReady = healthRoutesModule.setReady;
 
+  // Writes to an archived festival answer 409 before any router sees them (lib/archived-guard.ts).
+  app.use('/api/v1', createArchivedGuard(deps));
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/auth', emailAuthRoutes);
   app.use('/api/v1/auth', oauthRoutes);

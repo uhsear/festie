@@ -36,6 +36,7 @@ export const JOB_INTERVALS_MS = {
   ANNOUNCEMENTS: 60 * 1000,
   WRAP_READY: 60 * 60 * 1000,
   RATE_PROMPT: 60 * 60 * 1000,
+  FESTIVAL_ARCHIVE: 60 * 60 * 1000,
 } as const;
 
 export const DEFAULTS = {
@@ -118,6 +119,8 @@ export const DEFAULTS = {
   EXPORT_COOLDOWN_MS: 5000,
   EXPORT_TIMEOUT_MS: 10_000,
   AUDIT_LOG_RETENTION_DAYS: 90,
+  // A festival leaves the main list this many days after its last day ends. The longest post-festival job is the 3-day wrap_ready window.
+  FESTIVAL_ARCHIVE_GRACE_DAYS: 30,
   SHUTDOWN_TIMEOUT_MS: 30_000,
   REQUEST_TIMEOUT_MS: 30_000,
   ROOM_CAPACITY_LIMIT: 2000,
@@ -364,6 +367,7 @@ export function loadConfig(overrides: Record<string, any> = {}): {
   EXPORT_COOLDOWN_MS: number;
   EXPORT_TIMEOUT_MS: number;
   AUDIT_LOG_RETENTION_DAYS: number;
+  FESTIVAL_ARCHIVE_GRACE_DAYS: number;
   SHUTDOWN_TIMEOUT_MS: number;
   DRAIN_BATCH_SIZE: number;
   DRAIN_BATCH_DELAY_MS: number;
@@ -664,6 +668,11 @@ export function loadConfig(overrides: Record<string, any> = {}): {
     AUDIT_LOG_RETENTION_DAYS: readInt(
       overrides.AUDIT_LOG_RETENTION_DAYS || process.env.AUDIT_LOG_RETENTION_DAYS,
       DEFAULTS.AUDIT_LOG_RETENTION_DAYS,
+    ),
+    FESTIVAL_ARCHIVE_GRACE_DAYS: readInt(
+      overrides.FESTIVAL_ARCHIVE_GRACE_DAYS || process.env.FESTIVAL_ARCHIVE_GRACE_DAYS,
+      DEFAULTS.FESTIVAL_ARCHIVE_GRACE_DAYS,
+      4,
     ),
     SHUTDOWN_TIMEOUT_MS: readInt(
       overrides.SHUTDOWN_TIMEOUT_MS || process.env.SHUTDOWN_TIMEOUT_MS,

@@ -112,6 +112,7 @@ function listRows(): Row[] {
 const REVIEWED_PUBLIC_OR_USER: Record<string, string> = {
   'GET /api/v1/festivals/': 'public list, published only; the admin list is a separate cache',
   'GET /api/v1/festivals/locate-set/:setId': 'public lookup of a published set',
+  'GET /api/v1/festivals/past': 'public list of archived published festivals; the admin list is a separate cache',
   'GET /api/v1/festivals/:id/basemap': 'public read through visible(): published, or admin',
   'GET /api/v1/festivals/:id': 'public read through visible(): published, or admin',
   'GET /api/v1/festivals/follows': 'userAuth: the caller own follows',
@@ -352,7 +353,7 @@ describe('festival access: the guard', () => {
     });
 
     test('never passes an admin-only action', async () => {
-      for (const action of ['publish.decide', 'festival.restore', 'lineup.drop', 'alert.release']) {
+      for (const action of ['publish.decide', 'festival.restore', 'festival.archive', 'lineup.drop', 'alert.release']) {
         const { res, nexted } = await call({ memberships: member('owner') }, action, 'draft');
         assert.equal(res.statusCode, 403, action);
         assert.equal(nexted, false, action);
@@ -444,6 +445,9 @@ const BASELINE: Record<string, [number, number, number]> = {
   'POST /api/v1/admin/festivals/:id/publish': [401, 403, 404],
   'POST /api/v1/admin/festivals/:id/publish/decline': [401, 403, 400],
   'POST /api/v1/admin/festivals/:id/restore': [401, 403, 404],
+  'POST /api/v1/admin/festivals/:id/archive': [401, 403, 403],
+  'POST /api/v1/admin/festivals/:id/unarchive': [401, 403, 403],
+  'GET /api/v1/admin/festivals/past': [401, 403, 200],
   'DELETE /api/v1/admin/festivals/:id': [401, 403, 403],
   'POST /api/v1/admin/festivals/:id/import-lineup/preview': [401, 403, 400],
   'POST /api/v1/admin/festivals/:id/import-lineup': [401, 403, 400],
@@ -470,6 +474,9 @@ const BASELINE: Record<string, [number, number, number]> = {
   'POST /api/v1/festivals/:id/publish': [401, 403, 404],
   'POST /api/v1/festivals/:id/publish/decline': [401, 403, 400],
   'POST /api/v1/festivals/:id/restore': [401, 403, 404],
+  'POST /api/v1/festivals/:id/archive': [401, 403, 403],
+  'POST /api/v1/festivals/:id/unarchive': [401, 403, 403],
+  'GET /api/v1/festivals/past': [200, 200, 200],
   'DELETE /api/v1/festivals/:id': [401, 403, 403],
   // Organizations (admin only). A member change asks an admin for a recent password first.
   'POST /api/v1/admin/organizations/': [401, 403, 400],

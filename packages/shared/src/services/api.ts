@@ -2,6 +2,7 @@ import { API_BASE, TRUSTED_MUTATION_HEADER } from '../constants/config';
 import { useUIStore } from '../stores/uiStore';
 import { canQueueOnEdgeError } from './errors';
 import { ApiClientError } from './apiError';
+import { FESTIVAL_ARCHIVED_CODE, noticeFestivalArchived } from './festivalArchive';
 import { legacyPickBody } from './pickDeltas';
 import { enqueueMutation, drainQueue } from './offlineQueue';
 import { getOfflineQueue } from './offlineQueueRegistry';
@@ -376,6 +377,8 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
         undefined,
         errInfo && typeof errInfo === 'object' ? (errInfo as Record<string, unknown>) : undefined,
       );
+      // The festival was archived since this client loaded it: tell the app so it shows the festival read-only.
+      if (error.code === FESTIVAL_ARCHIVED_CODE) noticeFestivalArchived();
       // A server that predates pick deltas rejects the write. Resend it as the whole-map write it
       // replaces. The retry needs a new Idempotency-Key: the server cached the 400 under the old one.
       const legacyBody = method === 'PUT' || method === 'PATCH' ? legacyPickBody(options.body, error) : null;

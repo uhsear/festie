@@ -40,7 +40,7 @@ type ManageEntry = {
   reserved?: string[];
 };
 
-const RESERVED_IDS = ['archived', 'follows'];
+const RESERVED_IDS = ['archived', 'follows', 'past'];
 
 // plan-v3 section 3.6. GET /festivals (the router's GET '/') is absent on purpose, so the shared admin list
 // cache is never filled for an organizer, and so are restore, the decline of a request and every announcement route.

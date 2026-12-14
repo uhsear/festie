@@ -292,6 +292,9 @@ export function generateOpenAPISpec(config: any) {
       '/api/v1/festivals': {
         get: { tags: ['Festivals'], summary: 'List all festivals', responses: { 200: { description: 'Festival list (ETag-cached)', ...jsonResponseArrayRef('FestivalListItem') } } },
       },
+      '/api/v1/festivals/past': {
+        get: { tags: ['Festivals'], summary: 'List past (archived) festivals, newest first. They stay readable and read-only.', responses: { 200: { description: 'Archived published festivals (ETag-cached); each item has archivedAt', ...jsonResponseArrayRef('FestivalListItem') } } },
+      },
       '/api/v1/festivals/{id}': {
         get: {
           tags: ['Festivals'], summary: 'Get festival by ID',
@@ -435,6 +438,12 @@ export function generateOpenAPISpec(config: any) {
       },
       '/api/v1/admin/festivals/{id}/restore': {
         post: { tags: ['Admin'], summary: 'Restore a deleted festival', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: '{ id, published }' }, 404: { description: 'This festival is not in Archived.' } } },
+      },
+      '/api/v1/admin/festivals/{id}/archive': {
+        post: { tags: ['Admin'], summary: 'Archive a festival now: it leaves the main list and becomes read-only, nothing is deleted', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: '{ id, archivedAt }' }, 404: { description: 'Festival not found' } } },
+      },
+      '/api/v1/admin/festivals/{id}/unarchive': {
+        post: { tags: ['Admin'], summary: 'Bring an archived festival back to the main list; the auto-archive job skips it from then on', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: '{ id, archivedAt: null }' }, 404: { description: 'Festival not found' } } },
       },
       '/api/v1/admin/env': {
         get: { tags: ['Admin'], summary: 'Environment label for the admin header band', security: [{ bearerAuth: [] }], responses: { 200: { description: '{ label: string | null }' } } },

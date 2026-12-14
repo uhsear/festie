@@ -1733,6 +1733,10 @@
           "seriesId": {
             "nullable": true,
             "type": "string"
+          },
+          "archivedAt": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -3234,6 +3238,29 @@
         "responses": {
           "200": {
             "description": "Festival list (ETag-cached)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FestivalListItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/festivals/past": {
+      "get": {
+        "tags": [
+          "Festivals"
+        ],
+        "summary": "List past (archived) festivals, newest first. They stay readable and read-only.",
+        "responses": {
+          "200": {
+            "description": "Archived published festivals (ETag-cached); each item has archivedAt",
             "content": {
               "application/json": {
                 "schema": {
@@ -5795,6 +5822,68 @@
           },
           "404": {
             "description": "This festival is not in Archived."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/festivals/{id}/archive": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Archive a festival now: it leaves the main list and becomes read-only, nothing is deleted",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ id, archivedAt }"
+          },
+          "404": {
+            "description": "Festival not found"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/festivals/{id}/unarchive": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Bring an archived festival back to the main list; the auto-archive job skips it from then on",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ id, archivedAt: null }"
+          },
+          "404": {
+            "description": "Festival not found"
           }
         }
       }

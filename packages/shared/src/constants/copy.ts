@@ -204,6 +204,18 @@ export const FESTIVAL_SHARE_COPY = {
   failed: "Couldn't share this festival. Try again.",
 } as const;
 
+/** Archived festivals: past festivals kept for good, read-only. The server sends the same `readOnly` sentence on a 409. */
+export const ARCHIVE_COPY = {
+  readOnly: 'This festival is archived and read-only.',
+  banner: 'Archived \u00b7 read-only',
+  bannerDetail: 'You can look back at the lineup, picks and Wrap. Nothing here can be changed.',
+  pickerSection: 'Past festivals',
+  pickerSectionHint: 'Older festivals, kept for good',
+  pickerBack: 'Back to festivals',
+  pickerEmpty: 'No past festivals yet.',
+  pickerError: "Couldn't load past festivals. Try again.",
+} as const;
+
 /** Discover the lineup (T42): co-picks, genre chips, the Discover row, follow and the set-times banner. */
 export const DISCOVER_COPY = {
   alsoPicked: { heading: 'People who picked this also picked' },

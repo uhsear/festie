@@ -52,7 +52,9 @@ server.ts ─── orchestrator
 | `middleware.ts` | Express middleware composition (Helmet, CORS, compression, body parsing, metrics, rate limits) |
 | `metrics.ts` | Prometheus metrics (prom-client) collection and endpoint |
 | `shutdown.ts` | Graceful shutdown (drain requests, close DB/Redis, clear timers) |
-| `background-tasks.ts` | Leader-only background job timers (cleanup sweeps, announcements, expiry) |
+| `background-tasks.ts` | Leader-only background job timers (cleanup sweeps, announcements, expiry, festival auto-archive) |
+| `festival-archive.ts` | The auto-archive job: archives published festivals `FESTIVAL_ARCHIVE_GRACE_DAYS` after their last day |
+| `archived-guard.ts` | One middleware on `/api/v1` that answers 409 `FESTIVAL_ARCHIVED` to a write on an archived festival |
 | `openapi.ts` | OpenAPI 3.0 spec generation from route metadata |
 | `emitter.ts` | Typed event emitter for internal pub/sub |
 | `reminder-scheduler.ts` | Background scheduler for set reminders (push notifications) |
@@ -172,7 +174,7 @@ export function createFeatureRoutes({ stores, log, sendSuccess, sendError }: Rou
 | `admin-users.ts` | Admin user management, search, ban, password reset |
 | `festivals.ts` | Festival CRUD, publish, stage/day/set management |
 | `festival-lifecycle.ts` | Festival impact preview, publish, decline, restore and delete (registered on the `festivals.ts` router) |
-| `festival-reads.ts` | Festival list, detail, locate-set, basemap and archived reads (registered on the `festivals.ts` router) |
+| `festival-reads.ts` | Festival list, `/past` (archived), detail, locate-set, basemap and deleted (`/archived`, admin) reads (registered on the `festivals.ts` router) |
 | `lineup-import.ts` | Festival lineup import (CSV or TSV rows, parsed by the client and posted as JSON) |
 | `notifications.ts` | Push tokens, notification preferences, mark read |
 | `admin.ts` | Admin login, session management, role checks |
@@ -331,6 +333,18 @@ Where to start reading when one of these features misbehaves.
 - A row with names but no day, stage or time is an announced row. It goes into `festivals.lineup`, whose key and cover rules live in `lib/lineup.ts`.
 - Each commit is recorded, and the history route can undo it.
 - Admin screens: `packages/web/src/components/admin/LineupImport.tsx` and `packages/mobile/app/admin/lineup-import.tsx`, both calling `lineupImportApi` from `@festie/shared`.
+
+### Festival lifecycle: archived, deleted
+
+A festival has two independent ways to leave the main list. They differ in what happens to its data.
+
+- **Archived** (`festivals.archived_at`, migration 130) means past and kept for good. The festival stays readable and read-only: detail, sets, lineup, `/f/<slug>`, crews, picks, ratings and Wrap all keep working. Nothing purges it.
+- **Deleted** (`festivals.deleted_at`) is the soft delete. `retention_cleanup()` (migrations 060 and 119) hard-deletes the festival and its crews, picks and ratings 90 days later. It keys on `deleted_at` only, and `tests/festival-archive.test.ts` proves an archived festival that is not deleted survives it. The admin "Archived" view of deleted festivals (`GET /festivals/archived`) lists deleted ones, so its name is older than the archive feature.
+- The auto-archive job (`lib/festival-archive.ts`, registered in `lib/background-tasks.ts`, hourly, leader only) sets `archived_at` on every published, active festival whose last day ended more than `FESTIVAL_ARCHIVE_GRACE_DAYS` ago (default 30, minimum 4; longer than the 3-day `wrap_ready` window). It computes the end in the festival's own time zone (06:00 after the last day, see `festivalEndMs`) and writes a `festival.auto_archived` audit row with actor type `system`. Drafts, deleted festivals and `archive_exempt` festivals are skipped.
+- An admin archives now or unarchives with `POST /admin/festivals/:id/archive` and `/unarchive`. An unarchive sets `archive_exempt`, so the job never archives that festival again; an archive clears it.
+- Reads: `GET /festivals` leaves archived festivals out, so older apps never show them. `GET /festivals/past` lists them (items carry `archivedAt`). The admin list holds every festival with `archivedAt`. Detail carries `archivedAt`.
+- Read-only: `lib/archived-guard.ts` runs once on `/api/v1`, before every router. A write (not GET, HEAD or OPTIONS) whose path or body names an archived festival, directly or through a crew, profile or set id, gets 409 `FESTIVAL_ARCHIVED`. A platform admin passes. To cover a new festival-scoped write route, make sure `lookupFor` matches its path or body. Live location over Socket.IO is not stored and is not covered.
+- Clients: `@festie/shared` holds `archivedFestivals`, `loadArchivedFestivals`, `useFestivalReadOnly` and the 409 handling (`packages/shared/src/services/festivalArchive.ts`). The web and mobile pickers end with a "Past festivals" row, and an "Archived · read-only" banner shows while an archived festival is open.
 
 ### Announcement delivery
 

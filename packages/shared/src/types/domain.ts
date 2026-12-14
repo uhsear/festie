@@ -86,6 +86,8 @@ export interface Festival {
   slug?: string | null;
   /** Links editions of one recurring festival; null or absent when the festival is in no series. */
   seriesId?: string | null;
+  /** When the festival was archived: kept for good, read-only. Null or absent while it is active (and from old servers). */
+  archivedAt?: string | null;
   /**
    * Optional IANA time-zone id (e.g. `America/New_York`). When present, set
    * reminders are anchored in the festival's zone so they fire at the right

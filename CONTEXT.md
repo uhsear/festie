@@ -26,6 +26,14 @@ _Avoid_: act, band, performer
 A logical festival day identified by a zero-based `dayIndex`. Days can span past midnight (sets before 6 AM belong to the previous day).
 _Avoid_: date (ambiguous with the calendar date string)
 
+**Archived festival**:
+A past festival kept for good. It leaves the main list and turns read-only, and its crews, picks, ratings and Wrap stay. Set by the auto-archive job or an admin (`festivals.archived_at`). Archiving never deletes anything.
+_Avoid_: deleted, removed, closed
+
+**Deleted festival**:
+A festival an admin soft-deleted (`festivals.deleted_at`). It is purged, with its crews, picks and ratings, 90 days later unless an admin restores it. Not the same as an **Archived festival**.
+_Avoid_: archived
+
 ### User & identity
 
 **User**:
