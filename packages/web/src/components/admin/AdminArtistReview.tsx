@@ -38,10 +38,20 @@ const BADGE: Record<ArtistReviewCandidate['confidence'], string> = {
 
 const KIND_LABEL = { link: 'Link', merge: 'Merge', rename: 'Rename' } as const;
 
+function safeHref(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 function ExternalLink({ url }: { url: string }) {
-  if (!/^https?:\/\//i.test(url)) return <span className="break-all">{url}</span>;
+  const href = safeHref(url);
+  if (!href) return <span className="break-all">{url}</span>;
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className={linkClass}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>
       {url}
     </a>
   );
