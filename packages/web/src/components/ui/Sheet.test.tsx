@@ -85,4 +85,43 @@ describe('Sheet', () => {
       expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
     });
   });
+
+  it('falls back to the main region when the opener is gone', async () => {
+    const main = document.createElement('main');
+    main.id = 'main-content';
+    document.body.append(main);
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      const [showOpener, setShowOpener] = useState(true);
+      return (
+        <>
+          {showOpener && (
+            <button type="button" onClick={() => setOpen(true)}>
+              Open
+            </button>
+          )}
+          <Sheet open={open} onOpenChange={setOpen} title="Pending changes">
+            <button type="button" onClick={() => setShowOpener(false)}>
+              Drop opener
+            </button>
+          </Sheet>
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await user.click(screen.getByRole('button', { name: 'Drop opener' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      document.querySelectorAll('[data-state="closed"]').forEach((el) => {
+        const end = Object.assign(new Event('animationend', { bubbles: true }), {
+          animationName: getComputedStyle(el).animationName,
+        });
+        act(() => void el.dispatchEvent(end));
+      });
+      expect(main).toHaveFocus();
+    });
+    main.remove();
+  });
 });

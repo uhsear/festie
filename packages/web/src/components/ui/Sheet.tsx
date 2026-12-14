@@ -1,8 +1,16 @@
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Drawer } from 'vaul';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
 import { cn } from '../../lib/utils';
+import { useReturnFocus } from '../../hooks/useReturnFocus';
+
+// A sheet opened from a URL has no opener to refocus, so land on the page's main region.
+function mainRegion() {
+  const main = document.getElementById('main-content');
+  main?.setAttribute('tabindex', '-1');
+  return main;
+}
 
 interface SheetProps {
   open: boolean;
@@ -36,7 +44,7 @@ export default function Sheet({
   onCloseClick,
   className,
 }: SheetProps) {
-  const opener = useRef<HTMLElement | null>(null);
+  const returnFocus = useReturnFocus(mainRegion);
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible modal={modal}>
       <Drawer.Portal>
@@ -47,20 +55,18 @@ export default function Sheet({
           // Dialog.Trigger it has nowhere to return focus. Do both here.
           onOpenAutoFocus={(e) => {
             e.preventDefault();
-            opener.current = document.activeElement as HTMLElement | null;
+            const opener = document.activeElement;
+            returnFocus.onOpenAutoFocus();
             const sheet = e.currentTarget as HTMLElement;
             // Opened from a URL there is no opener and no prior input: focus is programmatic, so the ring would show
             // for a mouse or touch user. Opened from a control, the browser decides, so keyboard users keep the ring.
-            sheet.toggleAttribute('data-focus-sink', !opener.current || opener.current === document.body);
+            sheet.toggleAttribute('data-focus-sink', !opener || opener === document.body);
             sheet.focus();
           }}
-          onCloseAutoFocus={(e) => {
-            e.preventDefault();
-            if (opener.current?.isConnected) opener.current.focus();
-          }}
+          onCloseAutoFocus={returnFocus.onCloseAutoFocus}
           className={cn(
             'fixed bottom-0 inset-x-0 z-[var(--z-modal)] rounded-t-2xl bg-bg-primary border-t border-border-light',
-            'shadow-2xl p-5 pb-8 space-y-4 max-h-[90vh] overflow-y-auto flex flex-col outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua',
+            'shadow-2xl p-5 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-4 max-h-[90dvh] overflow-y-auto flex flex-col outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua',
             className,
           )}
         >

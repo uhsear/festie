@@ -80,6 +80,21 @@ describe('Dialog', () => {
     expect(screen.getByRole('dialog', { name: 'Send SOS' })).toContainElement(screen.getByTestId('icon'));
   });
 
+  it('ignores Escape while closeDisabled but still closes once enabled', async () => {
+    const onOpenChange = vi.fn();
+    const ui = (disabled: boolean) => (
+      <Dialog open onOpenChange={onOpenChange} title="Report" closeDisabled={disabled}>
+        <span />
+      </Dialog>
+    );
+    const { rerender } = render(ui(true));
+    await userEvent.setup().keyboard('{Escape}');
+    expect(onOpenChange).not.toHaveBeenCalled();
+    rerender(ui(false));
+    await userEvent.setup().keyboard('{Escape}');
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
   it('has no structural a11y violations', async () => {
     renderDialog();
     await expect(screen.getByRole('dialog')).toBeAccessible();

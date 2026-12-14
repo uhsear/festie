@@ -13,7 +13,7 @@ interface DialogProps {
   hideDescription?: boolean;
   /** Icon shown before the title. */
   icon?: ReactNode;
-  /** Disable the close button while an action is in flight. */
+  /** Block the close button, Escape and outside click while an action is in flight. */
   closeDisabled?: boolean;
   /** A two-pane dialog: wide from md up, still full width on a phone. */
   wide?: boolean;
@@ -40,13 +40,13 @@ export default function Dialog({
 }: DialogProps) {
   const returnFocus = useReturnFocus();
   return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+    <RadixDialog.Root open={open} onOpenChange={(o) => { if (o || !closeDisabled) onOpenChange(o); }}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-[var(--z-modal)] bg-black/60 backdrop-blur-sm dialog-overlay" />
         <RadixDialog.Content
           {...returnFocus}
           {...(description ? {} : { 'aria-describedby': undefined })}
-          className={`fixed left-1/2 top-1/2 z-[var(--z-modal)] w-[92vw] ${wide ? 'max-w-sm md:max-w-3xl' : 'max-w-sm'} max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2
+          className={`fixed left-1/2 top-1/2 z-[var(--z-modal)] w-[92vw] ${wide ? 'max-w-sm md:max-w-3xl' : 'max-w-sm'} max-h-[90dvh] overflow-y-auto -translate-x-1/2 -translate-y-1/2
                      rounded-2xl bg-bg-secondary [:root[data-theme=daylight]_&]:bg-bg-card border border-border-light shadow-2xl p-5 space-y-4 dialog-content`}
         >
           <div className="flex items-start justify-between gap-3">
