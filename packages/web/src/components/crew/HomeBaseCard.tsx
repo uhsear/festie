@@ -60,7 +60,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
         /* ignore */
       }
     },
-    onError: (e) => toastError(e, "Couldn't update home base. Try again."),
+    onError: (e) => toastError(e, "Couldn't update Home Base. Try again."),
   });
 
   const hasHomeBase = !!currentLocation;

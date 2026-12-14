@@ -49,14 +49,20 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
             const badge = badges?.[t.key];
             if (typeof badge === 'number' && badge > 0) {
               return (
-                <CountBadge className="ml-0.5 shrink-0" aria-label={`${badge} open`}>
-                  {badge}
-                </CountBadge>
+                <>
+                  <CountBadge className="ml-0.5 shrink-0" aria-hidden="true">
+                    {badge}
+                  </CountBadge>
+                  <span className="sr-only">{`, ${badge} open`}</span>
+                </>
               );
             }
             if (badge === true) {
               return (
-                <span className="ml-0.5 w-1.5 h-1.5 shrink-0 rounded-full bg-accent-aqua" aria-label="Unsettled balance" />
+                <>
+                  <span className="ml-0.5 w-1.5 h-1.5 shrink-0 rounded-full bg-accent-aqua" aria-hidden="true" />
+                  <span className="sr-only">, unsettled balance</span>
+                </>
               );
             }
             return null;

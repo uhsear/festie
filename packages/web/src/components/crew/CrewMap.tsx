@@ -840,12 +840,12 @@ export default function CrewMap({
           zoom.{hasList ? ' The List view shows every meeting point and is fully keyboard accessible.' : ''}
         </p>
         {status === 'pending' && (
-          <div className="absolute inset-0 flex items-center justify-center text-sm text-text-secondary bg-bg-secondary/80">
+          <div role="status" className="absolute inset-0 flex items-center justify-center text-sm text-text-secondary bg-bg-secondary/80">
             Loading map…
           </div>
         )}
         {status === 'error' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center bg-bg-secondary">
+          <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center bg-bg-secondary">
             <AlertTriangle className="w-8 h-8 text-accent-amber" aria-hidden="true" />
             <p className="text-sm text-text-secondary">Map needs signal to load.</p>
             <button
@@ -1073,7 +1073,7 @@ export default function CrewMap({
       )}
 
       <p className="text-xs text-text-muted text-center">
-        {countCopy || (authoring ? 'Click Set location, then click the map.' : 'Live locations')}
+        {countCopy || (authoring ? 'Tap Set location, then tap the map.' : 'Live locations')}
         {!hasStages && !hasAmenities && pins.length > 0 ? ' · this festival isn’t mapped yet' : ''}
       </p>
     </div>

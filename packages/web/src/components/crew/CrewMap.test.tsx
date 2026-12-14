@@ -198,7 +198,7 @@ describe('CrewMap', () => {
     render(<CrewMap meetingPoints={[]} authoring />);
     expect(screen.queryByText('No mapped meeting points yet')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Crew map with meeting points and live locations')).toBeInTheDocument();
-    expect(screen.getByText('Click Set location, then click the map.')).toBeInTheDocument();
+    expect(screen.getByText('Tap Set location, then tap the map.')).toBeInTheDocument();
   });
 
   it('keeps the add-a-location hint on the Meet tab map of an unmapped festival', () => {

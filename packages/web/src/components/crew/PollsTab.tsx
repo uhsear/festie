@@ -340,7 +340,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
               </button>
             )}
             {meetHint && (
-              <p className="mt-1 text-xs text-text-muted">Add a meeting point or home base to fill this in.</p>
+              <p className="mt-1 text-xs text-text-muted">Add a meeting point or Home Base to fill this in.</p>
             )}
           </div>
           <PollEndPicker labelId="poll-ends-label" value={endChoice} onChange={setEndChoice} choices={PLAIN_POLL_END_CHOICES} />
