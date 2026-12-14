@@ -45,7 +45,10 @@ export default memo(function CompareCell({ priority, onAdd, label }: CompareCell
           Add
         </button>
       ) : (
-        <span className="text-text-muted text-xs">{'—'}</span>
+        <span className="text-text-muted text-xs">
+          <span aria-hidden="true">{'—'}</span>
+          <span className="sr-only">No pick</span>
+        </span>
       )}
     </td>
   );

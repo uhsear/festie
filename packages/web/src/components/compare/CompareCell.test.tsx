@@ -61,4 +61,9 @@ describe('CompareCell', () => {
     expect(onAdd).toHaveBeenCalled();
     expect(screen.queryByText('—')).not.toBeInTheDocument();
   });
+
+  it('states "No pick" for screen readers on an empty cell', () => {
+    renderInTable(<CompareCell priority={undefined} />);
+    expect(screen.getByText('No pick')).toHaveClass('sr-only');
+  });
 });
