@@ -261,6 +261,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 |---|---|---|---|
 | `Input` | `packages/web/src/components/ui/Input.tsx` | Labelled text input with error/helperText, password toggle, search variant and aria wiring. | `packages/web/src/components/crew/PollsTab.tsx:304` |
 | `inputBase` | `packages/web/src/lib/styles.ts:1` | Shared class string for raw input/select/textarea when ui/Input does not fit (no ui/Select yet). | `packages/web/src/components/crew/CreateCrewDialog.tsx:74` |
+| `Checkbox` | `packages/web/src/components/ui/Checkbox.tsx` | Labelled checkbox: 24px box, 44px target, optional description and trailing content. | `packages/web/src/components/crew/PollsTab.tsx` |
 | `Switch` | `packages/web/src/components/ui/Switch.tsx` | Accessible on/off toggle with 44px target. | `packages/web/src/components/crew/LiveLocationControls.tsx:211` |
 
 ## Add a web button, dialog or sheet

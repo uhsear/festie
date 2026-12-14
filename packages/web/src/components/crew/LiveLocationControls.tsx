@@ -15,6 +15,7 @@ import { formatStaleness, liveShareOptions, resolveFestivalTimeZone, sosSeenLabe
 import { useSharedSocket } from '../../lib/socketContext';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
+import Checkbox from '../ui/Checkbox';
 import Dialog from '../ui/Dialog';
 import Switch from '../ui/Switch';
 import CheckInCard from './CheckInCard';
@@ -234,18 +235,12 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
               </>
             ) : (
               <>
-                <label className="flex items-start gap-2 min-h-11 text-sm text-text-primary">
-                  <input
-                    type="checkbox"
-                    checked={shareBattery}
-                    onChange={(e) => setShareBattery(e.target.checked)}
-                    className="mt-1 h-4 w-4 accent-accent-aqua"
-                  />
-                  <span>
-                    {LIVE_SHARE_COPY.battery}
-                    <span className="block text-xs text-text-muted">{LIVE_SHARE_COPY.batteryHint}</span>
-                  </span>
-                </label>
+                <Checkbox
+                  label={LIVE_SHARE_COPY.battery}
+                  description={LIVE_SHARE_COPY.batteryHint}
+                  checked={shareBattery}
+                  onChange={(e) => setShareBattery(e.target.checked)}
+                />
                 {orderedOptions.map((option) => (
                   <Button
                     key={option.id}

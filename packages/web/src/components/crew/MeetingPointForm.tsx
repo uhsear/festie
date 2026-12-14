@@ -5,6 +5,7 @@ import { Check, LocateFixed, Repeat, X } from 'lucide-react';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import { inputBase } from '../../lib/styles';
 import Button from '../ui/Button';
+import Switch from '../ui/Switch';
 import IconButton from '../ui/IconButton';
 
 interface MeetingPointFormProps {
@@ -153,21 +154,11 @@ export default function MeetingPointForm({
     {/* 055: daily-recurrence toggle — only meaningful for a timed point.
         Aqua = selected (accent discipline); 44px target. */}
     {meetAt && (
-      <button
-        type="button"
-        role="switch"
-        aria-checked={recursDaily}
-        onClick={() => onRecursDailyChange((v) => !v)}
-        className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium min-h-11 transition-colors ${
-          recursDaily
-            ? 'bg-accent-aqua/15 border-accent-aqua text-accent-aqua'
-            : 'bg-bg-card border-border text-text-secondary hover:border-border-light'
-        }`}
-      >
-        <Repeat className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span className="flex-1 text-left">Repeats daily</span>
-        {recursDaily && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
-      </button>
+      <div className="flex items-center gap-2 text-sm font-medium text-text-primary">
+        <Repeat className="w-4 h-4 shrink-0 text-text-secondary" aria-hidden="true" />
+        <span id="meeting-repeats-daily" className="flex-1">Repeats daily</span>
+        <Switch checked={recursDaily} onChange={onRecursDailyChange} labelledBy="meeting-repeats-daily" />
+      </div>
     )}
 
     {/* F4: optional GPS capture. Falls back to free-text on denial. */}
