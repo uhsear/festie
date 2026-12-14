@@ -29,7 +29,7 @@ interface Props {
   reauth: <T>(run: () => Promise<T>) => Promise<T | null>;
 }
 
-type Pending = { title: string; description: string; label: string; destructive?: boolean; run: () => Promise<unknown> } | null;
+type Pending = { title: string; description: string; label: string; successMessage: string; destructive?: boolean; run: () => Promise<unknown> } | null;
 
 const ROLES: ReadonlyArray<{ value: OrgRole; label: string }> = [
   { value: 'owner', label: 'Owner' },
@@ -105,9 +105,9 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
 
   const confirm = async () => {
     if (!pending) return;
-    const { run } = pending;
+    const { run, successMessage } = pending;
     setPending(null);
-    await act(run, 'Done.', "Couldn't finish that. Try again.");
+    await act(run, successMessage, "Couldn't finish that. Try again.");
   };
 
   const back = (
@@ -154,9 +154,9 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
     <div className="space-y-6">
       {back}
       <div className="space-y-2">
-        <h2 className="type-heading text-text-primary">{data.name}</h2>
+        <h2 className="type-heading text-text-primary break-words">{data.name}</h2>
         <p className="text-sm text-text-secondary">
-          {data.kind}. Status: {statusText}. {verified ? 'Verified: it publishes without review.' : 'Not verified: every first publish needs your review.'}
+          <span className="capitalize">{data.kind}</span>. Status: {statusText}. {verified ? 'Verified: it publishes without review.' : 'Not verified: every first publish needs your review.'}
         </p>
         {data.website && <p className="break-all text-xs text-text-muted">{data.website}</p>}
         <div className="flex flex-wrap gap-2">
@@ -186,6 +186,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
                   ? 'Its next festivals need your review before they go live.'
                   : 'A verified organization publishes its festivals without your review.',
                 label: verified ? 'Remove verification' : 'Verify',
+                successMessage: verified ? 'Verification removed.' : 'Organization verified.',
                 run: () => setOrganizationVerified(organizationId, !verified),
               })
             }
@@ -225,7 +226,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
                 <div className="min-w-0">
                   <p className="break-all text-sm text-text-primary">{m.email ?? m.username}</p>
                   <p className="text-xs text-text-muted">
-                    {m.role}
+                    <span className="capitalize">{m.role}</span>
                     {m.active ? '' : '. Account is not active.'}
                   </p>
                 </div>
@@ -239,6 +240,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
                       title: `Remove ${m.email ?? m.username}?`,
                       description: `They lose access to ${data.name}. You can add them again later.`,
                       label: 'Remove',
+                      successMessage: 'Member removed.',
                       destructive: true,
                       run: () => reauth(() => removeOrganizationMember(organizationId, m.userId)),
                     })
@@ -276,6 +278,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
                         title: `Remove ${p.email}?`,
                         description: 'They will not join this organization unless you add them again.',
                         label: 'Remove',
+                        successMessage: 'Removed from the waiting list.',
                         destructive: true,
                         run: () => reauth(() => removePendingMember(organizationId, p.email)),
                       })
@@ -335,6 +338,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
                         title: `Hand ${f.name} back to Festie?`,
                         description: `Only Festie admins can edit it again. ${data.name} loses access to it.`,
                         label: 'Hand back',
+                        successMessage: 'Festival handed back to Festie.',
                         destructive: true,
                         run: () => reauth(() => handBackFestival(organizationId, f.id)),
                       })
@@ -371,6 +375,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
                 title: `Move ${moving.name} to ${data.name}?`,
                 description: `Its members can then edit it. ${moving.published ? 'It is live, and it stays live.' : 'It is a draft.'} Nothing else changes.`,
                 label: 'Move festival',
+                successMessage: 'Festival moved.',
                 run: async () => {
                   const moved = await reauth(() => transferFestival(organizationId, moving.id));
                   if (moved !== null) setMoveId('');

@@ -193,4 +193,20 @@ describe('AdminAudit', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(screen.queryByText('No audit entries found')).not.toBeInTheDocument();
   });
+
+  it('keeps a row open when Raw details is clicked', async () => {
+    mockFetchPage.mockResolvedValue({
+      entries: [entry('p1', { details: { before: { name: 'A' }, after: { name: 'B' } } })],
+      nextCursor: null,
+      total: 1,
+    });
+    renderAudit();
+    const toggle = await screen.findByRole('button', { name: /Festival updated/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(screen.getByText('Raw details'));
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Raw details')).toBeInTheDocument();
+  });
 });

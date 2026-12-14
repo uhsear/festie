@@ -22,6 +22,12 @@ describe('useAdminUserList', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it('starts in the loading state when enabled, so the first paint is not the empty state', () => {
+    getEnvelope.mockReturnValue(new Promise(() => {}));
+    expect(renderHook(() => useAdminUserList()).result.current.loading).toBe(true);
+    expect(renderHook(() => useAdminUserList({ enabled: false })).result.current.loading).toBe(false);
+  });
+
   it('sends one request after 300 ms of typing', async () => {
     getEnvelope.mockResolvedValue(page(['a'], null, 1));
     const { result } = renderHook(() => useAdminUserList());

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, Linking } from 'react-native';
+import { View, Text, FlatList, RefreshControl, TouchableOpacity, Linking } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODERATION_COPY } from '@festie/shared/constants';
@@ -71,6 +71,7 @@ export default function AdminReportsScreen() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -119,6 +120,11 @@ export default function AdminReportsScreen() {
       setLoadingMore(false);
     }
   }, [filter, nextCursor, loadingMore]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    void load(filter).finally(() => setRefreshing(false));
+  }, [filter, load]);
 
   const pickFilter = useCallback((next: Filter) => {
     setFilter(next);
@@ -176,6 +182,7 @@ export default function AdminReportsScreen() {
           size="sm"
           onPress={() => pickFilter(f.id)}
           accessibilityLabel={`Show ${f.label.toLowerCase()} reports`}
+          accessibilityState={{ selected: filter === f.id }}
           style={styles.flexBtn}
         />
       ))}
@@ -209,6 +216,7 @@ export default function AdminReportsScreen() {
           </Text>
         </View>
       ) : null}
+      <View style={[styles.scroll, styles.headerBlock]}>{filterBar}</View>
       {loading ? <LoadingState label="Loading reports" /> : null}
       {loading ? null : (
         <FlatList
@@ -220,10 +228,14 @@ export default function AdminReportsScreen() {
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          ListHeaderComponent={
-            <View style={styles.headerBlock}>
-              {filterBar}
-            </View>
+          automaticallyAdjustKeyboardInsets
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={t.colors.accent.aqua}
+              colors={[t.colors.accent.aqua]}
+            />
           }
           renderItem={({ item: report }) => {
             const isExpanded = expandedId === report.id;
@@ -264,21 +276,21 @@ export default function AdminReportsScreen() {
                       {report.status === 'open' ? (
                         <>
                           <Button
-                            label="Actioned"
+                            label="Take action"
                             variant="secondary"
                             size="sm"
                             disabled={busy}
                             onPress={() => setPending({ report, status: 'actioned' })}
-                            accessibilityLabel={`Resolve report about ${subjectOf(report)} as actioned`}
+                            accessibilityLabel={`Take action on report about ${subjectOf(report)}`}
                             style={styles.flexBtn}
                           />
                           <Button
-                            label="Dismissed"
+                            label="Dismiss"
                             variant="secondary"
                             size="sm"
                             disabled={busy}
                             onPress={() => setPending({ report, status: 'dismissed' })}
-                            accessibilityLabel={`Resolve report about ${subjectOf(report)} as dismissed`}
+                            accessibilityLabel={`Dismiss report about ${subjectOf(report)}`}
                             style={styles.flexBtn}
                           />
                         </>

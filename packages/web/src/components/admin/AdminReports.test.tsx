@@ -71,7 +71,7 @@ describe('AdminReports', () => {
     svc.resolveAdminReport.mockResolvedValue({ id: 'r1', status: 'actioned' });
     render();
     await userEvent.type(await screen.findByLabelText('Resolution note (optional)'), ' removed ');
-    await userEvent.click(screen.getByRole('button', { name: /as actioned/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Take action on report/ }));
     expect(svc.resolveAdminReport).not.toHaveBeenCalled();
     await userEvent.click(await screen.findByRole('button', { name: 'Mark actioned' }));
     await waitFor(() => expect(svc.resolveAdminReport).toHaveBeenCalledWith('r1', 'actioned', 'removed'));
@@ -82,7 +82,7 @@ describe('AdminReports', () => {
     svc.fetchAdminReports.mockResolvedValue({ items: [report()], nextCursor: null });
     svc.resolveAdminReport.mockRejectedValue(new Error('already resolved'));
     render();
-    await userEvent.click(await screen.findByRole('button', { name: /as actioned/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Take action on report/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Mark actioned' }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     await waitFor(() => expect(svc.fetchAdminReports).toHaveBeenCalledTimes(2));

@@ -69,6 +69,14 @@ beforeEach(() => {
 });
 
 describe('AdminUsers', () => {
+  it('shows a failed Load more with a Retry that loads again', async () => {
+    listState = { ...listState, error: "Couldn't load users. Try again." };
+    render(<AdminUsers />);
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load users. Try again.");
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(loadMore).toHaveBeenCalledTimes(1);
+  });
+
   it('renders a null-email user as "No email" with no Show button', async () => {
     render(<AdminUsers />);
     expect(await screen.findByText('No email')).toBeInTheDocument();
@@ -93,7 +101,7 @@ describe('AdminUsers', () => {
 
   it('Grant opens a confirm dialog that names the user', async () => {
     render(<AdminUsers />);
-    await userEvent.click(screen.getAllByRole('button', { name: /Grant Admin/ })[1]!);
+    await userEvent.click(screen.getAllByRole('button', { name: /Grant admin/ })[1]!);
     expect(await screen.findByText('Grant admin to @bob?')).toBeInTheDocument();
   });
 

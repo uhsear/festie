@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Alert, Share } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Share } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -187,9 +187,9 @@ export default function AdminUsersScreen() {
         setNotice(`@${user.username} has been removed.`);
       }
     } catch (err) {
-      const msg = mapErrorToUserMessage(err);
-      // Keep the dialog open on failure so the admin can retry or cancel.
-      Alert.alert('Action failed', msg);
+      // Close the dialog so the live-region notice is visible; the admin can start the action again.
+      setPending(null);
+      setNotice(mapErrorToUserMessage(err, "Couldn't finish that. Try again."));
     } finally {
       setBusy(false);
     }
@@ -301,7 +301,11 @@ export default function AdminUsersScreen() {
             accessibilityLabel="Search users by username or email"
           />
 
-          <Text style={styles.rowHint}>Users ({total})</Text>
+          {error && users.length === 0 ? null : (
+            <Text style={styles.rowHint} accessibilityRole="header">
+              Users ({total})
+            </Text>
+          )}
 
           {notice ? (
             <Text style={styles.rowHint} accessibilityRole="text" accessibilityLiveRegion="polite">
@@ -319,7 +323,9 @@ export default function AdminUsersScreen() {
             <EmptyState
               icon="search-outline"
               title="No users found"
-              message={`No users match "${search.trim()}". Search covers every user.`}
+              message={
+                search.trim() ? `No users match "${search.trim()}". Search covers every user.` : 'No users have signed up yet.'
+              }
             />
           ) : (
             <View style={styles.card}>
@@ -392,7 +398,7 @@ export default function AdminUsersScreen() {
                       <View style={styles.actions}>
                         {!isSelf ? (
                           <Button
-                            label={isUserAdmin ? 'Revoke Admin' : 'Grant Admin'}
+                            label={isUserAdmin ? 'Revoke admin' : 'Grant admin'}
                             variant="secondary"
                             size="sm"
                             icon="shield-checkmark-outline"
@@ -412,7 +418,7 @@ export default function AdminUsersScreen() {
 
                         {!isSelf ? (
                           <Button
-                            label="Delete User"
+                            label="Delete user"
                             variant="danger"
                             size="sm"
                             icon="trash-outline"
@@ -433,6 +439,20 @@ export default function AdminUsersScreen() {
               <Text style={styles.rowHint}>
                 Showing {users.length} of {total}
               </Text>
+              {error ? (
+                <>
+                  <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                    {error}
+                  </Text>
+                  <Button
+                    label="Try again"
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => void loadMore()}
+                    style={styles.touch}
+                  />
+                </>
+              ) : null}
               {hasMore ? (
                 <Button
                   label="Load more"
@@ -450,7 +470,7 @@ export default function AdminUsersScreen() {
 
       <SelectionBar
         count={selected.size}
-        actionLabel="Force-logout"
+        actionLabel="Sign out everywhere"
         onAction={() => setPending({ kind: 'force-logout' })}
         onClear={() => {
           setSelected(new Set());
@@ -575,6 +595,11 @@ const useStyles = makeStyles((t) => ({
   footer: {
     alignItems: 'center',
     gap: t.spacing[2],
+  },
+  errorText: {
+    ...typeStyle('caption'),
+    color: t.colors.text.danger,
+    textAlign: 'center',
   },
   touch: {
     minHeight: 44,

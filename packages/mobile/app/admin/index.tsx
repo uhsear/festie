@@ -395,6 +395,16 @@ export default function AdminScreen() {
               ))}
             </View>
           ) : null}
+          {findText.trim() && findResults.length === 0 && (crews !== null || crewsFailed) ? (
+            <Text style={styles.rowHint} accessibilityLiveRegion="polite">
+              {`Nothing matches "${findText.trim()}"`}
+            </Text>
+          ) : null}
+          {findText.trim() && crews === null && !crewsFailed ? (
+            <Text style={styles.rowHint} accessibilityLiveRegion="polite">
+              Loading crews…
+            </Text>
+          ) : null}
           {crewsFailed && findText.trim() ? (
             <Text style={styles.rowHint} accessibilityLiveRegion="polite">
               Couldn't load crews. Pull to refresh.

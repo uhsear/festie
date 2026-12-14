@@ -46,6 +46,7 @@ export default function AdminCrews() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [membersByCrew, setMembersByCrew] = useState<Record<string, CrewMember[]>>({});
   const [membersLoading, setMembersLoading] = useState<Record<string, boolean>>({});
+  const [membersFailed, setMembersFailed] = useState<Record<string, boolean>>({});
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; title: string; description: string } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [pickerCrewId, setPickerCrewId] = useState<string | null>(null);
@@ -90,10 +91,12 @@ export default function AdminCrews() {
     // Already cached — re-expand is instant.
     if (!force && membersByCrew[crewId]) return;
     setMembersLoading((prev) => ({ ...prev, [crewId]: true }));
+    setMembersFailed((prev) => ({ ...prev, [crewId]: false }));
     try {
       const result = await api.get<CrewMember[]>(`/admin/crews/${crewId}/members`);
       setMembersByCrew((prev) => ({ ...prev, [crewId]: Array.isArray(result) ? result : [] }));
     } catch (err: unknown) {
+      setMembersFailed((prev) => ({ ...prev, [crewId]: true }));
       toastError(err, "Couldn't load members. Try again.");
     } finally {
       setMembersLoading((prev) => ({ ...prev, [crewId]: false }));
@@ -236,12 +239,13 @@ export default function AdminCrews() {
             const isExpanded = expandedId === crew.id;
             const members = membersByCrew[crew.id];
             const isLoadingMembers = !!membersLoading[crew.id];
+            const membersDidFail = !!membersFailed[crew.id] && !members;
             return (
               <div key={crew.id} className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex-1 min-w-0">
-                    <h3 className="text-base font-semibold text-text-primary">{crew.name}</h3>
-                    <p className="text-xs text-text-muted mt-1">
+                    <h3 className="text-base font-semibold text-text-primary break-words">{crew.name}</h3>
+                    <p className="text-xs text-text-muted mt-1 break-words">
                       {crew.memberCount} member{crew.memberCount !== 1 ? 's' : ''} ·{' '}
                       {crew.creatorUsername ? `Created by @${crew.creatorUsername}` : 'Created by a deleted user'} ·{' '}
                       {crew.festivalName ?? 'Archived festival'} · {formatDate(crew.createdAt)}
@@ -299,6 +303,17 @@ export default function AdminCrews() {
                       </div>
                       {isLoadingMembers && !members ? (
                         <p className="text-xs text-text-muted italic">Loading members…</p>
+                      ) : membersDidFail ? (
+                        <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-text-danger">
+                          <span>Couldn't load members.</span>
+                          <button
+                            type="button"
+                            onClick={() => void loadCrewMembers(crew.id, true)}
+                            className="inline-flex items-center min-h-11 px-3 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors"
+                          >
+                            Retry
+                          </button>
+                        </div>
                       ) : !members || members.length === 0 ? (
                         <p className="text-xs text-text-muted italic">No members.</p>
                       ) : (

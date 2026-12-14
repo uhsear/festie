@@ -205,7 +205,7 @@ export default function AdminOrganizations() {
                       <button
                         type="button"
                         onClick={() => setOpenId(org.id)}
-                        className="min-h-11 text-left text-base font-semibold text-text-primary underline-offset-2 hover:underline"
+                        className="min-h-11 text-left text-base font-semibold text-text-primary break-words underline-offset-2 hover:underline"
                       >
                         {org.name}
                       </button>
@@ -216,8 +216,8 @@ export default function AdminOrganizations() {
                         <span className="rounded-full bg-accent-aqua/20 px-2 py-0.5 text-xs font-semibold text-accent-aqua">Verified</span>
                       )}
                     </div>
-                    <p className="text-xs text-text-muted">
-                      {org.kind}. {pluralize(org.memberCount ?? 0, 'member')}, {org.pendingCount ?? 0} waiting to join, {pluralize(org.festivalCount ?? 0, 'festival')}
+                    <p className="text-xs text-text-muted break-words">
+                      <span className="capitalize">{org.kind}</span>. {pluralize(org.memberCount ?? 0, 'member')}, {org.pendingCount ?? 0} waiting to join, {pluralize(org.festivalCount ?? 0, 'festival')}
                       {org.ownerCount === 0 ? '. No owner yet.' : '.'}
                     </p>
                   </li>

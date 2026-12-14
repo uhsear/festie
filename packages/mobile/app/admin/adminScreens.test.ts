@@ -117,8 +117,8 @@ describe('admin reports screen', () => {
   it('confirms before it resolves a report and names each button per report', () => {
     expect(src).toContain('<ConfirmDialog');
     expect(src).toContain('setPending({ report, status:');
-    expect(src).toContain('accessibilityLabel={`Resolve report about ${subjectOf(report)} as actioned`}');
-    expect(src).toContain('accessibilityLabel={`Resolve report about ${subjectOf(report)} as dismissed`}');
+    expect(src).toContain('accessibilityLabel={`Take action on report about ${subjectOf(report)}`}');
+    expect(src).toContain('accessibilityLabel={`Dismiss report about ${subjectOf(report)}`}');
   });
 
   it('opens a set report through buildSetUrl', () => {
@@ -136,7 +136,7 @@ describe('admin audit, organizations and analytics parity', () => {
 
   it('audit marks failed rows in the hint line and the accessibility label', () => {
     const src = read('audit.tsx');
-    expect(src).toContain("entry.status !== 'success' ? ' · Failed' : ''");
+    expect(src).toContain("entry.status !== 'success' ? <Text style={styles.failedText}>{' · Failed'}</Text> : null");
     expect(src).toContain("entry.status !== 'success' ? ' (failed)' : ''");
   });
 

@@ -78,18 +78,18 @@ function ReportRow({ report, busy, onResolve, onOpenCrews }: RowProps) {
               className={smallButton}
               disabled={busy}
               onClick={() => onResolve(report, 'actioned', note)}
-              aria-label={`Resolve report about ${subject} as actioned`}
+              aria-label={`Take action on report about ${subject}`}
             >
-              Actioned
+              Take action
             </button>
             <button
               type="button"
               className={smallButton}
               disabled={busy}
               onClick={() => onResolve(report, 'dismissed', note)}
-              aria-label={`Resolve report about ${subject} as dismissed`}
+              aria-label={`Dismiss report about ${subject}`}
             >
-              Dismissed
+              Dismiss
             </button>
           </>
         )}
