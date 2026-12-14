@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
+  AccessibilityInfo,
   type TextInputInstance,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,7 +20,7 @@ import { AUTH_COPY } from '@festie/shared/constants';
 import { validateNewPassword } from '@festie/shared/utils';
 import Button from '../components/Button';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 
 /**
  * Reset-password screen reached via the deep link festie.us/reset-password?token=…
@@ -39,6 +40,7 @@ const useStyles = makeStyles((t) => ({
     textAlign: 'center',
     marginBottom: t.spacing[1],
   },
+  label: { ...typeStyle('label', 600), color: t.colors.text.primary, marginBottom: t.spacing[1] },
   subtitle: {
     ...typeStyle('body'),
     color: t.colors.text.secondary,
@@ -113,12 +115,21 @@ export default function ResetPasswordScreen() {
   const [done, setDone] = useState(false);
   const [expired, setExpired] = useState(false);
   const confirmRef = useRef<TextInputInstance>(null);
+  const newRef = useRef<TextInputInstance>(null);
+
+  // accessibilityLiveRegion is Android-only, so tell VoiceOver about errors and the done state directly.
+  useEffect(() => {
+    if (error) AccessibilityInfo.announceForAccessibility(error);
+  }, [error]);
+  useEffect(() => {
+    if (done) AccessibilityInfo.announceForAccessibility('Password reset. Sign in with your new password.');
+  }, [done]);
   // iOS has no input ripple, so mark the focused field as login does.
   const [focusedField, setFocusedField] = useState<'new' | 'confirm' | null>(null);
 
   const handleSubmit = async () => {
-    Keyboard.dismiss();
     if (!token) {
+      Keyboard.dismiss();
       setExpired(true);
       return;
     }
@@ -126,8 +137,10 @@ export default function ResetPasswordScreen() {
     const first = invalid.password ?? invalid.confirmPassword;
     if (first) {
       setError(first);
+      (invalid.password ? newRef : confirmRef).current?.focus();
       return;
     }
+    Keyboard.dismiss();
     setError(null);
     setBusy(true);
     try {
@@ -143,10 +156,12 @@ export default function ResetPasswordScreen() {
 
   if (expired || !token) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
+      <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={styles.inner}>
           <Ionicons name="time-outline" size={t.iconSize.hero} color={t.colors.text.muted} style={styles.icon} />
-          <Text style={styles.title}>{AUTH_COPY.expiredTitle}</Text>
+          <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
+            {AUTH_COPY.expiredTitle}
+          </Text>
           <Text style={styles.subtitle}>{AUTH_COPY.expiredBody}</Text>
           <Button
             label={AUTH_COPY.sendNewLink}
@@ -168,10 +183,12 @@ export default function ResetPasswordScreen() {
 
   if (done) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
+      <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={styles.inner}>
           <Ionicons name="checkmark-circle" size={t.iconSize.hero} color={t.colors.accent.aqua} style={styles.icon} />
-          <Text style={styles.title}>Password reset</Text>
+          <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
+            Password reset
+          </Text>
           <Text style={styles.subtitle}>Sign in with your new password.</Text>
           <Button
             label="Sign in"
@@ -194,7 +211,9 @@ export default function ResetPasswordScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>{AUTH_COPY.newPasswordTitle}</Text>
+        <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
+          {AUTH_COPY.newPasswordTitle}
+        </Text>
         <Text style={styles.subtitle}>Choose a new password for your account.</Text>
 
         {error ? (
@@ -203,8 +222,12 @@ export default function ResetPasswordScreen() {
           </Text>
         ) : null}
 
+        <Text style={styles.label} accessible={false} importantForAccessibility="no">
+          {AUTH_COPY.newPasswordLabel}
+        </Text>
         <View style={[styles.passwordRow, focusedField === 'new' && styles.inputFocused]}>
           <TextInput
+            ref={newRef}
             style={styles.passwordInput}
             placeholder={AUTH_COPY.newPasswordLabel}
             placeholderTextColor={t.colors.text.placeholder}
@@ -232,6 +255,9 @@ export default function ResetPasswordScreen() {
         <PasswordStrengthMeter password={newPassword} />
         <Text style={styles.hint}>{AUTH_COPY.passwordHint}</Text>
 
+        <Text style={styles.label} accessible={false} importantForAccessibility="no">
+          {AUTH_COPY.confirmNewPasswordLabel}
+        </Text>
         <TextInput
           ref={confirmRef}
           style={[styles.input, focusedField === 'confirm' && styles.inputFocused]}
@@ -249,7 +275,10 @@ export default function ResetPasswordScreen() {
           onSubmitEditing={handleSubmit}
         />
 
-        <Button label={AUTH_COPY.resetPasswordButton} onPress={handleSubmit} loading={busy} style={styles.button} />
+        <Button label={AUTH_COPY.resetPasswordButton} onPress={handleSubmit} loading={busy}
+          accessibilityState={{ disabled: busy, busy }}
+          style={styles.button}
+        />
 
         <TouchableOpacity
           style={styles.linkButton}

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Alert,
   KeyboardAvoidingView,
   Modal,
@@ -10,6 +11,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type TextInputInstance,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,12 +25,15 @@ import type { ProviderSignupPayload } from '@festie/shared/types';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
+import InviteCard from '../../components/InviteCard';
 import { openPage } from '../../components/GuestLegalFooter';
 import { takePendingSignup } from '../../components/ProviderButtons';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 
+// Inline links are about 20pt tall; the slop brings the tap target to 44pt.
+const TOS_LINK_HIT_SLOP = { top: 12, bottom: 12, left: 4, right: 4 };
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg.primary },
@@ -93,6 +98,8 @@ const useStyles = makeStyles((t) => ({
   },
   iosPickerLabel: { ...typeStyle('label', 600), color: t.colors.text.primary },
   iosPickerDone: { ...typeStyle('label', 600), color: t.colors.accent.aqua },
+  iosPickerDoneButton: { minHeight: 44, minWidth: 44, alignItems: 'flex-end' as const, justifyContent: 'center' as const },
+  cancelButton: { marginTop: t.spacing[3], alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: 44 },
 }));
 
 type Errors = { username?: string; dateOfBirth?: string; tosAccepted?: string };
@@ -119,6 +126,9 @@ export default function CompleteSignupScreen() {
   const [busy, setBusy] = useState(false);
   // iOS has no input ripple, so mark the focused field as login does.
   const [usernameFocused, setUsernameFocused] = useState(false);
+  const usernameRef = useRef<TextInputInstance>(null);
+  // Read once: the invite that led here shows on the screen that completes the join.
+  const [inviteCode] = useState(getPendingInvite);
 
   const backToLogin = (message: string) => {
     router.replace('/(auth)/login');
@@ -141,6 +151,14 @@ export default function CompleteSignupScreen() {
     setErrors((e) => ({ ...e, dateOfBirth: undefined }));
   };
 
+  const closeIosPicker = () => {
+    // Commit the date the spinner shows, so what is displayed is what is saved.
+    if (!dob) pickDob(defaultDob);
+    setShowIosPicker(false);
+  };
+
+  const openDobPicker = () => (Platform.OS === 'android' ? openAndroidPicker() : setShowIosPicker(true));
+
   const openAndroidPicker = () =>
     DateTimePickerAndroid.open({
       value: dob ?? defaultDob,
@@ -160,7 +178,12 @@ export default function CompleteSignupScreen() {
     else if (!isAtLeast18(toIso(dob))) found.dateOfBirth = REGISTER_COPY.under18;
     if (!tosAccepted) found.tosAccepted = REGISTER_COPY.tosRequired;
     setErrors(found);
-    if (!dob || Object.keys(found).length > 0) return;
+    if (!dob || Object.keys(found).length > 0) {
+      if (found.username) usernameRef.current?.focus();
+      // Only the username takes focus; say what is wrong with the other fields.
+      else AccessibilityInfo.announceForAccessibility(found.dateOfBirth ?? found.tosAccepted ?? '');
+      return;
+    }
     setBusy(true);
     setFormError(null);
     try {
@@ -213,6 +236,8 @@ export default function CompleteSignupScreen() {
           {PROVIDER_COPY.finishBody}
         </Text>
 
+        <InviteCard code={inviteCode} />
+
         {formError ? (
           <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
             {formError}
@@ -220,9 +245,20 @@ export default function CompleteSignupScreen() {
         ) : null}
 
         <Text style={styles.label} accessible={false} importantForAccessibility="no">
+          {AUTH_COPY.emailLabel}
+        </Text>
+        <TextInput
+          style={styles.input}
+          value={payload.email ?? PROVIDER_COPY.privateRelay}
+          editable={false}
+          accessibilityLabel={AUTH_COPY.emailLabel}
+        />
+
+        <Text style={styles.label} accessible={false} importantForAccessibility="no">
           Username
         </Text>
         <TextInput
+          ref={usernameRef}
           style={[styles.input, usernameFocused && styles.inputFocused, errors.username ? styles.inputError : undefined]}
           onFocus={() => setUsernameFocused(true)}
           onBlur={() => setUsernameFocused(false)}
@@ -236,9 +272,11 @@ export default function CompleteSignupScreen() {
             setErrors((e) => ({ ...e, username: undefined }));
           }}
           autoCapitalize="none"
+          autoCorrect={false}
           autoComplete="username-new"
           textContentType="username"
           returnKeyType="done"
+          onSubmitEditing={openDobPicker}
         />
         {errors.username ? (
           <Text style={styles.fieldError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
@@ -251,7 +289,7 @@ export default function CompleteSignupScreen() {
           Date of birth
         </Text>
         <Pressable
-          onPress={Platform.OS === 'android' ? openAndroidPicker : () => setShowIosPicker(true)}
+          onPress={openDobPicker}
           style={styles.dobPressable}
           accessibilityRole="button"
           accessibilityLabel={dobLabel ? `Date of birth: ${dobLabel}` : 'Date of birth, required'}
@@ -289,6 +327,7 @@ export default function CompleteSignupScreen() {
             <Text style={styles.tosText}>I agree to the </Text>
             <TouchableOpacity
               onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
+              hitSlop={TOS_LINK_HIT_SLOP}
               accessibilityRole="link"
               accessibilityLabel="Read the Terms of Service, opens in browser"
             >
@@ -297,6 +336,7 @@ export default function CompleteSignupScreen() {
             <Text style={styles.tosText}> &amp; </Text>
             <TouchableOpacity
               onPress={() => router.push('/privacy')}
+              hitSlop={TOS_LINK_HIT_SLOP}
               accessibilityRole="link"
               accessibilityLabel="Read the Privacy Policy"
             >
@@ -317,6 +357,15 @@ export default function CompleteSignupScreen() {
           accessibilityState={{ disabled: busy, busy }}
           style={styles.button}
         />
+
+        <TouchableOpacity
+          style={styles.cancelButton}
+          onPress={() => router.replace('/(auth)/login')}
+          accessibilityRole="link"
+          accessibilityLabel="Cancel"
+        >
+          <Text style={styles.linkTextAccent}>Cancel</Text>
+        </TouchableOpacity>
       </ScrollView>
 
       {Platform.OS === 'ios' && (
@@ -327,7 +376,7 @@ export default function CompleteSignupScreen() {
           onRequestClose={() => setShowIosPicker(false)}
           accessibilityViewIsModal
         >
-          <Pressable style={styles.iosModalOverlay} onPress={() => setShowIosPicker(false)}>
+          <Pressable style={styles.iosModalOverlay} onPress={closeIosPicker}>
             <Pressable
               style={[styles.iosPickerCard, { paddingBottom: t.spacing[6] + insets.bottom }]}
               onPress={(e) => e.stopPropagation()}
@@ -335,10 +384,9 @@ export default function CompleteSignupScreen() {
               <View style={styles.iosPickerHeader}>
                 <Text style={styles.iosPickerLabel}>Date of birth</Text>
                 <TouchableOpacity
-                  onPress={() => {
-                    if (!dob) pickDob(defaultDob);
-                    setShowIosPicker(false);
-                  }}
+                  style={styles.iosPickerDoneButton}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  onPress={closeIosPicker}
                   accessibilityRole="button"
                   accessibilityLabel="Done"
                 >

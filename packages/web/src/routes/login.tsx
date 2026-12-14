@@ -48,7 +48,7 @@ function LoginPageInner() {
     setPasswordErr('');
 
     if (!username) setUsernameErr(AUTH_COPY.loginIdentifierRequired);
-    if (!password) setPasswordErr('Password is required');
+    if (!password) setPasswordErr(AUTH_COPY.loginPasswordRequired);
     if (!username || !password) {
       document.getElementById(username ? 'login-password' : 'login-identifier')?.focus();
       return;
@@ -62,11 +62,13 @@ function LoginPageInner() {
       // Read the thrown error, not the hook's `error`: that value comes from the
       // render before the request failed, so it is still null here.
       setFormError(mapErrorToUserMessage(err, 'Sign-in failed. Check your username or email and your password, then try again.'));
+      // The submit button was disabled while the request ran, so focus fell to the page.
+      document.getElementById('login-password')?.focus();
     }
   };
 
   return (
-    <AuthLayout phoneSample>
+    <AuthLayout phoneSample heading={AUTH_COPY.signIn}>
       <InviteBanner />
 
       <AuthTabs active="login" />
@@ -104,7 +106,7 @@ function LoginPageInner() {
             maxLength={254}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            disabled={isLoading}
+            readOnly={isLoading}
             error={usernameErr}
           />
         </div>
@@ -117,7 +119,7 @@ function LoginPageInner() {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            disabled={isLoading}
+            readOnly={isLoading}
             error={passwordErr}
           />
         </div>

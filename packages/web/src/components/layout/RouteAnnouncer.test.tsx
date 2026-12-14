@@ -19,6 +19,8 @@ describe('routeTitle', () => {
     for (const path of ['/map', '/rate', '/caught', '/inbox', '/friend-picks', '/manage', '/p', '/signup/finish', '/reset-password']) {
       expect(routeTitle(path).page).not.toBe('Page not found');
     }
+    expect(routeTitle('/inbox').page).toBe('Notifications');
+    expect(routeTitle('/forgot-password').page).toBe('Forgot password');
     expect(routeTitle('/nope')).toEqual({ page: 'Page not found', festival: false });
   });
 });

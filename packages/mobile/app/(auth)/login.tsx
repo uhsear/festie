@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
+  AccessibilityInfo,
   type ScrollViewInstance,
   type TextInputInstance,
 } from 'react-native';
@@ -154,6 +155,11 @@ export default function LoginScreen() {
     }, [setError]),
   );
 
+  // accessibilityLiveRegion is Android-only, so tell VoiceOver about an error directly.
+  useEffect(() => {
+    if (error) AccessibilityInfo.announceForAccessibility(error);
+  }, [error]);
+
   const usernameRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -177,7 +183,7 @@ export default function LoginScreen() {
     if (!username.trim() || !password.trim()) {
       // Name the first empty field and focus it, as the web form does.
       const identifierMissing = !username.trim();
-      setError(identifierMissing ? AUTH_COPY.loginIdentifierRequired : 'Enter your password.');
+      setError(identifierMissing ? AUTH_COPY.loginIdentifierRequired : AUTH_COPY.loginPasswordRequired);
       (identifierMissing ? usernameRef : passwordRef).current?.focus();
       return;
     }
@@ -197,7 +203,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       {/* Scroll the form so the top fields stay reachable on small phones and
           when the keyboard is up; flexGrow:1 keeps it vertically centered when
           there's room. Insets ride on the content so nothing hides under the
@@ -243,6 +249,7 @@ export default function LoginScreen() {
           value={username}
           onChangeText={setUsername}
           autoCapitalize="none"
+          autoCorrect={false}
           autoComplete="username"
           textContentType="username"
           returnKeyType="next"

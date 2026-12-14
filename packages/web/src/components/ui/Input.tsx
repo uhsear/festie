@@ -71,6 +71,8 @@ export default function Input({
             // inputBase's own ring is inherited too, so cancel its width here.
             'focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
             isSearch && 'pl-10',
+            // Keep typed text clear of the 44px reveal button.
+            isPassword && 'pr-12',
             error && 'border-accent-coral focus-visible:border-accent-coral focus-visible:outline-accent-coral',
             className,
           )}
@@ -83,7 +85,6 @@ export default function Input({
             onClick={() => setShowPassword(!showPassword)}
             className="absolute right-1 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary transition-colors inline-flex items-center justify-center min-h-11 min-w-11"
             aria-label={showPassword ? 'Hide password' : 'Show password'}
-            aria-pressed={showPassword}
           >
             <span className="relative block w-5 h-5">
               <EyeOff className={cn(EYE_ICON, showPassword ? 'opacity-100' : EYE_HIDDEN)} aria-hidden="true" />

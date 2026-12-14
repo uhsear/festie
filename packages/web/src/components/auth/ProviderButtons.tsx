@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@festie/shared';
 import { getNonce, getProviders, availableProviders } from '@festie/shared/services/oauth';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { PROVIDER_COPY } from '@festie/shared/constants';
+import { COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { ACCOUNT_REACTIVATED_MESSAGE } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { ProviderCredentialBody, ProviderName } from '@festie/shared/types';
@@ -258,13 +258,14 @@ function AppleButton({
       type="button"
       onClick={handleClick}
       disabled={busy}
+      aria-busy={busy}
       className={
         'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border px-4 text-[length:var(--font-size-16)] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua disabled:opacity-60 ' +
         (dark ? 'border-white bg-black text-white' : 'border-black bg-white text-black')
       }
     >
       <AppleLogo />
-      {label}
+      {busy ? COPY.auth.signingIn : label}
     </button>
   );
 }

@@ -50,6 +50,14 @@ describe('JoinCrewSheet', () => {
     h.preview = { status: 'ready', preview: preview() };
   });
 
+  it('shows a checking status and keeps Join disabled while the preview loads', () => {
+    h.preview = { status: 'loading', preview: null };
+    renderSheet();
+    expect(screen.getByRole('status')).toHaveTextContent('Checking invite…');
+    expect(screen.getByRole('button', { name: 'Join crew' })).toBeDisabled();
+    expect(screen.queryByText('Crew members can see your picks and your status.')).not.toBeInTheDocument();
+  });
+
   it('shows the state line and festival before the Join button', () => {
     renderSheet();
     const state = screen.getByText('Crew of 6 · 24 spots left');

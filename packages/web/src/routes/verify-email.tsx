@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearch } from '@tanstack/react-router';
 import { useAuthStore } from '@festie/shared';
 import { isApiClientError, mapErrorToUserMessage } from '@festie/shared/services/api';
 import { AUTH_COPY } from '@festie/shared/constants';
-import AuthBrand from '../components/auth/AuthBrand';
+import AuthLayout from '../components/auth/AuthLayout';
 import Button from '../components/ui/Button';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 
@@ -25,6 +25,12 @@ function VerifyEmailPageInner() {
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [error, setError] = useState('');
+  const outcomeHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  // The Confirm button unmounts with the card, so move focus to the outcome heading.
+  useEffect(() => {
+    if (outcome) outcomeHeadingRef.current?.focus();
+  }, [outcome]);
 
   const confirm = async () => {
     if (!token) return;
@@ -49,7 +55,7 @@ function VerifyEmailPageInner() {
   if (!token || outcome?.kind === 'dead') {
     card = (
       <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4" role="status">
-        <h2 className="text-lg font-semibold text-text-primary">
+        <h2 ref={outcomeHeadingRef} tabIndex={-1} className="text-lg font-semibold text-text-primary focus:outline-none">
           {outcome?.kind === 'dead' && outcome.message ? AUTH_COPY.verifyEmailTakenTitle : AUTH_COPY.verifyEmailExpiredTitle}
         </h2>
         <p className="text-text-muted text-sm">{(outcome?.kind === 'dead' && outcome.message) || AUTH_COPY.verifyEmailExpiredBody}</p>
@@ -61,7 +67,7 @@ function VerifyEmailPageInner() {
   } else if (outcome?.kind === 'done') {
     card = (
       <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4" role="status">
-        <h2 className="text-lg font-semibold text-text-primary">
+        <h2 ref={outcomeHeadingRef} tabIndex={-1} className="text-lg font-semibold text-text-primary focus:outline-none">
           {outcome.moved ? AUTH_COPY.verifyEmailMovedTitle : AUTH_COPY.verifyEmailDone}
         </h2>
         <p className="text-text-muted text-sm">
@@ -91,10 +97,7 @@ function VerifyEmailPageInner() {
 
   return (
     <div className="flex flex-col items-center px-4 py-12">
-      <div className="w-full max-w-sm">
-        <AuthBrand subtitle={AUTH_COPY.verifyEmailTitle} />
-        {card}
-      </div>
+      <AuthLayout subtitle={AUTH_COPY.verifyEmailTitle}>{card}</AuthLayout>
     </div>
   );
 }

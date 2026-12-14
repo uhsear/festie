@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -76,10 +76,21 @@ export default function JoinInviteScreen() {
   const full = preview?.spotsLeft === 0;
   const switchesFestival = !!preview?.festivalId && !!preview.festivalName && preview.festivalId !== currentFestivalId;
 
+  const checking = inviteStatus === 'loading';
   // Keep the code so sign-in and sign-up can show the invite and return here.
   useEffect(() => {
     setPendingInvite(validCode);
   }, [validCode]);
+
+  // Hardware back or a swipe back leaves the screen without "Not now", so drop the code then.
+  // "See the lineup first" sets keepInvite: it leaves on purpose and sign-up must still return here.
+  const keepInvite = useRef(false);
+  useEffect(
+    () => () => {
+      if (!keepInvite.current) setPendingInvite(null);
+    },
+    [],
+  );
 
   const handleJoin = async () => {
     if (!validCode) return;
@@ -142,7 +153,7 @@ export default function JoinInviteScreen() {
 
         {inviteUsable && user ? (
           <>
-            {!full ? (
+            {!full && !checking ? (
               <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 Crew members can see your picks and your status.
               </Text>
@@ -157,12 +168,12 @@ export default function JoinInviteScreen() {
               label={full ? 'Crew is full' : 'Join crew'}
               onPress={handleJoin}
               loading={crewLoading}
-              disabled={full}
+              disabled={full || checking}
             />
           </>
         ) : null}
 
-        {user && (!validCode || inviteDead) ? (
+        {user && (!validCode || inviteDead || full) ? (
           <Button
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             label="Type an invite code"
@@ -194,6 +205,7 @@ export default function JoinInviteScreen() {
                 variant="ghost"
                 onPress={() => {
                   // The pending invite stays so sign-up returns to this screen.
+                  keepInvite.current = true;
                   selectFestival(preview.festivalId!)
                     .catch(() => {})
                     .finally(() => router.replace('/(tabs)'));

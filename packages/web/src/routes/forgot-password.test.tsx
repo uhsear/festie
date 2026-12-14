@@ -47,8 +47,21 @@ describe('ForgotPasswordPage', () => {
     render(<ForgotPasswordPage />);
     await user.type(screen.getByLabelText('Email'), 'not-an-email');
     await user.click(screen.getByRole('button', { name: 'Send reset link' }));
-    expect(await screen.findByText('Invalid email address')).toBeInTheDocument();
+    expect(await screen.findByText("That email address doesn't look right. Check it and try again.")).toBeInTheDocument();
     expect(mockForgot).not.toHaveBeenCalled();
+  });
+
+  it('refocuses and selects the email field after "Use a different email"', async () => {
+    const user = userEvent.setup();
+    render(<ForgotPasswordPage />);
+    await submit(user);
+    await user.click(await screen.findByRole('button', { name: 'Use a different email' }));
+    expect(screen.getByLabelText('Email')).toHaveFocus();
+  });
+
+  it('puts the support address on its own 44px link', () => {
+    render(<ForgotPasswordPage />);
+    expect(screen.getByRole('link', { name: 'support@festie.us' })).toHaveClass('min-h-11');
   });
 
   it('moves focus to the email field when validation fails', async () => {

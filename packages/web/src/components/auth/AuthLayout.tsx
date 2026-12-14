@@ -38,6 +38,8 @@ function SampleSetRow({ time, artist, stage, large }: { time: string; artist: st
 
 interface AuthLayoutProps {
   subtitle?: string;
+  /** Screen-reader-only h1 for pages that show the tagline instead of a subtitle (sign in, create account). */
+  heading?: string;
   /** Show one sample set row above the form on phones (the desktop panel always shows the full lineup). */
   phoneSample?: boolean;
   children: ReactNode;
@@ -47,7 +49,7 @@ interface AuthLayoutProps {
  * Auth screen frame. At lg and up: a Stagelight panel with a sample lineup beside a left-aligned
  * form. On phones: one left-aligned column, with an optional sample set row above the form.
  */
-export default function AuthLayout({ subtitle, phoneSample, children }: AuthLayoutProps) {
+export default function AuthLayout({ subtitle, heading, phoneSample, children }: AuthLayoutProps) {
   return (
     <div className="relative z-[1] w-full max-w-[360px] text-left lg:grid lg:max-w-[1040px] lg:grid-cols-2 lg:items-center lg:gap-16">
       <aside
@@ -65,7 +67,7 @@ export default function AuthLayout({ subtitle, phoneSample, children }: AuthLayo
         </ul>
       </aside>
       <div className="flex flex-col items-center lg:items-start">
-        <AuthBrand subtitle={subtitle} />
+        <AuthBrand subtitle={subtitle} heading={heading} />
         {phoneSample && (
           <ul
             aria-hidden="true"
