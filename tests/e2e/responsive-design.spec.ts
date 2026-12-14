@@ -283,6 +283,9 @@ test.describe('responsive design, touch at 390 by 844', () => {
   test('the first pick on /picks starts in the top 360px at 390px', async ({ app, page }) => {
     await createJoinedUser(page, app);
     await gotoSchedule(page, app);
+    // A new account sees the dismissible "Confirm your email" banner (#789), which pushes the page down about 97px.
+    await page.getByTestId('verify-email-banner').getByRole('button', { name: 'Dismiss' }).tap();
+    await expect(page.getByTestId('verify-email-banner')).toBeHidden();
     const alpha = page.locator('[data-testid="set-card"][data-artist="Alpha"]');
     await alpha.getByRole('button', { name: /^Set priority for Alpha/ }).tap();
     await alpha.getByRole('button', { name: /^Must See: Alpha/ }).tap();
