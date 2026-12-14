@@ -151,7 +151,7 @@ export default function TBASection({
                         )}
                         type="button"
                         aria-pressed={active ? 'true' : 'false'}
-                        aria-label={PRIORITY_SYMBOLS[p].label}
+                        aria-label={`${PRIORITY_SYMBOLS[p].label}: ${dn}`}
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -180,7 +180,7 @@ export default function TBASection({
                       <div
                         key={o.profileId}
                         role="listitem"
-                        aria-label={`${name} (${o.priority})`}
+                        aria-label={`${name} (${PRIORITY_SYMBOLS[o.priority].label})`}
                         className={cn(
                           'inline-flex items-center justify-center',
                           'rounded-full font-bold',

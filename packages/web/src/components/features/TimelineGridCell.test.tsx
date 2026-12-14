@@ -186,7 +186,8 @@ describe('TimelineGridCell block placement', () => {
     const el = renderCell('a', 0, 4, null, { crew });
     expect(el.querySelectorAll(AVATAR)).toHaveLength(3);
     expect(el.textContent).toContain('+2');
-    expect(el.textContent).toContain('5 crew members picked this: Amy Lee (must)');
+    expect(el.textContent).toContain('5 crew members picked this: Amy Lee (Must See)');
+    expect(el.textContent).not.toContain('(must)');
   });
 
   it('falls back to the count on compact cells', () => {

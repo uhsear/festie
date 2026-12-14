@@ -21,6 +21,13 @@ import { useUndoNotifier } from '../../hooks/useUndoNotifier';
 import { cn } from '@/lib/utils';
 import ArtistName, { RowOpenButton } from './ArtistName';
 
+// Active-icon ink per priority, the same tokens the picks filter chips use ("coral means must").
+const PRIORITY_ACCENT: Record<Priority, string> = {
+  must: 'var(--color-priority-must)',
+  'want-to-see': 'var(--color-priority-want)',
+  maybe: 'var(--color-priority-maybe)',
+};
+
 interface PicksPlanRowProps {
   set: FestivalSet;
   hasClash: boolean;
@@ -135,8 +142,9 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
             className={cn(
               'inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl cursor-pointer transition-colors',
               'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
-              current === p.value ? 'text-accent-aqua' : 'text-text-muted hover:bg-bg-card-hover',
+              current !== p.value && 'text-text-muted hover:bg-bg-card-hover',
             )}
+            style={current === p.value ? { color: PRIORITY_ACCENT[p.value] } : undefined}
           >
             <PriorityIcon priority={p.value} className="w-4 h-4" filled={current === p.value} />
             <span className="sr-only">{p.short}</span>
