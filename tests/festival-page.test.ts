@@ -291,6 +291,14 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(!html.includes('"startDate"'));
     assert.ok(html.includes('content="Lineup for Soon Fest. Plan your days with Festie."'));
   });
+
+  it('omits the stage line on set rows with no resolvable stage', () => {
+    const festival = { id: 'f3', name: 'No Stages', stages: [], days: [{ date: '2026-11-06', sets: [{ artist: 'Solo', startTime: '20:00' }] }] };
+    const html: string = renderFestivalPage({ festival, origin: 'https://x.test', slug: 'no-stages' });
+    assert.ok(html.includes('class="fp-set-artist">Solo'));
+    assert.ok(!html.includes('<div class="fp-set-stage">'));
+    assert.ok(!html.includes('TBD'));
+  });
 });
 
 describe('festival page: helpers', () => {
@@ -327,7 +335,7 @@ describe('festival page: helpers', () => {
     assert.equal(day.date, '');
     assert.deepEqual(day.sets, [
       { dateTime: '', timeText: 'Time TBA', artist: 'Artist TBA', stage: '&lt;Main&gt;', stageColor: '#abc' },
-      { dateTime: '', timeText: 'Time TBA', artist: 'A&amp;B', stage: 'TBD', stageColor: '#666' },
+      { dateTime: '', timeText: 'Time TBA', artist: 'A&amp;B', stage: '', stageColor: '#666' },
     ]);
   });
 });

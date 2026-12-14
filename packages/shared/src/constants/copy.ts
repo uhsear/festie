@@ -215,6 +215,7 @@ export const ARCHIVE_COPY = {
   pickerBack: 'Back to festivals',
   pickerEmpty: 'No past festivals yet.',
   pickerError: "Couldn't load past festivals. Try again.",
+  pickerLoading: 'Loading past festivals',
 } as const;
 
 /** Discover the lineup (T42): co-picks, genre chips, the Discover row, follow and the set-times banner. */

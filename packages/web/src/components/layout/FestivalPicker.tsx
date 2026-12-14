@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, Check, ChevronDown, ChevronLeft, ChevronRight, Share2 } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import {
@@ -40,6 +40,16 @@ export default function FestivalPicker() {
   // 'past' is the archive: past festivals kept for good, opened read-only.
   const [view, setView] = useState<'active' | 'past'>('active');
 
+  const backRef = useRef<HTMLButtonElement>(null);
+  const pastOpenRef = useRef<HTMLButtonElement>(null);
+  const viewChanged = useRef(false);
+
+  // The button that switched the view unmounts with it. Hand focus to its counterpart so keyboard and screen-reader users keep their place.
+  useEffect(() => {
+    if (!viewChanged.current) return;
+    (view === 'past' ? backRef : pastOpenRef).current?.focus();
+  }, [view]);
+
   const showSearch = festivals.length > SEARCH_THRESHOLD;
   const q = query.trim().toLowerCase();
   const groups = useMemo(() => {
@@ -58,11 +68,13 @@ export default function FestivalPicker() {
     if (!next) {
       setQuery('');
       setView('active');
+      viewChanged.current = false;
     }
   };
 
   const openPast = () => {
     setQuery('');
+    viewChanged.current = true;
     setView('past');
     if (!archivedLoaded) void loadArchivedFestivals().catch(() => {});
   };
@@ -189,6 +201,7 @@ export default function FestivalPicker() {
           <section aria-label={ARCHIVE_COPY.pickerSection} data-testid="festival-past-view">
             <button
               type="button"
+              ref={backRef}
               data-testid="festival-past-back"
               onClick={() => setView('active')}
               className={cn(
@@ -214,9 +227,9 @@ export default function FestivalPicker() {
             ) : archivedLoaded ? (
               <p className="px-3 text-sm text-text-muted">{ARCHIVE_COPY.pickerEmpty}</p>
             ) : (
-              <div className="space-y-2" aria-hidden="true">
+              <div role="status" className="space-y-2" aria-label={ARCHIVE_COPY.pickerLoading}>
                 {[0, 1].map((i) => (
-                  <div key={i} className="skeleton-shimmer h-[52px] rounded-lg" />
+                  <div key={i} className="skeleton-shimmer h-[52px] rounded-lg" aria-hidden="true" />
                 ))}
               </div>
             )}
@@ -263,6 +276,7 @@ export default function FestivalPicker() {
             )}
             <button
               type="button"
+              ref={pastOpenRef}
               data-testid="festival-past-open"
               onClick={openPast}
               className={cn(
