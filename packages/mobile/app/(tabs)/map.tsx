@@ -15,6 +15,7 @@ import OfflineMap from '../../components/OfflineMap';
 import SosControl from '../../components/SosControl';
 import FreshnessChip from '../../components/FreshnessChip';
 import OfflineStatusChip from '../../components/OfflineStatusChip';
+import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -163,9 +164,18 @@ export default function MapScreen() {
         <LowPowerIndicator />
       </View>
       {!crewLayers ? (
-        <Text style={styles.crewHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {mapCrewHintCopy(!!user, otherFestivalName)}
-        </Text>
+        <View style={styles.crewHintBlock}>
+          <Text style={styles.crewHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {mapCrewHintCopy(!!user, otherFestivalName)}
+          </Text>
+          <Button
+            label="Open Crew"
+            size="sm"
+            variant="secondary"
+            onPress={() => router.navigate('/(tabs)/crew')}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          />
+        </View>
       ) : null}
       <OfflineMap
         meetingPoints={crewLayers ? meetingPoints : []}
@@ -201,11 +211,15 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[2],
   },
+  crewHintBlock: {
+    alignItems: 'flex-start',
+    gap: t.spacing[2],
+    paddingHorizontal: t.spacing[4],
+    paddingBottom: t.spacing[2],
+  },
   crewHint: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
-    paddingHorizontal: t.spacing[4],
-    paddingBottom: t.spacing[2],
   },
   compassButton: {
     width: 44,

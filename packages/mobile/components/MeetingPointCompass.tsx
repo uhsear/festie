@@ -19,7 +19,7 @@
  * instead of a spinning or bogus arrow.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ActivityIndicator, Linking } from 'react-native';
+import { View, Text, ActivityIndicator, Linking, Platform, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { buildPursuit, relativeArrowAngle, formatDistance, NAVIGATE_GLYPH_OFFSET_DEG } from '@festie/shared/utils';
@@ -27,6 +27,7 @@ import type { Coord } from '@festie/shared/utils';
 import { useFestivalModeStore } from '@festie/shared/stores';
 import { LIVE_SHARE_COPY } from '@festie/shared/constants';
 import { headingFromReading, needsCalibration, smoothHeading } from '../lib/compass';
+import { describeDirection } from '../lib/compassDirection';
 import Button from './Button';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import DisplayWords from './DisplayWords';
@@ -52,6 +53,8 @@ const REDUCE_MOTION_INTERVAL_MS = 400;
 const NO_FIX_TIMEOUT_MS = 20_000;
 // A device without a magnetometer often subscribes fine and then never emits.
 const NO_HEADING_TIMEOUT_MS = 5_000;
+// The spoken direction changes at most this often so it does not drown navigation.
+const DIRECTION_ANNOUNCE_MS = 3_000;
 
 const DEFAULT_NOTE = 'Straight-line direction to a point you saved. Works without signal.';
 
@@ -175,6 +178,22 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
   const arrowAngle = heading == null ? NaN : relativeArrowAngle(p.bearingDeg, heading);
   const hasFix = Number.isFinite(arrowAngle);
 
+  // The direction text only changes per 45 degree sector. It is also rate-limited so a
+  // wobbling needle cannot flood a screen reader.
+  const direction = describeDirection(arrowAngle, p.compass);
+  const [spokenDirection, setSpokenDirection] = useState('');
+  const lastSpokenAtRef = useRef(0);
+  useEffect(() => {
+    const wait = Math.max(0, lastSpokenAtRef.current + DIRECTION_ANNOUNCE_MS - Date.now());
+    const id = setTimeout(() => {
+      lastSpokenAtRef.current = Date.now();
+      setSpokenDirection(direction);
+      // Android reads the live region below; iOS ignores it, so announce there.
+      if (direction && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(direction);
+    }, wait);
+    return () => clearTimeout(id);
+  }, [direction]);
+
   // ── Non-ready states ─────────────────────────────────────────────────────
   if (phase === 'no-coords') {
     return (
@@ -279,9 +298,9 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
         with the live compass heading, which a static image role/label can
         neither convey nor keep current. So the dial itself is hidden from the
         a11y tree (importantForAccessibility/accessibilityElementsHidden) and the
-        meaningful distance is surfaced as text below. It is not a live region:
-        distance stays fixed during heading updates, so repeated announcements
-        on every heading tick would drown out navigation.
+        meaningful direction and distance are surfaced as text below. Only the
+        direction line is a live region, and it is throttled (see above), so the
+        heading ticks do not drown out navigation.
       */}
       <View style={styles.dial} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <View style={[styles.arrow, { transform: [{ rotate: `${arrowAngle - NAVIGATE_GLYPH_OFFSET_DEG}deg` }] }]}>
@@ -290,6 +309,9 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
         </View>
       </View>
 
+      <Text style={styles.direction} accessibilityRole="text" accessibilityLiveRegion="polite">
+        {spokenDirection || direction}
+      </Text>
       <Text
         style={styles.distance}
         accessibilityRole="text"
@@ -334,6 +356,11 @@ const useStyles = makeStyles((t) => ({
   arrow: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  direction: {
+    ...typeStyle('body', 600),
+    color: t.colors.text.primary,
+    textAlign: 'center',
   },
   distance: {
     ...typeStyle('display-lg', 700),

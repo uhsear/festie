@@ -968,10 +968,13 @@ export default function CrewMap({
             {/* basis-40 keeps the text column wide; the nudge and close buttons wrap to a second row on a phone. */}
             <div className="min-w-[9rem] flex-1 basis-40" role="status" aria-live="polite">
               {selfCoord && pursuit ? (
-                <p className="truncate text-sm text-text-primary">
-                  <span className="font-semibold">{liveTarget.label}</span>
-                  <span className="text-text-secondary">
-                    {' · '}
+                // The name truncates; the distance, direction and time never do.
+                <p className="flex min-w-0 items-baseline gap-1 text-sm text-text-primary">
+                  <span className="min-w-0 truncate font-semibold" title={liveTarget.label}>
+                    {liveTarget.label}
+                  </span>
+                  <span className="shrink-0 text-text-secondary">
+                    {'· '}
                     {pursuit.distanceLabel}
                     {pursuit.compass ? ` ${pursuit.compass}` : ''}
                     {pursuit.etaLabel !== '—' ? ` · ~${pursuit.etaLabel}` : ''}

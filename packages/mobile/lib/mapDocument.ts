@@ -290,6 +290,13 @@ export function buildMapHtml(
       font-size: 13px; line-height: 1;
     }
     .festie-amenity.festie-amenity-hidden { display: none; }
+    /* A 44px invisible tap target around each small marker, as on web (the markers are 14-30px). */
+    .festie-marker::after, .festie-peer::after, .festie-sos::after, .festie-stage::after, .festie-amenity::after {
+      content: ''; position: absolute; top: 50%; left: 50%;
+      width: 44px; height: 44px; transform: translate(-50%, -50%);
+    }
+    /* Zoom buttons: 44px touch targets (maplibre ships 29px). */
+    .maplibregl-ctrl-group button { width: 44px; height: 44px; }
     /* Zone label (Phase 4A): small uppercase chip at the zone centroid, tinted
        with the zone color. The polygon fill itself is a GL layer beneath every
        marker. Non-interactive. */
@@ -690,6 +697,8 @@ export function buildMapHtml(
           pitchWithRotate: false
         });
         map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+        // Zoom buttons for one-handed and screen-reader users; the map is north-locked, so no compass.
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
         // Also kill two-finger touch rotation (not covered by dragRotate).
         try { map.touchZoomRotate && map.touchZoomRotate.disableRotation(); } catch (e) {}
         try { map.keyboard && map.keyboard.disableRotation && map.keyboard.disableRotation(); } catch (e) {}
