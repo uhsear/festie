@@ -17,7 +17,7 @@ import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { selectMyInterests, selectMyPicks, useFestivalDataStore, useFestivalStore, useCrewStore } from '@festie/shared/stores';
 import { usePicks, useCanPick, useFestival, useDayClashes, useViewAs, useCrew } from '@festie/shared/hooks';
-import { COPY, DISCOVER_COPY, clashMinutes } from '@festie/shared/constants';
+import { COPY, DISCOVER_COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import {
   festivalLoadState,
   GRID_ZOOM_LEVELS,
@@ -610,7 +610,7 @@ export default function GridScreen() {
                   {/* Sub-scale badge exception: iconSize.xs (12) overwhelms this
                       tiny in-cell overlap pill (micro text, 1px vertical pad). */}
                   <Ionicons name="people" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                  <Text style={styles.overlapCount}>{crew.total}</Text>
+                  <Text style={styles.overlapCount} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crew.total}</Text>
                 </View>
               ) : null}
             </>
@@ -637,7 +637,7 @@ export default function GridScreen() {
                 const key = e.nativeEvent.actionName as Priority | 'remove';
                 setPick(set.id, nextPickFromMenu(pick, key));
               }}
-              accessibilityLabel={`${dn} at ${getStageName(st.id) || st.id}, ${fmtShort(set.startTime!)} to ${fmtShort(set.endTime!)}${pick ? ', ' + pick : ''}${overlapLabel}${mark ? ', ' + mark.text : ''}`}
+              accessibilityLabel={`${dn} at ${getStageName(st.id) || st.id}, ${fmtShort(set.startTime!)}${set.endTime ? ` to ${fmtShort(set.endTime)}` : ''}${pick ? ', ' + PRIORITY_SYMBOLS[pick].label : ''}${overlapLabel}${mark ? ', ' + mark.text : ''}`}
             >
               {inner}
             </Pressable>
@@ -678,7 +678,8 @@ export default function GridScreen() {
           <TouchableOpacity
             onPress={() => router.push('/picks-image?mode=full')}
             accessibilityRole="button"
-            accessibilityLabel="Lock screen image"
+            accessibilityLabel={COPY.grid.lockScreenImageA11y}
+            accessibilityHint={COPY.grid.lockScreenImageHint}
             style={styles.zoomButton}
           >
             <Ionicons name="phone-portrait-outline" size={t.iconSize.md} color={t.colors.text.primary} />
