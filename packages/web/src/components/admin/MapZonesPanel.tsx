@@ -56,7 +56,7 @@ export default function MapZonesPanel({
       placeholder="Zone name — e.g. Camping, VIP, No-go"
       value={zoneLabel}
       onChange={(e) => onZoneLabelChange(e.target.value)}
-      className="w-full px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+      className="w-full px-3 py-2 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
     />
     <div className="flex flex-wrap gap-2">
       {ZONE_PALETTE.map((preset) => {
@@ -113,7 +113,7 @@ export default function MapZonesPanel({
         <button
           type="button"
           onClick={onCancelZone}
-          className="px-3 py-1.5 min-h-11 rounded-md text-xs font-medium bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30"
+          className="px-3 py-1.5 min-h-11 rounded-md text-xs font-medium bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30"
         >
           Cancel
         </button>
@@ -149,7 +149,7 @@ export default function MapZonesPanel({
             </Button>
             <button
               onClick={() => onRemove(z.id)}
-              className="px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-xs"
+              className="px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors text-xs"
               aria-label={`Remove ${z.label || 'zone'}`}
             >
               Remove

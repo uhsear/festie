@@ -26,7 +26,7 @@ import ArtistName from './ArtistName';
 // Priority chip styling mirrors the Badge tint-ring roles (must=coral, want=aqua,
 // maybe=amber) but inline here so the chip can sit tight against the time row.
 const PRIORITY_CHIP: Record<Priority, { className: string }> = {
-  must: { className: 'bg-accent-coral/20 text-accent-coral' },
+  must: { className: 'bg-accent-coral/20 text-[var(--color-coral-tint-text)]' },
   'want-to-see': { className: 'bg-accent-aqua/20 text-accent-aqua' },
   maybe: { className: 'bg-accent-amber/20 text-accent-amber' },
 };

@@ -96,7 +96,7 @@ export default function FestivalListRow({
       <button
         onClick={() => onDelete()}
         aria-label={`Delete ${festival.name}`}
-        className="px-3 py-1.5 min-h-11 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-sm font-medium"
+        className="px-3 py-1.5 min-h-11 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors text-sm font-medium"
       >
         Delete
       </button>

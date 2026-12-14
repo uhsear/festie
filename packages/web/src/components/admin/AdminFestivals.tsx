@@ -611,7 +611,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             id="new-festival-org"
             value={targetOrgId}
             onChange={(e) => setNewOrgId(e.target.value)}
-            className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-glass-border text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
           >
             {eligibleOrgs.map((o) => (
               <option key={o.id} value={o.id}>
@@ -858,7 +858,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             placeholder="Search festivals…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1 px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className="flex-1 px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
           />
           <button
             type="button"

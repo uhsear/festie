@@ -40,7 +40,7 @@ const KINDS: ReadonlyArray<{ value: OrgKind; label: string }> = [
 const STATUS_CHIP: Record<string, string> = {
   pending: 'bg-accent-amber/20 text-accent-amber',
   active: 'bg-accent-green/20 text-accent-green',
-  suspended: 'bg-accent-coral/20 text-accent-coral',
+  suspended: 'bg-accent-coral/20 text-[var(--color-coral-tint-text)]',
 };
 
 const buttonClass =

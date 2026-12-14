@@ -168,7 +168,7 @@ export default function AdminAudit() {
           onKeyDown={(e) => {
             if (e.key === 'Enter') commitQuery(text);
           }}
-          className="w-full px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+          className="w-full px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
         />
         {parsed.errors.length > 0 && (
           <div role="alert" className="text-sm text-text-danger space-y-1">
@@ -258,7 +258,7 @@ export default function AdminAudit() {
                       <div className="font-medium text-text-primary">
                         {auditActionLabel(entry.action)}
                         {entry.status !== 'success' && (
-                          <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-coral/20 text-accent-coral text-xs">
+                          <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-coral/20 text-[var(--color-coral-tint-text)] text-xs">
                             Failed
                           </span>
                         )}

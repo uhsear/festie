@@ -223,7 +223,7 @@ function AdminUsersList() {
           setText(e.target.value);
           setSearch(e.target.value);
         }}
-        className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+        className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
       />
 
       {error && users.length === 0 ? (
@@ -354,7 +354,7 @@ function AdminUsersList() {
                               </button>
                               <button
                                 onClick={() => askDelete(user)}
-                                className="text-xs px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors"
+                                className="text-xs px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors"
                               >
                                 Delete
                               </button>
