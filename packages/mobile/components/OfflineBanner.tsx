@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, ScrollView, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -78,6 +78,25 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
     return () => onActiveChange?.(false);
   }, [active, onActiveChange]);
 
+  const confirmDismissAll = () => {
+    Alert.alert(
+      'Dismiss all?',
+      `These ${failedCount} change${failedCount === 1 ? '' : 's'} will be discarded and will not sync.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Dismiss all',
+          style: 'destructive',
+          onPress: () => {
+            clearFailedSync();
+            void offlineQueue.clearPersistedFailed();
+          },
+        },
+      ],
+      { cancelable: true },
+    );
+  };
+
   const renderBar = () => {
     if (showFailed) {
       return (
@@ -137,7 +156,13 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
 
       <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={() => setSheetOpen(false)}>
         <View style={styles.modalBackdrop}>
-          <TouchableOpacity style={styles.modalDismissArea} activeOpacity={1} onPress={() => setSheetOpen(false)} />
+          <TouchableOpacity
+            style={styles.modalDismissArea}
+            activeOpacity={1}
+            onPress={() => setSheetOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+          />
           <View
             style={[styles.sheet, { paddingBottom: insets.bottom + t.spacing[3] }]}
             accessibilityViewIsModal
@@ -163,7 +188,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
                     <Text style={styles.failedLabel} numberOfLines={1}>
                       {item.label}
                     </Text>
-                    <Text style={styles.failedMeta} numberOfLines={1}>
+                    <Text style={styles.failedMeta} numberOfLines={2}>
                       <Text style={styles.failedError}>{item.error}</Text> · {timeAgo(item.at)}
                     </Text>
                   </View>
@@ -189,10 +214,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
 
             <View style={styles.sheetFooter}>
               <TouchableOpacity
-                onPress={() => {
-                  clearFailedSync();
-                  void offlineQueue.clearPersistedFailed();
-                }}
+                onPress={confirmDismissAll}
                 style={styles.dismissBtn}
                 accessibilityRole="button"
                 accessibilityLabel="Dismiss all"
