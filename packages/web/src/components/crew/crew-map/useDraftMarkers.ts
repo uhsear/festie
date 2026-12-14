@@ -2,7 +2,6 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useEffect, useRef, type MutableRefObject } from 'react';
-import { colors } from '@festie/shared/tokens';
 import type { GlMarker, GlRefObject, MapRefObject, MapStatus } from './mapDom';
 
 type DraftPoint = { latitude: number; longitude: number };
@@ -38,9 +37,10 @@ export function useDraftMarkers(
         'width:12px',
         'height:12px',
         'border-radius:50%',
-        `background:${colors.accent.aqua}`,
-        'border:2px solid #fff',
-        `box-shadow:0 0 6px ${colors.accent.aqua}`,
+        'background:var(--color-accent-aqua)',
+        // text-primary is near-white on dark, near-black on Daylight, so the ring shows on either basemap.
+        'border:2px solid var(--color-text-primary)',
+        'box-shadow:0 0 6px var(--color-accent-aqua)',
         'pointer-events:none',
       ].join(';');
       el.setAttribute('aria-hidden', 'true');

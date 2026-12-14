@@ -234,7 +234,7 @@ export function buildMapHtml(
     /* Stale peer (Snap Map-style): desaturated, no pulse, "last seen N ago" chip
        so an out-of-date dot can't be mistaken for a live one. */
     .festie-peer-stale {
-      background: #6b6b80; color: #0c0c12; border-color: ${ui.chipText};
+      background: #8a8aa0; color: #0c0c12; border-color: ${ui.chipText};
       box-shadow: none; animation: none; opacity: 0.9; filter: grayscale(1);
     }
     .festie-chip {
@@ -553,7 +553,7 @@ export function buildMapHtml(
           el.style.background = p.color || 'var(--festie-aqua)';
           var tag = document.createElement('span');
           tag.className = 'festie-stage-tag';
-          tag.style.border = '1px solid ' + (p.color || 'rgba(255,255,255,0.18)');
+          tag.style.border = '1px solid ' + (p.color || '${ui.chipBorder}');
           tag.textContent = p.label;
           el.appendChild(tag);
         } else {
@@ -606,7 +606,7 @@ export function buildMapHtml(
       labels.forEach(function (z) {
         var el = document.createElement('div');
         el.className = 'festie-zone-label';
-        el.style.borderColor = z.color || 'rgba(255,255,255,0.25)';
+        el.style.borderColor = z.color || '${ui.zoneBorder}';
         el.textContent = z.label || '';
         var marker = new maplibregl.Marker({ element: el }).setLngLat([z.longitude, z.latitude]).addTo(map);
         ZONE_LABEL_MARKERS.push(marker);
