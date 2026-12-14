@@ -198,6 +198,17 @@ export default function AdminReportsScreen() {
 
   return (
     <View style={styles.screen}>
+      {banner ? (
+        <View style={[styles.banner, styles.bannerFixed, banner.error ? styles.bannerError : styles.bannerOk]}>
+          <Text
+            style={[styles.bannerText, banner.error && styles.bannerTextError]}
+            accessibilityLiveRegion="polite"
+            accessibilityRole={banner.error ? 'alert' : undefined}
+          >
+            {banner.text}
+          </Text>
+        </View>
+      ) : null}
       {loading ? <LoadingState label="Loading reports" /> : null}
       {loading ? null : (
         <FlatList
@@ -211,11 +222,6 @@ export default function AdminReportsScreen() {
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <View style={styles.headerBlock}>
-              {banner ? (
-                <View style={[styles.banner, banner.error ? styles.bannerError : styles.bannerOk]}>
-                  <Text style={[styles.bannerText, banner.error && styles.bannerTextError]}>{banner.text}</Text>
-                </View>
-              ) : null}
               {filterBar}
             </View>
           }
@@ -414,6 +420,12 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
+  },
+  bannerFixed: {
+    maxWidth: 600,
+    alignSelf: 'stretch',
+    marginHorizontal: t.spacing[4],
+    marginBottom: t.spacing[2],
   },
   bannerOk: {
     backgroundColor: t.colors.bg.secondary,
