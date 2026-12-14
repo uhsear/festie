@@ -74,6 +74,10 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     marginBottom: t.spacing[2],
   },
+  inputFocused: {
+    borderColor: t.colors.accent.aqua,
+    backgroundColor: t.colors.ring.aqua,
+  },
   helper: {
     ...typeStyle('label'),
     color: t.colors.text.muted,
@@ -145,6 +149,8 @@ export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  // iOS has no input ripple, so mark the focused field as login does.
+  const [emailFocused, setEmailFocused] = useState(false);
 
   const forgotPassword = useAuthStore((s) => s.forgotPassword);
   const isLoading = useAuthStore((s) => s.isLoading);
@@ -162,11 +168,11 @@ export default function ForgotPasswordScreen() {
     Keyboard.dismiss();
     const trimmed = email.trim();
     if (!trimmed) {
-      setEmailError('Email is required');
+      setEmailError(AUTH_COPY.forgotEmailRequired);
       return;
     }
     if (!isValidEmail(trimmed)) {
-      setEmailError('Invalid email address');
+      setEmailError(AUTH_COPY.forgotEmailInvalid);
       return;
     }
     setEmailError('');
@@ -207,7 +213,9 @@ export default function ForgotPasswordScreen() {
               {AUTH_COPY.emailLabel}
             </Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, emailFocused && styles.inputFocused]}
+              onFocus={() => setEmailFocused(true)}
+              onBlur={() => setEmailFocused(false)}
               placeholder="you@example.com"
               placeholderTextColor={t.colors.text.placeholder}
               accessibilityLabel="Email address"

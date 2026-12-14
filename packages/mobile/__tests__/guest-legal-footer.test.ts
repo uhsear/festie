@@ -48,4 +48,25 @@ describe('guest legal footer (source-level guards)', () => {
   it('labels the forgot-password email field visibly, as web does', () => {
     expect(read('app/(auth)/forgot-password.tsx')).toContain('AUTH_COPY.emailLabel');
   });
+
+  it('gives the register Terms and Privacy links a 44pt hit area', () => {
+    const text = read('app/(auth)/register.tsx');
+    expect(text.match(/hitSlop=\{TOS_LINK_HIT_SLOP\}/g)).toHaveLength(2);
+  });
+
+  it('shows the aqua focus state on every auth input, as login does', () => {
+    for (const file of ['app/(auth)/forgot-password.tsx', 'app/reset-password.tsx', 'app/(auth)/complete-signup.tsx']) {
+      const text = read(file);
+      expect(text).toContain('styles.inputFocused');
+      expect(text).toContain('onFocus=');
+      expect(text).toContain('onBlur=');
+    }
+  });
+
+  it('words forgot-password validation errors as actions from shared copy', () => {
+    const text = read('app/(auth)/forgot-password.tsx');
+    expect(text).toContain('AUTH_COPY.forgotEmailRequired');
+    expect(text).toContain('AUTH_COPY.forgotEmailInvalid');
+    expect(text).not.toContain("'Email is required'");
+  });
 });

@@ -62,6 +62,10 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     marginBottom: t.spacing[3],
   },
+  inputFocused: {
+    borderColor: t.colors.accent.aqua,
+    backgroundColor: t.colors.ring.aqua,
+  },
   passwordRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
@@ -109,6 +113,8 @@ export default function ResetPasswordScreen() {
   const [done, setDone] = useState(false);
   const [expired, setExpired] = useState(false);
   const confirmRef = useRef<TextInputInstance>(null);
+  // iOS has no input ripple, so mark the focused field as login does.
+  const [focusedField, setFocusedField] = useState<'new' | 'confirm' | null>(null);
 
   const handleSubmit = async () => {
     Keyboard.dismiss();
@@ -197,7 +203,7 @@ export default function ResetPasswordScreen() {
           </Text>
         ) : null}
 
-        <View style={styles.passwordRow}>
+        <View style={[styles.passwordRow, focusedField === 'new' && styles.inputFocused]}>
           <TextInput
             style={styles.passwordInput}
             placeholder={AUTH_COPY.newPasswordLabel}
@@ -211,6 +217,8 @@ export default function ResetPasswordScreen() {
             returnKeyType="next"
             onSubmitEditing={() => confirmRef.current?.focus()}
             blurOnSubmit={false}
+            onFocus={() => setFocusedField('new')}
+            onBlur={() => setFocusedField((f) => (f === 'new' ? null : f))}
           />
           <TouchableOpacity
             onPress={() => setShowPw((v) => !v)}
@@ -226,7 +234,9 @@ export default function ResetPasswordScreen() {
 
         <TextInput
           ref={confirmRef}
-          style={styles.input}
+          style={[styles.input, focusedField === 'confirm' && styles.inputFocused]}
+          onFocus={() => setFocusedField('confirm')}
+          onBlur={() => setFocusedField((f) => (f === 'confirm' ? null : f))}
           placeholder={AUTH_COPY.confirmNewPasswordLabel}
           placeholderTextColor={t.colors.text.placeholder}
           accessibilityLabel={AUTH_COPY.confirmNewPasswordLabel}
