@@ -32,7 +32,7 @@ describe('maskEmail', () => {
 describe('summarizeBulkResults', () => {
   it('reports all ok', () => {
     expect(summarizeBulkResults('force-logout', [{ status: 'logged_out' }, { status: 'logged_out' }])).toBe(
-      'Logged out 2 of 2 users.',
+      'Signed out 2 of 2 users.',
     );
   });
   it('adds the failed count', () => {
@@ -41,7 +41,7 @@ describe('summarizeBulkResults', () => {
     );
   });
   it('uses singular for one', () => {
-    expect(summarizeBulkResults('force-logout', [{ status: 'logged_out' }])).toBe('Logged out 1 of 1 user.');
+    expect(summarizeBulkResults('force-logout', [{ status: 'logged_out' }])).toBe('Signed out 1 of 1 user.');
   });
 });
 

@@ -4,6 +4,7 @@ import { fetchAdminAnalytics } from '@festie/shared/services/admin';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { analyticsQuestions, analyticsScopeLine, formatDate, funnelSteps, timeAgoFromIso } from '@festie/shared/utils';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import PickDistribution from './PickDistribution';
 import TopSets from './TopSets';
 import FestivalPickInsight from './FestivalPickInsight';
@@ -33,7 +34,7 @@ function AnalyticsDashboard() {
   });
 
   if (isPending) {
-    return <div className="text-center py-12 text-text-muted">Loading analytics…</div>;
+    return <LoadingState label="Loading analytics…" />;
   }
 
   if (isError || !data) {

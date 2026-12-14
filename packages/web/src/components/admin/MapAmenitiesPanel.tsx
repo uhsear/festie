@@ -99,7 +99,7 @@ export default function MapAmenitiesPanel({
               </Button>
               <button
                 onClick={() => onRemove(f.properties.id)}
-                className="px-2 py-1 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-xs"
+                className="px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-xs"
                 aria-label={`Remove ${f.properties.label}`}
               >
                 Remove

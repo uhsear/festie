@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { fetchAdminUserDetail, type AdminUserDetail as Detail } from '@festie/shared/services/admin';
-import { ApiClientError } from '@festie/shared/services/api';
+import { ApiClientError, mapErrorToUserMessage } from '@festie/shared/services/api';
 import { auditRowLabel, maskEmail, timeAgoFromIso, PRIVATE_VIEW_NOTICE } from '@festie/shared/utils';
 import { UserX } from 'lucide-react';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import Button from '../ui/Button';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -26,7 +27,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
       .catch((err: unknown) => {
         if (cancelled) return;
         const notFound = err instanceof ApiClientError && err.status === 404;
-        setError({ message: err instanceof Error ? err.message : 'Failed to load user', notFound });
+        setError({ message: mapErrorToUserMessage(err, "Couldn't load this user. Try again."), notFound });
       });
     return () => {
       cancelled = true;
@@ -61,7 +62,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
       </div>
     );
   }
-  if (!detail) return <div className="text-center py-12 text-text-muted">Loading user…</div>;
+  if (!detail) return <LoadingState label="Loading user…" />;
 
   const { user, festivals, crews, activity } = detail;
   const rows: Array<[string, React.ReactNode]> = [

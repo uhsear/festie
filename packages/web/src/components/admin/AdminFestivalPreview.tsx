@@ -1,8 +1,10 @@
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { fetchFestivalPreview } from '@festie/shared/services/admin';
 import { resolveStageColor } from '@festie/shared/utils';
 import Button from '../ui/Button';
+import LoadingState from '../ui/LoadingState';
 
 type Preview = Awaited<ReturnType<typeof fetchFestivalPreview>>;
 
@@ -23,7 +25,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
     fetchFestivalPreview(festivalId, scope)
       .then((p) => !cancelled && setPreview(p))
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Couldn't load the preview. Try again.");
+        if (!cancelled) setError(mapErrorToUserMessage(err, "Couldn't load the preview. Try again."));
       });
     return () => {
       cancelled = true;
@@ -51,7 +53,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
       </div>
     );
   }
-  if (!preview) return <div className="text-center py-12 text-text-muted">Loading preview…</div>;
+  if (!preview) return <LoadingState label="Loading preview…" />;
 
   const day = preview.days[dayIndex];
   return (

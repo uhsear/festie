@@ -22,6 +22,7 @@ import {
 } from '@festie/shared/utils';
 import { useToast } from '../../lib/toastContext';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
 import Button from '../ui/Button';
@@ -175,7 +176,7 @@ function AdminUsersList() {
           setSelected(new Set());
           setSelectionNote(undefined);
         } catch (err: unknown) {
-          toastError(err, "Couldn't force-logout those users. Try again.");
+          toastError(err, "Couldn't sign those users out everywhere. Try again.");
         }
       },
     });
@@ -204,7 +205,7 @@ function AdminUsersList() {
   };
 
   if (loading && users.length === 0 && !search) {
-    return <div className="text-center py-12 text-text-muted">Loading users…</div>;
+    return <LoadingState label="Loading users…" />;
   }
 
   return (
@@ -267,14 +268,16 @@ function AdminUsersList() {
                       className="block lg:table-row mb-3 rounded-xl border border-glass-border bg-bg-card/40 p-2 last:mb-0 transition-colors hover:bg-bg-primary/20 lg:mb-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
                     >
                       <td data-label="Select" className={cellBase}>
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${user.username}`}
-                          checked={selected.has(user.id)}
-                          disabled={isSelf}
-                          onChange={() => onToggleSelect(user.id)}
-                          className="h-5 w-5"
-                        />
+                        <label className="flex min-h-11 min-w-11 items-center justify-center">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${user.username}`}
+                            checked={selected.has(user.id)}
+                            disabled={isSelf}
+                            onChange={() => onToggleSelect(user.id)}
+                            className="h-5 w-5"
+                          />
+                        </label>
                       </td>
                       <td data-label="Username" className={`${cellBase} font-medium text-text-primary`}>
                         <span className="flex items-center gap-2">
@@ -383,7 +386,7 @@ function AdminUsersList() {
 
       <SelectionBar
         count={selected.size}
-        actionLabel="Force-logout"
+        actionLabel="Sign out everywhere"
         onAction={askForceLogout}
         onClear={() => {
           setSelected(new Set());

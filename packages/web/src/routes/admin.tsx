@@ -1,6 +1,8 @@
 import React, { lazy, Suspense } from 'react';
 import { useAuthStore } from '@festie/shared';
 import { useNavigate } from '@tanstack/react-router';
+import EmptyState from '../components/ui/EmptyState';
+import LoadingState from '../components/ui/LoadingState';
 import AdminLayout from '../components/admin/AdminLayout';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import AdminCommandPalette, { openAdminPalette } from '../components/admin/AdminCommandPalette';
@@ -44,16 +46,12 @@ function AdminPanelInner() {
 
   if (!user?.isAdmin) {
     return (
-      <div className="flex-center min-h-dvh flex-col gap-4">
-        <div className="text-lg text-text-danger">Access Denied</div>
-        <button
-          type="button"
-          onClick={() => navigate({ to: '/cards' })}
-          className="px-4 py-2 min-h-11 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-80 transition-opacity"
-        >
-          Go Back
-        </button>
-      </div>
+      <EmptyState
+        headingLevel={1}
+        title="You don't have access to Admin"
+        description="Sign in with an admin account, or head back to your schedule."
+        cta={{ label: 'Back to the schedule', onClick: () => navigate({ to: '/cards' }) }}
+      />
     );
   }
 
@@ -62,7 +60,7 @@ function AdminPanelInner() {
     { id: 'festivals', label: 'Festivals', icon: <Tent /> },
     { id: 'users', label: 'Users', icon: <Users /> },
     { id: 'crews', label: 'Crews', icon: <UsersRound /> },
-    { id: 'audit', label: 'Audit Log', icon: <ClipboardList /> },
+    { id: 'audit', label: 'Audit log', icon: <ClipboardList /> },
     { id: 'analytics', label: 'Analytics', icon: <TrendingUp /> },
     { id: 'organizations', label: waiting ? `Organizations (${waiting})` : 'Organizations', icon: <Building2 /> },
     { id: 'artists', label: 'Artists', icon: <MicVocal /> },
@@ -103,7 +101,7 @@ function AdminPanelInner() {
 
   return (
     <AdminLayout
-      title="Admin Panel"
+      title="Admin"
       description="Manage system, festivals, organizations, users, and view analytics"
       activeTab={activeTab}
       onTabChange={(next) => setAdminSearch({ tab: next as AdminTab })}
@@ -122,7 +120,7 @@ function AdminPanelInner() {
       }
     >
       <AdminCommandPalette />
-      <Suspense fallback={<div className="flex-center p-8 text-text-muted">Loading…</div>}>{renderContent()}</Suspense>
+      <Suspense fallback={<LoadingState label="Loading…" />}>{renderContent()}</Suspense>
     </AdminLayout>
   );
 }

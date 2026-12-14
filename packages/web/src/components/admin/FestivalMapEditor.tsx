@@ -38,6 +38,7 @@ import { useToast } from '../../lib/toastContext';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
+import LoadingState from '../ui/LoadingState';
 import MapAmenitiesPanel from './MapAmenitiesPanel';
 import MapBasemapPanel from './MapBasemapPanel';
 import MapSiteplanPanel from './MapSiteplanPanel';
@@ -462,7 +463,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
   };
 
   if (loading) {
-    return <div className="text-center py-12 text-text-muted">Loading festival map…</div>;
+    return <LoadingState label="Loading festival map…" />;
   }
   if (loadError) {
     return (
@@ -598,7 +599,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
                   {pinned && (
                     <button
                       onClick={() => clearStagePin(stage.id)}
-                      className="px-2 py-1.5 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-xs"
+                      className="px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-xs"
                       aria-label={`Clear ${stage.name || 'stage'} location`}
                     >
                       Clear

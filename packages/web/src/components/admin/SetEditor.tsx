@@ -1,3 +1,4 @@
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useRef, useState } from 'react';
 import { createArtist, matchArtists } from '@festie/shared/services';
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
@@ -133,7 +134,7 @@ export default function SetEditor({
       linkCandidate(index, { id: created.id, name: created.name, label: created.label, photo: created.photo, platforms: [], lastFestival: null });
       return null;
     } catch (err) {
-      return err instanceof Error ? err.message : "Couldn't create the artist. Try again.";
+      return mapErrorToUserMessage(err, "Couldn't create the artist. Try again.");
     }
   };
 

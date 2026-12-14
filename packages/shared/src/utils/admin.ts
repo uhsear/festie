@@ -57,10 +57,10 @@ type BulkKind = 'force-logout' | 'archive';
 export function bulkConfirmCopy(kind: BulkKind, n: number): ConfirmCopy {
   if (kind === 'force-logout') {
     return {
-      title: `Force-logout ${n} ${n === 1 ? 'user' : 'users'}?`,
+      title: `Sign out ${n} ${n === 1 ? 'user' : 'users'} everywhere?`,
       message:
         'This signs them out on every device and ends their live connections. They can sign in again with the same password.',
-      confirmLabel: 'Force-logout',
+      confirmLabel: 'Sign out everywhere',
     };
   }
   return {
@@ -77,7 +77,7 @@ export function summarizeBulkResults(
   const n = results.length;
   const ok = results.filter((r) => r.status === 'logged_out' || r.status === 'archived').length;
   const noun = kind === 'force-logout' ? 'user' : 'festival';
-  const verb = kind === 'force-logout' ? 'Logged out' : 'Archived';
+  const verb = kind === 'force-logout' ? 'Signed out' : 'Archived';
   const failed = n - ok;
   return `${verb} ${ok} of ${n} ${noun}${n === 1 ? '' : 's'}.${failed > 0 ? ` ${failed} failed.` : ''}`;
 }

@@ -10,7 +10,7 @@ import {
   mergePreviewText,
   searchArtists,
 } from '@festie/shared/services';
-import { ApiClientError } from '@festie/shared/services/api';
+import { ApiClientError, mapErrorToUserMessage } from '@festie/shared/services/api';
 import { withReauth } from '@festie/shared/services/admin';
 import type { AdminArtistRow, ArtistUse, MergeField, MergeSelection } from '@festie/shared/services';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
@@ -111,7 +111,7 @@ export default function ArtistMerge({ artist, suggested = [], onMerged, onStale,
       onMerged();
       onClose();
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "Couldn't merge these artists. Try again.");
+      setError(mapErrorToUserMessage(err, "Couldn't merge these artists. Try again."));
       if (err instanceof ApiClientError && err.code === ARTIST_CHANGED) {
         // The tokens and counts are stale: reload the list and start the pair again.
         setOther(null);

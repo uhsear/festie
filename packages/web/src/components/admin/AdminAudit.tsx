@@ -15,6 +15,7 @@ import {
 import { useToast } from '../../lib/toastContext';
 import { saveBlob } from '../../lib/downloadExport';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import { SearchX } from 'lucide-react';
 import { ADMIN_QUERY_OPTIONS, adminKeys } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
@@ -227,7 +228,7 @@ export default function AdminAudit() {
           cta={{ label: 'Retry', onClick: () => void refetch() }}
         />
       ) : !data ? (
-        <div className="text-center py-12 text-text-muted">Loading audit log…</div>
+        <LoadingState label="Loading audit log…" />
       ) : entries.length === 0 ? (
         <EmptyState
           icon={<SearchX className="w-9 h-9" aria-hidden="true" />}

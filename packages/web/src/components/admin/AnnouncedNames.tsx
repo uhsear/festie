@@ -1,3 +1,4 @@
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createArtist, matchArtists } from '@festie/shared/services';
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
@@ -63,7 +64,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 const FIELD =
-  'px-2 py-1.5 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
+  'px-2 py-1.5 min-h-11 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
 const SMALL_BUTTON =
   'px-3 py-1.5 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium';
 
@@ -226,7 +227,7 @@ export default function AnnouncedNames<D extends FormDay>({
       pickFor(key, name, { id: created.id, name: created.name, label: created.label, photo: created.photo, platforms: [], lastFestival: null });
       return null;
     } catch (err) {
-      return err instanceof Error ? err.message : "Couldn't create the artist. Try again.";
+      return mapErrorToUserMessage(err, "Couldn't create the artist. Try again.");
     }
   };
 
@@ -517,7 +518,7 @@ export default function AnnouncedNames<D extends FormDay>({
                 type="button"
                 aria-pressed={filter === f.key}
                 onClick={() => setFilter(f.key)}
-                className={`px-3 py-1 rounded-xl text-xs ${filter === f.key ? 'bg-accent-aqua/20 text-accent-aqua' : 'bg-bg-primary text-text-muted'}`}
+                className={`px-3 py-1 min-h-11 rounded-xl text-xs ${filter === f.key ? 'bg-accent-aqua/20 text-accent-aqua' : 'bg-bg-primary text-text-muted'}`}
               >
                 {f.label}
               </button>
@@ -570,7 +571,7 @@ export default function AnnouncedNames<D extends FormDay>({
                       type="button"
                       aria-label={`Remove ${label}`}
                       onClick={() => requestRemoval([index])}
-                      className="px-2 py-1 rounded-xl bg-accent-coral/20 text-accent-coral text-xs"
+                      className="px-2 py-1 min-h-11 rounded-xl bg-accent-coral/20 text-accent-coral text-xs"
                     >
                       Remove
                     </button>

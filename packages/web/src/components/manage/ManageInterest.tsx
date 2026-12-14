@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { describeEngagementCount, fetchManageEngagement } from '@festie/shared/services/organizer';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 
 interface SetLike {
   id: string;
@@ -28,7 +29,7 @@ export default function ManageInterest({ festivalId, days }: Props) {
   const names = new Map<string, string>();
   for (const day of days ?? []) for (const set of day.sets ?? []) names.set(set.id, set.artist || set.id);
 
-  if (interest.isPending) return <div className="py-4 text-text-muted">Loading interest…</div>;
+  if (interest.isPending) return <LoadingState label="Loading interest…" />;
   if (interest.isError) {
     return (
       <EmptyState

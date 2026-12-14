@@ -1,3 +1,4 @@
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   artistTitle,
@@ -14,6 +15,7 @@ import {
 import type { AdminArtistRow } from '@festie/shared/services';
 import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import Button from '../ui/Button';
+import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { INPUT_CLASS } from './adminStyles';
 import ArtistMerge from './ArtistMerge';
@@ -143,7 +145,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
         });
         return;
       }
-      setRowStatus(artist.id, { kind: 'error', message: err instanceof Error ? err.message : "Couldn't save. Try again." });
+      setRowStatus(artist.id, { kind: 'error', message: mapErrorToUserMessage(err, "Couldn't save. Try again.") });
     }
   };
 
@@ -156,7 +158,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
       setFillNote(`Filled ${done.updated}, nothing to fill for ${done.skipped}, Spotify had no data for ${done.unavailable}.`);
       await refresh();
     } catch (err) {
-      setFillNote(err instanceof Error ? err.message : "Couldn't fill photos. Try again.");
+      setFillNote(mapErrorToUserMessage(err, "Couldn't fill photos. Try again."));
     } finally {
       setFilling(false);
     }
@@ -171,7 +173,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
       setFillNote(`Checked ${done.checked}: updated ${done.updated}, unchanged ${done.unchanged}, Spotify lookup failed for ${done.unavailable + done.failed}.${more}`);
       await refresh();
     } catch (err) {
-      setFillNote(err instanceof Error ? err.message : "Couldn't refresh Spotify data. Try again.");
+      setFillNote(mapErrorToUserMessage(err, "Couldn't refresh Spotify data. Try again."));
     } finally {
       setFilling(false);
     }
@@ -184,7 +186,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
       replaceArtist(artist.id, { ...artist, ...done });
       setRowStatus(artist.id, { kind: 'saved', message: 'Verified' });
     } catch (err) {
-      setRowStatus(artist.id, { kind: 'error', message: err instanceof Error ? err.message : "Couldn't verify. Try again." });
+      setRowStatus(artist.id, { kind: 'error', message: mapErrorToUserMessage(err, "Couldn't verify. Try again.") });
     }
   };
 
@@ -197,7 +199,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
   const linked = artists.filter((a) => a.linkCount > 0).length;
   const confirming = artists.find((a) => a.id === confirmId) ?? null;
 
-  if (loading && !loadError) return <div className="text-center py-12 text-text-muted">Loading artists…</div>;
+  if (loading && !loadError) return <LoadingState label="Loading artists…" />;
 
   return (
     <div className="space-y-4">
