@@ -4,6 +4,9 @@ set -u
 
 adb install -r packages/mobile/android/app/build/outputs/apk/release/app-release.apk || exit $?
 adb logcat -c || exit $?
+# The software-GL emulator is slow enough that system apps (Pixel Launcher) hit ANR dialogs, which
+# cover the screen and fail every later assertion. Suppress the crash and ANR dialogs.
+adb shell settings put global hide_error_dialogs 1 || exit $?
 cd packages/mobile || exit $?
 
 # Runs one flow with a single retry. The first flow keeps the original report and
