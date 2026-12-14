@@ -52,6 +52,8 @@ const ROW_ICONS: Record<NotificationBoolKey, keyof typeof Ionicons.glyphMap> = {
   wrapReady: 'sparkles-outline',
 };
 
+const TOPIC_OFF_HINT = 'Off for every festival';
+
 const TOPIC_ROWS = [
   { key: 'crew', title: NOTIFICATION_TOPIC_COPY.topicLabels.crew, icon: 'people-outline' },
   { key: 'schedule', title: NOTIFICATION_TOPIC_COPY.topicLabels.schedule, icon: 'calendar-outline' },
@@ -61,7 +63,7 @@ const TOPIC_ROWS = [
  * Per-festival mute for the current festival (GET/PUT /notifications/topics/:festivalId).
  * Renders nothing unless the user joined the current festival.
  */
-function FestivalTopicsRows() {
+function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
   const styles = useStyles();
   const t = useTokens();
   const haptics = useHaptics();
@@ -110,11 +112,12 @@ function FestivalTopicsRows() {
                 </View>
                 <View style={styles.rowBody}>
                   <Text style={styles.rowTitle}>{r.title}</Text>
-                  {globalOff ? <Text style={styles.rowHint}>Off for every festival</Text> : null}
+                  {globalOff ? <Text style={styles.rowHint}>{TOPIC_OFF_HINT}</Text> : null}
                 </View>
                 <AppSwitch
                   value={!globalOff && subs[r.key]}
                   disabled={globalOff}
+                  accessibilityHint={globalOff ? TOPIC_OFF_HINT : undefined}
                   onValueChange={(v) => onTopic(r.key, v)}
                   accessibilityLabel={`${r.title} for ${festival.name}`}
                   accessibilityState={{ disabled: globalOff, checked: !globalOff && subs[r.key] }}
@@ -139,6 +142,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
   const storeError = useNotificationPrefsStore((s) => s.error);
   const loadPrefs = useNotificationPrefsStore((s) => s.loadPrefs);
   const updatePrefs = useNotificationPrefsStore((s) => s.updatePrefs);
+  const [topicsAttempt, setTopicsAttempt] = useState(0);
   const [muted, setMuted] = useState<Set<NotificationBoolKey>>(new Set());
   const [startText, setStartText] = useState(prefs.dndStart ?? QUIET_START);
   const [endText, setEndText] = useState(prefs.dndEnd ?? QUIET_END);
@@ -181,6 +185,10 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
 
   const quietOn = !!prefs.dndStart;
   const quietCaption = formatQuietHours(prefs.dndStart, prefs.dndEnd);
+  const quietHint =
+    quietOn && quietCaption
+      ? `Mutes everything except SOS ${quietCaption}${prefs.dndTimeZone ? ` (${timeZoneCity(prefs.dndTimeZone)} time)` : ''}`
+      : 'Mutes notifications during your chosen window, except SOS';
   const set = (patch: Parameters<typeof updatePrefs>[0]) => {
     haptics.select();
     updatePrefs(patch).catch(() => {
@@ -217,6 +225,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
           value={value}
           onValueChange={(v) => set({ [r.key]: v })}
           accessibilityLabel={r.label}
+          accessibilityHint={r.hint}
           accessibilityState={{ checked: value }}
         />
       </View>
@@ -295,11 +304,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
           </View>
           <View style={styles.rowBody}>
             <Text style={styles.rowTitle}>Quiet hours</Text>
-            <Text style={styles.rowHint}>
-              {quietOn && quietCaption
-                ? `Mutes everything except SOS ${quietCaption}${prefs.dndTimeZone ? ` (${timeZoneCity(prefs.dndTimeZone)} time)` : ''}`
-                : 'Mutes notifications during your chosen window, except SOS'}
-            </Text>
+            <Text style={styles.rowHint}>{quietHint}</Text>
           </View>
           <AppSwitch
             value={quietOn}
@@ -311,6 +316,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
               )
             }
             accessibilityLabel="Quiet hours"
+            accessibilityHint={quietHint}
             accessibilityState={{ checked: quietOn }}
           />
         </View>
@@ -330,6 +336,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
                     accessibilityState={{ selected }}
                     accessibilityLabel={label}
                   >
+                    {selected ? <Ionicons name="checkmark" size={t.iconSize.compact} color={t.colors.accent.aqua} /> : null}
                     <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
                   </AppPressable>
                 );
@@ -373,7 +380,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
           </View>
         ) : null}
       </View>
-      <FestivalTopicsRows />
+      <FestivalTopicsRows key={topicsAttempt} onRetry={() => setTopicsAttempt((n) => n + 1)} />
     </>
   );
 }
@@ -446,10 +453,14 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
     minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: t.spacing[1],
   },
   chipSelected: {
     borderColor: t.colors.accent.aqua,
+    backgroundColor: t.colors.aquaAlpha[10],
   },
   chipText: {
     ...typeStyle('label'),
