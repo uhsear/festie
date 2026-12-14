@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewCompare, useFestival, usePicks } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { artistDisplayName, formatTime, memberSummary, noFestivalCrewCopy } from '@festie/shared/utils';
+import { artistDisplayName, compareAloneCopy, formatTime, memberSummary, noFestivalCrewCopy } from '@festie/shared/utils';
 import { COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { safeStageColor } from '../lib/stageColor';
@@ -39,6 +39,8 @@ export default function CrewCompareScreen() {
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
   const setSelectedDay = useFestivalStore((s) => s.setSelectedDay);
+  const festivals = useFestivalStore((s) => s.festivals);
+  const selectFestival = useFestivalStore((s) => s.selectFestival);
 
   const festivalId = currentFestival?.id;
   const ready = status === 'ready';
@@ -70,6 +72,37 @@ export default function CrewCompareScreen() {
     [festivalId, savePick],
   );
 
+  // Built before the early returns so the alone state keeps a way to reach another day.
+  const dayChips =
+    days.length > 1 ? (
+      <View style={styles.daysWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysContent}>
+          {days.map((day) => {
+            const active = day.index === selectedDay;
+            return (
+              <TouchableOpacity
+                key={day.index}
+                style={styles.dayChip}
+                onPress={() => setSelectedDay(day.index)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`Day: ${day.label ?? day.date}`}
+              >
+                <View style={[styles.dayChipBg, active && styles.dayChipBgActive]} pointerEvents="none" />
+                <Text
+                  style={[styles.dayText, active && styles.dayTextActive]}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  textBreakStrategy="simple"
+                >
+                  {day.label ?? day.date}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+    ) : null;
   if (!user) {
     return (
       <Wrapper>
@@ -131,14 +164,24 @@ export default function CrewCompareScreen() {
       </Wrapper>
     );
   }
-  // With everyone else Not going, keep the screen so the day selector can reach another day.
+  // With everyone else Not going, keep the day chips so another day stays reachable.
   if (alone) {
+    const copy = compareAloneCopy(currentFestival, days, festivals, festivalName);
+    const { cta } = copy;
     return (
       <Wrapper>
+        {dayChips}
         <EmptyState
           icon="git-compare-outline"
-          title="No crew picks yet"
-          message="Once your crewmates save picks for this festival, their schedules show up here side by side."
+          title={copy.title}
+          message={copy.description}
+          action={
+            cta?.kind === 'open-festival'
+              ? { label: cta.label, onPress: () => void selectFestival(cta.festivalId).catch(() => {}) }
+              : cta
+                ? { label: cta.label, onPress: () => router.navigate('/(tabs)/crew') }
+                : undefined
+          }
         />
       </Wrapper>
     );
@@ -170,35 +213,7 @@ export default function CrewCompareScreen() {
       </View>
 
       {/* Day selector + sort */}
-      {days.length > 1 ? (
-        <View style={styles.daysWrap}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysContent}>
-            {days.map((day) => {
-              const active = day.index === selectedDay;
-              return (
-                <TouchableOpacity
-                  key={day.index}
-                  style={styles.dayChip}
-                  onPress={() => setSelectedDay(day.index)}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`Day: ${day.label ?? day.date}`}
-                >
-                  <View style={[styles.dayChipBg, active && styles.dayChipBgActive]} pointerEvents="none" />
-                  <Text
-                    style={[styles.dayText, active && styles.dayTextActive]}
-                    maxFontSizeMultiplier={MAX_FONT_SCALE}
-                    textBreakStrategy="simple"
-                  >
-                    {day.label ?? day.date}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-      ) : null}
+      {dayChips}
       {notThere.length > 0 ? (
         <Text style={styles.notThere} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {`Not there ${days.find((d) => d.index === selectedDay)?.label ?? days.find((d) => d.index === selectedDay)?.date ?? 'this day'}: ${memberSummary(notThere.map((c) => c.name))}`}
@@ -292,6 +307,8 @@ export default function CrewCompareScreen() {
                   >
                     <View style={styles.rowHeaderInner}>
                       <View
+                        importantForAccessibility="no"
+                        accessibilityElementsHidden
                         style={[
                           styles.stageDot,
                           { backgroundColor: safeStageColor(getStageColor(set.stageId), t.colors.text.muted) },
@@ -351,6 +368,7 @@ export default function CrewCompareScreen() {
                         <View
                           key={col.profileId}
                           style={styles.cell}
+                          accessible
                           // Preserve the table relation (member × set → pick) for
                           // screen readers; without a label the cell reads as empty.
                           accessibilityLabel={`${col.name}: ${p ? PRIORITY_LABEL[p] : 'no pick'} for ${artistDisplayName(set, currentFestival?.b2bSeparator)}`}

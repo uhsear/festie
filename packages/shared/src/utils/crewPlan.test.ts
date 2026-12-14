@@ -10,6 +10,7 @@ import {
   buildCrewMix,
   findFreeTogether,
   assignCrewColors,
+  compareAloneCopy,
   formatGapLength,
   crewOwnerInfo,
   isCrewOwner,
@@ -341,5 +342,23 @@ describe('mapCrewHintCopy', () => {
     expect(mapCrewHintCopy(true, 'Wasteland')).toContain('Your crew is for Wasteland');
     expect(mapCrewHintCopy(true, null)).toBe('Join a crew to see friends and meeting points here.');
     expect(mapCrewHintCopy(false, null)).toMatch(/^Sign in/);
+  });
+});
+
+describe('compareAloneCopy', () => {
+  const live = { id: 'live', name: 'Live Fest', startDate: '2000-01-01', endDate: '2999-01-01' } as never;
+  const old = { id: 'old', name: 'Old Fest', startDate: '2001-01-01', endDate: '2001-01-02' } as never;
+  it('asks to invite while the festival is not over', () => {
+    const c = compareAloneCopy(live, null, [live, old], 'Live Fest');
+    expect(c.title).toBe('Invite a crewmate to compare');
+    expect(c.cta).toEqual({ kind: 'invite', label: 'Invite a crewmate' });
+  });
+  it('says nothing was compared for a past festival and offers the live one', () => {
+    const c = compareAloneCopy(old, null, [live, old], 'Old Fest');
+    expect(c.title).toBe('Nothing was compared at Old Fest');
+    expect(c.cta).toEqual({ kind: 'open-festival', festivalId: 'live', label: 'Open Live Fest' });
+  });
+  it('offers nothing for a past festival with no other festival', () => {
+    expect(compareAloneCopy(old, null, [old], 'Old Fest').cta).toBeNull();
   });
 });

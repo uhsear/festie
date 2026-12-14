@@ -3,11 +3,10 @@ import { useNavigate } from '@tanstack/react-router';
 import { useFestivalStore, useAuthStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewCompare, useFestival, usePicks } from '@festie/shared/hooks';
 import {
-  festivalStatus,
+  compareAloneCopy,
   formatDayChip,
   memberSummary,
   noFestivalCrewCopy,
-  pickDefaultFestival,
   resolveStageColor,
 } from '@festie/shared/utils';
 import type { Priority } from '@festie/shared/types';
@@ -136,25 +135,20 @@ function CompareViewInner() {
 
   // With everyone else Not going, keep the screen so the day selector can reach another day.
   if (alone) {
-    const past = festivalStatus(currentFestival, days) === 'past';
-    const live = pickDefaultFestival(festivals);
-    const liveElsewhere = past && live && live.id !== currentFestival?.id ? live : null;
+    const copy = compareAloneCopy(currentFestival, days, festivals, festivalName);
+    const { cta } = copy;
     return (
       <div className="max-w-2xl mx-auto">
         <EmptyState
           icon={<Users className="w-12 h-12" aria-hidden="true" />}
-          title={past ? `Nothing was compared at ${festivalName}` : 'Invite a crewmate to compare'}
-          description={
-            past
-              ? 'Your crew saved no picks to compare before it ended.'
-              : "Compare lines up your crew's picks side by side. Once a crewmate joins and saves picks, their schedule shows up here."
-          }
+          title={copy.title}
+          description={copy.description}
           cta={
-            liveElsewhere
-              ? { label: `Open ${liveElsewhere.name}`, onClick: () => void selectFestival(liveElsewhere.id).catch(() => {}) }
-              : past
-                ? undefined
-                : { label: 'Invite a crewmate', onClick: () => navigate({ to: '/crew' }).catch(() => {}) }
+            cta?.kind === 'open-festival'
+              ? { label: cta.label, onClick: () => void selectFestival(cta.festivalId).catch(() => {}) }
+              : cta
+                ? { label: cta.label, onClick: () => navigate({ to: '/crew' }).catch(() => {}) }
+                : undefined
           }
         />
       </div>
@@ -238,7 +232,7 @@ function CompareViewInner() {
           </div>
         ) : (
           <div
-            className="max-w-6xl mx-auto mt-2 overflow-auto max-h-[70dvh]"
+            className="max-w-6xl mx-auto mt-2 overflow-x-auto sm:overflow-auto sm:max-h-[70dvh]"
             role="region"
             aria-label="Crew picks by set"
             tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: keeps this overflow-x-auto table keyboard-scrollable; rule only exempts role=tabpanel
@@ -246,7 +240,7 @@ function CompareViewInner() {
             <table className="w-full border-separate border-spacing-0">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-muted">
-                  <th scope="col" className="sticky left-0 top-0 bg-bg-primary z-30 py-2 pr-3 min-w-[180px]">
+                  <th scope="col" className="sticky left-0 top-0 bg-bg-primary z-30 py-2 pr-3 min-w-[132px] sm:min-w-[180px]">
                     Set
                   </th>
                   {columns.map((c) => (

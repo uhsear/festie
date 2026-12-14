@@ -14,6 +14,7 @@ import { COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { setReturnTo } from '../lib/returnTo';
 import { safeStageColor } from '../lib/stageColor';
 import { priorityIconName } from '../lib/prioritySymbol';
 import Button from '../components/Button';
@@ -54,6 +55,8 @@ export default function FriendPicksScreen() {
   const currentFestivalId = useFestivalDataStore((s) => s.currentFestivalId);
   const currentProfile = useFestivalDataStore((s) => s.currentProfile);
   const myPicks = useFestivalDataStore(selectMyPicks);
+  // On a cold start the festival list is still empty, so a null current festival is not yet a real choice.
+  const festivalsPending = useFestivalDataStore((s) => s.isLoading || (s.festivals.length === 0 && !s.error));
 
   const [payload, setPayload] = useState<SharedPicksPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -154,6 +157,12 @@ export default function FriendPicksScreen() {
     }
   }, [plan, busy, haptics]);
 
+  // Sign-in sends the user back to this shared link instead of the home tab.
+  const goAuth = (route: '/(auth)/login' | '/(auth)/register') => {
+    setReturnTo(`/friend-picks?from=${encodeURIComponent(from ?? '')}`);
+    router.push(route);
+  };
+
   const screen = <Stack.Screen options={{ title: "Friend's picks", headerShown: true }} />;
 
   if (!ref) {
@@ -190,6 +199,7 @@ export default function FriendPicksScreen() {
                 }
               : undefined
           }
+          secondaryAction={!user ? { label: COPY.auth.createAccount, onPress: () => goAuth('/(auth)/register') } : undefined}
         />
       </>
     );
@@ -203,11 +213,11 @@ export default function FriendPicksScreen() {
         {signInTo('compare these picks with yours')}
       </Text>
       <View style={styles.bannerActions}>
-        <Button label={COPY.auth.signIn} size="sm" onPress={() => router.push('/(auth)/login')} />
-        <Button label={COPY.auth.createAccount} size="sm" variant="secondary" onPress={() => router.push('/(auth)/register')} />
+        <Button label={COPY.auth.signIn} size="sm" onPress={() => goAuth('/(auth)/login')} />
+        <Button label={COPY.auth.createAccount} size="sm" variant="secondary" onPress={() => goAuth('/(auth)/register')} />
       </View>
     </View>
-  ) : !sameFestival ? (
+  ) : !sameFestival && !(currentFestivalId === null && festivalsPending) ? (
     <View style={styles.banner}>
       <Text style={styles.bannerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         These picks are for {festivalName}.

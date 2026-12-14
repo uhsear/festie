@@ -44,7 +44,7 @@ export default memo(function CompareRow({
   const artist = artistDisplayName(set, b2bSeparator);
   return (
     <tr className="border-t border-border">
-      <th scope="row" className="sticky left-0 bg-bg-primary z-10 py-3 pr-3 align-top text-left pl-2.5">
+      <th scope="row" className="sticky left-0 bg-bg-primary z-10 py-3 pr-3 align-top text-left pl-2.5 border-t border-border">
         <div className="font-semibold text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2">
           <ArtistName set={set} separator={b2bSeparator} />
         </div>
