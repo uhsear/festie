@@ -14,7 +14,7 @@ export function festivalArchivedError(): ApiClientError {
   return new ApiClientError(ARCHIVE_COPY.readOnly, 409, FESTIVAL_ARCHIVED_CODE);
 }
 
-type ArchivedListener = () => void;
+type ArchivedListener = (festivalId: string | undefined) => void;
 const listeners = new Set<ArchivedListener>();
 
 /** Subscribe to "a write hit an archived festival". The festival store uses it to flip the festival on screen to read-only. */
@@ -25,7 +25,7 @@ export function onFestivalArchivedConflict(listener: ArchivedListener): () => vo
   };
 }
 
-/** Called by the API client when a response carries FESTIVAL_ARCHIVED. */
-export function noticeFestivalArchived(): void {
-  listeners.forEach((listener) => listener());
+/** Called by the API client when a response carries FESTIVAL_ARCHIVED. `festivalId` is the festival the server refused the write for. */
+export function noticeFestivalArchived(festivalId?: string): void {
+  listeners.forEach((listener) => listener(festivalId));
 }

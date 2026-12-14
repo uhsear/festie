@@ -43,6 +43,16 @@ describe('archived guard lookup', () => {
     assert.equal(lookupFor('DELETE', '/ratings/s1', {})?.param, 's1');
     assert.equal(lookupFor('POST', '/auth/login', {}), null);
   });
+
+  test('matches the way Express routes: any case, percent-encoded ids, an encoded join', () => {
+    assert.equal(lookupFor('POST', '/crews/%63rew-1/polls', {})?.param, 'crew-1');
+    assert.equal(lookupFor('POST', '/Crews/c1/polls', {})?.param, 'c1');
+    assert.equal(lookupFor('PUT', '/Profiles/p1', {})?.param, 'p1');
+    assert.equal(lookupFor('PUT', '/MANAGE/Festivals/%66-1', {})?.param, 'f-1');
+    assert.equal(lookupFor('DELETE', '/RATINGS/s%31', {})?.param, 's1');
+    assert.equal(lookupFor('POST', '/crews/%4AOIN', { inviteCode: 'abcd12' })?.param, 'ABCD12');
+    assert.equal(lookupFor('POST', '/crews/%E0%A4%A/polls', {}), null, 'a bad escape finds nothing: the route answers 400');
+  });
 });
 
 describe('archived festivals', { skip }, () => {
@@ -122,6 +132,22 @@ describe('archived festivals', { skip }, () => {
     assert.equal(audit.rows[0].details_json.graceDays, 30);
   });
 
+  test('the job archives at the grace boundary: the last day 30 days back, not 29', async () => {
+    // Fixed clock at noon UTC on 2026-06-15. A UTC festival ends at 06:00 the day after its last date.
+    const now = Date.UTC(2026, 5, 15, 12, 0, 0);
+    const seedOn = async (id: string, lastDate: string) => {
+      await seedDated(id, 0);
+      await sql('UPDATE festival_days SET date = $2 WHERE festival_id = $1', [id, lastDate]);
+    };
+    await seedOn('bound-past', '2026-05-14');
+    await seedOn('bound-edge', '2026-05-15');
+    await seedOn('bound-inside', '2026-05-16');
+    const archived = await autoArchivePastFestivals({ pool: pool as any, log: quietLog, graceDays: 30, now });
+    assert.ok(archived.includes('bound-past'));
+    assert.ok(archived.includes('bound-edge'), 'ended 30 days and 6 hours ago');
+    assert.ok(!archived.includes('bound-inside'), 'ended 29 days and 6 hours ago');
+  });
+
   test('retention_cleanup keeps an archived festival that is not deleted, and still purges a deleted one', async () => {
     await seedDated('ret-archived', -400);
     await sql(`UPDATE festivals SET archived_at = NOW() - INTERVAL '300 days' WHERE id = 'ret-archived'`);
@@ -173,6 +199,13 @@ describe('archived festivals', { skip }, () => {
     expect409(await asAlice().post('/api/v1/crews/join', { inviteCode: crew.inviteCode }));
     expect409(await asAlice().post(`/api/v1/crews/${crew.id}/polls`, { question: 'Where?', options: ['a', 'b'] }));
     expect409(await o.as(server, owner.token).put(`/api/v1/manage/festivals/${FESTIVAL}`, { name: 'Renamed' }));
+    // The router matches any case and decodes percent-escapes, so the guard must not be dodged that way.
+    expect409(await asAlice().post(`/api/v1/crews/%63${crew.id.slice(1)}/polls`, { question: 'Where?', options: ['a', 'b'] }));
+    expect409(await asAlice().post(`/api/v1/CREWS/${crew.id}/polls`, { question: 'Where?', options: ['a', 'b'] }));
+    expect409(await asAlice().put(`/api/v1/Profiles/${profile.id}`, { picks: { 'set-b': 'must' } }));
+    expect409(await asAlice().put(`/api/v1/profiles/%${profile.id.charCodeAt(0).toString(16)}${profile.id.slice(1)}`, { picks: { 'set-b': 'must' } }));
+    // No session: the route answers 401, and the guard does not reveal the festival is archived.
+    assert.equal((await server.request.put(`/api/v1/profiles/${profile.id}`).send({ picks: {} })).status, 401);
     // Reads stay open.
     await asAlice().get(`/api/v1/crews/${crew.id}`).expect(200);
   });

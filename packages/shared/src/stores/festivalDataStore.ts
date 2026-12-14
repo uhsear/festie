@@ -1428,10 +1428,11 @@ export const useFestivalDataStore = create<FestivalDataStore>()(
 );
 
 // A write the server refused because the festival is archived (this client loaded it before it was archived):
-// show the festival on screen as read-only without a reload.
-onFestivalArchivedConflict(() => {
+// show the festival on screen as read-only without a reload. A 409 for another festival (an old invite, a replayed
+// offline write) says nothing about the one on screen.
+onFestivalArchivedConflict((festivalId) => {
   const festival = useFestivalDataStore.getState().currentFestival;
-  if (festival && !festival.archivedAt) {
+  if (festival && festival.id === festivalId && !festival.archivedAt) {
     useFestivalDataStore.setState({ currentFestival: { ...festival, archivedAt: new Date().toISOString() } });
   }
 });

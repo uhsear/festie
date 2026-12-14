@@ -38,15 +38,15 @@ type ArchiveDeps = {
  * still active, so two overlapping runs archive each festival once. Returns the archived ids.
  */
 export async function autoArchivePastFestivals({ pool, auditLog, log, graceDays, now = Date.now() }: ArchiveDeps): Promise<string[]> {
-  // The SQL cut is coarse (two days of zone slack); the exact end is checked per festival below.
+  // The SQL cut is coarse (a day of zone slack, UTC-14 to UTC+14); the exact end is checked per festival below.
   const { rows } = await pool.query(
     `SELECT f.id, f.name, f.time_zone AS "timeZone", MAX(d.date) AS "lastDate"
        FROM festivals f
        JOIN festival_days d ON d.festival_id = f.id AND d.date ~ '^\\d{4}-\\d{2}-\\d{2}$'
       WHERE f.deleted_at IS NULL AND f.archived_at IS NULL AND f.archive_exempt = FALSE AND f.published_at IS NOT NULL
       GROUP BY f.id
-     HAVING MAX(d.date) < to_char(CURRENT_DATE - ($1::int + 2), 'YYYY-MM-DD')`,
-    [graceDays],
+     HAVING MAX(d.date) < to_char($2::date - ($1::int - 1), 'YYYY-MM-DD')`,
+    [graceDays, new Date(now).toISOString().slice(0, 10)],
   );
   const archived: string[] = [];
   for (const row of rows) {

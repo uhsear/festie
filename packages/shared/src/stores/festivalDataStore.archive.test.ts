@@ -69,7 +69,14 @@ describe('archived festivals in the festival store', () => {
 
   it('a 409 FESTIVAL_ARCHIVED from the server flips the festival on screen to read-only', () => {
     useFestivalDataStore.setState({ currentFestival: fest() });
-    noticeFestivalArchived();
+    noticeFestivalArchived('fest-1');
     expect(useFestivalDataStore.getState().currentFestival?.archivedAt).toBeTruthy();
+  });
+
+  it('a 409 FESTIVAL_ARCHIVED for another festival leaves the festival on screen writable', () => {
+    useFestivalDataStore.setState({ currentFestival: fest() });
+    noticeFestivalArchived('fest-2');
+    noticeFestivalArchived();
+    expect(useFestivalDataStore.getState().currentFestival?.archivedAt).toBeFalsy();
   });
 });

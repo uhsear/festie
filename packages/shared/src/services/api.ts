@@ -378,7 +378,10 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
         errInfo && typeof errInfo === 'object' ? (errInfo as Record<string, unknown>) : undefined,
       );
       // The festival was archived since this client loaded it: tell the app so it shows the festival read-only.
-      if (error.code === FESTIVAL_ARCHIVED_CODE) noticeFestivalArchived();
+      if (error.code === FESTIVAL_ARCHIVED_CODE) {
+        const refused = error.details?.festivalId;
+        noticeFestivalArchived(typeof refused === 'string' ? refused : undefined);
+      }
       // A server that predates pick deltas rejects the write. Resend it as the whole-map write it
       // replaces. The retry needs a new Idempotency-Key: the server cached the 400 under the old one.
       const legacyBody = method === 'PUT' || method === 'PATCH' ? legacyPickBody(options.body, error) : null;
