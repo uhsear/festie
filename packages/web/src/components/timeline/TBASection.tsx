@@ -80,7 +80,14 @@ export default function TBASection({
               {g.stage?.name ?? COPY.grid.stageUnknown}{' '}
               <span className="font-normal text-[var(--color-text-muted)]">· {g.sets.length}</span>
             </div>
-            <div className="flex flex-col gap-2 px-2 pb-2">
+            {/* One lane (no stages yet) spans the whole card, so wrap its cards into columns instead of one long list. */}
+            <div
+              data-tba-sets
+              className={cn(
+                'gap-2 px-2 pb-2',
+                groups.length === 1 ? 'grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))]' : 'flex flex-col',
+              )}
+            >
         {g.sets.map((s, idx) => {
           const myPick = getMyPick(s.id);
           const others = getOtherPicks(s.id);
