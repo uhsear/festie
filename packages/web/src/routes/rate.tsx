@@ -66,6 +66,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   const [seenId, setSeenId] = useState<string | null>(null);
   const [anyRated, setAnyRated] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const artistRef = useRef<HTMLHeadingElement>(null);
   const userId = useAuthStore((s) => s.user?.id);
   const { toastError } = useToast();
   const { getStageColor } = useFestival();
@@ -99,6 +100,11 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     if (timer.current) clearTimeout(timer.current);
     setIndex((i) => i + 1);
   }, []);
+
+  // The rating buttons the user just pressed unmount on advance, so move focus to the new artist.
+  useEffect(() => {
+    if (index > 0) artistRef.current?.focus();
+  }, [index]);
 
   const mark = useCallback(
     (setId: string, caught: boolean) => {
@@ -223,9 +229,9 @@ function RateFlow({ festivalId }: { festivalId: string }) {
         />
       </div>
       <div className="mt-4 rounded-lg border border-border bg-bg-card p-5 text-center">
-        <div className="type-display-lg text-text-primary break-words">
+        <h2 ref={artistRef} tabIndex={-1} className="type-display-lg text-text-primary break-words focus:outline-none">
           <ArtistNameButton name={set.artist || 'Unknown artist'} />
-        </div>
+        </h2>
         {meta && <div className="mt-1 text-sm text-text-secondary">{meta}</div>}
         <div className="mt-5 flex justify-center">
           <SeenToggle

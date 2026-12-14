@@ -104,6 +104,29 @@ export function summarizePlan(
   };
 }
 
+/** Tab labels for the personal and crew wrap views, one pair for web and mobile. */
+export const WRAP_TAB_LABELS = { me: 'My wrap', crew: 'Crew wrap' } as const;
+
+/** Hero number, label and detail line of the personal wrap, so web and mobile show the same figures. */
+export function personalWrapHero(data: WrapResponse): { value: number; label: string; detail: string } {
+  const plan = summarizePlan(data.planned, data.caughtExtra ?? []);
+  const hasPlan = plan.planned > 0;
+  const { stats } = data;
+  const stages = hasPlan ? plan.stages : stats.stagesVisited;
+  const days = hasPlan ? plan.days : stats.daysAttended;
+  const hours = hasPlan ? plan.hours : stats.totalHours;
+  const value = hasPlan ? plan.planned : stats.totalRated;
+  return {
+    value,
+    label: `${value === 1 ? 'set' : 'sets'} ${hasPlan ? 'planned' : 'rated'}`,
+    detail: [
+      pluralize(stages, 'stage'),
+      pluralize(days, 'day'),
+      `${Number.isInteger(hours) ? hours : hours.toFixed(1)} ${hours === 1 ? 'hour' : 'hours'} of music`,
+    ].join(' · '),
+  };
+}
+
 export function wrapByline(festival: WrapFestival, username: string | null, showHandle: boolean): string | null {
   const handle = showHandle && username ? `@${username}` : null;
   const dates = formatFestivalDateRange(festival.days[0]?.date, festival.days[festival.days.length - 1]?.date);

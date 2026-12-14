@@ -67,7 +67,7 @@ describe('device sweep 3', () => {
   });
 
   it('wrap hero label is singular for one set', () => {
-    expect(read('app/wrap.tsx')).toContain("heroValue === 1 ? 'set' : 'sets'");
+    expect(read('../shared/src/utils/wrap.ts')).toContain("value === 1 ? 'set' : 'sets'");
   });
 
   it('picks empty state offers the Choose a festival action, not a Schedule tab hint', () => {

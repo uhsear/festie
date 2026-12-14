@@ -23,11 +23,22 @@ export const DESKTOP_POSTER_WIDTH = 480;
 const DESKTOP_MIN_VIEWPORT = 1024;
 /**
  * Side posters shrink to 80% and their boxes overlap so three fit a laptop. A side poster's drawn edge sits
- * width * (1 - SIDE_SCALE) / 2 inside its box, and two margins of SIDE_OVERLAP join each pair, so the
+ * width * (1 - SIDE_SCALE) / 2 inside its box, and two margins of the overlap join each pair, so the
  * overlap may be at most half of that inset: more would paint the side poster over the active one.
  */
 export const SIDE_SCALE = 0.8;
-export const SIDE_OVERLAP = 24;
+export const sideOverlap = (width: number) => Math.floor((width * (1 - SIDE_SCALE)) / 4);
+
+const MIN_DESKTOP_POSTER_WIDTH = 270;
+/** Space the tabs, caption, nav row and Share button need under the poster. */
+const POSTER_CHROME_HEIGHT = 220;
+
+/** Desktop poster width: 480 at most, shrunk so the 9:16 poster and the Share button fit the viewport height. */
+export const desktopPosterWidth = (viewportHeight: number) =>
+  Math.max(
+    MIN_DESKTOP_POSTER_WIDTH,
+    Math.min(DESKTOP_POSTER_WIDTH, Math.round((9 / 16) * (viewportHeight - POSTER_CHROME_HEIGHT))),
+  );
 
 /** Swipeable row of Wrap cards, each a scaled preview of its 1080x1920 poster. */
 export default function WrapCarousel({ cards, festivalName, byline, sharing, onShare }: Props) {
@@ -42,7 +53,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
     const measure = () => {
       const desktop = window.innerWidth >= DESKTOP_MIN_VIEWPORT;
       const rowWidth = listRef.current?.clientWidth || 270;
-      const width = desktop ? DESKTOP_POSTER_WIDTH : rowWidth;
+      const width = desktop ? desktopPosterWidth(window.innerHeight) : rowWidth;
       setLayout((prev) => (prev.desktop === desktop && prev.width === width ? prev : { desktop, width }));
     };
     measure();
@@ -94,7 +105,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
           ref={listRef}
           onScroll={onScroll}
           className="flex overflow-x-auto snap-x snap-mandatory [scrollbar-width:none]"
-          style={layout.desktop ? { paddingInline: `calc(50% - ${layout.width / 2 - SIDE_OVERLAP}px)` } : undefined}
+          style={layout.desktop ? { paddingInline: `calc(50% - ${layout.width / 2 - sideOverlap(layout.width)}px)` } : undefined}
         >
           {cards.map((card, i) => (
             <div
@@ -107,7 +118,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
                 layout.desktop
                   ? {
                       width: layout.width,
-                      marginInline: -SIDE_OVERLAP,
+                      marginInline: -sideOverlap(layout.width),
                       transform: i === index ? undefined : `scale(${SIDE_SCALE})`,
                       opacity: i === index ? 1 : 0.6,
                     }
@@ -145,7 +156,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
               className="min-h-11 min-w-11 flex items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
             >
               <span
-                className={`block h-2 w-2 rounded-full ${i === index ? 'bg-accent-aqua' : 'bg-border-light'}`}
+                className={`block h-2 w-2 rounded-full ${i === index ? 'bg-accent-aqua' : 'bg-text-muted'}`}
               />
             </button>
           ))}

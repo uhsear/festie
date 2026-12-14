@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WrapCaughtSet, WrapFestival, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
-import { artistOf, buildWrapCards, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, wrapByline, wrapCardShareText } from './wrap';
+import { artistOf, buildWrapCards, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, personalWrapHero, wrapByline, wrapCardShareText } from './wrap';
 
 const festival: WrapFestival = {
   id: 'f1',
@@ -420,5 +420,20 @@ describe('sortRatingsForWrap and artistOf', () => {
   it('falls back to Unknown artist, never a set id', () => {
     expect(artistOf({ artist: null })).toBe('Unknown artist');
     expect(artistOf({ artist: 'Aurora' })).toBe('Aurora');
+  });
+});
+
+describe('personalWrapHero', () => {
+  it('singularises one set, one stage, one day and one whole hour', () => {
+    expect(personalWrapHero(wrap({ planned: [planned({ setId: 'a' })] }))).toEqual({
+      value: 1,
+      label: 'set planned',
+      detail: '1 stage · 1 day · 1 hour of music',
+    });
+  });
+
+  it('counts caught extras like the web and falls back to stats without a plan', () => {
+    const base = wrap({ stats: { totalRated: 3, avgRating: 4, stagesVisited: 2, daysAttended: 2, totalHours: 4.5 } });
+    expect(personalWrapHero(base)).toEqual({ value: 3, label: 'sets rated', detail: '2 stages · 2 days · 4.5 hours of music' });
   });
 });

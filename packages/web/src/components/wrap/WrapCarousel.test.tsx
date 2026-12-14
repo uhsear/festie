@@ -7,7 +7,7 @@ vi.mock('motion/react', () => ({
   motion: { span: (p: Record<string, unknown>) => <span data-testid="confetti-piece" {...{ className: p.className as string }} /> },
 }));
 
-import WrapCarousel, { DESKTOP_POSTER_WIDTH, SIDE_OVERLAP, SIDE_SCALE } from './WrapCarousel';
+import WrapCarousel, { DESKTOP_POSTER_WIDTH, SIDE_SCALE, desktopPosterWidth, sideOverlap } from './WrapCarousel';
 
 const cards: WrapCard[] = [
   { kind: 'plan', kicker: 'YOUR PLAN', headline: '3 sets planned' },
@@ -21,8 +21,16 @@ beforeEach(() => {
 
 describe('WrapCarousel', () => {
   it('keeps a scaled side poster from reaching into the active poster', () => {
-    const insetPerSide = (DESKTOP_POSTER_WIDTH * (1 - SIDE_SCALE)) / 2;
-    expect(2 * SIDE_OVERLAP).toBeLessThanOrEqual(insetPerSide + 1e-9);
+    for (const width of [270, 360, DESKTOP_POSTER_WIDTH]) {
+      const insetPerSide = (width * (1 - SIDE_SCALE)) / 2;
+      expect(2 * sideOverlap(width)).toBeLessThanOrEqual(insetPerSide + 1e-9);
+    }
+  });
+
+  it('sizes the desktop poster to the viewport height, within 270 and 480', () => {
+    expect(desktopPosterWidth(1200)).toBe(DESKTOP_POSTER_WIDTH);
+    expect(desktopPosterWidth(720)).toBe(281);
+    expect(desktopPosterWidth(300)).toBe(270);
   });
 
   it('moves the current card with next and previous', () => {
@@ -57,7 +65,9 @@ describe('WrapCarousel', () => {
 
   it('centres a 480 px active poster between two side cards on desktop', () => {
     const original = window.innerWidth;
+    const originalHeight = window.innerHeight;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1200 });
     try {
       const { container } = render(
         <WrapCarousel cards={cards} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />,
@@ -70,6 +80,7 @@ describe('WrapCarousel', () => {
       expect(slides[1]!.style.opacity).toBe('0.6');
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: original });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: originalHeight });
     }
   });
 });

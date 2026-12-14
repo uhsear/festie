@@ -8,19 +8,17 @@ interface WrapHeroProps {
   detail?: string;
 }
 
-/** Single-line recap: a count-up number, its label, and the supporting facts. */
+/** Stacked recap, same weight as the mobile hero: a count-up display number, its label, then the supporting facts. */
 export default function WrapHero({ value, label, detail }: WrapHeroProps) {
   const animated = useAnimatedNumber(value, { duration: 800, decimals: 0, startFrom: 0 });
   return (
-    <p className="text-center text-sm text-text-secondary">
-      <span className="font-display font-bold text-accent-aqua" aria-hidden="true">
+    <div className="flex flex-col items-center gap-1 py-2 text-center">
+      <span className="type-display-xl text-accent-aqua" aria-hidden="true">
         {animated}
       </span>
-      <span className="sr-only">{value}</span>{' '}
-      <span>
-        {label}
-        {detail && ` · ${detail}`}
-      </span>
-    </p>
+      <span className="sr-only">{value}</span>
+      <p className="type-title text-text-primary">{label}</p>
+      {detail && <p className="text-sm text-text-secondary">{detail}</p>}
+    </div>
   );
 }
