@@ -132,6 +132,20 @@ describe('FriendPicksView', () => {
     await waitFor(() => expect(restorePicks).toHaveBeenCalledWith({ s1: undefined, s3: undefined }));
   });
 
+  it('keeps a disabled Add button once nothing is ticked, so focus has a target', async () => {
+    renderView();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 to my plan' }));
+    const idle = await screen.findByRole('button', { name: 'Tick sets to add' });
+    expect((idle as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('says so when the friend has no picks in the lineup', async () => {
+    fetchSharedPicks.mockResolvedValue({ ...payload, picks: {} });
+    storeState.currentProfile = { picks: {} };
+    renderView();
+    expect(await screen.findByText('alice has no picks for EDC yet.')).toBeTruthy();
+  });
+
   it('ticks sets on their own row and lists each set once', async () => {
     renderView();
     await screen.findByRole('button', { name: 'Add 1 to my plan' });

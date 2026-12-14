@@ -10,6 +10,8 @@ import { artistDisplayName, compareAloneCopy, formatTime, memberSummary, noFesti
 import { COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { safeStageColor } from '../lib/stageColor';
+import { ensureStageTextContrast } from '../lib/stageTextContrast';
+import { useHaptics } from '../hooks/useHaptics';
 import { priorityIconName } from '../lib/prioritySymbol';
 import Avatar from '../components/Avatar';
 import EmptyState from '../components/EmptyState';
@@ -23,14 +25,15 @@ const ROW_HEADER_W = 168;
 const CELL_W = 76;
 // Fixed heights keep the pinned set column and the scrolling pick cells aligned
 // row for row (they render in two separate views). Sized for MAX_FONT_SCALE:
-// two lines of artist name plus the time line.
-const HEADER_H = 56;
-const ROW_H = 84;
+// two lines of artist name plus the time, picked-count and stage lines.
+const HEADER_H = 64;
+const ROW_H = 112;
 
 export default function CrewCompareScreen() {
   const t = useTokens();
   const styles = useStyles();
   const router = useRouter();
+  const haptics = useHaptics();
   const insets = useSafeAreaInsets();
 
   const user = useAuthStore((s) => s.user);
@@ -49,7 +52,7 @@ export default function CrewCompareScreen() {
   const { columns, rows, freeTogether, split, together, notThere, timeZone, alone, loading, refreshing, error, refresh } =
     useCrewCompare(sort, ready);
   const { savePick } = usePicks();
-  const { getDays, getStageColor } = useFestival();
+  const { getDays, getStageColor, getStageName } = useFestival();
 
   const days = useMemo(() => getDays(), [getDays]);
 
@@ -61,15 +64,21 @@ export default function CrewCompareScreen() {
   }, [error]);
 
   const handleAdd = useCallback(
-    (setId: string, priority: Parameters<typeof savePick>[2]) => {
+    (setId: string, artist: string, priority: Parameters<typeof savePick>[2]) => {
       if (!festivalId) return;
-      savePick(festivalId, setId, priority).catch((err) => {
-        useUIStore
-          .getState()
-          .showToast(mapErrorToUserMessage(err, "Couldn't save your pick. Try again."), { kind: 'error' });
-      });
+      // The Add cell unmounts once the pick lands, so the toast is what tells the user it worked.
+      savePick(festivalId, setId, priority)
+        .then(() => {
+          haptics.success();
+          useUIStore.getState().showToast(`Added ${artist} as ${priority ? PRIORITY_LABEL[priority] : 'a pick'}.`, { kind: 'success' });
+        })
+        .catch((err) => {
+          useUIStore
+            .getState()
+            .showToast(mapErrorToUserMessage(err, "Couldn't save your pick. Try again."), { kind: 'error' });
+        });
     },
-    [festivalId, savePick],
+    [festivalId, savePick, haptics],
   );
 
   // Built before the early returns so the alone state keeps a way to reach another day.
@@ -199,8 +208,9 @@ export default function CrewCompareScreen() {
     );
   }
 
-  return (
-    <Wrapper>
+  // Lives inside the vertical ScrollView so a long Split/Together list or large text scrolls away instead of squeezing the grid.
+  const listHeader = (
+    <>
       <View style={styles.topWrap}>
         <CrewSuggestionStrip title="Your crew is seeing, you're missing" />
         <CrewCompareSummary
@@ -220,6 +230,9 @@ export default function CrewCompareScreen() {
         </Text>
       ) : null}
       <View style={styles.sortRow}>
+        <Text style={styles.sortLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          Sort by
+        </Text>
         {(
           [
             ['time', 'Time'],
@@ -250,11 +263,16 @@ export default function CrewCompareScreen() {
         })}
       </View>
 
+    </>
+  );
+
+  return (
+    <Wrapper>
       {rows.length === 0 ? (
         // Refreshable empty state (F41): a crewmate's picks may still be syncing,
         // so let the user pull to re-fetch without leaving the screen.
         <ScrollView
-          contentContainerStyle={styles.flex1}
+          contentContainerStyle={styles.growFill}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -264,6 +282,7 @@ export default function CrewCompareScreen() {
             />
           }
         >
+          {listHeader}
           <EmptyState
             icon="calendar-outline"
             title="No picks on this day yet"
@@ -288,13 +307,29 @@ export default function CrewCompareScreen() {
             paddingBottom: Math.max(t.spacing[4], insets.bottom + t.spacing[2]),
           }}
         >
+          {listHeader}
           <View style={styles.gridWrap}>
             <View style={styles.pinnedColumn}>
               <View style={[styles.rowHeaderCell, styles.cornerCell]}>
-                <Text style={styles.cornerText}>Set</Text>
+                <Text style={styles.cornerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  Set
+                </Text>
               </View>
-              {rows.map(({ set, pickers: pickedBy }) => {
+              {rows.map(({ set, picks: rowPicks, pickers: pickedBy }) => {
                 const name = artistDisplayName(set, currentFestival?.b2bSeparator);
+                const stageName = getStageName(set.stageId);
+                const stageColor = ensureStageTextContrast(
+                  safeStageColor(getStageColor(set.stageId), t.colors.text.muted),
+                  t.colors.bg.primary,
+                );
+                const pickedNames = columns
+                  .filter((c) => rowPicks[c.profileId])
+                  .map((c) => (c.isMe ? 'You' : c.name));
+                const timeRange = set.startTime
+                  ? set.endTime
+                    ? `${formatTime(set.startTime)} – ${formatTime(set.endTime)}`
+                    : formatTime(set.startTime)
+                  : '';
                 return (
                   <TouchableOpacity
                     key={set.id}
@@ -302,27 +337,30 @@ export default function CrewCompareScreen() {
                     onPress={() => router.push(`/set/${set.id}`)}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    accessibilityLabel={`Open ${name}. ${pickedBy} of ${columns.length} picked`}
+                    accessibilityLabel={`Open ${name}. ${pickedBy} of ${columns.length} picked${pickedNames.length ? `: ${pickedNames.join(', ')}` : ''}`}
                     {...artistOpenActions(set, currentFestival?.b2bSeparator)}
                   >
-                    <View style={styles.rowHeaderInner}>
-                      <View
-                        importantForAccessibility="no"
-                        accessibilityElementsHidden
-                        style={[
-                          styles.stageDot,
-                          { backgroundColor: safeStageColor(getStageColor(set.stageId), t.colors.text.muted) },
-                        ]}
-                      />
-                      <View style={styles.rowHeaderText}>
-                        <Text style={styles.setArtist} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                          <ArtistNameRuns set={set} separator={currentFestival?.b2bSeparator} />
-                        </Text>
+                    <View style={styles.rowHeaderText}>
+                      <Text style={styles.setArtist} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                        <ArtistNameRuns set={set} separator={currentFestival?.b2bSeparator} />
+                      </Text>
+                      {timeRange ? (
                         <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                          {set.startTime ? `${formatTime(set.startTime)} · ` : ''}
-                          {pickedBy} of {columns.length} picked
+                          {timeRange}
                         </Text>
-                      </View>
+                      ) : null}
+                      <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                        {pickedBy} of {columns.length} picked
+                      </Text>
+                      {stageName ? (
+                        <Text
+                          style={[styles.setTime, { color: stageColor }]}
+                          numberOfLines={1}
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
+                        >
+                          {stageName}
+                        </Text>
+                      ) : null}
                     </View>
                   </TouchableOpacity>
                 );
@@ -335,7 +373,7 @@ export default function CrewCompareScreen() {
                   {columns.map((col) => (
                     <View key={col.profileId} style={styles.colHeader}>
                       <Avatar name={col.name} size="xs" />
-                      <Text style={styles.colHeaderText} numberOfLines={1}>
+                      <Text style={styles.colHeaderText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {col.isMe ? 'You' : col.name}
                       </Text>
                       <View style={[styles.colBar, { backgroundColor: col.color }]} />
@@ -352,10 +390,10 @@ export default function CrewCompareScreen() {
                           <TouchableOpacity
                             key={col.profileId}
                             style={[styles.cell, styles.addCell]}
-                            onPress={() => handleAdd(set.id, topPriority)}
+                            onPress={() => handleAdd(set.id, artist, topPriority)}
                             activeOpacity={0.7}
                             accessibilityRole="button"
-                            accessibilityLabel={`Add ${artist} to my picks`}
+                            accessibilityLabel={`Add ${artist} as ${PRIORITY_LABEL[topPriority]}`}
                           >
                             <Ionicons name="add-circle-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                             <Text style={styles.addText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -368,10 +406,17 @@ export default function CrewCompareScreen() {
                         <View
                           key={col.profileId}
                           style={styles.cell}
-                          accessible
+                          // Empty cells are not swipe stops: the row label already lists who picked.
+                          accessible={!!p}
+                          importantForAccessibility={p ? 'yes' : 'no-hide-descendants'}
+                          accessibilityElementsHidden={!p}
                           // Preserve the table relation (member × set → pick) for
                           // screen readers; without a label the cell reads as empty.
-                          accessibilityLabel={`${col.name}: ${p ? PRIORITY_LABEL[p] : 'no pick'} for ${artistDisplayName(set, currentFestival?.b2bSeparator)}`}
+                          accessibilityLabel={
+                            p
+                              ? `${col.name}: ${PRIORITY_LABEL[p]} for ${artistDisplayName(set, currentFestival?.b2bSeparator)}`
+                              : undefined
+                          }
                         >
                           {p ? (
                             <View
@@ -396,8 +441,16 @@ export default function CrewCompareScreen() {
                                 {PRIORITY_LABEL[p]}
                               </Text>
                             </View>
+                          ) : null}
+                          {p ? (
+                            // The header row scrolls away in long lists, so each pick names its member.
+                            <Text style={styles.cellInitial} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                              {(col.isMe ? 'You' : col.name).charAt(0).toUpperCase()}
+                            </Text>
                           ) : (
-                            <Text style={styles.dash}>—</Text>
+                            <Text style={styles.dash} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                              —
+                            </Text>
                           )}
                         </View>
                       );
@@ -439,6 +492,13 @@ const useStyles = makeStyles((t) => ({
   },
   flex1: {
     flex: 1,
+  },
+  growFill: {
+    flexGrow: 1,
+  },
+  sortLabel: {
+    ...typeStyle('caption'),
+    color: t.colors.text.muted,
   },
   daysWrap: {
     paddingVertical: t.spacing[3],
@@ -488,6 +548,7 @@ const useStyles = makeStyles((t) => ({
   },
   sortRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: t.spacing[4],
     gap: t.spacing[2],
     paddingBottom: t.spacing[2],
@@ -552,19 +613,12 @@ const useStyles = makeStyles((t) => ({
     width: ROW_HEADER_W,
     paddingRight: t.spacing[3],
   },
-  rowHeaderInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-  },
-  stageDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
   rowHeaderText: {
-    flex: 1,
     gap: 2,
+  },
+  cellInitial: {
+    ...typeStyle('caption', 700),
+    color: t.colors.text.secondary,
   },
   setArtist: {
     ...typeStyle('label'),

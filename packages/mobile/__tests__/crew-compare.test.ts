@@ -9,7 +9,7 @@ describe('crew compare source guards', () => {
       'useCrewCompare(',
       'useFestivalCrew(',
       'Most picked',
-      'to my picks',
+      'Add ${artist} as',
       'CrewCompareSummary',
     ]) {
       expect(src).toContain(needle);
@@ -30,7 +30,7 @@ describe('crew compare source guards', () => {
     expect(src.slice(src.indexOf('if (alone)'))).toContain('{dayChips}');
   });
   it('pick cells are accessible units', () => {
-    expect(read('app/crew-compare.tsx')).toMatch(/style=\{styles\.cell\}\s+accessible/);
+    expect(read('app/crew-compare.tsx')).toMatch(/style=\{styles\.cell\}[\s\S]{0,160}accessible=\{!!p\}/);
   });
   it('the crew full notice shows in the members invite bar and the join consent line hides when full', () => {
     expect(read('components/crew/CrewMembersTab.tsx')).toContain('crewCopy.inviteCrewFull(isOwner)');
@@ -56,5 +56,22 @@ describe('crew compare source guards', () => {
   });
   it('CrewSuggestionStrip takes a title', () => {
     expect(read('components/CrewSuggestionStrip.tsx')).toContain('title');
+  });
+});
+
+describe('crew compare design sweep round 2', () => {
+  const src = read('app/crew-compare.tsx');
+  it('the summary and chips scroll with the grid', () => {
+    const scroll = src.slice(src.indexOf('<ScrollView\n          style={styles.flex1}'));
+    expect(scroll.slice(0, 700)).toContain('{listHeader}');
+  });
+  it('labels the sort chips and caps every grid text at the font scale', () => {
+    expect(src).toContain('Sort by\n');
+    expect(src).not.toMatch(/<Text style=\{styles\.(colHeaderText|cornerText|dash)\}>/);
+  });
+  it('announces Add with its priority and keeps empty cells out of the swipe order', () => {
+    expect(src).toContain("Added ${artist} as ${priority ? PRIORITY_LABEL[priority] : 'a pick'}");
+    expect(src).toContain('Add ${artist} as ${PRIORITY_LABEL[topPriority]}');
+    expect(src).toContain('accessible={!!p}');
   });
 });
