@@ -123,4 +123,9 @@ describe('CompareRow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add Daft Punk to my picks' }));
     expect(onAdd).toHaveBeenCalledWith('set-1', 'want-to-see');
   });
+
+  it('names the row header by the artist only', () => {
+    renderInTable(<CompareRow {...defaultProps} />);
+    expect(screen.getByRole('rowheader', { name: 'Daft Punk' })).toBeInTheDocument();
+  });
 });

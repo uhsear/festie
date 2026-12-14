@@ -17,7 +17,6 @@ import CompareColumn from '../components/compare/CompareColumn';
 import CompareRow from '../components/compare/CompareRow';
 import CompareSummary from '../components/compare/CompareSummary';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import { useAnimatedNumber } from '../hooks/useAnimatedNumber';
 import { Users } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useToast } from '../lib/toastContext';
@@ -54,9 +53,6 @@ function CompareViewInner() {
   const { getStageColor: getStageColorRaw, getStageName } = useFestival();
   // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
   const getStageColor = (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-muted)');
-
-  // N1: tween the live member count when crew membership changes in real time.
-  const animatedMemberCount = useAnimatedNumber(columns.length, { startFrom: 0 });
 
   const festivalId = currentFestival?.id;
   const handleAdd = useCallback(
@@ -141,6 +137,7 @@ function CompareViewInner() {
       <div className="max-w-2xl mx-auto">
         <EmptyState
           icon={<Users className="w-12 h-12" aria-hidden="true" />}
+          headingLevel={1}
           title={copy.title}
           description={copy.description}
           cta={
@@ -160,6 +157,7 @@ function CompareViewInner() {
       <div className="max-w-2xl mx-auto">
         <EmptyState
           icon={<Users className="w-12 h-12" aria-hidden="true" />}
+          headingLevel={1}
           title="Couldn't load crew picks"
           description={error}
           cta={{ label: 'Try again', onClick: () => void refresh() }}
@@ -175,7 +173,7 @@ function CompareViewInner() {
       <header className="pb-2 max-w-6xl mx-auto">
         <h1 className="text-xl font-display font-bold text-text-primary">Compare schedules</h1>
         <p className="text-sm text-text-secondary mt-1">
-          {crew.name} {'·'} {festivalName} {'·'} {animatedMemberCount} {columns.length === 1 ? 'member' : 'members'}
+          {crew.name} {'·'} {festivalName} {'·'} {columns.length} {columns.length === 1 ? 'member' : 'members'}
         </p>
       </header>
 
@@ -232,7 +230,7 @@ function CompareViewInner() {
           </div>
         ) : (
           <div
-            className="max-w-6xl mx-auto mt-2 overflow-x-auto sm:overflow-auto sm:max-h-[70dvh]"
+            className="max-w-6xl mx-auto mt-2 overflow-x-auto"
             role="region"
             aria-label="Crew picks by set"
             tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: keeps this overflow-x-auto table keyboard-scrollable; rule only exempts role=tabpanel

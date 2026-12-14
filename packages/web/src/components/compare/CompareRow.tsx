@@ -42,10 +42,12 @@ export default memo(function CompareRow({
   const theme = useUIStore((s) => s.theme);
   const pickedCount = columns.filter((c) => picks[c.id]).length;
   const artist = artistDisplayName(set, b2bSeparator);
+  // The row header's accessible name is the artist only, not the time, stage and count.
+  const artistId = `compare-artist-${set.id}`;
   return (
     <tr className="border-t border-border">
-      <th scope="row" className="sticky left-0 bg-bg-primary z-10 py-3 pr-3 align-top text-left pl-2.5 border-t border-border">
-        <div className="font-semibold text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2">
+      <th scope="row" aria-labelledby={artistId} className="sticky left-0 bg-bg-primary z-10 py-3 pr-3 align-top text-left pl-2.5 border-t border-border">
+        <div id={artistId} className="font-semibold text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2">
           <ArtistName set={set} separator={b2bSeparator} />
         </div>
         <Link
