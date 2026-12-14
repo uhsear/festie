@@ -195,7 +195,7 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
         style={[styles.card, styles.cardSet]}
         accessible
         accessibilityRole="text"
-        accessibilityLabel={`Home base ${location}${timeDisplay ? ` at ${timeDisplay}` : ''}`}
+        accessibilityLabel={`Home Base ${location}${timeDisplay ? ` at ${timeDisplay}` : ''}`}
       >
         {body}
       </View>
@@ -208,7 +208,7 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
       onPress={() => setEditing(true)}
       activeOpacity={0.8}
       accessibilityRole="button"
-      accessibilityLabel={hasHomeBase ? `Home base ${location}${timeDisplay ? ` at ${timeDisplay}` : ''}` : 'Set crew home base'}
+      accessibilityLabel={hasHomeBase ? `Home Base ${location}${timeDisplay ? ` at ${timeDisplay}` : ''}` : 'Set crew Home Base'}
     >
       {body}
     </TouchableOpacity>

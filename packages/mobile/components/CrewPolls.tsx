@@ -525,7 +525,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner }: CrewPollsP
               <Text style={styles.addOptionText}>Add option</Text>
             </TouchableOpacity>
           ) : null}
-          {meetHint ? <Text style={styles.helperText}>Add a meeting point or home base to fill this in.</Text> : null}
+          {meetHint ? <Text style={styles.helperText}>Add a meeting point or Home Base to fill this in.</Text> : null}
           {endChips(POLL_END_CHOICES.filter((c) => c.id !== 'setStart'))}
           {multiAnswerRow}
           <Button
