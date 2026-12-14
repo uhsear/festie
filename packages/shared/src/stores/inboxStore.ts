@@ -18,6 +18,9 @@ export interface InboxItem {
 
 const INBOX_LIMIT = 50;
 
+/** Shown above saved rows when a refresh failed, so offline users know the list may be stale. */
+export const INBOX_SAVED_NOTICE = 'Showing saved notifications. Reconnect to refresh.';
+
 /** Seen-marker for an empty first load: a fast device clock must not hide later items. */
 const EPOCH_ISO = '1970-01-01T00:00:00.000Z';
 
@@ -88,7 +91,8 @@ export const useInboxStore = create<InboxState>()(
     {
       name: 'festie-inbox',
       storage: createJSONStorage(() => getStorage()),
-      partialize: (state) => ({ seenAt: state.seenAt }),
+      // Items persist so a cold start without signal still shows what the user already received.
+      partialize: (state) => ({ seenAt: state.seenAt, items: state.items.slice(0, INBOX_LIMIT) }),
     },
   ),
 );

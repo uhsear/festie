@@ -10,7 +10,10 @@ import { NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
 import {
   MUST_SEE_REMINDER_OPTIONS,
   QUIET_HOURS_PRESETS,
+  QUIET_TIME_OPTIONS,
+  quietPresetLabel,
   TOPIC_GLOBAL_KEY,
+  formatTime,
   isValidQuietWindow,
   mustSeeOptionLabel,
   timeZoneCity,
@@ -19,7 +22,7 @@ import {
   type NotificationTypeRow,
 } from '@festie/shared/utils';
 import { Skeleton } from './Skeleton';
-import { ModalSelect, TimeField } from './admin/AdminFields';
+import { ModalSelect } from './admin/AdminFields';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import { formatQuietHours } from '../lib/accountFormat';
@@ -36,7 +39,6 @@ import SectionLabel from './SectionLabel';
  */
 const QUIET_START = '23:00';
 const QUIET_END = '08:00';
-const QUIET_TIME_ERROR = 'Use 24-hour time, like 23:00.';
 
 const ROW_ICONS: Record<NotificationBoolKey, keyof typeof Ionicons.glyphMap> = {
   setReminders: 'alarm-outline',
@@ -51,6 +53,12 @@ const ROW_ICONS: Record<NotificationBoolKey, keyof typeof Ionicons.glyphMap> = {
   crewReformed: 'refresh-outline',
   wrapReady: 'sparkles-outline',
 };
+
+// A saved window that is not on a 15-minute step stays selectable.
+const timeOptions = (current: string) =>
+  QUIET_TIME_OPTIONS.some((o) => o.value === current)
+    ? [...QUIET_TIME_OPTIONS]
+    : [{ value: current, label: formatTime(current) }, ...QUIET_TIME_OPTIONS];
 
 const TOPIC_OFF_HINT = 'Off for every festival';
 
@@ -88,10 +96,13 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
       <View style={styles.card}>
         {subs === null ? (
           error ? (
-            <View style={styles.errorRow} accessibilityLiveRegion="polite">
-              <Ionicons name="alert-circle-outline" size={t.iconSize.compact} color={t.colors.text.danger} style={styles.errorIcon} />
-              <Text style={styles.errorText}>Couldn’t load festival settings.</Text>
-            </View>
+            <>
+              <View style={styles.errorRow} accessibilityLiveRegion="polite">
+                <Ionicons name="alert-circle-outline" size={t.iconSize.compact} color={t.colors.text.danger} style={styles.errorIcon} />
+                <Text style={styles.errorText}>Couldn't load festival settings.</Text>
+              </View>
+              <Button label="Try again" variant="ghost" onPress={onRetry} />
+            </>
           ) : (
             <View style={styles.skeleton}>
               {[0, 1].map((i) => (
@@ -326,7 +337,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
             <View style={styles.chips}>
               {QUIET_HOURS_PRESETS.map((p) => {
                 const selected = prefs.dndStart === p.start && prefs.dndEnd === p.end;
-                const label = p.id === 'festival' ? `${p.label} (4 AM to 11 AM)` : p.label;
+                const label = quietPresetLabel(p);
                 return (
                   <AppPressable
                     key={p.id}
@@ -344,10 +355,20 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
             </View>
             <View style={styles.timeFields}>
               <View style={styles.timeField}>
-                <TimeField label="From" value={startText} onChangeText={(v) => editWindow(v, endText)} required errorText={QUIET_TIME_ERROR} />
+                <ModalSelect
+                  label="From"
+                  value={startText}
+                  options={timeOptions(startText)}
+                  onSelect={(v) => editWindow(v, endText)}
+                />
               </View>
               <View style={styles.timeField}>
-                <TimeField label="To" value={endText} onChangeText={(v) => editWindow(startText, v)} required errorText={QUIET_TIME_ERROR} />
+                <ModalSelect
+                  label="To"
+                  value={endText}
+                  options={timeOptions(endText)}
+                  onSelect={(v) => editWindow(startText, v)}
+                />
               </View>
             </View>
             {startText !== '' && startText === endText ? (

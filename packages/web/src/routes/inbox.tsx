@@ -2,19 +2,20 @@ import React, { useEffect, useRef } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
-import { useInboxStore, isInboxItemUnread, type InboxItem } from '@festie/shared/stores/inboxStore';
+import { useInboxStore, isInboxItemUnread, INBOX_SAVED_NOTICE, type InboxItem } from '@festie/shared/stores/inboxStore';
 import { INBOX_COPY, inboxRowLabel } from '@festie/shared/constants/inboxCopy';
 import { timeAgo } from '@festie/shared/utils';
 import { openInboxItem } from '../lib/pushTargetPath';
 import ArtistName from '../components/features/ArtistName';
 import EmptyState from '../components/ui/EmptyState';
+import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
-function ErrorLine({ onRetry }: { onRetry: () => void }) {
+function ErrorLine({ onRetry, message }: { onRetry: () => void; message: string }) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 py-3 text-sm text-text-secondary">
-      <span>{INBOX_COPY.error}</span>
+      <span>{message}</span>
       <button
         type="button"
         onClick={onRetry}
@@ -57,13 +58,21 @@ export default function InboxView() {
     <div className="max-w-2xl mx-auto py-4">
       <h1 className="text-xl font-display font-bold text-text-primary mb-2">{INBOX_COPY.title}</h1>
 
-      {!loaded && loading && (
-        <div role="status" aria-label="Loading" className="py-8 flex justify-center">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-text-muted border-t-accent-aqua" />
-        </div>
+      {!loaded && loading && items.length === 0 && (
+        <SkeletonGroup className="space-y-4 py-3">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex gap-3 pl-5">
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="w-2/3" />
+                <Skeleton />
+                <Skeleton className="w-1/3" />
+              </div>
+            </div>
+          ))}
+        </SkeletonGroup>
       )}
 
-      {error && items.length > 0 && <ErrorLine onRetry={() => void load()} />}
+      {error && items.length > 0 && <ErrorLine message={INBOX_SAVED_NOTICE} onRetry={() => void load()} />}
 
       {error && items.length === 0 && (
         <EmptyState
@@ -99,7 +108,7 @@ export default function InboxView() {
                     className={`mt-2 h-2 w-2 shrink-0 rounded-full ${unread ? 'bg-accent-aqua' : 'bg-transparent'}`}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-text-primary">{item.title}</span>
+                    <span className={`block text-text-primary ${unread ? 'font-semibold' : 'font-medium'}`}>{item.title}</span>
                     <span className="block text-sm text-text-secondary [overflow-wrap:anywhere]">{item.body}</span>
                     {/* One meta line, the same shape on every row. */}
                     <span className="block text-xs text-text-secondary">

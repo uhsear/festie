@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
-import { useFestivalDataStore, useInboxStore, isInboxItemUnread, type InboxItem } from '@festie/shared/stores';
+import { useFestivalDataStore, useInboxStore, isInboxItemUnread, INBOX_SAVED_NOTICE, type InboxItem } from '@festie/shared/stores';
 import { INBOX_COPY, inboxRowLabel } from '@festie/shared/constants';
 import { timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -75,8 +75,7 @@ export default function InboxScreen() {
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>{item.title}</Text>
             <Text style={styles.rowBody}>{item.body}</Text>
-            <Text style={styles.rowTime}>{ago}</Text>
-            {item.festivalName ? <Text style={styles.rowTime}>{item.festivalName}</Text> : null}
+            <Text style={styles.rowTime}>{[ago, item.festivalName].filter(Boolean).join(' · ')}</Text>
           </View>
         </AppPressable>
         <InboxArtist setId={item.data.setId} />
@@ -85,7 +84,7 @@ export default function InboxScreen() {
   };
 
   const body =
-    !loaded && loading ? (
+    !loaded && loading && items.length === 0 ? (
       <ActivityIndicator
         style={styles.spinner}
         color={t.colors.accent.aqua}
@@ -105,14 +104,14 @@ export default function InboxScreen() {
         contentContainerStyle={[{ paddingBottom: bottomPad }, items.length === 0 && styles.emptyGrow]}
         ListHeaderComponent={
           error ? (
-            <View style={styles.message}>
-              <Text style={styles.errorText}>{error}</Text>
+            <View style={styles.message} accessibilityLiveRegion="polite">
+              <Text style={styles.errorText}>{items.length > 0 ? INBOX_SAVED_NOTICE : error}</Text>
               {retry}
             </View>
           ) : undefined
         }
         ListEmptyComponent={loaded && !error ? <EmptyState ghostRow="inbox" title={INBOX_COPY.emptyTitle} message={INBOX_COPY.emptyBody} /> : undefined}
-        ListFooterComponent={<Text style={styles.footnote}>{INBOX_COPY.footnote}</Text>}
+        ListFooterComponent={items.length > 0 ? <Text style={styles.footnote}>{INBOX_COPY.footnote}</Text> : undefined}
       />
     );
 
@@ -146,7 +145,7 @@ const useStyles = makeStyles((t) => ({
   },
   dotHidden: { opacity: 0 },
   rowTitle: { ...typeStyle('body', 600), color: t.colors.text.primary },
-  rowBody: { ...typeStyle('caption'), color: t.colors.text.primary },
+  rowBody: { ...typeStyle('caption'), color: t.colors.text.secondary },
   rowTime: { ...typeStyle('caption'), color: t.colors.text.secondary },
   artistLine: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1], paddingHorizontal: t.spacing[4], paddingBottom: t.spacing[3], paddingLeft: t.spacing[4] + 8 + t.spacing[3] },
   artistPrefix: { ...typeStyle('caption'), color: t.colors.text.secondary },

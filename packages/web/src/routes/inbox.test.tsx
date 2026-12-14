@@ -80,7 +80,7 @@ describe('InboxView', () => {
     for (const row of container.querySelectorAll('li > button')) {
       const lines = row.querySelectorAll('.min-w-0 > .block');
       expect(lines).toHaveLength(3);
-      expect(lines[0]).toHaveClass('font-semibold');
+      expect(lines[0]?.className).toMatch(/font-(semibold|medium)/);
       expect(lines[1]).not.toHaveClass('font-semibold');
       expect(lines[1]).toHaveClass('text-sm');
       expect(row.querySelector('svg')).toBeTruthy();
@@ -117,8 +117,20 @@ describe('InboxView', () => {
   it('keeps the list when an error arrives with items', () => {
     setState({ error: 'x' });
     render(<InboxView />);
-    expect(screen.getByText("Couldn't load your notifications.")).toBeTruthy();
+    expect(screen.getByText('Showing saved notifications. Reconnect to refresh.')).toBeTruthy();
     expect(screen.getByText('Set soon')).toBeTruthy();
+  });
+
+  it('shows skeleton rows, not a spinner, on the first load with nothing saved', () => {
+    setState({ items: [], loaded: false, loading: true });
+    render(<InboxView />);
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeTruthy();
+  });
+
+  it('weights an unread title heavier than a read one', () => {
+    render(<InboxView />);
+    expect(screen.getByText('Set soon')).toHaveClass('font-semibold');
+    expect(screen.getByText('Crew news')).toHaveClass('font-medium');
   });
 
   it('opens the artist sheet from the artist a notification is about, without opening the set', () => {

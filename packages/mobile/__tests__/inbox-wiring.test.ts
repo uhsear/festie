@@ -37,3 +37,20 @@ describe('t47 mobile inbox wiring', () => {
     expect(src).toContain('inboxBadgeLabel');
   });
 });
+
+describe('inbox offline and bell badge', () => {
+  const src = read;
+  it('shows the saved-notifications notice and joins time and festival on one line', () => {
+    const inbox = src('app/inbox.tsx');
+    expect(inbox).toContain('INBOX_SAVED_NOTICE');
+    expect(inbox).toContain("[ago, item.festivalName].filter(Boolean).join(' · ')");
+    expect(inbox).toContain('accessibilityLiveRegion="polite"');
+  });
+  it('draws the bell count as a solid aqua pill with on-accent text and a ring', () => {
+    const bell = src('components/InboxBell.tsx');
+    expect(bell).toContain('backgroundColor: t.colors.accent.aqua');
+    expect(bell).toContain('color: t.colors.text.onAccent');
+    expect(bell).toContain('borderColor: t.colors.bg.primary');
+    expect(bell).not.toContain('aquaAlpha');
+  });
+});

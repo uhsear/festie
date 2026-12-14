@@ -5,6 +5,9 @@ import {
   describeScheduleNotice,
   mustSeeOptionLabel,
   NOTIFICATION_TYPE_ROWS,
+  QUIET_HOURS_PRESETS,
+  QUIET_TIME_OPTIONS,
+  quietPresetLabel,
 } from './notificationSettings';
 import { NOTIFICATION_TOPIC_COPY } from '../constants/accountSettings';
 
@@ -69,5 +72,19 @@ describe('notificationSettings', () => {
     expect(mustSeeOptionLabel(null)).toBe('Off');
     expect(mustSeeOptionLabel(15)).toBe('15 min before');
     expect(mustSeeOptionLabel(60)).toBe('1 hour before');
+  });
+});
+
+describe('quiet hours labels', () => {
+  it('builds the Festival nights label from its times and leaves other presets plain', () => {
+    const labels = QUIET_HOURS_PRESETS.map(quietPresetLabel);
+    expect(labels).toEqual(['Nights', 'Festival nights (4 AM to 11 AM)']);
+  });
+
+  it('offers every 15 minutes of the day', () => {
+    expect(QUIET_TIME_OPTIONS).toHaveLength(96);
+    expect(QUIET_TIME_OPTIONS[0]).toEqual({ value: '00:00', label: '12:00 AM' });
+    expect(QUIET_TIME_OPTIONS[95]?.value).toBe('23:45');
+    expect(QUIET_TIME_OPTIONS.every((o) => isValidQuietWindow(o.value, '12:34'))).toBe(true);
   });
 });
