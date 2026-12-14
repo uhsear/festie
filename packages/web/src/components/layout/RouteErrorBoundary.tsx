@@ -150,6 +150,7 @@ export default function RouteErrorBoundary({ error, reset, contextMessage }: Rou
         </>
       }
       action={action}
+      headingLevel={1}
     />
   );
 }

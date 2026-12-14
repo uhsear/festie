@@ -65,6 +65,10 @@ export default function BootOverlay({ hydrated }: { hydrated: boolean }) {
     <Animated.View
       style={styles.root}
       pointerEvents="auto"
+      // The app tree is hidden while this shows, so name the screen for a screen reader from the first frame.
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="Festie, loading"
       onLayout={() => setLaidOut(true)}
       exiting={reduceMotion ? undefined : FadeOut.duration(motionDuration.med)}
     >

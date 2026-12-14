@@ -105,6 +105,11 @@ describe('RouteErrorBoundary', () => {
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
   });
 
+  it('makes the route error the page h1, since it replaces the page body', () => {
+    render(<RouteErrorBoundary error={new Error('Crash')} reset={vi.fn()} />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Something broke');
+  });
+
   it('calls reset when Retry is clicked', async () => {
     const user = userEvent.setup();
     const resetFn = vi.fn();

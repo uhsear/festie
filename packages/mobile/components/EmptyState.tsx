@@ -1,4 +1,4 @@
-import { View, Text } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from './Button';
@@ -58,8 +58,13 @@ export default function EmptyState({ icon, title, message, action, secondaryActi
   const glyph = icon ?? (illustration && largeText ? FALLBACK_ICON[illustration] : undefined);
   const accentRole = illustration ? illustrationAccent[illustration] : null;
   const insetStyle = headerless ? { paddingTop: insets.top, paddingBottom: insets.bottom } : null;
+  const Content = largeText ? ScrollView : View;
+  // At large text the title, message and button can outgrow a small screen, so the content scrolls there.
+  const contentProps = largeText
+    ? { contentContainerStyle: [styles.container, styles.grow, insetStyle], style: styles.fill }
+    : { style: [styles.fill, styles.container, insetStyle] };
   return (
-    <View style={[styles.container, insetStyle]}>
+    <Content {...contentProps}>
       {/* R21: Icon 48px in secondary text colour (same token as web), or the shared illustration. */}
       {ghostRow ? (
         <GhostRow kind={ghostRow} />
@@ -77,7 +82,7 @@ export default function EmptyState({ icon, title, message, action, secondaryActi
         />
       ) : null}
       {/* R21: Headline contextual not generic (e.g. "No crew yet" not "Empty"). */}
-      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.title} accessibilityRole="header">{title}</Text>
       {/* R21: Subtext explains next step, max-width 280px. */}
       {message ? <Text style={styles.message}>{message}</Text> : null}
       {/* R21: CTA button aqua pill per R3 spec (canonical Button primitive). */}
@@ -85,14 +90,19 @@ export default function EmptyState({ icon, title, message, action, secondaryActi
       {secondaryAction ? (
         <Button label={secondaryAction.label} onPress={secondaryAction.onPress} variant="secondary" style={styles.action} />
       ) : null}
-    </View>
+    </Content>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   // R21: Empty state container with proper spacing and alignment.
-  container: {
+  fill: {
     flex: 1,
+  },
+  grow: {
+    flexGrow: 1,
+  },
+  container: {
     alignItems: 'center',
     justifyContent: 'center',
     gap: t.spacing[4],

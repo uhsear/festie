@@ -44,11 +44,11 @@ function ErrorFallback({ onReset, onEscape }: { onReset: () => void; onEscape?: 
       accessibilityRole="alert"
     >
       <BrandMark />
-      <Text style={[styles.heading, { color: t.colors.text.primary }]}>
-        <DisplayWords text="Something went wrong" fontSize={styles.heading.fontSize} />
+      <Text style={[styles.heading, { color: t.colors.text.primary }]} accessibilityRole="header">
+        <DisplayWords text="Something broke" fontSize={styles.heading.fontSize} />
       </Text>
       <Text style={[styles.description, { color: t.colors.text.secondary }]}>
-        An unexpected error occurred; tap Retry to try again.
+        Tap Retry to try again. Your picks are saved on this device.
       </Text>
       <Button label="Retry" onPress={onEscape ?? onReset} style={{ marginTop: t.spacing[5] }} />
     </View>

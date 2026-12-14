@@ -82,11 +82,11 @@ export default function Header() {
             {user && !connected && (
               <>
                 <span
-                  className="w-2 h-2 rounded-full shrink-0 bg-accent-amber shadow-[0_0_8px_var(--color-accent-amber)] animate-blink"
-                  role="status"
-                  aria-label="Disconnected"
+                  className="w-2 h-2 rounded-full shrink-0 bg-accent-amber shadow-[0_0_8px_var(--color-accent-amber)]"
+                  aria-hidden="true"
                 />
-                <span className="type-micro text-accent-amber max-[480px]:hidden">Offline</span>
+                {/* The socket is down, not the network (the offline bar covers that), so the label says reconnecting. */}
+                <span className="type-micro text-accent-amber max-[480px]:sr-only">Reconnecting…</span>
               </>
             )}
             {/* Cap height 14 px (docs/brand/README.md). Under 480 px the right-hand controls leave under 100 px, so the mark drops and the name stays whole. */}

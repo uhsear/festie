@@ -61,10 +61,22 @@ describe('OfflineBanner', () => {
     sessionStorage.clear();
   });
 
-  it('renders nothing when online with no pending sync and no failures', () => {
+  it('keeps an empty live region mounted when online with no pending sync and no failures', () => {
     setStoreState({ offlineMode: false, pendingSync: 0 });
-    const { container } = render(<OfflineBanner />);
-    expect(container.firstChild).toBeNull();
+    render(<OfflineBanner />);
+    const region = screen.getByRole('status');
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(region).toBeEmptyDOMElement();
+  });
+
+  it('fills the same live region node when the bar appears, so the announcement is not skipped', () => {
+    setStoreState({ offlineMode: false, pendingSync: 0 });
+    const { rerender } = render(<OfflineBanner />);
+    const region = screen.getByRole('status');
+    setStoreState({ offlineMode: true });
+    rerender(<OfflineBanner />);
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region).toHaveTextContent(/Offline, showing your saved schedule/);
   });
 
   it('renders offline banner when offlineMode is true', () => {
