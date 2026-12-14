@@ -274,7 +274,7 @@ function PicksViewInner() {
   const viewToolbar = viewTabRow && (
         <div key="picks-view-toolbar" className="flex items-start gap-2 mb-3">
           {viewTabRow}
-          {(view === 'plan' || view === 'myday') && (
+          {(view === 'plan' || view === 'myday') && stats.total > 0 && (
             <button
               type="button"
               aria-label={filterCount > 0 ? `Filters (${filterCount})` : 'Filters'}
@@ -395,6 +395,7 @@ function PicksViewInner() {
     return (
       <RefreshableView queryKeys={[['picks'], ['profiles']]} className="pb-5 h-full">
         <div role="region" aria-label="My picks" className="max-w-[600px] mx-auto w-full">
+          {guestBanner}
           {viewToolbar}
         {actionsPanel}
           <div role="tabpanel" id="picks-view-panel" aria-labelledby={`picks-tab-${view}`}>
@@ -577,8 +578,8 @@ function PicksViewInner() {
             );
           }
           return (
+            <h2 key={row.key} className="m-0 text-base font-normal">
             <button
-              key={row.key}
               type="button"
               aria-expanded={!row.collapsed}
               aria-label={`${row.label}, ${row.count} ${row.count === 1 ? 'pick' : 'picks'}`}
@@ -593,6 +594,7 @@ function PicksViewInner() {
                 aria-hidden="true"
               />
             </button>
+            </h2>
           );
         })}
         <PickBulkActions />

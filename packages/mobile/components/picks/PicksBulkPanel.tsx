@@ -69,12 +69,13 @@ export default function PicksBulkPanel({
 
   {bulkOpen && (
     <View style={styles.bulkBody}>
-      <View
-        style={styles.bulkPriorityRow}
-        accessibilityRole="radiogroup"
-        accessibilityLabel="Priority for bulk add"
-      >
+      <View style={styles.bulkPriorityRow}>
         <Text style={styles.bulkSubLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>Add as</Text>
+        <View
+          style={styles.bulkPriorityRow}
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Priority for bulk add"
+        >
         {PRIORITY_CHOICES.map((p) => {
           const active = bulkPriority === p.value;
           return (
@@ -87,7 +88,7 @@ export default function PicksBulkPanel({
               activeOpacity={0.8}
               accessibilityRole="radio"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={`${p.label} priority${active ? ', selected' : ''}`}
+              accessibilityLabel={`${p.label} priority`}
               style={[styles.bulkChip, active && styles.bulkChipActive]}
             >
               <Ionicons name={priorityIconName(p.value)} size={t.iconSize.xs} color={priorityColor(t, p.value)} />
@@ -95,6 +96,7 @@ export default function PicksBulkPanel({
             </TouchableOpacity>
           );
         })}
+        </View>
       </View>
 
       {stageGroups.length > 0 && (

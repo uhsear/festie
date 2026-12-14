@@ -43,7 +43,7 @@ import {
   type ScheduleImageFormat,
 } from '@festie/shared/utils';
 import type { FestivalSet, Priority } from '@festie/shared/types';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import SegmentedControl from '../components/SegmentedControl';
@@ -192,6 +192,7 @@ const nextTwoFrames = () =>
  */
 export default function PicksImageScreen() {
   const t = useTokens();
+  const largeText = useLargeText();
   const styles = useStyles();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
@@ -399,8 +400,8 @@ export default function PicksImageScreen() {
   const saveKey = JSON.stringify([shape, lockMode, lockDay, priorities, stageIds, theme, lockStyle, size, clock, canvas, fromNow, onePage]);
   const layout = shape === 'lockscreen' ? size : SCHEDULE_IMAGE_LAYOUT[format];
   // The preview stays on screen while the options scroll under it; a short window keeps
-  // at least 300pt of options visible.
-  const previewH = Math.min(windowH * (windowH < 750 ? 0.4 : 0.46), windowH - insets.top - 300);
+  // at least 300pt of options visible. Large text takes more room for the options, so the preview shrinks.
+  const previewH = Math.min(windowH * (largeText ? 0.3 : windowH < 750 ? 0.4 : 0.46), windowH - insets.top - 300);
   const previewW = Math.min(width - 32, (previewH * layout.width) / layout.height);
   const scale = previewW / layout.width;
   const ready = shape === 'lockscreen' ? lockModel != null && !lockModel.empty : model != null;
