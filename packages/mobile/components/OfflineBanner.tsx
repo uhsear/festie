@@ -11,6 +11,9 @@ import { timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHeaderPadsBelowBanner } from '../contexts/TopBannerContext';
 
+// Sheet rows only (not a top bar): two lines so the failure reason is readable.
+const FAILED_META_LINES = 2;
+
 /**
  * Retry a single failed mutation via the shared queue helper, which re-enqueues
  * it, clears it from failedSync, and drains immediately when back online.
@@ -188,7 +191,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
                     <Text style={styles.failedLabel} numberOfLines={1}>
                       {item.label}
                     </Text>
-                    <Text style={styles.failedMeta} numberOfLines={2}>
+                    <Text style={styles.failedMeta} numberOfLines={FAILED_META_LINES}>
                       <Text style={styles.failedError}>{item.error}</Text> · {timeAgo(item.at)}
                     </Text>
                   </View>
