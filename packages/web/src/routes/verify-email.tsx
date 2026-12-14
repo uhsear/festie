@@ -78,7 +78,7 @@ function VerifyEmailPageInner() {
         <h2 className="text-lg font-semibold text-text-primary">{AUTH_COPY.verifyEmailTitle}</h2>
         <p className="text-text-muted text-sm">{AUTH_COPY.verifyEmailBody}</p>
         {error && (
-          <p role="alert" className="text-sm text-red-400">
+          <p role="alert" className="text-sm text-[var(--color-text-danger)]">
             {error}
           </p>
         )}

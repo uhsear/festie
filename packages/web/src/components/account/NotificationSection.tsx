@@ -186,7 +186,7 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
           />
         </label>
       </div>
-      {problem ? <p className="text-xs text-[var(--color-text-danger)] mt-1">{problem}</p> : null}
+      {problem ? <p role="alert" className="text-xs text-[var(--color-text-danger)] mt-1">{problem}</p> : null}
     </div>
   );
 }

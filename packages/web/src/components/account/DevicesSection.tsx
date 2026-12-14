@@ -53,7 +53,7 @@ export default function DevicesSection() {
         </SkeletonGroup>
       ) : error ? (
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-[var(--color-text-danger)]">{error}</p>
+          <p role="alert" className="text-sm text-[var(--color-text-danger)]">{error}</p>
           <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => void reload()}>
             Try again
           </Button>
