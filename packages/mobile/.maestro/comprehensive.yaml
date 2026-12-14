@@ -111,7 +111,7 @@ env:
 - takeScreenshot: c10-account
 - scrollUntilVisible:
     element:
-      text: "Push Notifications"
+      text: "Push notifications"
     direction: DOWN
     timeout: 20000
 - takeScreenshot: c11-account-prefs

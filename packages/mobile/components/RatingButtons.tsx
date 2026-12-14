@@ -268,6 +268,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
                   accessibilityRole="button"
                   accessibilityLabel="Save"
                   hitSlop={8}
+                  style={styles.memoryAction}
                 >
                   <Text style={styles.memoryLink} maxFontSizeMultiplier={MAX_FONT_SCALE}>Save</Text>
                 </TouchableOpacity>
@@ -279,6 +280,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
                   accessibilityRole="button"
                   accessibilityLabel="Cancel"
                   hitSlop={8}
+                  style={styles.memoryAction}
                 >
                   <Text style={styles.memoryCancel} maxFontSizeMultiplier={MAX_FONT_SCALE}>Cancel</Text>
                 </TouchableOpacity>
@@ -299,6 +301,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
                 accessibilityRole="button"
                 accessibilityLabel={note ? 'Edit memory' : 'Add a memory'}
                 hitSlop={8}
+                style={styles.memoryAction}
               >
                 <Text style={styles.memoryLink} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {note ? 'Edit' : 'Add a memory'}
@@ -358,6 +361,10 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
     gap: t.spacing[3],
+  },
+  memoryAction: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   memoryNote: {
     ...typeStyle('caption'),

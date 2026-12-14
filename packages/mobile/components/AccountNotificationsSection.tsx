@@ -1,4 +1,4 @@
-import { View, Text, Alert, Linking } from 'react-native';
+import { View, Text, Linking } from 'react-native';
 import AppSwitch from './AppSwitch';
 import { Ionicons } from '@expo/vector-icons';
 import { useUIStore } from '@festie/shared/stores';
@@ -11,7 +11,7 @@ import Button from './Button';
 /**
  * Push-notification toggle for the Account screen. Flips FCM registration on/off
  * via useMobilePush (POST/DELETE /notifications/token). Requires a real build —
- * in Expo Go getDevicePushTokenAsync fails, surfaced as an alert.
+ * in Expo Go getDevicePushTokenAsync fails, surfaced as an error toast.
  */
 export default function AccountNotificationsSection({ push }: { push: ReturnType<typeof useMobilePush> }) {
   const t = useTokens();
@@ -30,12 +30,14 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
       else await unregister();
     } catch (err) {
       haptics.warning();
-      Alert.alert('Notifications', mapErrorToUserMessage(err, 'Could not update notifications.'));
+      useUIStore.getState().showToast(mapErrorToUserMessage(err, "Couldn't update notifications. Try again."), { kind: 'error' });
     }
   };
 
   const hint = blocked
     ? "Notifications are off in your phone's Settings."
+    : offlineMode
+    ? 'Connect to change this.'
     : busy
     ? registered
       ? 'Turning off…'
@@ -44,7 +46,7 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
       ? 'Active on this device'
       : declined
         ? 'Permission was declined. Turn this on to be asked again.'
-        : 'Set reminders & crew updates on this device';
+        : 'Get set reminders and crew updates on this device';
 
   return (
     <View style={styles.card}>
@@ -57,7 +59,7 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
           />
         </View>
         <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>Push Notifications</Text>
+          <Text style={styles.rowTitle}>Push notifications</Text>
           <View style={styles.hintRow}>
             {registered && !busy ? <View style={styles.dot} /> : null}
             <Text style={styles.rowHint}>
