@@ -1,0 +1,23 @@
+import { describe, it, expect } from 'vitest';
+import { read } from './read-source';
+
+// Source-level guards: mobile tests run in plain node with no RN render harness.
+describe('account settings a11y and offline states', () => {
+  it('disables delete-account submit offline', () => {
+    const src = read('components/AccountDangerSection.tsx');
+    expect(src).toContain('disabled={submitting || offlineMode}');
+    expect(src).toContain('accessibilityState={{ disabled: submitting || offlineMode, busy: submitting }}');
+  });
+
+  it('shows disabled state and labels loading on the devices section', () => {
+    const src = read('components/AccountDevicesSection.tsx');
+    expect(src).toContain('accessibilityState={{ disabled: offlineMode }}');
+    expect(src).toContain('accessibilityLabel="Loading devices"');
+  });
+
+  it('exposes privacy sub-headings as headers and caps width', () => {
+    const src = read('app/privacy.tsx');
+    expect(src).toContain('<Text style={styles.subHeading} accessibilityRole="header">');
+    expect(src).toContain('maxWidth: 600');
+  });
+});

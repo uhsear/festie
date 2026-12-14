@@ -90,11 +90,11 @@ export default function AccountDevicesSection() {
       {open ? (
         <View style={styles.body}>
           {loading && devices.length === 0 ? (
-            <ActivityIndicator color={t.colors.accent.aqua} />
+            <ActivityIndicator color={t.colors.accent.aqua} accessibilityLabel="Loading devices" />
           ) : error ? (
             <View style={styles.errorRow}>
               <Text style={styles.error}>{error}</Text>
-              <TouchableOpacity onPress={() => void reload()} accessibilityRole="button" hitSlop={8}>
+              <TouchableOpacity onPress={() => void reload()} accessibilityRole="button" style={styles.othersButton}>
                 <Text style={styles.link}>Try again</Text>
               </TouchableOpacity>
             </View>
@@ -107,7 +107,8 @@ export default function AccountDevicesSection() {
                   onPress={confirmSignOutOthers}
                   disabled={offlineMode}
                   accessibilityRole="button"
-                  style={styles.othersButton}
+                  accessibilityState={{ disabled: offlineMode }}
+                  style={[styles.othersButton, offlineMode && styles.disabled]}
                 >
                   <Text style={styles.danger}>{ACCOUNT_COPY.signOutOthers}</Text>
                 </TouchableOpacity>
@@ -193,6 +194,9 @@ const useStyles = makeStyles((t) => ({
   othersButton: {
     minHeight: 44,
     justifyContent: 'center',
+  },
+  disabled: {
+    opacity: 0.6,
   },
   danger: {
     ...typeStyle('label'),

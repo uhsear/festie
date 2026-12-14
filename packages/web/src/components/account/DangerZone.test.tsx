@@ -101,25 +101,25 @@ describe('DangerZone', () => {
     await user.click(screen.getByText('Delete my account'));
 
     expect(screen.getByPlaceholderText('Password')).toBeInTheDocument();
-    expect(screen.getByText('Confirm Delete')).toBeInTheDocument();
+    expect(screen.getByText('Confirm delete')).toBeInTheDocument();
     expect(screen.getByText('Cancel')).toBeInTheDocument();
   });
 
-  it('disables Confirm Delete when password is empty', async () => {
+  it('disables Confirm delete when password is empty', async () => {
     const user = userEvent.setup();
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
 
-    expect(screen.getByText('Confirm Delete').closest('button')).toBeDisabled();
+    expect(screen.getByText('Confirm delete').closest('button')).toBeDisabled();
   });
 
-  it('enables Confirm Delete after typing a password', async () => {
+  it('enables Confirm delete after typing a password', async () => {
     const user = userEvent.setup();
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
     await user.type(screen.getByPlaceholderText('Password'), 'mypass123');
 
-    expect(screen.getByText('Confirm Delete').closest('button')).not.toBeDisabled();
+    expect(screen.getByText('Confirm delete').closest('button')).not.toBeDisabled();
   });
 
   it('shows no password field for a provider-only account and re-auths before deleting', async () => {
@@ -133,8 +133,8 @@ describe('DangerZone', () => {
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
     expect(screen.queryByPlaceholderText('Password')).not.toBeInTheDocument();
-    expect(screen.getByText('Confirm Delete').closest('button')).not.toBeDisabled();
-    await user.click(screen.getByText('Confirm Delete'));
+    expect(screen.getByText('Confirm delete').closest('button')).not.toBeDisabled();
+    await user.click(screen.getByText('Confirm delete'));
 
     await waitFor(() => expect(mockDeleteAccount).toHaveBeenCalledTimes(2));
     expect(mockDeleteAccount).toHaveBeenNthCalledWith(1, undefined, []);
@@ -161,7 +161,7 @@ describe('DangerZone', () => {
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
     await user.type(screen.getByPlaceholderText('Password'), 'mypassword');
-    await user.click(screen.getByText('Confirm Delete'));
+    await user.click(screen.getByText('Confirm delete'));
 
     await waitFor(() => {
       expect(mockDeleteAccount).toHaveBeenCalledWith('mypassword', []);
@@ -187,7 +187,7 @@ describe('DangerZone', () => {
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
     await user.type(screen.getByPlaceholderText('Password'), 'mypassword');
-    await user.click(screen.getByText('Confirm Delete'));
+    await user.click(screen.getByText('Confirm delete'));
 
     const field = screen.getByPlaceholderText('Password');
     await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
@@ -204,7 +204,7 @@ describe('DangerZone', () => {
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
     await user.type(screen.getByPlaceholderText('Password'), 'mypassword');
-    await user.click(screen.getByText('Confirm Delete'));
+    await user.click(screen.getByText('Confirm delete'));
     expect(await screen.findByText("Couldn't delete account. Try again.")).toBeInTheDocument();
 
     await user.type(screen.getByPlaceholderText('Password'), 'x');
@@ -251,7 +251,7 @@ describe('DangerZone', () => {
 
     await user.selectOptions(select, 'u2');
     await user.type(screen.getByPlaceholderText('Password'), 'pw');
-    await user.click(screen.getByText('Confirm Delete'));
+    await user.click(screen.getByText('Confirm delete'));
 
     await waitFor(() => {
       expect(mockDeleteAccount).toHaveBeenCalledWith('pw', [{ crewId: 'c1', newOwnerId: 'u2' }]);
