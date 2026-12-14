@@ -37,7 +37,9 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
   const hint = blocked
     ? "Notifications are off in your phone's Settings."
     : offlineMode
-    ? 'Connect to change this.'
+    ? registered
+      ? 'Active on this device. Connect to change this.'
+      : 'Connect to change this.'
     : busy
     ? registered
       ? 'Turning off…'
@@ -75,6 +77,7 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
           onValueChange={(v) => void onToggle(v)}
           disabled={busy || offlineMode}
           accessibilityLabel="Push notifications"
+          accessibilityHint={hint}
           accessibilityState={{ disabled: busy || offlineMode, checked: registered }}
         />
         )}

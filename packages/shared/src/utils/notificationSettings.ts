@@ -1,4 +1,5 @@
 import { NOTIFICATION_TOPIC_COPY } from '../constants/accountSettings';
+import { formatTime, formatTimeCompact } from './format';
 
 export type NotificationBoolKey =
   | 'setReminders'
@@ -46,6 +47,17 @@ export const QUIET_HOURS_PRESETS: readonly { id: string; label: string; start: s
   { id: 'nights', label: 'Nights', start: '23:00', end: '08:00' },
   { id: 'festival', label: 'Festival nights', start: '04:00', end: '11:00' },
 ];
+
+/** The chip text for a preset. Festival nights spell out the window because its name does not. */
+export function quietPresetLabel(p: { id: string; label: string; start: string; end: string }): string {
+  return p.id === 'festival' ? `${p.label} (${formatTimeCompact(p.start)} to ${formatTimeCompact(p.end)})` : p.label;
+}
+
+/** Every 15 minutes of the day as HH:MM values with 12-hour labels, for a quiet-hours time picker. */
+export const QUIET_TIME_OPTIONS: readonly { value: string; label: string }[] = Array.from({ length: 96 }, (_, i) => {
+  const value = `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`;
+  return { value, label: formatTime(value) };
+});
 
 const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 

@@ -9,10 +9,12 @@ describe('T6 mobile notification settings', () => {
     expect(prefs).toContain('useNotificationTopics');
     expect(prefs).not.toContain('opacity: 0.5');
   });
-  it('toasts a failed save, keeps quiet-hour chips at 44pt and words time errors for quiet hours', () => {
+  it('toasts a failed save, keeps quiet-hour chips at 44pt and picks quiet-hour times from 15-minute steps instead of free text', () => {
     expect(prefs).toContain("Couldn't update notification setting. Try again.");
     expect(prefs).toContain('minHeight: 44');
-    expect(prefs).toContain('errorText={QUIET_TIME_ERROR}');
+    expect(prefs).toContain('options={timeOptions(startText)}');
+    expect(prefs).not.toContain('TimeField');
+    expect(prefs).toContain('<Button label="Try again" variant="ghost" onPress={onRetry} />');
     expect(read('components/admin/AdminFields.tsx')).toContain('required = false');
   });
   it('warns that the calendar link is a bearer link and offers sharing it', () => {

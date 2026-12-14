@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const toast = vi.fn();
@@ -89,12 +89,12 @@ describe('NotificationSection', () => {
   it('hides the push controls while checking or when push is not configured', () => {
     push.checking = true;
     const { rerender } = render(<NotificationSection />);
-    expect(screen.queryByText('Push Notifications')).toBeNull();
+    expect(screen.queryByText('Push notifications')).toBeNull();
     expect(screen.getByText('Notification types')).toBeInTheDocument();
     push.checking = false;
     push.unsupportedReason = 'not-configured';
     rerender(<NotificationSection />);
-    expect(screen.queryByText('Push Notifications')).toBeNull();
+    expect(screen.queryByText('Push notifications')).toBeNull();
     expect(screen.getByText('Notification types')).toBeInTheDocument();
   });
 
@@ -129,7 +129,7 @@ describe('NotificationSection', () => {
     requestPermission.mockResolvedValue('granted');
     registerToken.mockResolvedValue(undefined);
     render(<NotificationSection />);
-    await userEvent.click(screen.getByRole('button', { name: 'Enable Notifications' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Turn on notifications' }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Push notifications enabled', 'success'));
     expect(registerToken).toHaveBeenCalled();
   });
@@ -137,7 +137,7 @@ describe('NotificationSection', () => {
   it('toasts an error when permission is denied and skips registration', async () => {
     requestPermission.mockResolvedValue('denied');
     render(<NotificationSection />);
-    await userEvent.click(screen.getByRole('button', { name: 'Enable Notifications' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Turn on notifications' }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/Permission denied/), 'error'));
     expect(registerToken).not.toHaveBeenCalled();
   });
@@ -145,7 +145,7 @@ describe('NotificationSection', () => {
   it('shows the fallback, not the raw browser string, when the permission request fails', async () => {
     requestPermission.mockRejectedValue(new Error('Subscription failed - no active Service Worker'));
     render(<NotificationSection />);
-    await userEvent.click(screen.getByRole('button', { name: 'Enable Notifications' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Turn on notifications' }));
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(null, "Couldn't turn on notifications. Try again."));
   });
 
@@ -154,7 +154,7 @@ describe('NotificationSection', () => {
     requestPermission.mockResolvedValue('granted');
     registerToken.mockRejectedValue(err);
     render(<NotificationSection />);
-    await userEvent.click(screen.getByRole('button', { name: 'Enable Notifications' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Turn on notifications' }));
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(err, expect.any(String)));
   });
 
@@ -162,7 +162,7 @@ describe('NotificationSection', () => {
     push.permission = 'granted';
     registerToken.mockResolvedValue(undefined);
     render(<NotificationSection />);
-    await userEvent.click(screen.getByRole('button', { name: 'Enable Notifications' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Turn on notifications' }));
     await waitFor(() => expect(registerToken).toHaveBeenCalled());
     expect(requestPermission).not.toHaveBeenCalled();
   });
@@ -172,7 +172,7 @@ describe('NotificationSection', () => {
     push.subscribed = true;
     unregisterToken.mockResolvedValue(undefined);
     render(<NotificationSection />);
-    await userEvent.click(screen.getByRole('button', { name: 'Disable Notifications' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Turn off notifications' }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Push notifications disabled', 'success'));
   });
 
@@ -419,5 +419,49 @@ describe('NotificationSection preferences', () => {
     render(<NotificationSection />);
     expect(screen.getAllByText(/By push and email\./)).toHaveLength(2);
     expect(screen.getByText('Wrap and rating nudges')).toBeInTheDocument();
+  });
+
+  it('says notifications are off, with no alert promise, when permission is granted but unsubscribed', () => {
+    push.permission = 'granted';
+    push.subscribed = false;
+    render(<NotificationSection />);
+    expect(screen.getByText(/Notifications are off on this browser/)).toBeInTheDocument();
+    expect(screen.queryByText(/You'll get notified/)).toBeNull();
+    expect(screen.queryByText(/SOS alerts from your crew/)).toBeNull();
+  });
+
+  it('links each hint to its switch with aria-describedby', () => {
+    render(<NotificationSection />);
+    const sw = screen.getByRole('switch', { name: 'Nudges from your crew' });
+    const hint = document.getElementById(sw.getAttribute('aria-describedby') ?? '');
+    expect(hint).toHaveTextContent(/still arrive during quiet hours/);
+  });
+
+  it('warns on Set reminders when this browser is not subscribed, and not when it is', () => {
+    render(<NotificationSection />);
+    const warning = 'Needs notifications on in this browser.';
+    expect(screen.getByText(warning)).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Set reminders' }).getAttribute('aria-describedby')).toContain('warning');
+    cleanup();
+    push.permission = 'granted';
+    push.subscribed = true;
+    render(<NotificationSection />);
+    expect(screen.queryByText(warning)).toBeNull();
+  });
+
+  it('shows the festival topics failure as an alert and retries by remounting the load', async () => {
+    topicsState = { festival: { id: 'f1', name: 'EDC' }, subs: null, error: true };
+    resetStore({ loaded: true });
+    render(<NotificationSection />);
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load settings for EDC.");
+    topicsState = { festival: { id: 'f1', name: 'EDC' }, subs: { crew: true, schedule: true }, error: false };
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByRole('switch', { name: 'Crew picks for EDC' })).toBeInTheDocument();
+  });
+
+  it('spells the Festival nights window from the preset times', () => {
+    resetStore({ prefs: { ...basePrefs, dndStart: '23:00', dndEnd: '08:00' } });
+    render(<NotificationSection />);
+    expect(screen.getByRole('button', { name: 'Festival nights (4 AM to 11 AM)' })).toBeInTheDocument();
   });
 });

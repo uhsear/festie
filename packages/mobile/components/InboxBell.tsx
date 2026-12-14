@@ -56,12 +56,14 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[1],
     paddingVertical: 1,
     borderRadius: t.radii.pill,
-    backgroundColor: t.colors.aquaAlpha[15],
+    backgroundColor: t.colors.accent.aqua,
+    borderWidth: 2,
+    borderColor: t.colors.bg.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   countBadgeText: {
     ...typeStyle('caption', 700),
-    color: t.colors.accent.aqua,
+    color: t.colors.text.onAccent,
   },
 }));

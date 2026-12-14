@@ -93,4 +93,12 @@ describe('inboxStore', () => {
     expect(s.loaded).toBe(true);
     expect(s.error).toBe('boom');
   });
+
+  it('persists the loaded items with the seen marker, so an offline cold start has rows to show', async () => {
+    mockApi.get.mockResolvedValue([item('a', '2026-01-01T00:00:00Z')]);
+    await useInboxStore.getState().load();
+    const saved = useInboxStore.persist.getOptions().partialize?.(useInboxStore.getState()) as { items: InboxItem[]; seenAt: string };
+    expect(saved.items.map((i) => i.id)).toEqual(['a']);
+    expect(saved.seenAt).toBe('2026-01-01T00:00:00Z');
+  });
 });

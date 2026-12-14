@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Bell, BellOff, SlidersHorizontal } from 'lucide-react';
 import { useNotificationPrefsStore } from '@festie/shared/stores';
 import {
@@ -7,6 +7,9 @@ import {
   MUST_SEE_REMINDER_OPTIONS,
   mustSeeOptionLabel,
   QUIET_HOURS_PRESETS,
+  quietPresetLabel,
+  reminderDeliveryProblem,
+  type ReminderPermission,
   timeZoneCity,
   TOPIC_GLOBAL_KEY,
   visibleNotificationRows,
@@ -26,6 +29,7 @@ function Toggle({
   label,
   ariaLabel,
   hint,
+  warning,
   checked,
   onChange,
   disabled,
@@ -34,17 +38,38 @@ function Toggle({
   /** The accessible name, when the visible label alone does not tell this switch apart from another. */
   ariaLabel?: string;
   hint?: string;
+  /** A problem that stops this setting from working, shown in the warning colour under the hint. */
+  warning?: string;
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
 }) {
+  const id = useId();
+  const hintId = `${id}-hint`;
+  const warningId = `${id}-warning`;
+  const describedBy = [hint ? hintId : null, warning ? warningId : null].filter(Boolean).join(' ') || undefined;
   return (
     <div className="flex items-center justify-between gap-3 py-2">
       <div className="min-w-0">
         <div className="text-sm text-text-primary">{label}</div>
-        {hint ? <div className="text-xs text-text-muted">{hint}</div> : null}
+        {hint ? (
+          <div id={hintId} className="text-xs text-text-muted">
+            {hint}
+          </div>
+        ) : null}
+        {warning ? (
+          <div id={warningId} className="text-xs text-accent-amber">
+            {warning}
+          </div>
+        ) : null}
       </div>
-      <Switch checked={checked} onChange={onChange} label={ariaLabel ?? label} disabled={disabled} />
+      <Switch
+        checked={checked}
+        onChange={onChange}
+        label={ariaLabel ?? label}
+        describedBy={describedBy}
+        disabled={disabled}
+      />
     </div>
   );
 }
@@ -77,7 +102,7 @@ function SkeletonRows({ count }: { count: number }) {
  * Toggling a topic OFF mutes that topic's push for this festival only. The global
  * switch wins: when it is off, the festival switch is disabled and shows off.
  */
-function FestivalTopicsSubsection() {
+function FestivalTopicsSubsection({ onRetry }: { onRetry: () => void }) {
   const { toast } = useToast();
   const prefs = useNotificationPrefsStore((s) => s.prefs);
   const { festival, subs, error, setTopic } = useNotificationTopics();
@@ -95,7 +120,14 @@ function FestivalTopicsSubsection() {
         Turn one off to mute it for this festival only. The switches above apply to every festival.
       </p>
       {error ? (
-        <p className="text-xs text-text-muted">Couldn't load settings for {festival.name}.</p>
+        <>
+          <p role="alert" className="text-xs text-[var(--color-text-danger)]">
+            Couldn't load settings for {festival.name}.
+          </p>
+          <Button variant="secondary" size="sm" onClick={onRetry} className="min-h-11">
+            Try again
+          </Button>
+        </>
       ) : !subs ? (
         <SkeletonRows count={2} />
       ) : (
@@ -157,7 +189,7 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
                 active ? 'border-accent-aqua text-text-primary' : 'border-border text-text-muted',
               )}
             >
-              {p.id === 'festival' ? `${p.label} (4 AM to 11 AM)` : p.label}
+              {quietPresetLabel(p)}
             </button>
           );
         })}
@@ -191,9 +223,8 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
   );
 }
 
-function PushSubsection() {
+function PushSubsection({ push }: { push: PushState }) {
   const { toast, toastError } = useToast();
-  const push = usePushNotifications();
   const [pushBusy, setPushBusy] = useState(false);
   // A browser or push-service failure carries a raw string ("Subscription failed - no active Service Worker"), so only a server error keeps its own message.
   const toastPushError = (e: unknown, fallback: string) => toastError(isApiClientError(e) ? e : null, fallback);
@@ -260,7 +291,7 @@ function PushSubsection() {
         ) : (
           <BellOff className="w-4 h-4" aria-hidden="true" />
         )}
-        Push Notifications
+        Push notifications
       </h3>
       {push.keyError ? (
         <>
@@ -285,20 +316,27 @@ function PushSubsection() {
         )
       ) : push.permission === 'granted' ? (
         <>
-          <p className="text-sm text-text-muted">
-            You'll get notified when your crew picks sets, sends polls, or updates the meeting point.
-          </p>
-          <p className="text-sm text-text-muted">
-            SOS alerts from your crew always come through, even when other alerts are muted.
-          </p>
           {push.subscribed ? (
-            <Button variant="secondary" fullWidth isLoading={pushBusy} onClick={handleDisablePush} className="min-h-[44px]">
-              Disable Notifications
-            </Button>
+            <>
+              <p className="text-sm text-text-muted">
+                You'll get notified when your crew picks sets, sends polls, or updates the meeting point.
+              </p>
+              <p className="text-sm text-text-muted">
+                SOS alerts from your crew always come through, even when other alerts are muted.
+              </p>
+              <Button variant="secondary" fullWidth isLoading={pushBusy} onClick={handleDisablePush} className="min-h-[44px]">
+                Turn off notifications
+              </Button>
+            </>
           ) : (
+            <>
+              <p className="text-sm text-text-muted">
+                Notifications are off on this browser. Turn them on to get crew and schedule alerts.
+              </p>
             <Button variant="primary" fullWidth isLoading={pushBusy} onClick={handleResubscribe} className="min-h-[44px]">
-              Enable Notifications
+              Turn on notifications
             </Button>
+            </>
           )}
         </>
       ) : push.permission === 'denied' ? (
@@ -311,13 +349,15 @@ function PushSubsection() {
             Get notified when your crew picks sets, sends polls, or updates the meeting point.
           </p>
           <Button variant="primary" fullWidth isLoading={pushBusy} onClick={handleEnablePush} className="min-h-[44px]">
-            Enable Notifications
+            Turn on notifications
           </Button>
         </>
       )}
     </div>
   );
 }
+
+type PushState = ReturnType<typeof usePushNotifications>;
 
 type MustSeeMinutes = 5 | 10 | 15 | 30 | 60;
 
@@ -326,13 +366,15 @@ type MustSeeMinutes = 5 | 10 | 15 | 30 | 60;
  * notificationPrefs store (GET/PUT /notifications/prefs). Web parity with the mobile
  * AccountNotificationPrefsSection. Followed by a per-festival topic opt-out.
  */
-function PrefsSubsection() {
+function PrefsSubsection({ push }: { push: PushState }) {
   const prefs = useNotificationPrefsStore((s) => s.prefs);
   const loaded = useNotificationPrefsStore((s) => s.loaded);
   const isLoading = useNotificationPrefsStore((s) => s.isLoading);
   const error = useNotificationPrefsStore((s) => s.error);
   const loadPrefs = useNotificationPrefsStore((s) => s.loadPrefs);
   const updatePrefs = usePrefsUpdater();
+  // Remounting the festival subsection re-runs its topics request.
+  const [topicsAttempt, setTopicsAttempt] = useState(0);
 
   useEffect(() => {
     loadPrefs().catch((err) => console.warn('Notification prefs load failed', err));
@@ -343,6 +385,22 @@ function PrefsSubsection() {
   const lastWindow = useRef({ start: '23:00', end: '08:00' });
   if (prefs.dndStart && prefs.dndEnd) lastWindow.current = { start: prefs.dndStart, end: prefs.dndEnd };
   const win = lastWindow.current;
+
+  // Web reminders travel by push, so the switch does nothing while this browser is not subscribed.
+  const reminderPermission: ReminderPermission = push.isSupported
+    ? push.permission
+    : push.unsupportedReason === 'ios-needs-install'
+      ? 'ios-needs-install'
+      : 'unsupported';
+  const reminderNeedsPush =
+    !push.checking &&
+    reminderDeliveryProblem({
+      hasReminder: true,
+      permission: reminderPermission,
+      setRemindersPref: prefs.setReminders,
+      pushSubscribed: push.subscribed,
+    }) !== null &&
+    prefs.setReminders;
 
   const zone = quietOn && prefs.dndTimeZone ? ` (${timeZoneCity(prefs.dndTimeZone)} time)` : '';
   const quietHint = `Mute ${windowLabel(win.start, win.end)}${zone}`;
@@ -367,6 +425,7 @@ function PrefsSubsection() {
               <Toggle
                 label={row.label}
                 hint={row.hint}
+                warning={row.key === 'setReminders' && reminderNeedsPush ? 'Needs notifications on in this browser.' : undefined}
                 checked={prefs[row.key]}
                 onChange={(v) => void updatePrefs({ [row.key]: v })}
               />
@@ -412,17 +471,18 @@ function PrefsSubsection() {
           {error}
         </p>
       ) : null}
-      {loaded ? <FestivalTopicsSubsection /> : null}
+      {loaded ? <FestivalTopicsSubsection key={topicsAttempt} onRetry={() => setTopicsAttempt((n) => n + 1)} /> : null}
     </div>
   );
 }
 
 /** Push opt-in, per-category preferences, quiet hours and per-festival topics in one account card. */
 export default function NotificationSection() {
+  const push = usePushNotifications();
   return (
     <Card variant="section">
-      <PushSubsection />
-      <PrefsSubsection />
+      <PushSubsection push={push} />
+      <PrefsSubsection push={push} />
     </Card>
   );
 }
