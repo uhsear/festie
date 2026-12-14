@@ -310,6 +310,14 @@ describe('festival page: helpers', () => {
     assert.equal(day.sets[0].artist, 'Jeanie and Vampa');
   });
 
+  it('buildFestivalPageDays carries the machine-readable start time for valid clock times only', () => {
+    const [day] = buildFestivalPageDays({
+      stages: [{ id: 'm', name: 'Main', color: '#abc' }],
+      days: [{ date: '2026-11-06', sets: [{ artist: 'A', stageId: 'm', startTime: '21:30', endTime: '22:45' }, { artist: 'B', stageId: 'm', startTime: '25:00' }] }],
+    });
+    assert.deepEqual(day.sets.map((set: any) => set.dateTime), ['21:30', '']);
+  });
+
   it('buildFestivalPageDays escapes text and falls back to Artist TBA', () => {
     const [day] = buildFestivalPageDays({
       stages: [{ id: 'm', name: '<Main>', color: '#abc' }],
@@ -318,8 +326,8 @@ describe('festival page: helpers', () => {
     assert.equal(day.label, 'Day 1');
     assert.equal(day.date, '');
     assert.deepEqual(day.sets, [
-      { timeText: 'Time TBA', artist: 'Artist TBA', stage: '&lt;Main&gt;', stageColor: '#abc' },
-      { timeText: 'Time TBA', artist: 'A&amp;B', stage: 'TBD', stageColor: '#666' },
+      { dateTime: '', timeText: 'Time TBA', artist: 'Artist TBA', stage: '&lt;Main&gt;', stageColor: '#abc' },
+      { dateTime: '', timeText: 'Time TBA', artist: 'A&amp;B', stage: 'TBD', stageColor: '#666' },
     ]);
   });
 });
