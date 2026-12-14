@@ -351,6 +351,23 @@ describe('GridView', () => {
     expect(screen.getByText('All stages are filtered out')).toBeInTheDocument();
   });
 
+  it('clears the stage filter from the all-stages-filtered state', () => {
+    const setActiveStages = vi.fn();
+    Object.assign(storeState, { setActiveStages });
+    setFilters({ ...timedDay, visibleStages: [] });
+    render(<GridView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all stages' }));
+    expect(setActiveStages).toHaveBeenCalledWith([]);
+  });
+
+  it('says the times look wrong, and links to Cards, when the day spans over 200 slots', () => {
+    setFilters({ ...timedDay, timeBounds: { minMin: 0, maxMin: 3300, totalSlots: 220 } });
+    render(<GridView />);
+    expect(screen.getByText("These set times don't look right")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Cards view' }));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/cards' });
+  });
+
   it('honours the My picks filter (onlyMine)', async () => {
     const actual = await vi.importActual<typeof import('../hooks/useTimelineFilters')>('../hooks/useTimelineFilters');
     vi.mocked(useTimelineFilters).mockImplementation(actual.useTimelineFilters);

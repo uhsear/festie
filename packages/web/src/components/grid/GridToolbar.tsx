@@ -100,7 +100,7 @@ export default function GridToolbar({
             border: '1px solid color-mix(in srgb, var(--color-accent-aqua) 35%, transparent)',
           }}
           onClick={onExport}
-          title="Share grid"
+          title={COPY.grid.shareImageA11y}
           aria-label={COPY.grid.shareImageA11y}
           aria-busy={exporting ? 'true' : 'false'}
           disabled={exporting}

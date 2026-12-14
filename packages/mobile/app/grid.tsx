@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { selectMyInterests, selectMyPicks, useFestivalDataStore, useFestivalStore, useCrewStore } from '@festie/shared/stores';
@@ -117,6 +118,7 @@ export default function GridScreen() {
   const t = useTokens();
   const styles = useStyles();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
   const { width: windowW, fontScale } = useWindowDimensions(); // re-render on rotation so the body re-measures.
   const textScale = Math.min(fontScale, MAX_FONT_SCALE);
@@ -657,6 +659,7 @@ export default function GridScreen() {
             <TouchableOpacity
               onPress={() => void handleExport()}
               disabled={sharing}
+              accessibilityState={{ busy: sharing, disabled: sharing }}
               accessibilityRole="button"
               accessibilityLabel={COPY.grid.shareImageA11y}
               hitSlop={8}
@@ -812,7 +815,7 @@ export default function GridScreen() {
         </ScrollView>
         {nowPx != null ? (
           <TouchableOpacity
-            style={[styles.fab, { backgroundColor: t.colors.accent.aqua }]}
+            style={[styles.fab, { backgroundColor: t.colors.accent.aqua, bottom: t.spacing[5] + (untimedSets.length > 0 || lineupHasRows ? 0 : insets.bottom) }]}
             onPress={() => bodyScrollRef.current?.scrollTo({ y: Math.max(0, nowPx - bodyH / 2), animated: !reduceMotion })}
             activeOpacity={0.8}
             accessibilityRole="button"
