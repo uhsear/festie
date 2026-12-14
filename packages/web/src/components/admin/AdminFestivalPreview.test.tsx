@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { useFestivalStore } from '@festie/shared/stores';
 import AdminFestivalPreview from './AdminFestivalPreview';
 
@@ -70,5 +70,32 @@ describe('AdminFestivalPreview', () => {
     const warning = (await screen.findByText('1 stage has no map pin: Circuit.')).closest('ul')!;
     expect(warning.className).not.toMatch(/amber-\d/);
     expect(warning.className).toContain('text-accent-amber');
+  });
+
+  it('says so when a day has no sets, and when there are no days or stages', async () => {
+    mockPreview.mockResolvedValue({
+      name: 'Empty',
+      dateRange: '',
+      location: '',
+      days: [{ key: 'd1', label: 'Day 1', date: '2026-05-15', sets: [] }],
+      lineup: [],
+      stages: [],
+      warnings: [],
+    });
+    const { unmount } = render(<AdminFestivalPreview festivalId="f1" />);
+    expect(await screen.findByText('No sets on this day.')).toBeInTheDocument();
+    expect(screen.getByText('No stages')).toBeInTheDocument();
+    unmount();
+    mockPreview.mockResolvedValue({ name: 'Bare', dateRange: '', location: '', days: [], lineup: [], stages: [], warnings: [] });
+    render(<AdminFestivalPreview festivalId="f1" />);
+    expect(await screen.findByText('No days yet.')).toBeInTheDocument();
+  });
+
+  it('retries a failed load', async () => {
+    mockPreview.mockRejectedValueOnce(new Error('boom'));
+    render(<AdminFestivalPreview festivalId="f1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Preview: EDC')).toBeInTheDocument();
+    expect(mockPreview).toHaveBeenCalledTimes(2);
   });
 });

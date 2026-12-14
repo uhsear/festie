@@ -212,6 +212,10 @@ export default function AdminArtistReview() {
   const { askPassword, reauthDialog } = useReauthPrompt();
   const [offset, setOffset] = useState(0);
   const queue = useArtistReview(offset, PAGE_SIZE);
+  // Deciding the last row of a later page leaves it empty while earlier pages still wait: step back to the last page with rows.
+  if (queue.data && queue.data.items.length === 0 && queue.data.total > 0 && offset > 0) {
+    setOffset(Math.floor((queue.data.total - 1) / PAGE_SIZE) * PAGE_SIZE);
+  }
   const [text, setText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

@@ -40,9 +40,12 @@ export default function AdminArtistSuggestions() {
   const [, setAdminSearch] = useAdminSearch();
   const [action, setAction] = useState<Action>(null);
   const [busy, setBusy] = useState(false);
+  // A failed reject stays in its dialog, so the typed note survives for a retry.
+  const [rejectError, setRejectError] = useState<string | undefined>();
 
   const decide = async (suggestion: ArtistSuggestion, decision: 'accept' | 'reject', note?: string) => {
     setBusy(true);
+    setRejectError(undefined);
     try {
       const result = await decideArtistSuggestion(suggestion.id, decision, note?.trim());
       toast(
@@ -56,8 +59,13 @@ export default function AdminArtistSuggestions() {
       setAction(null);
       await queryClient.invalidateQueries({ queryKey: adminKeys.artistSuggestions });
     } catch (err) {
-      setAction(null);
-      toastError(err, "Couldn't decide the suggestion. Reload the list and try again.");
+      const fail = "Couldn't decide the suggestion. Reload the list and try again.";
+      if (decision === 'reject') {
+        setRejectError(mapErrorToUserMessage(err, fail));
+      } else {
+        setAction(null);
+        toastError(err, fail);
+      }
       await queryClient.invalidateQueries({ queryKey: adminKeys.artistSuggestions });
     } finally {
       setBusy(false);
@@ -158,7 +166,12 @@ export default function AdminArtistSuggestions() {
       />
       <PromptDialog
         open={action?.kind === 'reject'}
-        onOpenChange={(o) => !o && setAction(null)}
+        onOpenChange={(o) => {
+          if (o) return;
+          setAction(null);
+          setRejectError(undefined);
+        }}
+        error={rejectError}
         title={target ? `Reject the change to ${artistTitle(target.artist)}` : ''}
         description="Write why. The organization reads this note."
         placeholder="Why is it rejected?"

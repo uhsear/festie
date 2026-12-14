@@ -16,6 +16,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dayIndex, setDayIndex] = useState(0);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,7 +31,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
     return () => {
       cancelled = true;
     };
-  }, [festivalId, scope]);
+  }, [festivalId, scope, attempt]);
 
   const back = (
     <Button
@@ -50,6 +51,9 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
         <div role="alert" className="text-text-danger">
           {error}
         </div>
+        <Button type="button" variant="secondary" onClick={() => setAttempt((n) => n + 1)} className="min-h-11">
+          Retry
+        </Button>
       </div>
     );
   }
@@ -70,40 +74,46 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
       {preview.warnings.length > 0 && (
         <ul className="rounded-xl border border-accent-amber/40 bg-[var(--color-amber-a08)] p-3 text-sm text-accent-amber list-disc list-inside">
           {preview.warnings.map((w) => (
-            <li key={w}>{w}</li>
+            <li key={w} className="text-text-primary">
+              {w}
+            </li>
           ))}
         </ul>
       )}
 
-      <div role="tablist" aria-label="Festival days" className="flex flex-wrap gap-2">
-        {preview.days.map((d, i) => (
-          <button
-            key={d.key}
-            type="button"
-            role="tab"
-            aria-selected={i === dayIndex}
-            onClick={() => setDayIndex(i)}
-            className={`px-4 py-2 min-h-11 rounded-xl text-sm font-medium ${
-              i === dayIndex ? 'bg-accent-aqua/20 text-accent-aqua' : 'bg-bg-card text-text-muted'
-            }`}
-          >
-            {d.label}
-          </button>
-        ))}
-      </div>
+      {preview.days.length === 0 ? (
+        <p className="text-sm text-text-muted">No days yet.</p>
+      ) : (
+        <div role="group" aria-label="Festival days" className="flex flex-wrap gap-2">
+          {preview.days.map((d, i) => (
+            <button
+              key={d.key}
+              type="button"
+              aria-pressed={i === dayIndex}
+              onClick={() => setDayIndex(i)}
+              className={`px-4 py-2 min-h-11 rounded-xl text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua ${
+                i === dayIndex ? 'bg-accent-aqua/20 text-accent-aqua' : 'bg-bg-card text-text-secondary'
+              }`}
+            >
+              {d.label}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {day && (
+      {day && day.sets.length === 0 && <p className="text-sm text-text-muted">No sets on this day.</p>}
+      {day && day.sets.length > 0 && (
         <ul className="divide-y divide-glass-border rounded-xl border border-glass-border bg-bg-card/60">
           {day.sets.map((set) => (
-            <li key={set.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+            <li key={set.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm">
               <span
                 aria-hidden="true"
                 className="inline-block h-3 w-3 shrink-0 rounded-full"
                 style={{ backgroundColor: colorFor(set.stageColor) }}
               />
-              <span className="w-32 shrink-0 text-text-muted">{set.time}</span>
-              <span className="flex-1 text-text-primary">{set.artist}</span>
-              <span className="text-text-muted">{set.stageName}</span>
+              <span className="shrink-0 text-text-muted sm:w-32">{set.time}</span>
+              <span className="min-w-0 basis-full break-words text-text-primary sm:flex-1 sm:basis-0">{set.artist}</span>
+              <span className="min-w-0 break-words text-text-muted">{set.stageName}</span>
             </li>
           ))}
         </ul>
@@ -129,6 +139,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
 
       <div>
         <h2 className="type-label text-text-primary mb-2">Stages</h2>
+        {preview.stages.length === 0 && <p className="text-sm text-text-muted">No stages</p>}
         <ul className="space-y-1">
           {preview.stages.map((s) => (
             <li key={s.id} className="flex items-center gap-3 text-sm">

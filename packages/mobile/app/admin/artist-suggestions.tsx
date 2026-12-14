@@ -178,6 +178,14 @@ export default function AdminArtistSuggestionsScreen() {
             >
               <Text style={styles.secondaryBtnText}>Open Artists</Text>
             </TouchableOpacity>
+            {loadError ? (
+              <View style={styles.toolbar}>
+                <Text style={styles.noticeError} accessibilityRole="alert">{"Couldn't refresh the list. These may be out of date."}</Text>
+                <TouchableOpacity onPress={() => void load()} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Try again">
+                  <Text style={styles.secondaryBtnText}>Try again</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
             {notice ? (
               <Text style={[styles.noticeText, notice.error ? styles.noticeError : null]} accessibilityRole="alert" accessibilityLiveRegion="polite">
                 {notice.text}

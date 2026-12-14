@@ -72,7 +72,7 @@ export default function MapZonesPanel({
             aria-pressed={selected}
             aria-label={`Use ${preset.label} color`}
             className={cn(
-              'flex items-center gap-1.5 px-2 py-1 rounded-full border bg-bg-primary text-sm transition-colors',
+              'flex items-center gap-1.5 px-3 py-1 min-h-11 rounded-full border bg-bg-primary text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
               selected ? 'border-2' : 'border-glass-border hover:border-accent-aqua',
             )}
             style={selected ? { borderColor: preset.color } : undefined}

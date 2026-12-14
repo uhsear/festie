@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View, Text, ScrollView, TouchableOpacity, type ScrollViewInstance } from 'react-native';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -44,7 +44,7 @@ import {
   removeDay as removeDayReducer,
   setDayField as setDayFieldReducer,
   toggleDay as toggleDayReducer,
-  prependSet as prependSetReducer,
+  addSet as addSetReducer,
   sortFormSets,
   shiftDaySets,
   removeSet as removeSetReducer,
@@ -176,6 +176,14 @@ function setLink(s: DetailSet): string {
   return links?.spotify || links?.soundcloud || s.linkUrl || '';
 }
 
+interface LeaveGuardNavigation {
+  addListener: (
+    type: 'beforeRemove',
+    listener: (e: { preventDefault: () => void; data: { action: unknown } }) => void,
+  ) => () => void;
+  dispatch: (action: never) => void;
+}
+
 export default function FestivalEditScreen() {
   const t = useTokens();
   const styles = useStyles();
@@ -189,7 +197,6 @@ export default function FestivalEditScreen() {
   const [loading, setLoading] = useState(!!editingId);
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<'delete' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -211,6 +218,8 @@ export default function FestivalEditScreen() {
   // unsaved edits. Simplest honest signal — no deep compare.
   const [touched, setTouched] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  // A day or stage the admin asked to remove while it still holds sets; removed only after they confirm.
+  const [pendingRemove, setPendingRemove] = useState<{ title: string; message: string; run: () => void } | null>(null);
   // Festival version the form was loaded from; sent back as expectedUpdatedAt.
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   // Set when the server says the save would remove picked sets; holds what to re-send.
@@ -227,7 +236,9 @@ export default function FestivalEditScreen() {
   const [announcedLine, setAnnouncedLine] = useState<string | null>(null);
   const [issues, setIssues] = useState<FestivalIssue[]>(NO_ISSUES);
   // A fresh object per notice, so saving twice in a row still scrolls and announces.
-  const [banner, setBanner] = useState<{ text: string } | null>(null);
+  // Errors share the banner slot so a failed Publish or save is scrolled into view too.
+  const [banner, setBanner] = useState<{ text: string; error?: boolean } | null>(null);
+  const setFormError = useCallback((text: string | null) => setBanner(text ? { text, error: true } : null), []);
   const scrollRef = useNoticeScroll<ScrollViewInstance>(banner);
   const [filter, setFilter] = useState('');
   const [shiftDayId, setShiftDayId] = useState<string | null>(null);
@@ -352,6 +363,22 @@ export default function FestivalEditScreen() {
   useEffect(() => {
     touchedRef.current = touched;
   }, [touched]);
+  // Header back, the iOS swipe and Android hardware back all reach beforeRemove: hold them while the form
+  // has unsaved edits and ask first. `allowLeave` lets the confirmed or finished exit through.
+  // beforeRemove is a documented React Navigation event that expo-router's useNavigation types leave out.
+  const navigation = useNavigation() as unknown as LeaveGuardNavigation;
+  const allowLeave = useRef(false);
+  const blockedAction = useRef<unknown>(null);
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (e) => {
+        if (allowLeave.current || !touchedRef.current) return;
+        e.preventDefault();
+        blockedAction.current = e.data.action;
+        setShowCancelConfirm(true);
+      }),
+    [navigation],
+  );
   const seenFirstFocus = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -369,6 +396,14 @@ export default function FestivalEditScreen() {
     else router.replace('/admin');
   }, [router]);
 
+  const discardAndLeave = useCallback(() => {
+    allowLeave.current = true;
+    const action = blockedAction.current;
+    blockedAction.current = null;
+    if (action) navigation.dispatch(action as never);
+    else goBack();
+  }, [navigation, goBack]);
+
   // Open the dedicated map editor for this festival. The map screen loads the
   // festival by id and persists stage pins + amenities itself, so geo authoring
   // is fully owned there (this text-form screen never needs the map). Edit-only.
@@ -381,7 +416,7 @@ export default function FestivalEditScreen() {
       }
       router.push({ pathname: '/admin/festival-map', params: { id: editingId, ...(stageId ? { stageId } : {}) } });
     },
-    [router, editingId, touched],
+    [router, editingId, touched, setFormError],
   );
 
   // ── Stage editing ─────────────────────────────────────────────────────────
@@ -389,7 +424,17 @@ export default function FestivalEditScreen() {
     updateForm((f) =>
       addStageReducer(f, { id: uid('stage'), name: '', color: DEFAULT_STAGE_COLOR, latitude: null, longitude: null }),
     );
-  const removeStage = (stageId: string) => updateForm((f) => removeStageReducer(f, stageId));
+  const removeStage = (stageId: string) => {
+    const stage = form.stages.find((x) => x.id === stageId);
+    const used = form.days.reduce((n, d) => n + d.sets.filter((x) => x.stageId === stageId).length, 0);
+    const run = () => updateForm((f) => removeStageReducer(f, stageId));
+    if (used === 0) return run();
+    setPendingRemove({
+      title: `Remove ${stage?.name.trim() || 'this stage'}?`,
+      message: `${used === 1 ? '1 set is' : `${used} sets are`} on this stage. Pick a new stage for ${used === 1 ? 'it' : 'them'} before you save.`,
+      run,
+    });
+  };
   const setStageField = (stageId: string, field: 'name' | 'color', value: string) =>
     updateForm((f) => setStageFieldReducer(f, stageId, field, value));
 
@@ -399,7 +444,16 @@ export default function FestivalEditScreen() {
     updateForm((f) => addDayReducer(f, day));
     setExpandedDays((prev) => new Set(prev).add(day.id));
   };
-  const removeDay = (dayId: string) => updateForm((f) => removeDayReducer(f, dayId));
+  const removeDay = (dayId: string) => {
+    const day = form.days.find((x) => x.id === dayId);
+    const run = () => updateForm((f) => removeDayReducer(f, dayId));
+    if (!day || day.sets.length === 0) return run();
+    setPendingRemove({
+      title: `Remove ${day.label.trim() || 'this day'}?`,
+      message: `This also removes its ${day.sets.length === 1 ? '1 set' : `${day.sets.length} sets`}. Save to make it final.`,
+      run,
+    });
+  };
   const setDayField = (dayId: string, field: 'label' | 'date', value: string) =>
     updateForm((f) => setDayFieldReducer(f, dayId, field, value));
   const toggleDay = (dayId: string) => setExpandedDays((prev) => toggleDayReducer(prev, dayId));
@@ -407,7 +461,7 @@ export default function FestivalEditScreen() {
   // ── Set editing (nested under each day) ───────────────────────────────────
   const addSet = (dayId: string) =>
     updateForm((f) =>
-      prependSetReducer(f, dayId, {
+      addSetReducer(f, dayId, {
         id: uid('set'),
         artist: '',
         stageId: f.stages[0]?.id || '',
@@ -595,6 +649,7 @@ export default function FestivalEditScreen() {
       } else {
         const createdFestival = await api.post<{ id: string }>('/admin/festivals', payload);
         setTouched(false);
+        allowLeave.current = true;
         router.replace({ pathname: '/admin/festival-edit', params: { id: createdFestival.id, created: '1' } });
         return;
       }
@@ -679,7 +734,10 @@ export default function FestivalEditScreen() {
         await api.delete<void>(`/admin/festivals/${editingId}`);
         return true;
       }, askReauthPassword);
-      if (done) goBack();
+      if (done) {
+        allowLeave.current = true;
+        goBack();
+      }
     } catch (err: unknown) {
       setFormError(mapErrorToUserMessage(err, "Couldn't delete festival. Try again."));
       setConfirm(null);
@@ -748,20 +806,20 @@ export default function FestivalEditScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
+      <Stack.Screen options={{ title: headerTitle, headerShown: true, gestureEnabled: !touched }} />
       <View style={styles.flex}>
         <ScrollView
           ref={scrollRef}
           automaticallyAdjustKeyboardInsets
           contentContainerStyle={[
             styles.scroll,
-            { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[6]) },
+            { paddingBottom: t.spacing[6] },
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {bannerText ? (
-            <Text style={styles.banner} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            <Text style={banner?.error ? styles.formError : styles.banner} accessibilityRole="alert" accessibilityLiveRegion="polite">
               {bannerText}
             </Text>
           ) : null}
@@ -845,13 +903,6 @@ export default function FestivalEditScreen() {
             </View>
           ) : null}
 
-          {/* Form error */}
-          {formError ? (
-            <Text style={styles.formError} accessibilityLiveRegion="polite">
-              {formError}
-            </Text>
-          ) : null}
-
           {editingId ? (
             <View style={styles.notifyRow}>
               <View style={styles.notifyBody}>
@@ -870,32 +921,6 @@ export default function FestivalEditScreen() {
           ) : null}
 
 
-          {/* Primary actions */}
-          <View style={styles.actions}>
-            <TouchableOpacity
-              onPress={() => (touched ? setShowCancelConfirm(true) : goBack())}
-              style={[styles.actionBtn, styles.cancelBtn]}
-              activeOpacity={0.7}
-              disabled={saving}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel"
-            >
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => void handleSave()}
-              style={[styles.actionBtn, styles.saveBtn, (saving || (!!editingId && changes.total === 0)) && styles.btnDisabled]}
-              activeOpacity={0.7}
-              disabled={saving || (!!editingId && changes.total === 0)}
-              accessibilityRole="button"
-              accessibilityLabel={saveLabel}
-            >
-              <Text style={styles.saveBtnText} maxFontSizeMultiplier={1.4}>
-                {saving ? 'Saving…' : saveLabel}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
           {/* Destructive: delete (edit only) */}
           {editingId ? (
             <TouchableOpacity
@@ -911,6 +936,44 @@ export default function FestivalEditScreen() {
             </TouchableOpacity>
           ) : null}
         </ScrollView>
+      </View>
+      {/* Save stays on screen however long the form gets. */}
+      <View
+        style={[
+          styles.actions,
+          {
+            marginTop: 0,
+            paddingHorizontal: t.spacing[4],
+            paddingTop: t.spacing[3],
+            paddingBottom: Math.max(t.spacing[3], insets.bottom),
+            borderTopWidth: 1,
+            borderTopColor: t.colors.border.default,
+            backgroundColor: t.colors.bg.primary,
+          },
+        ]}
+      >
+        <TouchableOpacity
+          onPress={() => (touched ? setShowCancelConfirm(true) : goBack())}
+          style={[styles.actionBtn, styles.cancelBtn]}
+          activeOpacity={0.7}
+          disabled={saving}
+          accessibilityRole="button"
+          accessibilityLabel="Cancel"
+        >
+          <Text style={styles.cancelBtnText}>Cancel</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => void handleSave()}
+          style={[styles.actionBtn, styles.saveBtn, (saving || (!!editingId && changes.total === 0)) && styles.btnDisabled]}
+          activeOpacity={0.7}
+          disabled={saving || (!!editingId && changes.total === 0)}
+          accessibilityRole="button"
+          accessibilityLabel={saveLabel}
+        >
+          <Text style={styles.saveBtnText} maxFontSizeMultiplier={1.4}>
+            {saving ? 'Saving…' : saveLabel}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       <ConfirmDialog
@@ -936,6 +999,18 @@ export default function FestivalEditScreen() {
         onCancel={() => setPendingRemoval(null)}
       />
       <ConfirmDialog
+        visible={pendingRemove !== null}
+        title={pendingRemove?.title ?? ''}
+        message={pendingRemove?.message ?? ''}
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => {
+          pendingRemove?.run();
+          setPendingRemove(null);
+        }}
+        onCancel={() => setPendingRemove(null)}
+      />
+      <ConfirmDialog
         visible={confirmPublish}
         title={`Publish ${form.name.trim() || 'this festival'}?`}
         message={publishMessage}
@@ -958,9 +1033,12 @@ export default function FestivalEditScreen() {
         destructive
         onConfirm={() => {
           setShowCancelConfirm(false);
-          goBack();
+          discardAndLeave();
         }}
-        onCancel={() => setShowCancelConfirm(false)}
+        onCancel={() => {
+          blockedAction.current = null;
+          setShowCancelConfirm(false);
+        }}
       />
     </View>
   );

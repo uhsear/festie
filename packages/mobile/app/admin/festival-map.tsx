@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   View,
   Text,
   ScrollView,
   TouchableOpacity,
+  type ScrollViewInstance,
 } from 'react-native';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { api, uploadSiteplanImage } from '@festie/shared/services';
+import { api, mapErrorToUserMessage, uploadSiteplanImage } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import {
   buildAmenityFeature,
@@ -38,7 +40,7 @@ import type { AmenityType, Festival, FestivalMapConfig, Stage } from '@festie/sh
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
-import { ConfirmDialog } from '../../components/admin';
+import { ConfirmDialog, useNoticeScroll } from '../../components/admin';
 import type { AuthoringMode } from '../../lib/webviewBridge';
 import { colors } from '@festie/shared/tokens';
 import { useTokens } from '../../hooks/useTokens';
@@ -110,6 +112,14 @@ const MAX_SITEPLAN_BYTES = 10 * 1024 * 1024;
 
 const DEFAULT_STAGE_COLOR: string = colors.stage.fallback;
 
+interface LeaveGuardNavigation {
+  addListener: (
+    type: 'beforeRemove',
+    listener: (e: { preventDefault: () => void; data: { action: unknown } }) => void,
+  ) => () => void;
+  dispatch: (action: never) => void;
+}
+
 export default function FestivalMapEditorScreen() {
   const t = useTokens();
   const styles = useStyles();
@@ -128,7 +138,10 @@ export default function FestivalMapEditorScreen() {
   const [loading, setLoading] = useState(!!editingId);
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  // A fresh object per error, so the same message twice still scrolls to the top and is announced.
+  const [formNotice, setFormNotice] = useState<{ text: string } | null>(null);
+  const scrollRef = useNoticeScroll<ScrollViewInstance>(formNotice);
+  const setFormError = useCallback((text: string | null) => setFormNotice(text ? { text } : null), []);
   // Dirty flag: flipped by the geo edit handlers only (never by the initial
   // load hydration), so Cancel can tell an untouched map from one with
   // unsaved pin/zone/amenity/siteplan edits. Simplest honest signal — no deep compare.
@@ -231,6 +244,35 @@ export default function FestivalMapEditorScreen() {
     if (router.canGoBack()) router.back();
     else router.replace('/admin');
   }, [router]);
+
+  // Header back, the iOS swipe and Android hardware back all reach beforeRemove: hold them while the map
+  // has unsaved edits (or a zone or site plan is half drawn) and ask first.
+  // beforeRemove is a documented React Navigation event that expo-router's useNavigation types leave out.
+  const navigation = useNavigation() as unknown as LeaveGuardNavigation;
+  const allowLeave = useRef(false);
+  const blockedAction = useRef<unknown>(null);
+  const dirty = touched || draftVertices.length > 0 || draftCorners.length > 0;
+  const dirtyRef = useRef(dirty);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (e) => {
+        if (allowLeave.current || !dirtyRef.current) return;
+        e.preventDefault();
+        blockedAction.current = e.data.action;
+        setShowCancelConfirm(true);
+      }),
+    [navigation],
+  );
+  const discardAndLeave = () => {
+    allowLeave.current = true;
+    const action = blockedAction.current;
+    blockedAction.current = null;
+    if (action) navigation.dispatch(action as never);
+    else goBack();
+  };
 
   // Fold the live stages into a Festival-shaped object so OfflineMap can plot the
   // stage + amenity pins as they're authored (live preview). The cast is safe:
@@ -454,7 +496,7 @@ export default function FestivalMapEditorScreen() {
       setUploadNote({ text: 'Image uploaded. Now mark the four corners.', error: false });
     } catch (err: unknown) {
       setUploadNote({
-        text: err instanceof Error ? err.message : "Couldn't upload the image. Try again.",
+        text: mapErrorToUserMessage(err, "Couldn't upload the image. Try again."),
         error: true,
       });
     } finally {
@@ -499,9 +541,11 @@ export default function FestivalMapEditorScreen() {
     setSaving(true);
     try {
       await api.put<void>(`/admin/festivals/${editingId}`, payload);
+      allowLeave.current = true;
+      Alert.alert('Map saved');
       goBack();
     } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : "Couldn't save the map. Try again.");
+      setFormError(mapErrorToUserMessage(err, "Couldn't save the map. Try again."));
     } finally {
       setSaving(false);
     }
@@ -509,6 +553,7 @@ export default function FestivalMapEditorScreen() {
 
   const goToFestivalEditor = () => {
     if (!editingId) return;
+    allowLeave.current = true;
     router.dismissTo({ pathname: '/admin/festival-edit', params: { id: editingId } });
   };
 
@@ -565,7 +610,7 @@ export default function FestivalMapEditorScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
+      <Stack.Screen options={{ title: headerTitle, headerShown: true, gestureEnabled: !dirty }} />
 
       {/* The map — half the screen; the toolbar scrolls beneath it. Authoring
           mode follows the armed target; a tap applies to that target. */}
@@ -584,6 +629,7 @@ export default function FestivalMapEditorScreen() {
 
       <View style={styles.flex}>
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={[
             styles.scroll,
             { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[6]) },
@@ -592,6 +638,12 @@ export default function FestivalMapEditorScreen() {
           automaticallyAdjustKeyboardInsets
           showsVerticalScrollIndicator={false}
         >
+          {formNotice ? (
+            <Text style={styles.formError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              {formNotice.text}
+            </Text>
+          ) : null}
+
           {/* Venue */}
           <VenueSection
             applyVenueText={applyVenueText}
@@ -667,15 +719,9 @@ export default function FestivalMapEditorScreen() {
             setAmenityLabel={setAmenityLabel}
           />
 
-          {formError ? (
-            <Text style={styles.formError} accessibilityLiveRegion="polite">
-              {formError}
-            </Text>
-          ) : null}
-
           <View style={styles.actions}>
             <TouchableOpacity
-              onPress={() => (touched ? setShowCancelConfirm(true) : goBack())}
+              onPress={() => (dirty ? setShowCancelConfirm(true) : goBack())}
               style={[styles.actionBtn, styles.cancelBtn]}
               activeOpacity={0.7}
               disabled={saving}
@@ -720,9 +766,12 @@ export default function FestivalMapEditorScreen() {
         destructive
         onConfirm={() => {
           setShowCancelConfirm(false);
-          goBack();
+          discardAndLeave();
         }}
-        onCancel={() => setShowCancelConfirm(false)}
+        onCancel={() => {
+          blockedAction.current = null;
+          setShowCancelConfirm(false);
+        }}
       />
     </View>
   );

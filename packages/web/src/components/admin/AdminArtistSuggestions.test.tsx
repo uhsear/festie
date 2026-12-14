@@ -119,3 +119,15 @@ describe('AdminArtistSuggestions', () => {
     await waitFor(() => expect(svc.fetchArtistSuggestions.mock.calls.length).toBeGreaterThan(1));
   });
 });
+
+describe('AdminArtistSuggestions reject failure', () => {
+  it('keeps the dialog and the typed note when a reject fails', async () => {
+    svc.decideArtistSuggestion.mockRejectedValue(new Error('offline'));
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: /^Reject the change to / }));
+    await userEvent.type(screen.getByPlaceholderText('Why is it rejected?'), 'Wrong artist');
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Why is it rejected?')).toHaveValue('Wrong artist');
+  });
+});

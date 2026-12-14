@@ -50,6 +50,8 @@ export default function AdminReviewQueue({ section, queue }: Props) {
   const [, setAdminSearch] = useAdminSearch();
   const [action, setAction] = useState<Action>(null);
   const [busy, setBusy] = useState(false);
+  // A failed decline stays in its dialog, so the typed note survives for a retry.
+  const [declineError, setDeclineError] = useState<string | undefined>();
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: adminKeys.reviewQueue });
@@ -58,13 +60,18 @@ export default function AdminReviewQueue({ section, queue }: Props) {
 
   const run = async (work: () => Promise<string>, fail: string) => {
     setBusy(true);
+    setDeclineError(undefined);
     try {
       toast(await work(), 'success');
       setAction(null);
       await refresh();
     } catch (err) {
-      setAction(null);
-      toastError(err, fail);
+      if (action?.kind === 'decline') {
+        setDeclineError(mapErrorToUserMessage(err, fail));
+      } else {
+        setAction(null);
+        toastError(err, fail);
+      }
     } finally {
       setBusy(false);
     }
@@ -225,7 +232,12 @@ export default function AdminReviewQueue({ section, queue }: Props) {
       />
       <PromptDialog
         open={action?.kind === 'decline'}
-        onOpenChange={(o) => !o && setAction(null)}
+        onOpenChange={(o) => {
+          if (o) return;
+          setAction(null);
+          setDeclineError(undefined);
+        }}
+        error={declineError}
         title={action?.kind === 'decline' ? `Decline ${action.request.name}` : ''}
         description="Write what the owners should change. They read this note by email and on the festival."
         placeholder="What should they change?"
