@@ -19,8 +19,10 @@ import {
   type NowNextSelection,
   type StageWalk,
 } from '@festie/shared/utils';
-import { COPY } from '@festie/shared/constants';
-import { makeStyles, typeStyle, useTokens, iconSize } from '../hooks/useTokens';
+import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
+import { makeStyles, typeStyle, useLargeText, useTokens, iconSize } from '../hooks/useTokens';
+import { priorityColor } from '../lib/priorityColor';
+import { priorityIconName } from '../lib/prioritySymbol';
 import AppPressable from './AppPressable';
 import Avatar from './Avatar';
 import Button from './Button';
@@ -35,9 +37,9 @@ import SetChangeEnter from './SetChangeEnter';
  * time is in the festival zone and every figure is tabular.
  */
 
-// Countdown turns coral when a set is this close.
+// The upcoming countdown turns amber when a set is this close.
 const IMMINENT_MIN = 5;
-// A live set this close to its end gets amber, so the one to leave for stands out among concurrent cards.
+// A live set this close to its end turns danger red (amber is off palette on the live card), so the one to leave for stands out among concurrent cards.
 const ENDING_SOON_MIN = 10;
 const MAX_CREW_ROWS = 5;
 
@@ -139,7 +141,7 @@ export function NowHero({
 
   let body: ReactNode;
   if (live) {
-    body = current.map(({ set, end }) => {
+    body = current.map(({ set, end, priority }) => {
       const stage = getStageName(set.stageId) || '';
       const endingSoon = end - nowMs <= ENDING_SOON_MIN * 60_000;
       const crewLine = getCrewLine?.(set.id);
@@ -149,7 +151,7 @@ export function NowHero({
           style={[s.card, s.liveCard]}
           onPress={() => onOpenSet(set)}
           accessibilityRole="button"
-          accessibilityLabel={`${name(set)} playing now${stage ? ` at ${stage}` : ''}, ${fmtTimeLeft(end, nowMs)}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
+          accessibilityLabel={`${name(set)} playing now${stage ? ` at ${stage}` : ''}, ${fmtTimeLeft(end, nowMs)}${priority ? `, ${PRIORITY_SYMBOLS[priority].label}` : ''}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
           {...artistOpenActions(set, b2bSeparator)}
         >
           {stageRail(set.stageId)}
@@ -158,8 +160,16 @@ export function NowHero({
           </Text>
           {crewLine ? <Text style={s.secondary} testID="fm-crew-line">{crewLine}</Text> : null}
           <View style={s.liveRow}>
-            <Text style={[s.secondary, s.flex]}>{`${stage ? `${stage} · ` : ''}until ${fmtZonedClock(end, timeZone)}`}</Text>
-            <Text style={[s.leadCountdown, endingSoon && s.countdownImminent]} testID="fm-lead-countdown">
+            <View style={s.flex}>
+              <Text style={s.secondary}>{`${stage ? `${stage} · ` : ''}until ${fmtZonedClock(end, timeZone)}`}</Text>
+              {priority ? (
+                <View style={s.priorityRow} testID="fm-live-priority">
+                  <Ionicons name={priorityIconName(priority)} size={iconSize.sm} color={priorityColor(t, priority)} />
+                  <Text style={[s.secondary, { color: priorityColor(t, priority) }]}>{PRIORITY_SYMBOLS[priority].short}</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={[s.leadCountdown, endingSoon && s.countdownEndingSoon]} testID="fm-lead-countdown">
               {fmtTimeLeft(end, nowMs)}
             </Text>
           </View>
@@ -292,6 +302,7 @@ function Freshness({ row }: { row: CrewWhereabout }) {
 export function CrewNow({ crewName, rows, onOpenCrew }: { crewName: string; rows: CrewWhereabout[]; onOpenCrew: () => void }) {
   const s = useStyles();
   const t = useTokens();
+  const largeText = useLargeText();
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? rows : rows.slice(0, MAX_CREW_ROWS);
   const more = rows.length - MAX_CREW_ROWS;
@@ -306,14 +317,15 @@ export function CrewNow({ crewName, rows, onOpenCrew }: { crewName: string; rows
             <View key={row.userId} style={[s.crewRow, i > 0 && s.divider]}>
               <Avatar name={row.name} size="sm" />
               <View style={s.flex}>
-                <Text style={s.rowTitle} numberOfLines={1}>
+                <Text style={s.rowTitle} numberOfLines={largeText ? undefined : 1}>
                   {row.name}
                 </Text>
-                <Text style={s.rowMeta} numberOfLines={1}>
+                <Text style={s.rowMeta} numberOfLines={largeText ? undefined : 1}>
                   {row.statusLabel ? `${row.statusLabel}${row.statusAt ? ` · ${timeAgo(row.statusAt)}` : ''}` : 'No status yet'}
                 </Text>
+                {largeText ? <Freshness row={row} /> : null}
               </View>
-              <Freshness row={row} />
+              {largeText ? null : <Freshness row={row} />}
             </View>
           ))
         )}
@@ -454,6 +466,7 @@ export function UpNext({
 }) {
   const t = useTokens();
   const s = useStyles();
+  const largeText = useLargeText();
   if (items.length === 0) return null;
   return (
     <View style={s.section}>
@@ -476,7 +489,7 @@ export function UpNext({
               accessibilityLabel={`${name}${stage ? ` at ${stage}` : ''}, ${startsIn}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
               {...artistOpenActions(set, b2bSeparator)}
             >
-              <Text style={[s.figure, s.timeCol]}>{fmtZonedClock(start, timeZone)}</Text>
+              <Text style={[s.figure, largeText ? s.timeColLarge : s.timeCol]}>{fmtZonedClock(start, timeZone)}</Text>
               <View style={s.flex}>
                 <Text style={s.rowTitle}>
                   <ArtistNameRuns set={set} separator={b2bSeparator} />
@@ -541,6 +554,8 @@ const useStyles = makeStyles((t) => ({
   countdownRow: { flexDirection: 'row', alignItems: 'baseline', gap: t.spacing[2] },
   countdown: { ...typeStyle('display-xl', undefined, { tabular: true }), color: t.colors.accent.aqua },
   countdownImminent: { color: t.colors.accent.amber },
+  countdownEndingSoon: { color: t.colors.text.danger },
+  priorityRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1] },
   quietRow: { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing[3] },
   quietTitle: { ...typeStyle('title'), color: t.colors.text.primary },
   list: {
@@ -579,5 +594,6 @@ const useStyles = makeStyles((t) => ({
     minHeight: 56,
   },
   timeCol: { width: 72 },
+  timeColLarge: { minWidth: 72 },
   startsIn: { ...typeStyle('numeral'), color: t.colors.accent.aqua },
 }));

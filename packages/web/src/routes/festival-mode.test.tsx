@@ -34,6 +34,7 @@ vi.mock('@festie/shared/hooks', () => ({
 vi.mock('../components/festival-mode/WeatherStrip', () => ({ default: () => <div data-testid="weather-strip" /> }));
 vi.mock('../components/festival-mode/CaughtNowCard', () => ({ default: () => <div data-testid="caught-now" /> }));
 vi.mock('../components/features/OfflineStatusChip', () => ({ default: () => <div data-testid="offline-chip" /> }));
+vi.mock('../components/features/FreshnessChip', () => ({ default: () => <div data-testid="freshness-chip" /> }));
 vi.mock('../components/features/LowPowerIndicator', () => ({ default: () => null }));
 vi.mock('../components/layout/RouteErrorBoundary', () => ({
   RenderErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -65,14 +66,14 @@ const SETS = [
   { id: 's3', artist: 'Bicep', stageId: 'main', dayIndex: 1, startTime: '21:00', endTime: '22:00' },
 ];
 
-function setup(opts: { sets?: unknown; festival?: unknown; picks?: Record<string, string> | null; user?: boolean; error?: string } = {}) {
+function setup(opts: { sets?: unknown; festival?: unknown; picks?: Record<string, string> | null; user?: boolean; error?: string; festivals?: unknown[]; loading?: boolean } = {}) {
   state = {
     currentFestival: opts.festival === undefined ? FESTIVAL : opts.festival,
     sets: opts.sets ?? SETS,
     days: DAYS,
     currentProfile: opts.picks === null ? null : { picks: opts.picks ?? {} },
-    festivals: [],
-    isLoading: false,
+    festivals: opts.festivals ?? [FESTIVAL],
+    isLoading: opts.loading ?? false,
     error: opts.error ?? null,
     loadFestivals: vi.fn(),
     selectFestival: vi.fn(),
@@ -98,6 +99,21 @@ describe('FestivalModeView (Now surface)', () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/cards' });
   });
 
+  it('shows a skeleton, not the empty state, while the festival catalogue loads', () => {
+    setup({ festival: null, festivals: [], loading: true });
+    render(<FestivalModeView />);
+    expect(screen.getByRole('status', { name: 'Loading Now & Next' })).toBeInTheDocument();
+    expect(screen.queryByText('No festival selected')).toBeNull();
+  });
+
+  it('starts the catalogue load on a cold deep link', () => {
+    setup({ festival: null, festivals: [] });
+    const loadFestivals = vi.fn().mockResolvedValue(undefined);
+    (state as { loadFestivals: unknown }).loadFestivals = loadFestivals;
+    render(<FestivalModeView />);
+    expect(loadFestivals).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the load error and a retry when the festival list failed', () => {
     setup({ festival: null, error: 'Network down' });
     render(<FestivalModeView />);
@@ -121,8 +137,11 @@ describe('FestivalModeView (Now surface)', () => {
   it('signed in: shows the next pick with a countdown and where to walk', () => {
     setup({ user: true, picks: { s2: 'must', s3: 'maybe' } });
     render(<FestivalModeView />);
-    // The offline chip is a footer, not a header: the hero is the first thing on the page.
-    expect(screen.getByTestId('festival-mode-view').lastElementChild).toBe(screen.getByTestId('offline-chip'));
+    // Freshness and offline status sit together in the meta row above the hero, as on mobile.
+    const meta = screen.getByTestId('fm-meta-row');
+    expect(screen.getByTestId('festival-mode-view').firstElementChild).toBe(meta);
+    expect(meta).toContainElement(screen.getByTestId('freshness-chip'));
+    expect(meta).toContainElement(screen.getByTestId('offline-chip'));
     const hero = screen.getByTestId('fm-next-hero');
     expect(hero).toHaveTextContent('Fred again..');
     expect(hero).toHaveTextContent('Head to Main Stage');

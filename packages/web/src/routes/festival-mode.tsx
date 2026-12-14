@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -22,6 +22,8 @@ import UpNextList from '../components/festival-mode/UpNextList';
 import WeatherStrip from '../components/festival-mode/WeatherStrip';
 import CaughtNowCard from '../components/festival-mode/CaughtNowCard';
 import OfflineStatusChip from '../components/features/OfflineStatusChip';
+import FreshnessChip from '../components/features/FreshnessChip';
+import FestivalModeSkeleton from '../components/ui/skeletons/FestivalModeSkeleton';
 import { CrewNowSection, CrewPrompt, CrewWrapUpCard, MeetNowCard } from '../components/festival-mode/CrewNow';
 import { CalendarX } from 'lucide-react';
 
@@ -84,7 +86,19 @@ function FestivalModeViewInner() {
   }, [after, crewId]);
 
   const loadState = useFestivalStore((s) => festivalLoadState(s));
+  const festivalCount = useFestivalStore((s) => s.festivals.length);
+  const catalogueBusy = useFestivalStore((s) => s.isLoading || !!s.error);
+  const loadFestivals = useFestivalStore((s) => s.loadFestivals);
+  // A cold deep link lands here before any screen has loaded the catalogue; without this the load state never resolves.
+  const requestedLoad = useRef(false);
+  useEffect(() => {
+    if (requestedLoad.current || currentFestival || festivalCount > 0 || catalogueBusy) return;
+    requestedLoad.current = true;
+    loadFestivals().catch(() => {});
+  }, [currentFestival, festivalCount, catalogueBusy, loadFestivals]);
+
   if (!currentFestival) {
+    if (loadState === 'loading') return <FestivalModeSkeleton />;
     if (loadState === 'error') {
       return (
         <div className={PAGE}>
@@ -115,6 +129,10 @@ function FestivalModeViewInner() {
 
   return (
     <div className={PAGE} data-testid="festival-mode-view">
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden" data-testid="fm-meta-row">
+        <FreshnessChip surface="schedule" />
+        {user && hasScheduleToSave ? <OfflineStatusChip /> : null}
+      </div>
       {/* Phone: one column in priority order (order-*). Desktop: two columns;
           `contents` lets the children join the phone column directly. */}
       {/* A section that renders nothing leaves an empty wrapper, which `empty:hidden` takes out of the flex gap
@@ -203,7 +221,6 @@ function FestivalModeViewInner() {
         </div>
       </div>
 
-      {user && hasScheduleToSave ? <OfflineStatusChip className="mt-6" /> : null}
     </div>
   );
 }
