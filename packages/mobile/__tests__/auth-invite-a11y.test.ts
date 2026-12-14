@@ -38,6 +38,15 @@ describe('R2 auth and invite (source-level guards)', () => {
   });
 
   it('the Apple button shows busy feedback', () => {
-    expect(read('components/ProviderButtons.tsx')).toContain('<ActivityIndicator');
+    const src = read('components/ProviderButtons.tsx');
+    expect(src).toContain('<ActivityIndicator');
+    expect(src).toContain('color={daylight ? t.colors.text.onAccent : t.colors.text.onDark}');
+  });
+
+  it('ProviderButtons reserves space while loading and says so when the call fails', () => {
+    const src = read('components/ProviderButtons.tsx');
+    expect(src).toContain('<Skeleton height={48}');
+    expect(src).toContain('UNAVAILABLE_COPY');
+    expect(src).toContain("console.warn('providers: could not load social sign-in'");
   });
 });
