@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, SectionList, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, SectionList, Text, TextInput, View } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { api, fetchWrap, isApiClientError, markCaught, mapErrorToUserMessage } from '@festie/shared/services';
 import { COPY, WRAP_STATE_COPY, ratingCaption } from '@festie/shared/constants';
@@ -10,6 +10,7 @@ import {
   buildCaughtChecklist,
   caughtSetFromLineup,
   checklistCountLine,
+  festivalLoadState,
   findSetsToAdd,
   formatTime,
   isWrapUnlocked,
@@ -23,6 +24,7 @@ import EmptyState from '../components/EmptyState';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import LoadErrorState from '../components/LoadErrorState';
 import Button from '../components/Button';
+import { Skeleton } from '../components/Skeleton';
 import RatingButtons from '../components/RatingButtons';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -52,6 +54,10 @@ export default function CaughtScreen() {
   const storeSets = useFestivalDataStore((s) => s.sets) as FestivalSet[];
   const storeDays = useFestivalDataStore((s) => s.days);
   const storeStages = useFestivalDataStore((s) => s.stages);
+  const festivals = useFestivalDataStore((s) => s.festivals);
+  const festivalsLoading = useFestivalDataStore((s) => s.isLoading);
+  const festivalsError = useFestivalDataStore((s) => s.error);
+  const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
   const userId = useAuthStore((s) => s.user?.id);
   const festivalId = festivalParam || currentFestival?.id;
   const isCurrent = !!festivalId && festivalId === currentFestival?.id;
@@ -163,6 +169,18 @@ export default function CaughtScreen() {
   const header = <Stack.Screen options={{ title: 'What you caught', headerShown: true }} />;
 
   if (!festivalId) {
+    if (festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError }) === 'error') {
+      return (
+        <View style={styles.screen}>
+          {header}
+          <LoadErrorState
+            title={COPY.festivalLoad.errorTitle}
+            message={festivalsError ?? COPY.festivalLoad.errorBody}
+            action={{ label: COPY.festivalLoad.retry, onPress: () => void loadFestivals().catch(() => {}) }}
+          />
+        </View>
+      );
+    }
     return (
       <View style={styles.screen}>
         {header}
@@ -206,9 +224,11 @@ export default function CaughtScreen() {
 
   if (!data || !checklist) {
     return (
-      <View style={[styles.screen, styles.centered]}>
+      <View style={styles.screen}>
         {header}
-        <ActivityIndicator color={t.colors.accent.aqua} />
+        <View style={styles.content} accessible accessibilityRole="progressbar" accessibilityLabel="Loading your sets" accessibilityState={{ busy: true }}>
+          <Skeleton card height={96} />
+        </View>
       </View>
     );
   }
@@ -268,7 +288,7 @@ export default function CaughtScreen() {
                   <Button
                     label="Saw it"
                     variant={item.caught === true ? 'primary' : 'secondary'}
-                    accessibilityLabel={`Saw ${artist}`}
+                    accessibilityLabel={`Saw it, ${artist}`}
                     accessibilityState={{ selected: item.caught === true }}
                     onPress={() => toggle(true, 'Marked as seen')}
                     style={styles.button}
@@ -276,7 +296,7 @@ export default function CaughtScreen() {
                   <Button
                     label="Missed it"
                     variant={item.caught === false ? 'primary' : 'secondary'}
-                    accessibilityLabel={`Missed it ${artist}`}
+                    accessibilityLabel={`Missed it, ${artist}`}
                     accessibilityState={{ selected: item.caught === false }}
                     onPress={() => toggle(false, 'Marked as missed')}
                     style={styles.button}
@@ -339,6 +359,11 @@ export default function CaughtScreen() {
                 },
               }}
             />
+          ) : null}
+          {!isCurrent && !detail && !detailError ? (
+            <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading the lineup" accessibilityState={{ busy: true }}>
+              <Skeleton card height={64} />
+            </View>
           ) : null}
           {query.trim() && !detailError && results.length === 0 && (isCurrent || detail) ? (
             <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -426,7 +451,6 @@ export default function CaughtScreen() {
 
 const useStyles = makeStyles((t) => ({
   screen: { flex: 1, backgroundColor: t.colors.bg.primary },
-  centered: { alignItems: 'center', justifyContent: 'center' },
   content: { padding: t.spacing[4], gap: t.spacing[2] },
   top: { gap: t.spacing[1], marginBottom: t.spacing[2] },
   subtitle: { ...typeStyle('body'), color: t.colors.text.secondary },
