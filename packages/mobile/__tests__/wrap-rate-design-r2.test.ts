@@ -40,6 +40,10 @@ describe('wrap and rate design sweep round 2 source guards', () => {
     expect(wrap.match(/await fallBackToText\(e, shareText\)/g)).toHaveLength(2);
   });
 
+  it('the rated list is capped with a Show all control', () => {
+    expect(wrap).toContain('allSorted.slice(0, RATED_PREVIEW_ROWS)');
+  });
+
   it('crew superlatives wrap instead of truncating', () => {
     expect(wrap).not.toMatch(/styles\.superValue\} numberOfLines/);
     expect(wrap).toContain('sharedSets.slice(0, 3)');

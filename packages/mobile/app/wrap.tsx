@@ -66,6 +66,7 @@ export default function WrapScreen() {
   const [sharing, setSharing] = useState(false);
   const [cardIndex, setCardIndex] = useState(0);
   const [reachedEnd, setReachedEnd] = useState(false);
+  const [showAllRated, setShowAllRated] = useState(false);
   // Bumped by the error-state "Try again" action and after a crew album save.
   const [reloadKey, setReloadKey] = useState(0);
   const posterRef = useRef<HostInstance>(null);
@@ -334,7 +335,7 @@ export default function WrapScreen() {
         {allSorted.length > 0 ? (
           <View>
             <SectionLabel>Everything you rated</SectionLabel>
-            {allSorted.map((s) => (
+            {(showAllRated ? allSorted : allSorted.slice(0, RATED_PREVIEW_ROWS)).map((s) => (
               <View key={s.setId} style={styles.allRow}>
                 <RatingTag rating={s.rating} compact />
                 <View style={styles.allArtistCell}>
@@ -345,6 +346,13 @@ export default function WrapScreen() {
                 </Text>
               </View>
             ))}
+            {allSorted.length > RATED_PREVIEW_ROWS ? (
+              <Button
+                label={showAllRated ? 'Show fewer' : `Show all ${allSorted.length}`}
+                variant="ghost"
+                onPress={() => setShowAllRated((v) => !v)}
+              />
+            ) : null}
           </View>
         ) : null}
 
@@ -513,6 +521,9 @@ function RatingTag({ rating, compact = false }: { rating: number; compact?: bool
     </View>
   );
 }
+
+/** Rows of "Everything you rated" shown before the Show all control. */
+const RATED_PREVIEW_ROWS = 10;
 
 const POSTER_W = 1080;
 const POSTER_H = 1920;
