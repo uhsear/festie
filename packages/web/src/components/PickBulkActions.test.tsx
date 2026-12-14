@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import type { FestivalSet } from '@festie/shared/types';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 
 const festivalState: Record<string, unknown> = {};
 vi.mock('@festie/shared/stores', () => ({
@@ -68,5 +68,27 @@ describe('PickBulkActions', () => {
       { key: 'stage-st1', label: 'Main Stage', setIds: ['s1', 's2'] },
       'want-to-see',
     );
+  });
+
+  it('keeps the "Add as" label outside the radiogroup', () => {
+    render(<PickBulkActions />);
+    fireEvent.click(screen.getByRole('button', { name: /^Bulk add picks/ }));
+    expect(screen.getByRole('radiogroup').contains(screen.getByText('Add as'))).toBe(false);
+  });
+
+  it('shows Spotify attribution under By genre only when Spotify content is shown', () => {
+    render(<PickBulkActions />);
+    fireEvent.click(screen.getByRole('button', { name: /^Bulk add picks/ }));
+    expect(screen.queryByTestId('spotify-attribution')).not.toBeInTheDocument();
+    cleanup();
+    festivalState.sets = [
+      makeFestivalSet({
+        id: 's1', festivalId: 'f1', stageId: 'st1', dayIndex: 0, artist: 's1', createdAt: '', updatedAt: '',
+        artists: [{ id: 'a1', name: 's1', genres: ['House'], links: { spotify: 'https://open.spotify.com/artist/abc123' } }],
+      }),
+    ];
+    render(<PickBulkActions />);
+    fireEvent.click(screen.getByRole('button', { name: /^Bulk add picks/ }));
+    expect(screen.getByTestId('spotify-attribution')).toBeInTheDocument();
   });
 });

@@ -47,4 +47,16 @@ describe('DetailCrewSection', () => {
     await user.click(screen.getByRole('button', { name: 'View as Ana' }));
     expect(onViewAs).toHaveBeenCalledWith('p2');
   });
+
+  it('names each person once: the avatar image is decorative', () => {
+    const { container } = render(
+      <DetailCrewSection
+        title="Who"
+        others={[{ profileId: 'p1', name: 'Alex', avatar: 'https://example.com/a.png', priority: 'must' }]}
+        crewNotes={[]}
+      />,
+    );
+    expect(container.querySelector('img')).toHaveAttribute('alt', '');
+    expect(container.querySelector('[title]')).toBeNull();
+  });
 });
