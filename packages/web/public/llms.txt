@@ -3,7 +3,7 @@
 Festie (https://festie.us) is a festival planner web app: browse a festival's
 lineup, save Must See / Want to See / Maybe picks, spot clashing set times, and
 plan together with your crew. Guests can browse the schedule and previews;
-signing in unlocks saved picks, crew planning, and the post-festival Wrap recap.
+signing in unlocks saved picks, crew planning, and Festival Wrap, the post-festival summary.
 
 ## Key routes
 
@@ -11,7 +11,7 @@ signing in unlocks saved picks, crew planning, and the post-festival Wrap recap.
 - /grid — schedule by stage and time
 - /picks — your saved picks (sign in required)
 - /crew — plan with your crew (sign in required)
-- /wrap — post-festival recap (after the festival ends)
+- /wrap — Festival Wrap, the post-festival summary (after the festival ends)
 - /account — profile and settings
 - /delete-account — how to delete your account (public page, no sign-in needed)
 - /login, /register — authentication

@@ -65,7 +65,7 @@ describe('push-sw.js', () => {
     const waits: Promise<unknown>[] = [];
     ctx.listeners.push!({ data: { json: () => ({ title: 'A' }) }, waitUntil: (p: Promise<unknown>) => waits.push(p) });
     await Promise.all(waits);
-    expect(ctx.showNotification.mock.calls[0]![1]).toMatchObject({ badge: '/icons/badge-96.png' });
+    expect(ctx.showNotification.mock.calls[0]![1]).toMatchObject({ badge: '/icons/badge-96.png', lang: 'en' });
   });
 
   it('tells open windows a push arrived so the inbox can refresh', async () => {

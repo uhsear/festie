@@ -15,6 +15,10 @@ function applyTheme(theme: ThemePreference): void {
   root.style.colorScheme = theme === 'daylight' ? 'light' : 'dark';
   const ground = theme === 'daylight' ? colorsDaylight.bg.primary : colors.bg.primary;
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', ground));
+  // iOS standalone ignores theme-color: white status text needs the dark Stage ground, so Daylight takes `default`.
+  document
+    .querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+    ?.setAttribute('content', theme === 'daylight' ? 'default' : 'black-translucent');
 }
 
 /** Keep the document in step with the persisted theme preference, and with the OS scheme in Match system mode. */

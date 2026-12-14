@@ -18,6 +18,7 @@ self.addEventListener('push', (event) => {
       icon: '/icons/icon-192.png',
       // Android Chrome masks this to a white silhouette; without it the status bar shows a generic glyph.
       badge: '/icons/badge-96.png',
+      lang: 'en',
     }).then(async () => {
       // Tell open pages so they can refresh the inbox and the bell count.
       const windows = await self.clients.matchAll({ type: 'window' });
