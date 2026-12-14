@@ -27,8 +27,7 @@ import SectionLabel from '../SectionLabel';
 import CrewMyDays from '../CrewMyDays';
 import CrewLockRow from '../CrewLockRow';
 import MemberDayChips from '../MemberDayChips';
-import { useState, type Dispatch, type ReactElement, type ReactNode, type SetStateAction } from 'react';
-import CrewFacesRow from './CrewFacesRow';
+import { useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
 import MemberSafetySheet from './MemberSafetySheet';
 import { useStyles } from './styles';
 
@@ -53,7 +52,6 @@ interface CrewMembersTabProps {
   handleSaveTotem: (crewId: string) => Promise<void>;
   handleShareInvite: (code: string, crewName: string) => void;
   handleTransfer: (crewId: string, member: CrewMember) => void;
-  inviteCard: ReactNode;
   inviteExpiry: ReturnType<typeof formatInviteExpiry>;
   isOwner: boolean;
   managingMemberId: string | null;
@@ -101,7 +99,6 @@ export default function CrewMembersTab({
   handleSaveTotem,
   handleShareInvite,
   handleTransfer,
-  inviteCard,
   inviteExpiry,
   isOwner,
   managingMemberId,
@@ -147,7 +144,7 @@ export default function CrewMembersTab({
       refreshControl={crewRefreshControl}
       renderItem={({ item }) => {
         const rowIsOwner = memberIsOwner(item, crew.owner);
-        const displayName = item.name || 'Member';
+        const displayName = item.name || item.username || 'Member';
         const isSelf = item.userId === user.id;
         // Owners may manage other members (kick + transfer). Force-add and
         // these controls hit admin-gated shared store actions.
@@ -190,10 +187,6 @@ export default function CrewMembersTab({
                   <Text style={styles.manageButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>Manage</Text>
                   <Ionicons name={managing ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.accent.aqua} />
                 </TouchableOpacity>
-              ) : rowIsOwner ? (
-                <View accessible accessibilityLabel="Owner">
-                  <Ionicons name="star" size={t.iconSize.sm} color={t.colors.aquaAlpha[40]} />
-                </View>
               ) : null}
             </View>
             {canManage && managing ? (
@@ -207,8 +200,6 @@ export default function CrewMembersTab({
       }}
       ListHeaderComponent={
         <View style={styles.membersHeader}>
-          <CrewFacesRow />
-          {inviteCard ? <View style={styles.inviteCardSpacer}>{inviteCard}</View> : null}
           {crew.inviteCode ? (
             <View style={styles.inviteBar}>
               <Ionicons name="key-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
@@ -438,6 +429,7 @@ export default function CrewMembersTab({
             forceAddOpen ? (
               <View style={styles.forceAddBox}>
                 <Text style={styles.formLabel}>Username</Text>
+                <Text style={styles.formHint}>Admin only.</Text>
                 <TextInput
                   style={styles.input}
                   placeholder="username"
@@ -459,7 +451,7 @@ export default function CrewMembersTab({
                     }}
                     activeOpacity={0.8}
                     accessibilityRole="button"
-                    accessibilityLabel="Cancel force-add"
+                    accessibilityLabel="Cancel adding member"
                   >
                     <Text style={styles.outlineButtonText}>Cancel</Text>
                   </TouchableOpacity>
@@ -467,7 +459,7 @@ export default function CrewMembersTab({
                     label={forceAddBusy ? 'Adding…' : 'Add'}
                     onPress={() => handleForceAdd(crew.id)}
                     disabled={forceAddBusy || !forceAddName.trim()}
-                    accessibilityLabel="Confirm force-add"
+                    accessibilityLabel="Add member"
                     style={styles.flexButton}
                   />
                 </View>
@@ -479,10 +471,10 @@ export default function CrewMembersTab({
                 onPress={() => setForceAddOpen(true)}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel="Add member by username (admin)"
+                accessibilityLabel="Add member by username, admin only"
               >
                 <Ionicons name="person-add-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                <Text style={styles.overlapToggleText}>Add member by username (admin)</Text>
+                <Text style={styles.overlapToggleText}>Add member by username</Text>
               </TouchableOpacity>
             )
           ) : null}

@@ -61,7 +61,7 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
               return (
                 <>
                   <span className="ml-0.5 w-1.5 h-1.5 shrink-0 rounded-full bg-accent-aqua" aria-hidden="true" />
-                  <span className="sr-only">, unsettled balance</span>
+                  <span className="sr-only">, needs attention</span>
                 </>
               );
             }

@@ -98,7 +98,8 @@ export default function SosControl({ crewId, bottomInset = 0 }: SosControlProps)
         style={s.button}
         delayLongPress={SOS_CONTROL.holdMs}
         onPressIn={() => {
-          hold.value = reduceMotion ? 1 : withTiming(1, { duration: SOS_CONTROL.holdMs, easing: Easing.linear });
+          // Reduce motion leaves the ring empty: a full ring on touch would claim the hold had finished.
+          hold.value = reduceMotion ? 0 : withTiming(1, { duration: SOS_CONTROL.holdMs, easing: Easing.linear });
         }}
         onPressOut={release}
         onLongPress={confirmRaise}
@@ -112,6 +113,11 @@ export default function SosControl({ crewId, bottomInset = 0 }: SosControlProps)
         accessibilityLabel={SOS_CONTROL.name}
         accessibilityHint={SOS_CONTROL.hint}
         accessibilityState={{ disabled: raising, busy: raising }}
+        accessibilityActions={[{ name: 'activate', label: SOS_CONTROL.name }]}
+        onAccessibilityAction={(e) => {
+          // Voice Control, Switch Control and keyboards cannot hold: they open the confirm instead.
+          if (e.nativeEvent.actionName === 'activate') confirmRaise();
+        }}
       >
         <Svg width={SIZE} height={SIZE} viewBox="0 0 64 64" style={s.ring} pointerEvents="none">
           <AnimatedCircle

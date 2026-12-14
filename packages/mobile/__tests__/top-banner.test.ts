@@ -17,9 +17,10 @@ describe('headerTopPadding (FU-P56)', () => {
 });
 
 describe('top banner tap targets (FU-P56)', () => {
-  it('grows the compact SOS strip and the failed-sync bar to 44 pt only over a header that pads below them, with no hitSlop', () => {
+  it('always grows the compact SOS strip to 44 pt; the failed-sync bar only over a header that pads below it; no hitSlop', () => {
     const sos = read('components/SosBanner.tsx');
-    expect(sos).toContain('headerPadsBelow && { minHeight: topInset + MIN_TAP_TARGET }');
+    expect(sos).toContain('minHeight: topInset + MIN_TAP_TARGET');
+    expect(sos).not.toContain('headerPadsBelow');
     expect(sos).toContain('const MIN_TAP_TARGET = 44');
     expect(sos).not.toContain('hitSlop');
     const offline = read('components/OfflineBanner.tsx');
@@ -31,7 +32,6 @@ describe('top banner tap targets (FU-P56)', () => {
 describe('native stack headers (FU-P56)', () => {
   it('only ScreenHeader registers as padding below the overlay', () => {
     expect(read('components/ScreenHeader.tsx')).toContain('useAddPaddedHeader()');
-    expect(read('components/SosBanner.tsx')).toContain('useHeaderPadsBelowBanner()');
     expect(read('components/OfflineBanner.tsx')).toContain('useHeaderPadsBelowBanner()');
   });
 });

@@ -69,7 +69,16 @@ export default function CrewNoCrewView({
         </Text>
       ) : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? (
+        <Text
+          style={styles.error}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="assertive"
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+        >
+          {error}
+        </Text>
+      ) : null}
 
       <CreateCrewForm autoFocus={pendingStart === 'create'} />
 

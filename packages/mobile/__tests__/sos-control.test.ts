@@ -17,8 +17,13 @@ describe('the one SOS control (DP-38)', () => {
     expect(control).toContain("addEventListener('screenReaderChanged'");
   });
 
+  it('offers an activate action so Voice Control, Switch Control and keyboards need no hold', () => {
+    expect(control).toContain("accessibilityActions={[{ name: 'activate'");
+    expect(control).toContain("actionName === 'activate'");
+  });
+
   it('gates the hold ring and the alert pulse on Reduce Motion', () => {
-    expect(control).toContain('reduceMotion ? 1 : withTiming(1');
+    expect(control).toContain('reduceMotion ? 0 : withTiming(1');
     expect(control).toContain('!alerting || reduceMotion');
   });
 

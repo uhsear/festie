@@ -32,10 +32,17 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
 
+  const focusTrigger = () => wrapRef.current?.querySelector<HTMLElement>('button')?.focus();
+
   useEffect(() => {
     if (!menuOpen) return;
     const close = () => setMenuOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    panelRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      close();
+      focusTrigger();
+    };
     const onDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (!wrapRef.current?.contains(target) && !panelRef.current?.contains(target)) close();
@@ -58,6 +65,25 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
       setAnchor({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
     }
     setMenuOpen((o) => !o);
+  };
+
+  // Arrow keys, Home and End move between items; Tab leaves the menu and closes it.
+  const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Tab') {
+      setMenuOpen(false);
+      return;
+    }
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const target =
+      e.key === 'ArrowDown' ? (at + 1) % items.length
+      : e.key === 'ArrowUp' ? (at - 1 + items.length) % items.length
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? items.length - 1
+      : -1;
+    if (target < 0) return;
+    e.preventDefault();
+    items[target]?.focus();
   };
 
   const setBlocked = async (block: boolean) => {
@@ -90,13 +116,16 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
         <div
           ref={panelRef}
           id={panelId}
-          role="group"
+          role="menu"
+          tabIndex={-1}
           aria-label={label}
+          onKeyDown={onMenuKeyDown}
           style={{ top: anchor.top, right: anchor.right }}
           className="fixed z-(--z-dropdown) min-w-36 rounded-md border border-border-light bg-bg-secondary shadow-2xl py-1"
         >
           <button
             type="button"
+            role="menuitem"
             className={itemClass}
             onClick={() => {
               setMenuOpen(false);
@@ -107,6 +136,7 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
           </button>
           <button
             type="button"
+            role="menuitem"
             className={itemClass}
             onClick={() => {
               setMenuOpen(false);

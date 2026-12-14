@@ -76,6 +76,9 @@ const IOS_NATIVE_TAB_BAR_HEIGHT = 49;
 // How often to retry a failed crew load while the error is showing.
 const CREW_ERROR_RETRY_MS = 30_000;
 
+/** Same fallback chain as web, so two unnamed members still read differently in alerts. */
+const memberName = (m: CrewMember, fallback: string) => m.name || m.username || fallback;
+
 export default function CrewScreen() {
   const t = useTokens();
   const styles = useStyles();
@@ -519,7 +522,7 @@ export default function CrewScreen() {
       setShowOverlap(true);
     } catch (e) {
       setError(null);
-      setOverlapError(mapErrorToUserMessage(e, 'Couldn’t load schedule overlap'));
+      setOverlapError(mapErrorToUserMessage(e, "Couldn't load schedule overlap"));
     } finally {
       setOverlapBusy(false);
     }
@@ -540,8 +543,8 @@ export default function CrewScreen() {
 
   const handleKick = (crewId: string, member: CrewMember) => {
     const crewName = crews.find((c) => c.id === crewId)?.name ?? 'this crew';
-    const notice = exitNotice(crewId, member.userId, member.name || member.username || 'This member', 'remove');
-    Alert.alert('Remove member', withNotice(removeMemberConfirmMessage(member.name || 'this member', crewName), notice), [
+    const notice = exitNotice(crewId, member.userId, memberName(member, 'This member'), 'remove');
+    Alert.alert('Remove member', withNotice(removeMemberConfirmMessage(memberName(member, 'this member'), crewName), notice), [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -549,7 +552,7 @@ export default function CrewScreen() {
         onPress: async () => {
           try {
             await kickMember(crewId, member.userId);
-            showNotice(crewCopy.removed(member.name || 'member'));
+            showNotice(crewCopy.removed(memberName(member, 'member')));
           } catch (err) {
             Sentry.captureException(err);
             // Error is set in the store.
@@ -562,7 +565,7 @@ export default function CrewScreen() {
   const handleTransfer = (crewId: string, member: CrewMember) => {
     Alert.alert(
       'Transfer ownership',
-      `Make ${member.name || 'this member'} the crew owner? You will become a regular member.`,
+      `Make ${memberName(member, 'this member')} the crew owner? You will become a regular member.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -571,7 +574,7 @@ export default function CrewScreen() {
           onPress: async () => {
             try {
               await transferOwnership(crewId, member.userId);
-              showNotice(crewCopy.transferred(member.name || 'Member'));
+              showNotice(crewCopy.transferred(memberName(member, 'Member')));
             } catch (err) {
               Sentry.captureException(err);
               // Error is set in the store.
@@ -645,7 +648,8 @@ export default function CrewScreen() {
 
   const handleHandOver = async (crew: Crew, members: CrewMember[], newOwnerId: string) => {
     if (handOverBusy) return;
-    const name = members.find((m) => m.userId === newOwnerId)?.name || 'Member';
+    const target = members.find((m) => m.userId === newOwnerId);
+    const name = target ? memberName(target, 'Member') : 'Member';
     setError(null);
     setHandOverBusy(true);
     try {
@@ -912,7 +916,6 @@ export default function CrewScreen() {
           handleSaveTotem={handleSaveTotem}
           handleShareInvite={handleShareInvite}
           handleTransfer={handleTransfer}
-          inviteCard={inviteCard}
           inviteExpiry={inviteExpiry}
           isOwner={isOwner}
           managingMemberId={managingMemberId}

@@ -24,24 +24,37 @@ describe('MemberSafetyMenu', () => {
   it('offers Report and Block for an unblocked member', async () => {
     renderMenu();
     await openMenu();
-    expect(screen.getByRole('button', { name: 'Report' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Block' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Report' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Block' })).toBeInTheDocument();
     expect(screen.queryByText('Blocked')).not.toBeInTheDocument();
   });
 
   it('renders the panel outside the member row so later rows cannot cover it', async () => {
     const { container } = renderMenu();
     await openMenu();
-    const panel = screen.getByRole('group', { name: 'Report or block: Bob' });
+    const panel = screen.getByRole('menu', { name: 'Report or block: Bob' });
     expect(container.contains(panel)).toBe(false);
     expect(screen.getByRole('button', { name: 'Report or block: Bob' })).toHaveAttribute('aria-controls', panel.id);
+  });
+
+  it('focuses the first item, moves with arrow keys and returns focus to the trigger on Escape', async () => {
+    renderMenu();
+    await openMenu();
+    expect(screen.getByRole('menuitem', { name: 'Report' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Block' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Report' })).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Report or block: Bob' })).toHaveFocus();
   });
 
   it('asks for confirmation, then blocks and shows a toast', async () => {
     svc.blockUser.mockResolvedValue(undefined);
     renderMenu();
     await openMenu();
-    await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Block' }));
     expect(svc.blockUser).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Block' }));
@@ -55,7 +68,7 @@ describe('MemberSafetyMenu', () => {
     renderMenu();
     expect(screen.getByText('Blocked')).toBeInTheDocument();
     await openMenu();
-    await userEvent.click(screen.getByRole('button', { name: 'Unblock' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Unblock' }));
     expect(svc.unblockUser).toHaveBeenCalledWith('u2', 'c1');
     expect(toast).toHaveBeenCalledWith('Member unblocked', 'success');
   });
@@ -64,7 +77,7 @@ describe('MemberSafetyMenu', () => {
     svc.blockUser.mockRejectedValue(new ApiClientError('nope', 500));
     renderMenu();
     await openMenu();
-    await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Block' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Block' }));
     expect(toastError).toHaveBeenCalled();

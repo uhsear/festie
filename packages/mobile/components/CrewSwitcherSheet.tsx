@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Sentry from '@sentry/react-native';
 import { router } from 'expo-router';
-import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
+import { useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import {
   groupCrewsByFestival,
   memberCountLabel,
@@ -67,7 +68,10 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
 
   const pick = (id: string) => {
     haptics.select();
-    selectCrew(id).catch(() => {});
+    selectCrew(id).catch((err) => {
+      Sentry.captureException(err);
+      useUIStore.getState().showToast("Couldn't select crew. Try again.", { kind: 'error' });
+    });
     onClose();
   };
 
