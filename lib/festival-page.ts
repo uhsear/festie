@@ -140,6 +140,7 @@ const PAGE_STYLE = `
     .fp-line { font-size: 1rem; color: var(--ds-text-secondary); margin-top: 0.5rem; }
     .fp-header .ds-cta { margin-top: 1.25rem; }
     .fp-hint { font-size: 0.875rem; color: var(--ds-text-secondary); margin-top: 0.5rem; }
+    .fp-ended { font-size: 1rem; font-weight: 600; color: var(--ds-text-primary); margin: 1rem 0; }
     .fp-section { margin-bottom: 1.5rem; }
     h2 { font-size: 1.125rem; line-height: 1.3; margin-bottom: 0.75rem; }
     .fp-date { font-weight: 500; color: var(--ds-text-secondary); font-size: 0.875rem; margin-left: 0.5rem; }
@@ -237,6 +238,8 @@ export function renderFestivalPage({
   const hasSets = (festival.days || []).some((day: any) => (day?.sets || []).length > 0);
   const description = `${hasSets ? 'Lineup and set times' : 'Lineup'} for ${name}${dateRange ? ` · ${dateRange}` : ''}${location ? ` · ${location}` : ''}. Plan your days with Festie.`;
   const placeLine = [dateRange, location].filter(Boolean).join(' · ');
+  // Archived festivals keep their public page as a read-only record (owner decision 2026-12-14).
+  const archived = Boolean(festival.archivedAt);
   const days = buildFestivalPageDays(festival);
   const stages = (festival.stages || []) as any[];
   const stagesHtml = stages.length
@@ -301,10 +304,15 @@ ${PAGE_STYLE}
     <header class="fp-header">
       ${brandLinkHtml('horizontal', '/')}
       <h1>${escapeHtml(name)}</h1>
-${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}      <a class="ds-cta" href="${escapeHtml(appUrl)}">Plan your days in Festie</a>
+${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
+  archived
+    ? `      <p class="fp-ended" role="status">This festival has ended. The lineup stays here as a record.</p>
+      <a class="ds-cta" href="${escapeHtml(appUrl)}">See it in Festie</a>
+`
+    : `      <a class="ds-cta" href="${escapeHtml(appUrl)}">Plan your days in Festie</a>
       <p class="fp-hint">Pick sets, see clashes and plan with your crew. You can start without an account.</p>
       <p class="fp-hint"><a class="fp-link" href="${escapeHtml(followUrl)}">Get alerts (free account)</a></p>
-      <p class="fp-hint">${escapeHtml(festivalTimeZoneLine(festival))}</p>
+`}      <p class="fp-hint">${escapeHtml(festivalTimeZoneLine(festival))}</p>
     </header>
     ${stagesHtml}
     ${daysHtml}
@@ -314,7 +322,7 @@ ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}   
 </html>`;
 }
 
-/** The one 404 page for drafts, archived festivals and unknown slugs, so a 404 reveals nothing. */
+/** The one 404 page for drafts, deleted festivals and unknown slugs, so a 404 reveals nothing. */
 export function renderFestivalNotFoundPage(_origin: string) {
   return `<!DOCTYPE html>
 <html lang="en">

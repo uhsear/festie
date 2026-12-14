@@ -224,7 +224,7 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(html.indexOf('11:00 PM') < html.indexOf('1:00 AM'));
   });
 
-  it('gives drafts, archived and unknown slugs one identical 404', async () => {
+  it('gives drafts, deleted and unknown slugs one identical 404', async () => {
     const unknown = await getPage(buildDeps({ publicId: null }).deps, 'no-such-festival');
     const vanished = await getPage(buildDeps({ festival: null }).deps, 'edc-orlando-2026');
     for (const res of [unknown, vanished]) {
@@ -279,6 +279,19 @@ describe('festival page: GET /f/:slug', () => {
     const noGeo: string = (await getPage(buildDeps({ festival }).deps, 'a'))._sent;
     assert.ok(noGeo.includes('"@type":"Place"'));
     assert.ok(!noGeo.includes('"geo"'));
+  });
+
+  it('keeps an archived festival public as a read-only record with an ended notice and no planning prompts', async () => {
+    const html: string = (await getPage(buildDeps({ festival: { ...FESTIVAL, archivedAt: '2026-12-14T20:27:12.441Z' } }).deps, 'edc-orlando-2026'))._sent;
+    assert.ok(html.includes('This festival has ended. The lineup stays here as a record.'));
+    assert.ok(html.includes('>See it in Festie</a>'));
+    assert.ok(!html.includes('Plan your days in Festie</a>'));
+    assert.ok(!html.includes('Get alerts'));
+    assert.ok(!html.includes('You can start without an account.'));
+    assert.ok(html.includes('<h2>Stages</h2>'));
+    const live: string = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent;
+    assert.ok(!live.includes('This festival has ended.'));
+    assert.ok(live.includes('Plan your days in Festie</a>'));
   });
 
   it('shows empty states: no days, no stages, no dates', async () => {
