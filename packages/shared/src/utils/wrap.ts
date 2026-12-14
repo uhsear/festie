@@ -105,7 +105,7 @@ export function summarizePlan(
 }
 
 /** Tab labels for the personal and crew wrap views, one pair for web and mobile. */
-export const WRAP_TAB_LABELS = { me: 'My wrap', crew: 'Crew wrap' } as const;
+export const WRAP_TAB_LABELS = { me: 'My wrap', crew: 'Crew Wrap' } as const;
 
 /** Hero number, label and detail line of the personal wrap, so web and mobile show the same figures. */
 export function personalWrapHero(data: WrapResponse): { value: number; label: string; detail: string } {

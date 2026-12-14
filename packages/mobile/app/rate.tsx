@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, findNodeHandle, ScrollView, Text, TouchableOpacity, View, type HostInstance } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchWrap, isApiClientError, markCaught } from '@festie/shared/services';
-import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
+import { fetchWrap, isApiClientError, mapErrorToUserMessage, markCaught } from '@festie/shared/services';
+import { COPY, WRAP_STATE_COPY, signInTo } from '@festie/shared/constants';
 import { useFestival } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
@@ -19,6 +19,8 @@ import { useHaptics } from '../hooks/useHaptics';
 import { ArtistNameInline } from '../components/ArtistName';
 import { safeStageColor } from '../lib/stageColor';
 
+const LOAD_ERROR_FALLBACK = 'Something went wrong loading your sets.';
+
 type Loaded = { festival: WrapFestival; sets: WrapPlannedSet[] };
 
 function metaLine(set: WrapPlannedSet, festival: WrapFestival): string {
@@ -29,9 +31,16 @@ function metaLine(set: WrapPlannedSet, festival: WrapFestival): string {
 /**
  * "Rate your night" — the picked sets that have ended and are not rated yet,
  * one at a time. The list is frozen on first load so rated sets do not vanish
- * from under the user mid-flow.
+ * from under the user mid-flow. The flow is keyed by festival, so a new festival starts from clean state.
  */
 export default function RateScreen() {
+  const { festival: festivalParam } = useLocalSearchParams<{ festival?: string }>();
+  const currentFestivalId = useFestivalDataStore((s) => s.currentFestival?.id);
+  const festivalId = festivalParam || currentFestivalId;
+  return <RateFlow key={festivalId ?? 'none'} festivalId={festivalId} />;
+}
+
+function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   const styles = useStyles();
   const t = useTokens();
   const router = useRouter();
@@ -39,12 +48,10 @@ export default function RateScreen() {
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
   const { getStageColor } = useFestival();
-  const { festival: festivalParam } = useLocalSearchParams<{ festival?: string }>();
-  const currentFestivalId = useFestivalDataStore((s) => s.currentFestival?.id);
-  const festivalId = festivalParam || currentFestivalId;
 
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState(LOAD_ERROR_FALLBACK);
   const [notFound, setNotFound] = useState(false);
   const [reload, setReload] = useState(0);
   const [index, setIndex] = useState(0);
@@ -55,7 +62,7 @@ export default function RateScreen() {
   const userId = useAuthStore((s) => s.user?.id);
 
   useEffect(() => {
-    if (!festivalId) return;
+    if (!festivalId || !userId) return;
     let cancelled = false;
     fetchWrap(festivalId)
       .then((res) => {
@@ -66,12 +73,13 @@ export default function RateScreen() {
       .catch((e: unknown) => {
         if (cancelled) return;
         setNotFound(isApiClientError(e) && e.status === 404);
+        setErrorMessage(isApiClientError(e) ? mapErrorToUserMessage(e, LOAD_ERROR_FALLBACK) : LOAD_ERROR_FALLBACK);
         setError(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [festivalId, reload]);
+  }, [festivalId, userId, reload]);
 
   useEffect(
     () => () => {
@@ -125,6 +133,20 @@ export default function RateScreen() {
       </TouchableOpacity>
     ) : null;
 
+  if (!userId) {
+    return (
+      <View style={styles.screen}>
+        {header}
+        <EmptyState
+          icon="musical-notes-outline"
+          title={COPY.auth.signInRequired}
+          message={signInTo('rate your sets')}
+          action={{ label: COPY.auth.signIn, onPress: () => router.push('/(auth)/login') }}
+        />
+      </View>
+    );
+  }
+
   if (!festivalId) {
     return (
       <View style={styles.screen}>
@@ -158,6 +180,7 @@ export default function RateScreen() {
         {header}
         <LoadErrorState
           title="Couldn't load your sets"
+          message={errorMessage}
           action={{
             label: 'Try again',
             onPress: () => {
@@ -231,7 +254,8 @@ export default function RateScreen() {
   const set = data.sets[index]!;
   const meta = metaLine(set, data.festival);
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + t.spacing[4] }]}
+      keyboardShouldPersistTaps="handled">
       {header}
       <Text style={styles.progress} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {data.festival.name}

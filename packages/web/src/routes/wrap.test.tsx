@@ -56,7 +56,7 @@ vi.mock('@festie/shared/utils', async (orig) => ({
     label: 'sets planned',
     detail: '',
   }),
-  WRAP_TAB_LABELS: { me: 'My wrap', crew: 'Crew wrap' },
+  WRAP_TAB_LABELS: { me: 'My wrap', crew: 'Crew Wrap' },
   wrapByline: () => null,
 }));
 vi.mock('../components/features/FestivalLoadError', () => ({ default: () => <p>load-error</p> }));
@@ -166,11 +166,11 @@ describe('WrapPage', () => {
     expect(carousel.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('names the tabs My wrap and Crew wrap', async () => {
+  it('names the tabs My wrap and Crew Wrap', async () => {
     mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
     renderPage();
     await screen.findByRole('tablist', { name: 'Wrap view' });
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['My wrap', 'Crew wrap']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['My wrap', 'Crew Wrap']);
   });
 
   it('shows one invite card, not a hero of zeros and two non-results, for a crew of one', async () => {
@@ -200,6 +200,15 @@ describe('WrapPage', () => {
     fireEvent.click(screen.getAllByRole('tab')[0]!);
     expect(await screen.findByText('carousel')).toBeTruthy();
     expect(screen.getByRole('tablist', { name: 'Wrap view' })).toBe(tabs);
+  });
+
+  it('labels each panel by the tab that controls it', async () => {
+    mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
+    renderPage();
+    const [me, crew] = await screen.findAllByRole('tab');
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(me!.id);
+    fireEvent.click(crew!);
+    await waitFor(() => expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(crew!.id));
   });
 
   describe('crew wrap with no data', () => {

@@ -287,7 +287,8 @@ export default function WrapScreen() {
             disabled={sharing}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Share this card"
+            accessibilityLabel={sharing ? 'Preparing your card' : 'Share this card'}
+            accessibilityState={{ busy: sharing, disabled: sharing }}
           >
             {sharing ? (
               <ActivityIndicator size="small" color={t.colors.text.onLightAccent} />
@@ -417,7 +418,7 @@ function WrapPending({ title, message, action }: { title: string; message: strin
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       />
-      <Text style={styles.pendingTitle}>{title}</Text>
+      <Text style={styles.pendingTitle} accessibilityRole="header">{title}</Text>
       <Text style={styles.pendingMessage}>{message}</Text>
       {action ? <Button label={action.label} onPress={action.onPress} style={styles.pendingAction} /> : null}
     </View>
@@ -597,6 +598,7 @@ function CrewWrapTab({
   // Bumped by the error-state "Try again" action to re-run the fetch (F40).
   const [reloadKey, setReloadKey] = useState(0);
   const [showMoney, setShowMoney] = useState(false);
+  const [showAllSets, setShowAllSets] = useState(false);
   const posterRef = useRef<HostInstance>(null);
 
   useEffect(() => {
@@ -672,6 +674,7 @@ function CrewWrapTab({
         icon="people-outline"
         title="No active crew"
         message="Join or select a crew to see your Crew Wrap."
+        action={{ label: 'Go to Crew', onPress: () => router.push('/(tabs)/crew') }}
       />
     );
   }
@@ -700,9 +703,9 @@ function CrewWrapTab({
         <View style={styles.headerBlock}>
           <View style={styles.kicker}>
             <Ionicons name="people" size={iconSize.compact} color={t.colors.accent.aqua} />
-            <Text style={styles.kickerText}>Crew Wrap</Text>
+            <Text style={styles.kickerText} accessibilityRole="header">Crew Wrap</Text>
           </View>
-          <Text style={styles.festivalName}>{crewName}</Text>
+          <Text style={styles.festivalName} accessibilityRole="header">{crewName}</Text>
           <Text style={styles.crewFestival}>{festivalName}</Text>
         </View>
 
@@ -722,7 +725,7 @@ function CrewWrapTab({
                 <Text style={styles.superLabel}>Most-overlapping taste</Text>
                 <Text style={styles.superValue}>{`${wrap.topOverlap.aName} + ${wrap.topOverlap.bName}`}</Text>
                 <Text style={styles.superSub}>
-                  {`${wrap.topOverlap.shared} shared favourite${wrap.topOverlap.shared === 1 ? '' : 's'}` +
+                  {`${wrap.topOverlap.shared} shared pick${wrap.topOverlap.shared === 1 ? '' : 's'}` +
                     (wrap.topOverlap.sharedSets.length ? ` · ${wrap.topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')}
                 </Text>
               </View>
@@ -756,7 +759,7 @@ function CrewWrapTab({
         {awardRows.length > 0 ? (
           <View>
             <SectionLabel>Crew awards</SectionLabel>
-            <View accessibilityRole="list" accessibilityLabel="Crew awards" style={styles.superlative}>
+            <View style={styles.superlative}>
               {awardRows.map((row) => (
                 <Text key={row.userId} style={styles.superSub} accessibilityLabel={`${row.name}, ${row.label}`}>
                   <Text style={styles.superValue}>{row.name}</Text> {row.label}
@@ -771,14 +774,21 @@ function CrewWrapTab({
         {wrap.setsSeenTogether.length > 0 ? (
           <View>
             <SectionLabel>Sets you saw together</SectionLabel>
-            {wrap.setsSeenTogether.slice(0, 10).map((set) => (
+            {(showAllSets ? wrap.setsSeenTogether : wrap.setsSeenTogether.slice(0, RATED_PREVIEW_ROWS)).map((set) => (
               <View key={set.setId} style={styles.allRow}>
                 <View style={styles.allArtistCell}>
                   <ArtistNameButton name={artistOf(set)} textStyle={styles.allArtistText} numberOfLines={2} />
                 </View>
-                <Text style={styles.seenCount}>{set.count} loved it</Text>
+                <Text style={styles.seenCount}>{set.count} of you loved it</Text>
               </View>
             ))}
+            {wrap.setsSeenTogether.length > RATED_PREVIEW_ROWS ? (
+              <Button
+                label={showAllSets ? 'Show fewer' : `Show all ${wrap.setsSeenTogether.length}`}
+                variant="ghost"
+                onPress={() => setShowAllSets((v) => !v)}
+              />
+            ) : null}
           </View>
         ) : null}
 
@@ -789,7 +799,7 @@ function CrewWrapTab({
               <View key={m.userId} style={styles.memberCard}>
                 <Text style={styles.memberName}>{m.name}</Text>
                 {m.topSets.length > 0 ? (
-                  <Text style={styles.memberPicks} numberOfLines={2}>
+                  <Text style={styles.memberPicks}>
                     {m.topSets.map((set, i) => (
                       <Text key={set.setId}>
                         {i > 0 ? ' · ' : ''}
@@ -830,7 +840,8 @@ function CrewWrapTab({
               disabled={sharing}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel="Share Crew Wrap"
+              accessibilityLabel={sharing ? 'Preparing your Crew Wrap' : 'Share Crew Wrap'}
+              accessibilityState={{ busy: sharing, disabled: sharing }}
             >
               {sharing ? (
                 <ActivityIndicator size="small" color={t.colors.text.onLightAccent} />

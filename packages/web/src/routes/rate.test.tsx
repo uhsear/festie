@@ -67,9 +67,10 @@ vi.mock('../components/features/RatingButtons', () => ({
   ),
 }));
 vi.mock('../components/ui/EmptyState', () => ({
-  default: ({ title, cta }: { title: string; cta?: { label: string; onClick: () => void } }) => (
+  default: ({ title, description, cta }: { title: string; description?: string; cta?: { label: string; onClick: () => void } }) => (
     <div>
       <h2>{title}</h2>
+      {description && <p>{description}</p>}
       {cta && <button onClick={cta.onClick}>{cta.label}</button>}
     </div>
   ),
@@ -226,6 +227,7 @@ describe('RatePage', () => {
     renderPage();
     expect(await screen.findByText("Couldn't load your sets")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByText('Something went wrong loading your sets.')).toBeInTheDocument();
   });
 
   it('says the festival is not found on a 404, not that there is nothing to rate', async () => {

@@ -16,6 +16,7 @@ import Skeleton from '../components/ui/Skeleton';
 import RatingButtons from '../components/features/RatingButtons';
 import SeenToggle from '../components/features/SeenToggle';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
+import { loadErrorMessage } from '../components/crew/loadErrorMessage';
 import { useToast } from '../lib/toastContext';
 import { useRouteFestivalId } from '../hooks/useRouteFestivalId';
 import { ArtistNameButton } from '../components/features/ArtistName';
@@ -130,6 +131,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
         headingLevel={1}
         icon={<Music className="w-9 h-9" aria-hidden="true" />}
         title="Couldn't load your sets"
+        description={loadErrorMessage(error, 'Something went wrong loading your sets.')}
         cta={{ label: 'Try again', onClick: () => refetch() }}
       />
     );
