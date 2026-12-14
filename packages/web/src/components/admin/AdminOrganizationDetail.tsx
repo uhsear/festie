@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, SearchX } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -16,6 +16,7 @@ import {
 import { organizerFestivalStatus, updateManageOrganization, type OrgRole } from '@festie/shared/services/organizer';
 import { useToast } from '../../lib/toastContext';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
 import { INPUT_CLASS } from './adminStyles';
@@ -46,6 +47,12 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
   const { toast, toastError } = useToast();
   const [, setAdminSearch] = useAdminSearch();
   const org = useOrganization(organizationId);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const loaded = Boolean(org.data);
+  // The list view that held focus is gone; land on the heading once the detail renders.
+  useEffect(() => {
+    if (loaded) headingRef.current?.focus();
+  }, [loaded, organizationId]);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<OrgRole>('owner');
   const [busy, setBusy] = useState(false);
@@ -121,9 +128,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
     return (
       <div className="space-y-4">
         {back}
-        <div role="status" className="py-12 text-center text-text-muted">
-          Loading organization…
-        </div>
+        <LoadingState label="Loading organization…" />
       </div>
     );
   }
@@ -154,7 +159,9 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
     <div className="space-y-6">
       {back}
       <div className="space-y-2">
-        <h2 className="type-heading text-text-primary break-words">{data.name}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="type-heading text-text-primary break-words focus:outline-none">
+          {data.name}
+        </h2>
         <p className="text-sm text-text-secondary">
           <span className="capitalize">{data.kind}</span>. Status: {statusText}. {verified ? 'Verified: it publishes without review.' : 'Not verified: every first publish needs your review.'}
         </p>
@@ -262,7 +269,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
                   <div className="min-w-0">
                     <p className="break-all text-sm text-text-primary">{p.email}</p>
                     <p className="text-xs text-text-muted">
-                      {p.role}.{' '}
+                      <span className="capitalize">{p.role}</span>.{' '}
                       {p.expired
                         ? 'Expired: they can no longer join with this invitation. Add them again to send a new one.'
                         : 'Joins when they sign in with this email and confirm it.'}

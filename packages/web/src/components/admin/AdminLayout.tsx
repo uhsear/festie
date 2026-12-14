@@ -76,7 +76,10 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
 
       <div className="flex flex-1">
         {/* Desktop sidebar */}
-        <nav aria-label="Admin sections" className="admin-desktop-sidebar border-r border-glass-border bg-bg-card/40">
+        <nav
+          aria-label="Admin sections"
+          className="admin-desktop-sidebar sticky top-16 self-start max-h-[calc(100vh-4rem)] overflow-y-auto border-r border-glass-border bg-bg-card/40"
+        >
           <div className="p-4 space-y-1">
             {tabs.map((tab) => (
               <button

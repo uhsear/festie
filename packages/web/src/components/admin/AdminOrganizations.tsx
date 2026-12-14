@@ -13,6 +13,7 @@ import {
 import { useToast } from '../../lib/toastContext';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import { cn } from '../../lib/utils';
 import { INPUT_CLASS } from './adminStyles';
 import { adminKeys, useOrganizations, useReviewQueue } from './adminQueries';
@@ -63,6 +64,13 @@ export default function AdminOrganizations() {
     if (linkedSection) setSection(linkedSection);
   }, [linkedSection]);
   const [openId, setOpenId] = useState<string | null>(null);
+  // Back unmounts the detail; focus returns to the row that opened it once the list is back.
+  const [returnToId, setReturnToId] = useState<string | null>(null);
+  useEffect(() => {
+    if (openId || !returnToId || orgs.isPending) return;
+    document.querySelector<HTMLElement>(`[data-org-open="${CSS.escape(returnToId)}"]`)?.focus();
+    setReturnToId(null);
+  }, [openId, returnToId, orgs.isPending]);
   const [status, setStatus] = useState('');
   const [ownerless, setOwnerless] = useState(false);
   const [name, setName] = useState('');
@@ -95,7 +103,10 @@ export default function AdminOrganizations() {
       <>
         <AdminOrganizationDetail
           organizationId={openId}
-          onBack={() => setOpenId(null)}
+          onBack={() => {
+            setReturnToId(openId);
+            setOpenId(null);
+          }}
           reauth={(run) => withReauth(run, askPassword, { retryWrongPassword: true })}
         />
         {reauthDialog}
@@ -181,9 +192,7 @@ export default function AdminOrganizations() {
             </div>
 
             {orgs.isPending ? (
-              <div role="status" className="py-12 text-center text-text-muted">
-                Loading organizations…
-              </div>
+              <LoadingState label="Loading organizations…" />
             ) : orgs.isError ? (
               <EmptyState
                 icon={<SearchX className="h-9 w-9" aria-hidden="true" />}
@@ -204,6 +213,7 @@ export default function AdminOrganizations() {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
+                        data-org-open={org.id}
                         onClick={() => setOpenId(org.id)}
                         className="min-h-11 text-left text-base font-semibold text-text-primary break-words underline-offset-2 hover:underline"
                       >
