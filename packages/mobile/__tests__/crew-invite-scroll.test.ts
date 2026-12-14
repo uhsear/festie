@@ -13,10 +13,11 @@ describe('crew invite card scrolls with the tab body', () => {
     expect(chrome).not.toContain('inviteCard');
   });
 
-  it('renders once in each of the four scroll bodies', () => {
-    const tabs = ['Members', 'Plan', 'Find', 'Money'].map((name) => read(`components/crew/Crew${name}Tab.tsx`));
+  it('renders once in each of the Plan, Find and Money scroll bodies, not on Members next to the invite bar', () => {
+    const tabs = ['Plan', 'Find', 'Money'].map((name) => read(`components/crew/Crew${name}Tab.tsx`));
     for (const tab of tabs) expect(tab.match(/\{inviteCard\}/g)?.length).toBe(1);
-    expect(src.match(/inviteCard=\{inviteCard\}/g)?.length).toBe(4);
+    expect(src.match(/inviteCard=\{inviteCard\}/g)?.length).toBe(3);
+    expect(read('components/crew/CrewMembersTab.tsx')).not.toContain('inviteCard');
   });
 
   it('sits after SOS on Find so SOS stays visible without scrolling', () => {

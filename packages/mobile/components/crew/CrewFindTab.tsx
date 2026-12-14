@@ -25,6 +25,7 @@ import CrewCheckIn from '../CrewCheckIn';
 import { BeaconRow } from '../BeaconModal';
 import { LowPowerIndicator } from '../LowPowerControls';
 import type { ReactElement, ReactNode } from 'react';
+import CrewFacesRow from './CrewFacesRow';
 import { useStyles } from './styles';
 
 interface CrewFindTabProps {
@@ -68,6 +69,7 @@ export default function CrewFindTab({
       {/* DC2: SOS must be reachable without any scroll — top of the pane,
           always visible the instant the Find tab opens. */}
       <CrewSos crewId={crew.id} currentUserId={user.id} />
+      <CrewFacesRow />
       {inviteCard}
       <CrewCheckIn crewId={crew.id} />
 

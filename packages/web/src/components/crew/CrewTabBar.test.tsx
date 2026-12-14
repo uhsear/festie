@@ -17,7 +17,7 @@ describe('CrewTabBar', () => {
   it('puts the open count and balance cue in the tab name', () => {
     render(<CrewTabBar activeTab="find" onTabChange={() => {}} badges={{ plan: 3, money: true }} />);
     expect(screen.getByRole('tab', { name: 'Plan, 3 open' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Money, unsettled balance' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Money, needs attention' })).toBeInTheDocument();
   });
 
   it('calls onTabChange with money', () => {

@@ -91,25 +91,25 @@ describe('MembersTab', () => {
 
   it('hides admin force-add section for non-admin users', () => {
     render(<MembersTab {...makeProps({ isAdmin: false })} />);
-    expect(screen.queryByText('Force Add')).not.toBeInTheDocument();
-    expect(screen.queryByText('Admin')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add member')).not.toBeInTheDocument();
+    expect(screen.queryByText('Admin only')).not.toBeInTheDocument();
   });
 
   it('shows admin force-add section for admin users', () => {
     render(<MembersTab {...makeProps({ isAdmin: true })} />);
-    expect(screen.getByText('Admin')).toBeInTheDocument();
-    expect(screen.getByText('Force Add')).toBeInTheDocument();
+    expect(screen.getByText('Admin only')).toBeInTheDocument();
+    expect(screen.getByText('Add member')).toBeInTheDocument();
   });
 
-  it('calls onForceAdd when admin clicks Force Add', async () => {
+  it('calls onForceAdd when admin clicks Add member', async () => {
     const user = userEvent.setup();
     const onForceAdd = vi.fn();
     render(<MembersTab {...makeProps({ isAdmin: true, onForceAdd })} />);
-    await user.click(screen.getByText('Force Add'));
+    await user.click(screen.getByText('Add member'));
     expect(onForceAdd).toHaveBeenCalledOnce();
   });
 
-  it('disables Force Add button when adminAddBusy is true', () => {
+  it('disables Add member button when adminAddBusy is true', () => {
     render(<MembersTab {...makeProps({ isAdmin: true, adminAddBusy: true })} />);
     const btn = screen.getByRole('button', { name: /adding/i });
     expect(btn).toBeDisabled();
@@ -206,7 +206,7 @@ describe('MembersTab', () => {
     expect(screen.getByText('28 of 30 members')).toBeInTheDocument();
   });
 
-  it('shows day chips with a group name for members who answered', () => {
+  it('shows day chips with per-day answers for members who answered', () => {
     useFestivalStore.setState({
       currentFestival: { id: 'f1' } as never,
       days: [
@@ -222,7 +222,7 @@ describe('MembersTab', () => {
       ],
     } as never);
     render(<MembersTab {...makeProps()} />);
-    expect(screen.getByRole('list', { name: 'Alice: going Friday; maybe Saturday' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Alice' })).toHaveTextContent('Fri, goingSat?, maybe');
     expect(screen.queryByRole('list', { name: /^Charlie/ })).not.toBeInTheDocument();
   });
 

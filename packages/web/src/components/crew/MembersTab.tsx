@@ -56,10 +56,10 @@ export default function MembersTab({
         <div className="py-1.5 px-2 rounded-md border border-border bg-bg-card flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs text-text-secondary">
             <UserPlus className="w-4 h-4" aria-hidden="true" />
-            <span className="font-semibold">Admin</span>
+            <span className="font-semibold">Admin only</span>
           </div>
           <Button variant="secondary" onClick={onForceAdd} disabled={adminAddBusy} className="!py-1 !px-2.5 text-xs">
-            {adminAddBusy ? 'Adding…' : 'Force Add'}
+            {adminAddBusy ? 'Adding…' : 'Add member'}
           </Button>
         </div>
       )}
