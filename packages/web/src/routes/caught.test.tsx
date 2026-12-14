@@ -10,9 +10,10 @@ const mocks = vi.hoisted(() => ({
   loadState: 'ready',
   search: { festival: 'f1' } as { festival?: string },
   markCaught: vi.fn(async () => ({})),
+  navigate: vi.fn(),
 }));
 
-vi.mock('@tanstack/react-router', () => ({ useSearch: () => mocks.search }));
+vi.mock('@tanstack/react-router', () => ({ useSearch: () => mocks.search, useNavigate: () => mocks.navigate }));
 vi.mock('@festie/shared/services', () => {
   const load = async () => {
     if (mocks.fail === 'notFound') throw Object.assign(new Error('not found'), { status: 404 });
@@ -219,5 +220,7 @@ describe('CaughtPage', () => {
     renderPage();
     expect(screen.getByText('Choose a festival first.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add a set I caught' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a festival' }));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/' });
   });
 });

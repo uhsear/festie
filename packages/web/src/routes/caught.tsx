@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { api, fetchWrap, isApiClientError, markCaught } from '@festie/shared/services';
-import { WRAP_STATE_COPY, ratingCaption } from '@festie/shared/constants';
+import { COPY, WRAP_STATE_COPY, ratingCaption } from '@festie/shared/constants';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { FestivalDay, FestivalSet, Stage } from '@festie/shared/types';
 import type { WrapResponse } from '@festie/shared/types';
@@ -56,6 +56,7 @@ function CaughtPageInner() {
   const search = useSearch({ from: '/caught' });
   const festivalId = useRouteFestivalId(search.festival);
   const loadState = useFestivalStore((s) => festivalLoadState(s));
+  const navigate = useNavigate();
   if (!festivalId) {
     if (loadState === 'error') return <FestivalLoadError />;
     return (
@@ -64,6 +65,7 @@ function CaughtPageInner() {
         icon={<Music className="w-9 h-9" aria-hidden="true" />}
         title="Nothing to check off yet"
         description="Choose a festival first."
+        cta={{ label: COPY.festivalLoad.noneCta, onClick: () => void navigate({ to: '/' }) }}
       />
     );
   }
@@ -340,6 +342,11 @@ function AddSet({
               <button type="button" onClick={() => detail.refetch()} className={cn(chipClass, 'mt-2')}>
                 Try again
               </button>
+            </div>
+          )}
+          {detail.isLoading && (
+            <div role="status" aria-label="Loading the lineup" className="mt-3">
+              <Skeleton variant="card" />
             </div>
           )}
           {query.trim() && source && results.length === 0 && (
