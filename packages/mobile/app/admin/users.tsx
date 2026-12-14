@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Share } from 'react-native';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { BackHandler, View, Text, ScrollView, RefreshControl, TouchableOpacity, Share, type ScrollViewInstance } from 'react-native';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -28,7 +28,7 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
-import { ConfirmDialog, LabeledTextInput, SelectionBar, useReauthPrompt } from '../../components/admin';
+import { ConfirmDialog, LabeledTextInput, SelectionBar, useNoticeScroll, useReauthPrompt } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -84,7 +84,9 @@ export default function AdminUsersScreen() {
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [limited, setLimited] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  // A fresh object per notice: it is spoken on iOS and scrolled into view, since the row that caused it may be far down.
+  const [notice, setNotice] = useState<{ text: string } | null>(null);
+  const scrollRef = useNoticeScroll<ScrollViewInstance>(notice);
 
   // Which user's inline action panel is expanded.
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -99,6 +101,18 @@ export default function AdminUsersScreen() {
     setSelected(new Set());
     setLimited(false);
   }, []);
+
+  // Android back leaves Select mode first, so ticked users are not dropped with the screen.
+  useFocusEffect(
+    useCallback(() => {
+      if (!selectMode) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        leaveSelectMode();
+        return true;
+      });
+      return () => sub.remove();
+    }, [selectMode, leaveSelectMode]),
+  );
 
   const onToggleSelect = useCallback(
     (id: string) => {
@@ -152,7 +166,7 @@ export default function AdminUsersScreen() {
           roles: grant ? [...user.roles, 'admin'] : user.roles.filter((r) => r !== 'admin'),
         });
         setPending(null);
-        setNotice(`@${user.username} ${grant ? 'now has' : 'no longer has'} admin access.`);
+        setNotice({ text: `@${user.username} ${grant ? 'now has' : 'no longer has'} admin access.` });
       } else if (pending.kind === 'reset-link') {
         const { user } = pending;
         const result = await withReauth(() => createResetLink(user.id), askPassword);
@@ -163,7 +177,7 @@ export default function AdminUsersScreen() {
         const { resetUrl, username, expiresAt } = result;
         setPending(null);
         await Share.share({ message: resetUrl });
-        setNotice(resetLinkReadyMessage(username, expiresAt));
+        setNotice({ text: resetLinkReadyMessage(username, expiresAt) });
       } else if (pending.kind === 'force-logout') {
         const ids = [...selected];
         const done = await withReauth(() => bulkForceLogout(ids), askPassword);
@@ -173,7 +187,7 @@ export default function AdminUsersScreen() {
         }
         setPending(null);
         leaveSelectMode();
-        setNotice(summarizeBulkResults('force-logout', done.results));
+        setNotice({ text: summarizeBulkResults('force-logout', done.results) });
       } else {
         const { user } = pending;
         await withReauth(() => api.delete<unknown>(`/admin/users/${user.id}`), askPassword);
@@ -184,12 +198,12 @@ export default function AdminUsersScreen() {
         removeUser(user.id);
         if (expandedId === user.id) setExpandedId(null);
         setPending(null);
-        setNotice(`@${user.username} has been removed.`);
+        setNotice({ text: `@${user.username} has been removed.` });
       }
     } catch (err) {
       // Close the dialog so the live-region notice is visible; the admin can start the action again.
       setPending(null);
-      setNotice(mapErrorToUserMessage(err, "Couldn't finish that. Try again."));
+      setNotice({ text: mapErrorToUserMessage(err, "Couldn't finish that. Try again.") });
     } finally {
       setBusy(false);
     }
@@ -232,7 +246,7 @@ export default function AdminUsersScreen() {
           </View>
         ) : null}
       </View>
-      <Text style={styles.rowHint} numberOfLines={1}>
+      <Text style={styles.rowHint}>
         {revealedId === user.id && user.email ? user.email : maskEmail(user.email)}
         {user.emailVerified ? ' · Verified' : ' · Not verified'}
       </Text>
@@ -277,6 +291,7 @@ export default function AdminUsersScreen() {
         <LoadingState label="Loading users" />
       ) : (
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={[
             styles.scroll,
             { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) + (selected.size > 0 ? 96 : 0) },
@@ -309,7 +324,13 @@ export default function AdminUsersScreen() {
 
           {notice ? (
             <Text style={styles.rowHint} accessibilityRole="text" accessibilityLiveRegion="polite">
-              {notice}
+              {notice.text}
+            </Text>
+          ) : null}
+
+          {loading && search !== '' ? (
+            <Text style={styles.rowHint} accessibilityRole="text" accessibilityLiveRegion="polite">
+              Searching…
             </Text>
           ) : null}
 
@@ -328,7 +349,7 @@ export default function AdminUsersScreen() {
               }
             />
           ) : (
-            <View style={styles.card}>
+            <View style={[styles.card, loading && search !== '' && styles.searching]}>
               {users.map((user, i) => {
                 const isUserAdmin = user.roles.includes('admin');
                 const expanded = expandedId === user.id;
@@ -361,7 +382,7 @@ export default function AdminUsersScreen() {
                           style={styles.rowBody}
                           onPress={() => router.push(`/admin/user-detail?id=${encodeURIComponent(user.id)}`)}
                           accessibilityRole="button"
-                          accessibilityLabel={`Open details for ${user.username}`}
+                          accessibilityLabel={`Open details for ${user.username}${isUserAdmin ? ', admin' : ''}, ${user.emailVerified ? 'email verified' : 'email not verified'}`}
                         >
                           {renderIdentity(user, isUserAdmin, isSelf)}
                         </TouchableOpacity>
@@ -520,6 +541,9 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
     minHeight: 56,
+  },
+  searching: {
+    opacity: 0.5,
   },
   rowDivider: {
     borderBottomWidth: 1,

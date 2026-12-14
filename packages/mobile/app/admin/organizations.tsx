@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   createOrganization,
   fetchOrganizations,
+  fetchReviewQueue,
   mapErrorToUserMessage,
   type AdminOrganization,
   type OrgKind,
@@ -26,7 +27,7 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  * web admin (packages/web/src/components/admin/AdminOrganizations.tsx).
  * GET /admin/organizations, a status filter, a No owner filter, a Create sheet
  * (POST /admin/organizations) and a row that opens /admin/organization-detail.
- * Review queue and held alerts live on /admin/publish-requests. Hidden when ORGANIZER_PLATFORM_ENABLED is
+ * Review queue and held alerts live on /admin/publish-requests; a row at the top links there with their counts. Hidden when ORGANIZER_PLATFORM_ENABLED is
  * off (user.organizerPlatform === false), as on the web.
  *
  * Route: /admin/organizations.
@@ -64,6 +65,8 @@ export default function AdminOrganizationsScreen() {
   const organizerPlatform = useAuthStore((s) => s.user?.organizerPlatform);
 
   const [orgs, setOrgs] = useState<AdminOrganization[]>([]);
+  // Review queue size for the Publish requests row; a failed fetch hides the counts, not the row.
+  const [queue, setQueue] = useState<{ requests: number; held: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -80,8 +83,9 @@ export default function AdminOrganizationsScreen() {
   const load = useCallback(async () => {
     setError(false);
     try {
-      const rows = await fetchOrganizations();
+      const [rows, review] = await Promise.all([fetchOrganizations(), fetchReviewQueue().catch(() => null)]);
       setOrgs(Array.isArray(rows) ? rows : []);
+      setQueue(review ? { requests: review.requests.length, held: review.held.length } : null);
     } catch {
       setError(true);
     }
@@ -191,6 +195,28 @@ export default function AdminOrganizationsScreen() {
         }
         ListHeaderComponent={
           <View style={styles.headerBlock}>
+            {error ? (
+              <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                Couldn't refresh organizations. Pull down to try again.
+              </Text>
+            ) : null}
+            <TouchableOpacity
+              style={styles.row}
+              activeOpacity={0.7}
+              onPress={() => router.push('/admin/publish-requests')}
+              accessibilityRole="button"
+              accessibilityLabel={`Publish requests${queue ? `, ${queue.requests} waiting for review, ${queue.held} held alerts` : ''}`}
+            >
+              <View style={styles.rowBody}>
+                <Text style={styles.rowTitle}>{queue?.requests ? `Publish requests (${queue.requests})` : 'Publish requests'}</Text>
+                {queue ? (
+                  <Text style={styles.rowHint}>
+                    {queue.requests} waiting for review · {queue.held} held alert{queue.held === 1 ? '' : 's'}
+                  </Text>
+                ) : null}
+              </View>
+              <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
+            </TouchableOpacity>
             <SectionLabel>Organizations ({visible.length})</SectionLabel>
             <Button
               label="Create organization"
@@ -234,7 +260,7 @@ export default function AdminOrganizationsScreen() {
             activeOpacity={0.7}
             onPress={() => router.push(`/admin/organization-detail?id=${encodeURIComponent(o.id)}`)}
             accessibilityRole="button"
-            accessibilityLabel={`Open ${o.name}`}
+            accessibilityLabel={`Open ${o.name}, ${orgSubLine(o)}`}
           >
             <View style={styles.rowBody}>
               <Text style={styles.rowTitle} numberOfLines={1}>
@@ -307,6 +333,7 @@ const useStyles = makeStyles((t) => ({
     maxWidth: 600,
     alignSelf: 'center',
     paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[4],
     paddingBottom: t.spacing[6],
     gap: t.spacing[2],
   },
@@ -338,4 +365,5 @@ const useStyles = makeStyles((t) => ({
   rowBody: { flex: 1, gap: t.spacing[1] },
   rowTitle: { ...typeStyle('title', 600), color: t.colors.text.primary },
   rowHint: { ...typeStyle('caption'), color: t.colors.text.secondary },
+  errorText: { ...typeStyle('caption'), color: t.colors.text.danger },
 }));

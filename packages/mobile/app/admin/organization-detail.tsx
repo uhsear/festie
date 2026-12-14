@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, TouchableOpacity, type ScrollViewInstance } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  addOrganizationMember,
+  fetchAdminFestivals,
   fetchOrganization,
+  handBackFestival,
   mapErrorToUserMessage,
+  organizerFestivalStatus,
   removeOrganizationMember,
   removePendingMember,
   setOrganizationStatus,
   setOrganizationVerified,
+  transferFestival,
+  updateManageOrganization,
   withReauth,
+  type AdminFestivalSummary,
   type AdminOrganizationDetail,
+  type OrgRole,
 } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { orgStatusLabel, pluralize } from '@festie/shared/utils';
@@ -19,16 +27,20 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
-import { ConfirmDialog, LabeledTextInput, useReauthPrompt } from '../../components/admin';
+import { ConfirmDialog, LabeledTextInput, useNoticeScroll, useReauthPrompt } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
  * Admin — one organization. The native mirror of the web AdminOrganizationDetail
  * (packages/web/src/components/admin/AdminOrganizationDetail.tsx), limited to
- * status (Activate / Suspend), verification and removing members. Rename, add
- * member and festival transfer stay on the web console.
+ * status (Activate / Suspend), verification, rename, members by email and its
+ * festivals (hand back, move one in).
  *
- *   GET    /admin/organizations/:id                        → detail (members, pending invites, usage)
+ *   GET    /admin/organizations/:id                        → detail (members, pending invites, festivals, usage)
+ *   PUT    /manage/organizations/:id                       → { name } (rename)
+ *   POST   /admin/organizations/:id/members                → { email, role } (reauth)
+ *   POST   /admin/organizations/:id/festivals              → { festivalId } move a festival in (reauth)
+ *   DELETE /admin/organizations/:id/festivals/:festivalId  → hand a festival back (reauth)
  *   PUT    /admin/organizations/:id/status                 → { status, reason? }
  *   PUT    /admin/organizations/:id/verified               → { verified }
  *   DELETE /admin/organizations/:id/members/:userId        → remove a member (reauth)
@@ -41,6 +53,13 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  */
 
 const TITLE = 'Organization';
+const REFRESH_FAILED = "Couldn't refresh the details. Pull down to refresh.";
+const ROLES: readonly { value: OrgRole; label: string }[] = [
+  { value: 'owner', label: 'Owner' },
+  { value: 'editor', label: 'Editor' },
+  { value: 'viewer', label: 'Viewer' },
+];
+type FestivalAction = { kind: 'handback' | 'move'; id: string; name: string };
 
 const labelCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
@@ -60,19 +79,47 @@ export default function AdminOrganizationDetailScreen() {
   const [reason, setReason] = useState('');
   const [confirm, setConfirm] = useState<'activate' | 'suspend' | null>(null);
   const [confirmVerify, setConfirmVerify] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<OrgRole>('owner');
+  const [festivalAction, setFestivalAction] = useState<FestivalAction | null>(null);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [allFestivals, setAllFestivals] = useState<AdminFestivalSummary[] | null>(null);
   const [removal, setRemoval] = useState<{ userId?: string; email?: string; label: string } | null>(null);
   const { ask: askReauth, reauthDialog } = useReauthPrompt();
 
+  // Speaks each new banner on iOS too; the ref stays unattached because the banner is fixed above the scroll area.
+  useNoticeScroll<ScrollViewInstance>(banner);
+
   const enabled = isAdmin && organizerPlatform !== false && !!id;
 
-  const load = useCallback(async () => {
-    if (!id) return;
+  // Returns false when the reload failed. The loaded organization stays; the screen shows the error only while org is null.
+  const load = useCallback(async (): Promise<boolean> => {
+    if (!id) return true;
     try {
       setOrg(await fetchOrganization(id));
+      return true;
     } catch {
-      // Keep the loaded organization when only a refresh fails; the screen shows the error only while org is null.
+      return false;
     }
   }, [id]);
+
+  // After a saved change: say it saved, and say so when the reload behind it failed, so the card is not mistaken for current.
+  const settle = useCallback(
+    async (text: string) => {
+      const fresh = await load();
+      setBanner(fresh ? { text, error: false } : { text: `${text} ${REFRESH_FAILED}`, error: true });
+    },
+    [load],
+  );
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    void load()
+      .then((fresh) => setBanner(fresh ? null : { text: REFRESH_FAILED, error: true }))
+      .finally(() => setRefreshing(false));
+  }, [load]);
 
   useEffect(() => {
     if (!enabled) {
@@ -96,17 +143,16 @@ export default function AdminOrganizationDetailScreen() {
     setBusy(true);
     try {
       await setOrganizationStatus(id, status, confirm === 'suspend' ? reason.trim() : undefined);
-      setBanner({ text: status === 'suspended' ? 'Organization is suspended.' : 'Organization is active.', error: false });
       setSuspending(false);
       setReason('');
-      await load();
+      await settle(status === 'suspended' ? 'Organization is suspended.' : 'Organization is active.');
     } catch (err) {
       setBanner({ text: mapErrorToUserMessage(err, "Couldn't change the status. Try again."), error: true });
     } finally {
       setConfirm(null);
       setBusy(false);
     }
-  }, [id, confirm, reason, load]);
+  }, [id, confirm, reason, settle]);
 
   const toggleVerified = useCallback(async () => {
     if (!id || !org) return;
@@ -114,15 +160,14 @@ export default function AdminOrganizationDetailScreen() {
     setBusy(true);
     try {
       await setOrganizationVerified(id, next);
-      setBanner({ text: next ? 'Organization is verified.' : 'Verification removed.', error: false });
-      await load();
+      await settle(next ? 'Organization is verified.' : 'Verification removed.');
     } catch (err) {
       setBanner({ text: mapErrorToUserMessage(err, "Couldn't change verification. Try again."), error: true });
     } finally {
       setConfirmVerify(false);
       setBusy(false);
     }
-  }, [id, org, load]);
+  }, [id, org, settle]);
 
   const runRemoval = useCallback(async () => {
     if (!id || !removal) return;
@@ -140,8 +185,7 @@ export default function AdminOrganizationDetailScreen() {
         { retryWrongPassword: true },
       );
       if (done) {
-        setBanner({ text: `Removed ${label}.`, error: false });
-        await load();
+        await settle(`Removed ${label}.`);
       }
     } catch (err) {
       setBanner({ text: mapErrorToUserMessage(err, "Couldn't remove it. Try again."), error: true });
@@ -149,7 +193,77 @@ export default function AdminOrganizationDetailScreen() {
       setRemoval(null);
       setBusy(false);
     }
-  }, [id, removal, askReauth, load]);
+  }, [id, removal, askReauth, settle]);
+
+  const rename = useCallback(async () => {
+    if (!id) return;
+    setBusy(true);
+    try {
+      // The organizer PUT lets an admin rename a verified organization, which an owner cannot do.
+      await updateManageOrganization(id, { name: newName.trim() });
+      setNewName('');
+      await settle('Organization renamed.');
+    } catch (err) {
+      setBanner({ text: mapErrorToUserMessage(err, "Couldn't rename it. Try again."), error: true });
+    } finally {
+      setBusy(false);
+    }
+  }, [id, newName, settle]);
+
+  const addMember = useCallback(async () => {
+    if (!id) return;
+    setBusy(true);
+    try {
+      const added = await withReauth(
+        () => addOrganizationMember(id, { email: email.trim().toLowerCase(), role }),
+        askReauth,
+        { retryWrongPassword: true },
+      );
+      if (added) {
+        setEmail('');
+        await settle('Member added. A person without an account joins when they sign in with this email and confirm it.');
+      }
+    } catch (err) {
+      setBanner({ text: mapErrorToUserMessage(err, "Couldn't add the member. Try again."), error: true });
+    } finally {
+      setBusy(false);
+    }
+  }, [id, email, role, askReauth, settle]);
+
+  const openMove = useCallback(() => {
+    const next = !moveOpen;
+    setMoveOpen(next);
+    if (!next || allFestivals) return;
+    fetchAdminFestivals()
+      .then((rows) => setAllFestivals(Array.isArray(rows) ? rows : []))
+      .catch(() => setBanner({ text: "Couldn't load the festival list. Try again.", error: true }));
+  }, [moveOpen, allFestivals]);
+
+  const runFestivalAction = useCallback(async () => {
+    if (!id || !festivalAction) return;
+    const { kind, id: festivalId } = festivalAction;
+    setBusy(true);
+    try {
+      const done = await withReauth(
+        async () => {
+          if (kind === 'handback') await handBackFestival(id, festivalId);
+          else await transferFestival(id, festivalId);
+          return true;
+        },
+        askReauth,
+        { retryWrongPassword: true },
+      );
+      if (done) {
+        setMoveOpen(false);
+        await settle(kind === 'handback' ? 'Festival handed back to Festie.' : 'Festival moved.');
+      }
+    } catch (err) {
+      setBanner({ text: mapErrorToUserMessage(err, "Couldn't finish that. Try again."), error: true });
+    } finally {
+      setFestivalAction(null);
+      setBusy(false);
+    }
+  }, [id, festivalAction, askReauth, settle]);
 
   const header = <Stack.Screen options={{ headerShown: true, title: TITLE }} />;
 
@@ -190,6 +304,10 @@ export default function AdminOrganizationDetailScreen() {
 
   const verified = !!org.verifiedAt;
   const reasonMissing = reason.trim().length === 0;
+  const ownFestivals = org.festivals.filter((f) => !f.deleted);
+  const ownIds = new Set(org.festivals.map((f) => f.id));
+  const movable = (allFestivals ?? []).filter((f) => !ownIds.has(f.id));
+  const storedMb = Math.round((org.usage.uploadedBytes / (1024 * 1024)) * 10) / 10;
 
   return (
     <View style={styles.screen}>
@@ -207,7 +325,16 @@ export default function AdminOrganizationDetailScreen() {
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) }]}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={t.colors.accent.aqua}
+            colors={[t.colors.accent.aqua]}
+          />
+        }
       >
         <View style={styles.card}>
           <Text style={styles.name}>{org.name}</Text>
@@ -218,7 +345,8 @@ export default function AdminOrganizationDetailScreen() {
           {org.website ? <Text style={styles.hint}>{org.website}</Text> : null}
           <Text style={styles.hint}>
             {pluralize(org.usage.festivals, 'festival')} ({pluralize(org.usage.drafts, 'draft')}).{' '}
-            {pluralize(org.usage.announcementsThisMonth, 'announcement')} this month.
+            {pluralize(org.usage.announcementsThisMonth, 'announcement')} this month. {storedMb} MB of site-plan images
+            stored.
           </Text>
 
           {suspending ? (
@@ -284,6 +412,25 @@ export default function AdminOrganizationDetailScreen() {
           )}
         </View>
 
+        <SectionLabel>Rename</SectionLabel>
+        <View style={styles.card}>
+          <LabeledTextInput
+            label="New name"
+            value={newName}
+            onChangeText={setNewName}
+            placeholder={org.name}
+            maxLength={80}
+            hint={verified ? 'Owners cannot rename a verified organization. Only you can.' : undefined}
+          />
+          <Button
+            label="Rename"
+            variant="secondary"
+            disabled={busy || newName.trim().length < 2 || newName.trim() === org.name}
+            onPress={() => void rename()}
+            accessibilityLabel={`Rename ${org.name}`}
+          />
+        </View>
+
         <SectionLabel>Members ({org.members.length})</SectionLabel>
         <View style={styles.card}>
           {org.members.length === 0 ? <Text style={styles.hint}>No members yet.</Text> : null}
@@ -336,6 +483,97 @@ export default function AdminOrganizationDetailScreen() {
             </View>
           </>
         ) : null}
+
+        <View style={styles.card}>
+          <LabeledTextInput
+            label="Member email"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="name@venue.example"
+            autoCapitalize="none"
+            keyboardType="email-address"
+            maxLength={254}
+          />
+          <View style={styles.actions} accessibilityLabel="Role">
+            {ROLES.map((r) => (
+              <TouchableOpacity
+                key={r.value}
+                style={[styles.chip, role === r.value && styles.chipActive]}
+                activeOpacity={0.7}
+                onPress={() => setRole(r.value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: role === r.value }}
+                accessibilityLabel={`Role: ${r.label}`}
+              >
+                <Text style={[styles.chipText, role === r.value && styles.chipTextActive]}>{r.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Button
+            label="Add member"
+            disabled={busy || !email.trim()}
+            onPress={() => void addMember()}
+            accessibilityLabel={`Add a member to ${org.name}`}
+          />
+        </View>
+
+        <SectionLabel>Festivals ({ownFestivals.length})</SectionLabel>
+        <View style={styles.card}>
+          {ownFestivals.length === 0 ? <Text style={styles.hint}>No festivals yet.</Text> : null}
+          {ownFestivals.map((f) => (
+            <View key={f.id} style={styles.memberRow}>
+              <View style={styles.festivalBody}>
+                <Text style={styles.memberName}>{f.name}</Text>
+                <Text style={styles.hint}>{organizerFestivalStatus(f).chip}</Text>
+              </View>
+              <Button
+                label="Hand back"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onPress={() => setFestivalAction({ kind: 'handback', id: f.id, name: f.name })}
+                accessibilityLabel={`Hand ${f.name} back to Festie`}
+                style={styles.removeBtn}
+              />
+            </View>
+          ))}
+        </View>
+        {org.status !== 'active' ? (
+          <Text style={styles.hint}>Activate the organization to move a festival into it.</Text>
+        ) : (
+          <View style={styles.card}>
+            <Button
+              label={moveOpen ? 'Close festival list' : 'Move a festival here'}
+              variant="secondary"
+              disabled={busy}
+              onPress={openMove}
+            />
+            {moveOpen ? (
+              allFestivals === null ? (
+                <Text style={styles.hint} accessibilityLiveRegion="polite">
+                  Loading festivals…
+                </Text>
+              ) : movable.length === 0 ? (
+                <Text style={styles.hint}>No other festivals to move.</Text>
+              ) : (
+                movable.map((f) => (
+                  <View key={f.id} style={styles.memberRow}>
+                    <Text style={[styles.memberName, styles.festivalBody]}>{f.name}</Text>
+                    <Button
+                      label="Move"
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onPress={() => setFestivalAction({ kind: 'move', id: f.id, name: f.name })}
+                      accessibilityLabel={`Move ${f.name} to ${org.name}`}
+                      style={styles.removeBtn}
+                    />
+                  </View>
+                ))
+              )
+            ) : null}
+          </View>
+        )}
       </ScrollView>
 
       <ConfirmDialog
@@ -365,9 +603,26 @@ export default function AdminOrganizationDetailScreen() {
         onCancel={() => setConfirmVerify(false)}
       />
       <ConfirmDialog
+        visible={!!festivalAction && !busy}
+        title={
+          festivalAction?.kind === 'handback'
+            ? `Hand ${festivalAction.name} back to Festie?`
+            : `Move ${festivalAction?.name ?? ''} to ${org.name}?`
+        }
+        message={
+          festivalAction?.kind === 'handback'
+            ? `Only Festie admins can edit it again. ${org.name} loses access to it.`
+            : 'Its members can then edit it. Nothing else changes.'
+        }
+        confirmLabel={festivalAction?.kind === 'handback' ? 'Hand back' : 'Move festival'}
+        destructive={festivalAction?.kind === 'handback'}
+        onConfirm={() => void runFestivalAction()}
+        onCancel={() => setFestivalAction(null)}
+      />
+      <ConfirmDialog
         visible={!!removal && !busy}
         title={`Remove ${removal?.label ?? ''}?`}
-        message={`They lose access to ${org.name}. You can add them again on the web console.`}
+        message={`They lose access to ${org.name}. You can add them again below.`}
         confirmLabel="Remove"
         destructive
         onConfirm={() => void runRemoval()}
@@ -386,6 +641,7 @@ const useStyles = makeStyles((t) => ({
     maxWidth: 600,
     alignSelf: 'center',
     paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[4],
     gap: t.spacing[2],
   },
   card: {
@@ -405,6 +661,19 @@ const useStyles = makeStyles((t) => ({
   memberRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing[2] },
   memberName: { ...typeStyle('body'), color: t.colors.text.primary, flexShrink: 1 },
   removeBtn: { minHeight: 44 },
+  festivalBody: { flex: 1, gap: t.spacing[1] },
+  chip: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: t.spacing[3],
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.primary,
+  },
+  chipActive: { borderColor: t.colors.accent.aqua },
+  chipText: { ...typeStyle('label'), color: t.colors.text.secondary },
+  chipTextActive: { color: t.colors.accent.aqua },
   bannerFixed: { maxWidth: 600, alignSelf: 'stretch', marginHorizontal: t.spacing[4], marginBottom: t.spacing[2] },
   banner: {
     borderRadius: t.radii.default,
