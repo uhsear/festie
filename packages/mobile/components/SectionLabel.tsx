@@ -22,7 +22,11 @@ interface SectionLabelProps {
  */
 export default function SectionLabel({ children, tone = 'secondary', style }: SectionLabelProps) {
   const styles = useStyles();
-  return <Text style={[styles.label, tone === 'muted' && styles.muted, style]}>{children}</Text>;
+  return (
+    <Text accessibilityRole="header" style={[styles.label, tone === 'muted' && styles.muted, style]}>
+      {children}
+    </Text>
+  );
 }
 
 const useStyles = makeStyles((t) => ({

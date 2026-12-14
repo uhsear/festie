@@ -3,42 +3,31 @@ import { render, screen } from '@testing-library/react';
 import FestivalModeSkeleton from './FestivalModeSkeleton';
 
 describe('FestivalModeSkeleton', () => {
-  it('announces loading as a status with sr-only text', () => {
+  it('announces loading once as a status', () => {
     render(<FestivalModeSkeleton />);
-    expect(screen.getByRole('status', { name: 'Loading Now & Next' })).toHaveAttribute('aria-live', 'polite');
-    expect(screen.getByText('Loading Now & Next…')).toBeInTheDocument();
+    const status = screen.getByRole('status', { name: 'Loading Now & Next' });
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(status).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('Loading Now & Next…')).toBeNull();
   });
 
-  it('renders with aria-busy for loading state', () => {
-    render(<FestivalModeSkeleton />);
-    expect(screen.getByLabelText('Loading Now & Next')).toHaveAttribute('aria-busy', 'true');
-  });
-
-  it('renders a header section', () => {
+  it('uses the loaded page width and two-column grid, with no stale header row', () => {
     const { container } = render(<FestivalModeSkeleton />);
-    // Header is the first flex row with justify-between + items-baseline
-    const header = container.querySelector('.flex.justify-between');
-    expect(header).toBeInTheDocument();
+    expect(container.firstElementChild).toHaveClass('max-w-[560px]', 'lg:max-w-5xl');
+    expect(container.querySelector('.lg\\:grid-cols-2')).toBeInTheDocument();
+    expect(container.querySelector('.justify-between')).toBeNull();
   });
 
-  it('renders NOW and UP NEXT sections', () => {
-    render(<FestivalModeSkeleton />);
-    expect(screen.getByLabelText('Loading NOW')).toBeInTheDocument();
-    expect(screen.getByLabelText('Loading UP NEXT')).toBeInTheDocument();
-  });
-
-  it('renders 1 card in NOW section and 2 cards in UP NEXT', () => {
+  it('reserves 1 NOW card, 2 UP NEXT cards and 1 crew card', () => {
     const { container } = render(<FestivalModeSkeleton />);
     const sections = container.querySelectorAll('section');
-    expect(sections.length).toBe(2);
-
-    const nowCards = sections[0]?.querySelectorAll('.fm-card-enter');
-    const upNextCards = sections[1]?.querySelectorAll('.fm-card-enter');
-    expect(nowCards?.length).toBe(1);
-    expect(upNextCards?.length).toBe(2);
+    expect(sections.length).toBe(3);
+    expect(sections[0]?.querySelectorAll('.fm-card-enter').length).toBe(1);
+    expect(sections[1]?.querySelectorAll('.fm-card-enter').length).toBe(2);
+    expect(sections[2]?.querySelectorAll('.fm-card-enter').length).toBe(1);
   });
 
-  it('renders section titles with emoji indicators', () => {
+  it('labels the sections', () => {
     render(<FestivalModeSkeleton />);
     expect(screen.getByText('NOW')).toBeInTheDocument();
     expect(screen.getByText('UP NEXT')).toBeInTheDocument();
@@ -46,7 +35,6 @@ describe('FestivalModeSkeleton', () => {
 
   it('uses skeleton class for placeholder blocks', () => {
     const { container } = render(<FestivalModeSkeleton />);
-    const skeletons = container.querySelectorAll('.skeleton-shimmer');
-    expect(skeletons.length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.skeleton-shimmer').length).toBeGreaterThan(0);
   });
 });

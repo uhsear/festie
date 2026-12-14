@@ -18,7 +18,7 @@ export default function WeatherStrip({ festivalId, nowMs }: WeatherStripProps) {
   const nowLine =
     `Now ${weather.temp}` +
     (weather.condition ? ` · ${weather.condition}` : '') +
-    (weather.todayHigh && weather.todayLow ? ` · High ${weather.todayHigh} · Low ${weather.todayLow}` : '');
+    (weather.todayHigh != null && weather.todayLow != null ? ` · High ${weather.todayHigh} · Low ${weather.todayLow}` : '');
 
   return (
     <View style={styles.card} accessibilityRole="summary" accessibilityLabel="Weather">

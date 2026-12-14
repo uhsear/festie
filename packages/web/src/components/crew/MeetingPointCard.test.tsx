@@ -23,7 +23,7 @@ describe('MeetingPointCard', () => {
 
   it('lets the creator edit and remove', async () => {
     const props = setup('me');
-    await userEvent.click(screen.getByRole('button', { name: 'Edit meeting point' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Edit meeting point/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove meeting point Gate' }));
     await userEvent.click(screen.getByRole('button', { name: "I'll be there: Gate" }));
     expect(props.onEdit).toHaveBeenCalledWith(point);
@@ -33,6 +33,6 @@ describe('MeetingPointCard', () => {
 
   it('hides edit and remove from other members', () => {
     setup('u9');
-    expect(screen.queryByRole('button', { name: 'Edit meeting point' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Edit meeting point/ })).toBeNull();
   });
 });

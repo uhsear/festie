@@ -132,7 +132,7 @@ describe('ExpensesTab', () => {
     mockApi([expense({ paid_by: 'me', created_by: 'me', paid_by_name: 'Me' })]);
     const del = vi.spyOn(api, 'delete').mockResolvedValue({} as never);
     setup();
-    await userEvent.click(await screen.findByRole('button', { name: 'Remove expense' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Remove expense/ }));
     expect(del).not.toHaveBeenCalled();
     await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(del).toHaveBeenCalledWith('/crews/crew-1/expenses/e1'));

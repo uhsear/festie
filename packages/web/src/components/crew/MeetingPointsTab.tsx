@@ -216,6 +216,11 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
   }, "Couldn't remove meeting point. Try again.");
 
   function reset() {
+    // Hand focus back to the row's Edit button: the form unmounts with it.
+    if (editingId) {
+      const editButtonId = `edit-meeting-point-${editingId}`;
+      requestAnimationFrame(() => document.getElementById(editButtonId)?.focus());
+    }
     setLabel('');
     setLocation('');
     setStageRef('');
@@ -275,6 +280,11 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
     setRecursDaily(!!p.recurs_daily);
     setCoords(startCoords);
     setShowForm(true);
+    // The form renders above the list; bring it on screen and focus its first field.
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView?.({ block: 'nearest' });
+      labelInputRef.current?.focus();
+    });
   }
 
   // F4: capture the device's current position via the browser Geolocation API.
@@ -299,7 +309,7 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
       .getState()
       .setMeetingPointComing(crewId, p.id, currentUserId, on)
       .then(() => qc.invalidateQueries({ queryKey: ['meeting-points', crewId] }))
-      .catch((e) => toastError(e, "Couldn't update I'll be there. Try again."));
+      .catch((e) => toastError(e, "Couldn't update your RSVP. Try again."));
   }
 
   function openDirections(p: CrewMeetingPoint) {
@@ -378,7 +388,7 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
         <LiveLocationControls crewId={crewId} currentUserId={currentUserId} />
         <div className="h-px bg-border" />
         <EmptyState
-          icon={<MapPin className="w-12 h-12" aria-hidden="true" />}
+          illustration="loadError"
           title="Couldn't load meeting points"
           description={loadErrorMessage(error, 'Something went wrong loading meeting points.')}
           cta={{ label: 'Retry', onClick: () => refetch() }}

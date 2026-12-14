@@ -154,21 +154,21 @@ describe('RidesTab', () => {
 
   it('poster gets no seat button but can edit', async () => {
     setup([offer({ created_by: 'me' })]);
-    expect(await screen.findByRole('button', { name: 'Edit ride' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Edit ride/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Take a seat' })).toBeNull();
   });
 
   it('edit shows only for the poster or the owner', async () => {
     const { unmount } = setup([offer({})]);
     await screen.findByRole('button', { name: 'Take a seat' });
-    expect(screen.queryByRole('button', { name: 'Edit ride' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Edit ride/ })).toBeNull();
     unmount();
     setup([offer({})], true);
-    expect(await screen.findByRole('button', { name: 'Edit ride' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Edit ride/ })).toBeTruthy();
   });
   it('saving an edit leaves out time fields the form did not set', async () => {
     setup([offer({ created_by: 'me', depart_at: 'after lunch' })], false, 'other-fest');
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit ride' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Edit ride/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save ride' }));
     const update = state.updateRideOffer as ReturnType<typeof vi.fn>;
     expect(update).toHaveBeenCalledTimes(1);
@@ -179,7 +179,7 @@ describe('RidesTab', () => {
 
   it('saving an edit with a festival frame keeps the legacy free-text time', async () => {
     setup([offer({ created_by: 'me', depart_at: 'after lunch', depart_time: null })]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit ride' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Edit ride/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save ride' }));
     const request = (state.updateRideOffer as ReturnType<typeof vi.fn>).mock.calls[0]![2];
     expect(request).not.toHaveProperty('departAt');

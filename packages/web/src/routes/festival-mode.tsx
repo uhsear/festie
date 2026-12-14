@@ -126,6 +126,8 @@ function FestivalModeViewInner() {
   // A festival with no dates, or dates but no set times yet, has no schedule to download.
   const hasScheduleToSave = selection.phase !== 'none' && (selection.phase !== 'before' || selection.startsAtTimed);
   const goCrew = () => navigate({ to: '/crew' });
+  // "Find your crew" is a locate action, so it opens the map as the mobile app does.
+  const goMap = () => navigate({ to: '/map' });
 
   return (
     <div className={PAGE} data-testid="festival-mode-view">
@@ -203,7 +205,7 @@ function FestivalModeViewInner() {
                 onSettle={() => navigate({ to: '/crew', search: { tab: 'money' } })}
               />
             ) : crew ? (
-              <CrewNowSection crewName={crew.name} rows={whereabouts} onOpenCrew={goCrew} />
+              <CrewNowSection crewName={crew.name} rows={whereabouts} onOpenCrew={goMap} />
             ) : (
               <CrewPrompt
                 title={`Start a crew for ${currentFestival.name}`}

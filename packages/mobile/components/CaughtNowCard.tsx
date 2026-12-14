@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AccessibilityInfo, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -39,7 +39,6 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
   const [data, setData] = useState<WrapResponse>();
   const [overlay, setOverlay] = useState<ReadonlyMap<string, boolean | null>>(new Map());
   const [error, setError] = useState(false);
-  const errorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const items = useMemo(
     () => (user ? selectCatchable({ sets, days, picks, nowMs, timeZone }) : []),
@@ -63,8 +62,6 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
     }, [itemIds, festivalId]),
   );
 
-  useEffect(() => () => clearTimeout(errorTimer.current), []);
-
   if (!user || !hasItems) return null;
 
   const toggle = (setId: string) => {
@@ -72,6 +69,7 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
     const prevShown = caughtFor(data, overlay, setId);
     const next = prevShown === true ? null : true;
     haptics.select();
+    setError(false);
     setOverlay((m) => new Map(m).set(setId, next));
     setData((w) => w && applyCaughtMark(w, setId, next));
     AccessibilityInfo.announceForAccessibility(next ? 'Marked as caught' : 'Mark removed');
@@ -83,9 +81,9 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
         return copy;
       });
       setData((w) => w && applyCaughtMark(w, setId, prevShown));
+      // The error stays until the next toggle so a screen-reader user can reach it.
       setError(true);
-      clearTimeout(errorTimer.current);
-      errorTimer.current = setTimeout(() => setError(false), 3000);
+      AccessibilityInfo.announceForAccessibility(`${SAVE_ERROR} ${next ? 'Mark removed' : 'Mark restored'}`);
     });
   };
 
@@ -106,9 +104,9 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
               </Text>
             </View>
             <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel={`Caught ${artist}`}
-              accessibilityState={{ selected }}
+              accessibilityRole="togglebutton"
+              accessibilityLabel={selected ? `Caught, ${artist}` : `Caught it, ${artist}`}
+              accessibilityState={{ checked: selected }}
               hitSlop={8}
               onPress={() => toggle(item.set.id)}
               style={[styles.button, selected && styles.buttonOn]}

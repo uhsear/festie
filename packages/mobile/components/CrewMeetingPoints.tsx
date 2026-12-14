@@ -231,7 +231,9 @@ export default function CrewMeetingPoints({
   };
 
   const openDirections = (point: CrewMeetingPoint) => {
-    Linking.openURL(meetingPointDirectionsUrl(point)).catch(() => {});
+    Linking.openURL(meetingPointDirectionsUrl(point)).catch(() => {
+      useUIStore.getState().showToast("Couldn't open directions. Try again.", { kind: 'error' });
+    });
   };
 
   const timePickerValue = () => {
@@ -388,7 +390,7 @@ export default function CrewMeetingPoints({
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityState={{ selected: comingMine }}
-                accessibilityLabel={`I'll be there: ${point.label}`}
+                accessibilityLabel={comingMine ? `Coming: ${point.label}` : `I'll be there: ${point.label}`}
               >
                 <Text style={[styles.comingText, comingMine && styles.comingTextOn]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {comingMine ? 'Coming' : "I'll be there"}
@@ -622,6 +624,7 @@ export default function CrewMeetingPoints({
                 </Text>
                 <TouchableOpacity
                   onPress={() => setCoords(null)}
+                  style={styles.clearCoordButton}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityRole="button"
                   accessibilityLabel="Clear captured location"
@@ -744,10 +747,17 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
+    minHeight: 44,
     borderRadius: t.radii.pill,
     borderWidth: 1,
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.input,
+  },
+  clearCoordButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   typeChipActive: {
     borderColor: t.colors.accent.aqua,
@@ -808,7 +818,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   toggleHint: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
   meetAtBlock: {
@@ -843,8 +853,9 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.light,
     backgroundColor: t.colors.bg.secondary,
   },
+  // Opacity pushed muted text under 4.5:1; a dashed border marks past rows instead.
   pointRowPast: {
-    opacity: 0.6,
+    borderStyle: 'dashed',
   },
   pastHint: {
     ...typeStyle('caption'),
@@ -928,7 +939,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.secondary,
   },
   pointStage: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.accent.aqua,
   },
   pointTimeRow: {
@@ -937,7 +948,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
   },
   pointTime: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.accent.aqua,
     flexShrink: 1,
   },

@@ -327,10 +327,10 @@ describe('MeetingPointsTab', () => {
   it('shows Edit on a point by another member only for the crew owner', () => {
     setQuery({ data: [{ ...POINT, created_by: 'u2' }] });
     const { unmount } = render(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
-    expect(screen.getByRole('button', { name: 'Edit meeting point' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Edit meeting point/ })).toBeInTheDocument();
     unmount();
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
-    expect(screen.queryByRole('button', { name: 'Edit meeting point' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit meeting point/ })).not.toBeInTheDocument();
   });
 
   it('sends one create when Add is double-clicked before the pending state renders', async () => {
@@ -366,7 +366,7 @@ describe('MeetingPointsTab', () => {
     const meetAt = '2026-06-01T15:00:00.000Z';
     setQuery({ data: [{ ...POINT, meet_at: meetAt, latitude: 1, longitude: 2 }] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
-    await user.click(screen.getByRole('button', { name: 'Edit meeting point' }));
+    await user.click(screen.getByRole('button', { name: /^Edit meeting point/ }));
     await user.clear(screen.getByLabelText('Label'));
     await user.type(screen.getByLabelText('Label'), 'Renamed');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -377,7 +377,7 @@ describe('MeetingPointsTab', () => {
     const user = userEvent.setup();
     setQuery({ data: [{ ...POINT, meet_at: '2026-06-01T15:00:00.000Z' }] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" isOwner />);
-    await user.click(screen.getByRole('button', { name: 'Edit meeting point' }));
+    await user.click(screen.getByRole('button', { name: /^Edit meeting point/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(updateMutate).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('Label')).not.toBeInTheDocument();
@@ -411,7 +411,7 @@ describe('MeetingPointsTab', () => {
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
     expect(screen.getByRole('heading', { name: 'Past' })).toBeInTheDocument();
     expect(screen.getByText('Old Spot')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Edit meeting point' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit meeting point/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Add meeting point/ })).toBeInTheDocument();
   });
 
@@ -507,7 +507,7 @@ describe('MeetingPointsTab', () => {
     const user = userEvent.setup();
     setQuery({ data: [{ ...POINT, coming: ['u1'] }] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
-    const btn = screen.getByRole('button', { name: "I'll be there: Main Entrance" });
+    const btn = screen.getByRole('button', { name: 'Coming: Main Entrance' });
     expect(btn).toHaveTextContent('Coming');
     expect(btn).toHaveAttribute('aria-pressed', 'true');
     await user.click(btn);

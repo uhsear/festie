@@ -61,6 +61,8 @@ export default function EmptyState({
   const accent = accentRole ? palette.accent[accentRole] : ink;
   return (
     <div
+      // A load error appears when a tab finishes loading; announce it.
+      role={illustration === 'loadError' ? 'alert' : undefined}
       className={cn(
         // R21: Container with flex centering.
         // Vertical padding scales with viewport so the empty state stays

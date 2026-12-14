@@ -22,7 +22,7 @@ describe('PaymentsList', () => {
     render(
       <PaymentsList payments={[payment]} members={[]} currentUserId="me" currency="USD" nameOf={() => 'Kai'} undoPending={false} onUndo={onUndo} />,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Undo payment' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Undo payment/ }));
     expect(onUndo).toHaveBeenCalledWith(payment);
   });
 
@@ -30,6 +30,6 @@ describe('PaymentsList', () => {
     render(
       <PaymentsList payments={[payment]} members={[]} currentUserId="u2" currency="USD" nameOf={() => 'Kai'} undoPending={false} onUndo={vi.fn()} />,
     );
-    expect(screen.queryByRole('button', { name: 'Undo payment' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Undo payment/ })).toBeNull();
   });
 });

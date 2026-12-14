@@ -42,6 +42,7 @@ export default function PaymentsList({
           <Button
             variant="ghost"
             onClick={() => onUndo(p)}
+            aria-label={`Undo payment: ${describePayment(p, currentUserId, nameOf, currency)}`}
             disabled={undoPending}
             className="!py-1 !px-3 text-xs min-h-11"
           >

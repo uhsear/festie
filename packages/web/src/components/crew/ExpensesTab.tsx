@@ -48,6 +48,7 @@ import { DollarSign, Plus } from 'lucide-react';
 import SegmentedTablist from '@/components/ui/SegmentedTablist';
 import { inputBase } from '../../lib/styles';
 import { invalidateCrewMoney } from '../../lib/queryPersist';
+import { useRevealForm } from '../../hooks/useRevealForm';
 
 type RawExpense = CrewExpense;
 
@@ -86,6 +87,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
   const [paidTarget, setPaidTarget] = useState<CrewSettlement | null>(null);
   const [removeTarget, setRemoveTarget] = useState<RawExpense | null>(null);
   const [undoTarget, setUndoTarget] = useState<RawExpense | null>(null);
+  const editFormRef = useRevealForm<HTMLDivElement>(editTarget?.id ?? null, 'edit-expense-');
 
   // Planned-vs-actual filter for the list. 'actual' = the real ledger (what
   // feeds settle-up); 'planned' = the budget/forecast view; 'all' = both.
@@ -109,7 +111,12 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
   // Settlement plan = netted who-pays-whom (greedy min-cash-flow over the
   // integer-cent ledger) + raw balances + payee payment handles. Replaces the
   // old raw-balance + Math.min() settle heuristic.
-  const { data: plan } = useQuery<CrewSettlementPlan>({
+  const {
+    data: plan,
+    isLoading: planLoading,
+    isError: planError,
+    refetch: refetchPlan,
+  } = useQuery<CrewSettlementPlan>({
     queryKey: ['settlement-plan', crewId],
     queryFn: () => fetchCrewSettlementPlan(crewId),
     enabled: !!crewId,
@@ -287,7 +294,8 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
   const memberIds = members.map((m) => m.userId);
   const ownerPicksCurrency = isOwner && currency !== 'USD';
 
-  if (isLoading)
+  // Hold the load gate until the plan knows the crew currency, so no amount renders in a guessed dollar sign.
+  if (isLoading || planLoading)
     return (
       <SkeletonGroup className="space-y-2">
         <Skeleton variant="card" />
@@ -298,7 +306,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
     return (
       <div>
         <EmptyState
-          icon={<DollarSign className="w-12 h-12" aria-hidden="true" />}
+          illustration="loadError"
           title="Couldn't load expenses"
           description={loadErrorMessage(error, 'Something went wrong loading expenses.')}
           cta={{ label: 'Retry', onClick: () => refetch() }}
@@ -308,7 +316,13 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
 
   return (
     <div className="space-y-3">
-      <StaleNote show={isError} onRetry={() => void refetch()} />
+      <StaleNote
+        show={isError || planError}
+        onRetry={() => {
+          if (isError) void refetch();
+          if (planError) void refetchPlan();
+        }}
+      />
       {/* The primary action leads the tab. The currency is a caption beside it, never a field-looking box. */}
       {editTarget ? null : !showForm ? (
         <div className="flex items-center gap-3">
@@ -405,6 +419,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
                 <div className="flex flex-wrap gap-2">
                   <Button
                     variant="primary"
+                    aria-label={`Got it: ${payer} paid you`}
                     onClick={() => confirm.mutate({ id: p.id, received: true, payer })}
                     disabled={confirm.isPending}
                     className="!py-1 !px-3 text-xs min-h-11"
@@ -413,6 +428,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
                   </Button>
                   <Button
                     variant="secondary"
+                    aria-label={`Not received from ${payer}`}
                     onClick={() => confirm.mutate({ id: p.id, received: false, payer })}
                     disabled={confirm.isPending}
                     className="!py-1 !px-3 text-xs min-h-11"
@@ -450,6 +466,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
 
       {/* Edit form. The add form and button lead the tab. */}
       {editTarget && (
+        <div ref={editFormRef}>
         <ExpenseForm
           key={editTarget.id}
           members={members}
@@ -463,6 +480,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
           onSubmit={(request) => editExpense.mutateAsync({ id: editTarget.id, request })}
           onCancel={() => setEditTarget(null)}
         />
+        </div>
       )}
 
       {/* Expense list (filtered by the planned-vs-actual view) */}

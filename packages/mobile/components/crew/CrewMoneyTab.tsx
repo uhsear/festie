@@ -54,7 +54,7 @@ export default function CrewMoneyTab({
       <View style={styles.sectionLabelRow}>
         <SectionLabel>Expenses</SectionLabel>
         {hasUnsettledBalance ? (
-          <View style={styles.unsettledDot} accessibilityLabel="You have an unsettled balance" />
+          <View style={styles.unsettledDot} accessible accessibilityLabel="You have an unsettled balance" />
         ) : null}
       </View>
       <View

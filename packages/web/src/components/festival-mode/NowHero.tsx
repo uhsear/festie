@@ -135,7 +135,7 @@ export default function NowHero({
               <StageRail color={getStageColor?.(set.stageId)} />
               <RowOpenButton
                 onClick={() => onOpenSet(set)}
-                label={`${name(set)} playing now${stage ? ` at ${stage}` : ''}, ${fmtTimeLeft(end, nowMs)}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
+                label={`${name(set)} playing now${stage ? ` at ${stage}` : ''}, ${fmtTimeLeft(end, nowMs)}${priority ? `, ${PRIORITY_SYMBOLS[priority].label}` : ''}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
               />
               <span className={LEAD_NAME}>
                 <ArtistName set={set} separator={b2bSeparator} />

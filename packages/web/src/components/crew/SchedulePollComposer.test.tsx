@@ -1,0 +1,53 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import SchedulePollComposer from './SchedulePollComposer';
+
+const mockSets = vi.hoisted(() => ({ value: [] as Record<string, unknown>[] }));
+
+vi.mock('@festie/shared', async (orig) => {
+  const actual = await orig<typeof import('@festie/shared')>();
+  const state = () => ({
+    sets: mockSets.value,
+    days: [{ label: 'Fri', date: '2026-06-12' }],
+    currentFestival: { id: 'f1' },
+  });
+  return {
+    ...actual,
+    useFestivalStore: (sel: (s: Record<string, unknown>) => unknown) => sel(state()),
+    useCrewStore: (sel: (s: Record<string, unknown>) => unknown) => sel({ createPoll: vi.fn() }),
+    useFestival: () => ({ getStageName: () => undefined }),
+  };
+});
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn(), toastError: vi.fn() }) }));
+
+const set = (id: string) => ({ id, artist: `Act ${id}`, dayIndex: 0, startTime: '21:00', endTime: '22:00', stageId: 's1' });
+
+function renderComposer(festivalIsCurrent = true) {
+  return render(<SchedulePollComposer crewId="c1" festivalIsCurrent={festivalIsCurrent} onCreated={vi.fn()} onCancel={vi.fn()} />);
+}
+
+describe('SchedulePollComposer', () => {
+  it("offers no lineup when the open festival is not the crew's", () => {
+    mockSets.value = [set('a'), set('b')];
+    renderComposer(false);
+    expect(screen.getByText("Open this crew's festival to pick from its lineup.")).toBeInTheDocument();
+    expect(screen.queryByLabelText('Timeslot')).toBeNull();
+  });
+
+  it('says the lineup is empty when there are no sets at all', () => {
+    mockSets.value = [];
+    renderComposer();
+    expect(screen.getByText(/no lineup yet/i)).toBeInTheDocument();
+  });
+
+  it('disables the unchecked boxes at the 4-option cap and says why', () => {
+    mockSets.value = ['a', 'b', 'c', 'd', 'e'].map(set);
+    renderComposer();
+    fireEvent.change(screen.getByLabelText('Timeslot'), { target: { value: '0|21:00' } });
+    const fifth = screen.getByLabelText('Include Act e');
+    expect(fifth).toBeDisabled();
+    expect(fifth).toHaveAccessibleDescription(/up to 4 options/i);
+    fireEvent.click(screen.getByLabelText('Include Act a'));
+    expect(screen.getByLabelText('Include Act e')).not.toBeDisabled();
+  });
+});

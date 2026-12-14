@@ -35,7 +35,7 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import PollItem from './PollItem';
 import SchedulePollComposer from './SchedulePollComposer';
 import PollEndPicker from './PollEndPicker';
-import { BarChart3, CalendarClock, MapPin, Plus, X } from 'lucide-react';
+import { CalendarClock, MapPin, Plus, X } from 'lucide-react';
 import { inputBase } from '../../lib/styles';
 import { meetingPointsQuery } from '../../lib/queryPersist';
 
@@ -232,7 +232,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
     return (
       <div>
         <EmptyState
-          icon={<BarChart3 className="w-12 h-12" aria-hidden="true" />}
+          illustration="loadError"
           title="Couldn't load polls"
           description={loadErrorMessage(error, 'Something went wrong loading polls.')}
           cta={{ label: 'Retry', onClick: () => refetch() }}
@@ -246,6 +246,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
       {showSchedule ? (
         <SchedulePollComposer
           crewId={crewId}
+          festivalIsCurrent={crewFestivalIsCurrent}
           onCreated={() => {
             // The composer writes to crewStore (carrying the set linkage); mirror
             // it into the query-driven list so it renders immediately.
@@ -317,7 +318,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
                     placeholder={`Option ${i + 1}`}
                     aria-label={`Poll option ${i + 1}`}
                     maxLength={200}
-                    required
+                    required={i < 2}
                   />
                   {options.length > 2 && (
                     <IconButton
@@ -345,7 +346,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
           </div>
           <PollEndPicker labelId="poll-ends-label" value={endChoice} onChange={setEndChoice} choices={PLAIN_POLL_END_CHOICES} />
           <label className="flex items-center gap-2 min-h-11 text-sm text-text-primary">
-            <input type="checkbox" checked={multiAnswer} onChange={(e) => setMultiAnswer(e.target.checked)} />
+            <input type="checkbox" className="h-4 w-4 accent-accent-aqua" checked={multiAnswer} onChange={(e) => setMultiAnswer(e.target.checked)} />
             Allow more than one answer
           </label>
           <Button

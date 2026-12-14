@@ -92,14 +92,15 @@ export default function ExpenseItem({
       </div>
       {canEdit && (
         <IconButton
-          label="Edit expense"
+          id={`edit-expense-${id}`}
+          label={`Edit expense: ${description}`}
           icon={<Pencil className="w-4 h-4" />}
           onClick={() => onEdit?.(id)}
         />
       )}
       {canRemove && (
         <IconButton
-          label="Remove expense"
+          label={`Remove expense: ${description}`}
           variant="danger"
           icon={<Trash2 className="w-4 h-4" />}
           onClick={() => onRemove(id)}

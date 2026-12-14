@@ -188,7 +188,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   const totalPlanned = sumExpenseAmounts(plannedExpenses);
   const visibleExpenses = selectVisibleExpenses(expenses, view);
   const payments = settlementPayments(expenses);
-  const nameOf = (userId: string) => members.find((m) => m.userId === userId)?.name || undefined;
+  const nameOf = (userId: string) => {
+    const m = members.find((x) => x.userId === userId);
+    return m ? m.name || m.username || undefined : undefined;
+  };
   const nonZeroBalances = selectNonZeroBalances(balances);
   // My net position from the netted plan, one actionable line per crew member:
   //   myPayments — "You owe {toName} ${amt}" (settle-able by me)
@@ -492,7 +495,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           {toConfirm.map((p) => (
             <View key={p.id} style={styles.settleGroup}>
               <Text style={[styles.ledgerName, styles.tabularNums]}>
-                {nameOf(p.paid_by) ?? p.paid_by_name} marked {formatAmount(p.amount, currency)} paid to you.
+                {nameOf(p.paid_by) ?? p.paid_by_name ?? 'A crewmate'} marked {formatAmount(p.amount, currency)} paid to you.
               </Text>
               <View style={styles.payLinkRow}>
                 <TouchableOpacity
@@ -582,7 +585,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                         </View>
                       ) : (
                         <Text style={styles.ledgerName}>
-                          {s.toName} hasn't added a payment handle. Pay them directly, then confirm here.
+                          {Object.values(s.payeeHandles).some(Boolean)
+                            ? `${s.toName}'s payment apps don't support ${currency}. Pay them directly, then confirm here.`
+                            : `${s.toName} hasn't added a payment handle. Pay them directly, then confirm here.`}
                         </Text>
                       )}
                       <TouchableOpacity
@@ -689,7 +694,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             accessibilityLabel="Expense amount"
           />
           {amountError ? (
-            <Text style={styles.errorText} accessibilityLiveRegion="polite">
+            <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
               {amountError}
             </Text>
           ) : null}
@@ -773,7 +778,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
               {splitWith.map((uid) => (
                 <View key={uid} style={styles.shareRow}>
                   <Text style={styles.shareName} numberOfLines={2}>
-                    {uid === currentUserId ? 'You' : (nameOf(uid) ?? 'Member')}
+                    {uid === currentUserId ? 'You' : (nameOf(uid) ?? 'Crewmate')}
                   </Text>
                   <TextInput
                     style={[styles.input, styles.shareInput]}
@@ -782,19 +787,23 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     value={shareText[uid] ?? ''}
                     onChangeText={(next) => setShareText((prev) => ({ ...prev, [uid]: sanitizeAmountInput(next) }))}
                     keyboardType="decimal-pad"
-                    accessibilityLabel={`Amount for ${uid === currentUserId ? 'you' : (nameOf(uid) ?? 'member')}`}
+                    accessibilityLabel={`Amount for ${uid === currentUserId ? 'you' : (nameOf(uid) ?? 'crewmate')}`}
                   />
                 </View>
               ))}
               {amt > 0 ? (
-                <Text style={[styles.splitHint, styles.tabularNums]} accessibilityLiveRegion="polite">
+                <Text
+                  style={[styles.splitHint, styles.tabularNums]}
+                  accessibilityRole={sharesSum === toCents(amt) ? undefined : 'alert'}
+                  accessibilityLiveRegion="polite"
+                >
                   {sharesSum === toCents(amt)
                     ? `Adds up to ${formatCents(sharesSum, currency)}`
                     : `Left to assign: ${formatCents(toCents(amt) - sharesSum, currency)}`}
                 </Text>
               ) : null}
               {shareProblem ? (
-                <Text style={styles.errorText} accessibilityLiveRegion="polite">
+                <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
                   {shareProblem}
                 </Text>
               ) : null}
@@ -877,7 +886,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
         <EmptyState
           illustration="emptyList"
           title="No expenses yet"
-          message="Add the first one, for example: Gas, $60, split 4 ways."
+          message={`Add the first one, for example: Gas, ${formatAmount(60, currency)}, split 4 ways.`}
           action={{
             label: 'Add expense',
             onPress: () => {
@@ -890,8 +899,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
       ) : visibleExpenses.length === 0 ? (
         <Text style={styles.empty}>
           {view === 'planned'
-            ? 'No planned expenses — add one to start a budget for this trip.'
-            : 'No actual expenses yet.'}
+            ? 'No planned expenses. Add a planned expense to start a budget for this trip.'
+            : 'No actual expenses. Nothing has been spent yet.'}
         </Text>
       ) : (
         visibleExpenses.map((e, idx) => {
@@ -994,6 +1003,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
               {p.paid_by === currentUserId && !isPending(p) ? (
                 <TouchableOpacity
                   onPress={() => handleUndoPayment(p)}
+                  style={styles.undoButton}
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityLabel={`Undo payment: ${describePayment(p, currentUserId, nameOf, currency)}`}
@@ -1154,7 +1164,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.ring.aqua,
   },
   settleToggleText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     textAlign: 'center',
     color: t.colors.text.secondary,
   },
@@ -1207,6 +1217,10 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.primary,
     flexShrink: 1,
+  },
+  undoButton: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   undoText: {
     ...typeStyle('caption'),
@@ -1328,11 +1342,11 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   splitHint: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
   errorText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.danger,
   },
   iconButton: {
