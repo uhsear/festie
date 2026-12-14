@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, findNodeHandle, ScrollView, Text, TouchableOpacity, View, type HostInstance } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchWrap, isApiClientError, markCaught } from '@festie/shared/services';
@@ -51,6 +51,7 @@ export default function RateScreen() {
   const [seenId, setSeenId] = useState<string | null>(null);
   const [anyRated, setAnyRated] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const artistRef = useRef<HostInstance>(null);
   const userId = useAuthStore((s) => s.user?.id);
 
   useEffect(() => {
@@ -79,7 +80,7 @@ export default function RateScreen() {
     [],
   );
 
-  // Clearing the pending auto-advance keeps a quick Next or Missed it from advancing twice.
+  // Clearing the pending auto-advance keeps a quick Skip or Missed it from advancing twice.
   const advance = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     setIndex((i) => i + 1);
@@ -88,6 +89,13 @@ export default function RateScreen() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(advance, reduceMotion ? 0 : 300);
   }, [advance, reduceMotion]);
+
+  // The rating buttons the user just pressed unmount on advance, so move screen-reader focus to the new artist.
+  useEffect(() => {
+    if (index === 0) return;
+    const node = findNodeHandle(artistRef.current);
+    if (node) AccessibilityInfo.setAccessibilityFocus(node);
+  }, [index]);
 
   const mark = useCallback(
     (setId: string, caught: boolean) => {
@@ -190,7 +198,7 @@ export default function RateScreen() {
         {header}
         <EmptyState
           icon="musical-notes-outline"
-          title="Nothing to rate right now"
+          title={`No ended picks at ${data.festival.name} yet`}
           message="Sets you picked show up here after they end."
         />
         {fullListLink(true)}
@@ -225,6 +233,9 @@ export default function RateScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {header}
+      <Text style={styles.progress} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {data.festival.name}
+      </Text>
       {fullListLink(false)}
       <Text style={styles.progress} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {`${index + 1} of ${data.sets.length}`}
@@ -233,7 +244,7 @@ export default function RateScreen() {
         style={styles.rail}
         accessible
         accessibilityRole="progressbar"
-        accessibilityLabel="Sets rated"
+        accessibilityLabel="Progress through sets"
         accessibilityValue={{ min: 1, max: data.sets.length, now: index + 1 }}
       >
         <View
@@ -246,7 +257,7 @@ export default function RateScreen() {
           ]}
         />
       </View>
-      <Text style={styles.artist} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
+      <Text ref={artistRef} style={styles.artist} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
         <ArtistNameInline name={set.artist || 'Unknown artist'}>{set.artist || 'Unknown artist'}</ArtistNameInline>
       </Text>
       {meta ? (
@@ -290,7 +301,7 @@ export default function RateScreen() {
           />
         </View>
       ) : null}
-      <Button label="Next" variant="ghost" onPress={advance} />
+      <Button label="Skip" variant="ghost" onPress={advance} />
     </ScrollView>
   );
 }

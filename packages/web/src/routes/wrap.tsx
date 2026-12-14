@@ -14,7 +14,8 @@ import {
   artistOf,
   selectSetsToRate,
   sortRatingsForWrap,
-  summarizePlan,
+  personalWrapHero,
+  WRAP_TAB_LABELS,
   wrapByline,
 } from '@festie/shared/utils';
 import GuestTeaser from '../components/features/GuestTeaser';
@@ -43,6 +44,9 @@ import { ArtistNameButton } from '../components/features/ArtistName';
 
 const WrapIcon = CONCEPT_ICON.wrap;
 
+/** Rows of "Everything you rated" shown before the Show all control. */
+const RATED_PREVIEW_ROWS = 10;
+
 const CTA_LINK =
   'inline-flex min-h-11 items-center rounded-full border border-border px-5 text-sm font-semibold text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
@@ -69,6 +73,7 @@ function WrapPageInner() {
   const { toast, toastError } = useToast();
   const [sharing, setSharing] = useState(false);
   const [tab, setTab] = useState<'me' | 'crew'>('me');
+  const [showAllRated, setShowAllRated] = useState(false);
 
   const festivalId = useRouteFestivalId(search.festival);
   const loadState = useFestivalStore((s) => festivalLoadState(s));
@@ -169,8 +174,8 @@ function WrapPageInner() {
         label="Wrap view"
         panelId="wrap-tab-panel"
         options={[
-          { value: 'me', label: 'My wrap' },
-          { value: 'crew', label: 'Crew wrap' },
+          { value: 'me', label: WRAP_TAB_LABELS.me },
+          { value: 'crew', label: WRAP_TAB_LABELS.crew },
         ]}
         value={tab}
         onChange={setTab}
@@ -183,17 +188,7 @@ function WrapPageInner() {
 
   const festivalName = data.festival.name;
 
-  const plan = summarizePlan(data.planned, data.caughtExtra ?? []);
-  const hasPlan = plan.planned > 0;
-  const stats = data.stats;
-  const heroStages = hasPlan ? plan.stages : stats.stagesVisited;
-  const heroDays = hasPlan ? plan.days : stats.daysAttended;
-  const heroHours = hasPlan ? plan.hours : stats.totalHours;
-  const detail = [
-    `${heroStages} ${heroStages === 1 ? 'stage' : 'stages'}`,
-    `${heroDays} ${heroDays === 1 ? 'day' : 'days'}`,
-    `${heroHours.toFixed(1)} hours of music`,
-  ].join(' · ');
+  const hero = personalWrapHero(data);
   const byline = wrapByline(data.festival, user.username ?? null, showHandle);
 
   // The tab bar holds one position in the tree for both views, so a switch never remounts it and focus stays on the tab.
@@ -267,11 +262,7 @@ function WrapPageInner() {
           What you caught
         </Link>
 
-        <WrapHero
-          value={hasPlan ? plan.planned : stats.totalRated}
-          label={hasPlan ? 'sets planned' : 'sets rated'}
-          detail={detail}
-        />
+        <WrapHero {...hero} />
 
         {/* Full list */}
         {allSorted.length > 0 && (
@@ -280,7 +271,7 @@ function WrapPageInner() {
               Everything you rated
             </h2>
             <div className="rounded-lg bg-bg-card border border-border p-4">
-              {allSorted.map((s) => (
+              {(showAllRated ? allSorted : allSorted.slice(0, RATED_PREVIEW_ROWS)).map((s) => (
                 <div
                   key={s.setId}
                   className="flex items-center gap-3 py-2 border-b border-border last:border-b-0 first:pt-0 last:pb-0"
@@ -291,6 +282,11 @@ function WrapPageInner() {
                 </div>
               ))}
             </div>
+            {allSorted.length > RATED_PREVIEW_ROWS && (
+              <Button variant="secondary" fullWidth className="mt-3 min-h-[44px]" onClick={() => setShowAllRated((v) => !v)}>
+                {showAllRated ? 'Show fewer' : `Show all ${allSorted.length}`}
+              </Button>
+            )}
           </section>
         )}
 
@@ -443,7 +439,7 @@ function CrewWrapTab({
         <>
           <WrapHero
             value={wrap.setsSeenTogether.length}
-            label="sets seen together"
+            label={`${wrap.setsSeenTogether.length === 1 ? 'set' : 'sets'} seen together`}
             detail={[
               `${wrap.memberCount} in the crew`,
               wrap.totalSplit > 0
@@ -583,20 +579,15 @@ function CrewWrapTab({
       {/* Poster preview + share — meaningful only with at least some crew data */}
       {hasData && (
         <section className="flex flex-col gap-3">
-          <label className="flex items-start gap-3 text-sm text-text-primary">
-            <input
-              type="checkbox"
-              className="mt-1 h-4 w-4"
-              checked={showMoney}
-              onChange={(e) => setShowMoney(e.target.checked)}
-            />
-            <span>
-              Show money on poster
-              <span className="block text-xs text-text-secondary">
+          <div className="flex items-center gap-3 rounded-xl border border-border bg-bg-card p-3">
+            <div className="min-w-0 flex-1 text-sm text-text-primary">
+              <p id="wrap-money-title">Show money on poster</p>
+              <p id="wrap-money-hint" className="text-xs text-text-secondary">
                 Off by default. When on, the poster shows the crew's total and who fronted the most.
-              </span>
-            </span>
-          </label>
+              </p>
+            </div>
+            <Switch checked={showMoney} onChange={setShowMoney} labelledBy="wrap-money-title" describedBy="wrap-money-hint" />
+          </div>
           <PosterPreview ref={posterRef}>
             <CrewWrapPoster crewName={crewName} festivalName={festivalName} wrap={wrap} showMoney={showMoney} byline={byline} />
           </PosterPreview>

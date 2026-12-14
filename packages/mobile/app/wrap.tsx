@@ -7,7 +7,7 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { Ionicons } from '@expo/vector-icons';
 import { fetchCrewWrap, fetchWrap } from '@festie/shared/services';
 import { useFestivalDataStore, useCrewStore, useAuthStore, useUIStore } from '@festie/shared/stores';
-import { artistOf, buildWrapCards, crewAwardRows, formatAmount, isWrapUnlocked, selectSetsToRate, sortRatingsForWrap, wrapByline, wrapCardShareText } from '@festie/shared/utils';
+import { artistOf, buildWrapCards, crewAwardRows, formatAmount, isWrapUnlocked, personalWrapHero, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapCardShareText } from '@festie/shared/utils';
 import type { WrapRatedSet, WrapResponse } from '@festie/shared/types';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
@@ -27,6 +27,13 @@ import { ArtistNameButton, ArtistNameInline } from '../components/ArtistName';
 import CrewWrapPoster, { type CrewWrapData } from '../components/CrewWrapPoster';
 import WrapCardPoster from '../components/wrap/WrapCardPoster';
 import ConfettiBurst from '../components/wrap/ConfettiBurst';
+
+/** A failed capture or share sheet degrades to a text share, after saying so. A dismissed sheet shares nothing. */
+async function fallBackToText(e: unknown, shareText: () => Promise<void>) {
+  if (e instanceof Error && /cancel|dismiss/i.test(e.message)) return;
+  useUIStore.getState().showToast("Couldn't create the image. Sharing text instead.", { kind: 'info' });
+  await shareText();
+}
 
 /**
  * Festival Wrap: a row of swipeable cards built from the sets you picked and
@@ -51,11 +58,15 @@ export default function WrapScreen() {
   const crewParam = activeCrew && activeCrew.festivalId === festivalId ? activeCrew.id : undefined;
 
   const [tab, setTab] = useState<'me' | 'crew'>('me');
-  const [data, setData] = useState<WrapResponse | null>(null);
+  // Keyed by festival and crew, so another festival's wrap never shows while its own loads or fails.
+  const wrapKey = `${festivalId}|${crewParam}`;
+  const [loaded, setLoaded] = useState<{ key: string; res: WrapResponse } | null>(null);
+  const data = loaded?.key === wrapKey ? loaded.res : null;
   const [error, setError] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [cardIndex, setCardIndex] = useState(0);
   const [reachedEnd, setReachedEnd] = useState(false);
+  const [showAllRated, setShowAllRated] = useState(false);
   // Bumped by the error-state "Try again" action and after a crew album save.
   const [reloadKey, setReloadKey] = useState(0);
   const posterRef = useRef<HostInstance>(null);
@@ -70,7 +81,7 @@ export default function WrapScreen() {
       setError(false);
       fetchWrap(festivalId, crewParam)
         .then((res) => {
-          if (!cancelled) setData(res);
+          if (!cancelled) setLoaded({ key: wrapKey, res });
         })
         .catch(() => {
           if (!cancelled) setError(true);
@@ -79,7 +90,7 @@ export default function WrapScreen() {
         cancelled = true;
       };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reloadKey is the retry trigger: bumping it refetches
-    }, [festivalId, user, crewParam, reloadKey]),
+    }, [festivalId, user, crewParam, reloadKey, wrapKey]),
   );
 
   // Stage colours come from the loaded festival; another festival's wrap gets neutral rails.
@@ -136,9 +147,8 @@ export default function WrapScreen() {
       } else {
         await shareText();
       }
-    } catch {
-      // Capture failed (or sheet dismissed): degrade to a text share.
-      await shareText();
+    } catch (e) {
+      await fallBackToText(e, shareText);
     } finally {
       setSharing(false);
     }
@@ -146,7 +156,7 @@ export default function WrapScreen() {
 
   // One fixed position above both views, so a switch keeps the tab (and screen-reader focus) where it is.
   const tabBarEl = (
-    <View style={styles.tabBar}>
+    <View style={styles.tabBar} accessibilityRole="tablist">
       <TouchableOpacity
         style={[styles.tab, tab === 'me' && styles.tabActive]}
         onPress={() => setTab('me')}
@@ -154,7 +164,7 @@ export default function WrapScreen() {
         accessibilityState={{ selected: tab === 'me' }}
       >
         <Text style={[styles.tabText, tab === 'me' && styles.tabTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          You
+          {WRAP_TAB_LABELS.me}
         </Text>
       </TouchableOpacity>
       <TouchableOpacity
@@ -167,7 +177,7 @@ export default function WrapScreen() {
           style={[styles.tabText, tab === 'crew' && styles.tabTextActive]}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
         >
-          {COPY.wrap.crewName}
+          {WRAP_TAB_LABELS.crew}
         </Text>
       </TouchableOpacity>
     </View>
@@ -219,11 +229,9 @@ export default function WrapScreen() {
       );
     }
 
-    const { stats, planned } = data;
-    const heroValue = planned.length > 0 ? planned.length : stats.totalRated;
-    const heroLabel = `${heroValue === 1 ? 'set' : 'sets'} ${planned.length > 0 ? 'planned' : 'rated'}`;
+    const hero = personalWrapHero(data);
     const pageW = screenW;
-    const handleText = `Show @${username ?? 'you'} on cards`;
+    const handleText = `Show @${username} on cards`;
 
     return (
       <ScrollView
@@ -290,12 +298,14 @@ export default function WrapScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.handleRow}>
-          <Text style={styles.handleLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {handleText}
-          </Text>
-          <AppSwitch value={showHandle} onValueChange={setShowHandle} accessibilityLabel={handleText} />
-        </View>
+        {username ? (
+          <View style={styles.handleRow}>
+            <Text style={styles.handleLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {handleText}
+            </Text>
+            <AppSwitch value={showHandle} onValueChange={setShowHandle} accessibilityLabel={handleText} />
+          </View>
+        ) : null}
 
         {toRate > 0 ? (
           <View style={styles.momentCard}>
@@ -320,12 +330,12 @@ export default function WrapScreen() {
           <Text style={styles.momentLinkText}>What you caught</Text>
         </TouchableOpacity>
 
-        <Hero value={heroValue} label={heroLabel} />
+        <Hero {...hero} />
 
         {allSorted.length > 0 ? (
           <View>
             <SectionLabel>Everything you rated</SectionLabel>
-            {allSorted.map((s) => (
+            {(showAllRated ? allSorted : allSorted.slice(0, RATED_PREVIEW_ROWS)).map((s) => (
               <View key={s.setId} style={styles.allRow}>
                 <RatingTag rating={s.rating} compact />
                 <View style={styles.allArtistCell}>
@@ -336,6 +346,13 @@ export default function WrapScreen() {
                 </Text>
               </View>
             ))}
+            {allSorted.length > RATED_PREVIEW_ROWS ? (
+              <Button
+                label={showAllRated ? 'Show fewer' : `Show all ${allSorted.length}`}
+                variant="ghost"
+                onPress={() => setShowAllRated((v) => !v)}
+              />
+            ) : null}
           </View>
         ) : null}
 
@@ -505,8 +522,13 @@ function RatingTag({ rating, compact = false }: { rating: number; compact?: bool
   );
 }
 
+/** Rows of "Everything you rated" shown before the Show all control. */
+const RATED_PREVIEW_ROWS = 10;
+
 const POSTER_W = 1080;
 const POSTER_H = 1920;
+// A 9:16 preview at full tablet or landscape width would be screens tall and push Share out of reach.
+const MAX_PREVIEW_W = 480;
 
 /**
  * On-screen preview of the share poster, scaled down. A second copy of the poster:
@@ -515,7 +537,7 @@ const POSTER_H = 1920;
 function PosterPreview({ children }: { children: React.ReactNode }) {
   const styles = useStyles();
   const { width } = useWindowDimensions();
-  const previewW = width;
+  const previewW = Math.min(width, MAX_PREVIEW_W);
   const scale = previewW / POSTER_W;
   const previewH = POSTER_H * scale;
   return (
@@ -603,7 +625,7 @@ function CrewWrapTab({
   const hasData =
     !!wrap &&
     wrap.memberCount > 0 &&
-    (wrap.topOverlap !== null || wrap.setsSeenTogether.length > 0 || wrap.totalSplit > 0 || awardRows.length > 0);
+    (wrap.topOverlap !== null || wrap.biggestSpender !== null || wrap.setsSeenTogether.length > 0 || wrap.totalSplit > 0 || awardRows.length > 0);
 
   const shareText = async () => {
     if (!wrap) return;
@@ -637,9 +659,8 @@ function CrewWrapTab({
       } else {
         await shareText();
       }
-    } catch {
-      // Capture failed (or sheet dismissed): degrade to a text share.
-      await shareText();
+    } catch (e) {
+      await fallBackToText(e, shareText);
     } finally {
       setSharing(false);
     }
@@ -654,7 +675,8 @@ function CrewWrapTab({
       />
     );
   }
-  if (loading) {
+  // Before the fetch effect flips loading on, there is neither data nor an error: show the skeleton, not the error state.
+  if (loading || (!wrap && !error)) {
     return <WrapSkeleton />;
   }
   if (error || !wrap) {
@@ -684,35 +706,52 @@ function CrewWrapTab({
           <Text style={styles.crewFestival}>{festivalName}</Text>
         </View>
 
-        <Hero
-          value={wrap.setsSeenTogether.length}
-          label="sets seen together"
-          detail={[`${wrap.memberCount} in the crew`, wrap.totalSplit > 0 ? `${formatAmount(wrap.totalSplit, wrap.currency)} split` : null]
-            .filter(Boolean)
-            .join(' · ')}
-        />
+        {hasData ? (
+          <>
+            <Hero
+              value={wrap.setsSeenTogether.length}
+              label={`${wrap.setsSeenTogether.length === 1 ? 'set' : 'sets'} seen together`}
+              detail={[`${wrap.memberCount} in the crew`, wrap.totalSplit > 0 ? `${formatAmount(wrap.totalSplit, wrap.currency)} split` : null]
+                .filter(Boolean)
+                .join(' · ')}
+            />
 
-        <View style={styles.superlative}>
-          <Text style={styles.superLabel}>Most-overlapping taste</Text>
-          <Text style={styles.superValue} numberOfLines={1}>
-            {wrap.topOverlap ? `${wrap.topOverlap.aName} + ${wrap.topOverlap.bName}` : 'Rate more sets together'}
-          </Text>
-          {wrap.topOverlap ? (
-            <Text style={styles.superSub}>
-              {wrap.topOverlap.shared} shared favourite{wrap.topOverlap.shared === 1 ? '' : 's'}
-            </Text>
-          ) : null}
-        </View>
+            {/* Only a result gets a card; a missing one is left out, not shown as a call to action. */}
+            {wrap.topOverlap ? (
+              <View style={styles.superlative}>
+                <Text style={styles.superLabel}>Most-overlapping taste</Text>
+                <Text style={styles.superValue}>{`${wrap.topOverlap.aName} + ${wrap.topOverlap.bName}`}</Text>
+                <Text style={styles.superSub}>
+                  {`${wrap.topOverlap.shared} shared favourite${wrap.topOverlap.shared === 1 ? '' : 's'}` +
+                    (wrap.topOverlap.sharedSets.length ? ` · ${wrap.topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')}
+                </Text>
+              </View>
+            ) : null}
 
-        <View style={styles.superlative}>
-          <Text style={styles.superLabel}>Biggest spender</Text>
-          <Text style={styles.superValue} numberOfLines={1}>
-            {wrap.biggestSpender ? wrap.biggestSpender.name : 'No expenses yet'}
-          </Text>
-          {wrap.biggestSpender ? (
-            <Text style={styles.superSub}>fronted {formatAmount(wrap.biggestSpender.amount, wrap.currency)}</Text>
-          ) : null}
-        </View>
+            {wrap.biggestSpender ? (
+              <View style={styles.superlative}>
+                <Text style={styles.superLabel}>Biggest spender</Text>
+                <Text style={styles.superValue}>{wrap.biggestSpender.name}</Text>
+                <Text style={styles.superSub}>fronted {formatAmount(wrap.biggestSpender.amount, wrap.currency)}</Text>
+              </View>
+            ) : null}
+          </>
+        ) : wrap.memberCount < 2 ? (
+          <EmptyState
+            icon="people-outline"
+            title="Invite a crewmate to see your Crew Wrap"
+            message="The Crew Wrap compares your crew: sets you saw together, shared taste and who fronted the money."
+            action={{ label: 'Invite a crewmate', onPress: () => router.push({ pathname: '/(tabs)/crew', params: { tab: 'members' } }) }}
+          />
+        ) : (
+          <EmptyState
+            icon="trophy-outline"
+            title="Your crew wrap is still empty"
+            message="It fills with the sets you rated together and the money your crew split."
+            action={{ label: 'Rate your sets', onPress: () => router.push({ pathname: '/rate', params: { festival: festivalId } }) }}
+            secondaryAction={{ label: 'Add an expense', onPress: () => router.push({ pathname: '/(tabs)/crew', params: { tab: 'money' } }) }}
+          />
+        )}
 
         {awardRows.length > 0 ? (
           <View>
@@ -1099,6 +1138,7 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 44,
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.sm,
   },

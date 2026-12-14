@@ -187,6 +187,13 @@ describe('RatePage', () => {
     expect(screen.queryByText('All rated')).toBeNull();
   });
 
+  it('moves focus to the new artist heading on advance', async () => {
+    renderPage();
+    await screen.findByText('Artist A');
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Artist B' })).toHaveFocus();
+  });
+
   it('next advances, and a festival that is not over links back to picks', async () => {
     mocks.unlocked = false;
     renderPage();

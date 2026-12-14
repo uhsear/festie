@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   toRate: [] as unknown[],
   current: { id: 'cur', name: 'Current Fest' } as { id: string; name: string } | null,
   festivalError: null as string | null,
-  summarizePlan: vi.fn(() => ({ planned: 0, mustSees: 0, stages: 0, days: 0, hours: 0, clashes: [] })),
+  summarizePlan: vi.fn((..._args: unknown[]) => ({ planned: 0, mustSees: 0, stages: 0, days: 0, hours: 0, clashes: [] })),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -51,7 +51,12 @@ vi.mock('@festie/shared/utils', async (orig) => ({
   buildWrapCards: () => mocks.cards,
   isWrapUnlocked: () => true,
   selectSetsToRate: () => mocks.toRate,
-  summarizePlan: mocks.summarizePlan,
+  personalWrapHero: (d: { planned: unknown[]; caughtExtra?: unknown[] }) => ({
+    value: mocks.summarizePlan(d.planned, d.caughtExtra ?? []).planned,
+    label: 'sets planned',
+    detail: '',
+  }),
+  WRAP_TAB_LABELS: { me: 'My wrap', crew: 'Crew wrap' },
   wrapByline: () => null,
 }));
 vi.mock('../components/features/FestivalLoadError', () => ({ default: () => <p>load-error</p> }));
