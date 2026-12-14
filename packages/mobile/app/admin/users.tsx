@@ -7,6 +7,7 @@ import {
   withReauth,
   setAdminRole,
   createResetLink,
+  mapErrorToUserMessage,
   bulkForceLogout,
   api,
   type AdminUserRow,
@@ -83,6 +84,7 @@ export default function AdminUsersScreen() {
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [limited, setLimited] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Which user's inline action panel is expanded.
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -130,6 +132,7 @@ export default function AdminUsersScreen() {
   const runPending = useCallback(async () => {
     if (!pending) return;
     setBusy(true);
+    setNotice(null);
     // withReauth returns null both on cancel and for an empty response, so track cancel here.
     let cancelled = false;
     const askPassword = async () => {
@@ -149,7 +152,7 @@ export default function AdminUsersScreen() {
           roles: grant ? [...user.roles, 'admin'] : user.roles.filter((r) => r !== 'admin'),
         });
         setPending(null);
-        Alert.alert(grant ? 'Admin granted' : 'Admin revoked', `@${user.username} ${grant ? 'now has' : 'no longer has'} admin access.`);
+        setNotice(`@${user.username} ${grant ? 'now has' : 'no longer has'} admin access.`);
       } else if (pending.kind === 'reset-link') {
         const { user } = pending;
         const result = await withReauth(() => createResetLink(user.id), askPassword);
@@ -160,7 +163,7 @@ export default function AdminUsersScreen() {
         const { resetUrl, username, expiresAt } = result;
         setPending(null);
         await Share.share({ message: resetUrl });
-        Alert.alert('Reset link ready', resetLinkReadyMessage(username, expiresAt));
+        setNotice(resetLinkReadyMessage(username, expiresAt));
       } else if (pending.kind === 'force-logout') {
         const ids = [...selected];
         const done = await withReauth(() => bulkForceLogout(ids), askPassword);
@@ -170,7 +173,7 @@ export default function AdminUsersScreen() {
         }
         setPending(null);
         leaveSelectMode();
-        Alert.alert('Force-logout', summarizeBulkResults('force-logout', done.results));
+        setNotice(summarizeBulkResults('force-logout', done.results));
       } else {
         const { user } = pending;
         await withReauth(() => api.delete<unknown>(`/admin/users/${user.id}`), askPassword);
@@ -181,10 +184,10 @@ export default function AdminUsersScreen() {
         removeUser(user.id);
         if (expandedId === user.id) setExpandedId(null);
         setPending(null);
-        Alert.alert('User deleted', `@${user.username} has been removed.`);
+        setNotice(`@${user.username} has been removed.`);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Something went wrong. Try again.';
+      const msg = mapErrorToUserMessage(err);
       // Keep the dialog open on failure so the admin can retry or cancel.
       Alert.alert('Action failed', msg);
     } finally {
@@ -196,7 +199,7 @@ export default function AdminUsersScreen() {
   const confirm = useMemo(() => {
     if (!pending) return null;
     if (pending.kind === 'toggle-admin') {
-      return { ...roleChangeCopy(pending.user.username, pending.grant), destructive: true };
+      return { ...roleChangeCopy(pending.user.username, pending.grant), destructive: !pending.grant };
     }
     if (pending.kind === 'reset-link') {
       return { ...resetLinkCopy(pending.user.username), destructive: false };
@@ -272,12 +275,6 @@ export default function AdminUsersScreen() {
 
       {loading && users.length === 0 && search === '' ? (
         <LoadingState label="Loading users" />
-      ) : error && users.length === 0 ? (
-        <LoadErrorState
-          title="Couldn't load users"
-          message={error}
-          action={{ label: 'Try again', onPress: refresh }}
-        />
       ) : (
         <ScrollView
           contentContainerStyle={[
@@ -306,7 +303,19 @@ export default function AdminUsersScreen() {
 
           <Text style={styles.rowHint}>Users ({total})</Text>
 
-          {users.length === 0 ? (
+          {notice ? (
+            <Text style={styles.rowHint} accessibilityRole="text" accessibilityLiveRegion="polite">
+              {notice}
+            </Text>
+          ) : null}
+
+          {error && users.length === 0 ? (
+            <LoadErrorState
+              title="Couldn't load users"
+              message={error}
+              action={{ label: 'Try again', onPress: refresh }}
+            />
+          ) : users.length === 0 ? (
             <EmptyState
               icon="search-outline"
               title="No users found"

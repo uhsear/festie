@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Alert, Linking, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Linking, useWindowDimensions } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import {
   fetchAdminEnv,
   fetchAdminReports,
   fetchArchivedFestivals,
+  mapErrorToUserMessage,
   restoreFestival,
   withReauth,
 } from '@festie/shared/services';
@@ -268,10 +269,10 @@ export default function AdminScreen() {
       if (!res) return;
       const archived = new Set(res.results.filter((r) => r.status === 'archived').map((r) => r.festivalId));
       setFestivals((prev) => prev.filter((f) => !archived.has(f.id)));
-      Alert.alert('Archive festivals', summarizeBulkResults('archive', res.results));
+      setRestoreStatus(summarizeBulkResults('archive', res.results));
       exitSelectMode();
     } catch (err: unknown) {
-      Alert.alert('Archive festivals', err instanceof Error ? err.message : 'Action failed. Try again.');
+      setRestoreStatus(mapErrorToUserMessage(err, 'Action failed. Try again.'));
     } finally {
       setArchiving(false);
     }
@@ -320,6 +321,11 @@ export default function AdminScreen() {
     ...(organizerPlatform ? [{ label: 'Artist suggestions', icon: 'bulb-outline' as const, route: '/admin/artist-suggestions' }] : []),
   ];
 
+  const actionTitle = (act: { label: string; route: string }) =>
+    act.route === '/admin/reports' && openReports?.count
+      ? `${act.label} (${openReports.count}${openReports.more ? '+' : ''} open)`
+      : act.label;
+
   return (
     <View style={styles.screen}>
       {loading ? (
@@ -337,6 +343,7 @@ export default function AdminScreen() {
             { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) + (selected.size > 0 ? 96 : 0) },
           ]}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -561,14 +568,12 @@ export default function AdminScreen() {
                 activeOpacity={0.7}
                 onPress={() => router.push(act.route)}
                 accessibilityRole="button"
-                accessibilityLabel={act.label}
+                accessibilityLabel={actionTitle(act)}
               >
                 <Ionicons name={act.icon} size={t.iconSize.md} color={t.colors.accent.aqua} />
                 <View style={styles.rowBody}>
                   <Text style={styles.rowTitle}>
-                    {act.route === '/admin/reports' && openReports?.count
-                      ? `${act.label} (${openReports.count}${openReports.more ? '+' : ''} open)`
-                      : act.label}
+                    {actionTitle(act)}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
