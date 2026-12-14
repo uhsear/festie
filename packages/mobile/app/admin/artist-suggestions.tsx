@@ -14,7 +14,7 @@ import { useAuthStore } from '@festie/shared/stores';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
-import { ConfirmDialog, LabeledTextInput } from '../../components/admin';
+import { ConfirmDialog, LabeledTextInput, useNoticeScroll } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -49,6 +49,7 @@ export default function AdminArtistSuggestionsScreen() {
   const [action, setAction] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const listRef = useNoticeScroll<FlatList<ArtistSuggestion>>(notice);
 
   const load = useCallback(async () => {
     setLoadError(false);
@@ -145,11 +146,13 @@ export default function AdminArtistSuggestionsScreen() {
     <View style={styles.screen}>
       <Stack.Screen options={{ title, headerShown: true }} />
       <FlatList
+        ref={listRef}
         data={list}
         keyExtractor={(s) => s.id}
         extraData={[notes, busy]}
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[6]) }]}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -176,7 +179,7 @@ export default function AdminArtistSuggestionsScreen() {
               <Text style={styles.secondaryBtnText}>Open Artists</Text>
             </TouchableOpacity>
             {notice ? (
-              <Text style={[styles.noticeText, notice.error ? styles.noticeError : null]} accessibilityLiveRegion="polite">
+              <Text style={[styles.noticeText, notice.error ? styles.noticeError : null]} accessibilityRole="alert" accessibilityLiveRegion="polite">
                 {notice.text}
               </Text>
             ) : null}
@@ -185,6 +188,7 @@ export default function AdminArtistSuggestionsScreen() {
         ListEmptyComponent={<Text style={styles.emptyHint}>No artist suggestions are waiting.</Text>}
         renderItem={({ item: s }) => {
           const merged = !!s.artist.mergedInto;
+          const noteMissing = !notes[s.id]?.trim();
           return (
             <View style={styles.card}>
               <Text style={styles.setName}>{artistTitle(s.artist)}</Text>
@@ -197,9 +201,10 @@ export default function AdminArtistSuggestionsScreen() {
               {merged ? <Text style={styles.noticeError}>This artist was merged into another one. Reject the suggestion.</Text> : null}
               <LabeledTextInput
                 label={`Reject note for ${artistTitle(s.artist)}`}
+                hint="Write why. The organization reads this note."
                 value={notes[s.id] ?? ''}
                 onChangeText={(text) => setNotes((n) => ({ ...n, [s.id]: text }))}
-                placeholder="Why is it rejected? The organization reads this."
+                placeholder="Why is it rejected?"
                 maxLength={500}
                 editable={!busy}
               />
@@ -217,12 +222,13 @@ export default function AdminArtistSuggestionsScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setAction({ kind: 'reject', suggestion: s })}
-                  disabled={busy}
-                  style={[styles.secondaryBtn, busy ? styles.btnDisabled : null]}
+                  disabled={busy || noteMissing}
+                  style={[styles.secondaryBtn, busy || noteMissing ? styles.btnDisabled : null]}
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityLabel={`Reject the change to ${artistTitle(s.artist)}`}
-                  accessibilityState={{ disabled: busy }}
+                  accessibilityHint={noteMissing ? 'Write why in the reject note to enable Reject' : undefined}
+                  accessibilityState={{ disabled: busy || noteMissing }}
                 >
                   <Text style={styles.secondaryBtnText}>Reject</Text>
                 </TouchableOpacity>

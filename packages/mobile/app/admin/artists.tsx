@@ -10,6 +10,7 @@ import {
   changedArtistFrom,
   emptyArtistDraft,
   listDuplicateArtists,
+  mapErrorToUserMessage,
   refreshStaleSpotifyDetails,
   searchArtists,
   updateArtist,
@@ -21,7 +22,7 @@ import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
-import { ArtistMergePanel, ConfirmDialog, LabeledTextInput } from '../../components/admin';
+import { ArtistMergePanel, ConfirmDialog, LabeledTextInput, useNoticeScroll } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -39,10 +40,6 @@ type Notice = { text: string; error?: boolean };
 
 /** Typing in the search box waits this long, so a name is one request, not one per key. */
 const SEARCH_DELAY_MS = 300;
-
-function errorText(err: unknown, fallback: string) {
-  return err instanceof Error && err.message ? err.message : fallback;
-}
 
 export default function AdminArtistsScreen() {
   const t = useTokens();
@@ -70,6 +67,7 @@ export default function AdminArtistsScreen() {
   // Key of the running request: 'save:<id>', 'verify:<id>' or 'stale'.
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const listRef = useNoticeScroll<FlatList<AdminArtistRow>>(notice);
 
   // Each load takes a number. A reply that arrives after a newer load started is dropped.
   const latestLoad = useRef(0);
@@ -144,7 +142,7 @@ export default function AdminArtistsScreen() {
           error: true,
         });
       } else {
-        setNotice({ text: errorText(err, "Couldn't save. Try again."), error: true });
+        setNotice({ text: mapErrorToUserMessage(err, "Couldn't save. Try again."), error: true });
       }
     } finally {
       setBusy(null);
@@ -164,7 +162,7 @@ export default function AdminArtistsScreen() {
       replaceArtist(artist.id, { ...artist, ...done });
       setNotice({ text: `Verified ${artist.name}.` });
     } catch (err) {
-      setNotice({ text: errorText(err, "Couldn't verify. Try again."), error: true });
+      setNotice({ text: mapErrorToUserMessage(err, "Couldn't verify. Try again."), error: true });
     } finally {
       setBusy(null);
     }
@@ -181,7 +179,7 @@ export default function AdminArtistsScreen() {
       });
       await load();
     } catch (err) {
-      setNotice({ text: errorText(err, "Couldn't refresh Spotify data. Try again."), error: true });
+      setNotice({ text: mapErrorToUserMessage(err, "Couldn't refresh Spotify data. Try again."), error: true });
     } finally {
       setBusy(null);
     }
@@ -258,8 +256,20 @@ export default function AdminArtistsScreen() {
           <Text style={styles.secondaryBtnText}>{busy === 'stale' ? 'Refreshing…' : 'Refresh old Spotify data'}</Text>
         </TouchableOpacity>
       </View>
+      {loadError && artists.length > 0 ? (
+        <View style={styles.toolbar}>
+          <Text style={[styles.noticeText, styles.noticeError]} accessibilityRole="alert">{"Couldn't refresh the list."}</Text>
+          <TouchableOpacity onPress={() => void load()} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Try again">
+            <Text style={styles.secondaryBtnText}>Try again</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
       {notice ? (
-        <Text style={[styles.noticeText, notice.error ? styles.noticeError : null]} accessibilityLiveRegion="polite">
+        <Text
+          style={[styles.noticeText, notice.error ? styles.noticeError : null]}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
           {notice.text}
         </Text>
       ) : null}
@@ -288,11 +298,13 @@ export default function AdminArtistsScreen() {
     <View style={styles.screen}>
       <Stack.Screen options={{ title: 'Artists', headerShown: true }} />
       <FlatList
+        ref={listRef}
         data={shown}
         keyExtractor={(a) => a.id}
         extraData={[openId, drafts, mergeId, busy]}
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[6]) }]}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -350,6 +362,7 @@ export default function AdminArtistsScreen() {
                         {isSafeExternalUrl(url) ? (
                           <TouchableOpacity
                             onPress={() => void Linking.openURL(url)}
+                            style={styles.linkTarget}
                             accessibilityRole="link"
                             accessibilityLabel={`Open ${artist.name} on ${platformLabel(platform)}`}
                           >
@@ -364,6 +377,7 @@ export default function AdminArtistsScreen() {
                               removed: removed ? draft.removed.filter((p) => p !== platform) : [...draft.removed, platform],
                             })
                           }
+                          style={styles.linkTarget}
                           accessibilityRole="button"
                           accessibilityLabel={`${removed ? 'Keep' : 'Remove'} ${platformLabel(platform)} link for ${artist.name}`}
                         >
@@ -533,5 +547,6 @@ const useStyles = makeStyles((t) => ({
   statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   statusText: { ...typeStyle('caption', 600), color: t.colors.text.secondary },
   linkText: { ...typeStyle('caption', 600), color: t.colors.accent.aqua },
+  linkTarget: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
   struck: { textDecorationLine: 'line-through' },
 }));

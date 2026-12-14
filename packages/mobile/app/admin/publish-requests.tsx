@@ -15,7 +15,7 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
-import { ConfirmDialog, LabeledTextInput } from '../../components/admin';
+import { ConfirmDialog, LabeledTextInput, useNoticeScroll } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -60,6 +60,7 @@ export default function AdminPublishRequestsScreen() {
   const [confirm, setConfirm] = useState<{ kind: 'approve' | 'decline'; request: ReviewRequest } | null>(null);
 
   const enabled = isAdmin && organizerPlatform !== false;
+  const listRef = useNoticeScroll<FlatList<ReviewRequest>>(banner);
 
   const load = useCallback(async () => {
     setError(false);
@@ -151,15 +152,17 @@ export default function AdminPublishRequestsScreen() {
   return (
     <View style={styles.screen}>
       <FlatList
+        ref={listRef}
         data={requests}
         keyExtractor={(r) => r.festivalId}
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             {banner ? (
-              <View style={[styles.banner, banner.error ? styles.bannerError : styles.bannerOk]}>
+              <View style={[styles.banner, banner.error ? styles.bannerError : styles.bannerOk]} accessibilityRole="alert" accessibilityLiveRegion="polite">
                 <Text style={[styles.bannerText, banner.error && styles.bannerTextError]}>{banner.text}</Text>
               </View>
             ) : null}
@@ -196,7 +199,8 @@ export default function AdminPublishRequestsScreen() {
                     style={styles.flexBtn}
                     disabled={note.trim().length === 0 || busy}
                     onPress={() => setConfirm({ kind: 'decline', request: r })}
-                    accessibilityLabel={`Decline ${r.name}`}
+                    accessibilityLabel={`Send decline for ${r.name}`}
+                    accessibilityHint={note.trim().length === 0 ? 'Write a note to enable Decline' : undefined}
                   />
                 </View>
               </View>
@@ -273,8 +277,8 @@ const useStyles = makeStyles((t) => ({
   name: { ...typeStyle('title', 600), color: t.colors.text.primary },
   sub: { ...typeStyle('caption'), color: t.colors.text.secondary },
   block: { gap: t.spacing[2] },
-  actions: { flexDirection: 'row', gap: t.spacing[2] },
-  flexBtn: { flex: 1, minHeight: 44 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
+  flexBtn: { flexGrow: 1, flexBasis: 96, minHeight: 44 },
   banner: {
     borderRadius: t.radii.default,
     borderWidth: 1,

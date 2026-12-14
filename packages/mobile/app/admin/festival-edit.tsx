@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, View, Text, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import { Alert, View, Text, ScrollView, TouchableOpacity, type ScrollViewInstance } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import {
   fetchDeleteImpact,
   getSetEngagement,
   issuesFromError,
+  mapErrorToUserMessage,
   publishFestival,
   removalFromError,
   withReauth,
@@ -26,6 +27,7 @@ import LoadingState from '../../components/LoadingState';
 import {
   ConfirmDialog,
   LabeledTextInput,
+  useNoticeScroll,
   useReauthPrompt,
   isValidDate,
   isValidTime,
@@ -224,7 +226,9 @@ export default function FestivalEditScreen() {
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
   const [announcedLine, setAnnouncedLine] = useState<string | null>(null);
   const [issues, setIssues] = useState<FestivalIssue[]>(NO_ISSUES);
-  const [banner, setBanner] = useState<string | null>(null);
+  // A fresh object per notice, so saving twice in a row still scrolls and announces.
+  const [banner, setBanner] = useState<{ text: string } | null>(null);
+  const scrollRef = useNoticeScroll<ScrollViewInstance>(banner);
   const [filter, setFilter] = useState('');
   const [shiftDayId, setShiftDayId] = useState<string | null>(null);
   const [impact, setImpact] = useState<DeleteImpact | null>(null);
@@ -586,7 +590,7 @@ export default function FestivalEditScreen() {
           api.put<{ scheduleNotice?: ScheduleNotice } | undefined>(`/admin/festivals/${editingId}`, body);
         const res = confirmRemovals ? await withReauth(run, askReauthPassword) : await run();
         if (confirmRemovals && res === null) return; // password prompt cancelled
-        // The screen closes on save and has no inline success message, so every save confirms in an alert.
+        // Saved changes confirm in the banner (scrolled into view and announced); a schedule notice also gets an alert.
         if (res?.scheduleNotice) Alert.alert(describeScheduleNotice(res.scheduleNotice));
       } else {
         const createdFestival = await api.post<{ id: string }>('/admin/festivals', payload);
@@ -596,7 +600,7 @@ export default function FestivalEditScreen() {
       }
       setTouched(false);
       await load();
-      setBanner(`Saved ${plural(savedChanges)}.`);
+      setBanner({ text: `Saved ${plural(savedChanges)}.` });
     } catch (err: unknown) {
       const summary = removalFromError(err);
       if (summary) {
@@ -615,7 +619,7 @@ export default function FestivalEditScreen() {
           });
           setFormError('Fix the highlighted problems, then save again.');
         } else {
-          setFormError(err instanceof Error ? err.message : "Couldn't save festival. Try again.");
+          setFormError(mapErrorToUserMessage(err, "Couldn't save festival. Try again."));
         }
       }
     } finally {
@@ -632,11 +636,11 @@ export default function FestivalEditScreen() {
     try {
       await publishFestival(editingId);
       await load();
-      setBanner(`${form.name} is live.`);
+      setBanner({ text: `${form.name} is live.` });
     } catch (err: unknown) {
       const blocked = checklistFromError(err);
       if (blocked) setChecklist(blocked);
-      setFormError(err instanceof Error ? err.message : "Couldn't publish festival. Try again.");
+      setFormError(mapErrorToUserMessage(err, "Couldn't publish festival. Try again."));
     } finally {
       setBusy(false);
     }
@@ -649,12 +653,12 @@ export default function FestivalEditScreen() {
     if (!day) return;
     const ids = pickShiftTargets(day.sets, { stageId: opts.stageId || undefined, fromTime: opts.fromTime || undefined });
     if (ids.length === 0) {
-      setBanner('No sets with a time match that stage and start.');
+      setBanner({ text: 'No sets with a time match that stage and start.' });
       return;
     }
     const shifted = shiftDaySets(form, dayId, ids, opts.minutes);
     updateForm(() => shifted.form);
-    setBanner(describeShiftResult(shifted.result, opts.minutes));
+    setBanner({ text: describeShiftResult(shifted.result, opts.minutes) });
   };
 
   // ── Delete ────────────────────────────────────────────────────────────────
@@ -677,7 +681,7 @@ export default function FestivalEditScreen() {
       }, askReauthPassword);
       if (done) goBack();
     } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : "Couldn't delete festival. Try again.");
+      setFormError(mapErrorToUserMessage(err, "Couldn't delete festival. Try again."));
       setConfirm(null);
     } finally {
       setBusy(false);
@@ -686,7 +690,7 @@ export default function FestivalEditScreen() {
 
   const headerTitle = editingId ? 'Edit festival' : 'Create festival';
   const status = festivalStatusLine(meta ?? {});
-  const bannerText = banner ?? (created === '1' ? 'Festival created as a draft. Only admins can see it.' : null);
+  const bannerText = banner?.text ?? (created === '1' ? 'Festival created as a draft. Only admins can see it.' : null);
   const dirty = touched || changes.total > 0;
   const canPublish = !busy && !dirty && !isPublishBlocked(checklist);
   const publishHint = dirty ? 'Save your changes first.' : isPublishBlocked(checklist) ? 'Finish the open items first.' : null;
@@ -745,8 +749,10 @@ export default function FestivalEditScreen() {
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={styles.flex}>
         <ScrollView
+          ref={scrollRef}
+          automaticallyAdjustKeyboardInsets
           contentContainerStyle={[
             styles.scroll,
             { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[6]) },
@@ -755,7 +761,7 @@ export default function FestivalEditScreen() {
           showsVerticalScrollIndicator={false}
         >
           {bannerText ? (
-            <Text style={styles.banner} accessibilityLiveRegion="polite">
+            <Text style={styles.banner} accessibilityRole="alert" accessibilityLiveRegion="polite">
               {bannerText}
             </Text>
           ) : null}
@@ -905,7 +911,7 @@ export default function FestivalEditScreen() {
             </TouchableOpacity>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
 
       <ConfirmDialog
         visible={confirm === 'delete' && !busy}

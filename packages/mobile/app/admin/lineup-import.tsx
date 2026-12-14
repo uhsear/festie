@@ -38,7 +38,7 @@ import AppSwitch from '../../components/AppSwitch';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import Button from '../../components/Button';
-import { ConfirmDialog, LabeledTextInput, ModalSelect, type SelectOption } from '../../components/admin';
+import { ConfirmDialog, LabeledTextInput, ModalSelect, useNoticeScroll, type SelectOption } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -122,8 +122,10 @@ export default function LineupImportScreen() {
   const [result, setResult] = useState<LineupImportCommitResult | null>(null);
   const [working, setWorking] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [messageError, setMessageError] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const message = notice?.text ?? null;
+  const messageError = !!notice?.error;
+  const listRef = useNoticeScroll<FlatList<ReviewItem>>(notice);
 
   const [festivalName, setFestivalName] = useState('');
   const [history, setHistory] = useState<LineupImportHistoryItem[]>([]);
@@ -133,8 +135,7 @@ export default function LineupImportScreen() {
   const [undoKept, setUndoKept] = useState<LineupImportUndoResult['kept']>([]);
 
   const say = useCallback((text: string | null, isError = false) => {
-    setMessage(text);
-    setMessageError(isError);
+    setNotice(text ? { text, error: isError } : null);
   }, []);
 
   // Safe dismiss: a cold deep link has no back stack, so router.back() would
@@ -475,7 +476,7 @@ export default function LineupImportScreen() {
   const header = (
     <View style={styles.headerBlock}>
       {message ? (
-        <View style={[styles.banner, messageError ? styles.bannerError : styles.bannerOk]}>
+        <View style={[styles.banner, messageError ? styles.bannerError : styles.bannerOk]} accessibilityRole="alert" accessibilityLiveRegion="polite">
           <Text style={[styles.bannerText, messageError && styles.bannerTextError]}>{message}</Text>
         </View>
       ) : null}
@@ -822,6 +823,7 @@ export default function LineupImportScreen() {
     <View style={styles.screen}>
 
       <FlatList
+        ref={listRef}
         data={step === 'preview' ? items : []}
         keyExtractor={(item) => item.key}
         contentContainerStyle={[
@@ -830,6 +832,7 @@ export default function LineupImportScreen() {
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         renderItem={({ item: entry }) => {
@@ -840,8 +843,8 @@ export default function LineupImportScreen() {
           // The Warnings group repeats rows from the outcome groups, so it shows the warnings only.
           if (entry.group === 'warnings') {
             return (
-              <View style={[styles.card, styles.previewSpacer]} accessibilityLabel={`Row ${item.row}, ${item.artists.join(' b2b ')}, warnings`}>
-                <Text style={styles.previewArtist} numberOfLines={1}>
+              <View style={[styles.card, styles.previewSpacer]}>
+                <Text style={styles.previewArtist}>
                   {item.artists.join(' b2b ') || `Row ${item.row}`}
                 </Text>
                 {item.warnings.map((w) => (
@@ -858,21 +861,18 @@ export default function LineupImportScreen() {
             ...new Set(item.errors.filter((e) => e.code !== 'needs_choice').map((e) => e.field)),
           ].filter((f): f is Exclude<typeof f, 'row'> => f !== 'row');
           return (
-            <View
-              style={[styles.card, isError && styles.errorCard, styles.previewSpacer]}
-              accessibilityLabel={`Row ${item.row}, ${item.artists.join(' b2b ')}, ${item.status}`}
-            >
+            <View style={[styles.card, isError && styles.errorCard, styles.previewSpacer]}>
               <View style={styles.previewRow}>
-                <Text style={styles.previewArtist} numberOfLines={1}>
+                <Text style={styles.previewArtist}>
                   {item.artists.join(' b2b ') || `Row ${item.row}`}
                 </Text>
                 <View style={[styles.stagePill, isError && styles.statusPillError]}>
-                  <Text style={[styles.stagePillText, isError && styles.errorLine]} numberOfLines={1}>
+                  <Text style={[styles.stagePillText, isError && styles.errorLine]}>
                     {STATUS_LABEL[item.status]}
                   </Text>
                 </View>
               </View>
-              <Text style={styles.previewMeta} numberOfLines={1}>
+              <Text style={styles.previewMeta}>
                 Row {item.row} · {item.stageName ?? 'No stage'} · {item.dayLabel ?? (item.target === 'announced' ? 'Announced' : 'No day')}
                 {item.startTime ? ` · ${item.startTime}` : ''}
                 {item.endTime ? `–${item.endTime}` : ''}
@@ -1035,10 +1035,12 @@ const useStyles = makeStyles((t) => ({
   },
   actionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: t.spacing[3],
   },
   flexBtn: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 110,
   },
   banner: {
     borderRadius: t.radii.default,

@@ -17,7 +17,7 @@ import { isSafeExternalUrl } from '@festie/shared/utils';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
-import { ConfirmDialog, LabeledTextInput, useReauthPrompt } from '../../components/admin';
+import { ConfirmDialog, LabeledTextInput, useNoticeScroll, useReauthPrompt } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -36,10 +36,18 @@ function errorText(err: unknown): string {
   return mapErrorToUserMessage(err, "Couldn't save the decision. Try again.");
 }
 
+// 44pt tap target for a caption-size link (DESIGN.md touch targets).
+const LINK_TARGET = { minHeight: 44, justifyContent: 'center' } as const;
+
 function ExternalLink({ url, style }: { url: string; style: object }) {
   if (!isSafeExternalUrl(url)) return <Text style={style}>{url}</Text>;
   return (
-    <TouchableOpacity onPress={() => void Linking.openURL(url)} accessibilityRole="link" accessibilityLabel={`Open ${url}`}>
+    <TouchableOpacity
+      onPress={() => void Linking.openURL(url)}
+      style={LINK_TARGET}
+      accessibilityRole="link"
+      accessibilityLabel={`Open ${url}`}
+    >
       <Text style={style}>{url}</Text>
     </TouchableOpacity>
   );
@@ -65,11 +73,17 @@ export default function AdminArtistReviewScreen() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const listRef = useNoticeScroll<FlatList<ArtistReviewItem>>(notice);
 
   const load = useCallback(async () => {
     setLoadError(false);
     try {
       const page = await fetchArtistReview('pending', PAGE_SIZE, offset);
+      if (page.items.length === 0 && page.total > 0 && offset > 0) {
+        // The last row of the last page was decided: step back to the last page that still has rows.
+        setOffset(Math.floor((page.total - 1) / PAGE_SIZE) * PAGE_SIZE);
+        return;
+      }
       setItems(page.items);
       setTotal(page.total);
     } catch {
@@ -164,11 +178,13 @@ export default function AdminArtistReviewScreen() {
     <View style={styles.screen}>
       <Stack.Screen options={{ title, headerShown: true }} />
       <FlatList
+        ref={listRef}
         data={items}
         keyExtractor={(i) => i.id}
         extraData={[selected, typed, notes, busy]}
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[6]) }]}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -191,8 +207,20 @@ export default function AdminArtistReviewScreen() {
             >
               <Text style={styles.secondaryBtnText}>Open Artists</Text>
             </TouchableOpacity>
+            {loadError ? (
+              <View style={styles.toolbar}>
+                <Text style={styles.noticeError} accessibilityRole="alert">{"Couldn't refresh the list."}</Text>
+                <TouchableOpacity onPress={() => void load()} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Try again">
+                  <Text style={styles.secondaryBtnText}>Try again</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
             {notice ? (
-              <Text style={[styles.noticeText, notice.error ? styles.noticeError : null]} accessibilityLiveRegion="polite">
+              <Text
+                style={[styles.noticeText, notice.error ? styles.noticeError : null]}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+              >
                 {notice.text}
               </Text>
             ) : null}
@@ -234,7 +262,7 @@ export default function AdminArtistReviewScreen() {
             <View style={styles.card}>
               <Text style={styles.setName}>{item.artistName}</Text>
               <Text style={styles.stageName}>{`${KIND_LABEL[item.kind]} · ${item.festival || 'Any festival'}`}</Text>
-              {item.kind !== 'link' && item.proposed.to ? <Text style={styles.stageName}>{`${item.proposed.from} -> ${item.proposed.to}`}</Text> : null}
+              {item.kind !== 'link' && item.proposed.to ? <Text style={styles.stageName}>{`${item.proposed.from} to ${item.proposed.to}`}</Text> : null}
               {item.note ? <Text style={styles.stageName}>{item.note}</Text> : null}
               {item.merge ? <Text style={styles.stageName}>{`Merges ${item.merge.loserName} into ${item.merge.survivorName}`}</Text> : null}
               {item.current ? (
@@ -246,20 +274,23 @@ export default function AdminArtistReviewScreen() {
               {item.candidates.length === 0 ? <Text style={styles.emptyHint}>No candidate. Type a link to approve one.</Text> : null}
               {item.candidates.map((candidate, i) => (
                 <View key={`${candidate.spotifyUrl}-${i}`} style={styles.candidate}>
-                  <TouchableOpacity
-                    onPress={() => {
-                      setSelected((s) => ({ ...s, [item.id]: i }));
-                      setTyped((s) => ({ ...s, [item.id]: '' }));
-                    }}
-                    disabled={!needsLink}
-                    style={styles.radioRow}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: !typedUrl && index === i }}
-                    accessibilityLabel={`Use candidate ${i + 1} for ${item.artistName}`}
-                  >
-                    {needsLink ? <View style={[styles.radio, !typedUrl && index === i ? styles.radioOn : null]} /> : null}
+                  {needsLink ? (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setSelected((s) => ({ ...s, [item.id]: i }));
+                        setTyped((s) => ({ ...s, [item.id]: '' }));
+                      }}
+                      style={styles.radioRow}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: !typedUrl && index === i }}
+                      accessibilityLabel={`Use candidate ${i + 1} for ${item.artistName}`}
+                    >
+                      <View style={[styles.radio, !typedUrl && index === i ? styles.radioOn : null]} />
+                      <Text style={styles.statusText}>{`${candidate.confidence} confidence`}</Text>
+                    </TouchableOpacity>
+                  ) : (
                     <Text style={styles.statusText}>{`${candidate.confidence} confidence`}</Text>
-                  </TouchableOpacity>
+                  )}
                   {candidate.spotifyUrl ? <ExternalLink url={candidate.spotifyUrl} style={styles.linkText} /> : null}
                   {candidate.otherUrls.map((url) => (
                     <ExternalLink key={url} url={url} style={styles.linkText} />
@@ -378,6 +409,6 @@ const useStyles = makeStyles((t) => ({
   statusText: { ...typeStyle('caption', 600), color: t.colors.text.secondary },
   linkText: { ...typeStyle('caption', 600), color: t.colors.accent.aqua },
   radioRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: t.spacing[2] },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: t.colors.border.default },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: t.colors.border.input },
   radioOn: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.accent.aqua },
 }));
