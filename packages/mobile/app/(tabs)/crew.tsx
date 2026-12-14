@@ -826,10 +826,26 @@ export default function CrewScreen() {
           the crew switcher. The invite card is setup, so it scrolls inside each
           tab body; the code strip lives in the Members header. */}
       <View style={[styles.crewChrome, tabletInset]}>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? (
+          <Text
+            style={styles.error}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          >
+            {error}
+          </Text>
+        ) : null}
         {sectionLoadError ? (
           <>
-            <Text style={styles.error}>{sectionLoadError}</Text>
+            <Text
+              style={styles.error}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="assertive"
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+            >
+              {sectionLoadError}
+            </Text>
             <Button label="Try again" variant="secondary" size="sm" onPress={reloadCrewSections} />
           </>
         ) : null}
