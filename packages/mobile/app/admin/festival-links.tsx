@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, RefreshControl, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl, Linking, type ScrollViewInstance } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -10,6 +10,7 @@ import {
   changedArtistFrom,
   emptyArtistDraft,
   listFestivalArtists,
+  mapErrorToUserMessage,
   updateArtist,
 } from '@festie/shared/services';
 import type { AdminArtistRow, ArtistDraft } from '@festie/shared/services';
@@ -18,7 +19,7 @@ import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
-import { ConfirmDialog, LabeledTextInput } from '../../components/admin';
+import { ConfirmDialog, LabeledTextInput, useNoticeScroll } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -38,10 +39,6 @@ const HEADER_TITLE = 'Artists';
 /** Mobile has no Spotify picker: the candidates and "None of these" are on the web Artists screen. */
 const PICK_ON_WEB = 'Pick the artist on the web. Open Artists there and choose Find Spotify links.';
 const MERGE_HINT = 'To merge or verify an artist, open Artists from the admin home.';
-
-function errorText(err: unknown, fallback: string) {
-  return err instanceof Error && err.message ? err.message : fallback;
-}
 
 export default function FestivalArtistsScreen() {
   const t = useTokens();
@@ -63,6 +60,7 @@ export default function FestivalArtistsScreen() {
   // Key of the running request: 'save:<artistId>'.
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const scrollRef = useNoticeScroll<ScrollViewInstance>(notice);
 
   const load = useCallback(async () => {
     if (!festivalId) return;
@@ -127,7 +125,7 @@ export default function FestivalArtistsScreen() {
           error: true,
         });
       } else {
-        setNotice({ text: errorText(err, "Couldn't save. Try again."), error: true });
+        setNotice({ text: mapErrorToUserMessage(err, "Couldn't save. Try again."), error: true });
       }
     } finally {
       setBusy(null);
@@ -174,7 +172,7 @@ export default function FestivalArtistsScreen() {
     );
   }
 
-  if (loadError || !artists) {
+  if (!artists) {
     return (
       <View style={styles.screen}>
         <Stack.Screen options={{ title: HEADER_TITLE, headerShown: true }} />
@@ -191,6 +189,8 @@ export default function FestivalArtistsScreen() {
     <View style={styles.screen}>
       <Stack.Screen options={{ title: HEADER_TITLE, headerShown: true }} />
       <ScrollView
+        ref={scrollRef}
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[6]) }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -228,8 +228,17 @@ export default function FestivalArtistsScreen() {
         <Text style={styles.emptyHint}>{PICK_ON_WEB}</Text>
         <Text style={styles.emptyHint}>{MERGE_HINT}</Text>
 
+        {loadError ? (
+          <View style={styles.card} accessibilityRole="alert">
+            <Text style={[styles.noticeText, styles.noticeError]}>{"Couldn't refresh the artists."}</Text>
+            <TouchableOpacity onPress={() => void load()} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Try again">
+              <Text style={styles.secondaryBtnText}>Try again</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         {notice ? (
-          <View style={styles.card} accessibilityLiveRegion="polite">
+          <View style={styles.card} accessibilityRole="alert" accessibilityLiveRegion="polite">
             <Text style={[styles.noticeText, notice.error ? styles.noticeError : null]}>{notice.text}</Text>
           </View>
         ) : null}
@@ -267,6 +276,7 @@ export default function FestivalArtistsScreen() {
                           {isSafeExternalUrl(url) ? (
                             <TouchableOpacity
                               onPress={() => void Linking.openURL(url)}
+                              style={styles.linkTarget}
                               accessibilityRole="link"
                               accessibilityLabel={`Open ${artist.name} on ${platformLabel(platform)}`}
                             >
@@ -281,6 +291,7 @@ export default function FestivalArtistsScreen() {
                                 removed: removed ? draft.removed.filter((p) => p !== platform) : [...draft.removed, platform],
                               })
                             }
+                            style={styles.linkTarget}
                             accessibilityRole="button"
                             accessibilityLabel={`${removed ? 'Keep' : 'Remove'} ${platformLabel(platform)} link for ${artist.name}`}
                           >
@@ -450,6 +461,11 @@ const useStyles = makeStyles((t) => ({
   linkText: {
     ...typeStyle('caption', 600),
     color: t.colors.accent.aqua,
+  },
+  linkTarget: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
   },
   struck: {
     textDecorationLine: 'line-through',
