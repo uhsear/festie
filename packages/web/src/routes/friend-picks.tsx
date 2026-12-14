@@ -71,7 +71,7 @@ function Row({
     <li className="flex flex-col gap-1 py-2 border-b border-border-subtle">
       <div className="flex items-center gap-2 flex-wrap">
         {check && (
-          <label className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center">
+          <label className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-aqua">
             <input
               type="checkbox"
               className="w-5 h-5"
@@ -165,6 +165,7 @@ function FriendPicksInner() {
 
   const [userTicks, setUserTicks] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const ticked = useMemo(() => {
     if (userTicks) return userTicks;
     const initial = new Set<string>();
@@ -267,7 +268,16 @@ function FriendPicksInner() {
           <Button
             type="button"
             variant="primary" size="sm"
-            onClick={() => void useFestivalStore.getState().selectFestival(payload.festivalId)}
+            isLoading={switching}
+            onClick={() => {
+              if (switching) return;
+              setSwitching(true);
+              useFestivalStore
+                .getState()
+                .selectFestival(payload.festivalId)
+                .catch((err: unknown) => toastError(err, "Couldn't switch festivals. Try again."))
+                .finally(() => setSwitching(false));
+            }}
           >
             {`Switch to ${festivalName}`}
           </Button>
@@ -314,7 +324,7 @@ function FriendPicksInner() {
                 as it is.
               </p>
               {/* Pinned so the primary action stays in reach however long their list is. */}
-              <div className="sticky bottom-0 z-10 -mx-4 border-t border-border-subtle bg-bg-primary px-4 py-3">
+              <div className="sticky bottom-0 z-10 -mx-10 border-t border-border-subtle bg-bg-primary px-10 py-3 sm:-mx-4 sm:px-4">
                 <Button
                   type="button"
                   variant="primary" size="sm"

@@ -24,7 +24,7 @@ interface CompareRowProps {
   stageName: string;
   isConsensus: boolean;
   b2bSeparator?: string;
-  onAdd?: (setId: string, priority: Priority) => void;
+  onAdd?: (setId: string, priority: Priority, artist: string) => void;
 }
 
 export default memo(function CompareRow({
@@ -45,7 +45,7 @@ export default memo(function CompareRow({
   // The row header's accessible name is the artist only, not the time, stage and count.
   const artistId = `compare-artist-${set.id}`;
   return (
-    <tr className="border-t border-border">
+    <tr>
       <th scope="row" aria-labelledby={artistId} className="sticky left-0 bg-bg-primary z-10 py-3 pr-3 align-top text-left pl-2.5 border-t border-border">
         <div id={artistId} className="font-semibold text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2">
           <ArtistName set={set} separator={b2bSeparator} />
@@ -78,7 +78,7 @@ export default memo(function CompareRow({
         <CompareCell
           key={c.id}
           priority={picks[c.id]}
-          onAdd={c.isMe && !mine && onAdd ? () => onAdd(set.id, topPriority) : undefined}
+          onAdd={c.isMe && !mine && onAdd ? () => onAdd(set.id, topPriority, artist) : undefined}
           label={`Add ${artist} to my picks`}
         />
       ))}

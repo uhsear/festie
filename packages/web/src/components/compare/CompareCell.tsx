@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 import type { Priority } from '@festie/shared/types';
 import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import PriorityIcon from '../ui/PriorityIcon';
@@ -19,11 +19,22 @@ interface CompareCellProps {
 }
 
 export default memo(function CompareCell({ priority, onAdd, label }: CompareCellProps) {
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const addClicked = useRef(false);
+  // The Add button unmounts once the pick lands; hand its focus to the new pill.
+  useEffect(() => {
+    if (priority && addClicked.current) {
+      addClicked.current = false;
+      pillRef.current?.focus();
+    }
+  }, [priority]);
   return (
-    <td className="py-3 px-2 text-center align-middle">
+    <td className="border-t border-border py-3 px-2 text-center align-middle">
       {priority ? (
         <span
-          className="inline-flex items-center gap-1 text-[length:var(--font-size-12)] font-semibold px-2 py-1 rounded"
+          ref={pillRef}
+          tabIndex={-1}
+          className="inline-flex items-center gap-1 text-[length:var(--font-size-12)] font-semibold px-2 py-1 rounded focus:outline-none"
           style={{
             background: PRIORITY_STYLE[priority].bg,
             color: PRIORITY_STYLE[priority].fg,
@@ -38,7 +49,10 @@ export default memo(function CompareCell({ priority, onAdd, label }: CompareCell
       ) : onAdd ? (
         <button
           type="button"
-          onClick={onAdd}
+          onClick={() => {
+            addClicked.current = true;
+            onAdd();
+          }}
           aria-label={label}
           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-accent-aqua/70 px-3 text-[length:var(--font-size-12)] font-semibold text-accent-aqua hover:border-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
         >

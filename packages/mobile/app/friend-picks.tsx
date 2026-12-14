@@ -69,6 +69,7 @@ export default function FriendPicksScreen() {
   // null until the first toggle, so the default ticks follow the comparison instead of being re-seeded.
   const [userTicks, setUserTicks] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [switching, setSwitching] = useState(false);
 
   useEffect(() => {
     if (!ref) return;
@@ -237,7 +238,17 @@ export default function FriendPicksScreen() {
       <Button
         label={`Switch to ${festivalName}`}
         size="sm"
-        onPress={() => void useFestivalDataStore.getState().selectFestival(payload.festivalId)}
+        loading={switching}
+        onPress={() => {
+          setSwitching(true);
+          useFestivalDataStore
+            .getState()
+            .selectFestival(payload.festivalId)
+            .catch((err: unknown) =>
+              useUIStore.getState().showToast(mapErrorToUserMessage(err, "Couldn't switch festivals. Try again."), { kind: 'error' }),
+            )
+            .finally(() => setSwitching(false));
+        }}
       />
     </View>
   ) : !currentProfile ? (
@@ -380,7 +391,7 @@ export default function FriendPicksScreen() {
       {screen}
       <FlatList
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[4]) }]}
         data={items}
         keyExtractor={(i) => i.key}
         renderItem={renderItem}

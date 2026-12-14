@@ -9,6 +9,7 @@ import {
   noFestivalCrewCopy,
   resolveStageColor,
 } from '@festie/shared/utils';
+import { PRIORITY_LABEL } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import GuestTeaser from '../components/features/GuestTeaser';
 import CrewSuggestionStrip from '../components/features/CrewSuggestionStrip';
@@ -56,11 +57,13 @@ function CompareViewInner() {
 
   const festivalId = currentFestival?.id;
   const handleAdd = useCallback(
-    (setId: string, priority: Priority) => {
+    (setId: string, priority: Priority, artist: string) => {
       if (!festivalId) return;
-      savePick(festivalId, setId, priority).catch((err) => toastError(err, "Couldn't save your pick. Try again."));
+      savePick(festivalId, setId, priority)
+        .then(() => toast(`Added ${artist} as ${PRIORITY_LABEL[priority]}.`, 'success'))
+        .catch((err) => toastError(err, "Couldn't save your pick. Try again."));
     },
-    [festivalId, savePick, toastError],
+    [festivalId, savePick, toast, toastError],
   );
 
   // A failed refresh keeps a grid that already loaded; only an empty grid gets the full-screen error.
@@ -230,7 +233,7 @@ function CompareViewInner() {
           </div>
         ) : (
           <div
-            className="max-w-6xl mx-auto mt-2 overflow-x-auto"
+            className="max-w-6xl mx-auto mt-2 overflow-auto max-h-[calc(100dvh-12rem)]"
             role="region"
             aria-label="Crew picks by set"
             tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: keeps this overflow-x-auto table keyboard-scrollable; rule only exempts role=tabpanel
