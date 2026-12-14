@@ -193,6 +193,18 @@
 
 /* ── Print ───────────────────────────────────────────────────────────── */
 @media print {
+  /* Paper is white, so force the Daylight text/surface tokens: Stage's light-on-dark utilities would print at ~1.2:1. */
+  :root,
+  :root[data-theme] {
+    --color-bg-primary: white !important;
+    --color-bg-secondary: white !important;
+    --color-bg-card: white !important;
+    --color-text-primary: black !important;
+    --color-text-secondary: black !important;
+    --color-text-muted: black !important;
+    --color-border: dimgray !important;
+    --color-border-light: dimgray !important;
+  }
   .sub-header-wrap,
   [data-testid='festival-day-banner'],
   .skip-link,
