@@ -204,6 +204,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
   const snapshot = decoded.ok ? decoded.data : null;
   const [festival, setFestival] = useState<FestivalDetailResponse | null>(null);
   const [state, setState] = useState<LoadState>('loading');
+  const [attempt, setAttempt] = useState(0);
 
   const festivalId = snapshot?.festivalId;
   useEffect(() => {
@@ -222,7 +223,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
     return () => {
       cancelled = true;
     };
-  }, [festivalId]);
+  }, [festivalId, attempt]);
 
   const { groups, missing } = useMemo(() => {
     if (!snapshot || !festival) return { groups: [] as { label: string; rows: Row[] }[], missing: 0 };
@@ -291,10 +292,28 @@ function PlanSnapshotView({ hash }: { hash: string }) {
 
       {planB && <p className="text-[length:var(--font-size-14)] text-text-primary break-words">{planBLine(planB)}</p>}
 
-      {state === 'offline' && (
-        <p className="text-[length:var(--font-size-14)] text-text-secondary">
-          Connect to the internet to see set names and times.
+      {state === 'loading' && (
+        <p role="status" className="text-[length:var(--font-size-14)] text-text-secondary">
+          Loading the lineup…
         </p>
+      )}
+
+      {state === 'offline' && (
+        <div className="flex flex-col gap-2 items-start">
+          <p className="text-[length:var(--font-size-14)] text-text-secondary">
+            Connect to the internet to see set names and times.
+          </p>
+          <button
+            type="button"
+            className={`${BUTTON} border border-border-subtle text-text-primary`}
+            onClick={() => {
+              setState('loading');
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
+        </div>
       )}
 
       {state === 'gone' && (

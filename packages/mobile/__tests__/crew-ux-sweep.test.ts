@@ -48,7 +48,8 @@ describe('crew UX sweep guards', () => {
     const src = read('app/crew-plan.tsx');
     expect(src).toContain('memberCountLabel(hub.memberCount)');
     expect(src).not.toContain('hub.memberCount} members');
-    expect(src).toContain("w.statusLabel ?? 'Location shared'");
+    expect(src).toContain('whereaboutLine(w)');
+    expect(read('../shared/src/utils/dayOf.ts')).toContain("w.statusLabel ?? 'Location shared'");
   });
   it('suggestion strip and Home Base card wrap long text', () => {
     expect(read('components/CrewSuggestionStrip.tsx')).toMatch(/styles\.artist\} numberOfLines=\{2\}/);

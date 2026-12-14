@@ -184,6 +184,25 @@ describe('CrewPlanView', () => {
     expect(screen.getByText('Forbidden Kingdom · 2 members')).toBeInTheDocument();
   });
 
+  it('titles every card with a heading and lists where everyone is', () => {
+    hubState.mix = [{ set: setS1, count: 1, total: 2 }];
+    hubState.openPolls = [{ id: 'p1', question: 'Pizza?' }];
+    hubState.whereabouts = [
+      { userId: 'a', name: 'Ari', statusLabel: null, statusAt: null, live: 'live', liveAt: Date.now() - 120_000, battery: null, lostAt: null, sos: false },
+    ];
+    render(<CrewPlanView />);
+    for (const name of ['Up next', 'Crew mix', 'Where everyone is', 'Open polls']) {
+      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
+    }
+    expect(screen.getByText('Ari · Sharing live location · 2m ago')).toBeInTheDocument();
+  });
+
+  it('sends a signed-out visitor to sign in and back to the plan', () => {
+    authState.user = null;
+    render(<CrewPlanView />);
+    expect(navigate).toHaveBeenCalledWith({ to: '/login', search: { next: '/crew-plan' } });
+  });
+
   it('keeps the Back to crew link a 44px touch target', () => {
     render(<CrewPlanView />);
     expect(screen.getByRole('link', { name: 'Back to crew' })).toHaveClass('min-h-11', 'min-w-11');

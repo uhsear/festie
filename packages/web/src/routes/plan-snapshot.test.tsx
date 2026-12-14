@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { encodePlanSnapshot } from '@festie/shared/utils';
 
@@ -132,6 +132,16 @@ describe('PlanSnapshotPage', () => {
     expect(await screen.findByText('Connect to the internet to see set names and times.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Snap Fest' })).toBeInTheDocument();
     expect(screen.getByText(/1 set$/)).toBeInTheDocument();
+  });
+
+  it('shows a loading status, then refetches on Try again after an offline failure', async () => {
+    apiGet.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(festival);
+    setHash(snapshotHash([{ setId: 'set-1', priority: 'want' }]));
+    render(<PlanSnapshotPage />);
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Loading the lineup');
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Aurora')).toBeInTheDocument();
+    expect(apiGet).toHaveBeenCalledTimes(2);
   });
 
   it('counts picks missing from the lineup', async () => {
@@ -329,7 +339,7 @@ describe('PlanSnapshotPage', () => {
       });
       setHash(threePicks());
       const first = render(<PlanSnapshotPage />);
-      expect(screen.getByRole('status')).toHaveTextContent('Loading your plan');
+      expect(within(screen.getByRole('region', { name: 'Add to my plan' })).getByRole('status')).toHaveTextContent('Loading your plan');
       expect(screen.queryByText('You already have all of these picks.')).toBeNull();
       first.unmount();
 

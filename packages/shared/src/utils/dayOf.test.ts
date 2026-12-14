@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import type { CrewMeetingPoint, FestivalDay, FestivalSet, SosEntry } from '../types/domain';
 import {
+  whereaboutLine,
   fmtStartsIn,
   startsInIsRelative,
   festivalStartCopy,
@@ -408,5 +409,15 @@ describe('festivalStartCopy', () => {
 
   it('falls back when no start is known', () => {
     expect(festivalStartCopy(null, false, now30, TZ)).toEqual({ title: 'Not started yet' });
+  });
+});
+
+describe('whereaboutLine', () => {
+  const base = { userId: 'a', name: 'Ari', statusLabel: null, statusAt: null, live: null, liveAt: null, battery: null, lostAt: null, sos: false } as const;
+  it('prefers SOS, then live, then the status label', () => {
+    expect(whereaboutLine({ ...base, sos: true, live: 'live' })).toBe('Ari · Sent an SOS');
+    expect(whereaboutLine({ ...base, live: 'live' })).toBe('Ari · Sharing live location');
+    expect(whereaboutLine({ ...base, statusLabel: "I'm here" })).toBe("Ari · I'm here");
+    expect(whereaboutLine(base)).toBe('Ari · Location shared');
   });
 });
