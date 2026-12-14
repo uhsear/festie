@@ -69,7 +69,8 @@ export default function LockscreenStaleBanner() {
         {stale.text}
       </Text>
       <Button
-        label="Re-save"
+        label="Update image"
+        accessibilityLabel="Update your saved lock-screen image"
         size="sm"
         onPress={() => router.push({ pathname: '/picks-image', params: { day: String(stale.dayIndex) } })}
       />
