@@ -82,6 +82,7 @@ export const COPY = {
     zoomIn: 'Zoom in', zoomInHint: 'Show less of the day, larger',
     zoomOut: 'Zoom out', zoomOutHint: 'Show more of the day',
     shareImageA11y: 'Share grid as image',
+    lockScreenImageA11y: 'Lock screen image', lockScreenImageHint: 'Open your picks as a lock screen image',
     holdToPick: 'Hold a set to pick', swipeAndHold: 'Swipe for stages · Hold a set to pick',
     holdHint: 'Hold to change your pick', clearPick: 'Clear pick',
     tbaTitle: "Set times aren't out yet",

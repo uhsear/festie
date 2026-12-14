@@ -51,7 +51,8 @@ describe('Set deep link', () => {
 
   it('tells a network error from a missing set and can retry', () => {
     expect(src).toContain('isNetworkError');
-    expect(src).toContain("You're offline, so this set link can't open yet.");
+    expect(src).toContain("This set link needs signal to open. Try again once you're back online.");
+    expect(src).toContain('illustration="offline"');
     expect(src).toMatch(/resolveTried\.current = false;[\s\S]*setResolveAttempt\(\(n\) => n \+ 1\)/);
     expect(src).toContain('resolveAttempt]');
     expect(src).toContain('title="Set not found"');

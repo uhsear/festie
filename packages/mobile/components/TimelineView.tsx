@@ -220,7 +220,7 @@ function StageColumn({
           const pickColor = myPick ? t.colors.priority[myPick === 'want-to-see' ? 'want' : myPick] : null;
           const timeText = s.endTime ? `${fmtShort(s.startTime)}–${fmtShort(s.endTime)}` : fmtShort(s.startTime);
           const label =
-            `${name}, ${stage.name}, ${formatTime(s.startTime)} to ${formatTime(s.endTime)}` +
+            `${name}, ${stage.name}, ${formatTime(s.startTime)}${s.endTime ? ` to ${formatTime(s.endTime)}` : ''}` +
             (myPick ? `, ${PRIORITY_SYMBOLS[myPick].label}` : '') +
             (crew > 0 ? `, ${crew} crew going` : '') +
             (mark ? `, ${mark.text}` : '');
@@ -286,7 +286,7 @@ function StageColumn({
               {crew > 0 && height >= ROW_HEIGHT * 2 ? (
                 <View style={styles.crewBadge}>
                   <Ionicons name="people" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                  <Text style={styles.crewCount}>{crew}</Text>
+                  <Text style={styles.crewCount} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crew}</Text>
                 </View>
               ) : null}
             </AppPressable>
@@ -640,7 +640,7 @@ export default function TimelineView({
                 <TouchableOpacity
                   key={st.id}
                   onPress={() => jumpToStage(i)}
-                  hitSlop={{ top: 18, bottom: 18, left: 6, right: 6 }}
+                  style={styles.dotTarget}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={`${st.name}${live ? ', live now' : ''}`}
@@ -728,8 +728,14 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: t.spacing[2],
-    paddingVertical: t.spacing[2],
+    paddingVertical: t.spacing[1],
+  },
+  // 44pt tap target (WCAG 2.5.8) around the small visual dot.
+  dotTarget: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dot: {
     width: 7,

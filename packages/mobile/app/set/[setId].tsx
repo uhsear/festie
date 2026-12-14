@@ -477,7 +477,8 @@ export default function SetDetailScreen() {
           <CloseButton onPress={dismiss} style={[styles.floatingClose, { top: topInset }]} />
           <LoadErrorState
             title="You're offline"
-            message="You're offline, so this set link can't open yet."
+            message="This set link needs signal to open. Try again once you're back online."
+            illustration="offline"
             action={{
               label: 'Try again',
               onPress: () => {
