@@ -221,7 +221,7 @@ export default function AdminAuditScreen() {
   if (!isAdmin) {
     return (
       <View style={styles.screen}>
-        <Stack.Screen options={{ headerShown: true, title: 'Audit Log' }} />
+        <Stack.Screen options={{ headerShown: true, title: 'Audit log' }} />
         <EmptyState
           icon="lock-closed-outline"
           title="Admins only"
@@ -233,7 +233,7 @@ export default function AdminAuditScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: true, title: 'Audit Log' }} />
+      <Stack.Screen options={{ headerShown: true, title: 'Audit log' }} />
 
       {total !== null ? (
         <Text style={styles.headerSubtitle} numberOfLines={1}>
@@ -382,7 +382,8 @@ export default function AdminAuditScreen() {
                             {auditActionLabel(entry.action)}
                           </Text>
                           <Text style={styles.rowHint} numberOfLines={1}>
-                            {`${entry.actorUsername ?? 'System'}${entry.targetLabel ? ` · ${entry.targetLabel}` : ''} · ${timeAgoFromIso(entry.createdAt)}${entry.status !== 'success' ? ' · Failed' : ''}`}
+                            {`${entry.actorUsername ?? 'System'}${entry.targetLabel ? ` · ${entry.targetLabel}` : ''} · ${timeAgoFromIso(entry.createdAt)}`}
+                            {entry.status !== 'success' ? <Text style={styles.failedText}>{' · Failed'}</Text> : null}
                           </Text>
                           {isExpanded ? (
                             <View style={styles.detailBox}>
@@ -660,6 +661,9 @@ const useStyles = makeStyles((t) => ({
   rowHint: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
+  },
+  failedText: {
+    color: t.colors.text.danger,
   },
   detailBox: {
     marginTop: t.spacing[2],

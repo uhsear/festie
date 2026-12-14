@@ -8,6 +8,7 @@ import {
   api,
   fetchAdminCrews,
   fetchCrewMembers,
+  mapErrorToUserMessage,
   removeCrewMember,
   withReauth,
   type AdminCrewMember,
@@ -237,7 +238,7 @@ export default function AdminCrewsScreen() {
       setConfirmTargetId(null);
       setRemoveTarget(null);
     } catch (err: unknown) {
-      setBanner({ text: err instanceof Error ? err.message : 'Action failed. Try again.', error: true });
+      setBanner({ text: mapErrorToUserMessage(err, "Couldn't finish that. Try again."), error: true });
     } finally {
       setBusy(false);
     }

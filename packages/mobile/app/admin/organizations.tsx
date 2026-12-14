@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, FlatList, ScrollView, TouchableOpacity } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, FlatList, RefreshControl, ScrollView, TouchableOpacity } from 'react-native';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -45,8 +45,10 @@ const KINDS: readonly { value: OrgKind; label: string }[] = [
   { value: 'other', label: 'Other' },
 ];
 
+const labelCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
 function orgSubLine(o: AdminOrganization): string {
-  const parts = [`${o.kind}`, orgStatusLabel(o.status)];
+  const parts = [labelCase(o.kind), orgStatusLabel(o.status)];
   if (o.verifiedAt) parts.push('Verified');
   if (o.ownerCount === 0) parts.push('No owner');
   if (o.pendingCount) parts.push(`${o.pendingCount} waiting to join`);
@@ -64,6 +66,8 @@ export default function AdminOrganizationsScreen() {
   const [orgs, setOrgs] = useState<AdminOrganization[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const loadedOnce = useRef(false);
   const [status, setStatus] = useState('');
   const [ownerless, setOwnerless] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -93,11 +97,24 @@ export default function AdminOrganizationsScreen() {
     setLoading(true);
     load().finally(() => {
       if (!cancelled) setLoading(false);
+      loadedOnce.current = true;
     });
     return () => {
       cancelled = true;
     };
   }, [isAdmin, organizerPlatform, load]);
+
+  // Coming back from a created or edited organization: reload quietly so status chips are not stale.
+  useFocusEffect(
+    useCallback(() => {
+      if (loadedOnce.current && isAdmin && organizerPlatform !== false) void load();
+    }, [isAdmin, organizerPlatform, load]),
+  );
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    void load().finally(() => setRefreshing(false));
+  }, [load]);
 
   const visible = useMemo(
     () => orgs.filter((o) => (!status || o.status === status) && (!ownerless || o.ownerCount === 0)),
@@ -144,7 +161,7 @@ export default function AdminOrganizationsScreen() {
     );
   }
 
-  if (error) {
+  if (error && orgs.length === 0) {
     return (
       <View style={styles.screen}>
         <LoadErrorState
@@ -164,6 +181,14 @@ export default function AdminOrganizationsScreen() {
         keyExtractor={(o) => o.id}
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={t.colors.accent.aqua}
+            colors={[t.colors.accent.aqua]}
+          />
+        }
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             <SectionLabel>Organizations ({visible.length})</SectionLabel>

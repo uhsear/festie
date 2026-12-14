@@ -99,6 +99,16 @@ describe('AdminCrews', () => {
     expect(mockFetchCrews).toHaveBeenCalledTimes(2);
   });
 
+  it('a failed members load says so and Retry loads them', async () => {
+    mockGet.mockRejectedValueOnce(new Error('down'));
+    render(<AdminCrews />);
+    await userEvent.click(await screen.findByRole('button', { name: 'View Sunset Squad' }));
+    expect(await screen.findByText("Couldn't load members.")).toBeInTheDocument();
+    expect(screen.queryByText('No members.')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('bob')).toBeInTheDocument();
+  });
+
   it('deletes a crew through the password prompt', async () => {
     render(<AdminCrews />);
     await userEvent.click(await screen.findByRole('button', { name: 'Delete Sunset Squad' }));

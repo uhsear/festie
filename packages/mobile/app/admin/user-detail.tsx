@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ApiClientError, fetchAdminUserDetail, type AdminUserDetail } from '@festie/shared/services';
+import { ApiClientError, fetchAdminUserDetail, mapErrorToUserMessage, type AdminUserDetail } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { auditRowLabel, maskEmail, PRIVATE_VIEW_NOTICE, timeAgoFromIso } from '@festie/shared/utils';
 import EmptyState from '../../components/EmptyState';
@@ -41,7 +41,7 @@ export default function AdminUserDetailScreen() {
         setState({ kind: 'not-found' });
         return;
       }
-      setState({ kind: 'error', message: err instanceof Error ? err.message : 'Something went wrong. Try again.' });
+      setState({ kind: 'error', message: mapErrorToUserMessage(err, "Couldn't load this user. Try again.") });
     }
   }, [id]);
 
@@ -81,7 +81,7 @@ export default function AdminUserDetailScreen() {
     const { user, festivals, crews, activity } = state.detail;
     const rows: [string, string][] = [
       ['Email status', user.emailVerified ? 'Verified' : 'Not verified'],
-      ['Joined', new Date(user.createdAt).toLocaleDateString()],
+      ['Joined', new Date(user.createdAt).toISOString().slice(0, 10)],
       ['Last active', user.lastActiveAt ? timeAgoFromIso(user.lastActiveAt) : 'No active session'],
       ['Public schedule', user.publicSchedule ? 'On' : 'Off'],
       ['Role', user.roles.includes('admin') ? 'Admin' : 'User'],
@@ -122,7 +122,7 @@ export default function AdminUserDetailScreen() {
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>Festivals ({festivals.length})</Text>
+        <Text style={styles.sectionTitle} accessibilityRole="header">Festivals ({festivals.length})</Text>
         <View style={styles.card}>
           {festivals.length === 0 ? <Text style={styles.empty}>Not in any festival yet.</Text> : null}
           {festivals.map((f) => (
@@ -136,7 +136,7 @@ export default function AdminUserDetailScreen() {
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>Crews ({crews.length})</Text>
+        <Text style={styles.sectionTitle} accessibilityRole="header">Crews ({crews.length})</Text>
         <View style={styles.card}>
           {crews.length === 0 ? <Text style={styles.empty}>Not in any crew.</Text> : null}
           {crews.map((c) => (
@@ -150,7 +150,7 @@ export default function AdminUserDetailScreen() {
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>Recent activity</Text>
+        <Text style={styles.sectionTitle} accessibilityRole="header">Recent activity</Text>
         <View style={styles.card}>
           {activity.length === 0 ? <Text style={styles.empty}>No activity in the last 90 days.</Text> : null}
           {activity.map((a) => (
@@ -207,7 +207,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
   },
   flex: { flex: 1 },
-  label: { ...typeStyle('caption'), color: t.colors.text.secondary, width: 110 },
+  label: { ...typeStyle('caption'), color: t.colors.text.secondary, minWidth: 110, flexShrink: 1 },
   value: { ...typeStyle('body'), color: t.colors.text.primary },
   caption: { ...typeStyle('caption'), color: t.colors.text.muted },
   failed: { ...typeStyle('caption'), color: t.colors.text.danger },

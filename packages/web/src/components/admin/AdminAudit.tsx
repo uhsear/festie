@@ -246,22 +246,15 @@ export default function AdminAudit() {
               const changes = describeAuditChanges(entry.details);
               const open = expandedId === entry.id;
               return (
-                <div
-                  key={entry.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-expanded={open}
-                  className="px-6 py-4 hover:bg-bg-primary/20 transition-colors cursor-pointer"
-                  onClick={() => setExpandedId(open ? null : entry.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setExpandedId(open ? null : entry.id);
-                    }
-                  }}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
+                <div key={entry.id} className="px-6 py-4 hover:bg-bg-primary/20 transition-colors">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={`audit-detail-${entry.id}`}
+                    className="w-full flex items-center justify-between text-left min-h-11 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-aqua"
+                    onClick={() => setExpandedId(open ? null : entry.id)}
+                  >
+                    <div className="flex-1 min-w-0 break-words">
                       <div className="font-medium text-text-primary">
                         {auditActionLabel(entry.action)}
                         {entry.status !== 'success' && (
@@ -276,12 +269,15 @@ export default function AdminAudit() {
                           .join(' · ')}
                       </div>
                     </div>
-                    <div className="text-xl text-text-muted ml-4">{open ? '−' : '+'}</div>
-                  </div>
+                    <div aria-hidden="true" className="text-xl text-text-muted ml-4 shrink-0">
+                      {open ? '−' : '+'}
+                    </div>
+                  </button>
 
                   {open && (
-                    <div className="mt-4 pt-4 border-t border-glass-border space-y-3">
+                    <div id={`audit-detail-${entry.id}`} className="mt-4 pt-4 border-t border-glass-border space-y-3">
                       {changes.length > 0 && (
+                        <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
                           <thead>
                             <tr className="text-text-muted">
@@ -300,6 +296,7 @@ export default function AdminAudit() {
                             ))}
                           </tbody>
                         </table>
+                        </div>
                       )}
                       {entry.requestId && <p className="text-xs text-text-muted">Request ID: {entry.requestId}</p>}
                       {entry.details && (

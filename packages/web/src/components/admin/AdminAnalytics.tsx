@@ -1,5 +1,5 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { fetchAdminAnalytics } from '@festie/shared/services/admin';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { analyticsQuestions, analyticsScopeLine, formatDate, funnelSteps, timeAgoFromIso } from '@festie/shared/utils';
@@ -31,7 +31,11 @@ function AnalyticsDashboard() {
     queryKey: adminKeys.analytics(festival),
     queryFn: () => fetchAdminAnalytics(festival),
     ...ADMIN_QUERY_OPTIONS,
+    // Keep the dashboard (and the focused select) mounted while another festival loads.
+    placeholderData: keepPreviousData,
   });
+
+  const selectFestival = (id?: string) => setAdminSearch({ tab: 'analytics', ...(id && { festival: id }) });
 
   if (isPending) {
     return <LoadingState label="Loading analytics…" />;
@@ -39,15 +43,26 @@ function AnalyticsDashboard() {
 
   if (isError || !data) {
     return (
-      <EmptyState
-        title="Couldn't load analytics"
-        description={mapErrorToUserMessage(error, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void refetch() }}
-      />
+      <div className="space-y-4">
+        <EmptyState
+          title="Couldn't load analytics"
+          description={mapErrorToUserMessage(error, 'Check your connection, then try again.')}
+          cta={{ label: 'Retry', onClick: () => void refetch() }}
+        />
+        {festival && (
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => selectFestival()}
+              className="px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-glass-border text-text-primary hover:bg-bg-card/80 text-sm font-medium"
+            >
+              Show all festivals
+            </button>
+          </div>
+        )}
+      </div>
     );
   }
-
-  const selectFestival = (id?: string) => setAdminSearch({ tab: 'analytics', ...(id && { festival: id }) });
 
   return (
     <div className="space-y-8">

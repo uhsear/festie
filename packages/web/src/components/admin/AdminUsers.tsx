@@ -223,7 +223,7 @@ function AdminUsersList() {
           setText(e.target.value);
           setSearch(e.target.value);
         }}
-        className="w-full px-4 py-2 rounded-xl bg-bg-card border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+        className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
       />
 
       {error && users.length === 0 ? (
@@ -237,7 +237,7 @@ function AdminUsersList() {
         <EmptyState
           icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
           title="No users found"
-          description={`No users match "${search}". Search covers every user.`}
+          description={search ? `No users match "${search}". Search covers every user.` : 'No users have signed up yet.'}
         />
       ) : (
         <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl overflow-hidden">
@@ -350,7 +350,7 @@ function AdminUsersList() {
                                 onClick={() => askToggleAdmin(user)}
                                 className="text-xs px-2 py-1 min-h-11 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors"
                               >
-                                {isAdminUser ? 'Revoke' : 'Grant'} Admin
+                                {isAdminUser ? 'Revoke' : 'Grant'} admin
                               </button>
                               <button
                                 onClick={() => askDelete(user)}
@@ -376,6 +376,14 @@ function AdminUsersList() {
           <p className="text-xs text-text-muted">
             Showing {users.length} of {total}
           </p>
+          {error && (
+            <div role="alert" className="flex flex-wrap items-center justify-center gap-2 text-sm text-text-danger">
+              <span>{error}</span>
+              <Button type="button" variant="secondary" size="md" onClick={() => loadMore()}>
+                Retry
+              </Button>
+            </div>
+          )}
           {hasMore && (
             <Button type="button" variant="secondary" isLoading={loadingMore} onClick={() => loadMore()} className="min-h-11">
               Load more

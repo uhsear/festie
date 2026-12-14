@@ -76,7 +76,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
             onClick={() => setReveal((r) => !r)}
             aria-pressed={reveal}
             aria-label={`${reveal ? 'Hide' : 'Show'} full email for ${user.username}`}
-            className="px-2 min-h-11 rounded-md text-xs text-accent-aqua hover:bg-accent-aqua/10"
+            className="px-2 min-h-11 rounded-md text-xs text-accent-aqua hover:bg-accent-aqua/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           >
             {reveal ? 'Hide' : 'Show'}
           </button>
@@ -94,16 +94,16 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
     <div className="space-y-6">
       {backButton}
       <div>
-        <h2 className="type-heading text-text-primary">@{user.username}</h2>
-        {user.displayName && <p className="text-text-secondary">{user.displayName}</p>}
+        <h2 className="type-heading text-text-primary break-words">@{user.username}</h2>
+        {user.displayName && <p className="text-text-secondary break-words">{user.displayName}</p>}
         <p className="text-xs text-text-muted">{PRIVATE_VIEW_NOTICE}</p>
       </div>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1 text-sm">
         {rows.map(([label, value]) => (
           <React.Fragment key={label}>
             <dt className="text-text-muted">{label}</dt>
-            <dd className="text-text-primary">{value}</dd>
+            <dd className="min-w-0 break-words text-text-primary">{value}</dd>
           </React.Fragment>
         ))}
       </dl>

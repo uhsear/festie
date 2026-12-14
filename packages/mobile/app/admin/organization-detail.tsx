@@ -42,6 +42,8 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 const TITLE = 'Organization';
 
+const labelCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
 export default function AdminOrganizationDetailScreen() {
   const t = useTokens();
   const styles = useStyles();
@@ -52,12 +54,12 @@ export default function AdminOrganizationDetailScreen() {
 
   const [org, setOrg] = useState<AdminOrganizationDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<{ text: string; error: boolean } | null>(null);
   const [suspending, setSuspending] = useState(false);
   const [reason, setReason] = useState('');
   const [confirm, setConfirm] = useState<'activate' | 'suspend' | null>(null);
+  const [confirmVerify, setConfirmVerify] = useState(false);
   const [removal, setRemoval] = useState<{ userId?: string; email?: string; label: string } | null>(null);
   const { ask: askReauth, reauthDialog } = useReauthPrompt();
 
@@ -65,11 +67,10 @@ export default function AdminOrganizationDetailScreen() {
 
   const load = useCallback(async () => {
     if (!id) return;
-    setError(false);
     try {
       setOrg(await fetchOrganization(id));
     } catch {
-      setError(true);
+      // Keep the loaded organization when only a refresh fails; the screen shows the error only while org is null.
     }
   }, [id]);
 
@@ -118,6 +119,7 @@ export default function AdminOrganizationDetailScreen() {
     } catch (err) {
       setBanner({ text: mapErrorToUserMessage(err, "Couldn't change verification. Try again."), error: true });
     } finally {
+      setConfirmVerify(false);
       setBusy(false);
     }
   }, [id, org, load]);
@@ -173,7 +175,7 @@ export default function AdminOrganizationDetailScreen() {
     );
   }
 
-  if (error || !org) {
+  if (!org) {
     return (
       <View style={styles.screen}>
         <LoadErrorState
@@ -210,7 +212,7 @@ export default function AdminOrganizationDetailScreen() {
         <View style={styles.card}>
           <Text style={styles.name}>{org.name}</Text>
           <Text style={styles.sub}>
-            {org.kind}. Status: {orgStatusLabel(org.status)}.{' '}
+            {labelCase(org.kind)}. Status: {orgStatusLabel(org.status)}.{' '}
             {verified ? 'Verified: it publishes without review.' : 'Not verified: every first publish needs review.'}
           </Text>
           {org.website ? <Text style={styles.hint}>{org.website}</Text> : null}
@@ -256,7 +258,7 @@ export default function AdminOrganizationDetailScreen() {
                 variant="secondary"
                 style={styles.flexBtn}
                 disabled={busy}
-                onPress={() => void toggleVerified()}
+                onPress={() => setConfirmVerify(true)}
                 accessibilityLabel={`${verified ? 'Remove verification from' : 'Verify'} ${org.name}`}
               />
               {org.status !== 'active' ? (
@@ -291,7 +293,7 @@ export default function AdminOrganizationDetailScreen() {
                 @{m.username}
               </Text>
               <Text style={styles.hint}>
-                {m.role}
+                {labelCase(m.role)}
                 {m.active ? '' : ' · inactive'}
               </Text>
               <Button
@@ -317,7 +319,7 @@ export default function AdminOrganizationDetailScreen() {
                     {p.email}
                   </Text>
                   <Text style={styles.hint}>
-                    {p.role}
+                    {labelCase(p.role)}
                     {p.expired ? ' · expired' : ''}
                   </Text>
                   <Button
@@ -348,6 +350,19 @@ export default function AdminOrganizationDetailScreen() {
         destructive={confirm === 'suspend'}
         onConfirm={() => void runStatus()}
         onCancel={() => setConfirm(null)}
+      />
+      <ConfirmDialog
+        visible={confirmVerify && !busy}
+        title={verified ? `Remove verification from ${org.name}?` : `Verify ${org.name}?`}
+        message={
+          verified
+            ? 'Its next festivals need review before they go live.'
+            : 'A verified organization publishes its festivals without review.'
+        }
+        confirmLabel={verified ? 'Remove verification' : 'Verify'}
+        destructive={verified}
+        onConfirm={() => void toggleVerified()}
+        onCancel={() => setConfirmVerify(false)}
       />
       <ConfirmDialog
         visible={!!removal && !busy}

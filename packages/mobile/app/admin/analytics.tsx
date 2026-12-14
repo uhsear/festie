@@ -17,6 +17,7 @@ import {
   type GrowthTotal,
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
+import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -149,13 +150,39 @@ export default function AdminAnalyticsScreen() {
                 onPress={onRefresh}
                 accessibilityRole="button"
                 accessibilityLabel="Refresh analytics"
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={styles.refreshButton}
               >
                 <Ionicons name="refresh-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
               </TouchableOpacity>
             ) : null,
         }}
       />
+
+      {/* Festival filter stays mounted while a scoped load runs or fails, so the scroll offset and focus survive. */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.pillRow}
+        style={styles.pillScroll}
+      >
+        {pills.map((f) => {
+          const selected = f.id === festivalId;
+          return (
+            <TouchableOpacity
+              key={f.id ?? 'all'}
+              style={[styles.filterPill, selected && styles.filterPillActive]}
+              onPress={() => setFestivalId(f.id)}
+              accessibilityRole="button"
+              accessibilityLabel={f.name}
+              accessibilityState={{ selected }}
+            >
+              <Text style={[styles.filterPillText, selected && styles.filterPillTextActive]} numberOfLines={1}>
+                {f.name}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
 
       {loading ? (
         <LoadingState label="Loading analytics" />
@@ -181,32 +208,6 @@ export default function AdminAnalyticsScreen() {
             />
           }
         >
-          {/* ── Festival filter ───────────────────────────────── */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.pillRow}
-            style={styles.pillScroll}
-          >
-            {pills.map((f) => {
-              const selected = f.id === festivalId;
-              return (
-                <TouchableOpacity
-                  key={f.id ?? 'all'}
-                  style={[styles.filterPill, selected && styles.filterPillActive]}
-                  onPress={() => setFestivalId(f.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={f.name}
-                  accessibilityState={{ selected }}
-                >
-                  <Text style={[styles.filterPillText, selected && styles.filterPillTextActive]} numberOfLines={1}>
-                    {f.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
           <Text style={styles.scopeLine}>{analyticsScopeLine(data)}</Text>
 
           {/* ── Questions ─────────────────────────────────────── */}
@@ -433,6 +434,7 @@ function GrowthSection({ refreshToken }: { refreshToken: number }) {
   const styles = useStyles();
   const [report, setReport] = useState<AdminGrowthReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -448,16 +450,24 @@ function GrowthSection({ refreshToken }: { refreshToken: number }) {
     return () => {
       cancelled = true;
     };
-  }, [refreshToken]);
+  }, [refreshToken, retryTick]);
 
   const summary = report ? summarizeGrowth(report) : null;
   return (
     <>
       <SectionLabel>{report ? `Growth, all festivals, last ${report.days} days` : 'Growth'}</SectionLabel>
       {error ? (
-        <Text style={styles.rowHint}>{`Couldn't load growth. ${error}`}</Text>
+        <>
+          <Text style={styles.rowHint} accessibilityLiveRegion="polite">{`Couldn't load growth. ${error}`}</Text>
+          <Button label="Try again" variant="secondary" onPress={() => {
+              setError(null);
+              setRetryTick((n) => n + 1);
+            }} />
+        </>
       ) : !summary ? (
-        <Text style={styles.rowHint}>Loading growth…</Text>
+        <Text style={styles.rowHint} accessibilityLiveRegion="polite">
+          Loading growth…
+        </Text>
       ) : (
         <>
           <Text style={styles.rowHint}>
@@ -576,9 +586,20 @@ const useStyles = makeStyles((t) => ({
   },
   pillScroll: {
     flexGrow: 0,
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
   },
   pillRow: {
     gap: t.spacing[2],
+    paddingHorizontal: t.spacing[4],
+    paddingVertical: t.spacing[2],
+  },
+  refreshButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filterPill: {
     minHeight: 44,
