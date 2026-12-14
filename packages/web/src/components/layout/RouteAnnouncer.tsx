@@ -52,7 +52,7 @@ export default function RouteAnnouncer() {
       firstRun.current = false;
       return;
     }
-    setMessage(`${routeTitle(pathname).page} page`);
+    setMessage(routeTitle(pathname).page);
   }, [pathname]);
 
   return (

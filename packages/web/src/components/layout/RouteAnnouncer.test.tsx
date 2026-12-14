@@ -32,11 +32,15 @@ describe('RouteAnnouncer', () => {
 
     mockPathname = '/picks';
     rerender(<RouteAnnouncer />);
-    expect(screen.getByRole('status')).toHaveTextContent('My picks page');
+    expect(screen.getByRole('status')).toHaveTextContent(/^My picks$/);
     expect(document.title).toBe('My picks · Test Fest · Festie');
 
     mockPathname = '/account';
     rerender(<RouteAnnouncer />);
     expect(document.title).toBe('Account · Festie');
+
+    mockPathname = '/nope';
+    rerender(<RouteAnnouncer />);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Page not found$/);
   });
 });
