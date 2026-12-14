@@ -31,13 +31,13 @@ describe('HelpSection', () => {
     const support = screen.getByRole('link', { name: /Contact support/ });
     expect(support.getAttribute('href')).toMatch(/^mailto:support@festie\.us\?/);
     expect(decodeURIComponent(support.getAttribute('href')!)).toContain('Username: alice');
-    expect(screen.getByRole('link', { name: 'Terms of service' })).toHaveAttribute('href', '/terms');
-    expect(screen.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy.html');
+    expect(screen.getByRole('link', { name: /^Terms of service ?\(opens in a new tab\)$/ })).toHaveAttribute('href', '/terms');
+    expect(screen.getByRole('link', { name: /^Privacy policy ?\(opens in a new tab\)$/ })).toHaveAttribute('href', '/privacy.html');
   });
 
   it('links the public delete-account page', () => {
     render(<HelpSection />);
-    expect(screen.getByRole('link', { name: 'How to delete your account' })).toHaveAttribute('href', '/delete-account');
+    expect(screen.getByRole('link', { name: /^How to delete your account ?\(opens in a new tab\)$/ })).toHaveAttribute('href', '/delete-account');
   });
 
   it('shows the dev version line under vitest', () => {

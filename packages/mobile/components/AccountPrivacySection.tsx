@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { fetchSharingStatus, stopAllSharing } from '@festie/shared/services';
 import type { SharingStatus } from '@festie/shared/services';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useModerationStore, useUIStore } from '@festie/shared/stores';
 import { buildPrivacySummary } from '@festie/shared/utils';
+import Button from './Button';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 
@@ -127,18 +128,16 @@ export default function AccountPrivacySection() {
       ))}
       <Text style={styles.guarantee}>{PRIVACY_COPY.noFriendGraph}</Text>
       <Text style={styles.guarantee}>{PRIVACY_COPY.freeOffline}</Text>
-      <TouchableOpacity
-        style={[styles.stop, stopDisabled && styles.disabled]}
+      <Button
+        label={PRIVACY_COPY.stopButton}
+        variant="danger"
+        style={styles.stop}
         onPress={confirmStop}
         disabled={stopDisabled}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityLabel={PRIVACY_COPY.stopButton}
+        loading={busy}
         accessibilityState={{ disabled: stopDisabled, busy }}
-        accessibilityHint={!summary.canStop ? PRIVACY_COPY.stopHintNone : undefined}
-      >
-        <Text style={styles.stopText}>{PRIVACY_COPY.stopButton}</Text>
-      </TouchableOpacity>
+        accessibilityHint={!summary.canStop ? PRIVACY_COPY.stopHintNone : offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
+      />
       {!summary.canStop ? <Text style={styles.guarantee}>{PRIVACY_COPY.stopHintNone}</Text> : null}
       <Text style={styles.blockedTitle} accessibilityRole="header">{MODERATION_COPY.blockedListTitle}</Text>
       {blockedUsers.length === 0 ? <Text style={styles.guarantee}>{MODERATION_COPY.blockedListEmpty}</Text> : null}
@@ -147,17 +146,16 @@ export default function AccountPrivacySection() {
         return (
           <View key={b.userId} style={styles.blockedRow}>
             <Text style={styles.blockedName}>{b.name || b.username}</Text>
-            <TouchableOpacity
-              style={[styles.unblock, disabled && styles.disabled]}
+            <Button
+              label={MODERATION_COPY.unblockAction}
+              variant="secondary"
+              size="sm"
               onPress={() => void unblock(b.userId)}
               disabled={disabled}
-              activeOpacity={0.7}
-              accessibilityRole="button"
+              loading={unblockingId === b.userId}
               accessibilityLabel={`${MODERATION_COPY.unblockAction} ${b.name || b.username}`}
-              accessibilityState={{ disabled }}
-            >
-              <Text style={styles.policyText}>{MODERATION_COPY.unblockAction}</Text>
-            </TouchableOpacity>
+              accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
+            />
           </View>
         );
       })}
@@ -210,13 +208,9 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[1],
   },
   stop: {
-    minHeight: 44,
-    justifyContent: 'center',
     marginHorizontal: t.spacing[4],
     marginTop: t.spacing[2],
   },
-  disabled: { opacity: 0.5 },
-  stopText: { ...typeStyle('body'), color: t.colors.text.danger },
   blockedTitle: { ...typeStyle('body'), color: t.colors.text.primary, paddingHorizontal: t.spacing[4], paddingTop: t.spacing[3] },
   blockedRow: {
     flexDirection: 'row',
@@ -226,7 +220,6 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
   },
   blockedName: { ...typeStyle('caption'), color: t.colors.text.secondary, flex: 1 },
-  unblock: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
   policy: {
     flexDirection: 'row',
     alignItems: 'center',

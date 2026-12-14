@@ -53,9 +53,9 @@ export default function DevicesSection() {
         </SkeletonGroup>
       ) : error ? (
         <div className="flex items-center justify-between gap-3">
-          <p role="alert" className="text-sm text-[var(--color-text-danger)]">{error}</p>
+          <p role="alert" className="text-sm text-text-danger">{error}</p>
           <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => void reload()}>
-            Try again
+            {ACCOUNT_COPY.tryAgain}
           </Button>
         </div>
       ) : (
@@ -87,7 +87,7 @@ export default function DevicesSection() {
             <Button
               variant="ghost"
               fullWidth
-              className="min-h-[44px] text-accent-coral border-accent-coral/60 hover:border-accent-coral"
+              className="min-h-[44px] text-text-danger border-accent-coral/60 hover:border-accent-coral"
               disabled={offlineMode}
               onClick={() => setConfirmOpen(true)}
             >

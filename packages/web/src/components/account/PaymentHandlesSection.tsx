@@ -1,7 +1,7 @@
 import React, { useId, useState } from 'react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { PAYMENT_COPY, PAYMENT_FIELDS } from '@festie/shared/constants';
+import { ACCOUNT_COPY, PAYMENT_COPY, PAYMENT_FIELDS } from '@festie/shared/constants';
 import { paymentProfileUrl } from '@festie/shared/utils';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useToast } from '../../lib/toastContext';
@@ -100,7 +100,7 @@ export default function PaymentHandlesSection() {
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={PAYMENT_COPY.testLabel(f.label)}
+                  aria-label={`${PAYMENT_COPY.testLabel(f.label)} ${ACCOUNT_COPY.newTabSr}`}
                   className="inline-flex items-center min-h-11 px-1 text-sm text-accent-aqua underline"
                 >
                   {PAYMENT_COPY.test}
@@ -111,7 +111,7 @@ export default function PaymentHandlesSection() {
           );
         })}
         {error && (
-          <p role="alert" className="text-sm text-[var(--color-text-danger)]">
+          <p role="alert" className="text-sm text-text-danger">
             {error}
           </p>
         )}

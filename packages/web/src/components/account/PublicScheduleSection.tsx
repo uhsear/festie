@@ -3,8 +3,9 @@ import { useAuthStore } from '@festie/shared/stores/authStore';
 import { fetchSharingStatus, resetShareLinks, type SharingStatus } from '@festie/shared/services/sharing';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { buildPublicScheduleUrl } from '@festie/shared/utils';
-import { Globe } from 'lucide-react';
+import { Globe, ExternalLink } from 'lucide-react';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -110,20 +111,23 @@ export default function PublicScheduleSection() {
       </div>
       {on && (
         <>
-          <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate text-xs text-accent-aqua" data-testid="public-schedule-url">
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="min-w-full flex-1 truncate text-xs sm:min-w-0 text-accent-aqua" data-testid="public-schedule-url">
               {url}
             </code>
             <Button variant="secondary" size="sm" onClick={copy}>
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? ACCOUNT_COPY.copied : ACCOUNT_COPY.copy}
             </Button>
+            <span role="status" className="sr-only">{copied ? ACCOUNT_COPY.copied : ''}</span>
             <a
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center rounded-md border border-border px-3 min-h-11 text-sm text-text-primary"
+              className="inline-flex items-center justify-center rounded-md border border-border px-3 min-h-11 gap-1 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
             >
               Open
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="sr-only"> {ACCOUNT_COPY.newTabSr}</span>
             </a>
             {canShare && (
               <Button variant="secondary" size="sm" onClick={share}>
