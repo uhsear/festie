@@ -25,6 +25,7 @@ import {
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import { useFormShown } from '../hooks/useFormShown';
 import AppSwitch from './AppSwitch';
 import Button from './Button';
 import EmptyState from './EmptyState';
@@ -42,6 +43,8 @@ interface CrewPollsProps {
   crewId: string;
   currentUserId: string;
   isOwner: boolean;
+  /** Called with the form's y offset when it opens, so the parent can scroll to it. */
+  onFormShown?: (y: number) => void;
 }
 
 /**
@@ -49,7 +52,7 @@ interface CrewPollsProps {
  * a poll (2–4 options, matching the server schema), and end one (creator or
  * owner). Hits the shared crewStore actions; the screen owns loading.
  */
-export default function CrewPolls({ crewId, currentUserId, isOwner }: CrewPollsProps) {
+export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown }: CrewPollsProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -95,6 +98,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner }: CrewPollsP
 
   // ── Schedule-aware composer state ──────────────────────────────────────
   const [showSchedule, setShowSchedule] = useState(false);
+  const onFormLayout = useFormShown(showForm || showSchedule, onFormShown);
   const [slotKey, setSlotKey] = useState<string | null>(null);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
 
@@ -344,7 +348,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner }: CrewPollsP
   return (
     <View style={styles.container}>
       {showSchedule ? (
-        <View style={styles.formBox}>
+        <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>Schedule poll</Text>
             <TouchableOpacity
@@ -465,7 +469,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner }: CrewPollsP
           )}
         </View>
       ) : showForm ? (
-        <View style={styles.formBox}>
+        <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>New poll</Text>
             <TouchableOpacity
@@ -577,7 +581,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner }: CrewPollsP
             <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           </TouchableOpacity>
           {pollState.text ? (
-            <Text style={styles.capText} accessibilityLiveRegion="polite">
+            <Text style={styles.capText} accessibilityRole="alert" accessibilityLiveRegion="polite">
               {pollState.text}
             </Text>
           ) : null}

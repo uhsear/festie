@@ -22,6 +22,7 @@ import {
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { useFormShown } from '../hooks/useFormShown';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
 import Button from './Button';
 import EmptyState from './EmptyState';
@@ -50,6 +51,8 @@ interface CrewRidesProps {
   crewId: string;
   currentUserId: string;
   isOwner: boolean;
+  /** Called with the form's y offset when it opens, so the parent can scroll to it. */
+  onFormShown?: (y: number) => void;
 }
 
 /**
@@ -60,7 +63,7 @@ interface CrewRidesProps {
  * where they're leaving from and when (festival time). Members take or leave a
  * seat; the poster or the owner edits the ride. The screen owns loading.
  */
-export default function CrewRides({ crewId, currentUserId, isOwner }: CrewRidesProps) {
+export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown }: CrewRidesProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -90,6 +93,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner }: CrewRidesP
   );
 
   const [showForm, setShowForm] = useState(false);
+  const onFormLayout = useFormShown(showForm, onFormShown);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [direction, setDirection] = useState<Direction>('to_festival');
   const [dayDate, setDayDate] = useState('');
@@ -166,9 +170,9 @@ export default function CrewRides({ crewId, currentUserId, isOwner }: CrewRidesP
     // already strips non-digits, this is defense-in-depth so we never POST a
     // negative or fractional seat count to the backend.
     const seatsNum = rawSeats != null && Number.isFinite(rawSeats) ? Math.max(0, Math.floor(rawSeats)) : null;
-    if (!d && !from && !at && !n && seatsNum == null) return;
     // With a festival frame the day + time become a real instant; without one the free-text "When" stays.
     const departTime = crewFestival && dayDate && time ? rideDepartIso(dayDate, time, timeZone) : null;
+    if (!d && !from && !at && !n && seatsNum == null && !departTime) return;
     setCreateBusy(true);
     try {
       const request = {
@@ -217,12 +221,18 @@ export default function CrewRides({ crewId, currentUserId, isOwner }: CrewRidesP
   };
 
   const visibleOffers = offers.filter((o) => !hiddenIds.has(o.id));
-  const canCreate = !!driver.trim() || !!departFrom.trim() || !!departAt.trim() || !!note.trim() || !!seats.trim();
+  const canCreate =
+    !!driver.trim() ||
+    !!departFrom.trim() ||
+    !!departAt.trim() ||
+    !!note.trim() ||
+    !!seats.trim() ||
+    !!(crewFestival && dayDate && time);
 
   return (
     <View style={styles.container}>
       {showForm ? (
-        <View style={styles.formBox}>
+        <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>{editingId ? 'Edit ride' : 'New ride'}</Text>
             <TouchableOpacity

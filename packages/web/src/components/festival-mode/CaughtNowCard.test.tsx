@@ -81,12 +81,13 @@ describe('CaughtNowCard', () => {
 
   it('toggles the mark on and off', async () => {
     renderCard();
-    const btn = screen.getByRole('button', { name: 'Caught Odesza' });
+    const btn = screen.getByRole('button', { name: 'Caught it, Odesza' });
     expect(btn).toHaveAttribute('aria-pressed', 'false');
     await userEvent.click(btn);
     expect(markCaught).toHaveBeenLastCalledWith('live', true, 'me');
     expect(btn).toHaveAttribute('aria-pressed', 'true');
     expect(btn).toHaveTextContent('Caught');
+    expect(btn).toHaveAccessibleName('Caught, Odesza');
     await userEvent.click(btn);
     expect(markCaught).toHaveBeenLastCalledWith('live', null, 'me');
     expect(btn).toHaveAttribute('aria-pressed', 'false');
@@ -95,15 +96,16 @@ describe('CaughtNowCard', () => {
   it('reads an existing mark from the wrap query', async () => {
     apiGet.mockResolvedValue(wrap(true));
     renderCard();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Caught Odesza' })).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Caught, Odesza' })).toHaveAttribute('aria-pressed', 'true'));
   });
 
   it('rolls back and toasts when the write fails', async () => {
     markCaught.mockRejectedValue(new Error('boom'));
     renderCard();
-    const btn = screen.getByRole('button', { name: 'Caught Odesza' });
+    const btn = screen.getByRole('button', { name: 'Caught it, Odesza' });
     await userEvent.click(btn);
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.any(Error), "Couldn't save that. Try again."));
     expect(btn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText("Couldn't save. Mark removed")).toBeInTheDocument();
   });
 });

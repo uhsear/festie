@@ -48,10 +48,10 @@ export default function MeetingPointCard({
       />
       <div className="flex-1 min-w-0">
         <div className="flex flex-wrap items-center gap-x-2">
-          <span className="font-semibold text-text-primary">{p.label}</span>
+          <span className="font-semibold text-text-primary break-words min-w-0">{p.label}</span>
           <span className="text-xs text-text-muted uppercase tracking-wide whitespace-nowrap">{meta.label}</span>
         </div>
-        <div className="text-sm text-text-secondary mt-0.5">{p.location}</div>
+        <div className="text-sm text-text-secondary mt-0.5 break-words">{p.location}</div>
         <SyncMarker item={p} />
         {p.stage_reference && (
           <div className="text-xs text-accent-aqua mt-0.5">Near {p.stage_reference}</div>
@@ -79,7 +79,9 @@ export default function MeetingPointCard({
             <button
               type="button"
               aria-pressed={(p.coming ?? []).includes(currentUserId)}
-              aria-label={`I'll be there: ${p.label}`}
+              aria-label={
+                (p.coming ?? []).includes(currentUserId) ? `Coming: ${p.label}` : `I'll be there: ${p.label}`
+              }
               onClick={() => onToggleComing(p)}
               className="min-h-11 px-3 rounded-full border border-accent-aqua text-sm font-semibold text-text-primary aria-pressed:bg-accent-aqua/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
             >
@@ -101,7 +103,8 @@ export default function MeetingPointCard({
         {canEdit && (
           <>
             <IconButton
-              label="Edit meeting point"
+              id={`edit-meeting-point-${p.id}`}
+              label={`Edit meeting point ${p.label}`}
               icon={<Pencil className="w-4 h-4" />}
               onClick={() => onEdit(p)}
             />

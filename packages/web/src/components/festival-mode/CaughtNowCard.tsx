@@ -53,6 +53,7 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
     qc.setQueryData<WrapResponse>(['wrap', festivalId], (w) => w && applyCaughtMark(w, setId, next));
     markCaught(setId, next, user.id).catch((e) => {
       setMark(previous);
+      setAnnouncement(next ? "Couldn't save. Mark removed" : "Couldn't save. Mark restored");
       qc.invalidateQueries({ queryKey: ['wrap', festivalId] });
       toastError(e, "Couldn't save that. Try again.");
     });
@@ -80,7 +81,7 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
               <button
                 type="button"
                 aria-pressed={caught}
-                aria-label={`Caught ${artist}`}
+                aria-label={caught ? `Caught, ${artist}` : `Caught it, ${artist}`}
                 onClick={() => toggle(item.set.id)}
                 className={cn(buttonClass, caught && 'border-accent-aqua text-accent-aqua')}
               >

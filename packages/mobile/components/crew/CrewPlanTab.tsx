@@ -78,6 +78,14 @@ export default function CrewPlanTab({
       y: Math.max(0, (planSectionY.current[key] ?? 0) - t.spacing[2]),
       animated: !reduceMotion,
     });
+  // A create/edit form mounts at the top of its section, which can sit off screen
+  // when the Edit button was far down the list. y is relative to the section body,
+  // which starts at its label row.
+  const scrollToForm = (key: 'polls' | 'packing' | 'rides', y: number) =>
+    planScrollRef.current?.scrollTo({
+      y: Math.max(0, (planSectionY.current[key] ?? 0) + y - t.spacing[2]),
+      animated: !reduceMotion,
+    });
   const router = useRouter();
   // Per-set crew picks (shared hook) — used to enrich the overlap UI without
   // an extra endpoint round-trip.
@@ -103,9 +111,9 @@ export default function CrewPlanTab({
             onPress={() => jumpToPlanSection(key)}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel={`Jump to ${label}`}
+            accessibilityLabel={count > 0 ? `Jump to ${label}, ${count} open` : `Jump to ${label}`}
           >
-            <Text style={styles.overlapToggleText} numberOfLines={1}>{label}</Text>
+            <Text style={styles.overlapToggleText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>{label}</Text>
             {count > 0 ? (
               <View style={styles.countBadge}>
                 <Text style={styles.countBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{count}</Text>
@@ -233,12 +241,16 @@ export default function CrewPlanTab({
       <View style={styles.sectionLabelRow} onLayout={(e) => { planSectionY.current.polls = e.nativeEvent.layout.y; }}>
         <SectionLabel>Polls</SectionLabel>
         {openPollCount > 0 ? (
-          <View style={styles.countBadge}>
+          <View
+            style={styles.countBadge}
+            accessible
+            accessibilityLabel={`${openPollCount} open ${openPollCount === 1 ? 'poll' : 'polls'}`}
+          >
             <Text style={styles.countBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{openPollCount}</Text>
           </View>
         ) : null}
       </View>
-      <CrewPolls crewId={crew.id} currentUserId={user.id} isOwner={isOwner} />
+      <CrewPolls crewId={crew.id} currentUserId={user.id} isOwner={isOwner} onFormShown={(y) => scrollToForm('polls', y)} />
 
       {/* DC4: Packing + Rides are pre-festival planning, so they live in
           Plan (moved out of the mid-festival "Find" cluster). The count
@@ -246,33 +258,35 @@ export default function CrewPlanTab({
       <View style={styles.sectionLabelRow} onLayout={(e) => { planSectionY.current.packing = e.nativeEvent.layout.y; }}>
         <SectionLabel>Packing</SectionLabel>
         {packingDone ? (
-          <View style={styles.donePill} accessibilityLabel="All packing items claimed">
+          <View style={styles.donePill} accessible accessibilityLabel="All packing items claimed">
             <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
             <Text style={styles.donePillText} maxFontSizeMultiplier={MAX_FONT_SCALE}>All packed</Text>
           </View>
         ) : packingLeft > 0 ? (
           <View
             style={styles.countBadge}
+            accessible
             accessibilityLabel={`${packingLeft} packing ${packingLeft === 1 ? 'item' : 'items'} unclaimed`}
           >
             <Text style={styles.countBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{packingLeft}</Text>
           </View>
         ) : null}
       </View>
-      <CrewPacking crewId={crew.id} currentUserId={user.id} isOwner={isOwner} />
+      <CrewPacking crewId={crew.id} currentUserId={user.id} isOwner={isOwner} onFormShown={(y) => scrollToForm('packing', y)} />
 
       <View style={styles.sectionLabelRow} onLayout={(e) => { planSectionY.current.rides = e.nativeEvent.layout.y; }}>
         <SectionLabel>Rides</SectionLabel>
         {rideCount > 0 ? (
           <View
             style={styles.countBadge}
+            accessible
             accessibilityLabel={`${rideCount} ${rideCount === 1 ? 'ride' : 'rides'} on the board`}
           >
             <Text style={styles.countBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{rideCount}</Text>
           </View>
         ) : null}
       </View>
-      <CrewRides crewId={crew.id} currentUserId={user.id} isOwner={isOwner} />
+      <CrewRides crewId={crew.id} currentUserId={user.id} isOwner={isOwner} onFormShown={(y) => scrollToForm('rides', y)} />
     </ScrollView>
   );
 }

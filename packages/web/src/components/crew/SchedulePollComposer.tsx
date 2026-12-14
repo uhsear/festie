@@ -21,6 +21,8 @@ import { CalendarClock, X } from 'lucide-react';
 
 interface Props {
   crewId: string;
+  /** False when the open festival is not this crew's: the store lineup belongs to another festival. */
+  festivalIsCurrent: boolean;
   onCreated: () => void;
   onCancel: () => void;
 }
@@ -40,7 +42,7 @@ const MAX_OPTIONS = 4;
  * cache and `createPoll` is offline-create-eligible (queues + reconciles), so
  * this composes fine on dead signal — it's just primarily a pre-festival tool.
  */
-export default function SchedulePollComposer({ crewId, onCreated, onCancel }: Props) {
+export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCreated, onCancel }: Props) {
   const { toast, toastError } = useToast();
   const sets = useFestivalStore((s) => s.sets);
   const days = useFestivalStore((s) => s.days);
@@ -97,11 +99,12 @@ export default function SchedulePollComposer({ crewId, onCreated, onCancel }: Pr
     });
   }
 
+  const atMaxOptions = chosenSets.length >= MAX_OPTIONS;
   const canCreate = !!question.trim() && chosenSets.length >= 2 && chosenSets.length <= MAX_OPTIONS;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!canCreate || busy) return;
+    if (!festivalIsCurrent || !canCreate || busy) return;
     setBusy(true);
     try {
       const options = chosenSets.map((set) => artistDisplayName(set));
@@ -126,7 +129,7 @@ export default function SchedulePollComposer({ crewId, onCreated, onCancel }: Pr
     }
   }
 
-  if (slots.length === 0) {
+  if (!festivalIsCurrent || slots.length === 0) {
     return (
       <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
         <div className="flex items-center justify-between">
@@ -136,7 +139,11 @@ export default function SchedulePollComposer({ crewId, onCreated, onCancel }: Pr
           <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={onCancel} />
         </div>
         <p className="text-sm text-text-muted">
-          No clashing timeslots in this lineup yet — schedule polls need at least two sets starting at the same time.
+          {!festivalIsCurrent
+            ? "Open this crew's festival to pick from its lineup."
+            : sets.length === 0
+              ? 'This festival has no lineup yet. Schedule polls need its sets.'
+              : 'No clashing timeslots in this lineup yet. Schedule polls need at least two sets starting at the same time.'}
         </p>
       </div>
     );
@@ -182,22 +189,26 @@ export default function SchedulePollComposer({ crewId, onCreated, onCancel }: Pr
             placeholder="Which set should we catch?"
             required
           />
-          <div>
-            <label className="block text-sm font-medium text-text-primary mb-2">Options (pick 2–{MAX_OPTIONS})</label>
+          <fieldset>
+            <legend className="block text-sm font-medium text-text-primary mb-2">Options (pick 2–{MAX_OPTIONS})</legend>
             <div className="space-y-2">
               {selectedSlot.sets.map((set) => {
                 const checked = !!picked[set.id];
+                const blocked = !checked && atMaxOptions;
                 const stage = getStageName(set.stageId) ?? set.stageName;
                 return (
                   <label
                     key={set.id}
-                    className="flex items-center gap-2 p-2 rounded-xl border border-border min-h-11 cursor-pointer"
+                    className={`flex items-center gap-2 p-2 rounded-xl border border-border min-h-11 ${blocked ? 'opacity-60' : 'cursor-pointer'}`}
                   >
                     <input
                       type="checkbox"
+                      className="h-4 w-4 accent-accent-aqua"
                       checked={checked}
+                      disabled={blocked}
                       onChange={() => toggle(set.id)}
                       aria-label={`Include ${artistDisplayName(set)}`}
+                      aria-describedby={blocked ? 'schedule-poll-cap-note' : undefined}
                     />
                     <span className="flex-1 min-w-0 text-text-primary text-sm line-clamp-2 break-words">{artistDisplayName(set)}</span>
                     {stage && <span className="text-xs text-text-muted truncate">{stage}</span>}
@@ -205,7 +216,12 @@ export default function SchedulePollComposer({ crewId, onCreated, onCancel }: Pr
                 );
               })}
             </div>
-          </div>
+            {atMaxOptions && (
+              <p id="schedule-poll-cap-note" className="mt-1 text-xs text-text-muted">
+                Up to {MAX_OPTIONS} options. Uncheck one to add another.
+              </p>
+            )}
+          </fieldset>
           <PollEndPicker labelId="schedule-poll-ends-label" value={endChoice} onChange={setEndChoice} />
           <Button type="submit" variant="primary" isLoading={busy} disabled={!canCreate} className="w-full min-h-11">
             Create schedule poll

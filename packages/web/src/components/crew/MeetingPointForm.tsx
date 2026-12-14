@@ -94,33 +94,39 @@ export default function MeetingPointForm({
       })}
     </div>
 
-    <input
-      className={`${inputBase} min-h-11`}
-      placeholder="Label (e.g. 'Main entrance')"
-      aria-label="Label"
-      ref={labelInputRef}
-      value={label}
-      onChange={(e) => onLabelChange(e.target.value)}
-      maxLength={100}
-      required
-    />
-    <input
-      className={`${inputBase} min-h-11`}
-      placeholder="Location (e.g. 'Near the food court')"
-      aria-label="Location"
-      value={location}
-      onChange={(e) => onLocationChange(e.target.value)}
-      maxLength={200}
-      required
-    />
-    <input
-      className={`${inputBase} min-h-11`}
-      placeholder="Near stage (optional, e.g. 'Main Stage')"
-      aria-label="Near stage"
-      value={stageRef}
-      onChange={(e) => onStageRefChange(e.target.value)}
-      maxLength={100}
-    />
+    <label className="block text-xs text-text-muted">
+      Label
+      <input
+        className={`${inputBase} min-h-11 mt-1`}
+        placeholder="Main entrance"
+        ref={labelInputRef}
+        value={label}
+        onChange={(e) => onLabelChange(e.target.value)}
+        maxLength={100}
+        required
+      />
+    </label>
+    <label className="block text-xs text-text-muted">
+      Location
+      <input
+        className={`${inputBase} min-h-11 mt-1`}
+        placeholder="Near the food court"
+        value={location}
+        onChange={(e) => onLocationChange(e.target.value)}
+        maxLength={200}
+        required
+      />
+    </label>
+    <label className="block text-xs text-text-muted">
+      Near stage
+      <input
+        className={`${inputBase} min-h-11 mt-1`}
+        placeholder="Optional, e.g. Main Stage"
+        value={stageRef}
+        onChange={(e) => onStageRefChange(e.target.value)}
+        maxLength={100}
+      />
+    </label>
     <label className="block text-xs text-text-muted">
       Meet at (optional)
       <input
@@ -186,7 +192,7 @@ export default function MeetingPointForm({
             type="button"
             aria-label="Clear captured location"
             onClick={() => onCoordsChange(null)}
-            className="ml-0.5 hover:text-accent-coral"
+            className="ml-0.5 -my-2 -mr-2 inline-flex min-h-11 min-w-11 items-center justify-center hover:text-accent-coral"
           >
             <X className="w-4 h-4" />
           </button>

@@ -17,6 +17,7 @@ import {
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useHaptics } from '../hooks/useHaptics';
+import { useFormShown } from '../hooks/useFormShown';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
 import EmptyState from './EmptyState';
 import Button from './Button';
@@ -29,6 +30,8 @@ interface CrewPackingProps {
   crewId: string;
   currentUserId: string;
   isOwner: boolean;
+  /** Called with the form's y offset when it opens, so the parent can scroll to it. */
+  onFormShown?: (y: number) => void;
 }
 
 /**
@@ -39,7 +42,7 @@ interface CrewPackingProps {
  * user); only the claimer or the owner can release it, and only the claimer can
  * tick "Packed". Tapping a label renames it inline. The screen owns loading.
  */
-export default function CrewPacking({ crewId, currentUserId, isOwner }: CrewPackingProps) {
+export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShown }: CrewPackingProps) {
   const t = useTokens();
   const styles = useStyles();
   const reduceMotion = useReduceMotion();
@@ -60,6 +63,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner }: CrewPack
   );
 
   const [showForm, setShowForm] = useState(false);
+  const onFormLayout = useFormShown(showForm, onFormShown);
   const [label, setLabel] = useState('');
   const [createBusy, setCreateBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -144,7 +148,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner }: CrewPack
   return (
     <View style={styles.container}>
       {showForm ? (
-        <View style={styles.formBox}>
+        <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>New item</Text>
             <TouchableOpacity
@@ -275,6 +279,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner }: CrewPack
                       setEditingId(item.id);
                     }}
                     disabled={pending}
+                    style={styles.renameTarget}
                     activeOpacity={0.7}
                     accessibilityRole="button"
                     accessibilityLabel={`Rename ${item.label}`}
@@ -464,6 +469,11 @@ const useStyles = makeStyles((t) => ({
   itemBody: {
     flex: 1,
     minWidth: 0,
+  },
+  renameTarget: {
+    // A one-line label is ~22pt tall; reach the 44pt touch target.
+    minHeight: 44,
+    justifyContent: 'center',
   },
   itemLabel: {
     ...typeStyle('body'),

@@ -25,6 +25,7 @@ import SyncMarker from './SyncMarker';
 import StaleNote from './StaleNote';
 import { useUndoableRemove } from './useUndoableRemove';
 import { loadErrorMessage } from './loadErrorMessage';
+import { useRevealForm } from '../../hooks/useRevealForm';
 import { Car, MapPin, Pencil, Plus, Trash2, Users, X } from 'lucide-react';
 
 const RIDES_LOAD_FAILED = 'Something went wrong loading rides.';
@@ -112,6 +113,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
     };
   }, [crewId, loadRides, reloadKey]);
 
+  const formRef = useRevealForm<HTMLFormElement>(showForm ? (editingId ?? 'new') : null, 'edit-ride-');
   const myName = members.find((m) => m.userId === currentUserId);
   const myDisplayName = myName?.name || myName?.username || '';
 
@@ -219,7 +221,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
           <Plus className="w-4 h-4" aria-hidden="true" /> Post a ride
         </Button>
       ) : (
-        <form onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-glass-border space-y-3">
+        <form ref={formRef} onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-glass-border space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-text-primary">{editingId ? 'Edit ride' : 'New ride'}</h3>
             <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={reset} />
@@ -261,7 +263,15 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
                   </Button>
                 ))}
               </div>
-              <Input label="Time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+              <Input
+                label="Time"
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                helperText={
+                  day && !time ? 'Add a time to save the day.' : time && !day ? 'Pick a day to save the time.' : undefined
+                }
+              />
             </>
           ) : (
             <Input
@@ -315,7 +325,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
         </SkeletonGroup>
       ) : visibleOffers.length === 0 && loadError ? (
         <EmptyState
-          icon={<Car className="w-12 h-12" aria-hidden="true" />}
+          illustration="loadError"
           title="Couldn't load rides"
           description={loadError}
           cta={{
@@ -394,7 +404,8 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
                 {canManage ? (
                   <div className="flex">
                     <IconButton
-                      label="Edit ride"
+                      id={`edit-ride-${offer.id}`}
+                      label={`Edit ride: ${title}`}
                       icon={<Pencil className="w-4 h-4" />}
                       onClick={() => openEdit(offer)}
                     />

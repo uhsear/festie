@@ -18,8 +18,10 @@ import { loadErrorMessage } from './loadErrorMessage';
 import IconButton from '../ui/IconButton';
 import Avatar from '../ui/Avatar';
 import SyncMarker from './SyncMarker';
+import StaleNote from './StaleNote';
 import { useUndoableRemove } from './useUndoableRemove';
-import { Backpack, Check, Plus, Trash2, X } from 'lucide-react';
+import { useRevealForm } from '../../hooks/useRevealForm';
+import { Check, Plus, Trash2, X } from 'lucide-react';
 
 const PACKING_LOAD_FAILED = 'Something went wrong loading the packing list.';
 
@@ -71,6 +73,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
     "Couldn't remove item. Try again.",
   );
   const visibleItems = items.filter((it) => !hiddenIds.has(it.id));
+  const formRef = useRevealForm<HTMLFormElement>(showForm ? 'new' : null);
 
   useEffect(() => {
     if (!crewId) {
@@ -119,6 +122,8 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
     setBusyId(itemId);
     try {
       await updatePackingItem(crewId, itemId, request);
+      // A claim change swaps the pressed button for another; keep keyboard focus on the new primary action.
+      if ('claimed' in request) requestAnimationFrame(() => document.getElementById(`packing-primary-${itemId}`)?.focus());
       return true;
     } catch (err) {
       warning();
@@ -160,7 +165,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
           <Plus className="w-4 h-4" aria-hidden="true" /> Add packing item
         </Button>
       ) : (
-        <form onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+        <form ref={formRef} onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-text-primary">New item</h3>
             <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={reset} />
@@ -185,14 +190,14 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
         </form>
       )}
 
-      {loading ? (
+      {loading && visibleItems.length === 0 ? (
         <SkeletonGroup className="space-y-2">
           <Skeleton variant="card" />
           <Skeleton variant="card" />
         </SkeletonGroup>
-      ) : loadError ? (
+      ) : loadError && visibleItems.length === 0 ? (
         <EmptyState
-          icon={<Backpack className="w-12 h-12" aria-hidden="true" />}
+          illustration="loadError"
           title="Couldn't load packing list"
           description={loadError}
           cta={{
@@ -220,6 +225,8 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
           </div>
         </>
       ) : (
+        <>
+        <StaleNote show={!!loadError} onRetry={() => setReloadKey((k) => k + 1)} />
         <ul className="space-y-2">
           {visibleItems.map((item) => {
             const claim = packingClaim(item, currentUserId, isOwner);
@@ -277,6 +284,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                   <div className="flex flex-wrap gap-2">
                     {claim.state === 'open' ? (
                       <Button
+                        id={`packing-primary-${item.id}`}
                         variant="secondary"
                         onClick={() => patchItem(item.id, { claimed: true })}
                         disabled={busy}
@@ -288,6 +296,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                     {claim.state === 'mine' ? (
                       <>
                         <Button
+                          id={`packing-primary-${item.id}`}
                           variant="secondary"
                           aria-pressed={claim.packed}
                           onClick={() => patchItem(item.id, { packed: !claim.packed })}
@@ -308,6 +317,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                     ) : null}
                     {claim.state === 'theirs' && claim.canRelease ? (
                       <Button
+                        id={`packing-primary-${item.id}`}
                         variant="ghost"
                         onClick={() => patchItem(item.id, { claimed: false })}
                         disabled={busy}
@@ -332,6 +342,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
             );
           })}
         </ul>
+        </>
       )}
     </div>
   );

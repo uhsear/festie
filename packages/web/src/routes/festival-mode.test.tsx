@@ -214,7 +214,7 @@ describe('FestivalModeView (Now surface)', () => {
     expect(screen.getByTestId('fm-crew')).toHaveTextContent('Live');
     expect(screen.getByTestId('fm-meet')).toHaveTextContent('Left of Main');
     fireEvent.click(screen.getByTestId('fm-find-crew'));
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew' });
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/map' });
   });
 
   it('after the festival: swaps the crew list for a wrap-up with the balance and Settle up', () => {

@@ -76,25 +76,25 @@ describe('ExpenseItem', () => {
 
   it('shows remove button when canRemove is true', () => {
     render(<ExpenseItem {...makeProps({ canRemove: true })} />);
-    expect(screen.getByRole('button', { name: 'Remove expense' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Remove expense/ })).toBeInTheDocument();
   });
 
   it('hides remove button when canRemove is false, even for the payer', () => {
     render(<ExpenseItem {...makeProps({ paidByMe: true, canRemove: false })} />);
-    expect(screen.queryByRole('button', { name: 'Remove expense' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove expense/ })).not.toBeInTheDocument();
   });
 
   it('calls onRemove with the expense id when remove is clicked', async () => {
     const user = userEvent.setup();
     const onRemove = vi.fn();
     render(<ExpenseItem {...makeProps({ canRemove: true, id: 'exp-42', onRemove })} />);
-    await user.click(screen.getByRole('button', { name: 'Remove expense' }));
+    await user.click(screen.getByRole('button', { name: /^Remove expense/ }));
     expect(onRemove).toHaveBeenCalledWith('exp-42');
   });
 
   it('disables remove button when isRemoving is true', () => {
     render(<ExpenseItem {...makeProps({ canRemove: true, isRemoving: true })} />);
-    expect(screen.getByRole('button', { name: 'Remove expense' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Remove expense/ })).toBeDisabled();
   });
 
   it('marks an offline-queued expense "Not sent yet"', () => {
@@ -106,9 +106,9 @@ describe('ExpenseItem', () => {
     const user = userEvent.setup();
     const onEdit = vi.fn();
     const { rerender } = render(<ExpenseItem {...makeProps({ canEdit: false, onEdit })} />);
-    expect(screen.queryByRole('button', { name: 'Edit expense' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit expense/ })).not.toBeInTheDocument();
     rerender(<ExpenseItem {...makeProps({ canEdit: true, id: 'exp-7', onEdit })} />);
-    await user.click(screen.getByRole('button', { name: 'Edit expense' }));
+    await user.click(screen.getByRole('button', { name: /^Edit expense/ }));
     expect(onEdit).toHaveBeenCalledWith('exp-7');
   });
 

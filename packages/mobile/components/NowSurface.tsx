@@ -1,5 +1,5 @@
-import { isValidElement, useState, type ReactNode } from 'react';
-import { View, Text } from 'react-native';
+import { isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet } from '@festie/shared/types';
 import {
@@ -256,7 +256,13 @@ export function NowHero({
   return (
     <View style={s.section}>
       <View style={s.headingRow}>
-        {live ? <LiveDot label={heading.toUpperCase()} live={live} /> : <SectionLabel style={s.flushLabel}>{heading}</SectionLabel>}
+        {live ? (
+          <View accessible accessibilityRole="header">
+            <LiveDot label={heading.toUpperCase()} live={live} />
+          </View>
+        ) : (
+          <SectionLabel style={s.flushLabel}>{heading}</SectionLabel>
+        )}
       </View>
       {body}
     </View>
@@ -266,7 +272,14 @@ export function NowHero({
 function Freshness({ row }: { row: CrewWhereabout }) {
   const t = useTokens();
   const s = useStyles();
-  if (row.sos) return <Text style={s.sosTag}>SOS</Text>;
+  if (row.sos) {
+    return (
+      <View style={s.fresh} accessible accessibilityLabel={`${row.name}, SOS`}>
+        <Ionicons name="alert-circle" size={iconSize.sm} color={t.colors.text.danger} />
+        <Text style={s.sosTag}>SOS</Text>
+      </View>
+    );
+  }
   if (row.live === 'live') {
     const battery = formatBatteryLabel(row.battery);
     return (
@@ -306,6 +319,14 @@ export function CrewNow({ crewName, rows, onOpenCrew }: { crewName: string; rows
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? rows : rows.slice(0, MAX_CREW_ROWS);
   const more = rows.length - MAX_CREW_ROWS;
+  // Announce a crewmate's SOS once when it appears; the alert glyph alone is silent.
+  const announcedSos = useRef(new Set<string>());
+  useEffect(() => {
+    const active = rows.filter((r) => r.sos);
+    const fresh = active.filter((r) => !announcedSos.current.has(r.userId));
+    announcedSos.current = new Set(active.map((r) => r.userId));
+    if (fresh.length > 0) AccessibilityInfo.announceForAccessibility(`SOS from ${fresh.map((r) => r.name).join(', ')}`);
+  }, [rows]);
   return (
     <View style={s.section}>
       <SectionLabel style={s.flushLabel}>{crewName}</SectionLabel>
@@ -314,7 +335,7 @@ export function CrewNow({ crewName, rows, onOpenCrew }: { crewName: string; rows
           <Text style={[s.secondary, s.listPad]}>Nobody else in your crew yet.</Text>
         ) : (
           shown.map((row, i) => (
-            <View key={row.userId} style={[s.crewRow, i > 0 && s.divider]}>
+            <View key={row.userId} style={[s.crewRow, i > 0 && s.divider, row.sos && s.crewRowSos]}>
               <Avatar name={row.name} size="sm" />
               <View style={s.flex}>
                 <Text style={s.rowTitle} numberOfLines={largeText ? undefined : 1}>
@@ -582,7 +603,8 @@ const useStyles = makeStyles((t) => ({
   ring: { backgroundColor: 'transparent', borderWidth: 2 },
   freshText: { ...typeStyle('caption', 600), color: t.colors.text.primary },
   freshMuted: { ...typeStyle('numeral'), color: t.colors.text.secondary },
-  sosTag: { ...typeStyle('micro'), color: t.colors.accent.coral },
+  sosTag: { ...typeStyle('caption', 700), color: t.colors.text.danger },
+  crewRowSos: { backgroundColor: t.colors.ring.coral },
   meetRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[3], minHeight: 64 },
   meetTitle: { ...typeStyle('title'), color: t.colors.text.primary },
   nextItem: {

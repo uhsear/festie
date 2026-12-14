@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Compass, Home, MapPin, Users } from 'lucide-react';
+import { AlertCircle, ChevronRight, Compass, Home, MapPin, Users } from 'lucide-react';
 import {
   fmtStartsIn,
   fmtZonedClock,
@@ -20,7 +20,12 @@ const MAX_ROWS = 5;
 
 function Freshness({ row }: { row: CrewWhereabout }) {
   if (row.sos) {
-    return <span className="type-micro text-accent-coral font-bold shrink-0">SOS</span>;
+    return (
+      <span role="alert" className="flex items-center gap-1 type-caption font-bold text-text-danger shrink-0">
+        <AlertCircle className="w-4 h-4" aria-hidden="true" />
+        SOS<span className="sr-only"> from {row.name}</span>
+      </span>
+    );
   }
   if (row.live === 'live') {
     const batteryLabel = formatBatteryLabel(row.battery);
@@ -77,7 +82,10 @@ export function CrewNowSection({ crewName, rows, onOpenCrew }: CrewProps) {
         ) : (
           <ul id="fm-crew-list" className="list-none m-0 p-0 divide-y divide-border">
             {shown.map((row) => (
-              <li key={row.userId} className="flex items-center gap-3 px-4 py-2.5 min-h-[52px]">
+              <li
+                key={row.userId}
+                className={cn('flex items-center gap-3 px-4 py-2.5 min-h-[52px]', row.sos && 'bg-accent-coral/10')}
+              >
                 <Avatar name={row.name} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="type-label text-text-primary font-semibold truncate">{row.name}</p>
@@ -98,7 +106,7 @@ export function CrewNowSection({ crewName, rows, onOpenCrew }: CrewProps) {
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
             aria-controls="fm-crew-list"
-            className="w-full min-h-11 px-4 text-left type-caption font-semibold text-accent-aqua"
+            className="w-full min-h-11 px-4 text-left type-caption font-semibold text-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           >
             {expanded ? 'Show fewer' : `Show ${more} more`}
           </button>

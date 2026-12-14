@@ -138,7 +138,7 @@ export default function FestivalModeScreen() {
           action={{ label: COPY.festivalLoad.retry, onPress: () => void loadFestivals().catch(() => {}) }}
         />
       ) : !currentFestival && loadState === 'loading' ? (
-        <LoadingState />
+        <LoadingState label="Loading Now & Next" />
       ) : !currentFestival ? (
         <EmptyState
           icon="calendar-outline"
@@ -154,7 +154,7 @@ export default function FestivalModeScreen() {
           ]}
         >
           <View style={[styles.headerRow, largeText && { flexDirection: 'column', alignItems: 'flex-start' }]}>
-            <Text style={styles.festivalName} numberOfLines={2} maxFontSizeMultiplier={typeScaleCap('title')}>
+            <Text style={styles.festivalName} accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={typeScaleCap('title')}>
               {currentFestival.name}
             </Text>
             <View style={styles.headerEnd}>
