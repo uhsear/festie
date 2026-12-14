@@ -10,6 +10,8 @@ interface AvatarProps {
   showOnline?: boolean;
   isOnline?: boolean;
   className?: string;
+  /** Hide from screen readers; set when the name is already shown beside the avatar. */
+  decorative?: boolean;
 }
 
 const sizeMap = {
@@ -47,6 +49,7 @@ export default function Avatar({
   showOnline = false,
   isOnline = false,
   className,
+  decorative = false,
 }: AvatarProps) {
   const normalizedName = normalizeIdentityName(name);
   const initials = getInitials(normalizedName);
@@ -82,7 +85,7 @@ export default function Avatar({
       {showImage ? (
         <img
           src={image}
-          alt={normalizedName}
+          alt={decorative ? '' : normalizedName}
           width={sizePx[size]}
           height={sizePx[size]}
           loading="lazy"
@@ -93,6 +96,7 @@ export default function Avatar({
       ) : (
         <div
           style={{ backgroundColor: bgColor, color: textColor }}
+          {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': normalizedName })}
           className={cn('rounded-full flex-center font-semibold', sizeMap[size])}
         >
           {initials}
@@ -111,6 +115,7 @@ export default function Avatar({
           )}
         />
       )}
+      {showOnline && <span className="sr-only">{isOnline ? 'Online' : 'Offline'}</span>}
     </div>
   );
 }

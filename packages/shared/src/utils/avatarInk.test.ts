@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getAvatarColor } from '@festie/shared';
-import { avatarInk } from './avatarInk';
+import { getAvatarColor, avatarInk } from './colors';
 
 // Independent WCAG relative-luminance calc so the invariant test validates the
 // outcome rather than restating avatarInk's own math.

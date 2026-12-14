@@ -83,7 +83,7 @@ export default function MembersTab({
                 style={{ '--i': index } as React.CSSProperties}
               >
                 <div className="crew-member-row relative min-h-14 py-2 px-2.5 rounded-md bg-bg-card border border-glass-border flex items-center gap-2.5">
-                  <Avatar name={displayName} image={memberAvatarUrl(m)} size="sm" />
+                  <Avatar name={displayName} image={memberAvatarUrl(m)} size="sm" decorative />
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-text-primary truncate">
                       {m.userId === currentUserId ? `${displayName} (you)` : displayName}

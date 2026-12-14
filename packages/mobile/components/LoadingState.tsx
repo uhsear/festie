@@ -16,6 +16,8 @@ export default function LoadingState({ label }: LoadingStateProps) {
   return (
     <View
       style={styles.container}
+      accessible
+      accessibilityState={{ busy: true }}
       accessibilityRole="progressbar"
       accessibilityLabel={label ?? 'Loading'}
     >
