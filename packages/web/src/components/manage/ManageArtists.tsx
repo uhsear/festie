@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { artistTitle, type AdminArtistRow, type ArtistMatchResult } from '@festie/shared/services/adminArtists';
@@ -49,6 +49,15 @@ export default function ManageArtists({ organization }: Props) {
   const [editing, setEditing] = useState<AdminArtistRow | null>(null);
   const [draft, setDraft] = useState({ name: '', label: '', addLink: '' });
   const [busy, setBusy] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  // Move focus into the form when it opens and back to the Edit button when it closes.
+  useEffect(() => {
+    if (editing) return nameRef.current?.focus();
+    openerRef.current?.focus();
+    openerRef.current = null;
+  }, [editing]);
 
   // A suspended organization reads only; so does a viewer. Both see why the controls are off.
   const suspended = organization.status === 'suspended';
@@ -100,7 +109,8 @@ export default function ManageArtists({ organization }: Props) {
     }
   };
 
-  const startEdit = (artist: AdminArtistRow) => {
+  const startEdit = (artist: AdminArtistRow, opener: HTMLElement) => {
+    openerRef.current = opener;
     setEditing(artist);
     setDraft({ name: artist.name, label: artist.label, addLink: '' });
   };
@@ -121,9 +131,13 @@ export default function ManageArtists({ organization }: Props) {
       setEditing(null);
       await refresh();
     } catch (err) {
-      toastError(err, "Couldn't save the artist. Reload the list and try again.");
-      setEditing(null);
-      await refresh();
+      if ((err as { code?: string })?.code === 'ARTIST_CHANGED') {
+        toastError(err, "Couldn't save the artist. Reload the list and try again.");
+        setEditing(null);
+        await refresh();
+      } else {
+        toastError(err, "Couldn't save the artist. Your changes are still here. Try again.");
+      }
     } finally {
       setBusy(false);
     }
@@ -148,10 +162,12 @@ export default function ManageArtists({ organization }: Props) {
           className="flex gap-2"
         >
           <input aria-label="Search artists" value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} className={INPUT_CLASS} placeholder="Artist name" />
-          <button type="submit" className={smallButton}>Search</button>
+          <button type="submit" disabled={found.isFetching} className={smallButton}>Search</button>
         </form>
         {found.isError ? (
           <EmptyState title="Couldn't load artists" description={mapErrorToUserMessage(found.error, 'Try again.')} cta={{ label: 'Retry', onClick: () => void found.refetch() }} />
+        ) : found.isPending ? (
+          <p role="status" className="text-sm text-text-muted">Searching…</p>
         ) : found.data?.length === 0 ? (
           <p className="text-sm text-text-muted">No artist matches. Create it below.</p>
         ) : (
@@ -165,7 +181,7 @@ export default function ManageArtists({ organization }: Props) {
                     {artist.linkCount === 0 ? 'No links.' : `${Object.keys(artist.links).join(', ')}.`}
                   </p>
                 </div>
-                <button type="button" disabled={!canWrite} title={canWrite ? undefined : reason} aria-label={`Edit ${artistTitle(artist)}`} onClick={() => startEdit(artist)} className={smallButton}>
+                <button type="button" disabled={!canWrite} title={canWrite ? undefined : reason} aria-label={`Edit ${artistTitle(artist)}`} onClick={(e) => startEdit(artist, e.currentTarget)} className={smallButton}>
                   Edit
                 </button>
               </li>
@@ -178,7 +194,7 @@ export default function ManageArtists({ organization }: Props) {
         <form aria-label={`Edit ${artistTitle(editing)}`} onSubmit={(e) => void save(e)} className="space-y-3 rounded-xl border border-accent-aqua p-3">
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             Name
-            <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={300} className={INPUT_CLASS} />
+            <input ref={nameRef} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={300} className={INPUT_CLASS} />
           </label>
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             Note that tells same-name artists apart
@@ -228,6 +244,8 @@ export default function ManageArtists({ organization }: Props) {
         <h2 id="manage-artists-suggestions" className="type-subheading text-text-primary">Your suggestions (all organizations)</h2>
         {suggestions.isError ? (
           <EmptyState title="Couldn't load your suggestions" description={mapErrorToUserMessage(suggestions.error, 'Try again.')} cta={{ label: 'Retry', onClick: () => void suggestions.refetch() }} />
+        ) : suggestions.isPending ? (
+          <p role="status" className="text-sm text-text-muted">Loading your suggestions…</p>
         ) : suggestions.data?.length === 0 ? (
           <p className="text-sm text-text-muted">No suggestions yet. A change to an artist that other festivals share appears here.</p>
         ) : (

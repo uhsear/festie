@@ -57,14 +57,34 @@ describe('ManageArtists', () => {
     expect(toast).toHaveBeenCalledWith('Sent for review.', 'success');
   });
 
-  it('closes the edit form after a failed save so a retry reopens it from the refreshed row', async () => {
-    mockPatch.mockRejectedValue(new Error('conflict'));
+  it('closes the edit form after a stale-update conflict so a retry reopens it from the refreshed row', async () => {
+    mockPatch.mockRejectedValue(Object.assign(new Error('conflict'), { code: 'ARTIST_CHANGED', status: 409 }));
     render(org());
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
     await userEvent.type(screen.getByLabelText('Add a link'), 'https://x.example');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByLabelText('Add a link')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Edit Avello' })).toHaveFocus();
+  });
+
+  it('keeps the draft open after another save failure and focuses the name on open', async () => {
+    mockPatch.mockRejectedValue(new Error('offline'));
+    render(org());
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+    await userEvent.type(screen.getByLabelText('Add a link'), 'https://x.example');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(screen.getByLabelText('Add a link')).toHaveValue('https://x.example');
+  });
+
+  it('shows loading text while the search is pending', async () => {
+    mockGet.mockImplementation(() => new Promise(() => {}));
+    render(org());
+    expect(await screen.findByText('Searching…')).toBeInTheDocument();
+    expect(screen.getByText('Loading your suggestions…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled();
   });
 
   it('creates an artist for the organization', async () => {
