@@ -59,6 +59,8 @@ env:
 - extendedWaitUntil:
     visible: "Sign in to your account"
     timeout: 30000
+# Screenshot before typing: the artifact is public, so it must not show the username.
+- takeScreenshot: 15-login-ready
 - tapOn:
     id: "login-username-input"
 - inputText: "${TEST_USERNAME}"
