@@ -23,7 +23,7 @@ import {
 import { Music } from 'lucide-react';
 import EmptyState from '../components/ui/EmptyState';
 import FestivalLoadError from '../components/features/FestivalLoadError';
-import Skeleton from '../components/ui/Skeleton';
+import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import RatingButtons from '../components/features/RatingButtons';
 import SeenToggle from '../components/features/SeenToggle';
 import { cn } from '../lib/utils';
@@ -136,14 +136,11 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   }
   if (isLoading || !data || !checklist) {
     return (
-      <div
-        role="status"
-        aria-label="Loading your sets"
-        aria-busy="true"
-        className="max-w-[560px] mx-auto w-full space-y-3 py-4"
-      >
+      <div className="max-w-[560px] mx-auto w-full space-y-3 py-4">
         <h1 className="sr-only">What you caught</h1>
-        <Skeleton variant="card" />
+        <SkeletonGroup>
+          <Skeleton variant="card" />
+        </SkeletonGroup>
       </div>
     );
   }
@@ -376,9 +373,9 @@ function AddSet({
             </div>
           )}
           {detail.isLoading && (
-            <div role="status" aria-label="Loading the lineup" className="mt-3">
+            <SkeletonGroup className="mt-3">
               <Skeleton variant="card" />
-            </div>
+            </SkeletonGroup>
           )}
           {query.trim() && source && results.length === 0 && (
             <p className="mt-3 text-sm text-text-secondary">No sets match &quot;{query.trim()}&quot;.</p>

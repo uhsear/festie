@@ -6,6 +6,7 @@ import RouteErrorBoundary from './components/layout/RouteErrorBoundary';
 import { authReady, isAuthenticated, isAdmin, redirectIfSignedIn } from './routes/auth-guard';
 import NotFoundPage from './routes/not-found';
 import { parseAdminSearch } from './components/admin/useAdminSearch';
+import SkeletonBlock, { SkeletonGroup } from './components/ui/Skeleton';
 import CardsSkeleton from './components/ui/skeletons/CardsSkeleton';
 import TimelineSkeleton from './components/ui/skeletons/TimelineSkeleton';
 import FestivalModeSkeleton from './components/ui/skeletons/FestivalModeSkeleton';
@@ -61,7 +62,8 @@ const loadMap = () => import('./routes/map');
 
 // Generic minimal fallback for auth/admin routes — these chunks are tiny and
 // a layout-matched skeleton isn't worth the bytes. Main-tab routes below get
-// dedicated skeletons keyed to their real layout.
+// dedicated skeletons keyed to their real layout; single-column pages and the
+// map get the two small fallbacks after it.
 const MinimalFallback = () => (
   <div
     className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-[var(--space-8)] px-6 py-4"
@@ -73,6 +75,22 @@ const MinimalFallback = () => (
     <span className="sr-only">Loading…</span>
     <div className="skeleton-shimmer h-[200px] m-6 rounded-lg" />
   </div>
+);
+
+// Single-column pages (Rate, Caught, Inbox, Compare, Friend picks, Plan snapshot).
+const SingleColumnFallback = () => (
+  <SkeletonGroup className="max-w-[560px] mx-auto w-full space-y-3 py-4">
+    <SkeletonBlock variant="header" />
+    <SkeletonBlock variant="card" />
+    <SkeletonBlock variant="card" />
+  </SkeletonGroup>
+);
+
+// The map is a full-height canvas, so its fallback fills the page area instead of jumping from 200px.
+const MapFallback = () => (
+  <SkeletonGroup className="h-full min-h-[60dvh] w-full">
+    <SkeletonBlock variant="card" className="h-full min-h-[60dvh] rounded-lg" />
+  </SkeletonGroup>
 );
 
 // Prefetched routes keep their lazyRouteComponent handle so prefetchMainRoutes can
@@ -93,15 +111,15 @@ const CrewPlanView = withSkeleton(lazyRouteComponent(loadCrewPlan), CrewPlanSkel
 const GridView = withSkeleton(gridLazy, TimelineSkeleton);
 const FestivalModeView = withSkeleton(festivalModeLazy, FestivalModeSkeleton);
 const WrapView = withSkeleton(wrapLazy, WrapSkeleton);
-const RateView = withSkeleton(lazyRouteComponent(loadRate), MinimalFallback);
-const CaughtView = withSkeleton(lazyRouteComponent(loadCaught), MinimalFallback);
+const RateView = withSkeleton(lazyRouteComponent(loadRate), SingleColumnFallback);
+const CaughtView = withSkeleton(lazyRouteComponent(loadCaught), SingleColumnFallback);
 const AccountPage = withSkeleton(accountLazy, AccountSkeleton);
-const InboxView = withSkeleton(lazyRouteComponent(loadInbox), MinimalFallback);
-const CompareView = withSkeleton(lazyRouteComponent(loadCompare), MinimalFallback);
-const FriendPicksView = withSkeleton(lazyRouteComponent(loadFriendPicks), MinimalFallback);
+const InboxView = withSkeleton(lazyRouteComponent(loadInbox), SingleColumnFallback);
+const CompareView = withSkeleton(lazyRouteComponent(loadCompare), SingleColumnFallback);
+const FriendPicksView = withSkeleton(lazyRouteComponent(loadFriendPicks), SingleColumnFallback);
 const SetDeepLinkView = withSkeleton(lazyRouteComponent(loadSet), CardsSkeleton);
-const PlanSnapshotView = withSkeleton(lazyRouteComponent(loadPlanSnapshot), MinimalFallback);
-const MapView = withSkeleton(lazyRouteComponent(loadMap), MinimalFallback);
+const PlanSnapshotView = withSkeleton(lazyRouteComponent(loadPlanSnapshot), SingleColumnFallback);
+const MapView = withSkeleton(lazyRouteComponent(loadMap), MapFallback);
 const AdminPanel = withSkeleton(lazyRouteComponent(loadAdmin), MinimalFallback);
 const ManagePage = withSkeleton(lazyRouteComponent(loadManage), MinimalFallback);
 const LoginPage = withSkeleton(lazyRouteComponent(loadLogin), MinimalFallback);

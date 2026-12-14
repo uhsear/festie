@@ -12,7 +12,7 @@ import { CheckCircle2, Music } from 'lucide-react';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
 import FestivalLoadError from '../components/features/FestivalLoadError';
-import Skeleton from '../components/ui/Skeleton';
+import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import RatingButtons from '../components/features/RatingButtons';
 import SeenToggle from '../components/features/SeenToggle';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
@@ -136,9 +136,9 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   }
   if (isLoading || !data || queue === null) {
     return (
-      <div className="max-w-[480px] mx-auto w-full space-y-3">
+      <SkeletonGroup className="max-w-[480px] mx-auto w-full space-y-3">
         <Skeleton variant="card" />
-      </div>
+      </SkeletonGroup>
     );
   }
   if (isWrapUpcoming(data.festival)) {
