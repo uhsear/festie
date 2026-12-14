@@ -18,7 +18,7 @@ import {
 } from '@festie/shared/utils';
 import { useNow } from '../hooks/useSetStatus';
 import { COPY, PRIORITY_LABEL } from '@festie/shared/constants';
-import type { Priority } from '@festie/shared/types';
+import type { FestivalSet, Priority } from '@festie/shared/types';
 import CrewFacesRow from '../components/crew/CrewFacesRow';
 import FreshnessChip from '../components/features/FreshnessChip';
 import EmptyState from '../components/ui/EmptyState';
@@ -47,6 +47,16 @@ const PILL_LINK =
 // One title style for every card: no rule under it, one icon tint.
 const CARD_HEADER = 'border-b-0 pb-0 mb-2';
 const CARD_ICON = 'w-5 h-5 text-text-secondary flex-shrink-0';
+
+// A plain click opens the set panel on this page; a modified click keeps the /set/:id link for a new tab.
+// Going through the deep-link route would end on the schedule and skip this plan on Back.
+function openSetInPlace(setDetailSet: (set: FestivalSet) => void, set: FestivalSet) {
+  return (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    setDetailSet(set);
+  };
+}
 
 export default function CrewPlanView() {
   return (
@@ -242,15 +252,18 @@ function CrewPlanContent() {
             ) : (
               <ul className="list-none m-0 p-0 space-y-1">
                 {howWeDid.map((e) => (
-                  <li key={e.set.id} className="flex flex-wrap items-center gap-x-1 min-h-11 text-sm">
-                    <ArtistName set={e.set} />
+                  <li key={e.set.id} className="flex flex-col justify-center min-h-11 text-sm">
+                    <span className="text-text-primary font-medium">
+                      <ArtistName set={e.set} />
+                    </span>
                     <Link
                       to="/set/$setId"
                       params={{ setId: e.set.id }}
-                      className="inline-flex items-center min-h-11 hover:underline"
+                      onClick={openSetInPlace(setDetailSet, e.set)}
+                      aria-label={`${artistDisplayName(e.set)}, ${e.count} of ${e.total} picked it. Open set`}
+                      className="text-text-secondary hover:underline"
                     >
-                      · {e.count} of {e.total} picked it
-                      <span className="sr-only">, open {artistDisplayName(e.set)} set</span>
+                      {e.count} of {e.total} picked it
                     </Link>
                   </li>
                 ))}
@@ -295,11 +308,7 @@ function CrewPlanContent() {
                           <Link
                             to="/set/$setId"
                             params={{ setId: g.set.id }}
-                            onClick={(e) => {
-                              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                              e.preventDefault();
-                              setDetailSet(g.set);
-                            }}
+                            onClick={openSetInPlace(setDetailSet, g.set)}
                             className="flex flex-1 min-w-0 items-start gap-2 min-h-11 text-sm hover:underline"
                           >
                             <span
@@ -368,10 +377,11 @@ function CrewPlanContent() {
                   <Link
                     to="/set/$setId"
                     params={{ setId: e.set.id }}
+                    onClick={openSetInPlace(setDetailSet, e.set)}
+                    aria-label={`${artistDisplayName(e.set)}, ${e.count} of ${e.total} want this. Open set`}
                     className="text-text-secondary hover:underline"
                   >
                     {e.count} of {e.total} want this
-                    <span className="sr-only">, open {artistDisplayName(e.set)} set</span>
                   </Link>
                 </li>
               ))}

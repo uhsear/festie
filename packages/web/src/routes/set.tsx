@@ -5,7 +5,7 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 import { locateSet } from '@festie/shared/services';
 import { useToast } from '../lib/toastContext';
 import CardsSkeleton from '../components/ui/skeletons/CardsSkeleton';
-import Button from '../components/ui/Button';
+import EmptyState from '../components/ui/EmptyState';
 
 /**
  * Deep-link target for shareable artist links — festie.us/set/:setId.
@@ -22,6 +22,12 @@ export default function SetDeepLink() {
   const ran = useRef(false);
   const [failure, setFailure] = useState<'offline' | 'error' | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const alertRef = useRef<HTMLDivElement>(null);
+
+  // Move focus to the message so a screen reader announces the failure and the Try again button is not lost.
+  useEffect(() => {
+    if (failure) alertRef.current?.focus();
+  }, [failure]);
 
   useEffect(() => {
     if (ran.current) return;
@@ -67,24 +73,32 @@ export default function SetDeepLink() {
   }, [setId, navigate, toast, attempt]);
 
   if (failure) {
+    const offline = failure === 'offline';
     return (
-      <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center">
-        <p className="text-text-primary">
-          {failure === 'offline' ? "You're offline, so this set link can't open yet." : "Couldn't open this set. Try again."}
-        </p>
-        <Button
-          variant="primary"
-          onClick={() => {
-            ran.current = false;
-            setFailure(null);
-            setAttempt((n) => n + 1);
+      <div ref={alertRef} tabIndex={-1} role={offline ? 'alert' : undefined} className="outline-none">
+        <EmptyState
+          illustration={offline ? 'offline' : 'loadError'}
+          headingLevel={1}
+          title={offline ? "You're offline" : "Couldn't open this set"}
+          description={offline ? "This set link can't open until you're back online." : 'Something went wrong on our end. Try again in a moment.'}
+          cta={{
+            label: 'Try again',
+            onClick: () => {
+              ran.current = false;
+              setFailure(null);
+              setAttempt((n) => n + 1);
+            },
           }}
-        >
-          Try again
-        </Button>
+          secondaryCta={{ label: 'Back to schedule', onClick: () => void navigate({ to: '/', replace: true }) }}
+        />
       </div>
     );
   }
 
-  return <CardsSkeleton />;
+  return (
+    <>
+      <p role="status" className="sr-only">Opening this set…</p>
+      <CardsSkeleton />
+    </>
+  );
 }

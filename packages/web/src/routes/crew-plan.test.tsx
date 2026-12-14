@@ -334,7 +334,7 @@ describe('CrewPlanView', () => {
     expect(screen.getByText('See your Festival Wrap')).toBeInTheDocument();
     // The wrap link is an outlined 44px pill like the buttons around it, not underlined text.
     expect(screen.getByText('See your Festival Wrap')).toHaveClass('rounded-full', 'min-h-11', 'border');
-    expect(screen.getByText(/2 of 2 picked it/)).toBeInTheDocument();
+    expect(screen.getByText('2 of 2 picked it')).toBeInTheDocument();
     expect(screen.queryByText('Browse the lineup')).not.toBeInTheDocument();
   });
 
@@ -406,6 +406,25 @@ describe('CrewPlanView', () => {
     render(<CrewPlanView />);
     expect(screen.getByText('Crew mix')).toBeInTheDocument();
     expect(screen.getByText('3 of 5 want this')).toBeInTheDocument();
+  });
+
+  it('opens the set panel in place from Crew mix and How the crew did', () => {
+    hubState.mix = [{ set: setS1, count: 3, total: 5 }];
+    const { unmount } = render(<CrewPlanView />);
+    setDetailSet.mockClear();
+    const mixLink = screen.getByText('3 of 5 want this');
+    expect(mixLink).toHaveAccessibleName(/^Disclosure, 3 of 5 want this/);
+    expect(fireEvent.click(mixLink)).toBe(false);
+    expect(setDetailSet).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }));
+    unmount();
+
+    Object.assign(hubState, baseHub({ isPast: true, upNext: [], mix: [], howWeDid: [{ set: setS1, count: 2, total: 2 }] }));
+    setDetailSet.mockClear();
+    render(<CrewPlanView />);
+    const pickedLink = screen.getByText('2 of 2 picked it');
+    expect(pickedLink.textContent).not.toMatch(/^·/);
+    expect(fireEvent.click(pickedLink)).toBe(false);
+    expect(setDetailSet).toHaveBeenCalledTimes(1);
   });
 
   it('leads with the faces row and renders Open polls', () => {

@@ -28,6 +28,16 @@ vi.mock('@festie/shared/stores/uiStore', () => ({
   useUIStore: { getState: () => ({ setDetailSet: mockSetDetailSet }) },
 }));
 vi.mock('@festie/shared/services', () => ({ locateSet: (...a: unknown[]) => mockApiGet(...a) }));
+vi.mock('../components/ui/EmptyState', () => ({
+  default: ({ title, description, cta, secondaryCta }: { title: string; description?: string; cta?: { label: string; onClick: () => void }; secondaryCta?: { label: string; onClick: () => void } }) => (
+    <div>
+      <h1>{title}</h1>
+      <p>{description}</p>
+      {cta && <button onClick={cta.onClick}>{cta.label}</button>}
+      {secondaryCta && <button onClick={secondaryCta.onClick}>{secondaryCta.label}</button>}
+    </div>
+  ),
+}));
 vi.mock('../components/ui/skeletons/CardsSkeleton', () => ({ default: () => null }));
 
 describe('SetDeepLink', () => {
@@ -65,9 +75,13 @@ describe('SetDeepLink', () => {
     mockApiGet.mockRejectedValueOnce({ status: 503 });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(<SetDeepLink />);
-    expect(await screen.findByText("Couldn't open this set. Try again.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't open this set")).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(mockToast).not.toHaveBeenCalled();
+    // Focus moves to the message, and Back to schedule is an escape.
+    await waitFor(() => expect(screen.getByText("Couldn't open this set").closest('[tabindex="-1"]')).toHaveFocus());
+    await userEvent.click(screen.getByRole('button', { name: 'Back to schedule' }));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/', replace: true });
   });
 
   it('opens the set without a toast when it is already in the store', async () => {

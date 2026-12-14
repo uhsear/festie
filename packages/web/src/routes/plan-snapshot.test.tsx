@@ -146,6 +146,44 @@ describe('PlanSnapshotPage', () => {
     expect(apiGet).toHaveBeenCalledTimes(2);
   });
 
+  it('collapses days past the first two behind a disclosure and labels days by their heading', async () => {
+    const day = (n: number) => ({
+      id: `d${n}`,
+      date: `2026-07-1${n}`,
+      label: `Day ${n}`,
+      sets: [{ id: `s${n}`, artistName: `Artist ${n}`, stageId: 'st-1', startTime: null }],
+    });
+    apiGet.mockResolvedValue({ ...festival, days: [day(1), day(2), day(3)] });
+    setHash(snapshotHash([1, 2, 3].map((n) => ({ setId: `s${n}`, priority: 'want' as const }))));
+    render(<PlanSnapshotPage />);
+    expect(await screen.findByRole('region', { name: 'Day 1' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Day 3' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /Show 1 more day \(1 set\)/ }));
+    expect(screen.getByRole('region', { name: 'Day 3' })).toBeInTheDocument();
+  });
+
+  it('announces the offline and gone states and moves focus to the loading status on retry', async () => {
+    apiGet.mockRejectedValueOnce(new Error('offline')).mockReturnValue(new Promise(() => {}));
+    setHash(snapshotHash([{ setId: 'set-1', priority: 'want' }]));
+    render(<PlanSnapshotPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Connect to the internet');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByTestId('plan-snapshot-loading')).toHaveFocus();
+  });
+
+  it('offers Plan your own picks under the gone message and in the unreadable state', async () => {
+    apiGet.mockRejectedValue({ status: 404 });
+    setHash(snapshotHash([{ setId: 'set-1', priority: 'want' }]));
+    const { unmount } = render(<PlanSnapshotPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('no longer available');
+    expect(screen.getAllByRole('link', { name: 'Plan your own picks' })).toHaveLength(1);
+    unmount();
+    setHash('garbage');
+    render(<PlanSnapshotPage />);
+    expect(screen.getByRole('link', { name: 'Plan your own picks' })).toBeInTheDocument();
+    expect(document.title).toBe("Plan code can't be read · Festie");
+  });
+
   it('counts picks missing from the lineup', async () => {
     apiGet.mockResolvedValue(festival);
     setHash(

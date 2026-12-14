@@ -159,7 +159,7 @@ export default function CrewPlanScreen() {
       <Stack.Screen options={{ title: `${crew.name}'s plan`, headerShown: true }} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
         <FreshnessChip surface="crew" />
-        <Text style={styles.secondaryLine}>{`${hub.festivalName ?? festivalName} · ${memberCountLabel(hub.memberCount)}`}</Text>
+        <Text style={styles.secondaryLine}>{[hub.festivalName ?? festivalName, memberCountLabel(hub.memberCount)].filter(Boolean).join(' · ')}</Text>
 
         {/* Active meeting point */}
         <View style={styles.card}>
