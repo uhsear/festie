@@ -71,13 +71,15 @@ function Row({
     <li className="flex flex-col gap-1 py-2 border-b border-border-subtle">
       <div className="flex items-center gap-2 flex-wrap">
         {check && (
-          <input
-            type="checkbox"
-            className="w-5 h-5 shrink-0"
-            checked={check.ticked}
-            onChange={check.onToggle}
-            aria-label={`${row.artist}, ${row.time}`}
-          />
+          <label className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center">
+            <input
+              type="checkbox"
+              className="w-5 h-5"
+              checked={check.ticked}
+              onChange={check.onToggle}
+              aria-label={`${row.artist}, ${row.time}`}
+            />
+          </label>
         )}
         <span className="type-meta text-text-muted tabular-nums">{row.time}</span>
         <span className="font-semibold">

@@ -51,6 +51,13 @@ describe('ScheduleViewSwitcher', () => {
     expect(screen.getByRole('link', { name: 'Cards' })).not.toHaveAttribute('aria-current');
   });
 
+  it('keeps a 44px-wide target and a tooltip label when the text label is hidden on phones', () => {
+    render(<ScheduleViewSwitcher />);
+    const link = screen.getByRole('link', { name: 'Grid' });
+    expect(link).toHaveAttribute('title', 'Grid');
+    expect(link.className).toContain('max-sm:min-w-11');
+  });
+
   it('lists Cards, Grid in order', () => {
     render(<ScheduleViewSwitcher />);
     expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Cards', 'Grid']);

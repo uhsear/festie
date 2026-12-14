@@ -175,9 +175,9 @@ function TimelineGridCell({
         data-open
       >
         <span className="sr-only">
-          {`${dn}, ${fmtShort(set.startTime!)} to ${fmtShort(set.endTime!)}, ${stageName}${myPick ? `, priority: ${myPick}` : ''}${
+          {`${dn}, ${fmtShort(set.startTime!)} to ${fmtShort(set.endTime!)}, ${stageName}${myPick ? `, priority: ${pickLabel(myPick)}` : ''}${
             crew
-              ? `, ${crew.label}${crew.shown.length ? `: ${crew.shown.map((o) => `${o.name} (${o.priority})`).join(', ')}` : ''}${crew.overflow ? `, and ${crew.overflow} more` : ''}`
+              ? `, ${crew.label}${crew.shown.length ? `: ${crew.shown.map((o) => `${o.name} (${pickLabel(o.priority)})`).join(', ')}` : ''}${crew.overflow ? `, and ${crew.overflow} more` : ''}`
               : ''
           }${clash ? `, ${clash.text}` : ''}`}
         </span>
@@ -285,8 +285,9 @@ function TimelineGridCell({
                       'transition-[color,border-color,background-color] duration-(--duration-slow) ease-(--ease-standard)',
                       'hover:text-[var(--color-text-primary)] hover:border-[var(--color-accent-aqua)] hover:bg-[var(--color-overlay-4)]',
                       'focus-visible:outline-2 focus-visible:outline-[var(--color-accent-aqua)] focus-visible:outline-offset-1',
-                      // Hit-slop pseudo-element for 44x44 tap target
-                      'after:content-[""] after:absolute after:inset-[-4px]',
+                      // Hit-slop pseudo-element. 2px reaches the midpoint of the 4px gap, so neighbouring
+                      // targets touch but never overlap. Full 44px does not fit a set tile; the set sheet is the 44px path.
+                      'after:content-[""] after:absolute after:inset-[-2px]',
                       // Active priority states
                       active &&
                         p === 'must' &&

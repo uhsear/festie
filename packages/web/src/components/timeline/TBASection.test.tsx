@@ -56,7 +56,7 @@ describe('TBASection', () => {
     expect(column.className).toContain('bg-[var(--color-overlay-2)]');
   });
 
-  it('labels each pick button with its word and keeps the card inside the page gutter', () => {
+  it('labels each pick button with its word and the artist, and keeps the card inside the page gutter', () => {
     const { container } = render(
       <TBASection
         sets={[mk('a', 's1')]}
@@ -73,8 +73,8 @@ describe('TBASection', () => {
       />,
     );
     for (const [name, word] of [['Must See', 'Must'], ['Want to See', 'Want'], ['Maybe', 'Maybe']] as const) {
-      expect(screen.getByRole('button', { name })).toHaveTextContent(word);
-      expect(screen.getByRole('button', { name }).className).toContain('min-h-11');
+      expect(screen.getByRole('button', { name: new RegExp(`^${name}: `) })).toHaveTextContent(word);
+      expect(screen.getByRole('button', { name: new RegExp(`^${name}: `) }).className).toContain('min-h-11');
     }
     expect((container.firstElementChild as HTMLElement).className).toContain('max-md:mx-6');
   });

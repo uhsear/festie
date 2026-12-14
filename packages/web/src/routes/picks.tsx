@@ -458,7 +458,7 @@ function PicksViewInner() {
         <div role="tabpanel" id="picks-view-panel" aria-labelledby={`picks-tab-${view}`}>
         {view === 'myday' && (
           <div id="picks-filters" hidden={!filtersOpen} className="[&[hidden]]:hidden">
-            <div className="flex flex-nowrap gap-2 mb-3 overflow-x-auto scrollbar-hide">{filterChips}</div>
+            <div className="flex flex-wrap gap-2 mb-3">{filterChips}</div>
             {searchRow}
           </div>
         )}
@@ -482,10 +482,10 @@ function PicksViewInner() {
 
         {view === 'plan' && (
           <>
-        {/* One chip row: priority filters, then Group by and Order, scrolling sideways instead of wrapping.
+        {/* One chip row: priority filters, then Group by and Order, wrapping onto extra lines on phones so no control hides off-screen.
             It folds with the search behind the Filters button, so the first pick starts near the top. */}
         <div id="picks-filters" hidden={!filtersOpen} className="[&[hidden]]:hidden">
-        <div className="flex flex-nowrap items-center gap-2 mb-3 overflow-x-auto scrollbar-hide">
+        <div className="flex flex-wrap items-center gap-2 mb-3">
           {filterChips}
           <RovingGroup
             itemRole="radio"

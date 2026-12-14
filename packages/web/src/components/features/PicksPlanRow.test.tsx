@@ -114,6 +114,12 @@ describe('PicksPlanRow', () => {
     expect(clearPick).not.toHaveBeenCalled();
   });
 
+  it('inks the active priority with its own colour, not the shared aqua', () => {
+    render(<PicksPlanRow set={set} hasClash={false} />);
+    expect(screen.getByRole('button', { name: 'Must See' }).style.color).toBe('var(--color-priority-must)');
+    expect(screen.getByRole('button', { name: 'Maybe' }).style.color).toBe('');
+  });
+
   it('clears with undo when the active priority is tapped', () => {
     render(<PicksPlanRow set={set} hasClash={false} />);
     fireEvent.click(screen.getByRole('button', { name: 'Must See' }));
