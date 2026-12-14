@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, Platform } from 'react-native';
+import AppPressable from '../../components/AppPressable';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -117,7 +118,8 @@ export default function MapScreen() {
   const now = useNow();
   const hasLivePeer = peers.some((p) => p.userId !== user?.id && !isPeerStale(p.serverAt, now, LIVE_LOCATION.STALE_MS));
   const compassButton = crewLayers && (hasCompassPoint || hasLivePeer) ? (
-    <TouchableOpacity
+    <AppPressable
+      borderless
       testID="map-compass"
       style={styles.compassButton}
       onPress={() => router.push('/compass')}
@@ -125,7 +127,7 @@ export default function MapScreen() {
       accessibilityLabel={FIND_FRIEND_COPY.openCompassButton}
     >
       <Ionicons name="navigate-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
-    </TouchableOpacity>
+    </AppPressable>
   ) : undefined;
 
   if (!mapFestival) {

@@ -140,7 +140,11 @@ export function buildMapHtml(
    * sent whole, and no CSP or file access is widened for it.
    */
   savedArchive: { url: string } | null = null,
+  /** The system font scale, already capped by the caller (MAX_FONT_SCALE). Marker, chip and popup text multiplies by it. */
+  fontScale: number = 1,
 ): string {
+  const scale = Number.isFinite(fontScale) ? Math.max(fontScale, 1) : 1;
+  const px = (n: number) => `${Math.round(n * scale * 10) / 10}px`;
   const ui = documentChrome(theme);
   const brand = documentBrand(theme);
   // center is numeric, non-user-controlled coords — safe to template. Still run
@@ -226,7 +230,7 @@ export function buildMapHtml(
     .festie-peer {
       width: 26px; height: 26px; border-radius: 50%;
       background: var(--festie-aqua); color: ${ui.bg}; border: 2px solid var(--festie-ink);
-      font: 700 11px -apple-system, system-ui, sans-serif;
+      font: 700 ${px(11)} -apple-system, system-ui, sans-serif;
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 0 4px ${withAlpha(brand.aqua, 0.25)};
       animation: festiePulse 2s ease-out infinite;
@@ -240,21 +244,21 @@ export function buildMapHtml(
     .festie-chip {
       position: absolute; top: 28px; left: 50%; transform: translateX(-50%);
       white-space: nowrap; background: ${withAlpha(ui.bg, 0.9)}; color: ${ui.chipText};
-      font: 600 10px -apple-system, system-ui, sans-serif;
+      font: 600 ${px(10)} -apple-system, system-ui, sans-serif;
       padding: 1px 6px; border-radius: 8px; border: 1px solid ${ui.chipBorder};
     }
     /* Phase 4C: direction-of-travel caret pinned above the avatar, rotated inline
        per-peer by the GPS course. */
     .festie-peer-dir {
       position: absolute; bottom: calc(100% - 1px); left: 50%;
-      transform-origin: 50% 16px; font-size: 9px; line-height: 1;
+      transform-origin: 50% 16px; font-size: ${px(9)}; line-height: 1;
       color: var(--festie-aqua); text-shadow: 0 0 2px ${withAlpha(ui.bg, 0.9)}; pointer-events: none;
     }
     /* SOS: emphasized, larger coral marker with a stronger pulse. */
     .festie-sos {
       width: 30px; height: 30px; border-radius: 50%;
       background: var(--festie-coral); color: var(--festie-ink); border: 3px solid var(--festie-ink);
-      font: 700 16px -apple-system, system-ui, sans-serif;
+      font: 700 ${px(16)} -apple-system, system-ui, sans-serif;
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 0 6px ${withAlpha(brand.coral, 0.35)};
       animation: festiePulse 1.2s ease-out infinite;
@@ -280,14 +284,14 @@ export function buildMapHtml(
       position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%);
       white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis;
       background: ${withAlpha(ui.bg, 0.82)}; color: ${ui.text};
-      font: 700 10px/1.4 -apple-system, system-ui, sans-serif;
+      font: 700 ${px(10)}/1.4 -apple-system, system-ui, sans-serif;
       padding: 1px 6px; border-radius: 8px;
     }
     .festie-amenity {
       display: flex; align-items: center; justify-content: center;
       width: 24px; height: 24px; border-radius: 50%;
       border: 2px solid var(--festie-ink); box-shadow: 0 0 6px rgba(0,0,0,0.5);
-      font-size: 13px; line-height: 1;
+      font-size: ${px(13)}; line-height: 1;
     }
     .festie-amenity.festie-amenity-hidden { display: none; }
     /* A 44px invisible tap target around each small marker, as on web (the markers are 14-30px). */
@@ -303,7 +307,7 @@ export function buildMapHtml(
     .festie-zone-label {
       white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis;
       background: ${withAlpha(ui.bg, 0.7)}; color: ${ui.text};
-      font: 700 10px/1.3 -apple-system, system-ui, sans-serif;
+      font: 700 ${px(10)}/1.3 -apple-system, system-ui, sans-serif;
       letter-spacing: 0.02em; text-transform: uppercase;
       padding: 2px 7px; border-radius: 8px; border: 1px solid ${ui.zoneBorder};
       pointer-events: none;
@@ -325,7 +329,7 @@ export function buildMapHtml(
       pointer-events: none;
       z-index: 3; /* above stage and amenity markers, which are re-added after it */
     }
-    .maplibregl-popup-content { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; }
+    .maplibregl-popup-content { font-family: -apple-system, system-ui, sans-serif; font-size: ${px(13)}; }
   </style>
 </head>
 <body>

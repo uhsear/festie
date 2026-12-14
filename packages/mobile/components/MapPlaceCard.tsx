@@ -1,4 +1,6 @@
-import { View, Text, TouchableOpacity, Share } from 'react-native';
+import { useEffect } from 'react';
+import { View, Text, Share, AccessibilityInfo } from 'react-native';
+import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import {
   MAP_COPY,
@@ -42,6 +44,12 @@ export default function MapPlaceCard({
   const styles = useStyles();
   const walkLine = placeWalkLine(selfCoord, place);
 
+  // The card opens outside the screen reader's focus, so say what a marker tap opened. The walk line
+  // is left out: it changes with every GPS fix and would re-announce.
+  useEffect(() => {
+    void AccessibilityInfo.announceForAccessibility(`${place.name}, ${place.kindLabel}`);
+  }, [place.name, place.kindLabel]);
+
   const share = () => {
     Share.share({ message: placeShareText(place) }).catch((err: unknown) => console.warn('MapPlaceCard share', err));
   };
@@ -62,24 +70,25 @@ export default function MapPlaceCard({
               {walkLine}
             </Text>
           ) : (
-            <TouchableOpacity
+            <AppPressable
               // A soft deny can still be re-prompted; only a hard block or services off needs Settings.
               onPress={geoState === 'denied' && onOpenSettings ? onOpenSettings : onLocate}
               accessibilityRole="button" style={styles.locate}>
               <Text style={styles.locateText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {locationPromptCopy(geoState)}
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           )}
         </View>
-        <TouchableOpacity
+        <AppPressable
+          borderless
           onPress={onClose}
           style={styles.close}
           accessibilityRole="button"
           accessibilityLabel={MAP_COPY.close}
         >
           <Ionicons name="close" size={t.iconSize.md} color={t.colors.text.muted} />
-        </TouchableOpacity>
+        </AppPressable>
       </View>
       <View style={styles.actions}>
         <Button

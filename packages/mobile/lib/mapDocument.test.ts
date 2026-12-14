@@ -367,3 +367,20 @@ describe('map document — saved archive read over the bridge', () => {
     expect(html).toContain('FRAMED_PINS = true;');
   });
 });
+
+describe('map document font scale', () => {
+  it('keeps the base sizes at scale 1 and multiplies them with the system font scale', () => {
+    const base = buildMapHtml(CENTER, RASTER_STYLE, null, false, null);
+    expect(base).toContain('font: 700 11px');
+    const big = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage', null, 1.4);
+    expect(big).toContain('font: 700 15.4px');
+    expect(big).toContain('font-size: 18.2px');
+    expect(big).not.toContain('font: 700 11px');
+  });
+
+  it('never shrinks below the base size and ignores a non-finite scale', () => {
+    const base = buildMapHtml(CENTER, RASTER_STYLE, null, false, null);
+    expect(buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage', null, 0.8)).toBe(base);
+    expect(buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage', null, Number.NaN)).toBe(base);
+  });
+});
