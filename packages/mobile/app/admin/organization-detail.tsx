@@ -5,7 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   fetchOrganization,
   mapErrorToUserMessage,
+  removeOrganizationMember,
+  removePendingMember,
   setOrganizationStatus,
+  setOrganizationVerified,
+  withReauth,
   type AdminOrganizationDetail,
 } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
@@ -15,16 +19,20 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
-import { ConfirmDialog, LabeledTextInput } from '../../components/admin';
+import { ConfirmDialog, LabeledTextInput, useReauthPrompt } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
  * Admin — one organization. The native mirror of the web AdminOrganizationDetail
  * (packages/web/src/components/admin/AdminOrganizationDetail.tsx), limited to
- * what the owner asked for: status, members and Activate / Suspend.
+ * status (Activate / Suspend), verification and removing members. Rename, add
+ * member and festival transfer stay on the web console.
  *
- *   GET /admin/organizations/:id         → detail (members, pending invites, usage)
- *   PUT /admin/organizations/:id/status  → { status, reason? }
+ *   GET    /admin/organizations/:id                        → detail (members, pending invites, usage)
+ *   PUT    /admin/organizations/:id/status                 → { status, reason? }
+ *   PUT    /admin/organizations/:id/verified               → { verified }
+ *   DELETE /admin/organizations/:id/members/:userId        → remove a member (reauth)
+ *   DELETE /admin/organizations/:id/pending-members/:email → remove an invite (reauth)
  *
  * Suspend needs a reason (it stays in the audit log) and a confirm step. Hidden
  * when ORGANIZER_PLATFORM_ENABLED is off (user.organizerPlatform === false).
@@ -50,6 +58,8 @@ export default function AdminOrganizationDetailScreen() {
   const [suspending, setSuspending] = useState(false);
   const [reason, setReason] = useState('');
   const [confirm, setConfirm] = useState<'activate' | 'suspend' | null>(null);
+  const [removal, setRemoval] = useState<{ userId?: string; email?: string; label: string } | null>(null);
+  const { ask: askReauth, reauthDialog } = useReauthPrompt();
 
   const enabled = isAdmin && organizerPlatform !== false && !!id;
 
@@ -97,6 +107,48 @@ export default function AdminOrganizationDetailScreen() {
     }
   }, [id, confirm, reason, load]);
 
+  const toggleVerified = useCallback(async () => {
+    if (!id || !org) return;
+    const next = !org.verifiedAt;
+    setBusy(true);
+    try {
+      await setOrganizationVerified(id, next);
+      setBanner({ text: next ? 'Organization is verified.' : 'Verification removed.', error: false });
+      await load();
+    } catch (err) {
+      setBanner({ text: mapErrorToUserMessage(err, "Couldn't change verification. Try again."), error: true });
+    } finally {
+      setBusy(false);
+    }
+  }, [id, org, load]);
+
+  const runRemoval = useCallback(async () => {
+    if (!id || !removal) return;
+    const { userId, email, label } = removal;
+    setBusy(true);
+    try {
+      // The server gates member changes behind a recent password check. null means the prompt was cancelled.
+      const done = await withReauth(
+        async () => {
+          if (userId) await removeOrganizationMember(id, userId);
+          else if (email) await removePendingMember(id, email);
+          return true;
+        },
+        askReauth,
+        { retryWrongPassword: true },
+      );
+      if (done) {
+        setBanner({ text: `Removed ${label}.`, error: false });
+        await load();
+      }
+    } catch (err) {
+      setBanner({ text: mapErrorToUserMessage(err, "Couldn't remove it. Try again."), error: true });
+    } finally {
+      setRemoval(null);
+      setBusy(false);
+    }
+  }, [id, removal, askReauth, load]);
+
   const header = <Stack.Screen options={{ headerShown: true, title: TITLE }} />;
 
   if (!enabled) {
@@ -139,17 +191,22 @@ export default function AdminOrganizationDetailScreen() {
 
   return (
     <View style={styles.screen}>
+      {banner ? (
+        <View style={[styles.banner, styles.bannerFixed, banner.error ? styles.bannerError : styles.bannerOk]}>
+          <Text
+            style={[styles.bannerText, banner.error && styles.bannerTextError]}
+            accessibilityLiveRegion="polite"
+            accessibilityRole={banner.error ? 'alert' : undefined}
+          >
+            {banner.text}
+          </Text>
+        </View>
+      ) : null}
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {banner ? (
-          <View style={[styles.banner, banner.error ? styles.bannerError : styles.bannerOk]}>
-            <Text style={[styles.bannerText, banner.error && styles.bannerTextError]}>{banner.text}</Text>
-          </View>
-        ) : null}
-
         <View style={styles.card}>
           <Text style={styles.name}>{org.name}</Text>
           <Text style={styles.sub}>
@@ -194,6 +251,14 @@ export default function AdminOrganizationDetailScreen() {
             </View>
           ) : (
             <View style={styles.actions}>
+              <Button
+                label={verified ? 'Remove verification' : 'Verify'}
+                variant="secondary"
+                style={styles.flexBtn}
+                disabled={busy}
+                onPress={() => void toggleVerified()}
+                accessibilityLabel={`${verified ? 'Remove verification from' : 'Verify'} ${org.name}`}
+              />
               {org.status !== 'active' ? (
                 <Button
                   label={org.status === 'pending' ? 'Activate' : 'Activate again'}
@@ -229,6 +294,15 @@ export default function AdminOrganizationDetailScreen() {
                 {m.role}
                 {m.active ? '' : ' · inactive'}
               </Text>
+              <Button
+                label="Remove"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onPress={() => setRemoval({ userId: m.userId, label: `@${m.username}` })}
+                accessibilityLabel={`Remove @${m.username} from ${org.name}`}
+                style={styles.removeBtn}
+              />
             </View>
           ))}
         </View>
@@ -246,6 +320,15 @@ export default function AdminOrganizationDetailScreen() {
                     {p.role}
                     {p.expired ? ' · expired' : ''}
                   </Text>
+                  <Button
+                    label="Remove"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onPress={() => setRemoval({ email: p.email, label: p.email })}
+                    accessibilityLabel={`Remove the invite for ${p.email}`}
+                    style={styles.removeBtn}
+                  />
                 </View>
               ))}
             </View>
@@ -266,6 +349,16 @@ export default function AdminOrganizationDetailScreen() {
         onConfirm={() => void runStatus()}
         onCancel={() => setConfirm(null)}
       />
+      <ConfirmDialog
+        visible={!!removal && !busy}
+        title={`Remove ${removal?.label ?? ''}?`}
+        message={`They lose access to ${org.name}. You can add them again on the web console.`}
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => void runRemoval()}
+        onCancel={() => setRemoval(null)}
+      />
+      {reauthDialog}
       {header}
     </View>
   );
@@ -292,10 +385,12 @@ const useStyles = makeStyles((t) => ({
   sub: { ...typeStyle('body'), color: t.colors.text.secondary },
   hint: { ...typeStyle('caption'), color: t.colors.text.muted },
   suspendBlock: { gap: t.spacing[2] },
-  actions: { flexDirection: 'row', gap: t.spacing[3] },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[3] },
   flexBtn: { flex: 1, minHeight: 44 },
   memberRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing[2] },
   memberName: { ...typeStyle('body'), color: t.colors.text.primary, flexShrink: 1 },
+  removeBtn: { minHeight: 44 },
+  bannerFixed: { maxWidth: 600, alignSelf: 'stretch', marginHorizontal: t.spacing[4], marginBottom: t.spacing[2] },
   banner: {
     borderRadius: t.radii.default,
     borderWidth: 1,

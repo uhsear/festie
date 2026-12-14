@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, FlatList } from 'react-native';
+import { View, Text, TextInput, FlatList, RefreshControl, Share } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -82,6 +82,8 @@ export default function AdminCrewsScreen() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [membersByCrew, setMembersByCrew] = useState<Record<string, AdminCrewMember[]>>({});
   const [membersLoading, setMembersLoading] = useState<Record<string, boolean>>({});
+  const [membersFailed, setMembersFailed] = useState<Record<string, boolean>>({});
+  const [refreshing, setRefreshing] = useState(false);
   const [pickerCrewId, setPickerCrewId] = useState<string | null>(null);
 
   // The pending destructive action + what it targets. The parent owns the
@@ -124,10 +126,12 @@ export default function AdminCrewsScreen() {
     async (crewId: string, force = false) => {
       if (membersByCrew[crewId] && !force) return; // cached: re-expand is instant
       setMembersLoading((prev) => ({ ...prev, [crewId]: true }));
+      setMembersFailed((prev) => ({ ...prev, [crewId]: false }));
       try {
         const result = await fetchCrewMembers(crewId);
         setMembersByCrew((prev) => ({ ...prev, [crewId]: Array.isArray(result) ? result : [] }));
       } catch {
+        setMembersFailed((prev) => ({ ...prev, [crewId]: true }));
         setBanner({ text: "Couldn't load members. Try again.", error: true });
       } finally {
         setMembersLoading((prev) => ({ ...prev, [crewId]: false }));
@@ -135,6 +139,20 @@ export default function AdminCrewsScreen() {
     },
     [membersByCrew],
   );
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
+
+  const shareInvite = useCallback(async (code: string) => {
+    try {
+      await Share.share({ message: code });
+    } catch {
+      setBanner({ text: "Couldn't share the invite code. Try again.", error: true });
+    }
+  }, []);
 
   const toggleExpand = useCallback(
     (crewId: string) => {
@@ -272,6 +290,17 @@ export default function AdminCrewsScreen() {
 
   return (
     <View style={styles.screen}>
+      {banner ? (
+        <View style={[styles.banner, styles.bannerFixed, banner.error ? styles.bannerError : styles.bannerOk]}>
+          <Text
+            style={[styles.bannerText, banner.error && styles.bannerTextError]}
+            accessibilityLiveRegion="polite"
+            accessibilityRole={banner.error ? 'alert' : undefined}
+          >
+            {banner.text}
+          </Text>
+        </View>
+      ) : null}
 
       <FlatList
         data={filteredCrews}
@@ -282,14 +311,16 @@ export default function AdminCrewsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={t.colors.accent.aqua}
+            colors={[t.colors.accent.aqua]}
+          />
+        }
         ListHeaderComponent={
           <View style={styles.headerBlock}>
-            {banner ? (
-              <View style={[styles.banner, banner.error ? styles.bannerError : styles.bannerOk]}>
-                <Text style={[styles.bannerText, banner.error && styles.bannerTextError]}>{banner.text}</Text>
-              </View>
-            ) : null}
-
             <SectionLabel>Crews ({filteredCrews.length})</SectionLabel>
 
             <TextInput
@@ -346,13 +377,36 @@ export default function AdminCrewsScreen() {
               {isExpanded ? (
                 <View style={styles.membersBlock}>
                   {crew.inviteCode ? (
-                    <Text style={styles.memberHint} selectable>
-                      Invite code {crew.inviteCode}
-                    </Text>
+                    <View style={styles.inviteRow}>
+                      <Text style={[styles.memberHint, styles.inviteText]} selectable>
+                        Invite code {crew.inviteCode}
+                      </Text>
+                      <Button
+                        label="Share"
+                        variant="ghost"
+                        size="sm"
+                        icon="share-outline"
+                        onPress={() => void shareInvite(crew.inviteCode!)}
+                        accessibilityLabel={`Share the invite code for ${crew.name}`}
+                        style={styles.removeBtn}
+                      />
+                    </View>
                   ) : null}
                   <Text style={styles.membersHeading}>Members</Text>
                   {isLoadingMembers && !members ? (
                     <Text style={styles.memberHint}>Loading members…</Text>
+                  ) : membersFailed[crew.id] && !members ? (
+                    <View style={styles.inviteRow}>
+                      <Text style={[styles.memberHint, styles.inviteText]}>Couldn't load members.</Text>
+                      <Button
+                        label="Retry"
+                        variant="ghost"
+                        size="sm"
+                        onPress={() => void loadCrewMembers(crew.id)}
+                        accessibilityLabel={`Retry loading members of ${crew.name}`}
+                        style={styles.removeBtn}
+                      />
+                    </View>
                   ) : !members || members.length === 0 ? (
                     <Text style={styles.memberHint}>No members.</Text>
                   ) : (
@@ -524,6 +578,14 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
+  inviteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+  },
+  inviteText: {
+    flex: 1,
+  },
   removeBtn: {
     minHeight: 44,
   },
@@ -536,6 +598,12 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
+  },
+  bannerFixed: {
+    maxWidth: 600,
+    alignSelf: 'stretch',
+    marginHorizontal: t.spacing[4],
+    marginBottom: t.spacing[2],
   },
   bannerOk: {
     backgroundColor: t.colors.bg.secondary,
