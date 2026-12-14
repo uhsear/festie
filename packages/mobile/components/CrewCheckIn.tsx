@@ -9,6 +9,7 @@ import { formatCountdown } from '@festie/shared/utils';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
+import { inkOnFill } from '../lib/inkOnFill';
 
 const clockOf = (epochMs: number) =>
   new Date(epochMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -150,5 +151,5 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     backgroundColor: t.colors.accent.aqua,
   },
-  okText: { ...typeStyle('label', 700), color: t.colors.text.onAccent },
+  okText: { ...typeStyle('label', 700), color: inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent) },
 }));
