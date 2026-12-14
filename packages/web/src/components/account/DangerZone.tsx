@@ -19,7 +19,7 @@ import { downloadExport } from '../../lib/downloadExport';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import { AlertTriangle, Download } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Card } from '../ui/Card';
 
 export default function DangerZone() {
   const navigate = useNavigate();
@@ -43,6 +43,7 @@ export default function DangerZone() {
   const [downloading, setDownloading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const deleteFormRef = useRef<HTMLFormElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (showDeleteConfirm && crews.length === 0) loadCrews().catch(() => {});
@@ -97,13 +98,8 @@ export default function DangerZone() {
   return (
     <>
       {/* Delete account section */}
-      <section
-        className={cn(
-          'py-4 border-b space-y-3',
-          'border-accent-coral/30',
-        )}
-      >
-        <h3 className="text-sm font-semibold text-text-danger flex items-center gap-2">
+      <Card variant="section" className="space-y-3" role="region" aria-labelledby="danger-zone-heading">
+        <h3 id="danger-zone-heading" className="text-sm font-semibold text-text-danger flex items-center gap-2">
           <AlertTriangle className="w-4 h-4" aria-hidden="true" />
           {ACCOUNT_COPY.deleteTitle}
         </h3>
@@ -113,14 +109,16 @@ export default function DangerZone() {
         </p>
 
         {!showDeleteConfirm ? (
-          <Button
-            variant="danger"
-            fullWidth
-            onClick={() => setShowDeleteConfirm(true)}
-            className="min-h-[44px]"
-          >
-            Delete my account
-          </Button>
+          <div ref={triggerRef}>
+            <Button
+              variant="danger"
+              fullWidth
+              onClick={() => setShowDeleteConfirm(true)}
+              className="min-h-[44px]"
+            >
+              {ACCOUNT_COPY.deleteButton}
+            </Button>
+          </div>
         ) : (
           <form
             ref={deleteFormRef}
@@ -155,7 +153,7 @@ export default function DangerZone() {
             {soloCount > 0 && <p className="text-sm text-text-muted">{crewCopy.deleteSolo(soloCount)}</p>}
             {!providerOnly && (
             <Input
-              label="Enter your password to confirm"
+              label={ACCOUNT_COPY.deletePasswordLabel}
               type="password"
               isPassword
               value={deletePassword}
@@ -193,10 +191,12 @@ export default function DangerZone() {
                   setShowDeleteConfirm(false);
                   setDeletePassword('');
                   setDeleteError(null);
+                  // The form unmounts; hand focus back to the trigger it replaces.
+                  requestAnimationFrame(() => triggerRef.current?.querySelector('button')?.focus());
                 }}
                 className="flex-1 min-h-[44px]"
               >
-                Cancel
+                {ACCOUNT_COPY.deleteCancel}
               </Button>
               <Button
                 type="submit"
@@ -205,12 +205,12 @@ export default function DangerZone() {
                 disabled={offlineMode || (!providerOnly && !deletePassword)}
                 className="flex-1 min-h-[44px]"
               >
-                Confirm delete
+                {ACCOUNT_COPY.deleteConfirm}
               </Button>
             </div>
           </form>
         )}
-      </section>
+      </Card>
       {reauthDialog}
     </>
   );

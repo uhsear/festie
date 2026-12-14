@@ -58,6 +58,7 @@ export default function AccountDevicesSection() {
           disabled={offlineMode}
           onPress={() => void run(() => signOut(d.id), ACCOUNT_COPY.signedOutDevice(deviceTitle(d)))}
           accessibilityLabel={`${ACCOUNT_COPY.signOutDevice} ${deviceTitle(d)}`}
+          accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
         />
       ) : null}
     </View>
@@ -93,9 +94,16 @@ export default function AccountDevicesSection() {
             <ActivityIndicator color={t.colors.accent.aqua} accessibilityLabel="Loading devices" />
           ) : error ? (
             <View style={styles.errorRow}>
-              <Text style={styles.error}>{error}</Text>
-              <TouchableOpacity onPress={() => void reload()} accessibilityRole="button" style={styles.othersButton}>
-                <Text style={styles.link}>Try again</Text>
+              <Text style={styles.error} accessibilityLiveRegion="polite" accessibilityRole="alert">
+                {error}
+              </Text>
+              <TouchableOpacity
+                onPress={() => void reload()}
+                accessibilityRole="button"
+                accessibilityLabel={ACCOUNT_COPY.devicesRetryA11y}
+                style={styles.othersButton}
+              >
+                <Text style={styles.link}>{ACCOUNT_COPY.tryAgain}</Text>
               </TouchableOpacity>
             </View>
           ) : (
@@ -108,6 +116,7 @@ export default function AccountDevicesSection() {
                   disabled={offlineMode}
                   accessibilityRole="button"
                   accessibilityState={{ disabled: offlineMode }}
+                  accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
                   style={[styles.othersButton, offlineMode && styles.disabled]}
                 >
                   <Text style={styles.danger}>{ACCOUNT_COPY.signOutOthers}</Text>

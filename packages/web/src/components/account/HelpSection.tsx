@@ -1,3 +1,4 @@
+import { ExternalLink } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { ACCOUNT_COPY, SUPPORT_EMAIL, SUPPORT_URL_PAYPAL } from '@festie/shared/constants';
 import { buildSupportMailto } from '@festie/shared/utils';
@@ -18,6 +19,12 @@ function LinkRow({ href, title, hint, external }: { href: string; title: string;
         <span className="block text-sm font-semibold text-text-primary">{title}</span>
         {hint ? <span className="block text-xs text-text-muted">{hint}</span> : null}
       </span>
+      {external ? (
+        <>
+          <ExternalLink className="w-4 h-4 shrink-0 text-text-muted" aria-hidden="true" />
+          <span className="sr-only"> {ACCOUNT_COPY.newTabSr}</span>
+        </>
+      ) : null}
     </a>
   );
 }

@@ -152,6 +152,7 @@ describe('DangerZone', () => {
     // Back to initial state
     expect(screen.queryByPlaceholderText('Password')).not.toBeInTheDocument();
     expect(screen.getByText('Delete my account')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete my account' })).toHaveFocus());
   });
 
   it('deletes through the store, shows the deletion notice, and navigates', async () => {

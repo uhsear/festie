@@ -1,7 +1,7 @@
 import { View, Text, ScrollView, TouchableOpacity, Linking } from 'react-native';
 import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { GUEST_LEGAL_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { openPage } from '../components/GuestLegalFooter';
@@ -581,7 +581,7 @@ export default function PrivacyScreen() {
 
   return (
     <View style={styles.container}>
-      <Stack.Screen options={{ title: 'Privacy Policy', headerShown: true }} />
+      <Stack.Screen options={{ title: ACCOUNT_COPY.privacyTitle, headerShown: true }} />
 
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}

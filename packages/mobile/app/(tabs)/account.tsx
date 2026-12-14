@@ -303,6 +303,7 @@ export default function AccountScreen() {
               icon="business-outline"
               title={ACCOUNT_COPY.manageTitle}
               hint={`${ACCOUNT_COPY.manageHint}. Open festie.us/manage in a browser.`}
+              external
               onPress={() => {
                 haptics.tap();
                 void Linking.openURL(WEB_MANAGE_URL);
@@ -326,29 +327,36 @@ export default function AccountScreen() {
           }}
         />
         <LinkRow
+          divider
           icon="mail-outline"
           title={ACCOUNT_COPY.contactSupport}
           hint={SUPPORT_EMAIL}
+          external
           onPress={contactSupport}
         />
         <LinkRow
+          divider
           icon="document-text-outline"
           title={ACCOUNT_COPY.terms}
+          external
           onPress={() => {
             haptics.tap();
             void openPage(GUEST_LEGAL_COPY.termsPath);
           }}
         />
         <LinkRow
+          divider
           icon="shield-checkmark-outline"
           title={ACCOUNT_COPY.privacyTitle}
           hint={ACCOUNT_COPY.privacyHint}
           onPress={() => go('/privacy')}
         />
         <LinkRow
+          divider
           icon="document-text-outline"
           title="Third-party notices"
           hint="Open-source licenses"
+          external
           onPress={() => {
             haptics.tap();
             void WebBrowser.openBrowserAsync('https://festie.us/third-party-notices.txt');
@@ -468,22 +476,28 @@ function LinkRow({
   iconTint,
   title,
   hint,
+  external,
+  divider,
   onPress,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   iconTint?: string;
   title: string;
   hint?: string;
+  /** Row leaves the app (mail, browser): open glyph and link role. */
+  external?: boolean;
+  /** Hairline above the row, for stacked rows in one card. */
+  divider?: boolean;
   onPress: () => void;
 }) {
   const t = useTokens();
   const styles = useStyles();
   return (
     <AppPressable
-      style={styles.row}
+      style={[styles.row, divider && styles.rowDivider]}
       onPress={onPress}
       activeOpacity={0.7}
-      accessibilityRole="button"
+      accessibilityRole={external ? 'link' : 'button'}
     >
       <View style={styles.rowIcon}>
         <Ionicons name={icon} size={t.iconSize.md} color={iconTint ?? t.colors.text.secondary} />
@@ -496,7 +510,7 @@ function LinkRow({
           </Text>
         ) : null}
       </View>
-      <Ionicons name="chevron-forward" size={t.iconSize.action} color={t.colors.text.placeholder} />
+      <Ionicons name={external ? 'open-outline' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
     </AppPressable>
   );
 }
@@ -531,6 +545,10 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
     minHeight: 56,
+  },
+  rowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.default,
   },
   rowIcon: {
     width: 24,

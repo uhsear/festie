@@ -59,7 +59,7 @@ describe('PublicScheduleSection', () => {
     render(<PublicScheduleSection />);
     expect(screen.getByTestId('public-schedule-url')).toHaveTextContent('/s/u/raver');
     expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
-    const open = screen.getByRole('link', { name: 'Open' });
+    const open = screen.getByRole('link', { name: /^Open ?\(opens in a new tab\)$/ });
     expect(open).toHaveAttribute('target', '_blank');
     expect(open).toHaveAttribute('rel', 'noopener noreferrer');
   });
