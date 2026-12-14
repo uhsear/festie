@@ -117,6 +117,9 @@ export function buildCaughtChecklist(
   };
 }
 
+/** Most results findSetsToAdd returns; a full list means more matches were cut. */
+export const ADD_SET_LIMIT = 20;
+
 /** Sets the user can add: not excluded, started (or TBA once the festival is over), matching the query. Sorted by day then start. */
 export function findSetsToAdd(input: {
   lineup: FestivalSet[];
@@ -129,7 +132,7 @@ export function findSetsToAdd(input: {
   festivalOver: boolean;
   limit?: number;
 }): FestivalSet[] {
-  const { lineup, days, excludeIds, query, stages, nowMs, timeZone, festivalOver, limit = 20 } = input;
+  const { lineup, days, excludeIds, query, stages, nowMs, timeZone, festivalOver, limit = ADD_SET_LIMIT } = input;
   if (!query.trim()) return [];
   return lineup
     .filter((set) => {

@@ -8,6 +8,7 @@ import {
   caughtFor,
   caughtSetFromLineup,
   checklistCountLine,
+  ADD_SET_LIMIT,
   findSetsToAdd,
   lineupFromDays,
   selectCatchable,
@@ -209,6 +210,10 @@ describe('findSetsToAdd', () => {
       festivalOver: false,
       ...extra,
     });
+  it('caps results at ADD_SET_LIMIT', () => {
+    const many = Array.from({ length: ADD_SET_LIMIT + 5 }, (_, i) => mk(`a${i}`, '12:00', '13:00'));
+    expect(find('a', [], { lineup: many })).toHaveLength(ADD_SET_LIMIT);
+  });
   it('returns [] for a blank query', () => {
     expect(find('   ')).toEqual([]);
   });

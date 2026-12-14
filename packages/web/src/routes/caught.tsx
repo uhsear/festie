@@ -7,6 +7,7 @@ import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { FestivalDay, FestivalSet, Stage } from '@festie/shared/types';
 import type { WrapResponse } from '@festie/shared/types';
 import {
+  ADD_SET_LIMIT,
   applyCaughtMark,
   buildCaughtChecklist,
   caughtSetFromLineup,
@@ -106,6 +107,13 @@ function CaughtList({ festivalId }: { festivalId: string }) {
 
   const checklist = useMemo(() => (data ? buildCaughtChecklist(data) : null), [data]);
 
+  // Remove unmounts the focused button; land on the day heading, or the page heading when the day is gone.
+  const focusAfterRemove = useCallback((dayKey: string) => {
+    requestAnimationFrame(() => {
+      (document.getElementById(`caught-day-${dayKey}`) ?? document.getElementById('caught-heading'))?.focus();
+    });
+  }, []);
+
   if (isError) {
     if (isApiClientError(error) && error.status === 404) {
       return (
@@ -128,7 +136,13 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   }
   if (isLoading || !data || !checklist) {
     return (
-      <div className="max-w-[560px] mx-auto w-full space-y-3 py-4">
+      <div
+        role="status"
+        aria-label="Loading your sets"
+        aria-busy="true"
+        className="max-w-[560px] mx-auto w-full space-y-3 py-4"
+      >
+        <h1 className="sr-only">What you caught</h1>
         <Skeleton variant="card" />
       </div>
     );
@@ -150,7 +164,9 @@ function CaughtList({ festivalId }: { festivalId: string }) {
 
   return (
     <div className="max-w-[560px] mx-auto w-full py-4">
-      <h1 className="text-lg font-bold text-text-primary">What you caught</h1>
+      <h1 id="caught-heading" tabIndex={-1} className="text-lg font-bold text-text-primary outline-none">
+        What you caught
+      </h1>
       <p className="text-sm text-text-secondary mt-1">{data.festival.name}</p>
       <p className="text-xs text-text-secondary mt-1" aria-live="polite">
         {countLine}
@@ -169,9 +185,13 @@ function CaughtList({ festivalId }: { festivalId: string }) {
         />
       )}
 
-      {checklist.days.map((day) => (
-        <section key={day.dayIndex ?? 'tba'} className="mt-5">
-          <h2 className="text-sm font-bold text-text-primary mb-2">{day.label}</h2>
+      {checklist.days.map((day) => {
+        const dayKey = String(day.dayIndex ?? 'tba');
+        return (
+        <section key={dayKey} className="mt-5">
+          <h2 id={`caught-day-${dayKey}`} tabIndex={-1} className="text-sm font-bold text-text-primary mb-2 outline-none">
+            {day.label}
+          </h2>
           <ul className="rounded-lg border border-border bg-bg-card divide-y divide-border">
             {day.rows.map((row) => {
               const name = row.artist || 'Unknown artist';
@@ -182,7 +202,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                 <li key={row.setId} className="p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="min-w-0 flex-1">
-                      <div className="break-words [overflow-wrap:anywhere] line-clamp-2 font-semibold text-text-primary">
+                      <div className="break-words [overflow-wrap:anywhere] font-semibold text-text-primary">
                         <ArtistNameButton name={name} />
                         {row.added && (
                           <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-text-secondary">
@@ -197,7 +217,10 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                       <button
                         type="button"
                         aria-label={`Remove ${name}`}
-                        onClick={() => apply(row.setId, null, 'Mark removed')}
+                        onClick={() => {
+                          apply(row.setId, null, `Removed mark for ${name}`);
+                          focusAfterRemove(dayKey);
+                        }}
                         className={chipClass}
                       >
                         Remove
@@ -209,8 +232,8 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                         value={row.caught}
                         onChange={(next) =>
                           row.caught === next
-                            ? apply(row.setId, null, 'Mark removed')
-                            : apply(row.setId, next, next ? 'Marked as seen' : 'Marked as missed')
+                            ? apply(row.setId, null, `Removed mark for ${name}`)
+                            : apply(row.setId, next, `Marked ${name} as ${next ? 'seen' : 'missed'}`)
                         }
                       />
                     )}
@@ -224,7 +247,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                         showMemory={false}
                         showCaption={false}
                         onRated={() => {
-                          if (row.caught !== true) apply(row.setId, true, 'Marked as seen');
+                          if (row.caught !== true) apply(row.setId, true, `Marked ${name} as seen`);
                         }}
                       />
                     </div>
@@ -234,7 +257,8 @@ function CaughtList({ festivalId }: { festivalId: string }) {
             })}
           </ul>
         </section>
-      ))}
+        );
+      })}
 
       <AddSet festivalId={festivalId} data={data} onAdd={apply} onlyAction={isEmpty} />
     </div>
@@ -306,7 +330,7 @@ function AddSet({
 
   const stageName = (set: FestivalSet) => source?.stages.find((s) => s.id === set.stageId)?.name ?? null;
   const dayLabel = (set: FestivalSet) =>
-    set.dayIndex == null ? 'TBA' : data.festival.days[set.dayIndex]?.label || `Day ${set.dayIndex + 1}`;
+    set.dayIndex == null ? COPY.tba.time : data.festival.days[set.dayIndex]?.label || `Day ${set.dayIndex + 1}`;
 
   return (
     <section className="mt-6">
@@ -336,6 +360,13 @@ function AddSet({
             className="min-h-11 w-full rounded-xl border border-border bg-bg-card px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           />
           <p className="mt-1 text-xs text-text-secondary">Your picks are already in the list.</p>
+          {!query.trim() && source && (
+            <p className="mt-3 text-sm text-text-secondary">
+              {source.lineup.length === 0
+                ? 'No lineup is published yet.'
+                : 'Type an artist or stage to find sets that have already played.'}
+            </p>
+          )}
           {detail.isError && (
             <div className="mt-3 text-sm text-text-secondary">
               <p>Couldn&apos;t load the lineup.</p>
@@ -352,6 +383,11 @@ function AddSet({
           {query.trim() && source && results.length === 0 && (
             <p className="mt-3 text-sm text-text-secondary">No sets match &quot;{query.trim()}&quot;.</p>
           )}
+          {results.length >= ADD_SET_LIMIT && (
+            <p className="mt-3 text-xs text-text-secondary">
+              Showing the first {ADD_SET_LIMIT}. Keep typing to narrow.
+            </p>
+          )}
           {results.length > 0 && (
             <ul className="mt-3 rounded-lg border border-border bg-bg-card divide-y divide-border">
               {results.map((set) => {
@@ -363,7 +399,7 @@ function AddSet({
                 return (
                   <li key={set.id} className="flex flex-wrap items-center gap-2 p-3">
                     <div className="min-w-0 flex-1">
-                      <div className="break-words [overflow-wrap:anywhere] line-clamp-2 font-semibold text-text-primary">
+                      <div className="break-words [overflow-wrap:anywhere] font-semibold text-text-primary">
                         <ArtistNameButton name={name} />
                       </div>
                       <div className="text-xs text-text-secondary">{meta}</div>
