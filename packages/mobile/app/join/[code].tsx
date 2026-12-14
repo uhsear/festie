@@ -125,7 +125,7 @@ export default function JoinInviteScreen() {
 
   return (
     <View style={styles.container}>
-      <Stack.Screen options={{ headerShown: false }} />
+      <Stack.Screen options={{ headerShown: false, title: 'Crew invite' }} />
       <ScrollView
         contentContainerStyle={[
           styles.inner,

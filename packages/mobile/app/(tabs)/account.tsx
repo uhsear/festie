@@ -232,7 +232,8 @@ export default function AccountScreen() {
       </>
     ),
     appearance: (
-      <View style={styles.card} accessibilityRole="radiogroup">
+      <View style={styles.card}>
+        <View accessibilityRole="radiogroup">
         {THEME_MODE_OPTIONS.filter((o) => o.value !== 'system' || canMatchSystem).map((o) => {
           const checked = themeMode === o.value;
           return (
@@ -260,6 +261,7 @@ export default function AccountScreen() {
             </AppPressable>
           );
         })}
+        </View>
         <View style={styles.row}>
           <View style={styles.rowIcon}>
             <Ionicons
