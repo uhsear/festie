@@ -4,6 +4,7 @@ import { fetchManageActivity, type ManageActivityEntry } from '@festie/shared/se
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { auditActionLabel } from '@festie/shared/utils';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 
 interface Props {
   organizationId: string;
@@ -28,7 +29,7 @@ export default function ManageActivity({ organizationId }: Props) {
     retry: false,
   });
 
-  if (activity.isPending) return <div className="py-8 text-center text-text-muted">Loading activity…</div>;
+  if (activity.isPending) return <LoadingState label="Loading activity…" />;
   if (activity.isError) {
     return (
       <EmptyState

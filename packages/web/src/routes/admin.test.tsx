@@ -55,28 +55,28 @@ describe('AdminPanel route gate', () => {
 
   it('denies a signed-out visitor and renders no admin UI', () => {
     render(<AdminPanel />);
-    expect(screen.getByText('Access Denied')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: "You don't have access to Admin" })).toBeInTheDocument();
     expect(screen.queryByTestId('admin-layout')).not.toBeInTheDocument();
   });
 
   it('denies a signed-in non-admin user', () => {
     useAuthStore.setState({ user: { ...baseUser, isAdmin: false } as never });
     render(<AdminPanel />);
-    expect(screen.getByText('Access Denied')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: "You don't have access to Admin" })).toBeInTheDocument();
     expect(screen.queryByTestId('admin-layout')).not.toBeInTheDocument();
   });
 
-  it('sends a denied user back to /cards', () => {
+  it('sends a denied user back to the schedule', () => {
     render(<AdminPanel />);
-    fireEvent.click(screen.getByRole('button', { name: 'Go Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the schedule' }));
     expect(navigate).toHaveBeenCalledWith({ to: '/cards' });
   });
 
   it('renders the admin panel for an admin', async () => {
     useAuthStore.setState({ user: { ...baseUser, isAdmin: true } as never });
     render(<AdminPanel />);
-    expect(screen.queryByText('Access Denied')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Admin Panel' })).toBeInTheDocument();
+    expect(screen.queryByText("You don't have access to Admin")).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Admin' })).toBeInTheDocument();
     expect(await screen.findByText('dashboard content')).toBeInTheDocument();
   });
 
@@ -118,7 +118,7 @@ describe('AdminPanel route gate', () => {
     useAuthStore.setState({ user: { ...baseUser, isAdmin: true, organizerPlatform: false } as never });
     render(<AdminPanel />);
     expect(screen.queryByText('Organizations')).not.toBeInTheDocument();
-    expect(screen.getByText('Audit Log')).toBeInTheDocument();
+    expect(screen.getByText('Audit log')).toBeInTheDocument();
     expect(await screen.findByText('dashboard content')).toBeInTheDocument();
   });
 });

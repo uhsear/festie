@@ -11,6 +11,7 @@ import ManageActivity from '../components/manage/ManageActivity';
 import ManageTeam from '../components/manage/ManageTeam';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import EmptyState from '../components/ui/EmptyState';
+import LoadingState from '../components/ui/LoadingState';
 import { useToast } from '../lib/toastContext';
 
 export default function ManagePage() {
@@ -53,7 +54,7 @@ function ManagePageInner() {
 
   let body: React.ReactNode;
   if (me.isPending) {
-    body = <div className="text-center py-12 text-text-muted">Loading…</div>;
+    body = <LoadingState label="Loading…" />;
   } else if (user?.organizerPlatform === false) {
     body = <EmptyState title="Organizer tools are paused right now" description="Check back soon. Your festivals and team are safe." />;
   } else if (me.isError) {

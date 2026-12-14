@@ -12,6 +12,7 @@ import { LINEUP_SAMPLE_CSV } from '@festie/shared/utils/lineupImport';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import { downloadText } from '../admin/lineupImportShared';
 import FestivalLinkQRDialog from './FestivalLinkQRDialog';
 
@@ -115,7 +116,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
   });
 
   let body: React.ReactNode;
-  if (query.isPending) body = <div className="text-center py-12 text-text-muted">Loading festivals…</div>;
+  if (query.isPending) body = <LoadingState label="Loading festivals…" />;
   else if (query.isError) {
     body = (
       <EmptyState

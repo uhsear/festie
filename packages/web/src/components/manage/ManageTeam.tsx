@@ -16,6 +16,7 @@ import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import { useToast } from '../../lib/toastContext';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import { INPUT_CLASS } from '../admin/adminStyles';
 import { adminKeys, useManageOrganization } from '../admin/adminQueries';
 import ManageOrgProfile from './ManageOrgProfile';
@@ -69,7 +70,7 @@ export default function ManageTeam({ organization }: Props) {
     }
   };
 
-  if (detail.isPending) return <div className="py-12 text-center text-text-muted">Loading team…</div>;
+  if (detail.isPending) return <LoadingState label="Loading team…" />;
   if (detail.isError) {
     return (
       <EmptyState

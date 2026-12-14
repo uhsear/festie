@@ -198,7 +198,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
       <form onSubmit={rename} aria-label="Rename organization" className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto] md:items-end">
         <label className="flex flex-col gap-1 text-xs text-text-muted">
           New name
-          <input required minLength={2} maxLength={80} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={data.name} className={INPUT_CLASS} />
+          <input required minLength={2} maxLength={80} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={data.name} className={`${INPUT_CLASS} min-h-11`} />
           {verified && <span>Owners cannot rename a verified organization. Only you can.</span>}
         </label>
         <button type="submit" disabled={busy || newName.trim().length < 2 || newName.trim() === data.name} className={smallButton}>
@@ -292,11 +292,11 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
         <form onSubmit={addMember} aria-label="Add a member" className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto_auto] md:items-end">
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             Member email
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} placeholder="name@venue.example" className={INPUT_CLASS} />
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} placeholder="name@venue.example" className={`${INPUT_CLASS} min-h-11`} />
           </label>
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             Role
-            <select value={role} onChange={(e) => setRole(e.target.value as OrgRole)} className={INPUT_CLASS}>
+            <select value={role} onChange={(e) => setRole(e.target.value as OrgRole)} className={`${INPUT_CLASS} min-h-11`}>
               {ROLES.map((r) => (
                 <option key={r.value} value={r.value}>
                   {r.label}
@@ -352,7 +352,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
         <div className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto] md:items-end">
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             Move a festival here
-            <select value={moveId} onChange={(e) => setMoveId(e.target.value)} className={INPUT_CLASS}>
+            <select value={moveId} onChange={(e) => setMoveId(e.target.value)} className={`${INPUT_CLASS} min-h-11`}>
               <option value="">Choose a festival</option>
               {movable.map((f) => (
                 <option key={f.id} value={f.id}>

@@ -98,7 +98,7 @@ export default function MapZonesPanel({
           type="button"
           onClick={onUndoVertex}
           disabled={draftVertices.length === 0}
-          className="px-3 py-1.5 rounded-md text-xs font-medium border border-glass-border text-text-secondary hover:text-text-primary disabled:opacity-50"
+          className="px-3 py-1.5 min-h-11 rounded-md text-xs font-medium border border-glass-border text-text-secondary hover:text-text-primary disabled:opacity-50"
         >
           Undo point
         </button>
@@ -106,14 +106,14 @@ export default function MapZonesPanel({
           type="button"
           onClick={onFinishZone}
           disabled={draftVertices.length < 3}
-          className="px-3 py-1.5 rounded-md text-xs font-medium bg-accent-aqua text-[var(--text-on-light-accent)] disabled:opacity-50"
+          className="px-3 py-1.5 min-h-11 rounded-md text-xs font-medium bg-accent-aqua text-[var(--text-on-light-accent)] disabled:opacity-50"
         >
           Finish zone
         </button>
         <button
           type="button"
           onClick={onCancelZone}
-          className="px-3 py-1.5 rounded-md text-xs font-medium bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30"
+          className="px-3 py-1.5 min-h-11 rounded-md text-xs font-medium bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30"
         >
           Cancel
         </button>
@@ -149,7 +149,7 @@ export default function MapZonesPanel({
             </Button>
             <button
               onClick={() => onRemove(z.id)}
-              className="px-2 py-1 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-xs"
+              className="px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-xs"
               aria-label={`Remove ${z.label || 'zone'}`}
             >
               Remove

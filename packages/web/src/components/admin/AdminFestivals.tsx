@@ -66,6 +66,7 @@ import FestivalAnnouncements from './FestivalAnnouncements';
 import ManageInterest from '../manage/ManageInterest';
 import { cn } from '../../lib/utils';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { ArrowLeft, Plus, SearchX } from 'lucide-react';
 import { useAdminSearch, type AdminSearch } from './useAdminSearch';
@@ -773,7 +774,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             canAnnounce={verifiedOwner && formOrg?.status === 'active'}
           />
         ) : !seeded || orgUnknown ? (
-          <div className="text-center py-12 text-text-muted">Loading festival…</div>
+          <LoadingState label="Loading festival…" />
         ) : (
           <FestivalModeContext.Provider value={organizer ? 'organizer' : 'admin'}>{renderEditor()}</FestivalModeContext.Provider>
         )}
@@ -831,7 +832,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   }
 
   if (festivalsQuery.isPending) {
-    return <div className="text-center py-12 text-text-muted">Loading festivals…</div>;
+    return <LoadingState label="Loading festivals…" />;
   }
 
   return (
