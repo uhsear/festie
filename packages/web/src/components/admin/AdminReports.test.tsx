@@ -72,6 +72,8 @@ describe('AdminReports', () => {
     render();
     await userEvent.type(await screen.findByLabelText('Resolution note (optional)'), ' removed ');
     await userEvent.click(screen.getByRole('button', { name: /as actioned/ }));
+    expect(svc.resolveAdminReport).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark actioned' }));
     await waitFor(() => expect(svc.resolveAdminReport).toHaveBeenCalledWith('r1', 'actioned', 'removed'));
     expect(toast).toHaveBeenCalledWith('Report marked actioned.', 'success');
   });
@@ -81,6 +83,7 @@ describe('AdminReports', () => {
     svc.resolveAdminReport.mockRejectedValue(new Error('already resolved'));
     render();
     await userEvent.click(await screen.findByRole('button', { name: /as actioned/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark actioned' }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     await waitFor(() => expect(svc.fetchAdminReports).toHaveBeenCalledTimes(2));
   });
@@ -100,6 +103,25 @@ describe('AdminReports', () => {
     svc.fetchAdminReports.mockResolvedValue({ items: [report()], nextCursor: null });
     render();
     await userEvent.click(await screen.findByRole('button', { name: 'Open Crews to remove a member' }));
-    expect(setAdminSearch).toHaveBeenCalledWith({ tab: 'crews' });
+    expect(setAdminSearch).toHaveBeenCalledWith({ tab: 'crews', q: 'Night Owls' });
+  });
+
+  it('switches to resolved reports and shows the note without resolve buttons', async () => {
+    svc.fetchAdminReports.mockImplementation(async (status: string) => ({
+      items: status === 'open' ? [] : [report({ status, resolutionNote: 'removed member', resolvedAt: '2026-11-27T12:00:00.000Z' })],
+      nextCursor: null,
+    }));
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actioned' }));
+    expect(await screen.findByText(/removed member/)).toBeInTheDocument();
+    expect(svc.fetchAdminReports).toHaveBeenLastCalledWith('actioned', null);
+    expect(screen.queryByRole('button', { name: /Resolve report/ })).toBeNull();
+  });
+
+  it('offers Retry when loading fails', async () => {
+    svc.fetchAdminReports.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ items: [], nextCursor: null });
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No open reports.')).toBeInTheDocument();
   });
 });

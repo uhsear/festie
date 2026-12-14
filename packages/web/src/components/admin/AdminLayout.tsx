@@ -76,11 +76,12 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
 
       <div className="flex flex-1">
         {/* Desktop sidebar */}
-        <nav className="admin-desktop-sidebar border-r border-glass-border bg-bg-card/40">
+        <nav aria-label="Admin sections" className="admin-desktop-sidebar border-r border-glass-border bg-bg-card/40">
           <div className="p-4 space-y-1">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => onTabChange(tab.id)}
                 aria-current={activeTab === tab.id ? 'page' : undefined}
                 className={cn(
