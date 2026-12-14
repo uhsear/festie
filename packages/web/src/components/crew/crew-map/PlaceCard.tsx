@@ -100,7 +100,7 @@ export default function PlaceCard({
             <button
               type="button"
               onClick={onLocate}
-              className="text-left text-xs text-accent-aqua underline-offset-2 hover:underline"
+              className="inline-flex min-h-11 items-center text-left text-xs text-accent-aqua underline-offset-2 hover:underline"
             >
               {locationPromptCopy(geoState)}
             </button>

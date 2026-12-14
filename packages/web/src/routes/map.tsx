@@ -10,6 +10,7 @@ import { Map as MapIcon } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
 import { festivalLoadState, mapCrewHintCopy } from '@festie/shared/utils';
 import EmptyState from '../components/ui/EmptyState';
+import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import FestivalLoadError from '../components/features/FestivalLoadError';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import FreshnessChip from '../components/features/FreshnessChip';
@@ -85,6 +86,13 @@ function MapViewInner() {
         </div>
       );
     }
+    if (loadState === 'loading') {
+      return (
+        <SkeletonGroup className="px-4 pt-2">
+          <Skeleton variant="card" className="h-72" />
+        </SkeletonGroup>
+      );
+    }
     return (
       <div className="px-4">
         <EmptyState
@@ -149,7 +157,7 @@ function MapViewInner() {
         <p className="text-center text-sm text-text-muted">
           {mapCrewHintCopy(!!user, otherFestivalName)}{' '}
           {user && (
-            <Link to="/crew" className="underline">
+            <Link to="/crew" className="inline-flex min-h-11 items-center underline">
               Open Crew
             </Link>
           )}

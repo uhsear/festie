@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   navigate: vi.fn(),
   sosList: [] as unknown[],
   error: null as string | null,
+  loading: false,
+  festivalList: [{ id: 'f1' }] as unknown[],
   queryError: false,
   queryData: [{ id: 'mp1', label: 'Gate' }] as unknown[],
   refetch: vi.fn(),
@@ -29,8 +31,8 @@ vi.mock('@festie/shared/stores', () => {
     useFestivalStore: (sel: (s: unknown) => unknown) => sel({
       currentFestival: h.festival,
       stages: [],
-      festivals: [],
-      isLoading: false,
+      festivals: h.festivalList,
+      isLoading: h.loading,
       error: h.error,
       loadFestivals: h.loadFestivals,
       selectFestival: h.selectFestival,
@@ -91,6 +93,7 @@ beforeEach(() => {
   h.otherFestival = null;
   h.search = {};
   h.error = null;
+  h.loading = false;
   h.queryError = false;
   h.queryData = [{ id: 'mp1', label: 'Gate' }];
   h.sosList = [];
@@ -102,6 +105,14 @@ describe('MapView', () => {
     render(<MapView />);
     expect(screen.getByText('No festival selected')).toBeInTheDocument();
     expect(screen.queryByTestId('crew-map')).not.toBeInTheDocument();
+  });
+
+  it('shows a loading status, not the empty state, while festivals load', () => {
+    h.festival = null;
+    h.loading = true;
+    render(<MapView />);
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByText('No festival selected')).not.toBeInTheDocument();
   });
 
   it('shows the load error and a retry when the festival list failed', () => {
