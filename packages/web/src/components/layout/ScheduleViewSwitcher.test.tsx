@@ -28,6 +28,7 @@ describe('ScheduleViewSwitcher', () => {
   });
 
   it('drops the Grid link while no set has a time, and when the festival has no set at all', () => {
+    mockLocation.pathname = '/cards';
     storeState.currentFestival = { id: 'f', name: 'Hush', status: 'published', lineup: [] };
     storeState.days = [{ id: 'd', date: '2026-12-27', dayIndex: 0 }];
     storeState.sets = [{ id: 's', festivalId: 'f', stageId: 'st', artist: 'Ada', dayIndex: 0 }];
@@ -35,7 +36,15 @@ describe('ScheduleViewSwitcher', () => {
     expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Cards']);
   });
 
+  it('keeps the Grid link while /grid is the active route, even with no timed set', () => {
+    mockLocation.pathname = '/grid';
+    storeState.sets = [];
+    render(<ScheduleViewSwitcher />);
+    expect(screen.getByRole('link', { name: 'Grid' })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('drops the Grid link for a festival with only a lineup', () => {
+    mockLocation.pathname = '/cards';
     storeState.sets = [];
     render(<ScheduleViewSwitcher />);
     expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Cards']);

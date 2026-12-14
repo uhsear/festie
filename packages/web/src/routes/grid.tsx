@@ -69,6 +69,7 @@ function GridViewInner() {
   const sets = useFestivalStore((state) => state.sets);
   const searchQuery = useFestivalStore((state) => state.searchQuery);
   const setSelectedDay = useFestivalStore((state) => state.setSelectedDay);
+  const setActiveStages = useFestivalStore((state) => state.setActiveStages);
   const setDetailSet = useUIStore((state) => state.setDetailSet);
   // Low-power mode backs off the per-tick auto-scroll-to-now (an aggressive,
   // battery-costing reflow loop). The manual "Now" button stays available.
@@ -230,7 +231,7 @@ function GridViewInner() {
       <EmptyState
         icon={<CalendarX className="w-12 h-12" aria-hidden="true" />}
         title={COPY.festivalLoad.noneTitle}
-        description="Choose a festival on the Lineup tab to see the schedule grid."
+        description={COPY.grid.chooseFestival}
       />
     );
   }
@@ -282,21 +283,24 @@ function GridViewInner() {
     );
   }
 
-  if (!allDaySets.length || !timeBounds || timeBounds.totalSlots <= 0 || timeBounds.totalSlots > 200) {
+  const timesOff = !!timeBounds && timeBounds.totalSlots > 200;
+  if (!allDaySets.length || !timeBounds || timeBounds.totalSlots <= 0 || timesOff) {
     return (
       <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
         {allDaySets.length ? (
+          // Sets exist but the day cannot be drawn: wrong end times make a huge span, so say that and offer Cards.
           <EmptyState
             icon={<Music className="w-9 h-9" aria-hidden="true" />}
-            title="No sets scheduled for this day"
-            description="Try switching days above to find scheduled sets."
+            title={timesOff ? COPY.grid.timesOffTitle : COPY.grid.noSetsTitle}
+            description={timesOff ? COPY.grid.timesOffBody : COPY.grid.noSetsBody}
+            cta={timesOff ? { label: COPY.grid.openCards, onClick: () => navigate({ to: '/cards' }) } : undefined}
           />
         ) : (
           <ScheduleEmptyState
             dayLabel={days?.[selectedDay]?.label ?? 'this day'}
             dayFallback={{
-              title: 'No sets scheduled for this day',
-              description: 'Try switching days above to find scheduled sets.',
+              title: COPY.grid.noSetsTitle,
+              description: COPY.grid.noSetsBody,
             }}
             otherDayMatches={
               otherDayGroups.length > 0 ? (
@@ -322,8 +326,9 @@ function GridViewInner() {
       <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
         <EmptyState
           icon={<Filter className="w-9 h-9" aria-hidden="true" />}
-          title="All stages are filtered out"
-          description="Tap a stage above to show it on the grid."
+          title={COPY.grid.stagesFilteredTitle}
+          description={COPY.grid.stagesFilteredBody}
+          cta={{ label: COPY.grid.showAllStages, onClick: () => setActiveStages([]) }}
         />
       </RefreshableView>
     );

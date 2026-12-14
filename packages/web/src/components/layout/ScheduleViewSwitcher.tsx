@@ -36,9 +36,11 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
 
   const sets = useFestivalStore((s) => s.sets) ?? [];
   // The grid lays sets out by time, so while no set has a time (or there is no set yet) only Cards shows every act.
-  const views = !sets.some((set) => set.startTime && set.endTime) ? VIEWS.filter((v) => v.key !== '/grid') : VIEWS;
-
   const activeKey = location.pathname === '/' ? '/cards' : location.pathname;
+  // The active segment stays, so a deep link to /grid still shows where the person is.
+  const views = !sets.some((set) => set.startTime && set.endTime)
+    ? VIEWS.filter((v) => v.key !== '/grid' || v.key === activeKey)
+    : VIEWS;
 
   // Remember the view the person chose. `/` is an alias nobody chose, so it is not recorded.
   useEffect(() => {

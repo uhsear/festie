@@ -76,13 +76,13 @@ export default function ScheduleImageDialog({ initialMode }: { initialMode?: Loc
       <>
         <Button variant="secondary" size="sm" type="button" onClick={() => setOpen(true)}>
           <Smartphone className="w-4 h-4" aria-hidden="true" />
-          Lock screen image
+          {COPY.grid.lockScreenImageA11y}
         </Button>
         <Dialog
           open={open}
           onOpenChange={setOpen}
-          title="Lock screen image"
-          description="Make a wallpaper of the schedule, sized for your phone."
+          title={COPY.grid.lockScreenImageA11y}
+          description={COPY.grid.lockScreenImageBody}
           wide
         >
           <LockscreenPanel initialMode={initialMode} />
