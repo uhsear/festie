@@ -675,11 +675,6 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           }
         />
       )}
-      {festivalId && !organizer && <FestivalAnnouncements festivalId={festivalId} festivalName={savedName} />}
-      {festivalId && organizer && orgRole === 'owner' && !!meta.publishedAt && formOrg?.status === 'active' && (
-        <FestivalAnnouncements festivalId={festivalId} festivalName={savedName} scope="manage" pushAllowed={formOrg.verified} />
-      )}
-      {festivalId && verifiedOwner && !!meta.publishedAt && <ManageInterest festivalId={festivalId} days={original?.days} />}
       <FestivalEditForm
         key={`${festivalId ?? 'new'}-${discardCount}`}
         formData={formData}
@@ -711,6 +706,11 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         }}
         onCancel={() => leave({ tab: 'festivals', ...(q && { q }) })}
       />
+      {festivalId && !organizer && <FestivalAnnouncements festivalId={festivalId} festivalName={savedName} />}
+      {festivalId && organizer && orgRole === 'owner' && !!meta.publishedAt && formOrg?.status === 'active' && (
+        <FestivalAnnouncements festivalId={festivalId} festivalName={savedName} scope="manage" pushAllowed={formOrg.verified} />
+      )}
+      {festivalId && verifiedOwner && !!meta.publishedAt && <ManageInterest festivalId={festivalId} days={original?.days} />}
     </div>
   );
 

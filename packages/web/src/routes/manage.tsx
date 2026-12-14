@@ -60,6 +60,7 @@ function ManagePageInner() {
   } else if (me.isError) {
     body = (
       <EmptyState
+        illustration="loadError"
         title="Couldn't load your organizations"
         description={mapErrorToUserMessage(me.error, 'Check your connection, then try again.')}
         cta={{ label: 'Retry', onClick: () => void me.refetch() }}

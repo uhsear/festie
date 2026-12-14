@@ -33,6 +33,7 @@ export default function ManageActivity({ organizationId }: Props) {
   if (activity.isError) {
     return (
       <EmptyState
+        illustration="loadError"
         title="Couldn't load the activity"
         description={mapErrorToUserMessage(activity.error, 'Check your connection, then try again.')}
         cta={{ label: 'Retry', onClick: () => void activity.refetch() }}
@@ -40,10 +41,12 @@ export default function ManageActivity({ organizationId }: Props) {
     );
   }
   const entries: ManageActivityEntry[] = activity.data;
-  if (entries.length === 0) return <p className="text-sm text-text-muted">Nothing has happened yet.</p>;
+  if (entries.length === 0) {
+    return <EmptyState compact title="No activity yet" description="Changes to your festivals and team show up here." />;
+  }
   return (
     <section aria-label="Activity" className="space-y-3">
-      <p className="text-sm text-text-muted">The latest {entries.length} changes by your team and by Festie.</p>
+      <p className="text-sm text-text-muted">{entries.length === 1 ? 'The latest change' : `The latest ${entries.length} changes`} by your team and by Festie.</p>
       <ul className="list-none space-y-2 p-0">
         {entries.map((entry) => (
           <li key={entry.id} className="rounded-xl border border-glass-border p-3">
