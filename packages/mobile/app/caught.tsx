@@ -1,10 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, SectionList, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  findNodeHandle,
+  SectionList,
+  Text,
+  TextInput,
+  View,
+  type HostInstance,
+  type TextInputInstance,
+} from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { api, fetchWrap, isApiClientError, markCaught, mapErrorToUserMessage } from '@festie/shared/services';
 import { COPY, WRAP_STATE_COPY, ratingCaption } from '@festie/shared/constants';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import {
+  ADD_SET_LIMIT,
   applyCaughtMark,
   artistDisplayName,
   buildCaughtChecklist,
@@ -62,6 +72,8 @@ export default function CaughtScreen() {
   const festivalId = festivalParam || currentFestival?.id;
   const isCurrent = !!festivalId && festivalId === currentFestival?.id;
 
+  const inputRef = useRef<TextInputInstance>(null);
+  const subtitleRef = useRef<HostInstance>(null);
   const [data, setData] = useState<WrapResponse | null>(null);
   const [error, setError] = useState(false);
   const [notFound, setNotFound] = useState(false);
@@ -130,6 +142,14 @@ export default function CaughtScreen() {
     },
     [userId, haptics, showError],
   );
+
+  // Remove or Add unmounts the focused control; move screen reader focus to a stable node.
+  const focusNode = useCallback((node: HostInstance | null) => {
+    requestAnimationFrame(() => {
+      const handle = node ? findNodeHandle(node) : null;
+      if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
+    });
+  }, []);
 
   const checklist = useMemo(() => (data ? buildCaughtChecklist(data) : null), [data]);
   const countLine = checklist ? checklistCountLine(checklist.counts) : '';
@@ -249,8 +269,9 @@ export default function CaughtScreen() {
   const renderRow = ({ item }: { item: ChecklistRow }) => {
     const artist = item.artist || 'Unknown artist';
     const meta = [item.stageName, item.startTime ? formatTime(item.startTime) : null].filter(Boolean).join(' · ');
+    const removed = `Removed mark for ${artist}`;
     const toggle = (value: boolean, done: string) =>
-      item.caught === value ? mark(item.setId, null, 'Mark removed') : mark(item.setId, value, done);
+      item.caught === value ? mark(item.setId, null, removed) : mark(item.setId, value, done);
     return (
       <View style={styles.row}>
         <View style={styles.rowHead}>
@@ -281,7 +302,10 @@ export default function CaughtScreen() {
                   label="Remove"
                   variant="ghost"
                   accessibilityLabel={`Remove ${artist}`}
-                  onPress={() => mark(item.setId, null, 'Mark removed')}
+                  onPress={() => {
+                    mark(item.setId, null, removed);
+                    focusNode(subtitleRef.current);
+                  }}
                 />
               ) : (
                 <>
@@ -290,7 +314,7 @@ export default function CaughtScreen() {
                     variant={item.caught === true ? 'primary' : 'secondary'}
                     accessibilityLabel={`Saw it, ${artist}`}
                     accessibilityState={{ selected: item.caught === true }}
-                    onPress={() => toggle(true, 'Marked as seen')}
+                    onPress={() => toggle(true, `Marked ${artist} as seen`)}
                     style={styles.button}
                   />
                   <Button
@@ -298,7 +322,7 @@ export default function CaughtScreen() {
                     variant={item.caught === false ? 'primary' : 'secondary'}
                     accessibilityLabel={`Missed it, ${artist}`}
                     accessibilityState={{ selected: item.caught === false }}
-                    onPress={() => toggle(false, 'Marked as missed')}
+                    onPress={() => toggle(false, `Marked ${artist} as missed`)}
                     style={styles.button}
                   />
                 </>
@@ -314,7 +338,7 @@ export default function CaughtScreen() {
                 showMemory={false}
                 showCaption={false}
                 onRated={() => {
-                  if (item.caught !== true) mark(item.setId, true, 'Marked as seen');
+                  if (item.caught !== true) mark(item.setId, true, `Marked ${artist} as seen`);
                 }}
               />
             ) : null}
@@ -335,6 +359,7 @@ export default function CaughtScreen() {
       {adding ? (
         <View style={styles.addBody}>
           <TextInput
+            ref={inputRef}
             style={styles.input}
             value={query}
             onChangeText={setQuery}
@@ -348,6 +373,13 @@ export default function CaughtScreen() {
           <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             Your picks are already in the list.
           </Text>
+          {!query.trim() && (isCurrent || detail) && !detailError ? (
+            <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {lineup.length === 0
+                ? 'No lineup is published yet.'
+                : 'Type an artist or stage to find sets that have already played.'}
+            </Text>
+          ) : null}
           {detailError ? (
             <LoadErrorState
               title="Couldn't load the lineup."
@@ -370,10 +402,15 @@ export default function CaughtScreen() {
               {`No sets match "${query.trim()}".`}
             </Text>
           ) : null}
+          {results.length >= ADD_SET_LIMIT ? (
+            <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {`Showing the first ${ADD_SET_LIMIT}. Keep typing to narrow.`}
+            </Text>
+          ) : null}
           {results.map((set) => {
             const artist = artistDisplayName(set, b2bSeparator);
             const dayLabel =
-              set.dayIndex == null ? null : (lineupDays[set.dayIndex]?.label ?? `Day ${set.dayIndex + 1}`);
+              set.dayIndex == null ? COPY.tba.time : (lineupDays[set.dayIndex]?.label ?? `Day ${set.dayIndex + 1}`);
             const meta = [stageName(set.stageId), dayLabel, set.startTime ? formatTime(set.startTime) : null]
               .filter(Boolean)
               .join(' · ');
@@ -395,6 +432,7 @@ export default function CaughtScreen() {
                   onPress={() => {
                     mark(set.id, true, `Added ${artist}`, caughtSetFromLineup(set, stageName(set.stageId), b2bSeparator));
                     setQuery('');
+                    focusNode(inputRef.current);
                   }}
                 />
               </View>
@@ -423,7 +461,7 @@ export default function CaughtScreen() {
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <View style={styles.top}>
-            <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            <Text ref={subtitleRef} style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {data.festival.name}
             </Text>
             {countLine ? (
@@ -473,7 +511,15 @@ const useStyles = makeStyles((t) => ({
   rowText: { flex: 1, gap: 2 },
   artist: { ...typeStyle('body'), color: t.colors.text.primary },
   meta: { ...typeStyle('caption'), color: t.colors.text.secondary },
-  tag: { ...typeStyle('caption'), color: t.colors.accent.aqua },
+  tag: {
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    borderRadius: t.radii.pill,
+    paddingHorizontal: t.spacing[2],
+  },
   buttons: { flexDirection: 'row', gap: t.spacing[2] },
   buttonsStacked: { flexDirection: 'column' },
   button: { flex: 1 },
