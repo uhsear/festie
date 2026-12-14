@@ -56,6 +56,7 @@ import { CONCEPT_IONICON } from '../../lib/conceptIcons';
 import ScreenHeader from '../../components/ScreenHeader';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
+import Button from '../../components/Button';
 import SetCardMobile from '../../components/SetCardMobile';
 import { WalkRow, GapRow, MeetRow, PlanListRow } from '../../components/PlanRows';
 import { usePicksCalendar } from '../../hooks/usePicksCalendar';
@@ -725,6 +726,19 @@ export default function PicksScreen() {
     );
   } else {
     body = (
+      <>
+      {error && stats.total > 0 ? (
+        <View
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: t.spacing[2], padding: t.spacing[3] }}
+        >
+          <Text style={{ flexShrink: 1, color: t.colors.text.primary }} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {`Couldn’t refresh your picks. ${error}`}
+          </Text>
+          <Button label="Try again" variant="secondary" size="sm" onPress={handleRefresh} />
+        </View>
+      ) : null}
       <FlatList
         ref={listRef}
         data={listRows}
@@ -742,6 +756,7 @@ export default function PicksScreen() {
         keyboardDismissMode="on-drag"
         removeClippedSubviews={false}
       />
+      </>
     );
   }
 

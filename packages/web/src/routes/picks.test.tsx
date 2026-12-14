@@ -449,6 +449,25 @@ describe('PicksView', () => {
     expect(row).not.toContain('mask-image');
   });
 
+  it('offers no Filters button when only notes exist, and keeps the guest banner on Notes', () => {
+    setStoreState({
+      user: null,
+      sets: [makeSet('s1', 'Daft Punk')],
+      profile: { id: 'p1', userId: 'u1', picks: {}, notes: { s1: 'Bring water' } },
+    });
+    render(<PicksView />);
+    expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /^Notes/ }));
+    expect(screen.getByTestId('guest-picks-banner')).toBeInTheDocument();
+  });
+
+  it('makes each plan group a heading with an expandable button', () => {
+    setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
+    render(<PicksView />);
+    const toggle = screen.getAllByRole('button').find((b) => b.hasAttribute('aria-expanded') && b.closest('h2'));
+    expect(toggle).toBeDefined();
+  });
+
   it('keeps keyboard focus on the tab when arrowing from the plan views into Reminders and back', () => {
     setStoreState({
       sets: [makeSet('s1', 'Daft Punk')],

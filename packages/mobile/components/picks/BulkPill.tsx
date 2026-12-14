@@ -4,6 +4,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
+import { BULK_SCOPE_LABEL } from '@festie/shared/utils';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useStyles } from './styles';
 
@@ -30,7 +31,7 @@ export default function BulkPill({
       disabled={disabled}
       activeOpacity={0.8}
       accessibilityRole="button"
-      accessibilityLabel={`Add all ${count} ${label} sets`}
+      accessibilityLabel={`Add all ${count} ${label} sets, ${BULK_SCOPE_LABEL}`}
     >
       {busy ? (
         <ActivityIndicator size="small" color={t.colors.accent.aqua} />
