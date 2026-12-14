@@ -93,6 +93,19 @@ describe('AdminArtistReview', () => {
     expect(container.querySelector('a[href^="javascript"]')).toBeNull();
   });
 
+  it.each(['JaVaScRiPt:alert(1)', 'data:text/html,<b>x</b>', 'https://'])(
+    'renders %j as plain text, never an anchor',
+    async (bad) => {
+      svc.fetchArtistReview.mockResolvedValue({
+        items: [item({ candidates: [{ spotifyUrl: bad, otherUrls: [], confidence: 'low', evidence: 'x' }] })],
+        total: 1,
+      });
+      const { container } = render();
+      await screen.findByText(bad);
+      expect(container.querySelector('a[href*="alert"], a[href^="data"], a[href="https://"]')).toBeNull();
+    },
+  );
+
   it('approves the first candidate by default and the picked candidate when one is chosen', async () => {
     render();
     await userEvent.click(await screen.findByRole('button', { name: 'Approve Galactic Effect' }));
