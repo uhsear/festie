@@ -3,7 +3,7 @@ import { View, Text, ScrollView, RefreshControl, TouchableOpacity } from 'react-
 import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchAdminAnalytics, mapErrorToUserMessage } from '@festie/shared/services';
+import { fetchAdminAnalytics, fetchAdminGrowth, mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import {
   timeAgoFromIso,
@@ -11,7 +11,10 @@ import {
   analyticsScopeLine,
   funnelSteps,
   formatDate,
+  summarizeGrowth,
+  type AdminGrowthReport,
   type AnalyticsData,
+  type GrowthTotal,
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import EmptyState from '../../components/EmptyState';
@@ -385,6 +388,8 @@ export default function AdminAnalyticsScreen() {
             </>
           ) : null}
 
+          <GrowthSection refreshToken={refreshToken} />
+
           {data.generatedAt ? (
             <Text style={styles.generatedAt}>
               Generated {new Date(data.generatedAt).toLocaleString()}
@@ -399,6 +404,77 @@ export default function AdminAnalyticsScreen() {
 // ---------------------------------------------------------------------------
 // Local sub-components
 // ---------------------------------------------------------------------------
+
+function GrowthList({ title, rows, empty }: { title: string; rows: GrowthTotal[]; empty: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.card}>
+      <View style={styles.section}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        {rows.length === 0 ? (
+          <Text style={styles.rowHint}>{empty}</Text>
+        ) : (
+          rows.map((row) => (
+            <View key={row.key} style={styles.growthRow} accessibilityRole="text" accessibilityLabel={`${row.label}: ${row.total}`}>
+              <Text style={[styles.rowHint, styles.growthLabel]} numberOfLines={1}>
+                {row.label}
+              </Text>
+              <Text style={styles.rowHint}>{row.total}</Text>
+            </View>
+          ))
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** Mirror of the web AdminGrowth card. It loads on its own so a growth failure never hides the rest of analytics. */
+function GrowthSection({ refreshToken }: { refreshToken: number }) {
+  const styles = useStyles();
+  const [report, setReport] = useState<AdminGrowthReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAdminGrowth()
+      .then((next) => {
+        if (cancelled) return;
+        setError(null);
+        setReport(next);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(mapErrorToUserMessage(err, 'Try again later.'));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshToken]);
+
+  const summary = report ? summarizeGrowth(report) : null;
+  return (
+    <>
+      <SectionLabel>{report ? `Growth, all festivals, last ${report.days} days` : 'Growth'}</SectionLabel>
+      {error ? (
+        <Text style={styles.rowHint}>{`Couldn't load growth. ${error}`}</Text>
+      ) : !summary ? (
+        <Text style={styles.rowHint}>Loading growth…</Text>
+      ) : (
+        <>
+          <Text style={styles.rowHint}>
+            Sign-up counts are a floor: mobile sign-ups and visitors who cleared storage carry no source. Follows are
+            counted per festival, not by source.
+          </Text>
+          <GrowthList title="Sign-ups by source" rows={summary.signups} empty="No tagged sign-ups yet." />
+          <GrowthList title="New follows by festival" rows={summary.newFollows} empty="No new follows." />
+          <GrowthList title="Followers per festival (all time)" rows={summary.followers} empty="No followers yet." />
+          <GrowthList title="People pushed news, by type" rows={summary.newsPushed} empty="No news pushes sent." />
+          <GrowthList title="People emailed news, by type" rows={summary.newsEmailed} empty="No news emails sent." />
+          <GrowthList title="People with a news push held, by type" rows={summary.newsHeld} empty="No news pushes held." />
+        </>
+      )}
+    </>
+  );
+}
 
 function LegendDot({ color, label }: { color: string; label: string }) {
   const styles = useLegendStyles();
@@ -538,6 +614,14 @@ const useStyles = makeStyles((t) => ({
   barFill: {
     height: 8,
     backgroundColor: t.colors.accent.aqua,
+  },
+  growthRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: t.spacing[3],
+  },
+  growthLabel: {
+    flex: 1,
   },
   generatedAt: {
     ...typeStyle('caption'),

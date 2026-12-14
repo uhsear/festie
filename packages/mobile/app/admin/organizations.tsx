@@ -1,22 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity } from 'react-native';
+import { View, Text, FlatList, ScrollView, TouchableOpacity } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchOrganizations, type AdminOrganization } from '@festie/shared/services';
+import {
+  createOrganization,
+  fetchOrganizations,
+  mapErrorToUserMessage,
+  type AdminOrganization,
+  type OrgKind,
+} from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { orgStatusLabel } from '@festie/shared/utils';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
+import Button from '../../components/Button';
+import SheetShell from '../../components/SheetShell';
+import { LabeledTextInput } from '../../components/admin/AdminFields';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
  * Admin — Organizations. The native mirror of the Organizations section of the
  * web admin (packages/web/src/components/admin/AdminOrganizations.tsx).
- * Read-and-open only: GET /admin/organizations, a status filter, and a row that
- * opens /admin/organization-detail. Hidden when ORGANIZER_PLATFORM_ENABLED is
+ * GET /admin/organizations, a status filter, a No owner filter, a Create sheet
+ * (POST /admin/organizations) and a row that opens /admin/organization-detail.
+ * Review queue and held alerts live on /admin/publish-requests. Hidden when ORGANIZER_PLATFORM_ENABLED is
  * off (user.organizerPlatform === false), as on the web.
  *
  * Route: /admin/organizations.
@@ -29,10 +39,17 @@ const STATUS_FILTERS = [
   { value: 'suspended', label: 'Suspended' },
 ] as const;
 
+const KINDS: readonly { value: OrgKind; label: string }[] = [
+  { value: 'venue', label: 'Venue' },
+  { value: 'promoter', label: 'Promoter' },
+  { value: 'other', label: 'Other' },
+];
+
 function orgSubLine(o: AdminOrganization): string {
   const parts = [`${o.kind}`, orgStatusLabel(o.status)];
   if (o.verifiedAt) parts.push('Verified');
   if (o.ownerCount === 0) parts.push('No owner');
+  if (o.pendingCount) parts.push(`${o.pendingCount} waiting to join`);
   return parts.join(' · ');
 }
 
@@ -48,6 +65,13 @@ export default function AdminOrganizationsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [status, setStatus] = useState('');
+  const [ownerless, setOwnerless] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<OrgKind>('venue');
+  const [website, setWebsite] = useState('');
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(false);
@@ -75,7 +99,26 @@ export default function AdminOrganizationsScreen() {
     };
   }, [isAdmin, organizerPlatform, load]);
 
-  const visible = useMemo(() => orgs.filter((o) => !status || o.status === status), [orgs, status]);
+  const visible = useMemo(
+    () => orgs.filter((o) => (!status || o.status === status) && (!ownerless || o.ownerCount === 0)),
+    [orgs, status, ownerless],
+  );
+
+  const create = useCallback(async () => {
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const created = await createOrganization({ name: name.trim(), kind, website: website.trim() || null });
+      setSheetOpen(false);
+      setName('');
+      setWebsite('');
+      router.push(`/admin/organization-detail?id=${encodeURIComponent(created.id)}`);
+    } catch (err) {
+      setCreateError(mapErrorToUserMessage(err, "Couldn't create the organization. Try again."));
+    } finally {
+      setCreating(false);
+    }
+  }, [name, kind, website, router]);
 
   const header = <Stack.Screen options={{ headerShown: true, title: 'Organizations' }} />;
 
@@ -124,6 +167,15 @@ export default function AdminOrganizationsScreen() {
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             <SectionLabel>Organizations ({visible.length})</SectionLabel>
+            <Button
+              label="Create organization"
+              icon="add"
+              variant="secondary"
+              onPress={() => {
+                setCreateError(null);
+                setSheetOpen(true);
+              }}
+            />
             <View style={styles.filters}>
               {STATUS_FILTERS.map((f) => (
                 <TouchableOpacity
@@ -138,6 +190,16 @@ export default function AdminOrganizationsScreen() {
                   <Text style={[styles.chipText, status === f.value && styles.chipTextActive]}>{f.label}</Text>
                 </TouchableOpacity>
               ))}
+              <TouchableOpacity
+                style={[styles.chip, ownerless && styles.chipActive]}
+                activeOpacity={0.7}
+                onPress={() => setOwnerless((v) => !v)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: ownerless }}
+                accessibilityLabel="Only organizations with no owner"
+              >
+                <Text style={[styles.chipText, ownerless && styles.chipTextActive]}>No owner</Text>
+              </TouchableOpacity>
             </View>
           </View>
         }
@@ -166,10 +228,48 @@ export default function AdminOrganizationsScreen() {
           <EmptyState
             icon="business-outline"
             title="No organizations found"
-            message={status ? 'No organization has this status.' : 'No organization has been created yet.'}
+            message={status || ownerless ? 'No organization matches this filter.' : 'No organization has been created yet.'}
           />
         }
       />
+      <SheetShell visible={sheetOpen} onClose={() => setSheetOpen(false)} backdropLabel="Close create organization" keyboardAvoiding maxHeight="85%">
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
+          <Text style={styles.rowTitle}>Create an organization</Text>
+          <LabeledTextInput label="Organization name" value={name} onChangeText={setName} maxLength={80} />
+          <View style={styles.filters} accessibilityLabel="Kind">
+            {KINDS.map((k) => (
+              <TouchableOpacity
+                key={k.value}
+                style={[styles.chip, kind === k.value && styles.chipActive]}
+                activeOpacity={0.7}
+                onPress={() => setKind(k.value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: kind === k.value }}
+                accessibilityLabel={`Kind: ${k.label}`}
+              >
+                <Text style={[styles.chipText, kind === k.value && styles.chipTextActive]}>{k.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <LabeledTextInput
+            label="Website (https, optional)"
+            value={website}
+            onChangeText={setWebsite}
+            placeholder="https://"
+            autoCapitalize="none"
+            keyboardType="url"
+            maxLength={2048}
+            error={createError}
+          />
+          <Button
+            label="Create organization"
+            loadingLabel="Creating…"
+            loading={creating}
+            disabled={creating || name.trim().length < 2}
+            onPress={() => void create()}
+          />
+        </ScrollView>
+      </SheetShell>
       {header}
     </View>
   );
@@ -185,6 +285,7 @@ const useStyles = makeStyles((t) => ({
     paddingBottom: t.spacing[6],
     gap: t.spacing[2],
   },
+  sheetBody: { gap: t.spacing[3], paddingHorizontal: t.spacing[4] },
   headerBlock: { gap: t.spacing[2] },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
   chip: {

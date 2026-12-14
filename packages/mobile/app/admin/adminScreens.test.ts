@@ -130,3 +130,32 @@ describe('admin reports screen', () => {
     expect(hub).toContain("fetchAdminReports('open')");
   });
 });
+
+describe('admin audit, organizations and analytics parity', () => {
+  const read = (f: string) => readFileSync(join(here, f), 'utf8');
+
+  it('audit marks failed rows in the hint line and the accessibility label', () => {
+    const src = read('audit.tsx');
+    expect(src).toContain("entry.status !== 'success' ? ' · Failed' : ''");
+    expect(src).toContain("entry.status !== 'success' ? ' (failed)' : ''");
+  });
+
+  it('audit keeps only the scope tabs fixed; the filters scroll with the list', () => {
+    const src = read('audit.tsx');
+    expect(src.indexOf('styles.searchBox')).toBeGreaterThan(src.indexOf('<ScrollView'));
+    expect(src).toContain('keyboardShouldPersistTaps="handled"');
+  });
+
+  it('organizations can create one and filter to those with no owner', () => {
+    const src = read('organizations.tsx');
+    expect(src).toContain('createOrganization(');
+    expect(src).toContain('o.ownerCount === 0');
+    expect(src).toContain('pendingCount');
+  });
+
+  it('analytics shows the growth card from the shared summary', () => {
+    const src = read('analytics.tsx');
+    expect(src).toContain('fetchAdminGrowth()');
+    expect(src).toContain('summarizeGrowth(report)');
+  });
+});
