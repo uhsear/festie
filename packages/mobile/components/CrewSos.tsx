@@ -130,7 +130,7 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
         await clearCrewSos(crewId, raiserId);
         haptics.success();
       } catch (err) {
-        Alert.alert('Could not clear SOS', sosErrorMessage(err, 'clear'));
+        Alert.alert("Couldn't clear SOS", sosErrorMessage(err, 'clear'));
       } finally {
         setClearingId(null);
       }

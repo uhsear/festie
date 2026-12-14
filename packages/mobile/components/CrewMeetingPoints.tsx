@@ -224,7 +224,7 @@ export default function CrewMeetingPoints({
       });
       setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
     } catch {
-      Alert.alert('Location unavailable', "Couldn't get your location — using the typed location instead.");
+      Alert.alert('Location unavailable', "Couldn't get your location. Using the typed location instead.");
     } finally {
       setLocating(false);
     }
