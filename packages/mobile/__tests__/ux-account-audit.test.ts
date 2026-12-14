@@ -17,7 +17,7 @@ describe('error mapping', () => {
   it('delete-account and notification toggles map errors instead of printing err.message', () => {
     expect(read('components/AccountDangerSection.tsx')).toContain('mapErrorToUserMessage(err, ACCOUNT_COPY.deleteFailed)');
     const n = read('components/AccountNotificationsSection.tsx');
-    expect(n).toContain("mapErrorToUserMessage(err, 'Could not update notifications.')");
+    expect(n).toContain("mapErrorToUserMessage(err, \"Couldn't update notifications. Try again.\")");
     expect(n).not.toContain('err.message');
   });
 });

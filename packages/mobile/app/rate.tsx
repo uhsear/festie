@@ -166,7 +166,7 @@ export default function RateScreen() {
     return (
       <View style={[styles.screen, styles.centered]}>
         {header}
-        <ActivityIndicator color={t.colors.accent.aqua} />
+        <ActivityIndicator color={t.colors.accent.aqua} accessibilityRole="progressbar" accessibilityLabel="Loading your sets" />
       </View>
     );
   }

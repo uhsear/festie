@@ -296,7 +296,6 @@ export default function AccountScreen() {
             title={COPY.wrap.name}
             hint={COPY.wrap.hint}
             onPress={() => go('/wrap')}
-            accessibilityLabel="Open your Festival Wrap"
           />
           {/* Organizers build and review festivals on the web; mobile only points there. */}
           {user?.organizations?.length ? (
@@ -308,7 +307,6 @@ export default function AccountScreen() {
                 haptics.tap();
                 void Linking.openURL(WEB_MANAGE_URL);
               }}
-              accessibilityLabel="Open festie.us/manage in your browser"
             />
           ) : null}
         </View>
@@ -326,14 +324,12 @@ export default function AccountScreen() {
             haptics.tap();
             useUIStore.getState().setIntroReplay(true);
           }}
-          accessibilityLabel={INTRO_REPLAY_COPY.a11y}
         />
         <LinkRow
           icon="mail-outline"
           title={ACCOUNT_COPY.contactSupport}
           hint={SUPPORT_EMAIL}
           onPress={contactSupport}
-          accessibilityLabel={ACCOUNT_COPY.contactSupport}
         />
         <LinkRow
           icon="document-text-outline"
@@ -342,14 +338,12 @@ export default function AccountScreen() {
             haptics.tap();
             void openPage(GUEST_LEGAL_COPY.termsPath);
           }}
-          accessibilityLabel={ACCOUNT_COPY.terms}
         />
         <LinkRow
           icon="shield-checkmark-outline"
           title={ACCOUNT_COPY.privacyTitle}
           hint={ACCOUNT_COPY.privacyHint}
           onPress={() => go('/privacy')}
-          accessibilityLabel="Open the privacy policy"
         />
         <LinkRow
           icon="document-text-outline"
@@ -359,7 +353,6 @@ export default function AccountScreen() {
             haptics.tap();
             void WebBrowser.openBrowserAsync('https://festie.us/third-party-notices.txt');
           }}
-          accessibilityLabel="Open the third-party notices"
         />
       </View>
     ),
@@ -372,7 +365,6 @@ export default function AccountScreen() {
           title={ACCOUNT_COPY.adminTitle}
           hint={ACCOUNT_COPY.adminHint}
           onPress={() => go('/admin')}
-          accessibilityLabel="Open the admin dashboard"
         />
       </View>
     ),
@@ -385,7 +377,7 @@ export default function AccountScreen() {
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel="Sign out of your account"
-          accessibilityState={{ disabled: loggingOut }}
+          accessibilityState={{ disabled: loggingOut, busy: loggingOut }}
         >
           <View style={styles.rowIcon}>
             <Ionicons name="log-out-outline" size={t.iconSize.md} color={t.colors.text.danger} />
@@ -394,7 +386,7 @@ export default function AccountScreen() {
             <Text style={[styles.rowTitle, styles.dangerText]}>{COPY.auth.signOut}</Text>
           </View>
           {loggingOut ? (
-            <ActivityIndicator size="small" color={t.colors.text.danger} />
+            <ActivityIndicator size="small" color={t.colors.text.danger} accessibilityRole="progressbar" accessibilityLabel="Signing out" />
           ) : (
             <Ionicons name="chevron-forward" size={t.iconSize.action} color={t.colors.text.placeholder} />
           )}
@@ -477,14 +469,12 @@ function LinkRow({
   title,
   hint,
   onPress,
-  accessibilityLabel,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   iconTint?: string;
   title: string;
   hint?: string;
   onPress: () => void;
-  accessibilityLabel: string;
 }) {
   const t = useTokens();
   const styles = useStyles();
@@ -494,7 +484,6 @@ function LinkRow({
       onPress={onPress}
       activeOpacity={0.7}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
     >
       <View style={styles.rowIcon}>
         <Ionicons name={icon} size={t.iconSize.md} color={iconTint ?? t.colors.text.secondary} />

@@ -109,7 +109,8 @@ export default function WrapScreen() {
     try {
       await Share.share({ message: wrapCardShareText(current, festivalName) });
     } catch {
-      // User dismissed the share sheet.
+      // Share.share resolves on dismissal, so a throw is a real failure.
+      useUIStore.getState().showToast("Couldn't share that card. Try again.", { kind: 'error' });
     }
   };
 
@@ -246,7 +247,11 @@ export default function WrapScreen() {
             }}
             getItemLayout={(_, i) => ({ length: pageW, offset: pageW * i, index: i })}
             renderItem={({ item, index }) => (
-              <View style={{ width: pageW }} accessibilityLabel={`Card ${index + 1} of ${cards.length}`}>
+              <View
+                style={{ width: pageW }}
+                accessible
+                accessibilityLabel={`Card ${index + 1} of ${cards.length}. ${wrapCardShareText(item, festivalName).replace(/\n/g, '. ')}`}
+              >
                 <PosterPreview>
                   <WrapCardPoster card={item} festivalName={festivalName} byline={byline} />
                 </PosterPreview>
@@ -260,7 +265,7 @@ export default function WrapScreen() {
                 onPress={() => goToCard(i)}
                 style={styles.dotTarget}
                 accessibilityRole="button"
-                accessibilityLabel={`Card ${i + 1} of ${cards.length}`}
+                accessibilityLabel={`${c.kicker.charAt(0)}${c.kicker.slice(1).toLowerCase()}, card ${i + 1} of ${cards.length}`}
                 accessibilityState={{ selected: i === cardIndex }}
               >
                 <View style={[styles.dot, i === cardIndex && styles.dotActive]} />
@@ -607,7 +612,8 @@ function CrewWrapTab({
         message: `Our ${festivalName} Crew Wrap\n${crewName} · ${wrap.memberCount} in the crew\nfestie.us`,
       });
     } catch {
-      // User dismissed the share sheet.
+      // Share.share resolves on dismissal, so a throw is a real failure.
+      useUIStore.getState().showToast("Couldn't share the Crew Wrap. Try again.", { kind: 'error' });
     }
   };
 

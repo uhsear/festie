@@ -86,7 +86,12 @@ export default function InboxScreen() {
 
   const body =
     !loaded && loading ? (
-      <ActivityIndicator style={styles.spinner} color={t.colors.accent.aqua} />
+      <ActivityIndicator
+        style={styles.spinner}
+        color={t.colors.accent.aqua}
+        accessibilityRole="progressbar"
+        accessibilityLabel="Loading notifications"
+      />
     ) : error && items.length === 0 ? (
       <LoadErrorState title={error} action={{ label: INBOX_COPY.retry, onPress: () => void load() }} />
     ) : (
