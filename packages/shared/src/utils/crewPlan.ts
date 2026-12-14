@@ -24,6 +24,7 @@ import type {
 } from '../types/domain';
 import { PRIORITY_WEIGHT } from './crewNudges';
 import { selectActiveMeet } from './dayOf';
+import { festivalStatus, pickDefaultFestival } from './festivalTime';
 import { festivalStartMinutes, getSetTimeBounds } from './setStatus';
 
 /** Default number of upcoming start-time slots surfaced by `buildSlots`. */
@@ -199,6 +200,35 @@ export function noFestivalCrewCopy(festivalName: string | null): { title: string
   return {
     title: `No crew for ${name}`,
     description: `Start a crew for ${name} or join one with a code. Crews of other festivals stay on the Crew tab.`,
+  };
+}
+
+/** Compare screen when every crewmate is Not going: past festival, or invite. Web and mobile render the same words. */
+export function compareAloneCopy(
+  festival: (Festival & { id: string }) | null,
+  days: ReadonlyArray<{ date: string }> | null | undefined,
+  festivals: readonly Festival[],
+  festivalName: string | null,
+): {
+  title: string;
+  description: string;
+  cta: { kind: 'open-festival'; festivalId: string; label: string } | { kind: 'invite'; label: string } | null;
+} {
+  const past = festivalStatus(festival, days) === 'past';
+  if (!past) {
+    return {
+      title: 'Invite a crewmate to compare',
+      description:
+        "Compare lines up your crew's picks side by side. Once a crewmate joins and saves picks, their schedule shows up here.",
+      cta: { kind: 'invite', label: 'Invite a crewmate' },
+    };
+  }
+  const live = pickDefaultFestival(festivals);
+  const elsewhere = live && live.id !== festival?.id ? live : null;
+  return {
+    title: `Nothing was compared at ${festivalName ?? 'this festival'}`,
+    description: 'Your crew saved no picks to compare before it ended.',
+    cta: elsewhere ? { kind: 'open-festival', festivalId: elsewhere.id, label: `Open ${elsewhere.name}` } : null,
   };
 }
 

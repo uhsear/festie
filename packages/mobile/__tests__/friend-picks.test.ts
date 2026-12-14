@@ -22,3 +22,10 @@ describe('T38 mobile friend picks', () => {
     expect(screen).not.toContain('fetch(');
   });
 });
+
+describe('friend picks parity (F16)', () => {
+  it('sends sign-in back to the shared link and waits for the festival list', () => {
+    expect(screen).toContain("setReturnTo(`/friend-picks?from=");
+    expect(screen).toContain('festivalsPending');
+  });
+});

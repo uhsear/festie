@@ -24,6 +24,14 @@ describe('crew compare source guards', () => {
     expect(src.indexOf('if (loading)')).toBeGreaterThan(-1);
     expect(src.indexOf('if (loading)')).toBeLessThan(src.indexOf('if (alone)'));
   });
+  it('the alone state keeps the day chips and offers the shared invite or open-festival action', () => {
+    const src = read('app/crew-compare.tsx');
+    expect(src).toContain('compareAloneCopy(');
+    expect(src.slice(src.indexOf('if (alone)'))).toContain('{dayChips}');
+  });
+  it('pick cells are accessible units', () => {
+    expect(read('app/crew-compare.tsx')).toMatch(/style=\{styles\.cell\}\s+accessible/);
+  });
   it('the crew full notice shows in the members invite bar and the join consent line hides when full', () => {
     expect(read('components/crew/CrewMembersTab.tsx')).toContain('crewCopy.inviteCrewFull(isOwner)');
     expect(read('app/join/[code].tsx')).toMatch(/\{!full \? \(\s*<Text[^>]*>\s*Crew members can see your picks/);
