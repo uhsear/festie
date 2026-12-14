@@ -36,8 +36,9 @@ describe('set sheet design sweep round 2', () => {
   });
 
   it('marks section labels as headings and labels the player', () => {
+    const flat = src.replace(/\s+/g, ' ');
     for (const label of ['Your pick', 'Your note', 'Rate this set', 'Crew Notes', 'Crew note (your crew sees this)']) {
-      expect(src).toMatch(new RegExp(`accessibilityRole="header">\\s*${label.replace(/[()]/g, '\\$&')}\\s*</Text>`));
+      expect(flat).toContain(`accessibilityRole="header"> ${label} </Text>`);
     }
     expect(src).toContain('Spotify player for');
     expect(src).toContain("'Loading player'");
