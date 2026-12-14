@@ -346,6 +346,13 @@ export interface CrewWhereabout {
   sos: boolean;
 }
 
+/** One line per crewmate for the plan cards: `Sam · Sharing live location · 2m ago`. Reads Date.now() via `timeAgo`. */
+export function whereaboutLine(w: CrewWhereabout): string {
+  const detail = w.sos ? 'Sent an SOS' : w.live === 'live' ? 'Sharing live location' : (w.statusLabel ?? 'Location shared');
+  const at = w.liveAt ?? w.statusAt;
+  return [w.name, detail, at != null ? timeAgo(at) : null].filter(Boolean).join(' · ');
+}
+
 interface SelectCrewWhereaboutsInput {
   members: ReadonlyArray<CrewMember>;
   statuses: ReadonlyArray<CrewMemberStatus>;

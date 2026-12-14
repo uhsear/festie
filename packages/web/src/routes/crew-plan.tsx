@@ -14,6 +14,7 @@ import {
   noFestivalCrewCopy,
   crewPickAddedMessage,
   resolveFestivalTimeZone,
+  whereaboutLine,
 } from '@festie/shared/utils';
 import { useNow } from '../hooks/useSetStatus';
 import { COPY, PRIORITY_LABEL } from '@festie/shared/constants';
@@ -26,7 +27,7 @@ import PriorityIcon from '../components/ui/PriorityIcon';
 import CrewPlanSkeleton from '../components/ui/skeletons/CrewPlanSkeleton';
 import { Card } from '../components/ui/Card';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import { MapPin, Home, CalendarClock, Users, ArrowLeft, Trophy, Sparkles, Vote } from 'lucide-react';
+import { MapPin, Home, CalendarClock, Users, ArrowLeft, Trophy, Sparkles, Vote, Navigation } from 'lucide-react';
 import ArtistName from '../components/features/ArtistName';
 
 // The plan renders from the persisted cache first (useCrewHub reads the stores),
@@ -61,7 +62,7 @@ function CrewPlanInner() {
   const { status, crew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
 
   useEffect(() => {
-    if (!user) navigate({ to: '/login' }).catch(() => {});
+    if (!user) navigate({ to: '/login', search: { next: '/crew-plan' } }).catch(() => {});
   }, [user, navigate]);
 
   if (!user) return null;
@@ -130,7 +131,7 @@ function CrewPlanContent() {
   const stages = useFestivalStore((s) => s.stages);
   const festivalDays = useFestivalStore((s) => s.days);
   const setDetailSet = useUIStore((s) => s.setDetailSet);
-  const { crew, isOwner, ownerName, meetingPoint, isPast, upNext, howWeDid, mix, openPolls, myPicks } =
+  const { crew, isOwner, ownerName, meetingPoint, isPast, upNext, howWeDid, mix, whereabouts, openPolls, myPicks } =
     hub;
 
   if (!crew) return null;
@@ -227,7 +228,7 @@ function CrewPlanContent() {
         <Card padding="md">
           <Card.Header className={CARD_HEADER}>
             <Trophy className={CARD_ICON} aria-hidden="true" />
-            <span className="font-semibold text-text-primary">How the crew did</span>
+            <h2 className="font-semibold text-text-primary">How the crew did</h2>
           </Card.Header>
           <Card.Body className="space-y-2">
             {howWeDid.length === 0 ? (
@@ -259,7 +260,7 @@ function CrewPlanContent() {
         <Card padding="md">
           <Card.Header className={CARD_HEADER}>
             <CalendarClock className={CARD_ICON} aria-hidden="true" />
-            <span className="font-semibold text-text-primary">Up next</span>
+            <h2 className="font-semibold text-text-primary">Up next</h2>
           </Card.Header>
           <Card.Body className="space-y-4">
             {upNext.length === 0 ? (
@@ -350,7 +351,7 @@ function CrewPlanContent() {
         <Card padding="md">
           <Card.Header className={CARD_HEADER}>
             <Sparkles className={CARD_ICON} aria-hidden="true" />
-            <span className="font-semibold text-text-primary">Crew mix</span>
+            <h2 className="font-semibold text-text-primary">Crew mix</h2>
           </Card.Header>
           <Card.Body>
             <ul className="list-none m-0 p-0 space-y-1">
@@ -374,11 +375,32 @@ function CrewPlanContent() {
         </Card>
       )}
 
+      {whereabouts.length > 0 && (
+        <Card padding="md">
+          <Card.Header className={CARD_HEADER}>
+            <Navigation className={CARD_ICON} aria-hidden="true" />
+            <h2 className="font-semibold text-text-primary">Where everyone is</h2>
+          </Card.Header>
+          <Card.Body className="space-y-2">
+            <ul className="list-none m-0 p-0 space-y-1">
+              {whereabouts.map((w) => (
+                <li key={w.userId} className="text-sm text-text-secondary break-words">
+                  {whereaboutLine(w)}
+                </li>
+              ))}
+            </ul>
+            <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
+              Open crew
+            </Button>
+          </Card.Body>
+        </Card>
+      )}
+
       {openPolls.length > 0 && (
         <Card padding="md">
           <Card.Header className={CARD_HEADER}>
             <Vote className={CARD_ICON} aria-hidden="true" />
-            <span className="font-semibold text-text-primary">Open polls</span>
+            <h2 className="font-semibold text-text-primary">Open polls</h2>
           </Card.Header>
           <Card.Body className="space-y-2">
             <ul className="list-none m-0 p-0 space-y-1">

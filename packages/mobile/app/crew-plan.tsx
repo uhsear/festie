@@ -4,7 +4,7 @@ import { Stack, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewHub, useFestival, usePicks } from '@festie/shared/hooks';
-import { artistDisplayName, crewPickAddedMessage, formatTime, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, timeAgo } from '@festie/shared/utils';
+import { artistDisplayName, crewPickAddedMessage, formatTime, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, whereaboutLine } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { COPY, GUEST_PROMPT_COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
 import type { FestivalSet, Priority } from '@festie/shared/types';
@@ -87,7 +87,8 @@ export default function CrewPlanScreen() {
   }
   if (status === 'joining') {
     return gate(
-      <LoadErrorState
+      <EmptyState
+        icon="people-outline"
         title="Joining when you're back online"
         message="Your join is saved on this device. The crew opens once you reconnect."
       />,
@@ -168,7 +169,7 @@ export default function CrewPlanScreen() {
                 the live map's equivalent meeting-point pin is neutral, so a coral
                 icon here was an inconsistent accent misuse. */}
             <Ionicons name="location" size={iconSize.action} color={t.colors.accent.aqua} />
-            <Text style={styles.cardTitle}>Meet up</Text>
+            <Text style={styles.cardTitle} accessibilityRole="header">Meet up</Text>
           </View>
           {hub.meetingPoint ? (
             <View style={styles.cardBody}>
@@ -200,7 +201,7 @@ export default function CrewPlanScreen() {
         <View style={styles.card}>
           <View style={styles.cardHeader}>
             <Ionicons name="home" size={iconSize.action} color={t.colors.accent.aqua} />
-            <Text style={styles.cardTitle}>{COPY.homeBase.name}</Text>
+            <Text style={styles.cardTitle} accessibilityRole="header">{COPY.homeBase.name}</Text>
           </View>
           {crew.homeBaseLocation || crew.homeBaseTime ? (
             <View style={styles.cardBody}>
@@ -222,7 +223,7 @@ export default function CrewPlanScreen() {
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Ionicons name="trophy" size={iconSize.action} color={t.colors.accent.aqua} />
-              <Text style={styles.cardTitle}>How the crew did</Text>
+              <Text style={styles.cardTitle} accessibilityRole="header">How the crew did</Text>
             </View>
             {hub.howWeDid.length === 0 ? (
               <Text style={styles.emptyLine}>Your crew had no picks in common at this festival.</Text>
@@ -235,7 +236,7 @@ export default function CrewPlanScreen() {
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Ionicons name="time" size={iconSize.action} color={t.colors.accent.aqua} />
-              <Text style={styles.cardTitle}>Up next</Text>
+              <Text style={styles.cardTitle} accessibilityRole="header">Up next</Text>
             </View>
             {hub.upNext.length === 0 ? (
               <>
@@ -299,7 +300,7 @@ export default function CrewPlanScreen() {
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Ionicons name="people" size={iconSize.action} color={t.colors.accent.aqua} />
-              <Text style={styles.cardTitle}>Crew mix</Text>
+              <Text style={styles.cardTitle} accessibilityRole="header">Crew mix</Text>
             </View>
             {hub.mix.map((e) => mixRow(e.set, `${e.count} of ${e.total} want this`))}
           </View>
@@ -309,17 +310,13 @@ export default function CrewPlanScreen() {
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Ionicons name="navigate" size={iconSize.action} color={t.colors.accent.aqua} />
-              <Text style={styles.cardTitle}>Where everyone is</Text>
+              <Text style={styles.cardTitle} accessibilityRole="header">Where everyone is</Text>
             </View>
-            {hub.whereabouts.map((w) => {
-              const detail = w.sos ? 'Sent an SOS' : w.live === 'live' ? 'Sharing live location' : (w.statusLabel ?? 'Location shared');
-              const at = w.liveAt ?? w.statusAt;
-              return (
-                <Text key={w.userId} style={styles.secondaryLine}>
-                  {[w.name, detail, at != null ? timeAgo(at) : null].filter(Boolean).join(' · ')}
-                </Text>
-              );
-            })}
+            {hub.whereabouts.map((w) => (
+              <Text key={w.userId} style={styles.secondaryLine}>
+                {whereaboutLine(w)}
+              </Text>
+            ))}
             <Button label="Open crew" variant="secondary" size="sm" onPress={() => openCrewTab('find')} />
           </View>
         ) : null}
@@ -328,7 +325,7 @@ export default function CrewPlanScreen() {
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Ionicons name="bar-chart" size={iconSize.action} color={t.colors.accent.aqua} />
-              <Text style={styles.cardTitle}>Open polls</Text>
+              <Text style={styles.cardTitle} accessibilityRole="header">Open polls</Text>
             </View>
             {hub.openPolls.slice(0, 2).map((p) => (
               <Text key={p.id} style={styles.secondaryLine}>{p.question}</Text>
@@ -404,6 +401,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   pickLink: {
+    minHeight: 44,
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -411,6 +409,8 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   mixRow: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: t.spacing[1],
     gap: t.spacing[1],
   },
