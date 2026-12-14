@@ -29,3 +29,19 @@ describe('friend picks parity (F16)', () => {
     expect(screen).toContain('festivalsPending');
   });
 });
+
+describe('friend picks design sweep round 2', () => {
+  it('offers Open Festie on the bad-link and dead-link states', () => {
+    expect(screen).toContain("router.replace('/(tabs)')");
+    expect(screen).toMatch(/<EmptyState icon="link-outline" title=\{BAD_LINK\} action=\{openFestie\}/);
+    expect(screen).toContain(': openFestie');
+  });
+  it('guards stage text contrast and gives each priority mark its own icon', () => {
+    expect(screen).toContain('ensureStageTextContrast(stageColor, t.colors.bg.card)');
+    expect(screen).toContain('marks.map((m)');
+  });
+  it('pins the add action and says when the friend has no picks', () => {
+    expect(screen).toContain('addBar');
+    expect(screen).toContain('has no picks for');
+  });
+});

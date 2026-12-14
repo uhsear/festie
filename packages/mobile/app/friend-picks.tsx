@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { selectMyPicks, useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
@@ -16,6 +17,7 @@ import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTo
 import { useHaptics } from '../hooks/useHaptics';
 import { setReturnTo } from '../lib/returnTo';
 import { safeStageColor } from '../lib/stageColor';
+import { ensureStageTextContrast } from '../lib/stageTextContrast';
 import { priorityIconName } from '../lib/prioritySymbol';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
@@ -48,6 +50,7 @@ export default function FriendPicksScreen() {
   const styles = useStyles();
   const router = useRouter();
   const haptics = useHaptics();
+  const insets = useSafeAreaInsets();
   const { from } = useLocalSearchParams<{ from?: string }>();
   const ref = parseSharedPicksRef(from);
 
@@ -163,13 +166,16 @@ export default function FriendPicksScreen() {
     router.push(route);
   };
 
+  // A cold deep link has no back stack, so every dead end offers a way into the app.
+  const openFestie = { label: 'Open Festie', onPress: () => router.replace('/(tabs)') };
+
   const screen = <Stack.Screen options={{ title: "Friend's picks", headerShown: true }} />;
 
   if (!ref) {
     return (
       <>
         {screen}
-        <EmptyState icon="link-outline" title={BAD_LINK} />
+        <EmptyState icon="link-outline" title={BAD_LINK} action={openFestie} />
       </>
     );
   }
@@ -197,9 +203,15 @@ export default function FriendPicksScreen() {
                     setReload((n) => n + 1);
                   },
                 }
-              : undefined
+              : openFestie
           }
-          secondaryAction={!user ? { label: COPY.auth.createAccount, onPress: () => goAuth('/(auth)/register') } : undefined}
+          secondaryAction={
+            error && retryable
+              ? openFestie
+              : !user
+                ? { label: COPY.auth.createAccount, onPress: () => goAuth('/(auth)/register') }
+                : undefined
+          }
         />
       </>
     );
@@ -248,6 +260,11 @@ export default function FriendPicksScreen() {
         </Text>
       ) : null}
       {banner}
+      {items.length === 0 ? (
+        <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {`${username} has no picks for ${festivalName} yet.`}
+        </Text>
+      ) : null}
     </View>
   );
 
@@ -273,17 +290,6 @@ export default function FriendPicksScreen() {
                 Their Must See picks are ticked. Nothing changes until you tap Add. A pick you already rated higher
                 stays as it is.
               </Text>
-              {plan && plan.total > 0 ? (
-                <Button
-                  label={`Add ${plan.total} to my plan`}
-                  onPress={() => void handleAdd()}
-                  loading={busy}
-                />
-              ) : (
-                <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  Tick the sets you want to add.
-                </Text>
-              )}
             </>
           )}
         </View>
@@ -303,10 +309,10 @@ export default function FriendPicksScreen() {
     const mark = row.bucket === 'both' ? 'Both' : row.bucket === 'theirs' ? `Only ${username}` : 'Only you';
     const checked = ticked.has(row.setId);
     const stageColor = safeStageColor(row.stageColor ?? undefined, t.colors.text.secondary);
-    const marks = [
-      row.theirs ? `Them: ${PRIORITY_LABEL[row.theirs]}` : null,
-      row.mine ? `You: ${PRIORITY_LABEL[row.mine]}` : null,
-    ].filter(Boolean);
+    const stageTextColor = ensureStageTextContrast(stageColor, t.colors.bg.card);
+    const marks: { label: string; priority: Priority }[] = [];
+    if (row.theirs) marks.push({ label: 'Them', priority: row.theirs });
+    if (row.mine) marks.push({ label: 'You', priority: row.mine });
     return (
       <View style={styles.row}>
         {canAdd && row.addable ? (
@@ -332,7 +338,7 @@ export default function FriendPicksScreen() {
             </Text>
             {row.stage ? (
               <View style={[styles.stageBadge, { borderColor: stageColor }]}>
-                <Text style={[styles.stageText, { color: stageColor }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                <Text style={[styles.stageText, { color: stageTextColor }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {row.stage}
                 </Text>
               </View>
@@ -342,21 +348,35 @@ export default function FriendPicksScreen() {
             </Text>
           </View>
           <View style={styles.meta}>
-            {row.theirs ? <Ionicons name={priorityIconName(row.theirs)} size={t.iconSize.compact} color={t.colors.text.secondary} /> : null}
-            {row.mine && !row.theirs ? (
-              <Ionicons name={priorityIconName(row.mine)} size={t.iconSize.compact} color={t.colors.text.secondary} />
-            ) : null}
-            <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {marks.join(' · ')}
-            </Text>
+            {marks.map((m) => (
+              <View key={m.label} style={styles.markItem}>
+                <Ionicons name={priorityIconName(m.priority)} size={t.iconSize.compact} color={t.colors.text.secondary} />
+                <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  {`${m.label}: ${PRIORITY_LABEL[m.priority]}`}
+                </Text>
+              </View>
+            ))}
           </View>
         </View>
       </View>
     );
   };
 
+  // Pinned so the primary action stays in reach however long their list is.
+  const addBar =
+    canAdd && addableCount > 0 ? (
+      <View style={[styles.addBar, { paddingBottom: Math.max(t.spacing[3], insets.bottom) }]}>
+        <Button
+          label={plan && plan.total > 0 ? `Add ${plan.total} to my plan` : 'Tick sets to add'}
+          onPress={() => void handleAdd()}
+          disabled={!plan || plan.total === 0}
+          loading={busy}
+        />
+      </View>
+    ) : null;
+
   return (
-    <>
+    <View style={styles.screen}>
       {screen}
       <FlatList
         style={styles.container}
@@ -368,11 +388,20 @@ export default function FriendPicksScreen() {
         ListFooterComponent={footer}
         extraData={ticked}
       />
-    </>
+      {addBar}
+    </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.colors.bg.primary },
+  addBar: {
+    paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[3],
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.light,
+    backgroundColor: t.colors.bg.secondary,
+  },
   container: { flex: 1, backgroundColor: t.colors.bg.primary },
   content: { padding: t.spacing[4], gap: t.spacing[2], paddingBottom: t.spacing[8] },
   header: { gap: t.spacing[2], marginBottom: t.spacing[2] },
@@ -405,6 +434,7 @@ const useStyles = makeStyles((t) => ({
   rowBody: { flex: 1, gap: t.spacing[1] },
   artist: { ...typeStyle('label'), color: t.colors.text.primary },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.spacing[2] },
+  markItem: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1] },
   stageBadge: {
     paddingHorizontal: t.spacing[2],
     borderRadius: t.radii.pill,

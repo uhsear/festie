@@ -280,6 +280,9 @@ function FriendPicksInner() {
         </Banner>
       ) : null}
 
+      {comparison.days.length === 0 && (
+        <p className="text-sm">{`${username} has no picks for ${festivalName} yet.`}</p>
+      )}
       {comparison.days.map((day) => (
         <section key={day.dayIndex} aria-label={day.label}>
           <h2 className="type-heading mb-1">{day.label}</h2>
@@ -310,18 +313,17 @@ function FriendPicksInner() {
                 Their Must See picks are ticked. Nothing changes until you tap Add. A pick you already rated higher stays
                 as it is.
               </p>
-              {plan.total === 0 ? (
-                <p className="text-sm">Tick the sets you want to add.</p>
-              ) : (
+              {/* Pinned so the primary action stays in reach however long their list is. */}
+              <div className="sticky bottom-0 z-10 -mx-4 border-t border-border-subtle bg-bg-primary px-4 py-3">
                 <Button
                   type="button"
-                  variant="primary" size="sm" className="self-start"
-                  disabled={busy}
+                  variant="primary" size="sm"
+                  disabled={busy || plan.total === 0}
                   onClick={handleAdd}
                 >
-                  {`Add ${plan.total} to my plan`}
+                  {plan.total === 0 ? 'Tick sets to add' : `Add ${plan.total} to my plan`}
                 </Button>
-              )}
+              </div>
             </>
           )}
         </section>
