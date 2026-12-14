@@ -75,7 +75,7 @@ jobs:
           # Pinned so a new upstream rule never changes the verdict unreviewed. The action
           # scans every commit in the PR range (full history is fetched above) and fails on a finding.
           GITLEAKS_VERSION: 8.21.2
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       - name: Public-repo leak gate (added lines and commit messages)
@@ -232,7 +232,7 @@ jobs:
           echo "test-shard: ${{ needs.test-shard.result }}, web-build: ${{ needs.web-build.result }}, frontend-tests: ${{ needs.frontend-tests.result }}, mobile-typecheck: ${{ needs.mobile-typecheck.result }}, mobile-tests: ${{ needs.mobile-tests.result }}"
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
