@@ -1,4 +1,5 @@
-import { View, Text } from 'react-native';
+import { useEffect } from 'react';
+import { View, Text, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   humanizeAmenityType,
@@ -41,6 +42,27 @@ export default function MapAuthoringPane({
 }: MapAuthoringPaneProps) {
   const styles = useStyles();
   const t = useTokens();
+  function armedHint(a: NonNullable<ArmedTarget>) {
+    return a.kind === 'venue'
+              ? 'Tap the map at the venue'
+              : a.kind === 'move-amenity'
+                ? `Tap the map where ${amenityFeatures.find((f) => f.properties.id === a.id)?.properties.label ?? 'it'} should go`
+                : a.kind === 'move-zone'
+                  ? `Tap the map where the center of ${placedZones.find((z) => z.id === a.id)?.label || 'the zone'} should go`
+                  : a.kind === 'stage'
+                    ? `Tap the map to set ${stages.find((s) => s.id === a.stageId)?.name || 'this stage'}’s location`
+                    : a.kind === 'amenity'
+                      ? `Tap the map to drop a ${humanizeAmenityType(a.amenityType)} marker`
+                      : a.kind === 'siteplan'
+                        ? draftCorners.length >= SITEPLAN_CORNER_COUNT
+                          ? 'All 4 corners set — apply them below'
+                          : `Tap the ${SITEPLAN_CORNER_LABELS[draftCorners.length]} corner (${draftCorners.length}/${SITEPLAN_CORNER_COUNT})`
+                        : zoneDrawHint(draftVertices.length);
+  }
+  const hint = armed ? armedHint(armed) : '';
+  useEffect(() => {
+    if (hint) AccessibilityInfo.announceForAccessibility(hint);
+  }, [hint]);
   return (
     <View style={styles.mapWrap}>
       <OfflineMap
@@ -51,24 +73,10 @@ export default function MapAuthoringPane({
         onMapPress={handleMapPress}
       />
       {armed ? (
-        <View style={styles.armedBanner} pointerEvents="none">
+        <View style={styles.armedBanner} pointerEvents="none" accessibilityRole="alert" accessibilityLiveRegion="polite">
           <Ionicons name="locate-outline" size={t.iconSize.compact} color={t.colors.text.onLightAccent} />
-          <Text style={styles.armedBannerText} numberOfLines={1}>
-            {armed.kind === 'venue'
-              ? 'Tap the map at the venue'
-              : armed.kind === 'move-amenity'
-                ? `Tap the map where ${amenityFeatures.find((f) => f.properties.id === armed.id)?.properties.label ?? 'it'} should go`
-                : armed.kind === 'move-zone'
-                  ? `Tap the map where the centre of ${placedZones.find((z) => z.id === armed.id)?.label || 'the zone'} should go`
-                  : armed.kind === 'stage'
-                    ? `Tap the map to set ${stages.find((s) => s.id === armed.stageId)?.name || 'this stage'}’s location`
-                    : armed.kind === 'amenity'
-                      ? `Tap the map to drop a ${humanizeAmenityType(armed.amenityType)} marker`
-                      : armed.kind === 'siteplan'
-                        ? draftCorners.length >= SITEPLAN_CORNER_COUNT
-                          ? 'All 4 corners set — apply them below'
-                          : `Tap the ${SITEPLAN_CORNER_LABELS[draftCorners.length]} corner (${draftCorners.length}/${SITEPLAN_CORNER_COUNT})`
-                        : zoneDrawHint(draftVertices.length)}
+          <Text style={styles.armedBannerText} numberOfLines={2}>
+            {hint}
           </Text>
         </View>
       ) : null}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchFestivalPreview } from '@festie/shared/services';
@@ -13,7 +14,7 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
  * Admin festival preview — a read-only view of what attendees see for one
- * festival: day-by-day sets, data warnings, and the stage list.
+ * festival: day-by-day sets, data warnings, the announced lineup, and the stage list.
  *
  * Reached from the Festivals card on /admin (?id=). Reads GET /festivals/:id
  * through fetchFestivalPreview and never touches the festival store, so the
@@ -109,9 +110,10 @@ export default function AdminFestivalPreviewScreen() {
           {preview.warnings.length > 0 ? (
             <View style={styles.warnCard} accessibilityRole="alert">
               {preview.warnings.map((w) => (
-                <Text key={w} style={styles.warnText}>
-                  {w}
-                </Text>
+                <View key={w} style={styles.warnRow}>
+                  <Ionicons name="warning-outline" size={t.iconSize.compact} color={t.colors.status.warning} />
+                  <Text style={styles.warnText}>{w}</Text>
+                </View>
               ))}
             </View>
           ) : null}
@@ -156,6 +158,30 @@ export default function AdminFestivalPreviewScreen() {
               </View>
             )}
           </View>
+
+          {preview.lineup.length > 0 ? (
+            <>
+              <SectionLabel>Announced acts ({preview.lineup.length})</SectionLabel>
+              <View style={styles.card}>
+                {preview.lineup.map((entry, i) => (
+                  <View key={entry.id} style={[styles.row, i < preview.lineup.length - 1 && styles.rowDivider]}>
+                    <View style={styles.rowBody}>
+                      <Text style={styles.rowTitle}>{entry.name}</Text>
+                      <Text style={styles.hint}>
+                        {[
+                          entry.tier !== null ? `Tier ${entry.tier}` : null,
+                          entry.dayLabel || 'Day TBA',
+                          entry.status === 'cancelled' ? 'Cancelled' : entry.scheduled ? 'Scheduled' : 'Announced',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </>
+          ) : null}
 
           <SectionLabel>Stages</SectionLabel>
           <View style={styles.card}>
@@ -208,11 +234,17 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.secondary,
     borderRadius: t.radii.default,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.status.warning,
     padding: t.spacing[3],
     gap: t.spacing[1],
   },
+  warnRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: t.spacing[2],
+  },
   warnText: {
+    flex: 1,
     ...typeStyle('caption'),
     color: t.colors.text.primary,
   },
