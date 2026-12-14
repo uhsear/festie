@@ -54,6 +54,14 @@ const SAVE_ERROR = "Couldn't save that. Try again.";
  * through markCaught so they queue offline. Ratings stay online-only on mobile.
  */
 export default function CaughtScreen() {
+  const { festival: festivalParam } = useLocalSearchParams<{ festival?: string }>();
+  const currentId = useFestivalDataStore((s) => s.currentFestival?.id);
+  // Keyed so a festival switch drops the old festival's rows, marks and cached lineup.
+  const festivalId = festivalParam || currentId;
+  return <CaughtBody key={festivalId ?? 'none'} />;
+}
+
+function CaughtBody() {
   const router = useRouter();
   const styles = useStyles();
   const t = useTokens();
@@ -219,6 +227,7 @@ export default function CaughtScreen() {
           icon="musical-notes-outline"
           title={WRAP_STATE_COPY.notFound.title}
           message={WRAP_STATE_COPY.notFound.description}
+          action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
         />
       </View>
     );
@@ -230,6 +239,7 @@ export default function CaughtScreen() {
         {header}
         <LoadErrorState
           title="Couldn't load your sets"
+          message={COPY.festivalLoad.errorBody}
           action={{
             label: 'Try again',
             onPress: () => {
@@ -261,6 +271,7 @@ export default function CaughtScreen() {
           icon="musical-notes-outline"
           title={WRAP_STATE_COPY.notStarted.title}
           message={WRAP_STATE_COPY.notStarted.description}
+          action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
         />
       </View>
     );
@@ -348,11 +359,12 @@ export default function CaughtScreen() {
     );
   };
 
-  const footer = (
+  // Sits in the list header, under the empty state, so it never hides below hundreds of rows.
+  const addPanel = (
     <View style={styles.addSection}>
       <Button
         label="Add a set I caught"
-        variant="secondary"
+        variant={checklist.days.length === 0 ? 'primary' : 'secondary'}
         accessibilityState={{ expanded: adding }}
         onPress={() => setAdding((v) => !v)}
       />
@@ -469,19 +481,20 @@ export default function CaughtScreen() {
                 {countLine}
               </Text>
             ) : null}
-            <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {ratingCaption(null)}
-            </Text>
-            {checklist.days.length === 0 ? (
+            {checklist.days.length > 0 ? (
+              <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {ratingCaption(null)}
+              </Text>
+            ) : (
               <EmptyState
                 icon="musical-notes-outline"
                 title="Nothing to check off yet"
                 message="Pick sets from the lineup, or add a set you caught."
               />
-            ) : null}
+            )}
+            {addPanel}
           </View>
         }
-        ListFooterComponent={footer}
       />
     </View>
   );
