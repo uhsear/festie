@@ -47,6 +47,19 @@ describe('TBASection', () => {
     expect(grid.className).not.toContain('560px');
   });
 
+  it('wraps a lone lane (no stages yet) into columns instead of one long list, and keeps lanes stacked when there are stages', () => {
+    const lone = renderTba([mk('a', 'gone'), mk('b', 'gone'), mk('c', 'gone')], true);
+    const loneSets = lone.container.querySelector('[data-tba-sets]')!;
+    expect(loneSets.className).toContain('grid-cols-[repeat(auto-fill,minmax(220px,1fr))]');
+    expect(loneSets.children).toHaveLength(3);
+    lone.unmount();
+    const { container } = renderTba([mk('a', 's1'), mk('b', 's2')], true);
+    for (const lane of container.querySelectorAll('[data-tba-sets]')) {
+      expect(lane.className).toContain('flex-col');
+      expect(lane.className).not.toContain('grid-cols');
+    }
+  });
+
   it('stretches each stage column into a tinted lane the full height of the card', () => {
     const { container } = renderTba([mk('a', 's1'), mk('b', 's2')], true);
     const column = container.querySelector('[data-stage-header]')!.parentElement!;
