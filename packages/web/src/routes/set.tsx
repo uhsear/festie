@@ -20,7 +20,7 @@ export default function SetDeepLink() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const ran = useRef(false);
-  const [offline, setOffline] = useState(false);
+  const [failure, setFailure] = useState<'offline' | 'error' | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export default function SetDeepLink() {
     ran.current = true;
     (async () => {
       let found = false;
-      let unreachable = false;
+      let failed: 'offline' | 'error' | null = null;
       try {
         const store = useFestivalStore.getState();
         if (!store.festivals?.length) {
@@ -50,11 +50,14 @@ export default function SetDeepLink() {
       } catch (err) {
         // fall through — land on the schedule
         console.warn('set deep link failed', err);
-        unreachable = (err as { isNetworkError?: boolean } | null)?.isNetworkError === true;
+        const e = err as { isNetworkError?: boolean; status?: number } | null;
+        // Only a 404 means the set is gone; a 5xx or timeout is transient, so offer a retry.
+        if (e?.isNetworkError === true) failed = 'offline';
+        else if (e?.status !== 404) failed = 'error';
       } finally {
-        if (unreachable) {
-          // Stay on the link so a retry can resolve it; a 404 still means the set is gone.
-          setOffline(true);
+        if (failed) {
+          // Stay on the link so a retry can resolve it.
+          setFailure(failed);
         } else {
           if (!found) toast('That set link is no longer available.', 'info');
           navigate({ to: '/', replace: true });
@@ -63,15 +66,17 @@ export default function SetDeepLink() {
     })();
   }, [setId, navigate, toast, attempt]);
 
-  if (offline) {
+  if (failure) {
     return (
       <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center">
-        <p className="text-text-primary">You're offline, so this set link can't open yet.</p>
+        <p className="text-text-primary">
+          {failure === 'offline' ? "You're offline, so this set link can't open yet." : "Couldn't open this set. Try again."}
+        </p>
         <Button
           variant="primary"
           onClick={() => {
             ran.current = false;
-            setOffline(false);
+            setFailure(null);
             setAttempt((n) => n + 1);
           }}
         >

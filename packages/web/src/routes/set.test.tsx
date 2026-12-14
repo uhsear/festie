@@ -61,6 +61,15 @@ describe('SetDeepLink', () => {
     expect(mockSetDetailSet).toHaveBeenCalledWith({ id: 's1' });
   });
 
+  it('offers a retry, and does not call the set gone, on a 5xx', async () => {
+    mockApiGet.mockRejectedValueOnce({ status: 503 });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<SetDeepLink />);
+    expect(await screen.findByText("Couldn't open this set. Try again.")).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
   it('opens the set without a toast when it is already in the store', async () => {
     festivalState.sets = [{ id: 's1' }];
     render(<SetDeepLink />);

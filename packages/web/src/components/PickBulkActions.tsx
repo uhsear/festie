@@ -4,10 +4,11 @@ import { useFestivalStore } from '@festie/shared/stores';
 import { useFestival, useBulkAddPicks } from '@festie/shared/hooks';
 import type { Priority } from '@festie/shared/types';
 import { PRIORITY_OPTIONS } from '@festie/shared/constants';
-import { buildBulkPickGroups, BULK_SCOPE_LABEL } from '@festie/shared/utils';
+import { buildBulkPickGroups, BULK_SCOPE_LABEL, spotifyAttributionFor } from '@festie/shared/utils';
 import Button from './ui/Button';
 import Badge from './ui/Badge';
 import PriorityIcon from './ui/PriorityIcon';
+import SpotifyAttribution from './features/SpotifyAttribution';
 import { useUndoNotifier } from '../hooks/useUndoNotifier';
 import { Layers, Sparkles, ChevronDown } from 'lucide-react';
 
@@ -37,6 +38,9 @@ export default function PickBulkActions() {
     [sets, stages, getStageName],
   );
 
+  // The genre groups are named from Spotify genres, so they carry the attribution (Spotify Developer Policy II.4).
+  const genreAttribution = useMemo(() => spotifyAttributionFor(sets.flatMap((set) => set.artists ?? [])), [sets]);
+
   const hasGroups = stageGroups.length > 0 || genreGroups.length > 0;
   if (!hasGroups) return null;
 
@@ -59,8 +63,9 @@ export default function PickBulkActions() {
       {open && (
         <div className="px-4 pb-4 pt-1 border-t border-border">
           {/* Priority selector — which bucket the bulk add lands in. */}
-          <RovingGroup itemRole="radio" className="flex flex-wrap items-center gap-2 mb-3" role="radiogroup" aria-label="Priority for bulk add">
-            <span className="text-xs text-text-muted">Add as</span>
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+          <span className="text-xs text-text-muted">Add as</span>
+          <RovingGroup itemRole="radio" className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Priority for bulk add">
             {PRIORITY_OPTIONS.map((p) => (
               <button
                 key={p.value}
@@ -80,6 +85,7 @@ export default function PickBulkActions() {
               </button>
             ))}
           </RovingGroup>
+          </div>
 
           {stageGroups.length > 0 && (
             <div className="mb-3">
@@ -113,6 +119,7 @@ export default function PickBulkActions() {
                 <Sparkles className="w-4 h-4" aria-hidden="true" />
                 By genre
               </div>
+              {genreAttribution && <SpotifyAttribution href={genreAttribution.href} className="mb-1.5" />}
               <div className="flex flex-wrap gap-2">
                 {genreGroups.map((g) => (
                   <Button

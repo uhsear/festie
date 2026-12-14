@@ -52,19 +52,17 @@ export default function DetailCrewSection({ title, others, crewNotes, canViewAs,
               {o.avatar ? (
                 <img
                   src={o.avatar}
-                  alt={o.name}
+                  alt=""
                   width={28}
                   height={28}
                   loading="lazy"
                   decoding="async"
                   className="h-7 w-7 shrink-0 rounded-full object-cover img-outline"
-                  title={o.name + ' (' + o.priority + ')'}
                 />
               ) : (
                 <div
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[length:var(--font-size-12)] font-bold"
                   style={{ background: ink.background, color: ink.color }}
-                  title={o.name + ' (' + o.priority + ')'}
                 >
                   {initials}
                 </div>
