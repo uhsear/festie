@@ -154,6 +154,7 @@ export default function LoginScreen() {
     }, [setError]),
   );
 
+  const usernameRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const reduceMotion = useReduceMotion();
@@ -174,7 +175,10 @@ export default function LoginScreen() {
   const handleLogin = async () => {
     Keyboard.dismiss();
     if (!username.trim() || !password.trim()) {
-      setError('Enter your username or email and your password.');
+      // Name the first empty field and focus it, as the web form does.
+      const identifierMissing = !username.trim();
+      setError(identifierMissing ? AUTH_COPY.loginIdentifierRequired : 'Enter your password.');
+      (identifierMissing ? usernameRef : passwordRef).current?.focus();
       return;
     }
     setError(null);
@@ -193,7 +197,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {/* Scroll the form so the top fields stay reachable on small phones and
           when the keyboard is up; flexGrow:1 keeps it vertically centered when
           there's room. Insets ride on the content so nothing hides under the
@@ -231,6 +235,7 @@ export default function LoginScreen() {
         </Text>
         <TextInput
           testID="login-username-input"
+          ref={usernameRef}
           style={[styles.input, focusedField === 'username' && styles.inputFocused]}
           placeholder={AUTH_COPY.loginIdentifierLabel}
           placeholderTextColor={t.colors.text.placeholder}
@@ -238,7 +243,6 @@ export default function LoginScreen() {
           value={username}
           onChangeText={setUsername}
           autoCapitalize="none"
-          keyboardType="email-address"
           autoComplete="username"
           textContentType="username"
           returnKeyType="next"
@@ -312,9 +316,9 @@ export default function LoginScreen() {
           style={styles.guestButton}
           onPress={() => router.replace('/(tabs)')}
           accessibilityRole="button"
-          accessibilityLabel="Browse without an account"
+          accessibilityLabel={AUTH_COPY.browseAsGuest}
         >
-          <Text style={styles.linkText}>Browse without an account</Text>
+          <Text style={styles.linkText}>{AUTH_COPY.browseAsGuest}</Text>
         </TouchableOpacity>
         <GuestLegalFooter />
       </ScrollView>

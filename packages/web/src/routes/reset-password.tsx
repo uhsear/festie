@@ -58,7 +58,7 @@ function ResetPasswordPageInner() {
 
   return (
     <AuthLayout subtitle={AUTH_COPY.newPasswordTitle}>
-      <div className="w-full max-w-sm">
+      <div className="w-full max-w-[360px]">
 
         {!token || expired ? (
           <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4" role="status">
@@ -112,7 +112,7 @@ function ResetPasswordPageInner() {
         )}
 
         <div className="mt-6 text-center">
-          <Link to="/login" className="inline-flex items-center min-h-11 text-sm text-accent-aqua hover:opacity-75 transition-opacity">
+          <Link to="/login" className="inline-flex items-center min-h-11 text-sm text-accent-aqua underline underline-offset-2 hover:text-[var(--color-accent-aqua-hover)] rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua">
             {AUTH_COPY.backToSignIn}
           </Link>
         </div>

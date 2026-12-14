@@ -49,6 +49,13 @@ describe('InviteBanner', () => {
     expect(mockGet).toHaveBeenCalledWith('/crews/join-preview/ABC123');
   });
 
+  it('reserves space while the preview loads', async () => {
+    sessionStorage.setItem('fk.pendingJoinCrew', 'ABC123');
+    mockGet.mockReturnValue(new Promise(() => {}));
+    render(<InviteBanner />);
+    expect(await screen.findByTestId('invite-banner-loading')).toBeInTheDocument();
+  });
+
   it('falls back to the ?joinCrew= param', async () => {
     window.history.replaceState({}, '', '/?joinCrew=XYZ789');
     mockGet.mockResolvedValue(preview({ crewName: 'Solo', ownerName: null, memberCount: 1 }));

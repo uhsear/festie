@@ -15,12 +15,14 @@ export default function InviteBanner() {
   const { status, preview } = useInvitePreview(code);
   const navigate = useNavigate();
 
-  if (!code || status === 'loading') return null;
+  if (!code) return null;
 
   const box = 'w-full max-w-[360px] mb-6 rounded-lg border border-border-light bg-bg-card p-4 text-left relative z-[1]';
+  // Reserve the banner's height so the form does not jump when the preview arrives.
+  if (status === 'loading') return <div aria-hidden="true" data-testid="invite-banner-loading" className={`${box} min-h-[150px]`} />;
   if (status !== 'ready' || !preview) {
     return (
-      <div className={box} role="status">
+      <div className={box} role="alert">
         <p className="text-[length:var(--font-size-14)] text-text-secondary">{inviteStatusMessage(status, false)}</p>
       </div>
     );
@@ -29,7 +31,7 @@ export default function InviteBanner() {
   const { title, stateLine, festivalLine, ownerLine } = describeInvitePreview(preview);
   const line = 'mt-1 text-[length:var(--font-size-14)] text-text-secondary';
   return (
-    <div className={box} role="status" aria-label="Crew invitation">
+    <div className={box} role="status">
       <p className="text-[length:var(--font-size-12)] font-medium uppercase tracking-wide text-text-muted">
         You're invited
       </p>
