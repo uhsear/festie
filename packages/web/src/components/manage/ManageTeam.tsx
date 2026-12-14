@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { SearchX } from 'lucide-react';
 import { withReauth } from '@festie/shared/services/admin';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import {
@@ -25,13 +24,15 @@ interface Props {
   organization: ManageOrganization;
 }
 
-type Pending = { title: string; description: string; label: string; run: () => Promise<unknown> } | null;
+type Pending = { title: string; description: string; label: string; done: string; run: () => Promise<unknown> } | null;
 
 // An owner adds and changes editors and viewers only. Owners are Festie's to set (plan-v3 3.3).
 const ROLES: ReadonlyArray<{ value: OrgRole; label: string }> = [
   { value: 'editor', label: 'Editor' },
   { value: 'viewer', label: 'Viewer' },
 ];
+
+const ROLE_LABEL: Record<OrgRole, string> = { owner: 'Owner', editor: 'Editor', viewer: 'Viewer' };
 
 const ROLE_TEXT: Record<OrgRole, string> = {
   owner: 'Owner. Can do everything, including the team.',
@@ -74,7 +75,7 @@ export default function ManageTeam({ organization }: Props) {
   if (detail.isError) {
     return (
       <EmptyState
-        icon={<SearchX className="h-9 w-9" aria-hidden="true" />}
+        illustration="loadError"
         title="Couldn't load your team"
         description={mapErrorToUserMessage(detail.error, 'Check your connection, then try again.')}
         cta={{ label: 'Retry', onClick: () => void detail.refetch() }}
@@ -108,9 +109,9 @@ export default function ManageTeam({ organization }: Props) {
 
   const confirm = async () => {
     if (!pending) return;
-    const { run } = pending;
+    const { run, done } = pending;
     setPending(null);
-    await act(run, 'Done.', "Couldn't finish that. Try again.");
+    await act(run, done, "Couldn't finish that. Try again.");
   };
 
   return (
@@ -153,7 +154,10 @@ export default function ManageTeam({ organization }: Props) {
                   <p className="break-all text-sm text-text-primary">{label}</p>
                   {m.name && m.email && <p className="break-all text-xs text-text-muted">{m.email}</p>}
                   <p className="text-xs text-text-muted">
-                    {ROLE_TEXT[m.role]} Added by {m.addedBy}.{m.active ? '' : ' Not active yet.'}
+                    <span title={ROLE_TEXT[m.role]} className="rounded-full border border-glass-border px-2 py-0.5 text-text-secondary">
+                      {ROLE_LABEL[m.role]}
+                    </span>{' '}
+                    Added by {m.addedBy}.{m.active ? '' : ' Not active yet.'}
                   </p>
                 </div>
                 {editable && (
@@ -184,6 +188,7 @@ export default function ManageTeam({ organization }: Props) {
                           title: `Remove ${label}?`,
                           description: `They lose access to ${data.name} at once. You can add them again later.`,
                           label: 'Remove',
+                          done: `Removed ${label}.`,
                           run: () => reauth(() => removeManageMember(organization.id, m.userId)),
                         })
                       }
@@ -223,6 +228,7 @@ export default function ManageTeam({ organization }: Props) {
                           title: `Remove ${p.email}?`,
                           description: 'They will not join unless you add them again.',
                           label: 'Remove',
+                          done: `Removed ${p.email} from the waiting list.`,
                           run: () => reauth(() => removeManageInvitation(organization.id, p.email)),
                         })
                       }

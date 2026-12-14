@@ -120,7 +120,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
   else if (query.isError) {
     body = (
       <EmptyState
-        icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
+        illustration="loadError"
         title="Couldn't load festivals"
         description={mapErrorToUserMessage(query.error, 'Check your connection, then try again.')}
         cta={{ label: 'Retry', onClick: () => void query.refetch() }}

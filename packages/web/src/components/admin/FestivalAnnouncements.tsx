@@ -8,6 +8,7 @@ import type { AdminAnnouncement, AnnouncementScreen, AnnouncementSeverity } from
 import { useToast } from '../../lib/toastContext';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 
 interface Props {
   festivalId: string;
@@ -34,6 +35,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
   // An organizer gets null while fewer than 20 people joined, so a small festival never shows a head count.
   const [recipients, setRecipients] = useState<number | null>(0);
   const [loadError, setLoadError] = useState<unknown>(null);
+  const [loaded, setLoaded] = useState(false);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [severity, setSeverity] = useState<AnnouncementSeverity>('info');
@@ -54,6 +56,8 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
     } catch (err: unknown) {
       setLoadError(err);
       toastError(err, "Couldn't load announcements. Try again.");
+    } finally {
+      setLoaded(true);
     }
   }, [festivalId, scope, toastError]);
 
@@ -219,8 +223,11 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
         </button>
       </form>
 
-      {loadError && items.length === 0 ? (
+      {!loaded ? (
+        <LoadingState label="Loading announcements…" />
+      ) : loadError && items.length === 0 ? (
         <EmptyState
+          illustration="loadError"
           title="Couldn't load announcements"
           description={mapErrorToUserMessage(loadError, 'Check your connection, then try again.')}
           cta={{ label: 'Retry', onClick: () => void reload() }}

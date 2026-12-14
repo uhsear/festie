@@ -43,6 +43,15 @@ describe('FestivalAnnouncements', () => {
     api.cancel.mockResolvedValue({ announcement: row() });
   });
 
+  it('shows a loading state, not the empty copy, until the list arrives', async () => {
+    let resolve: (v: unknown) => void = () => {};
+    api.adminList.mockReturnValue(new Promise((r) => (resolve = r)));
+    renderIt();
+    expect(screen.getByText('Loading announcements…')).toBeInTheDocument();
+    resolve({ festivalName: 'Fest', recipients: 3, announcements: [] });
+    await waitFor(() => expect(screen.queryByText('Loading announcements…')).not.toBeInTheDocument());
+  });
+
   it('shows counters and disables submit until title and message are set', async () => {
     const user = userEvent.setup();
     renderIt();

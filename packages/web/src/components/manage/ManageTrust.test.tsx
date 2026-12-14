@@ -31,7 +31,7 @@ describe('ManageActivity', () => {
   it('says so when nothing happened, and offers Retry on a failure', async () => {
     mockGet.mockResolvedValueOnce([]);
     const { unmount } = render(<ManageActivity organizationId="org-a" />);
-    expect(await screen.findByText('Nothing has happened yet.')).toBeInTheDocument();
+    expect(await screen.findByText('No activity yet')).toBeInTheDocument();
     unmount();
     mockGet.mockRejectedValueOnce(new Error('boom'));
     render(<ManageActivity organizationId="org-a" />);
@@ -45,6 +45,14 @@ describe('ManageActivity', () => {
     ]);
     render(<ManageActivity organizationId="org-a" />);
     return screen.findByText('Organization member invited by email');
+  });
+});
+
+describe('ManageActivity wording', () => {
+  it('says "The latest change" for a single entry', async () => {
+    mockGet.mockResolvedValue([{ id: 'a1', action: 'festival.published', targetType: 'festival', targetId: 'f1', createdAt: '2026-11-03T10:00:00.000Z', actor: 'Alex', details: null }]);
+    render(<ManageActivity organizationId="org-a" />);
+    expect(await screen.findByText(/^The latest change by/)).toBeInTheDocument();
   });
 });
 
@@ -70,6 +78,9 @@ describe('ManageInterest', () => {
     expect(await screen.findByText('DJ One')).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
     expect(screen.getAllByText('fewer than 5')).toHaveLength(3);
-    expect(screen.getByText('gone')).toBeInTheDocument();
+    expect(screen.getByText('Removed set')).toBeInTheDocument();
+    // Most-picked first, hidden counts last.
+    const names = screen.getAllByRole('row').slice(1).map((r) => r.querySelector('td')?.textContent);
+    expect(names).toEqual(['DJ One', 'Removed set', 'DJ Two']);
   });
 });

@@ -27,12 +27,13 @@ export default function ManageInterest({ festivalId, days }: Props) {
     retry: false,
   });
   const names = new Map<string, string>();
-  for (const day of days ?? []) for (const set of day.sets ?? []) names.set(set.id, set.artist || set.id);
+  for (const day of days ?? []) for (const set of day.sets ?? []) names.set(set.id, set.artist || 'Unnamed set');
 
   if (interest.isPending) return <LoadingState label="Loading interest…" />;
   if (interest.isError) {
     return (
       <EmptyState
+        illustration="loadError"
         title="Couldn't load interest"
         description={mapErrorToUserMessage(interest.error, 'Check your connection, then try again.')}
         cta={{ label: 'Retry', onClick: () => void interest.refetch() }}
@@ -40,7 +41,8 @@ export default function ManageInterest({ festivalId, days }: Props) {
     );
   }
   const { available, minJoined, minCount, sets } = interest.data;
-  const rows = Object.entries(sets);
+  // Most-picked first; a hidden count (null) sorts last.
+  const rows = Object.entries(sets).sort(([, a], [, b]) => (b.picks ?? -1) - (a.picks ?? -1));
   return (
     <section aria-label="Interest" className="space-y-3 rounded-xl border border-glass-border bg-bg-card/60 p-4">
       <h3 className="type-heading text-text-primary">Interest</h3>
@@ -51,16 +53,18 @@ export default function ManageInterest({ festivalId, days }: Props) {
       ) : rows.length === 0 ? (
         <p className="text-sm text-text-muted">Nobody has picked a set yet.</p>
       ) : (
+        <div className="overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">How many people picked each set</caption>
           <thead>
             <tr className="text-left text-text-muted">
               <th scope="col" className="py-1 pr-2 font-medium">
                 Set
               </th>
-              <th scope="col" className="py-1 pr-2 font-medium">
+              <th scope="col" className="py-1 pr-2 text-right font-medium">
                 Picks
               </th>
-              <th scope="col" className="py-1 font-medium">
+              <th scope="col" className="py-1 text-right font-medium">
                 Reminders
               </th>
             </tr>
@@ -68,13 +72,14 @@ export default function ManageInterest({ festivalId, days }: Props) {
           <tbody>
             {rows.map(([setId, counts]) => (
               <tr key={setId} className="border-t border-glass-border text-text-primary">
-                <td className="py-1 pr-2">{names.get(setId) ?? setId}</td>
-                <td className="py-1 pr-2">{describeEngagementCount(counts.picks, minCount)}</td>
-                <td className="py-1">{describeEngagementCount(counts.reminders, minCount)}</td>
+                <td className="py-1 pr-2">{names.get(setId) ?? 'Removed set'}</td>
+                <td className="py-1 pr-2 text-right">{describeEngagementCount(counts.picks, minCount)}</td>
+                <td className="py-1 text-right">{describeEngagementCount(counts.reminders, minCount)}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );
