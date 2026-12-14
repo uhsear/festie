@@ -260,6 +260,22 @@ export default function AdminAuditScreen() {
         })}
       </View>
 
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) },
+        ]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={t.colors.accent.aqua}
+            colors={[t.colors.accent.aqua]}
+          />
+        }
+      >
       <View style={styles.searchBox}>
         <FilterInput
           label="Search the audit log"
@@ -319,163 +335,150 @@ export default function AdminAuditScreen() {
         <Text style={styles.rowHint}>Exports the rows that match your filters, up to 1,000.</Text>
       </View>
 
-      {loading ? (
-        <LoadingState label="Loading audit log" />
-      ) : error ? (
-        <LoadErrorState
-          title="Couldn't load audit log"
-          message={error}
-          action={{ label: 'Try again', onPress: onRefresh }}
-        />
-      ) : (
-        <ScrollView
-          contentContainerStyle={[
-            styles.scroll,
-            { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) },
-          ]}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={t.colors.accent.aqua}
-              colors={[t.colors.accent.aqua]}
-            />
-          }
-        >
-          <SectionLabel>
-            {entries.length > 0
-              ? `${entries.length} entries${isPrevAvailable || nextCursor ? ' (page)' : ''}`
-              : 'No entries'}
-          </SectionLabel>
+        {loading ? (
+          <LoadingState label="Loading audit log" />
+        ) : error ? (
+          <LoadErrorState
+            title="Couldn't load audit log"
+            message={error}
+            action={{ label: 'Try again', onPress: onRefresh }}
+          />
+        ) : (
+          <>
+            <SectionLabel>
+              {entries.length > 0
+                ? `${entries.length} entries${isPrevAvailable || nextCursor ? ' (page)' : ''}`
+                : 'No entries'}
+            </SectionLabel>
 
-          {entries.length === 0 ? (
-            <View style={styles.card}>
-              <View style={styles.row}>
-                <Text style={styles.rowHint}>
-                  {hasActiveFilters
-                    ? 'No entries match the current filters.'
-                    : scope === 'admin'
-                      ? 'No admin actions yet. Role changes, deletes and imports appear here.'
-                      : 'No audit entries found.'}
-                </Text>
+            {entries.length === 0 ? (
+              <View style={styles.card}>
+                <View style={styles.row}>
+                  <Text style={styles.rowHint}>
+                    {hasActiveFilters
+                      ? 'No entries match the current filters.'
+                      : scope === 'admin'
+                        ? 'No admin actions yet. Role changes, deletes and imports appear here.'
+                        : 'No audit entries found.'}
+                  </Text>
+                </View>
               </View>
-            </View>
-          ) : (
-            <View style={styles.card}>
-              {entries.map((entry, i) => {
-                const isExpanded = expandedIds.has(entry.id);
-                const isLast = i === entries.length - 1;
-                return (
-                  <View key={entry.id ?? i}>
-                    <Pressable
-                      style={[styles.row, !isLast && styles.rowDivider]}
-                      onPress={() => toggleExpand(entry.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${auditActionLabel(entry.action)} by ${entry.actorUsername ?? 'System'}, ${timeAgoFromIso(entry.createdAt)}. ${isExpanded ? 'Collapse' : 'Expand'} details.`}
-                      accessibilityState={{ expanded: isExpanded }}
-                    >
-                      <View style={styles.rowBody}>
-                        <Text style={styles.rowTitle} numberOfLines={isExpanded ? undefined : 1}>
-                          {auditActionLabel(entry.action)}
-                        </Text>
-                        <Text style={styles.rowHint} numberOfLines={1}>
-                          {`${entry.actorUsername ?? 'System'}${entry.targetLabel ? ` · ${entry.targetLabel}` : ''} · ${timeAgoFromIso(entry.createdAt)}`}
-                        </Text>
-                        {isExpanded ? (
-                          <View style={styles.detailBox}>
-                            {describeAuditChanges(entry.details).map((c) => (
-                              <Text key={c.field} style={styles.detailLine} selectable>
-                                {`${c.label}: ${c.before} to ${c.after}`}
-                              </Text>
-                            ))}
-                            {entry.requestId ? (
+            ) : (
+              <View style={styles.card}>
+                {entries.map((entry, i) => {
+                  const isExpanded = expandedIds.has(entry.id);
+                  const isLast = i === entries.length - 1;
+                  return (
+                    <View key={entry.id ?? i}>
+                      <Pressable
+                        style={[styles.row, !isLast && styles.rowDivider]}
+                        onPress={() => toggleExpand(entry.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${auditActionLabel(entry.action)}${entry.status !== 'success' ? ' (failed)' : ''} by ${entry.actorUsername ?? 'System'}, ${timeAgoFromIso(entry.createdAt)}. ${isExpanded ? 'Collapse' : 'Expand'} details.`}
+                        accessibilityState={{ expanded: isExpanded }}
+                      >
+                        <View style={styles.rowBody}>
+                          <Text style={styles.rowTitle} numberOfLines={isExpanded ? undefined : 1}>
+                            {auditActionLabel(entry.action)}
+                          </Text>
+                          <Text style={styles.rowHint} numberOfLines={1}>
+                            {`${entry.actorUsername ?? 'System'}${entry.targetLabel ? ` · ${entry.targetLabel}` : ''} · ${timeAgoFromIso(entry.createdAt)}${entry.status !== 'success' ? ' · Failed' : ''}`}
+                          </Text>
+                          {isExpanded ? (
+                            <View style={styles.detailBox}>
+                              {describeAuditChanges(entry.details).map((c) => (
+                                <Text key={c.field} style={styles.detailLine} selectable>
+                                  {`${c.label}: ${c.before} to ${c.after}`}
+                                </Text>
+                              ))}
+                              {entry.requestId ? (
+                                <Text style={styles.detailLine} selectable>
+                                  {`Request ID: ${entry.requestId}`}
+                                </Text>
+                              ) : null}
+                              {entry.targetId ? (
+                                <Text style={styles.detailLine} selectable>
+                                  <Text style={styles.detailKey}>Target: </Text>
+                                  {entry.targetType ? `${entry.targetType} ` : ''}
+                                  {entry.targetId}
+                                </Text>
+                              ) : null}
+                              {entry.actorId ? (
+                                <Text style={styles.detailLine} selectable>
+                                  <Text style={styles.detailKey}>Actor ID: </Text>
+                                  {entry.actorId}
+                                </Text>
+                              ) : null}
                               <Text style={styles.detailLine} selectable>
-                                {`Request ID: ${entry.requestId}`}
+                                <Text style={styles.detailKey}>Timestamp: </Text>
+                                {new Date(entry.createdAt).toLocaleString()}
                               </Text>
-                            ) : null}
-                            {entry.targetId ? (
-                              <Text style={styles.detailLine} selectable>
-                                <Text style={styles.detailKey}>Target: </Text>
-                                {entry.targetType ? `${entry.targetType} ` : ''}
-                                {entry.targetId}
-                              </Text>
-                            ) : null}
-                            {entry.actorId ? (
-                              <Text style={styles.detailLine} selectable>
-                                <Text style={styles.detailKey}>Actor ID: </Text>
-                                {entry.actorId}
-                              </Text>
-                            ) : null}
-                            <Text style={styles.detailLine} selectable>
-                              <Text style={styles.detailKey}>Timestamp: </Text>
-                              {new Date(entry.createdAt).toLocaleString()}
-                            </Text>
-                            {entry.details ? (
-                              <Text style={styles.detailLine} selectable>
-                                <Text style={styles.detailKey}>Details: </Text>
-                                {JSON.stringify(entry.details, null, 2)}
-                              </Text>
-                            ) : null}
-                          </View>
-                        ) : null}
-                      </View>
-                      <Ionicons
-                        name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                        size={t.iconSize.sm}
-                        color={t.colors.text.muted}
-                        accessibilityElementsHidden
-                        importantForAccessibility="no-hide-descendants"
-                      />
-                    </Pressable>
-                  </View>
-                );
-              })}
-            </View>
-          )}
+                              {entry.details ? (
+                                <Text style={styles.detailLine} selectable>
+                                  <Text style={styles.detailKey}>Details: </Text>
+                                  {JSON.stringify(entry.details, null, 2)}
+                                </Text>
+                              ) : null}
+                            </View>
+                          ) : null}
+                        </View>
+                        <Ionicons
+                          name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                          size={t.iconSize.sm}
+                          color={t.colors.text.muted}
+                          accessibilityElementsHidden
+                          importantForAccessibility="no-hide-descendants"
+                        />
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
 
-          {/* Pagination controls */}
-          {(isPrevAvailable || nextCursor) ? (
-            <View style={styles.paginationRow}>
-              <TouchableOpacity
-                style={[styles.pageBtn, !isPrevAvailable && styles.pageBtnDisabled]}
-                onPress={goPrev}
-                disabled={!isPrevAvailable}
-                accessibilityRole="button"
-                accessibilityLabel="Previous page"
-                accessibilityState={{ disabled: !isPrevAvailable }}
-              >
-                <Ionicons
-                  name="chevron-back"
-                  size={t.iconSize.sm}
-                  color={isPrevAvailable ? t.colors.accent.aqua : t.colors.text.muted}
-                />
-                <Text style={[styles.pageBtnLabel, !isPrevAvailable && styles.pageBtnLabelDisabled]}>
-                  Prev
-                </Text>
-              </TouchableOpacity>
+            {/* Pagination controls */}
+            {(isPrevAvailable || nextCursor) ? (
+              <View style={styles.paginationRow}>
+                <TouchableOpacity
+                  style={[styles.pageBtn, !isPrevAvailable && styles.pageBtnDisabled]}
+                  onPress={goPrev}
+                  disabled={!isPrevAvailable}
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous page"
+                  accessibilityState={{ disabled: !isPrevAvailable }}
+                >
+                  <Ionicons
+                    name="chevron-back"
+                    size={t.iconSize.sm}
+                    color={isPrevAvailable ? t.colors.accent.aqua : t.colors.text.muted}
+                  />
+                  <Text style={[styles.pageBtnLabel, !isPrevAvailable && styles.pageBtnLabelDisabled]}>
+                    Prev
+                  </Text>
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[styles.pageBtn, !nextCursor && styles.pageBtnDisabled]}
-                onPress={goNext}
-                disabled={!nextCursor}
-                accessibilityRole="button"
-                accessibilityLabel="Next page"
-                accessibilityState={{ disabled: !nextCursor }}
-              >
-                <Text style={[styles.pageBtnLabel, !nextCursor && styles.pageBtnLabelDisabled]}>
-                  Next
-                </Text>
-                <Ionicons
-                  name="chevron-forward"
-                  size={t.iconSize.sm}
-                  color={nextCursor ? t.colors.accent.aqua : t.colors.text.muted}
-                />
-              </TouchableOpacity>
-            </View>
-          ) : null}
-        </ScrollView>
-      )}
+                <TouchableOpacity
+                  style={[styles.pageBtn, !nextCursor && styles.pageBtnDisabled]}
+                  onPress={goNext}
+                  disabled={!nextCursor}
+                  accessibilityRole="button"
+                  accessibilityLabel="Next page"
+                  accessibilityState={{ disabled: !nextCursor }}
+                >
+                  <Text style={[styles.pageBtnLabel, !nextCursor && styles.pageBtnLabelDisabled]}>
+                    Next
+                  </Text>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={t.iconSize.sm}
+                    color={nextCursor ? t.colors.accent.aqua : t.colors.text.muted}
+                  />
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -604,7 +607,6 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.accent.aqua,
   },
   searchBox: {
-    paddingHorizontal: t.spacing[4],
     paddingBottom: t.spacing[3],
     gap: t.spacing[2],
   },
