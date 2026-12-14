@@ -269,14 +269,16 @@ function FriendPicksInner() {
             type="button"
             variant="primary" size="sm"
             isLoading={switching}
-            onClick={() => {
+            onClick={async () => {
               if (switching) return;
               setSwitching(true);
-              useFestivalStore
-                .getState()
-                .selectFestival(payload.festivalId)
-                .catch((err: unknown) => toastError(err, "Couldn't switch festivals. Try again."))
-                .finally(() => setSwitching(false));
+              try {
+                await useFestivalStore.getState().selectFestival(payload.festivalId);
+              } catch (err) {
+                toastError(err, "Couldn't switch festivals. Try again.");
+              } finally {
+                setSwitching(false);
+              }
             }}
           >
             {`Switch to ${festivalName}`}

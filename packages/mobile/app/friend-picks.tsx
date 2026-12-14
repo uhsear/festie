@@ -239,15 +239,15 @@ export default function FriendPicksScreen() {
         label={`Switch to ${festivalName}`}
         size="sm"
         loading={switching}
-        onPress={() => {
+        onPress={async () => {
           setSwitching(true);
-          useFestivalDataStore
-            .getState()
-            .selectFestival(payload.festivalId)
-            .catch((err: unknown) =>
-              useUIStore.getState().showToast(mapErrorToUserMessage(err, "Couldn't switch festivals. Try again."), { kind: 'error' }),
-            )
-            .finally(() => setSwitching(false));
+          try {
+            await useFestivalDataStore.getState().selectFestival(payload.festivalId);
+          } catch (err) {
+            useUIStore.getState().showToast(mapErrorToUserMessage(err, "Couldn't switch festivals. Try again."), { kind: 'error' });
+          } finally {
+            setSwitching(false);
+          }
         }}
       />
     </View>
