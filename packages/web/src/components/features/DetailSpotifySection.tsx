@@ -24,7 +24,7 @@ export default function DetailSpotifySection({ status, preview, spotifyUrl, visi
           size="sm"
           type="button"
           onClick={onToggle}
-          disabled={!ready}
+          isLoading={!ready}
           aria-expanded={open}
           icon={
             open ? (
@@ -34,7 +34,7 @@ export default function DetailSpotifySection({ status, preview, spotifyUrl, visi
             )
           }
         >
-          {open ? 'Hide player' : 'Listen'}
+          {open ? 'Hide player' : ready ? 'Listen' : 'Loading player'}
         </Button>
       )}
       {status === 'offline' && <p className="text-sm text-text-secondary">Listening needs signal.</p>}
@@ -60,7 +60,7 @@ export default function DetailSpotifySection({ status, preview, spotifyUrl, visi
             rel="noopener noreferrer"
             className={linkClass}
           >
-            Open Spotify ↗
+            Open Spotify <span aria-hidden="true">↗</span>
           </a>
         </div>
       )}

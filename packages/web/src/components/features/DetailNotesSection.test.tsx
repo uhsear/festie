@@ -17,6 +17,11 @@ describe('DetailNotesSection', () => {
     expect(screen.queryByText('Personal Notes')).not.toBeInTheDocument();
   });
 
+  it('exposes the crew note title as a heading', () => {
+    render(<DetailNotesSection {...defaultProps} />);
+    expect(screen.getByRole('heading', { level: 2, name: LABEL })).toBeInTheDocument();
+  });
+
   it('displays the crew note value', () => {
     render(<DetailNotesSection {...defaultProps} crewNote="VIP area" />);
     expect(screen.getByLabelText(LABEL)).toHaveValue('VIP area');

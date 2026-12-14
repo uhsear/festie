@@ -73,6 +73,7 @@ import SpotifyAttribution from '../../components/SpotifyAttribution';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
+import LiveBadge from '../../components/LiveBadge';
 import RatingButtons from '../../components/RatingButtons';
 import ClashPrompt from '../../components/ClashPrompt';
 import ArtistSheetHost from '../../components/ArtistSheetHost';
@@ -194,6 +195,8 @@ export default function SetDetailScreen() {
   const [resolveFailed, setResolveFailed] = useState(false);
   // A network error is not a missing set: offer a retry instead of "Set not found".
   const [resolveOffline, setResolveOffline] = useState(false);
+  // Only a 404 means the set is gone. A 5xx or timeout is transient, so it gets a retry too (web set.tsx parity).
+  const [resolveError, setResolveError] = useState(false);
   const [resolveAttempt, setResolveAttempt] = useState(0);
   const resolveTried = useRef(false);
   useEffect(() => {
@@ -212,7 +215,9 @@ export default function SetDetailScreen() {
           setResolveFailed(true);
         }
       } catch (err) {
-        if ((err as { isNetworkError?: boolean })?.isNetworkError) setResolveOffline(true);
+        const e = err as { isNetworkError?: boolean; status?: number } | null;
+        if (e?.isNetworkError) setResolveOffline(true);
+        else if (e?.status !== 404) setResolveError(true);
         setResolveFailed(true);
       }
     })();
@@ -261,7 +266,9 @@ export default function SetDetailScreen() {
   );
   const timeZone = resolveFestivalTimeZone(currentFestival);
   const status = set ? getSetStatus(set, new Date(nowMs), days, timeZone) : null;
-  const whenLine = set ? formatSetWhen(set, days, status) : '';
+  // Live, soon and upcoming ride the badge beside the stage pill, so only an ended set keeps its word in the line.
+  const whenLine = set ? formatSetWhen(set, days, status?.status === 'past' ? status : null) : '';
+  const badgeStatus = status?.status === 'live' || status?.status === 'soon' || status?.status === 'upcoming' ? status : null;
   const myPick = set ? getMyPick(set.id) : undefined;
   const mustSeeLead = useNotificationPrefsStore((s) => s.prefs.mustSeeReminderMinutes);
   const { minutes: myReminder, isDefault: reminderIsDefault } = reminderLeadForSet(
@@ -271,7 +278,7 @@ export default function SetDetailScreen() {
     mustSeeLead,
   );
 
-  const allGenres = useMemo(() => [...new Set((set?.artists || []).flatMap((a) => a.genres || []))].slice(0, 6), [set]);
+  const allGenres = useMemo(() => [...new Set((set?.artists || []).flatMap((a) => a.genres || []))], [set]);
 
   const artistLinks = useMemo(() => (set ? getSetLinks(set) : []), [set]);
   const isB2B = (set?.artists?.length ?? 0) > 1;
@@ -471,20 +478,25 @@ export default function SetDetailScreen() {
         </View>
       );
     }
-    if (resolveOffline) {
+    if (resolveOffline || resolveError) {
       return (
         <View style={styles.container}>
           <CloseButton onPress={dismiss} style={[styles.floatingClose, { top: topInset }]} />
           <LoadErrorState
-            title="You're offline"
-            message="This set link needs signal to open. Try again once you're back online."
-            illustration="offline"
+            title={resolveOffline ? "You're offline" : "Couldn't open this set"}
+            message={
+              resolveOffline
+                ? "This set link needs signal to open. Try again once you're back online."
+                : 'Something went wrong on our end. Try again in a moment.'
+            }
+            illustration={resolveOffline ? 'offline' : 'loadError'}
             action={{
               label: 'Try again',
               onPress: () => {
                 resolveTried.current = false;
                 setResolveFailed(false);
                 setResolveOffline(false);
+                setResolveError(false);
                 setResolveAttempt((n) => n + 1);
               },
             }}
@@ -498,12 +510,24 @@ export default function SetDetailScreen() {
         <EmptyState
           icon="alert-circle-outline"
           title="Set not found"
-          message="This set isn't loaded. Go back to the schedule and open it again."
+          message="That set link is no longer available."
           action={{ label: 'Back to schedule', onPress: dismiss }}
         />
       </View>
     );
   }
+
+  // An ended set leads with its rating; a live one rates after its pick and clash (web DetailPanel order).
+  const ratingBlock =
+    currentProfile && currentFestival && hasSetStarted(set, currentFestival, days) ? (
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel} accessibilityRole="header">
+          Rate this set
+        </Text>
+        <RatingButtons setId={set.id} festivalId={currentFestival.id} />
+      </View>
+    ) : null;
+  const ended = status?.status === 'past';
 
   return (
     <View style={styles.container} accessibilityViewIsModal testID="set-sheet">
@@ -540,11 +564,16 @@ export default function SetDetailScreen() {
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
-        {/* Stage pill */}
-        <View style={[styles.stagePill, { backgroundColor: stageColor + '25' }]}>
-          <Text style={[styles.stageText, { color: stageTextColor }]} numberOfLines={1}>
-            {stageName}
-          </Text>
+        {/* Stage pill and the live / countdown badge */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.spacing[2] }}>
+          <View style={[styles.stagePill, { backgroundColor: stageColor + '25' }]}>
+            <Text style={[styles.stageText, { color: stageTextColor }]} numberOfLines={1}>
+              {stageName}
+            </Text>
+          </View>
+          {badgeStatus ? (
+            <LiveBadge status={badgeStatus.status} label={badgeStatus.status === 'live' ? 'Live now' : badgeStatus.label} />
+          ) : null}
         </View>
 
         {/* Artist header: small avatar beside the name keeps the pick buttons in the half-height detent. */}
@@ -565,10 +594,13 @@ export default function SetDetailScreen() {
           </View>
         </View>
         {spotifyAttribution ? <SpotifyAttribution href={spotifyAttribution.href} /> : null}
+        {ended ? ratingBlock : null}
         {/* Priority picker: guests pick on this device */}
         {canPick ? (
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>Your pick</Text>
+            <Text style={styles.sectionLabel} accessibilityRole="header">
+              Your pick
+            </Text>
             <View style={styles.priorityRow}>
               {PRIORITY_BUTTONS.map((option) => {
                 const active = myPick === option.value;
@@ -622,6 +654,25 @@ export default function SetDetailScreen() {
             ) : null}
           </View>
         ) : null}
+        {/* Single conflict card (DC3 Option A). ClashPrompt IS the merged
+              card — it names both acts and offers per-pair Keep/Switch actions
+              ("Keep {other}" clears the current pick = a Switch). The passive
+              "N scheduling conflicts" box that used to sit below was the
+              duplicate coral surface and has been removed. ClashPrompt also keeps a
+              quiet "Clashes with" line after "Keep both". */}
+        {conflicts.length > 0 ? (
+          <ClashPrompt
+            currentSet={set}
+            conflicts={conflicts}
+            b2bSeparator={b2bSeparator}
+            days={days}
+            timeZone={timeZone}
+            stages={stages}
+            getPriority={getMyPick}
+            onClear={handleClashClear}
+          />
+        ) : null}
+        {!ended ? ratingBlock : null}
 
         <Text style={styles.time}>{whenLine}</Text>
         {move ? (
@@ -670,7 +721,7 @@ export default function SetDetailScreen() {
         ) : null}
 
         {/* Reminder and note / guest sign-in prompt */}
-        {user ? (
+        {user && currentProfile ? (
           <>
             <View style={styles.section}>
               <TouchableOpacity
@@ -782,14 +833,16 @@ export default function SetDetailScreen() {
                             accessibilityRole="button"
                           >
                             <Text style={styles.statusActionText}>
-                              {deliveryProblem === 'denied' ? 'Open settings' : 'Open Account'}
+                              {deliveryProblem === 'denied' ? 'Open Settings' : 'Turn on in More'}
                             </Text>
                           </TouchableOpacity>
                         </View>
                       ) : null}
                     </>
                   ) : null}
-                  <Text style={styles.sectionLabel}>Your note</Text>
+                  <Text style={styles.sectionLabel} accessibilityRole="header">
+                    Your note
+                  </Text>
                   <TextInput
                     style={styles.noteInput}
                     value={personal.value}
@@ -804,6 +857,8 @@ export default function SetDetailScreen() {
               ) : null}
             </View>
           </>
+        ) : user ? (
+          <Text style={styles.joinCopy}>{GUEST_PROMPT_COPY.joinForNotes}</Text>
         ) : (
           <View style={styles.joinBox}>
             <Text style={styles.joinCopy}>{GUEST_PROMPT_COPY.setSheet}</Text>
@@ -822,9 +877,17 @@ export default function SetDetailScreen() {
                 disabled={spotifyStatus === 'loading'}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityState={{ expanded: spotifyOpen, disabled: spotifyStatus === 'loading' }}
+                accessibilityState={{
+                  expanded: spotifyOpen,
+                  disabled: spotifyStatus === 'loading',
+                  busy: spotifyStatus === 'loading',
+                }}
                 accessibilityLabel={
-                  spotifyOpen ? 'Hide player' : `Listen to ${preview?.artistName ?? spotifyArtist.name}`
+                  spotifyStatus === 'loading'
+                    ? 'Loading player'
+                    : spotifyOpen
+                      ? 'Hide player'
+                      : `Listen to ${preview?.artistName ?? spotifyArtist.name}`
                 }
               >
                 <Ionicons name="musical-note" size={t.iconSize.sm} color={t.colors.accent.aqua} />
@@ -844,6 +907,7 @@ export default function SetDetailScreen() {
               <View style={[styles.spotifyEmbed, { height: preview?.embedType === 'track' ? 152 : 352 }]}>
                 <WebView
                   source={{ uri: embedUrl }}
+                  accessibilityLabel={`Spotify player for ${preview?.artistName ?? spotifyArtist.name}`}
                   style={styles.spotifyWebView}
                   allowsInlineMediaPlayback
                   mediaPlaybackRequiresUserAction={false}
@@ -884,33 +948,6 @@ export default function SetDetailScreen() {
                 <Text style={styles.linkText}>Open in Spotify</Text>
               </TouchableOpacity>
             ) : null}
-          </View>
-        ) : null}
-
-        {/* Single conflict card (DC3 Option A). ClashPrompt IS the merged
-              card — it names both acts and offers per-pair Keep/Switch actions
-              ("Keep {other}" clears the current pick = a Switch). The passive
-              "N scheduling conflicts" box that used to sit below was the
-              duplicate coral surface and has been removed. ClashPrompt also keeps a
-              quiet "Clashes with" line after "Keep both". */}
-        {conflicts.length > 0 ? (
-          <ClashPrompt
-            currentSet={set}
-            conflicts={conflicts}
-            b2bSeparator={b2bSeparator}
-            days={days}
-            timeZone={timeZone}
-            stages={stages}
-            getPriority={getMyPick}
-            onClear={handleClashClear}
-          />
-        ) : null}
-
-        {/* Ratings — only once the set has started (web parity). */}
-        {currentProfile && currentFestival && hasSetStarted(set, currentFestival, days) ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>Rate this set</Text>
-            <RatingButtons setId={set.id} festivalId={currentFestival.id} />
           </View>
         ) : null}
 
@@ -959,7 +996,9 @@ export default function SetDetailScreen() {
 
         {/* Who's going */}
         <View style={styles.section}>
-          <Text style={styles.sectionLabel}>{whoTitle}</Text>
+          <Text style={styles.sectionLabel} accessibilityRole="header">
+            {whoTitle}
+          </Text>
           {othersList.map((o) => {
             // F27: the priority tier must not be color-only. The dot keeps the
             // color; a label + matching icon carry the same signal for
@@ -991,6 +1030,14 @@ export default function SetDetailScreen() {
               </View>
             );
           })}
+          {othersList.length === 0 && othersTotal === 0 && crewNotes.length === 0 ? (
+            <Text style={styles.statusText}>When friends pick this set, they show up here.</Text>
+          ) : null}
+          {crewNotes.length > 0 ? (
+            <Text style={styles.sectionLabel} accessibilityRole="header">
+              Crew Notes
+            </Text>
+          ) : null}
           {crewNotes.map((n, i) => (
             <View key={`note-${i}`} style={styles.crewNoteRow}>
               <Text style={styles.crewNoteName}>{n.name}</Text>
@@ -1004,7 +1051,9 @@ export default function SetDetailScreen() {
         {/* Crew note */}
         {currentProfile ? (
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>Crew note (your crew sees this)</Text>
+            <Text style={styles.sectionLabel} accessibilityRole="header">
+              Crew note (your crew sees this)
+            </Text>
             <TextInput
               style={styles.noteInput}
               value={crew.value}

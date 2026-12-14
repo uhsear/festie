@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { read } from './read-source';
+
+describe('set sheet design sweep round 2', () => {
+  const src = read('app/set/[setId].tsx');
+
+  it('offers a retry for a non-404 resolve failure and keeps "not found" for 404', () => {
+    expect(src).toContain('setResolveError(true)');
+    expect(src).toContain('e?.status !== 404');
+    expect(src).toContain('resolveOffline || resolveError');
+    expect(src).toContain('message="That set link is no longer available."');
+    expect(src).not.toContain("This set isn't loaded");
+  });
+
+  it('names the pref-off action like the tab and web', () => {
+    expect(src).toContain("'Turn on in More'");
+    expect(src).not.toContain('Open Account');
+    expect(src).toContain("'Open Settings'");
+  });
+
+  it('shows the join line to a signed-in user without a profile', () => {
+    expect(src).toContain('{user && currentProfile ? (');
+    expect(src).toContain('GUEST_PROMPT_COPY.joinForNotes');
+  });
+
+  it('puts the clash card and rating next to the pick row, rating first once ended', () => {
+    expect(src.indexOf('{ended ? ratingBlock : null}')).toBeLessThan(src.indexOf('Priority picker'));
+    expect(src.indexOf('<ClashPrompt')).toBeGreaterThan(src.indexOf('Priority picker'));
+    expect(src.indexOf('<ClashPrompt')).toBeLessThan(src.indexOf('<Text style={styles.time}>'));
+    expect(src.indexOf('{!ended ? ratingBlock : null}')).toBeLessThan(src.indexOf('<Text style={styles.time}>'));
+  });
+
+  it('renders the live badge beside the stage pill', () => {
+    expect(src).toContain("import LiveBadge from '../../components/LiveBadge'");
+    expect(src).toContain('<LiveBadge');
+  });
+
+  it('marks section labels as headings and labels the player', () => {
+    for (const label of ['Your pick', 'Your note', 'Rate this set', 'Crew Notes', 'Crew note (your crew sees this)']) {
+      expect(src).toMatch(new RegExp(`accessibilityRole="header">\\s*${label.replace(/[()]/g, '\\$&')}\\s*</Text>`));
+    }
+    expect(src).toContain('Spotify player for');
+    expect(src).toContain("'Loading player'");
+  });
+});

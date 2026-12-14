@@ -32,7 +32,7 @@ const priColors: Record<string, string> = {
 export default function DetailCrewSection({ title, others, crewNotes, canViewAs, onViewAs }: Props) {
   return (
     <div className="mb-6">
-      <div className="text-xs font-bold text-text-secondary mb-2.5 uppercase tracking-[1px]">{title}</div>
+      <h2 className="m-0 text-xs font-bold text-text-secondary mb-2.5 uppercase tracking-[1px]">{title}</h2>
       {others.length === 0 && crewNotes.length === 0 && (
         // Ends the sheet on a sentence, not a bare heading that reads as a list still loading.
         <p className="m-0 text-[length:var(--font-size-14)] text-text-muted">
@@ -87,7 +87,7 @@ export default function DetailCrewSection({ title, others, crewNotes, canViewAs,
 
       {crewNotes.length > 0 && (
         <div className="border-t border-glass-border py-2">
-          <div className="mb-1.5 text-xs font-semibold text-accent-aqua">Crew Notes</div>
+          <h3 className="m-0 mb-1.5 text-xs font-semibold text-accent-aqua">Crew Notes</h3>
           {crewNotes.map((cn) => (
             <div key={cn.name} className="py-1 text-[length:var(--font-size-14)]">
               <strong className="text-text-secondary">{cn.name + ': '}</strong>

@@ -220,9 +220,9 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
   const ratingBlock =
     currentProfile && currentFestival && hasSetStarted(set, currentFestival, festivalDays) ? (
       <div className="mx-0 text-center">
-        <div className="mb-2 text-[length:var(--font-size-12)] uppercase tracking-wide text-text-muted">
+        <h2 className="m-0 mb-2 text-[length:var(--font-size-12)] font-normal uppercase tracking-wide text-text-muted">
           Rate this set
-        </div>
+        </h2>
         <RatingButtons setId={set.id} festivalId={currentFestival.id} showCaption={false} />
       </div>
     ) : null;
