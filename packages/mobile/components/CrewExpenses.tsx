@@ -448,7 +448,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
       {totalPlanned > 0 ? (
         <View style={styles.statBox}>
           <Text style={styles.statLabel}>Planned (budget)</Text>
-          <Text style={[styles.statValue, styles.balancePositive, styles.tabularNums]}>
+          <Text style={[styles.statValue, styles.plannedTotal, styles.tabularNums]}>
             {formatAmount(totalPlanned, currency)}
           </Text>
         </View>
@@ -469,7 +469,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                 activeOpacity={0.8}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                accessibilityLabel={`Show ${v} expenses`}
+                accessibilityLabel={`${v.charAt(0).toUpperCase() + v.slice(1)}, show ${v} expenses`}
               >
                 <Text
                   style={[styles.filterTabText, active && styles.filterTabTextActive]}
@@ -541,7 +541,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     activeOpacity={0.8}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
-                    accessibilityLabel={`Show ${v === 'fewest' ? 'fewest payments' : "everyone's balance"}`}
+                    accessibilityLabel={v === 'fewest' ? 'Fewest payments, show fewest payments' : "Everyone's balance, show everyone's balance"}
                   >
                     <Text style={[styles.settleToggleText, active && styles.settleToggleTextActive]}>
                       {v === 'fewest' ? 'Fewest payments' : "Everyone's balance"}
@@ -595,7 +595,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                         accessibilityLabel={`I've paid ${s.toName}. Record the payment`}
                       >
                         <Ionicons name="cash-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
-                        <Text style={styles.settleButtonText}>I've paid {s.toName}</Text>
+                        <Text style={styles.settleButtonText}>I've paid {s.toName} </Text>
                       </TouchableOpacity>
                     </View>
                   );
@@ -621,7 +621,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     >
                       <Ionicons name="notifications-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
                       <Text style={styles.settleButtonText}>
-                        {remindedUserIds.has(s.fromUserId) ? 'Reminded today' : `Remind ${s.fromName}`}
+                        {remindedUserIds.has(s.fromUserId) ? 'Reminded today' : `Remind ${s.fromName}`}{' '}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -1043,7 +1043,10 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.accent.aqua,
   },
   balanceNegative: {
-    color: t.colors.accent.coral,
+    color: t.colors.text.danger,
+  },
+  plannedTotal: {
+    color: t.colors.text.primary,
   },
   filterRow: {
     flexDirection: 'row',
@@ -1057,6 +1060,8 @@ const useStyles = makeStyles((t) => ({
   filterTab: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.default,
   },
@@ -1074,6 +1079,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
+    minHeight: 44,
     paddingVertical: t.spacing[1],
   },
   plannedToggleText: {
@@ -1138,6 +1144,8 @@ const useStyles = makeStyles((t) => ({
     flexGrow: 1,
     flexShrink: 1,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     paddingHorizontal: t.spacing[2],
     paddingVertical: t.spacing[1],
     borderRadius: t.radii.default,
@@ -1218,6 +1226,7 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.accent.aqua,
   },
   settleButtonText: {
+    flexShrink: 1,
     ...typeStyle('caption'),
     color: t.colors.accent.aqua,
   },
@@ -1295,6 +1304,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
+    minHeight: 44,
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.pill,

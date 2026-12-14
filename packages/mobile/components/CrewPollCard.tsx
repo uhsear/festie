@@ -152,15 +152,13 @@ export default function CrewPollCard({
         return (
           <Animated.View key={`${poll.id}-${i}`} entering={optionEntering}>
             <TouchableOpacity
-              style={[styles.optionButton, isMine && styles.optionButtonMine]}
+              style={[styles.optionButton, isWinning && styles.optionButtonWinning, isMine && styles.optionButtonMine]}
               onPress={() => onVote(i)}
               disabled={voting || isClosed}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityState={{ disabled: isClosed }}
-              accessibilityLabel={
-                isClosed ? `${text}, ${pct} percent${tail} (poll ended)` : `Vote for ${text}, ${pct} percent${tail}`
-              }
+              accessibilityState={{ disabled: isClosed, selected: isMine }}
+              accessibilityLabel={`${isClosed ? '' : 'Vote for '}${text}, ${pct} percent${tail}${isMine ? ', your vote' : ''}${isWinning ? ', leading' : ''}${isClosed ? ' (poll ended)' : ''}`}
             >
               {/* R26: animated width bar */}
               <PollBarFill
@@ -215,7 +213,6 @@ export default function CrewPollCard({
           onPress={onNudge}
           style={styles.actionRow}
           activeOpacity={0.7}
-          hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
           accessibilityRole="button"
           accessibilityLabel={`Remind ${waitingOn} ${waitingOn === 1 ? 'person' : 'people'}`}
         >
@@ -231,7 +228,6 @@ export default function CrewPollCard({
           onPress={onEnd}
           style={styles.actionRow}
           activeOpacity={0.7}
-          hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
           accessibilityRole="button"
           accessibilityLabel="End poll"
         >
@@ -274,11 +270,18 @@ const useStyles = makeStyles((t) => ({
   optionButton: {
     position: 'relative',
     overflow: 'hidden',
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: t.radii.default,
     borderWidth: 1,
     // R2 hairline: neutral white 0.08 separator (was border.default 0.06).
     borderColor: t.colors.glass.border,
     backgroundColor: t.colors.bg.input,
+  },
+  // Non-colour cue for the leading option, matching web's dashed border.
+  optionButtonWinning: {
+    borderStyle: 'dashed',
+    borderColor: t.colors.accent.aqua,
   },
   optionButtonMine: {
     borderColor: t.colors.accent.aqua,
@@ -293,7 +296,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.ring.aqua,
   },
   optionFillWinning: {
-    backgroundColor: t.colors.ring.coral,
+    backgroundColor: t.colors.ring.aqua,
   },
   optionContent: {
     flexDirection: 'row',
@@ -337,7 +340,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
-    paddingVertical: t.spacing[1],
+    minHeight: 44,
   },
   actionText: {
     ...typeStyle('caption'),

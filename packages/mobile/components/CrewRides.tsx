@@ -306,7 +306,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner }: CrewRidesP
                 onPress={pickTime}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel={time ? `Time ${formatClockTime(time)}` : 'Pick a time'}
+                accessibilityLabel={time ? `${formatClockTime(time)}, change time` : 'Time, pick a time'}
               >
                 <Text style={time ? styles.timeText : styles.timePlaceholder}>{time ? formatClockTime(time) : 'Time'}</Text>
               </TouchableOpacity>

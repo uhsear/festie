@@ -303,7 +303,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner }: CrewPack
                       style={styles.actionButton}
                       activeOpacity={0.8}
                       accessibilityRole="button"
-                      accessibilityLabel={`I'll bring ${item.label}`}
+                      accessibilityLabel={`I'll bring it: ${item.label}`}
                     >
                       <Text style={styles.actionText}>I'll bring it</Text>
                     </TouchableOpacity>
