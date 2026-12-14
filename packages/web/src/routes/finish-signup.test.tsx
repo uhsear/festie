@@ -47,6 +47,7 @@ describe('FinishSignupPage', () => {
     mockState = undefined;
     const { container } = render(<FinishSignupPage />);
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', replace: true }));
+    expect(mockToast).toHaveBeenCalledWith('Sign-up took too long. Start again.', 'error');
     expect(container).toBeEmptyDOMElement();
   });
 

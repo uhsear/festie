@@ -9,7 +9,8 @@ import { useToast } from '../lib/toastContext';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
-import AuthBrand from '../components/auth/AuthBrand';
+import AuthLayout from '../components/auth/AuthLayout';
+import InviteBanner from '../components/auth/InviteBanner';
 import { readSignupRef } from '../hooks/useFestivalLoader';
 import { cn } from '../lib/utils';
 
@@ -38,14 +39,19 @@ export default function FinishSignupPage() {
 
 function FinishSignupInner() {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const state = useLocation().state as (Partial<ProviderSignupPayload> & { next?: unknown }) | undefined;
   const payload = state?.signupToken ? (state as ProviderSignupPayload) : null;
   // Login's `next` (an invite or join link) rides along in router state; checked again like the search param.
   const next = safeReturnPath(state?.next) ?? undefined;
 
   useEffect(() => {
-    if (!payload) void navigate({ to: '/login', replace: true });
-  }, [payload, navigate]);
+    // A reload or back-button visit loses the router state; say why before leaving.
+    if (!payload) {
+      toast(PROVIDER_COPY.signupExpired, 'error');
+      void navigate({ to: '/login', replace: true });
+    }
+  }, [payload, navigate, toast]);
 
   if (!payload) return null;
   return <FinishForm payload={payload} next={next} />;
@@ -124,9 +130,9 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
   };
 
   return (
-    <>
-      <AuthBrand subtitle={PROVIDER_COPY.finishTitle} />
-      <p className="w-full max-w-[360px] mb-4 text-center text-text-secondary text-[length:var(--font-size-14)] relative z-[1]">
+    <AuthLayout subtitle={PROVIDER_COPY.finishTitle}>
+      <InviteBanner />
+      <p className="w-full max-w-[360px] mb-4 text-left text-text-secondary text-[length:var(--font-size-14)] relative z-[1]">
         {PROVIDER_COPY.finishBody}
       </p>
 
@@ -242,6 +248,6 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
           </Link>
         </div>
       </form>
-    </>
+    </AuthLayout>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearch } from '@tanstack/react-router';
 import { useAuth } from '@festie/shared';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -25,6 +25,12 @@ function ForgotPasswordPageInner() {
   const [submitted, setSubmitted] = useState(false);
   const [emailError, setEmailError] = useState('');
   const [serverError, setServerError] = useState('');
+  const successHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  // The submit button unmounts on success, so move focus to the new heading.
+  useEffect(() => {
+    if (submitted) successHeadingRef.current?.focus();
+  }, [submitted]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setEmail(e.target.value);
@@ -60,7 +66,7 @@ function ForgotPasswordPageInner() {
 
   return (
     <AuthLayout subtitle={AUTH_COPY.resetTitle}>
-      <div className="w-full max-w-sm">
+      <div className="w-full max-w-[360px]">
 
         {expired && !submitted && (
           <div
@@ -79,6 +85,7 @@ function ForgotPasswordPageInner() {
               label={AUTH_COPY.emailLabel}
               name="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={handleChange}
               error={emailError}
@@ -110,7 +117,7 @@ function ForgotPasswordPageInner() {
             </div>
 
             <div>
-              <h2 className="text-lg font-semibold text-text-primary mb-2">Check your email</h2>
+              <h2 ref={successHeadingRef} tabIndex={-1} className="text-lg font-semibold text-text-primary mb-2 focus:outline-none">Check your email</h2>
               <p className="text-text-muted text-sm mb-4">{AUTH_COPY.forgotSent(email)}</p>
               <p className="text-text-muted text-xs">{AUTH_COPY.forgotSentHint}</p>
             </div>
@@ -126,7 +133,7 @@ function ForgotPasswordPageInner() {
             i === 0 ? (
               <React.Fragment key={i}>
                 {part}
-                <a href={`mailto:${AUTH_COPY.supportEmail}`} className="text-accent-aqua underline underline-offset-2">
+                <a href={`mailto:${AUTH_COPY.supportEmail}`} className="text-accent-aqua underline underline-offset-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua">
                   {AUTH_COPY.supportEmail}
                 </a>
               </React.Fragment>
@@ -138,7 +145,7 @@ function ForgotPasswordPageInner() {
 
         {/* Back to login */}
         <div className="mt-6 text-center">
-          <Link to="/login" className="inline-flex items-center min-h-11 text-sm text-accent-aqua hover:opacity-75 transition-opacity">
+          <Link to="/login" className="inline-flex items-center min-h-11 text-sm text-accent-aqua underline underline-offset-2 hover:text-[var(--color-accent-aqua-hover)] rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua">
             {AUTH_COPY.backToSignIn}
           </Link>
         </div>
