@@ -2,6 +2,7 @@ import { createRef, useCallback, useLayoutEffect, useMemo, useRef, useState } fr
 import { useReducedMotion } from 'motion/react';
 import { ChevronLeft, ChevronRight, Share2 } from 'lucide-react';
 import type { WrapCard } from '@festie/shared/types';
+import { wrapCardShareText } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
 import PosterPreview from './PosterPreview';
@@ -113,7 +114,11 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
                   : { width: '100%' }
               }
             >
-              <PosterPreview ref={cardRefs[i]} width={layout.width}>
+              <PosterPreview
+                ref={cardRefs[i]}
+                width={layout.width}
+                label={wrapCardShareText(card, festivalName).replace(/\n/g, '. ')}
+              >
                 <WrapCardPoster card={card} festivalName={festivalName} byline={byline} />
               </PosterPreview>
             </div>

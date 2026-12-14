@@ -130,8 +130,8 @@ describe('RatePage', () => {
   it('links the full list from the flow, the All rated state and the empty state', async () => {
     renderPage();
     expect(await screen.findByRole('link', { name: 'See the full list' })).toHaveAttribute('href', '/caught?festival=f1');
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(screen.getByRole('link', { name: 'See the full list' })).toHaveAttribute('href', '/caught?festival=f1');
   });
 
@@ -181,7 +181,7 @@ describe('RatePage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Saw it' }));
     fireEvent.click(screen.getByText('rate-five'));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.getByText('Artist B')).toBeInTheDocument();
     expect(screen.queryByText('All rated')).toBeNull();
@@ -191,16 +191,16 @@ describe('RatePage', () => {
     mocks.unlocked = false;
     renderPage();
     await screen.findByText('Artist A');
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(screen.getByText('Artist B')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(screen.getByRole('link', { name: 'Back to picks' })).toHaveAttribute('href', '/picks');
   });
 
   it('does not say All rated when every set was moved past without a rating', async () => {
     renderPage();
     await screen.findByText('Artist A');
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     fireEvent.click(screen.getByRole('button', { name: 'Missed it' }));
     expect(screen.getByRole('heading', { name: "That's everything for now" })).toBeInTheDocument();
     expect(screen.queryByText('All rated')).toBeNull();

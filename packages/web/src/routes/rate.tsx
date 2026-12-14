@@ -9,6 +9,7 @@ import type { WrapPlannedSet, WrapResponse } from '@festie/shared/types';
 import { WRAP_STATE_COPY } from '@festie/shared/constants';
 import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, resolveStageColor, selectSetsToRate } from '@festie/shared/utils';
 import { CheckCircle2, Music } from 'lucide-react';
+import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
 import FestivalLoadError from '../components/features/FestivalLoadError';
 import Skeleton from '../components/ui/Skeleton';
@@ -93,7 +94,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     timer.current = setTimeout(() => setIndex((i) => i + 1), reduceMotion ? 0 : ADVANCE_DELAY_MS);
   }, [reduceMotion]);
 
-  // Clearing the pending auto-advance keeps a quick Next or Missed it from advancing twice.
+  // Clearing the pending auto-advance keeps a quick Skip or Missed it from advancing twice.
   const advance = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     setIndex((i) => i + 1);
@@ -206,7 +207,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
       </p>
       <div
         role="progressbar"
-        aria-label="Sets rated"
+        aria-label="Progress through sets"
         aria-valuemin={1}
         aria-valuemax={queue.length}
         aria-valuenow={index + 1}
@@ -253,13 +254,9 @@ function RateFlow({ festivalId }: { festivalId: string }) {
         )}
       </div>
       <div className="mt-4 flex justify-center">
-        <button
-          type="button"
-          onClick={advance}
-          className="min-h-11 px-5 rounded-full border border-border text-sm font-semibold text-text-secondary cursor-pointer"
-        >
-          Next
-        </button>
+        <Button type="button" variant="ghost" onClick={advance} className="border-border">
+          Skip
+        </Button>
       </div>
     </div>
   );
