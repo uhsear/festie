@@ -62,6 +62,7 @@ export function buildFestivalPageDays(festival: any) {
         const timed = CLOCK_TIME_RE.test(String(set.startTime || ''));
         return {
           minutes: timed ? festivalStartMinutes(set.startTime) : Number.MAX_SAFE_INTEGER,
+          dateTime: timed ? String(set.startTime) : '',
           timeText: escapeHtml(shareTimeText(set.startTime, set.endTime)),
           artist: escapeHtml(setArtistName(set, festival.b2bSeparator || undefined)),
           stage: escapeHtml(getStageNameById(festival.stages, set.stageId)),
@@ -151,7 +152,7 @@ const PAGE_STYLE = `
     .fp-days { display: grid; gap: 1rem; }
     .fp-day { margin: 0; padding: 1rem; border: 1px solid var(--ds-border); border-radius: 0.75rem; background: var(--ds-card); }
     .fp-sets { list-style: none; }
-    .fp-set { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--ds-border); }
+    .fp-set { display: grid; grid-template-columns: 8rem 1fr; gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--ds-border); }
     .fp-set:first-child { border-top: 0; }
     .fp-set-time { font-size: 0.8125rem; color: var(--ds-text-secondary); font-weight: 500; padding-top: 0.125rem; }
     .fp-set-artist { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -193,7 +194,7 @@ function renderDay(day: ReturnType<typeof buildFestivalPageDays>[number], acts: 
   const rows = day.sets
     .map(
       (set: any) =>
-        `<li class="fp-set"><time class="fp-set-time">${set.timeText}</time><div><div class="fp-set-artist">${set.artist}</div><div class="fp-set-stage"><span class="fp-dot" style="background: ${set.stageColor}" aria-hidden="true"></span>${set.stage}</div></div></li>`,
+        `<li class="fp-set"><time class="fp-set-time"${set.dateTime ? ` datetime="${set.dateTime}"` : ''}>${set.timeText}</time><div><div class="fp-set-artist">${set.artist}</div><div class="fp-set-stage"><span class="fp-dot" style="background: ${set.stageColor}" aria-hidden="true"></span>${set.stage}</div></div></li>`,
     )
     .join('\n        ');
   return `<section class="fp-section fp-day">${heading}
