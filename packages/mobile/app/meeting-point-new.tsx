@@ -3,6 +3,7 @@
 
 import { useMemo, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuthStore, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
 import { useActiveCrew } from '@festie/shared/hooks';
@@ -27,6 +28,7 @@ export default function MeetingPointNewScreen() {
   const t = useTokens();
   const styles = useStyles();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { lat, lng, label, location, stageReference } = useLocalSearchParams<{
     lat?: string;
     lng?: string;
@@ -55,7 +57,12 @@ export default function MeetingPointNewScreen() {
   }, [lat, lng, label, location, stageReference]);
 
   // The crew store may still be hydrating on a cold deep link, so wait for it before deciding the screen is empty.
-  const gate = (children: ReactNode) => <View style={styles.screen}>{children}</View>;
+  // accessibilityViewIsModal keeps VoiceOver out of the screen behind the sheet; the tabs layout hides it from TalkBack.
+  const gate = (children: ReactNode) => (
+    <View style={styles.screen} accessibilityViewIsModal>
+      {children}
+    </View>
+  );
   if (!user) {
     return gate(
       <EmptyState
@@ -95,10 +102,11 @@ export default function MeetingPointNewScreen() {
     );
   }
 
-  return (
+  return gate(
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={{ padding: t.spacing[4] }}
+      // The sheet reaches full height, where the form's last button would sit under the home indicator.
+      contentContainerStyle={{ padding: t.spacing[4], paddingBottom: insets.bottom + t.spacing[4] }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
@@ -112,7 +120,7 @@ export default function MeetingPointNewScreen() {
         formOnly
         onDone={() => router.back()}
       />
-    </ScrollView>
+    </ScrollView>,
   );
 }
 

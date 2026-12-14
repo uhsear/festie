@@ -13,6 +13,8 @@ import { useHeaderPadsBelowBanner } from '../contexts/TopBannerContext';
 
 // Sheet rows only (not a top bar): two lines so the failure reason is readable.
 const FAILED_META_LINES = 2;
+// Top bars wrap to two lines so large Dynamic Type keeps "tap to review" and the pending count.
+const BAR_LINES = 2;
 
 /**
  * Retry a single failed mutation via the shared queue helper, which re-enqueues
@@ -20,6 +22,11 @@ const FAILED_META_LINES = 2;
  */
 function retryFailed(item: FailedSyncItem): void {
   Promise.resolve(offlineQueue.retryFailed(item)).catch((e) => Sentry.captureException(e));
+}
+
+/** Manual drain for the Syncing bar, so a stuck queue on a flaky connection has a retry. */
+function syncNow(): void {
+  offlineQueue.drainQueue().catch((e) => Sentry.captureException(e));
 }
 
 /** Dismiss a failed mutation from the sheet and from storage, so it stays gone after a restart. */
@@ -110,7 +117,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
           accessibilityLabel={`${failedCount} change${failedCount === 1 ? '' : 's'} couldn't sync — review`}
         >
           <Ionicons name="warning" size={t.iconSize.compact} color={t.colors.bg.primary} />
-          <Text style={styles.text} numberOfLines={1}>
+          <Text style={styles.text} numberOfLines={BAR_LINES}>
             {failedCount} change{failedCount === 1 ? '' : 's'} couldn&apos;t sync — tap to review
           </Text>
           <Ionicons name="chevron-forward" size={t.iconSize.compact} color={t.colors.bg.primary} />
@@ -128,7 +135,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
               the later-mounted bar restores the theme's icon colour while the row shows. */}
           <StatusBar style={theme === 'daylight' ? 'dark' : 'light'} />
           <Ionicons name="cloud-offline" size={t.iconSize.compact} color={t.colors.accent.amber} />
-          <Text style={styles.statusText} numberOfLines={1}>
+          <Text style={styles.statusText} numberOfLines={BAR_LINES}>
             {pendingSync > 0
               ? `Offline, ${pendingSync} change${pendingSync === 1 ? '' : 's'} waiting`
               : 'Offline, showing your saved schedule'}
@@ -139,14 +146,22 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
     if (showSyncing) {
       return (
         <View
-          style={[styles.banner, styles.bannerSyncing, { paddingTop: insets.top }]}
+          style={[styles.banner, styles.bannerSyncing, { paddingTop: insets.top, minHeight: insets.top + 44 }]}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
           <View style={styles.dot} />
-          <Text style={styles.text} numberOfLines={1}>
+          <Text style={styles.text} numberOfLines={BAR_LINES}>
             Syncing {pendingSync} change{pendingSync === 1 ? '' : 's'}…
           </Text>
+          <TouchableOpacity
+            onPress={syncNow}
+            style={styles.syncNow}
+            accessibilityRole="button"
+            accessibilityLabel="Sync now"
+          >
+            <Text style={styles.syncNowText}>Sync now</Text>
+          </TouchableOpacity>
         </View>
       );
     }
@@ -277,6 +292,15 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     color: t.colors.bg.primary,
     flex: 1,
+  },
+  syncNow: {
+    minHeight: 44,
+    paddingHorizontal: t.spacing[2],
+    justifyContent: 'center',
+  },
+  syncNowText: {
+    ...typeStyle('caption', 700),
+    color: t.colors.bg.primary,
   },
   dismiss: {
     minWidth: 44,

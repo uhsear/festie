@@ -127,11 +127,25 @@ describe('PendingSyncSheet', () => {
     expect(key).toBeTruthy();
   });
 
-  it('clears all items via Dismiss all', async () => {
+  it('asks before Dismiss all discards unsynced edits, and keeps them on Cancel', async () => {
     const user = userEvent.setup();
     setStoreState([item({ clientId: 'a' }), item({ clientId: 'b' })]);
     render(<PendingSyncSheet onClose={vi.fn()} />);
     await user.click(screen.getByText('Dismiss all'));
+    expect(clearFailedSync).not.toHaveBeenCalled();
+    expect(screen.getByText('These 2 changes will be discarded and will not sync.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(clearFailedSync).not.toHaveBeenCalled();
+    expect(clearPersistedFailed).not.toHaveBeenCalled();
+  });
+
+  it('clears all items once Dismiss all is confirmed', async () => {
+    const user = userEvent.setup();
+    setStoreState([item({ clientId: 'a' }), item({ clientId: 'b' })]);
+    render(<PendingSyncSheet onClose={vi.fn()} />);
+    await user.click(screen.getByText('Dismiss all'));
+    const confirm = screen.getAllByRole('button', { name: 'Dismiss all' }).at(-1)!;
+    await user.click(confirm);
     expect(clearFailedSync).toHaveBeenCalled();
     expect(clearPersistedFailed).toHaveBeenCalled();
   });

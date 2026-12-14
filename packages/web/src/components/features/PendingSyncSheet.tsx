@@ -5,6 +5,7 @@ import { timeAgo } from '@festie/shared/utils';
 import { clearPersistedFailed, dismissFailed, freshIdempotencyKey } from '@festie/shared/services';
 import type { OfflineQueueBridge } from '@festie/shared/services';
 import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import Sheet from '../ui/Sheet';
 
 /**
@@ -55,6 +56,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
   const failedSync = useUIStore((state) => state.failedSync);
   const clearFailedSync = useUIStore((state) => state.clearFailedSync);
   const queue = useOfflineQueueContext();
+  const [confirmingDismissAll, setConfirmingDismissAll] = React.useState(false);
 
   // Rows are dismissed before a retry resolves, so hold the sheet open until
   // every retry settles; a re-failure then re-adds the rows instead of closing it.
@@ -76,6 +78,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
   if (failedSync.length === 0 && retrying === 0) return null;
 
   return (
+    <>
     <Sheet
       open
       onOpenChange={(open) => {
@@ -116,10 +119,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
 
       <div className="flex items-center justify-end gap-2 pt-3 border-t border-border-default">
         <button
-          onClick={() => {
-            clearFailedSync();
-            void clearPersistedFailed();
-          }}
+          onClick={() => setConfirmingDismissAll(true)}
           className="text-xs font-medium px-3 min-h-11 rounded text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
         >
           Dismiss all
@@ -132,5 +132,20 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
         </button>
       </div>
     </Sheet>
+    {/* Same copy as the mobile sheet (components/OfflineBanner.tsx): discarding unsynced edits is not undoable. */}
+    <ConfirmDialog
+      open={confirmingDismissAll}
+      onOpenChange={setConfirmingDismissAll}
+      title="Dismiss all?"
+      description={`These ${failedSync.length} change${failedSync.length === 1 ? '' : 's'} will be discarded and will not sync.`}
+      confirmLabel="Dismiss all"
+      destructive
+      onConfirm={() => {
+        setConfirmingDismissAll(false);
+        clearFailedSync();
+        void clearPersistedFailed();
+      }}
+    />
+    </>
   );
 }

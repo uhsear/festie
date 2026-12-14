@@ -39,22 +39,21 @@ export default function OfflineBanner() {
   const showOffline = offlineMode;
   const showSyncing = !offlineMode && pendingSync > 0;
 
-  // The failed sheet can be open even when no other banner state is active.
-  if (!showFailed && !showOffline && !showSyncing) {
-    return sheetOpen ? <PendingSyncSheet onClose={() => setSheetOpen(false)} /> : null;
-  }
+  const active = showFailed || showOffline || showSyncing;
 
+  // The status region stays mounted while idle (empty), so a screen reader has it registered
+  // before the first message lands and announces it. The failed sheet can open with no bar active.
   // FAILED takes the bar; offline/syncing render only when there's no failure.
   const isOfflineRow = showOffline && !showFailed;
-  let tone: string;
-  let message: string;
+  let tone = '';
+  let message = '';
   if (showFailed) {
     tone = 'bg-delivery-failed border-b border-delivery-failed/60 text-[var(--text-on-light-accent)]';
     message = `${failedCount} change${failedCount === 1 ? '' : 's'} couldn't sync`;
   } else if (showOffline) {
     tone = 'bg-bg-secondary border-b border-border text-text-secondary';
     message = 'Offline, showing your saved schedule. Changes sync when you reconnect.';
-  } else {
+  } else if (showSyncing) {
     tone = 'bg-accent-aqua/90 border-b border-accent-aqua/20 text-[var(--text-on-light-accent)]';
     message = `Syncing ${pendingSync} pending change${pendingSync === 1 ? '' : 's'}…`;
   }
@@ -63,20 +62,22 @@ export default function OfflineBanner() {
     <>
       <div
         className={cn(
-          'relative shrink-0 z-40 px-4 flex items-center justify-between gap-3',
-          isOfflineRow ? 'py-1' : 'py-2 backdrop-blur-xl',
+          'shrink-0',
+          active && 'relative z-40 px-4 flex items-center justify-between gap-3',
+          active && (isOfflineRow ? 'py-1' : 'py-2 backdrop-blur-xl'),
           tone,
         )}
         role="status"
         aria-live="polite"
       >
+        {active && (<>
         <div className="flex items-center gap-3 min-w-0">
           {isOfflineRow ? (
             <CloudOff className="w-4 h-4 text-accent-amber flex-shrink-0" aria-hidden="true" />
           ) : (
             <div className="w-2 h-2 rounded-full bg-bg-primary animate-pulse flex-shrink-0" />
           )}
-          <span className={cn('font-medium', isOfflineRow ? 'text-xs' : 'text-sm')}>{message}</span>
+          <span className="font-medium text-sm">{message}</span>
           {!showFailed && pendingSync > 0 && (
             <span
               className={cn(
@@ -107,6 +108,7 @@ export default function OfflineBanner() {
             </button>
           )}
         </div>
+        </>)}
       </div>
 
       {sheetOpen && <PendingSyncSheet onClose={() => setSheetOpen(false)} />}

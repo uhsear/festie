@@ -117,21 +117,22 @@ describe('Header', () => {
   it('hides the connection indicator while connected', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     render(<Header />);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(screen.queryByText('Offline')).not.toBeInTheDocument();
+    expect(screen.queryByText('Reconnecting…')).not.toBeInTheDocument();
   });
 
   it('hides the connection indicator for guests', () => {
     render(<Header />);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Reconnecting…')).not.toBeInTheDocument();
   });
 
-  it('shows an Offline label next to the dot when a signed-in user is offline', () => {
+  it('shows a Reconnecting label next to a decorative dot when the socket is down, with no second offline cue', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     mockConnected = false;
-    render(<Header />);
-    expect(screen.getByRole('status', { name: 'Disconnected' })).toBeInTheDocument();
-    expect(screen.getByText('Offline')).toBeInTheDocument();
+    const { container } = render(<Header />);
+    expect(screen.getByText('Reconnecting…')).toBeInTheDocument();
+    expect(screen.queryByText('Offline')).not.toBeInTheDocument();
+    expect(container.querySelector('.animate-blink')).toBeNull();
+    expect(container.querySelector('[aria-hidden="true"].bg-accent-amber')).not.toBeNull();
   });
 
   it('floats the Crew count over the tab padding, so Map and More do not shift when it appears', () => {

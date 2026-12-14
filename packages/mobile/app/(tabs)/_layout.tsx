@@ -43,6 +43,9 @@ const TAB_ROUTES: Record<AppSectionKey, { name: string; sf: SFSymbolIcon['sf']; 
   },
 };
 
+// Root routes presented as form sheets over the tabs (see app/_layout.tsx).
+const FORM_SHEET_ROUTES = ['set', 'meeting-point-new'] as const;
+
 export default function TabLayout() {
   const { colors } = useTokens();
   const daylight = useUIStore((s) => s.theme) === 'daylight';
@@ -88,9 +91,9 @@ export default function TabLayout() {
   // gate via AuthGate (crew shows an in-place "Sign in required" state). Hiding
   // them for guests removed the only discoverable sign-in path, so they stay.
 
-  // Android draws the set form sheet in the same window as the tabs, so TalkBack
+  // Android draws the form sheets (set, meeting-point-new) in the same window as the tabs, so TalkBack
   // would still reach the screen behind it. iOS uses accessibilityViewIsModal.
-  const sheetOpen = useSegments()[0] === 'set';
+  const sheetOpen = (FORM_SHEET_ROUTES as readonly string[]).includes(useSegments()[0] ?? '');
 
   return (
     <View style={{ flex: 1 }} importantForAccessibility={sheetOpen ? 'no-hide-descendants' : 'auto'}>
