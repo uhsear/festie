@@ -91,6 +91,11 @@ describe('DetailPriorityPicker', () => {
     expect(onPriorityClick).toHaveBeenCalledWith(null);
   });
 
+  it('groups the pick buttons under Your pick', () => {
+    render(<DetailPriorityPicker {...defaultProps} />);
+    expect(screen.getByRole('group', { name: 'Your pick' })).toBeInTheDocument();
+  });
+
   it('shows Remove pick only with a pick and clears on click', async () => {
     const user = userEvent.setup();
     const onPriorityClick = vi.fn().mockResolvedValue(undefined);

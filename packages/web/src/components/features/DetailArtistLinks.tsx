@@ -48,7 +48,7 @@ export default function DetailArtistLinks({ artistLinks, isB2B, genres, hideLink
                       href={link.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={`${a.name} on ${link.label}`}
+                      aria-label={`${a.name} on ${link.label}, opens in new tab`}
                       className="inline-flex items-center min-h-11 text-[length:var(--font-size-14)] text-accent-aqua no-underline hover:underline"
                     >
                       {link.label + ' ↗'}

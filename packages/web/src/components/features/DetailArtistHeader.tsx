@@ -33,7 +33,7 @@ export default function DetailArtistHeader({ artistName, subtitle, primaryArtist
         </div>
       )}
       <div className="min-w-0">
-        <div className="type-heading text-text-primary" id="detail-panel-title">
+        <div className="type-heading text-text-primary">
           {set ? <ArtistName set={set} separator={separator} /> : artistName}
         </div>
         {subtitle && (

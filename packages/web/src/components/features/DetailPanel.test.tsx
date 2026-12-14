@@ -590,7 +590,7 @@ describe('DetailPanel', () => {
     const user = userEvent.setup();
     render(<DetailPanel {...defaultProps} />);
     await user.click(screen.getByRole('button', { name: /Remind me/ }));
-    await user.click(screen.getByRole('button', { name: 'Remind me 15m before' }));
+    await user.click(screen.getByRole('button', { name: 'Remind me 15 minutes before' }));
     expect(mockSaveReminder).toHaveBeenCalledWith('fest-1', 'set-1', 15);
   });
 
@@ -602,7 +602,7 @@ describe('DetailPanel', () => {
     });
     render(<DetailPanel {...defaultProps} />);
     await user.click(screen.getByRole('button', { name: /Reminder 30m/ }));
-    await user.click(screen.getByRole('button', { name: 'Reminder 30m before, click to clear' }));
+    await user.click(screen.getByRole('button', { name: 'Reminder 30 minutes before, click to clear' }));
     expect(mockSaveReminder).toHaveBeenCalledWith('fest-1', 'set-1', null);
   });
 
@@ -611,7 +611,7 @@ describe('DetailPanel', () => {
     render(<DetailPanel {...defaultProps} />);
     const line = screen.getByTestId('set-moved');
     expect(line).toHaveTextContent('Moved from Sat 10:00 PM, Sahara');
-    expect(line).toHaveAttribute('aria-label', 'Moved from Saturday 10:00 PM, Sahara');
+    expect(line).toHaveTextContent('Moved from Saturday 10:00 PM, Sahara');
   });
 
   it('shows no moved line when the set did not move', () => {
@@ -625,13 +625,13 @@ describe('DetailPanel', () => {
     mockSaveReminder.mockRejectedValueOnce(new Error('network'));
     render(<DetailPanel {...defaultProps} />);
     await user.click(screen.getByRole('button', { name: /Remind me/ }));
-    const btn = screen.getByRole('button', { name: 'Remind me 5m before' });
+    const btn = screen.getByRole('button', { name: 'Remind me 5 minutes before' });
     await user.click(btn);
     expect(mockSaveReminder).toHaveBeenCalledWith('fest-1', 'set-1', 5);
     expect(mockToast).toHaveBeenCalledWith("Couldn't save your reminder. Try again.", 'error');
     // handleReminderClick clears reminderBusy in finally, so the buttons
     // become interactive again (not stuck disabled).
-    expect(screen.getByRole('button', { name: 'Remind me 5m before' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Remind me 5 minutes before' })).not.toBeDisabled();
   });
 
   it('puts the pick control right under the time line, ahead of Also plays and the stage context', () => {
