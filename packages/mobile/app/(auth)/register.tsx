@@ -89,7 +89,7 @@ const useStyles = makeStyles((t) => ({
   input: {
     backgroundColor: t.colors.bg.input,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.input,
     borderRadius: t.radii.default,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
@@ -109,7 +109,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center' as const,
     backgroundColor: t.colors.bg.input,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.input,
     borderRadius: t.radii.default,
     marginBottom: t.spacing[3],
     paddingRight: t.spacing[2],
@@ -190,7 +190,7 @@ const useStyles = makeStyles((t) => ({
   dobPressable: {
     backgroundColor: t.colors.bg.input,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.input,
     borderRadius: t.radii.default,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],

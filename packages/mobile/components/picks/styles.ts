@@ -277,7 +277,7 @@ export const useStyles = makeStyles((t) => ({
     marginBottom: t.spacing[2],
     borderRadius: t.radii.default,
     borderWidth: 1,
-    borderColor: t.colors.border.light,
+    borderColor: t.colors.border.input,
     backgroundColor: t.colors.bg.secondary,
   },
   searchInput: {
