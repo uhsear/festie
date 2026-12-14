@@ -111,11 +111,12 @@ describe('PlanSnapshotPage', () => {
     expect(screen.getByRole('heading', { name: 'Live Fest' })).toBeInTheDocument();
     expect(screen.getByText('Friday')).toBeInTheDocument();
     expect(screen.getByText(/Main Stage/)).toHaveTextContent('Must See');
-    expect(screen.getByRole('link', { name: 'Meet at North gate' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Meet at North gate, opens in a new tab' })).toHaveAttribute(
       'href',
       'https://www.google.com/maps/search/?api=1&query=1.5,2.5',
     );
     expect(apiGet).toHaveBeenCalledWith('/festivals/fest-1');
+    expect(document.title).toBe('Live Fest plan \u00b7 Festie');
   });
 
   it.each(['', 'garbage!!', 'a'.repeat(5000)])('shows the unreadable state for hash %#', (hash) => {
@@ -139,6 +140,7 @@ describe('PlanSnapshotPage', () => {
     setHash(snapshotHash([{ setId: 'set-1', priority: 'want' }]));
     render(<PlanSnapshotPage />);
     expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Loading the lineup');
+    expect(screen.getByText("A friend's picks")).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Aurora')).toBeInTheDocument();
     expect(apiGet).toHaveBeenCalledTimes(2);
@@ -270,7 +272,7 @@ describe('PlanSnapshotPage', () => {
       setHash('');
       render(<PlanSnapshotPage />);
       expect(screen.getByRole('heading', { name: 'Snap Fest' })).toBeInTheDocument();
-      expect(screen.getByText(/20 sets$/)).toBeInTheDocument();
+      expect(screen.getByText(/A friend's picks/)).toBeInTheDocument();
       // Still signed out: the stash stays until sign-in finishes.
       expect(sessionStorage.getItem('fk.pendingPlanSnapshot')).toBe(hash);
     });

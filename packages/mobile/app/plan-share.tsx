@@ -24,11 +24,11 @@ import SmsHandoff from '../components/SmsHandoff';
 
 type Tab = 'link' | 'show' | 'scan' | 'text';
 
-const TABS: { key: Tab; testID: string; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { key: 'link', testID: 'plan-share-tab-link', label: 'Link', icon: 'link-outline' },
-  { key: 'show', testID: 'plan-share-tab-show', label: 'Show QR', icon: 'qr-code' },
-  { key: 'scan', testID: 'plan-share-tab-scan', label: 'Scan QR', icon: 'scan' },
-  { key: 'text', testID: 'plan-share-tab-text', label: 'Text meeting point', icon: 'chatbubble-ellipses' },
+const TABS: { key: Tab; testID: string; label: string; short: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: 'link', testID: 'plan-share-tab-link', label: 'Link', short: 'Link', icon: 'link-outline' },
+  { key: 'show', testID: 'plan-share-tab-show', label: 'Show QR', short: 'Show QR', icon: 'qr-code' },
+  { key: 'scan', testID: 'plan-share-tab-scan', label: 'Scan QR', short: 'Scan QR', icon: 'scan' },
+  { key: 'text', testID: 'plan-share-tab-text', label: 'Text meeting point', short: 'Text', icon: 'chatbubble-ellipses' },
 ];
 
 export default function PlanShareScreen() {
@@ -79,7 +79,7 @@ export default function PlanShareScreen() {
                 numberOfLines={1}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
               >
-                {item.label}
+                {item.short}
               </Text>
             </TouchableOpacity>
           );

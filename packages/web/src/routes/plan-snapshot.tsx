@@ -249,6 +249,11 @@ function PlanSnapshotView({ hash }: { hash: string }) {
     return { groups: dayGroups, missing: snapshot.picks.length - found };
   }, [snapshot, festival]);
 
+  const festivalName = festival?.name ?? snapshot?.festivalName;
+  useEffect(() => {
+    if (festivalName) document.title = `${festivalName} plan · Festie`;
+  }, [festivalName]);
+
   if (!snapshot) {
     return (
       <div data-testid="plan-snapshot-error">
@@ -273,7 +278,9 @@ function PlanSnapshotView({ hash }: { hash: string }) {
       <header>
         <h1 className="type-heading text-text-primary">{festival?.name ?? snapshot.festivalName}</h1>
         <p className="text-[length:var(--font-size-14)] text-text-secondary">
-          A friend&apos;s picks · {count} {count === 1 ? 'set' : 'sets'}
+          {state === 'loading'
+            ? "A friend's picks"
+            : `A friend's picks · ${count} ${count === 1 ? 'set' : 'sets'}`}
         </p>
       </header>
 
@@ -286,6 +293,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
             className="inline-flex min-h-11 items-center underline"
           >
             Meet at {mp.label}
+            <span className="sr-only">, opens in a new tab</span>
           </a>
         </p>
       )}
