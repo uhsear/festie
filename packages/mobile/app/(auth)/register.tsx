@@ -44,6 +44,9 @@ import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/us
 // Screen order; the first invalid field in this order takes focus.
 const FIELD_ORDER: RegisterField[] = ['username', 'email', 'password', 'dateOfBirth', 'tosAccepted'];
 
+// Inline links have a ~20pt line box; 12pt above and below reaches the 44pt target.
+const TOS_LINK_HIT_SLOP = { top: 12, bottom: 12, left: 4, right: 4 };
+
 const useStyles = makeStyles((t) => ({
   container: {
     flex: 1,
@@ -596,6 +599,7 @@ export default function RegisterScreen() {
               onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
               accessibilityRole="link"
               accessibilityLabel="Read the Terms of Service, opens in browser"
+              hitSlop={TOS_LINK_HIT_SLOP}
             >
               <Text style={[styles.tosText, styles.linkTextAccent]}>Terms of Service</Text>
             </TouchableOpacity>
@@ -607,6 +611,7 @@ export default function RegisterScreen() {
               onPress={() => router.push('/privacy')}
               accessibilityRole="link"
               accessibilityLabel="Read the Privacy Policy"
+              hitSlop={TOS_LINK_HIT_SLOP}
             >
               <Text style={[styles.tosText, styles.linkTextAccent]}>Privacy Policy</Text>
             </TouchableOpacity>

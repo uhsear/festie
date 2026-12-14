@@ -18,6 +18,8 @@ export const AUTH_COPY = {
   passwordHint: PASSWORD_RULES,
   loginIdentifierLabel: 'Username or email',
   loginIdentifierRequired: 'Enter your username or email.',
+  forgotEmailRequired: 'Enter your email address.',
+  forgotEmailInvalid: "That email address doesn't look right. Check it and try again.",
   forgotUsernameHint: 'Forgot your username? Enter your email. The reset email shows your username.',
   resetTitle: 'Reset your password',
   sendResetLink: 'Send reset link',

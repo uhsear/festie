@@ -49,6 +49,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     marginBottom: t.spacing[3],
   },
+  inputFocused: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.ring.aqua },
   inputError: { borderColor: t.colors.text.danger },
   hint: { ...typeStyle('caption'), color: t.colors.text.muted, marginTop: -t.spacing[1], marginBottom: t.spacing[3] },
   dobPressable: {
@@ -116,6 +117,8 @@ export default function CompleteSignupScreen() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // iOS has no input ripple, so mark the focused field as login does.
+  const [usernameFocused, setUsernameFocused] = useState(false);
 
   const backToLogin = (message: string) => {
     router.replace('/(auth)/login');
@@ -220,7 +223,9 @@ export default function CompleteSignupScreen() {
           Username
         </Text>
         <TextInput
-          style={[styles.input, errors.username ? styles.inputError : undefined]}
+          style={[styles.input, usernameFocused && styles.inputFocused, errors.username ? styles.inputError : undefined]}
+          onFocus={() => setUsernameFocused(true)}
+          onBlur={() => setUsernameFocused(false)}
           placeholder="Username"
           placeholderTextColor={t.colors.text.placeholder}
           accessibilityLabel="Username"
