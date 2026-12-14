@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { Clock } from 'lucide-react';
-import { usePickSync } from '@festie/shared/hooks';
+import { useFestivalReadOnly, usePickSync } from '@festie/shared/hooks';
 import { Priority } from '@festie/shared/types';
 import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
@@ -37,6 +37,8 @@ const baseButtonClass =
 
 export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPriorityClick }: Props) {
   const { sync, retry } = usePickSync(setId);
+  // An archived festival is read-only: the controls stay visible but disabled, and the banner says why.
+  const readOnly = useFestivalReadOnly();
   const pending = sync?.state === 'saving' || sync?.state === 'queued';
   const pendingSuffix = sync?.state === 'queued' ? ' (saved on this device, will sync)' : ' (saving)';
   return (
@@ -54,7 +56,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
             aria-pressed={active ? 'true' : 'false'}
             aria-label={label + (active && pending ? pendingSuffix : '')}
             aria-busy={isThisBusy ? 'true' : 'false'}
-            disabled={anyBusy}
+            disabled={anyBusy || readOnly}
             onClick={async (e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -78,7 +80,7 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
       <button
         type="button"
         className="mt-2 text-sm text-text-secondary underline min-h-11 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua"
-        disabled={priorityBusy !== null}
+        disabled={priorityBusy !== null || readOnly}
         onClick={() => void onPriorityClick(null)}
       >
         Remove pick

@@ -14,7 +14,7 @@ vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }));
 const toastError = vi.fn();
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toastError }) }));
 
-import { useNotificationPrefsStore } from '@festie/shared/stores';
+import { useFestivalStore, useNotificationPrefsStore } from '@festie/shared/stores';
 import DetailReminderPicker from './DetailReminderPicker';
 
 describe('DetailReminderPicker', () => {
@@ -32,6 +32,13 @@ describe('DetailReminderPicker', () => {
 
   const renderWith = (reminder: number | undefined) =>
     render(<DetailReminderPicker myReminder={reminder} reminderBusy={null} onReminderClick={onReminderClick} />);
+
+  it('disables the lead-time buttons for an archived festival', () => {
+    useFestivalStore.setState({ currentFestival: { id: 'f', name: 'Old', archivedAt: '2026-01-01T00:00:00Z' } } as never);
+    renderWith(undefined);
+    for (const b of screen.getAllByRole('button')) expect(b).toBeDisabled();
+    useFestivalStore.setState({ currentFestival: null } as never);
+  });
 
   it('renders no delivery line when no reminder is set', () => {
     push.permissionState = 'denied';

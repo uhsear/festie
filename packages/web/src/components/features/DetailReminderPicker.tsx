@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useNotificationPrefsStore } from '@festie/shared/stores';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { reminderDeliveryProblem, type ReminderPermission } from '@festie/shared/utils';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
 import { useToast } from '../../lib/toastContext';
@@ -36,6 +37,8 @@ export default function DetailReminderPicker({
   onReminderClick,
 }: Props) {
   const navigate = useNavigate();
+  // An archived festival is read-only: the controls stay visible but disabled, and the banner says why.
+  const readOnly = useFestivalReadOnly();
   const { toastError } = useToast();
   const { permissionState, unsupportedReason, requestPermission, registerToken, subscribed } = usePushNotifications();
   const setRemindersPref = useNotificationPrefsStore((s) => s.prefs.setReminders);
@@ -92,7 +95,7 @@ export default function DetailReminderPicker({
                   : `Remind me ${label} before`
               }
               aria-busy={isThisBusy ? 'true' : 'false'}
-              disabled={anyBusy}
+              disabled={anyBusy || readOnly}
               onClick={async (e) => {
                 e.preventDefault();
                 e.stopPropagation();

@@ -65,7 +65,8 @@ export function buildFestivalPageDays(festival: any) {
           dateTime: timed ? String(set.startTime) : '',
           timeText: escapeHtml(shareTimeText(set.startTime, set.endTime)),
           artist: escapeHtml(setArtistName(set, festival.b2bSeparator || undefined)),
-          stage: escapeHtml(getStageNameById(festival.stages, set.stageId)),
+          // '' when the set has no resolvable stage, so renderDay omits the stage line instead of repeating 'TBD'.
+          stage: (festival.stages || []).some((st: any) => st.id === set.stageId) ? escapeHtml(getStageNameById(festival.stages, set.stageId)) : '',
           stageColor: sanitizeColor(getStageColorById(festival.stages, set.stageId)),
         };
       })
@@ -194,7 +195,7 @@ function renderDay(day: ReturnType<typeof buildFestivalPageDays>[number], acts: 
   const rows = day.sets
     .map(
       (set: any) =>
-        `<li class="fp-set"><time class="fp-set-time"${set.dateTime ? ` datetime="${set.dateTime}"` : ''}>${set.timeText}</time><div><div class="fp-set-artist">${set.artist}</div><div class="fp-set-stage"><span class="fp-dot" style="background: ${set.stageColor}" aria-hidden="true"></span>${set.stage}</div></div></li>`,
+        `<li class="fp-set"><time class="fp-set-time"${set.dateTime ? ` datetime="${set.dateTime}"` : ''}>${set.timeText}</time><div><div class="fp-set-artist">${set.artist}</div>${set.stage ? `<div class="fp-set-stage"><span class="fp-dot" style="background: ${set.stageColor}" aria-hidden="true"></span>${set.stage}</div>` : ''}</div></li>`,
     )
     .join('\n        ');
   return `<section class="fp-section fp-day">${heading}

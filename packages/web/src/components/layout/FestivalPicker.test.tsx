@@ -313,7 +313,9 @@ describe('FestivalPicker past festivals', () => {
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
     fireEvent.click(screen.getByTestId('festival-past-open'));
+    expect(screen.getByTestId('festival-past-back')).toHaveFocus();
     fireEvent.click(screen.getByTestId('festival-past-back'));
+    expect(screen.getByTestId('festival-past-open')).toHaveFocus();
     expect(screen.getByTestId('festival-option-up')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('festival-past-open'));
     fireEvent.click(screen.getByTestId('festival-option-arch'));

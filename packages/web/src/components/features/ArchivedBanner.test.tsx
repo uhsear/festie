@@ -12,6 +12,12 @@ describe('ArchivedBanner', () => {
     expect(screen.queryByTestId('archived-banner')).toBeNull();
   });
 
+  it('keeps an empty status region mounted so a switch to archived is announced', () => {
+    readOnly.value = false;
+    render(<ArchivedBanner />);
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
   it('names the archived, read-only state', () => {
     readOnly.value = true;
     render(<ArchivedBanner />);

@@ -38,7 +38,7 @@ export default function ArchivedBanner({ padTop, onActiveChange }: ArchivedBanne
       <Ionicons name="archive-outline" size={iconSize.md} color={t.colors.text.secondary} />
       <View style={s.body}>
         <Text style={s.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.banner}</Text>
-        <Text style={s.detail}>{ARCHIVE_COPY.bannerDetail}</Text>
+        <Text style={s.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.bannerDetail}</Text>
       </View>
     </View>
   );

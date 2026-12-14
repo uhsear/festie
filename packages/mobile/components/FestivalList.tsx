@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, ScrollView, RefreshControl, Share } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, FlatList, BackHandler, TouchableOpacity, ScrollView, RefreshControl, Share } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import { ARCHIVE_COPY, COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
-import { buildFestivalPageUrl, formatFestivalDateRange, festivalPickerSections, festivalStatus, type FestivalStatus } from '@festie/shared/utils';
+import { buildFestivalPageUrl, formatFestivalDateRange, festivalPickerSections, festivalStatus, isFestivalArchived, type FestivalStatus } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
@@ -36,6 +36,8 @@ interface FestivalCardProps {
   festival: Festival;
   onPress: (id: string) => void;
   isSelecting: boolean;
+  /** The festival on screen: marked in the list, as on web. */
+  isCurrent?: boolean;
 }
 
 // useStyles must be defined at module level (makeStyles caches the sheet).
@@ -190,7 +192,7 @@ const useStyles = makeStyles((t) => ({
   },
 }));
 
-function FestivalCard({ festival, onPress, isSelecting }: FestivalCardProps) {
+function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: FestivalCardProps) {
   const styles = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
@@ -211,9 +213,10 @@ function FestivalCard({ festival, onPress, isSelecting }: FestivalCardProps) {
   // Compose the card's pieces into one accessible name so a screen reader reads
   // "<name>, <status>, <dates>, <location>" as a single button instead of fragments.
   const progressLabel = festival.scheduleProgress && !isPast ? DISCOVER_COPY.scheduleProgress[festival.scheduleProgress] : null;
-  const a11yLabel = [festival.name, badgeSpec?.label, progressLabel, dateRange, festival.location].filter(Boolean).join(', ');
+  const a11yLabel = [festival.name, isCurrent ? 'Current' : null, badgeSpec?.label, progressLabel, dateRange, festival.location].filter(Boolean).join(', ');
 
-  const followable = status === 'upcoming' || status === null;
+  // An archived festival has nothing left to follow, even when it has no dates and so no status.
+  const followable = !isFestivalArchived(festival) && (status === 'upcoming' || status === null);
   const shareSlug = festival.slug;
 
   const handleShare = () => {
@@ -235,7 +238,7 @@ function FestivalCard({ festival, onPress, isSelecting }: FestivalCardProps) {
       disabled={isSelecting}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
-      accessibilityState={{ disabled: isSelecting }}
+      accessibilityState={{ disabled: isSelecting, selected: isCurrent }}
     >
       <View style={styles.cardContent}>
         <View style={styles.titleRow}>
@@ -293,9 +296,9 @@ function FestivalCard({ festival, onPress, isSelecting }: FestivalCardProps) {
         ) : null}
       </View>
       <Ionicons
-        name="chevron-forward"
+        name={isCurrent ? 'checkmark-circle' : 'chevron-forward'}
         size={t.iconSize.md}
-        color={t.colors.text.muted}
+        color={isCurrent ? t.colors.accent.aqua : t.colors.text.muted}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       />
@@ -320,6 +323,29 @@ function FestivalCard({ festival, onPress, isSelecting }: FestivalCardProps) {
   );
 }
 
+// The entry to the archive. Shown under every active-list state, including empty and failed loads.
+function PastFestivalsRow({ onPress }: { onPress: () => void }) {
+  const styles = useStyles();
+  const t = useTokens();
+  return (
+    <TouchableOpacity
+      testID="festival-past-open"
+      style={styles.pastRow}
+      onPress={onPress}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={`${ARCHIVE_COPY.pickerSection}. ${ARCHIVE_COPY.pickerSectionHint}`}
+    >
+      <Ionicons name="archive-outline" size={t.iconSize.md} color={t.colors.text.secondary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+      <View style={styles.pastRowText}>
+        <Text style={styles.pastRowTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.pickerSection}</Text>
+        <Text style={styles.pastRowHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.pickerSectionHint}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={t.iconSize.md} color={t.colors.text.muted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+    </TouchableOpacity>
+  );
+}
+
 // Stable separator component — avoids recreating on every render.
 function ListSeparator() {
   const styles = useStyles();
@@ -330,6 +356,7 @@ type ListRow =
   | { kind: 'heading'; key: string; label: string }
   | { kind: 'back'; key: string }
   | { kind: 'note'; key: string; label: string; retry?: boolean }
+  | { kind: 'loading'; key: string }
   | { kind: 'festival'; key: string; festival: Festival };
 
 interface FestivalListProps {
@@ -353,6 +380,8 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   const archivedError = useFestivalDataStore((s) => s.archivedError);
   const loadArchivedFestivals = useFestivalDataStore((s) => s.loadArchivedFestivals);
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
+  const currentFestivalId = useFestivalDataStore((s) => s.currentFestival?.id);
+  const listRef = useRef<FlatList<ListRow>>(null);
   const haptics = useHaptics();
 
   // The shared picker sections, each under its heading, as on web: Live now, Upcoming, Dates to come, Past.
@@ -365,7 +394,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
             ? [{ kind: 'note', key: 'past-error', label: archivedError, retry: true }]
             : archivedLoaded
               ? [{ kind: 'note', key: 'past-empty', label: ARCHIVE_COPY.pickerEmpty }]
-              : [{ kind: 'note', key: 'past-loading', label: 'Loading past festivals' }];
+              : [{ kind: 'loading', key: 'past-loading' }];
       return [
         { kind: 'back', key: 'past-back' },
         { kind: 'heading', key: 'heading-past-archive', label: ARCHIVE_COPY.pickerSection },
@@ -384,9 +413,27 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
     if (!archivedLoaded) loadArchivedFestivals().catch(() => {});
   }, [haptics, archivedLoaded, loadArchivedFestivals]);
 
+  const closePast = useCallback(() => setShowPast(false), []);
+
+  // Back from the archive returns to the festival list, one step, before the picker itself closes.
+  useEffect(() => {
+    if (!showPast) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      closePast();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [showPast, closePast]);
+
+  // A view switch starts at the top: the new list is not the old list.
+  useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [showPast]);
+
   const handleRefresh = useCallback(() => {
-    loadFestivals().catch(() => {});
-  }, [loadFestivals]);
+    if (showPast) loadArchivedFestivals().catch(() => {});
+    else loadFestivals().catch(() => {});
+  }, [showPast, loadFestivals, loadArchivedFestivals]);
 
   const handleSelect = useCallback(
     (id: string) => {
@@ -420,7 +467,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
             variant="secondary"
             size="sm"
             icon="chevron-back"
-            onPress={() => setShowPast(false)}
+            onPress={closePast}
             testID="festival-past-back"
           />
         );
@@ -437,9 +484,17 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
           </View>
         );
       }
-      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={isLoading} />;
+      if (item.kind === 'loading') {
+        return (
+          <View style={styles.skeletonBody} accessibilityRole="progressbar" accessibilityLabel={ARCHIVE_COPY.pickerLoading}>
+            <Skeleton width="64%" height={18} radius={t.radii.xs} />
+            <Skeleton width="44%" height={14} radius={t.radii.xs} />
+          </View>
+        );
+      }
+      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={isLoading} isCurrent={item.festival.id === currentFestivalId} />;
     },
-    [handleSelect, isLoading, styles, loadArchivedFestivals],
+    [handleSelect, isLoading, styles, loadArchivedFestivals, closePast, currentFestivalId, t],
   );
 
   const keyExtractor = useCallback((item: ListRow) => item.key, []);
@@ -456,7 +511,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
 
   // Initial loading state (no data yet) — skeleton cards matching the real list
   // geometry instead of a bare spinner.
-  if (isLoading && festivals.length === 0) {
+  if (!showPast && isLoading && festivals.length === 0) {
     return (
       <View style={styles.centered} accessibilityRole="progressbar" accessibilityLabel="Loading festivals">
         {[0, 1, 2, 3].map((i) => (
@@ -473,7 +528,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   }
 
   // Error state with retry — wrapped in ScrollView so pull-to-refresh works.
-  if (error && festivals.length === 0) {
+  if (!showPast && error && festivals.length === 0) {
     return (
       <ScrollView contentContainerStyle={styles.scrollCentered} refreshControl={refreshControl}>
         <LoadErrorState
@@ -481,6 +536,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
           message={error ?? COPY.festivalLoad.errorBody}
           action={{ label: COPY.festivalLoad.retry, onPress: handleRefresh }}
         />
+        <PastFestivalsRow onPress={openPast} />
       </ScrollView>
     );
   }
@@ -488,48 +544,36 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   // Empty state — F20: wrap in ScrollView with RefreshControl so the
   // "Pull down to refresh" gesture actually works; the static View branch
   // had no RefreshControl, making the instruction impossible to follow.
-  if (!isLoading && festivals.length === 0) {
+  if (!showPast && !isLoading && festivals.length === 0) {
     return (
       <ScrollView contentContainerStyle={styles.scrollCentered} refreshControl={refreshControl}>
         <Ionicons name="musical-notes-outline" size={t.iconSize.xl} color={t.colors.text.muted} />
         <Text style={styles.emptyTitle}>No festivals available</Text>
         <Text style={styles.emptySubtitle}>Pull down to refresh</Text>
+        <PastFestivalsRow onPress={openPast} />
       </ScrollView>
     );
   }
 
   return (
     <FlatList
+      ref={listRef}
       data={listRows}
       renderItem={renderItem}
       keyExtractor={keyExtractor}
       contentContainerStyle={styles.listContent}
       ItemSeparatorComponent={ListSeparator}
       refreshControl={refreshControl}
+      ListHeaderComponent={
+        selectError ? (
+          <Text style={[styles.selectError, { marginTop: 0, marginBottom: t.spacing[3] }]} accessibilityRole="alert">
+            Couldn&apos;t load that festival. Check your signal and try again.
+          </Text>
+        ) : undefined
+      }
       ListFooterComponent={
         <>
-          {selectError ? (
-            <Text style={styles.selectError} accessibilityRole="alert">
-              Couldn&apos;t load that festival. Check your signal and try again.
-            </Text>
-          ) : null}
-          {showPast ? null : (
-            <TouchableOpacity
-              testID="festival-past-open"
-              style={styles.pastRow}
-              onPress={openPast}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel={`${ARCHIVE_COPY.pickerSection}. ${ARCHIVE_COPY.pickerSectionHint}`}
-            >
-              <Ionicons name="archive-outline" size={t.iconSize.md} color={t.colors.text.secondary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-              <View style={styles.pastRowText}>
-                <Text style={styles.pastRowTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.pickerSection}</Text>
-                <Text style={styles.pastRowHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.pickerSectionHint}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={t.iconSize.md} color={t.colors.text.muted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-            </TouchableOpacity>
-          )}
+          {showPast ? null : <PastFestivalsRow onPress={openPast} />}
           {isGuest ? <GuestLegalFooter /> : null}
         </>
       }

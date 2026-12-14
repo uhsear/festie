@@ -2,7 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 const mockUsePickSync = vi.fn();
-vi.mock('@festie/shared/hooks', () => ({ usePickSync: (id: string) => mockUsePickSync(id) }));
+const readOnly = vi.hoisted(() => ({ value: false }));
+vi.mock('@festie/shared/hooks', () => ({
+  usePickSync: (id: string) => mockUsePickSync(id),
+  useFestivalReadOnly: () => readOnly.value,
+}));
 
 import DetailPriorityPicker from './DetailPriorityPicker';
 
@@ -15,6 +19,7 @@ describe('DetailPriorityPicker', () => {
   };
 
   beforeEach(() => {
+    readOnly.value = false;
     mockUsePickSync.mockReturnValue({ sync: undefined, retry: vi.fn() });
   });
 
@@ -25,6 +30,14 @@ describe('DetailPriorityPicker', () => {
       expect(container.querySelector('svg.lucide-clock')).toBeInTheDocument();
       unmount();
     }
+  });
+
+  it('disables every control for an archived festival', () => {
+    readOnly.value = true;
+    render(<DetailPriorityPicker {...defaultProps} myPick="must" />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.length).toBeGreaterThan(3);
+    for (const b of buttons) expect(b).toBeDisabled();
   });
 
   it('shows no clock when nothing is pending', () => {
