@@ -41,9 +41,11 @@ export function registerFestivalReadRoutes(
     validateParams,
   } = deps;
 
-  // Two lists from one build: admins see every festival (drafts too), with
-  // `published` and `updatedAt`; the public list keeps its old shape.
-  let _festivalListCache: { admin: { items: any[]; etag: string }; public: { items: any[]; etag: string } } | null = null;
+  // Three lists from one build: admins see every festival (drafts and archived too), with `published`,
+  // `updatedAt` and `archivedAt`; the public list keeps its old shape and leaves archived festivals out, so an old
+  // client never shows one; `past` is the archived published festivals, newest first (GET /past).
+  type ListEntry = { items: any[]; etag: string };
+  let _festivalListCache: { admin: ListEntry; public: ListEntry; past: ListEntry } | null = null;
   let _festivalListVersion: any = null;
 
   function invalidateFestivalListCache() {
@@ -56,54 +58,66 @@ export function registerFestivalReadRoutes(
   const listETag = (items: any[]) =>
     `"${crypto.createHash('md5').update(JSON.stringify(items)).digest('hex').slice(0, 16)}"`;
 
+  async function ensureListCache() {
+    const festivals = await getFestivals();
+    // Lightweight cache: recompute only when festival data changes
+    const version = festivals
+      .map((f: any) => `${f.updatedAt || f.createdAt || ''}|${f.publishedAt ?? ''}|${f.archivedAt ?? ''}`)
+      .join(',');
+    if (!_festivalListCache || version !== _festivalListVersion) {
+      const all = festivals.map((festival: any) => {
+        // Derive the date range from the already-loaded day dates (the
+        // festivals table has no start/end columns). Lets the picker show the
+        // date + an upcoming/past status without a detail fetch.
+        const dates = (festival.days || [])
+          .map((d: any) => d.date)
+          .filter(Boolean)
+          .sort();
+        return {
+          id: festival.id,
+          name: festival.name,
+          location: festival.location,
+          stageCount: festival.stages?.length || 0,
+          dayCount: festival.days?.length || 0,
+          // Announced acts that no set covers yet. Cancelled acts do not count.
+          lineupCount: Object.values(coverLineup(festival.lineup ?? [], festival.days ?? [], festival.b2bSeparator)).filter(
+            (cover) => cover.state === 'announced',
+          ).length,
+          // How far the schedule has come: set times, days only, lineup only, or nothing yet.
+          scheduleProgress: scheduleProgress(festival),
+          startDate: dates[0] || null,
+          endDate: dates[dates.length - 1] || null,
+          // Lets clients decide upcoming/past in the festival's own zone, not the device's.
+          timeZone: festival.timeZone ?? null,
+          slug: festival.slug ?? null,
+          seriesId: festival.seriesId ?? null,
+          published: !!festival.publishedAt,
+          updatedAt: festival.updatedAt,
+          archivedAt: festival.archivedAt ?? null,
+        };
+      });
+      const publicShape = ({ published: _published, updatedAt: _updatedAt, seriesId: _seriesId, ...item }: any) => item;
+      const published = all
+        .filter((item: any) => item.published && !item.archivedAt)
+        .map(({ archivedAt: _archivedAt, ...item }: any) => publicShape(item));
+      const past = all
+        .filter((item: any) => item.published && item.archivedAt)
+        .map(publicShape)
+        .sort((a: any, b: any) => String(b.endDate ?? '').localeCompare(String(a.endDate ?? '')));
+      _festivalListCache = {
+        admin: { items: all, etag: listETag(all) },
+        public: { items: published, etag: listETag(published) },
+        past: { items: past, etag: listETag(past) },
+      };
+      _festivalListVersion = version;
+    }
+    return _festivalListCache!;
+  }
+
   router.get('/', rateLimit(120, 'festival-list'), async (req: Request, res: Response) => {
     try {
-      const festivals = await getFestivals();
-      // Lightweight cache: recompute only when festival data changes
-      const version = festivals
-        .map((f: any) => `${f.updatedAt || f.createdAt || ''}|${f.publishedAt ?? ''}`)
-        .join(',');
-      if (!_festivalListCache || version !== _festivalListVersion) {
-        const all = festivals.map((festival: any) => {
-          // Derive the date range from the already-loaded day dates (the
-          // festivals table has no start/end columns). Lets the picker show the
-          // date + an upcoming/past status without a detail fetch.
-          const dates = (festival.days || [])
-            .map((d: any) => d.date)
-            .filter(Boolean)
-            .sort();
-          return {
-            id: festival.id,
-            name: festival.name,
-            location: festival.location,
-            stageCount: festival.stages?.length || 0,
-            dayCount: festival.days?.length || 0,
-            // Announced acts that no set covers yet. Cancelled acts do not count.
-            lineupCount: Object.values(coverLineup(festival.lineup ?? [], festival.days ?? [], festival.b2bSeparator)).filter(
-              (cover) => cover.state === 'announced',
-            ).length,
-            // How far the schedule has come: set times, days only, lineup only, or nothing yet.
-            scheduleProgress: scheduleProgress(festival),
-            startDate: dates[0] || null,
-            endDate: dates[dates.length - 1] || null,
-            // Lets clients decide upcoming/past in the festival's own zone, not the device's.
-            timeZone: festival.timeZone ?? null,
-            slug: festival.slug ?? null,
-            seriesId: festival.seriesId ?? null,
-            published: !!festival.publishedAt,
-            updatedAt: festival.updatedAt,
-          };
-        });
-        const published = all
-          .filter((item: any) => item.published)
-          .map(({ published: _published, updatedAt: _updatedAt, seriesId: _seriesId, ...item }: any) => item);
-        _festivalListCache = {
-          admin: { items: all, etag: listETag(all) },
-          public: { items: published, etag: listETag(published) },
-        };
-        _festivalListVersion = version;
-      }
-      const list = isAdminReq(req) ? _festivalListCache.admin : _festivalListCache.public;
+      const cache = await ensureListCache();
+      const list = isAdminReq(req) ? cache.admin : cache.public;
       res.setHeader('ETag', list.etag);
       res.setHeader('Cache-Control', 'no-cache');
       if (req.headers['if-none-match'] === list.etag) {
@@ -113,6 +127,22 @@ export function registerFestivalReadRoutes(
     } catch (error) {
       log.error('festivals list failed', { error: (error as NodeJS.ErrnoException).message });
       return sendError(res, 500, 'Failed to load festivals', ErrorCodes.INTERNAL_ERROR);
+    }
+  });
+
+  // Past (archived) festivals: kept for good, readable, never writable (lib/archived-guard.ts). Same item shape as
+  // the list plus `archivedAt`. A separate path, so the main list an old client reads never changes. Declared
+  // before `/:id`.
+  router.get('/past', rateLimit(120, 'festival-past'), async (req: Request, res: Response) => {
+    try {
+      const list = (await ensureListCache()).past;
+      res.setHeader('ETag', list.etag);
+      res.setHeader('Cache-Control', 'no-cache');
+      if (req.headers['if-none-match'] === list.etag) return res.status(304).end();
+      return sendSuccess(res, list.items);
+    } catch (error) {
+      log.error('past festivals list failed', { error: (error as NodeJS.ErrnoException).message });
+      return sendError(res, 500, 'Failed to load past festivals', ErrorCodes.INTERNAL_ERROR);
     }
   });
 
@@ -234,6 +264,7 @@ export function registerFestivalReadRoutes(
             lineup: festival.lineup ?? [],
             slug: festival.slug ?? null,
             mapConfig: festival.mapConfig ?? null,
+            archivedAt: festival.archivedAt ?? null,
             createdAt: festival.createdAt,
             updatedAt: festival.updatedAt,
           });

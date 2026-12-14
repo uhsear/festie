@@ -3,7 +3,7 @@ import { View, Text, FlatList, TouchableOpacity, ScrollView, RefreshControl, Sha
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
-import { COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
+import { ARCHIVE_COPY, COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
 import { buildFestivalPageUrl, formatFestivalDateRange, festivalPickerSections, festivalStatus, type FestivalStatus } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -102,6 +102,33 @@ const useStyles = makeStyles((t) => ({
   seriesHeading: {
     ...typeStyle('label'),
     color: t.colors.text.secondary,
+  },
+  pastRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: t.spacing[3],
+    minHeight: 52,
+    marginTop: t.spacing[3],
+    paddingVertical: t.spacing[3],
+    paddingHorizontal: t.spacing[4],
+    borderTopWidth: 1,
+    borderColor: t.colors.border.default,
+  },
+  pastRowText: {
+    flex: 1,
+  },
+  pastRowTitle: {
+    ...typeStyle('label', 600),
+    color: t.colors.text.primary,
+  },
+  pastRowHint: {
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
+  },
+  pastNote: {
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
+    paddingVertical: t.spacing[2],
   },
   skeletonCard: {
     backgroundColor: t.colors.bg.card,
@@ -301,6 +328,8 @@ function ListSeparator() {
 
 type ListRow =
   | { kind: 'heading'; key: string; label: string }
+  | { kind: 'back'; key: string }
+  | { kind: 'note'; key: string; label: string; retry?: boolean }
   | { kind: 'festival'; key: string; festival: Festival };
 
 interface FestivalListProps {
@@ -310,6 +339,8 @@ interface FestivalListProps {
 
 export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   const [selectError, setSelectError] = useState(false);
+  // The archive: past festivals kept for good, opened read-only. It is a view of this list, not a screen.
+  const [showPast, setShowPast] = useState(false);
   const styles = useStyles();
   const t = useTokens();
   const festivals = useFestivalDataStore((s) => s.festivals);
@@ -317,18 +348,41 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   const error = useFestivalDataStore((s) => s.error);
   const isGuest = useAuthStore((s) => !s.user);
   const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
+  const archivedFestivals = useFestivalDataStore((s) => s.archivedFestivals);
+  const archivedLoaded = useFestivalDataStore((s) => s.archivedLoaded);
+  const archivedError = useFestivalDataStore((s) => s.archivedError);
+  const loadArchivedFestivals = useFestivalDataStore((s) => s.loadArchivedFestivals);
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
   const haptics = useHaptics();
 
   // The shared picker sections, each under its heading, as on web: Live now, Upcoming, Dates to come, Past.
-  const listRows = useMemo<ListRow[]>(
-    () =>
-      festivalPickerSections(festivals).flatMap((section): ListRow[] => [
-        { kind: 'heading', key: `heading-${section.key}`, label: section.heading },
-        ...section.items.map((festival): ListRow => ({ kind: 'festival', key: festival.id, festival })),
-      ]),
-    [festivals],
-  );
+  const listRows = useMemo<ListRow[]>(() => {
+    if (showPast) {
+      const body: ListRow[] =
+        archivedFestivals.length > 0
+          ? archivedFestivals.map((festival): ListRow => ({ kind: 'festival', key: festival.id, festival }))
+          : archivedError
+            ? [{ kind: 'note', key: 'past-error', label: archivedError, retry: true }]
+            : archivedLoaded
+              ? [{ kind: 'note', key: 'past-empty', label: ARCHIVE_COPY.pickerEmpty }]
+              : [{ kind: 'note', key: 'past-loading', label: 'Loading past festivals' }];
+      return [
+        { kind: 'back', key: 'past-back' },
+        { kind: 'heading', key: 'heading-past-archive', label: ARCHIVE_COPY.pickerSection },
+        ...body,
+      ];
+    }
+    return festivalPickerSections(festivals).flatMap((section): ListRow[] => [
+      { kind: 'heading', key: `heading-${section.key}`, label: section.heading },
+      ...section.items.map((festival): ListRow => ({ kind: 'festival', key: festival.id, festival })),
+    ]);
+  }, [festivals, showPast, archivedFestivals, archivedError, archivedLoaded]);
+
+  const openPast = useCallback(() => {
+    haptics.select();
+    setShowPast(true);
+    if (!archivedLoaded) loadArchivedFestivals().catch(() => {});
+  }, [haptics, archivedLoaded, loadArchivedFestivals]);
 
   const handleRefresh = useCallback(() => {
     loadFestivals().catch(() => {});
@@ -351,15 +405,41 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   );
 
   const renderItem = useCallback(
-    ({ item }: { item: ListRow }) =>
-      item.kind === 'heading' ? (
-        <Text style={styles.seriesHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {item.label}
-        </Text>
-      ) : (
-        <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={isLoading} />
-      ),
-    [handleSelect, isLoading, styles],
+    ({ item }: { item: ListRow }) => {
+      if (item.kind === 'heading') {
+        return (
+          <Text style={styles.seriesHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {item.label}
+          </Text>
+        );
+      }
+      if (item.kind === 'back') {
+        return (
+          <Button
+            label={ARCHIVE_COPY.pickerBack}
+            variant="secondary"
+            size="sm"
+            icon="chevron-back"
+            onPress={() => setShowPast(false)}
+            testID="festival-past-back"
+          />
+        );
+      }
+      if (item.kind === 'note') {
+        return (
+          <View>
+            <Text style={styles.pastNote} accessibilityRole={item.retry ? 'alert' : undefined}>
+              {item.label}
+            </Text>
+            {item.retry ? (
+              <Button label={COPY.festivalLoad.retry} variant="secondary" size="sm" onPress={() => loadArchivedFestivals().catch(() => {})} />
+            ) : null}
+          </View>
+        );
+      }
+      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={isLoading} />;
+    },
+    [handleSelect, isLoading, styles, loadArchivedFestivals],
   );
 
   const keyExtractor = useCallback((item: ListRow) => item.key, []);
@@ -433,6 +513,23 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
               Couldn&apos;t load that festival. Check your signal and try again.
             </Text>
           ) : null}
+          {showPast ? null : (
+            <TouchableOpacity
+              testID="festival-past-open"
+              style={styles.pastRow}
+              onPress={openPast}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`${ARCHIVE_COPY.pickerSection}. ${ARCHIVE_COPY.pickerSectionHint}`}
+            >
+              <Ionicons name="archive-outline" size={t.iconSize.md} color={t.colors.text.secondary} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+              <View style={styles.pastRowText}>
+                <Text style={styles.pastRowTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.pickerSection}</Text>
+                <Text style={styles.pastRowHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.pickerSectionHint}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={t.iconSize.md} color={t.colors.text.muted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+            </TouchableOpacity>
+          )}
           {isGuest ? <GuestLegalFooter /> : null}
         </>
       }

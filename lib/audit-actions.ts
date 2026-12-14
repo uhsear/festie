@@ -15,6 +15,10 @@ export const AUDIT_ACTIONS = {
   FESTIVAL_DELETED: 'festival.deleted',
   FESTIVAL_PURGED: 'festival.purged',
   FESTIVAL_ARCHIVED: 'festival.archived',
+  // Archived (kept, read-only) is not deleted. FESTIVAL_ARCHIVED above is the older soft-delete bulk action.
+  FESTIVAL_AUTO_ARCHIVED: 'festival.auto_archived',
+  FESTIVAL_PAST_ARCHIVED: 'festival.past_archived',
+  FESTIVAL_UNARCHIVED: 'festival.unarchived',
   FESTIVAL_PUBLISHED: 'festival.published',
   FESTIVAL_RESTORED: 'festival.restored',
   FESTIVAL_PUBLISH_REQUESTED: 'festival.publish_requested',

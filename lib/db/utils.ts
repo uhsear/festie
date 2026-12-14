@@ -72,6 +72,7 @@ export default function createUtils(pool: Pool) {
         f.created_at AS "createdAt",
         f.updated_at AS "updatedAt",
         f.published_at AS "publishedAt",
+        f.archived_at AS "archivedAt",
         f.slug,
         f.lineup,
         COALESCE(

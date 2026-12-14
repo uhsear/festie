@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown, Share2 } from 'lucide-react';
+import { Archive, Check, ChevronDown, ChevronLeft, ChevronRight, Share2 } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import {
   buildFestivalPageUrl,
@@ -7,7 +7,7 @@ import {
   festivalStatus,
   formatFestivalDateRange,
 } from '@festie/shared/utils';
-import { DISCOVER_COPY, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
+import { ARCHIVE_COPY, DISCOVER_COPY, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
 import Dialog from '../ui/Dialog';
 import FollowButton from '../features/FollowButton';
@@ -30,9 +30,15 @@ export default function FestivalPicker() {
   const isLoading = useFestivalStore((s) => s.isLoading);
   const loadError = useFestivalStore((s) => s.error);
   const loadFestivals = useFestivalStore((s) => s.loadFestivals);
+  const archivedFestivals = useFestivalStore((s) => s.archivedFestivals);
+  const archivedLoaded = useFestivalStore((s) => s.archivedLoaded);
+  const archivedError = useFestivalStore((s) => s.archivedError);
+  const loadArchivedFestivals = useFestivalStore((s) => s.loadArchivedFestivals);
   const { toast, toastError } = useToast();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  // 'past' is the archive: past festivals kept for good, opened read-only.
+  const [view, setView] = useState<'active' | 'past'>('active');
 
   const showSearch = festivals.length > SEARCH_THRESHOLD;
   const q = query.trim().toLowerCase();
@@ -49,7 +55,16 @@ export default function FestivalPicker() {
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
-    if (!next) setQuery('');
+    if (!next) {
+      setQuery('');
+      setView('active');
+    }
+  };
+
+  const openPast = () => {
+    setQuery('');
+    setView('past');
+    if (!archivedLoaded) void loadArchivedFestivals().catch(() => {});
   };
 
   const handleChoose = async (id: string) => {
@@ -170,43 +185,99 @@ export default function FestivalPicker() {
       </button>
 
       <Dialog open={open} onOpenChange={handleOpenChange} title="Choose a festival">
-        {showSearch && (
-          <Input
-            variant="search"
-            placeholder="Search festivals"
-            aria-label="Search festivals"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        )}
-        {festivals.length === 0 ? (
-          isLoading ? (
-            <div className="space-y-2" aria-hidden="true">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="skeleton-shimmer h-[52px] rounded-lg" />
-              ))}
-            </div>
-          ) : loadError ? (
-            <div role="alert" className="space-y-2 text-sm text-text-muted">
-              <p>{loadError}</p>
-              <Button variant="secondary" size="sm" onClick={() => void loadFestivals().catch(() => {})}>
-                Retry
-              </Button>
-            </div>
-          ) : (
-            <p className="text-sm text-text-muted">No festivals yet.</p>
-          )
-        ) : groups.length === 0 ? (
-          <p className="text-sm text-text-muted">{`No festival matches "${query.trim()}".`}</p>
+        {view === 'past' ? (
+          <section aria-label={ARCHIVE_COPY.pickerSection} data-testid="festival-past-view">
+            <button
+              type="button"
+              data-testid="festival-past-back"
+              onClick={() => setView('active')}
+              className={cn(
+                'mb-1 flex min-h-[44px] items-center gap-1 rounded-lg px-2 text-sm font-semibold text-text-secondary cursor-pointer',
+                'hover:bg-bg-input hover:text-text-primary focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
+              )}
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              {ARCHIVE_COPY.pickerBack}
+            </button>
+            <h3 className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-text-secondary">
+              {ARCHIVE_COPY.pickerSection}
+            </h3>
+            {archivedFestivals.length > 0 ? (
+              archivedFestivals.map((f) => renderRow(f, false))
+            ) : archivedError ? (
+              <div role="alert" className="space-y-2 px-3 text-sm text-text-muted">
+                <p>{archivedError}</p>
+                <Button variant="secondary" size="sm" onClick={() => void loadArchivedFestivals().catch(() => {})}>
+                  Retry
+                </Button>
+              </div>
+            ) : archivedLoaded ? (
+              <p className="px-3 text-sm text-text-muted">{ARCHIVE_COPY.pickerEmpty}</p>
+            ) : (
+              <div className="space-y-2" aria-hidden="true">
+                {[0, 1].map((i) => (
+                  <div key={i} className="skeleton-shimmer h-[52px] rounded-lg" />
+                ))}
+              </div>
+            )}
+          </section>
         ) : (
-          groups.map((group) => (
-            <section key={group.key}>
-              <h3 className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                {group.heading}
-              </h3>
-              {group.items.map((f) => renderRow(f, group.followable))}
-            </section>
-          ))
+          <>
+            {showSearch && (
+              <Input
+                variant="search"
+                placeholder="Search festivals"
+                aria-label="Search festivals"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            )}
+            {festivals.length === 0 ? (
+              isLoading ? (
+                <div className="space-y-2" aria-hidden="true">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="skeleton-shimmer h-[52px] rounded-lg" />
+                  ))}
+                </div>
+              ) : loadError ? (
+                <div role="alert" className="space-y-2 text-sm text-text-muted">
+                  <p>{loadError}</p>
+                  <Button variant="secondary" size="sm" onClick={() => void loadFestivals().catch(() => {})}>
+                    Retry
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-sm text-text-muted">No festivals yet.</p>
+              )
+            ) : groups.length === 0 ? (
+              <p className="text-sm text-text-muted">{`No festival matches "${query.trim()}".`}</p>
+            ) : (
+              groups.map((group) => (
+                <section key={group.key}>
+                  <h3 className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-text-secondary">
+                    {group.heading}
+                  </h3>
+                  {group.items.map((f) => renderRow(f, group.followable))}
+                </section>
+              ))
+            )}
+            <button
+              type="button"
+              data-testid="festival-past-open"
+              onClick={openPast}
+              className={cn(
+                'mt-1 flex w-full min-h-[52px] items-center gap-3 rounded-lg border-t border-border px-3 py-2 text-left cursor-pointer',
+                'hover:bg-bg-input focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
+              )}
+            >
+              <Archive className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-text-primary">{ARCHIVE_COPY.pickerSection}</span>
+                <span className="block text-xs text-text-muted">{ARCHIVE_COPY.pickerSectionHint}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
+            </button>
+          </>
         )}
       </Dialog>
     </>

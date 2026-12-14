@@ -6,6 +6,7 @@ import fsp from 'fs/promises';
 import path from 'path';
 
 import { JOB_INTERVALS_MS } from './config.js';
+import { autoArchivePastFestivals } from './festival-archive.js';
 import { recordJobRun } from './metrics.js';
 import { isLeader } from './process-role.js';
 
@@ -248,6 +249,28 @@ export function createBackgroundTasks(ctx: any, { io }: any) {
   const _retentionFirstRun = setTimeout(guard(runRetention), JOB_INTERVALS_MS.RETENTION_FIRST_RUN);
   _retentionFirstRun.unref();
   state.timers.push(_retentionFirstRun);
+
+  // Auto-archive: a published festival leaves the main list FESTIVAL_ARCHIVE_GRACE_DAYS after its last day and
+  // becomes read-only. Nothing is deleted (lib/festival-archive.ts). Hourly: archived_at only needs day precision,
+  // and a deploy restart cannot skip it for long.
+  const runFestivalArchive = async () => {
+    try {
+      const archived = await autoArchivePastFestivals({
+        pool: stores.pool,
+        auditLog: stores.auditLog,
+        log,
+        graceDays: config.FESTIVAL_ARCHIVE_GRACE_DAYS,
+      });
+      if (archived.length > 0) ctx.invalidateFestivalCache?.();
+      recordJobRun('festival_archive', true);
+    } catch (err: any) {
+      recordJobRun('festival_archive', false);
+      log.warn('festival archive sweep failed', { error: err.message });
+    }
+  };
+  const _festivalArchiveTimer = setInterval(guard(runFestivalArchive), JOB_INTERVALS_MS.FESTIVAL_ARCHIVE);
+  _festivalArchiveTimer.unref();
+  state.timers.push(_festivalArchiveTimer);
 
   registerMemoryMonitor();
 

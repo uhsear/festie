@@ -1,0 +1,32 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Source-level guards: mobile tests run in plain node with no RN render harness.
+const list = readFileSync(join(__dirname, 'FestivalList.tsx'), 'utf8');
+const banner = readFileSync(join(__dirname, 'ArchivedBanner.tsx'), 'utf8');
+const layout = readFileSync(join(__dirname, '..', 'app/_layout.tsx'), 'utf8');
+
+describe('mobile archived festivals', () => {
+  it('puts a Past festivals row under the festival list that opens the archive', () => {
+    expect(list).toContain('ARCHIVE_COPY.pickerSection');
+    expect(list).toContain('testID="festival-past-open"');
+    expect(list).toContain('loadArchivedFestivals');
+  });
+
+  it('can leave the archive again', () => {
+    expect(list).toContain('testID="festival-past-back"');
+    expect(list).toContain('setShowPast(false)');
+  });
+
+  it('shows the read-only banner from the shared hook and mounts it in the root chrome', () => {
+    expect(banner).toMatch(/import \{[^}]*useFestivalReadOnly[^}]*\} from '@festie\/shared\/hooks'/);
+    expect(banner).toContain('ARCHIVE_COPY.banner');
+    expect(layout).toContain('<ArchivedBanner');
+  });
+
+  it('imports only @festie/shared subpaths and its own deps', () => {
+    for (const source of [list, banner]) {
+      expect(source).not.toMatch(/from '(zustand|zod|socket\.io-client)/);
+    }
+  });
+});

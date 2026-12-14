@@ -103,6 +103,9 @@ useFestivalStore.setState = (partial: Partial<FestivalStore>) => {
   // Route each field to its owning store
   const dataKeys = new Set<string>([
     'festivals',
+    'archivedFestivals',
+    'archivedLoaded',
+    'archivedError',
     'currentFestivalId',
     'currentFestival',
     'currentProfile',

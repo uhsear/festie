@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Merged to `main` but not yet deployed to production.
 
+- **Archived festivals**: a published festival leaves the main list 30 days after its last day (`FESTIVAL_ARCHIVE_GRACE_DAYS`) and stays readable and read-only for good, with its crews, picks, ratings and Wrap. An admin can archive or unarchive one at once. `GET /api/v1/festivals/past` lists them, a write to one answers 409 `FESTIVAL_ARCHIVED`, and the web and mobile pickers end with a "Past festivals" row. Migration 130 adds `festivals.archived_at`; `retention_cleanup()` still keys on `deleted_at` only.
 - **Report a problem with a set**: a signed-in member can report a wrong time, wrong stage or cancelled set from the set detail on web and mobile (`POST /api/v1/moderation/set-reports`, online only, 10 per window). It lands in the same admin Reports queue, with a link to the set. Migration 129 adds `festival_id`, `set_id` and `set_label` to `user_reports`.
 
 ## [2026-11-29] deploy-20261129-222614

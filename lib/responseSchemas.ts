@@ -202,6 +202,8 @@ const festivalResponseSchema = z.object({
   slug: z.string().nullable().optional(),
   // Admin only; the public detail response leaves it out.
   seriesId: z.string().nullable().optional(),
+  // ISO time the festival was archived. Set on GET /festivals/past and on the admin list; the main list leaves archived festivals out.
+  archivedAt: z.string().nullable().optional(),
 });
 
 // ════════════════════════════════════════════════════════════════════════════

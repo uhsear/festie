@@ -2254,6 +2254,7 @@ describe('routes/festivals.js — read routes (characterisation)', () => {
     const layout = router.stack.map((l: any) => `${Object.keys(l.route.methods).join(',').toUpperCase()} ${l.route.path} ${l.route.stack.length}`);
     assert.deepEqual(layout, [
       'GET / 2',
+      'GET /past 2',
       'GET /locate-set/:setId 2',
       'GET /archived 3',
       'GET /:id/basemap 2',
@@ -2264,6 +2265,8 @@ describe('routes/festivals.js — read routes (characterisation)', () => {
       'POST /:id/publish 4',
       'POST /:id/publish/decline 5',
       'POST /:id/restore 4',
+      'POST /:id/archive 5',
+      'POST /:id/unarchive 5',
       'DELETE /:id 6',
     ]);
   });

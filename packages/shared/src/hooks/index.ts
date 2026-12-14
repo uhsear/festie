@@ -3,6 +3,7 @@ export * from './usePicks';
 export * from './useInterest';
 export * from './useAnnouncedLineup';
 export * from './useFestival';
+export * from './useFestivalReadOnly';
 export * from './useAuth';
 export * from './useCrew';
 export * from './useCrewPickLine';
