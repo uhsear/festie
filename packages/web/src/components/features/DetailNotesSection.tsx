@@ -34,9 +34,9 @@ export function NoteStatusLine({ status, onRetry }: { status: NoteSaveStatus; on
 export default function DetailNotesSection({ crewNote, onCrewChange, crewStatus = 'idle', onRetryCrew }: Props) {
   return (
     <div>
-      <div className="text-xs font-bold text-accent-aqua mb-2.5 uppercase tracking-[1px]" id="crew-notes-label">
+      <h2 className="m-0 text-xs font-bold text-accent-aqua mb-2.5 uppercase tracking-[1px]" id="crew-notes-label">
         Crew note (your crew sees this)
-      </div>
+      </h2>
       <textarea
         placeholder="Share a note with your crew…"
         aria-labelledby="crew-notes-label"

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Artist, FestivalSet } from '@festie/shared/types';
 import ArtistName from './ArtistName';
 
@@ -13,23 +14,21 @@ interface Props {
   separator?: string;
 }
 
-export default function DetailArtistHeader({ artistName, subtitle, primaryArtist, stageColor, setArtist, set, separator }: Props) {
+export default function DetailArtistHeader({ artistName, subtitle, primaryArtist, stageColor, set, separator }: Props) {
+  const [photoFailed, setPhotoFailed] = useState(false);
   return (
     <div className="flex items-center gap-3 my-2">
-      {primaryArtist && primaryArtist.photo && (
+      {primaryArtist && primaryArtist.photo && !photoFailed && (
         <div className="flex-shrink-0 rounded-full" style={{ background: stageColor + '18' }}>
           <img
             src={primaryArtist.photo}
-            alt={primaryArtist.name || setArtist || ''}
+            alt=""
             className="w-14 h-14 rounded-full object-cover img-outline block"
             width={300}
             height={300}
             loading="lazy"
             decoding="async"
-            onError={(e) => {
-              const wrap = (e.target as HTMLElement).parentElement;
-              if (wrap) wrap.remove();
-            }}
+            onError={() => setPhotoFailed(true)}
           />
         </div>
       )}

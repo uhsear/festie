@@ -43,9 +43,9 @@ describe('DetailSpotifySection', () => {
     expect(screen.getByRole('link', { name: /Open Spotify/ })).toHaveAttribute('href', URL_);
   });
 
-  it('loading: shows a disabled Listen button', () => {
+  it('loading: shows a busy Loading player button', () => {
     render(<DetailSpotifySection status="loading" preview={null} spotifyUrl={URL_} visible={false} onToggle={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Listen' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Loading player' })).toHaveAttribute('aria-busy', 'true');
   });
 
   it('offline: says listening needs signal and keeps the Spotify link', () => {

@@ -9,6 +9,18 @@ describe('DetailCrewSection', () => {
     expect(screen.getByText('When friends pick this set, they show up here.')).toBeInTheDocument();
   });
 
+  it('exposes the title and Crew Notes as headings', () => {
+    render(
+      <DetailCrewSection
+        title="Who's Going (1)"
+        others={[{ profileId: 'p1', name: 'Alex', priority: 'must' }]}
+        crewNotes={[{ name: 'Ana', note: 'Rail' }]}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 2, name: "Who's Going (1)" })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Crew Notes' })).toBeInTheDocument();
+  });
+
   it('shows no empty line once someone is going', () => {
     render(
       <DetailCrewSection
