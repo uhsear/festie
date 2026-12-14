@@ -77,6 +77,8 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   const qc = useQueryClient();
   const userId = useAuthStore((s) => s.user?.id);
   const { toastError } = useToast();
+  const navigate = useNavigate();
+  const [addOpen, setAddOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
 
   const { data, error, isLoading, isError, refetch } = useQuery<WrapResponse>({
@@ -122,6 +124,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
           icon={<Music className="w-9 h-9" aria-hidden="true" />}
           title={WRAP_STATE_COPY.notFound.title}
           description={WRAP_STATE_COPY.notFound.description}
+          cta={{ label: COPY.festivalLoad.noneCta, onClick: () => void navigate({ to: '/' }) }}
         />
       );
     }
@@ -130,6 +133,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
         headingLevel={1}
         icon={<Music className="w-9 h-9" aria-hidden="true" />}
         title="Couldn't load your sets"
+        description={COPY.festivalLoad.errorBody}
         cta={{ label: 'Try again', onClick: () => refetch() }}
       />
     );
@@ -155,6 +159,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
         icon={<Music className="w-9 h-9" aria-hidden="true" />}
         title={WRAP_STATE_COPY.notStarted.title}
         description={WRAP_STATE_COPY.notStarted.description}
+        cta={{ label: COPY.festivalLoad.noneCta, onClick: () => void navigate({ to: '/' }) }}
       />
     );
   }
@@ -171,8 +176,20 @@ function CaughtList({ festivalId }: { festivalId: string }) {
       <p className="text-xs text-text-secondary mt-1" aria-live="polite">
         {countLine}
       </p>
-      {/* The hint describes rows, so it waits for a row. */}
+      {/* The hint and the shortcut describe rows, so they wait for a row. */}
       {!isEmpty && <p className="text-xs text-text-secondary mt-1">{ratingCaption(null)}</p>}
+      {!isEmpty && (
+        <button
+          type="button"
+          onClick={() => {
+            setAddOpen(true);
+            requestAnimationFrame(() => document.getElementById('caught-search')?.focus());
+          }}
+          className={cn(chipClass, 'mt-3')}
+        >
+          Add a set
+        </button>
+      )}
       <span className="sr-only" aria-live="polite">
         {announcement}
       </span>
@@ -260,7 +277,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
         );
       })}
 
-      <AddSet festivalId={festivalId} data={data} onAdd={apply} onlyAction={isEmpty} />
+      <AddSet festivalId={festivalId} data={data} open={addOpen} onOpenChange={setAddOpen} onAdd={apply} onlyAction={isEmpty} />
     </div>
   );
 }
@@ -270,8 +287,12 @@ function AddSet({
   data,
   onAdd,
   onlyAction,
+  open,
+  onOpenChange,
 }: {
   festivalId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   data: WrapResponse;
   onlyAction: boolean;
   onAdd: (
@@ -285,7 +306,6 @@ function AddSet({
   const storeSets = useFestivalStore((s) => s.sets);
   const storeDays = useFestivalStore((s) => s.days);
   const storeStages = useFestivalStore((s) => s.stages);
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const isCurrent = festivalId === currentFestival?.id;
@@ -339,7 +359,7 @@ function AddSet({
           type="button"
           aria-expanded={open}
           aria-controls="caught-add-panel"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => onOpenChange(!open)}
           className={onlyAction ? primaryClass : chipClass}
         >
           Add a set I caught

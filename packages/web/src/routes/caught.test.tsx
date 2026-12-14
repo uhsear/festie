@@ -136,6 +136,7 @@ describe('CaughtPage', () => {
     expect(await screen.findByText("The festival hasn't started")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Saw it, Artist A' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add a set I caught' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Choose a festival' })).toBeInTheDocument();
   });
 
   it('says the festival is not found on a 404', async () => {
@@ -143,6 +144,7 @@ describe('CaughtPage', () => {
     renderPage();
     expect(await screen.findByText('Festival not found')).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load your sets")).toBeNull();
+    expect(screen.getByRole('button', { name: 'Choose a festival' })).toBeInTheDocument();
   });
 
   it('shows the rating scale only after Saw it, and prints the caption once for the page', async () => {
@@ -203,6 +205,13 @@ describe('CaughtPage', () => {
     renderPage();
     expect(await screen.findByText("Couldn't load your sets")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByText('Check your connection, then try again.')).toBeInTheDocument();
+  });
+
+  it('opens the add panel from the shortcut at the top of the list', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a set' }));
+    expect(await screen.findByRole('searchbox', { name: 'Search the lineup' })).toBeInTheDocument();
   });
 
   it('shows the festival load error with no festival when the list failed to load', () => {

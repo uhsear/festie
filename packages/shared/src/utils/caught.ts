@@ -1,5 +1,6 @@
 import type { FestivalDay, FestivalSet, Priority, Stage } from '../types/domain';
 import type { WrapCaughtSet, WrapPlannedSet, WrapResponse } from '../types/wrap';
+import { COPY } from '../constants/copy';
 import { resolveFestivalTimeZone } from './festivalTime';
 import { artistDisplayName } from './format';
 import { setMatchesSearch } from './setSearch';
@@ -103,7 +104,7 @@ export function buildCaughtChecklist(
     .sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity))
     .map(([dayIndex, dayRows]) => ({
       dayIndex,
-      label: dayIndex === null ? 'TBA' : (festDays[dayIndex]?.label ?? `Day ${dayIndex + 1}`),
+      label: dayIndex === null ? COPY.tba.day : (festDays[dayIndex]?.label ?? `Day ${dayIndex + 1}`),
       rows: dayRows.sort((a, b) => startKey(a.startTime) - startKey(b.startTime)),
     }));
 

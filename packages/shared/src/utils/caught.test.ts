@@ -141,7 +141,7 @@ describe('buildCaughtChecklist', () => {
       }),
       afterAll,
     );
-    expect(d.map((x) => x.label)).toEqual(['Friday', 'Day 2', 'Day 6', 'TBA']);
+    expect(d.map((x) => x.label)).toEqual(['Friday', 'Day 2', 'Day 6', 'Day TBA']);
   });
   it('sorts 23:00 before 01:00 and puts TBA times last in a day', () => {
     const { days: d } = buildCaughtChecklist(
