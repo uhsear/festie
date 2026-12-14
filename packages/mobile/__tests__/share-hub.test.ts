@@ -24,4 +24,15 @@ describe('t22 mobile share hub', () => {
     expect(src).toContain('buildPlanSnapshotInput(');
     expect(src).not.toContain('function pickShareMeetingPoint');
   });
+
+  it('link panel offers a retry and announces status', () => {
+    const src = read('components/PlanLinkPanel.tsx');
+    expect(src).toContain('Try again');
+    expect(src).toContain('accessibilityLiveRegion="polite"');
+  });
+
+  it('crew plan up-next label carries priority, time and stage', () => {
+    const src = read('app/crew-plan.tsx');
+    expect(src).toContain('accessibilityLabel={`Open ${artist}, ${PRIORITY_LABEL[g.priority]}');
+  });
 });

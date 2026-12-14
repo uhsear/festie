@@ -12,9 +12,13 @@ import Button from './Button';
 import EmptyState from './EmptyState';
 
 const NO_PROFILE = 'Pick a set at this festival first, then share your picks.';
+const SIGNED_OUT = 'Sign in to get a link to your picks. Show QR works without an account.';
 const OFFLINE = 'Connect to the internet to get your link. Show QR works offline.';
 
-type LinkState = { status: 'loading' } | { status: 'ready'; url: string } | { status: 'error'; message: string };
+type LinkState =
+  | { status: 'loading' }
+  | { status: 'ready'; url: string; forId: string }
+  | { status: 'error'; message: string; forId: string };
 
 /**
  * The Link tab of the share screen: a revocable public link to the user's picks
@@ -26,24 +30,26 @@ export default function PlanLinkPanel() {
   const bottomPad = useListBottomInset();
   const festival = useFestivalDataStore((s) => s.currentFestival);
   const publicSchedule = useAuthStore((s) => s.user?.publicSchedule === true);
+  const signedIn = useAuthStore((s) => !!s.user);
   const festivalId = festival?.id;
   const [state, setState] = useState<LinkState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!festivalId) return;
+    if (!festivalId || !signedIn) return;
     let cancelled = false;
     fetchShareLink(festivalId)
       .then(({ url }) => {
-        if (!cancelled) setState({ status: 'ready', url });
+        if (!cancelled) setState({ status: 'ready', url, forId: festivalId });
       })
       .catch((e: unknown) => {
         const notFound = (e as { status?: number } | null)?.status === 404;
-        if (!cancelled) setState({ status: 'error', message: notFound ? NO_PROFILE : OFFLINE });
+        if (!cancelled) setState({ status: 'error', message: notFound ? NO_PROFILE : OFFLINE, forId: festivalId });
       });
     return () => {
       cancelled = true;
     };
-  }, [festivalId]);
+  }, [festivalId, signedIn, attempt]);
 
   if (!festival) {
     return (
@@ -55,6 +61,8 @@ export default function PlanLinkPanel() {
     );
   }
 
+  // A result for another festival counts as loading, so the old URL never shows.
+  const view: LinkState = state.status !== 'loading' && state.forId !== festivalId ? { status: 'loading' } : state;
   const goAccount = () => router.push('/(tabs)/account');
 
   return (
@@ -64,21 +72,40 @@ export default function PlanLinkPanel() {
         {`Anyone with this link can see your ${festival.name} picks. It stays up to date as you change them.`}
       </Text>
 
-      {state.status === 'loading' ? <Text style={styles.muted}>Getting your link…</Text> : null}
-      {state.status === 'error' ? <Text style={styles.muted}>{state.message}</Text> : null}
-      {state.status === 'ready' ? (
+      {!signedIn ? (
+        <Text style={styles.muted} accessibilityLiveRegion="polite">
+          {SIGNED_OUT}
+        </Text>
+      ) : null}
+      {signedIn && view.status === 'loading' ? (
+        <Text style={styles.muted} accessibilityLiveRegion="polite">
+          Getting your link…
+        </Text>
+      ) : null}
+      {signedIn && view.status === 'error' ? (
+        <>
+          <Text style={styles.muted} accessibilityLiveRegion="polite">
+            {view.message}
+          </Text>
+          <Button label="Try again" variant="secondary" onPress={() => {
+              setState({ status: 'loading' });
+              setAttempt((n) => n + 1);
+            }} />
+        </>
+      ) : null}
+      {signedIn && view.status === 'ready' ? (
         <>
           <Text style={styles.url} selectable>
-            {state.url}
+            {view.url}
           </Text>
           <Button
             label="Share"
             icon="share-outline"
             onPress={() =>
-              void Share.share({ message: `My ${festival.name} picks on Festie: ${state.url}`, url: state.url })
+              void Share.share({ message: `My ${festival.name} picks on Festie: ${view.url}`, url: view.url })
             }
           />
-          <Button label="Open" icon="open-outline" variant="secondary" onPress={() => void Linking.openURL(state.url)} />
+          <Button label="Open" icon="open-outline" variant="secondary" onPress={() => void Linking.openURL(view.url)} />
         </>
       ) : null}
 

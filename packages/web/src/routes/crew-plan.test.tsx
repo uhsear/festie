@@ -201,6 +201,7 @@ describe('CrewPlanView', () => {
     authState.user = null;
     render(<CrewPlanView />);
     expect(navigate).toHaveBeenCalledWith({ to: '/login', search: { next: '/crew-plan' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Redirecting to sign in');
   });
 
   it('keeps the Back to crew link a 44px touch target', () => {

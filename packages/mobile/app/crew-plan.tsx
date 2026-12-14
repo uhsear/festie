@@ -259,7 +259,7 @@ export default function CrewPlanScreen() {
                             style={styles.pickLink}
                             onPress={() => openSet(g.set)}
                             accessibilityRole="button"
-                            accessibilityLabel={`Open ${artist}. ${names}`}
+                            accessibilityLabel={`Open ${artist}, ${PRIORITY_LABEL[g.priority]}, ${formatSetTimeRange(g.set) || 'TBA'}${stage ? `, ${stage}` : ''}, ${names}`}
                             {...artistOpenActions(g.set)}
                           >
                             <View style={styles.priorityBadge}>
