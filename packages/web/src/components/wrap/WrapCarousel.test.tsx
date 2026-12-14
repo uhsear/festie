@@ -46,6 +46,15 @@ describe('WrapCarousel', () => {
     expect((node as HTMLElement).textContent).toContain('Artist One');
   });
 
+  it('gives every poster a text alternative for screen readers', () => {
+    const { container } = render(
+      <WrapCarousel cards={cards} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />,
+    );
+    const imgs = container.querySelectorAll('figure > [role="img"]');
+    expect(imgs).toHaveLength(3);
+    imgs.forEach((img) => expect(img.getAttribute('aria-label')).toContain('Coachella wrap'));
+  });
+
   it('centres a 480 px active poster between two side cards on desktop', () => {
     const original = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 });

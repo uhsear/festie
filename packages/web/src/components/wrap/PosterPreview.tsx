@@ -7,15 +7,15 @@ const DEFAULT_WIDTH = 270;
  * unscaled poster node, so html-to-image captures the real artwork, not the preview.
  * The poster keeps its own dark palette in both themes.
  */
-const PosterPreview = forwardRef<HTMLDivElement, { children: ReactNode; width?: number }>(function PosterPreviewInner(
-  { children, width = DEFAULT_WIDTH },
+const PosterPreview = forwardRef<HTMLDivElement, { children: ReactNode; width?: number; label?: string }>(function PosterPreviewInner(
+  { children, width = DEFAULT_WIDTH, label },
   ref,
 ) {
   const scale = width / 1080;
   return (
     <figure className="m-0">
       <div
-        aria-hidden="true"
+        {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
         className="mx-auto overflow-hidden rounded-lg border border-border pointer-events-none"
         style={{ width, height: 1920 * scale }}
       >
