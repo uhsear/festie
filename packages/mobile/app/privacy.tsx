@@ -627,7 +627,7 @@ export default function PrivacyScreen() {
 
             {section.subsections?.map((sub) => (
               <View key={sub.heading} style={styles.subsection}>
-                <Text style={styles.subHeading}>{sub.heading}</Text>
+                <Text style={styles.subHeading} accessibilityRole="header">{sub.heading}</Text>
                 {sub.paragraphs?.map((paragraph, i) => (
                   <Text key={i} style={styles.paragraph}>
                     {paragraph}
@@ -685,6 +685,9 @@ const useStyles = makeStyles((t) => ({
     paddingTop: t.spacing[4],
     paddingHorizontal: t.spacing[4],
     gap: t.spacing[5],
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
   },
   effective: {
     ...typeStyle('caption'),
@@ -740,6 +743,8 @@ const useStyles = makeStyles((t) => ({
   },
   contactRow: {
     gap: t.spacing[1],
+    minHeight: 44,
+    justifyContent: 'center',
   },
   contactLabel: {
     ...typeStyle('caption'),
@@ -764,6 +769,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[2],
     paddingVertical: t.spacing[2],
+    minHeight: 44,
   },
   linkText: {
     ...typeStyle('body'),

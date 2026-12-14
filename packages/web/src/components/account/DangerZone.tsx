@@ -103,7 +103,7 @@ export default function DangerZone() {
           'border-accent-coral/30',
         )}
       >
-        <h3 className="text-sm font-semibold text-accent-coral flex items-center gap-2">
+        <h3 className="text-sm font-semibold text-text-danger flex items-center gap-2">
           <AlertTriangle className="w-4 h-4" aria-hidden="true" />
           {ACCOUNT_COPY.deleteTitle}
         </h3>
@@ -205,7 +205,7 @@ export default function DangerZone() {
                 disabled={offlineMode || (!providerOnly && !deletePassword)}
                 className="flex-1 min-h-[44px]"
               >
-                Confirm Delete
+                Confirm delete
               </Button>
             </div>
           </form>

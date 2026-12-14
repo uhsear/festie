@@ -211,12 +211,12 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
           </TouchableOpacity>
 
           {hasPassword ? (
+          <>
+          <Text style={styles.inputLabel}>Confirm your password</Text>
           <TextInput
             style={styles.input}
             value={password}
             onChangeText={setPassword}
-            placeholder="Confirm your password"
-            placeholderTextColor={t.colors.text.placeholder}
             secureTextEntry
             autoCapitalize="none"
             autoComplete="current-password"
@@ -226,6 +226,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
             onSubmitEditing={confirmDelete}
             accessibilityLabel="Account password to confirm deletion"
           />
+          </>
           ) : null}
 
           {error ? (
@@ -235,13 +236,13 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
           ) : null}
 
           <TouchableOpacity
-            style={[styles.submit, submitting && styles.submitDisabled]}
+            style={[styles.submit, (submitting || offlineMode) && styles.submitDisabled]}
             onPress={confirmDelete}
-            disabled={submitting}
+            disabled={submitting || offlineMode}
             activeOpacity={0.8}
             accessibilityRole="button"
             accessibilityLabel="Delete my account"
-            accessibilityState={{ disabled: submitting }}
+            accessibilityState={{ disabled: submitting || offlineMode, busy: submitting }}
           >
             {submitting ? (
               <ActivityIndicator size="small" color={t.colors.text.onAccent} />
@@ -333,6 +334,10 @@ const useStyles = makeStyles((t) => ({
   },
   owned: {
     gap: t.spacing[2],
+  },
+  inputLabel: {
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
   },
   input: {
     ...typeStyle('body'),
