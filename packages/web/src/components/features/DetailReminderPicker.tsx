@@ -37,7 +37,7 @@ export default function DetailReminderPicker({
 }: Props) {
   const navigate = useNavigate();
   const { toastError } = useToast();
-  const { permissionState, unsupportedReason, requestPermission, registerToken } = usePushNotifications();
+  const { permissionState, unsupportedReason, requestPermission, registerToken, subscribed } = usePushNotifications();
   const setRemindersPref = useNotificationPrefsStore((s) => s.prefs.setReminders);
   const loadPrefs = useNotificationPrefsStore((s) => s.loadPrefs);
 
@@ -51,7 +51,12 @@ export default function DetailReminderPicker({
         ? 'ios-needs-install'
         : 'unsupported'
       : permissionState;
-  const problem = reminderDeliveryProblem({ hasReminder: myReminder != null, permission, setRemindersPref });
+  const problem = reminderDeliveryProblem({
+    hasReminder: myReminder != null,
+    permission,
+    setRemindersPref,
+    pushSubscribed: subscribed,
+  });
 
   // Ask only from this button, after the user set a reminder; never on mount.
   const turnOn = async () => {
@@ -114,6 +119,14 @@ export default function DetailReminderPicker({
           {problem === 'not-enabled' && (
             <>
               Notifications are off, so this reminder can&apos;t reach you.{' '}
+              <button type="button" className={problemLinkClass} onClick={() => void turnOn()}>
+                Turn on
+              </button>
+            </>
+          )}
+          {problem === 'not-subscribed' && (
+            <>
+              This browser isn&apos;t subscribed to notifications, so this reminder can&apos;t reach you.{' '}
               <button type="button" className={problemLinkClass} onClick={() => void turnOn()}>
                 Turn on
               </button>

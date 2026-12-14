@@ -17,6 +17,13 @@ describe('reminderDeliveryProblem', () => {
     expect(reminderDeliveryProblem({ ...ok, setRemindersPref: false, permission: 'denied' })).toBe('pref-off');
   });
 
+  it('flags granted permission with no push subscription only when the caller reports it', () => {
+    expect(reminderDeliveryProblem({ ...ok, pushSubscribed: false })).toBe('not-subscribed');
+    expect(reminderDeliveryProblem({ ...ok, pushSubscribed: true })).toBeNull();
+    expect(reminderDeliveryProblem(ok)).toBeNull();
+    expect(reminderDeliveryProblem({ ...ok, pushSubscribed: false, permission: 'denied' })).toBe('denied');
+  });
+
   it('maps each non-granted permission to its problem', () => {
     expect(reminderDeliveryProblem({ ...ok, permission: 'default' })).toBe('not-enabled');
     expect(reminderDeliveryProblem({ ...ok, permission: 'denied' })).toBe('denied');
