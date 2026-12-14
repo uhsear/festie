@@ -14,6 +14,7 @@ import { ErrorCodes, sendError } from '../lib/response';
 import createPageRoutes from '../routes/pages';
 import {
   baseCss,
+  chosenThemeCss,
   ctaCss,
   daylightCss,
   daylightVars,
@@ -58,6 +59,15 @@ describe('design-css token parity', () => {
 
   it('Daylight applies only under prefers-color-scheme: light', () => {
     assert.match(daylightCss, /^@media \(prefers-color-scheme: light\) \{ :root \{/);
+  });
+
+  it('a chosen theme overrides the system scheme with the same token values', () => {
+    assert.ok(designCss.includes(chosenThemeCss));
+    assert.ok(designCss.indexOf(chosenThemeCss) > designCss.indexOf(daylightCss));
+    for (const [theme, vars] of [['stage', stageVars], ['daylight', daylightVars]] as const) {
+      const rule = chosenThemeCss.split('\n').find((l) => l.startsWith(`:root[data-theme="${theme}"]`)) ?? '';
+      for (const [prop, value] of Object.entries(vars)) assert.ok(rule.includes(`${prop}: ${value};`), `${theme} ${prop}`);
+    }
   });
 
   it('email colours are solid hex and pass 4.5:1', () => {

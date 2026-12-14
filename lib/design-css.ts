@@ -44,6 +44,14 @@ const declarations = (vars: Record<string, string>) =>
 export const stageRootCss = `:root { color-scheme: dark light; ${declarations(stageVars)} }`;
 export const daylightCss = `@media (prefers-color-scheme: light) { :root { ${declarations(daylightVars)} } }`;
 
+/**
+ * The visitor's chosen theme beats the system scheme. public/page-theme.js sets data-theme on <html>
+ * from the persisted choice (same key as the app). The attribute selector is more specific than the
+ * media query's :root, so a chosen Stage holds on a light system and a chosen Daylight on a dark one.
+ */
+export const chosenThemeCss = `:root[data-theme="stage"] { color-scheme: dark; ${declarations(stageVars)} }
+:root[data-theme="daylight"] { color-scheme: light; ${declarations(daylightVars)} }`;
+
 const FONT_BODY = fontFamily.body;
 const FONT_DISPLAY = fontFamily.displayWeb;
 
@@ -80,7 +88,7 @@ const lockupCss = `.ds-lockup { display: inline-flex; align-items: center; gap: 
 .ds-lockup svg { width: 2rem; height: 2rem; }`;
 
 /** Everything a server page needs inside one `<style>`: tokens, fonts, base rules, CTA and lockup. */
-export const designCss = [stageRootCss, daylightCss, fontFaceCss, baseCss, ctaCss, lockupCss].join('\n');
+export const designCss = [stageRootCss, daylightCss, chosenThemeCss, fontFaceCss, baseCss, ctaCss, lockupCss].join('\n');
 
 /** Icons and the browser-bar colour, one per scheme, for the `<head>` of every server page. */
 export const headSnippet = [

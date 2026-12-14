@@ -37,7 +37,7 @@ describe('public/delete-account.html', () => {
   });
 
   test('runs no script and loads nothing from another host', () => {
-    assert.doesNotMatch(html, /<script/i);
+    assert.doesNotMatch(html.replace('<script src="/page-theme.js"></script>', ''), /<script/i);
     assert.doesNotMatch(html, /(?:src|href)="https?:\/\/(?!festie\.us)/i);
     assert.match(html, /href="\/legal\.css"/);
     const css = readFileSync(path.join(import.meta.dirname, '..', 'public', 'legal.css'), 'utf8');
