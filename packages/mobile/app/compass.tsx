@@ -31,7 +31,7 @@ import {
   type CompassTarget,
 } from '@festie/shared/utils';
 import { spacing } from '@festie/shared/tokens';
-import { makeStyles, typeStyle, useTokens, iconSize } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { useNow } from '../hooks/useNow';
 import EmptyState from '../components/EmptyState';
@@ -146,7 +146,7 @@ export default function CompassScreen() {
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
         {showChips ? (
           <View style={styles.chipBlock}>
-            <Text style={styles.chipHeading}>{FIND_FRIEND_COPY.pointTo}</Text>
+            <Text style={styles.chipHeading} maxFontSizeMultiplier={MAX_FONT_SCALE}>{FIND_FRIEND_COPY.pointTo}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
               {targets.map((c) => {
                 const selected = c.key === selectedKey;
@@ -161,12 +161,12 @@ export default function CompassScreen() {
                   >
                     {c.kind === 'peer' ? (
                       <View style={styles.dot}>
-                        <Text style={styles.dotText}>{getInitials(c.label)}</Text>
+                        <Text style={styles.dotText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{getInitials(c.label)}</Text>
                       </View>
                     ) : (
                       <Ionicons name="location-outline" size={iconSize.md} color={t.colors.text.secondary} />
                     )}
-                    <Text style={styles.chipLabel} numberOfLines={1}>
+                    <Text style={styles.chipLabel} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                       {c.label}
                     </Text>
                   </AppPressable>
@@ -247,9 +247,10 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
   },
   dot: {
-    width: 24,
-    height: 24,
+    minWidth: 24,
+    minHeight: 24,
     borderRadius: 12,
+    paddingHorizontal: t.spacing[1],
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: t.colors.bg.elevated,

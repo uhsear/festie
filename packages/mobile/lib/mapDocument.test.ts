@@ -350,6 +350,16 @@ describe('map document — saved archive read over the bridge', () => {
     }
   });
 
+  it('gives small markers a 44px tap area and adds zoom buttons', () => {
+    const html = buildMapHtml(CENTER, RASTER_STYLE, null);
+    for (const cls of ['festie-marker', 'festie-peer', 'festie-sos', 'festie-stage', 'festie-amenity']) {
+      expect(html).toContain(`.${cls}::after`);
+    }
+    expect(html).toMatch(/\.festie-amenity::after \{[^}]*width: 44px; height: 44px/);
+    expect(html).toContain('new maplibregl.NavigationControl({ showCompass: false })');
+    expect(html).toMatch(/\.maplibregl-ctrl-group button \{ width: 44px; height: 44px; \}/);
+  });
+
   it('exposes the self marker and frames meeting pins only once', () => {
     const html = buildMapHtml(CENTER, RASTER_STYLE, null);
     expect(html).toContain('window.__festieSetSelf');

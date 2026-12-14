@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react';
 import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity, Linking, Platform } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity, Linking, Platform, AccessibilityInfo } from 'react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { WebView } from 'react-native-webview';
@@ -24,6 +25,8 @@ import {
   formatShareWindow,
   getInitials,
   buildPursuit,
+  haversineDistance,
+  formatDistance,
   pickMapStyle,
   OPENFREEMAP_HOST,
   pmtilesHost,
@@ -68,8 +71,13 @@ import { initialRecovery, loadTimeoutMs, reduceRecovery } from '../lib/mapLoadRe
 import type { RecoveryEvent } from '../lib/mapLoadRecovery';
 import { compassHref, peerCompassHref } from '../lib/dayOfRoutes';
 import Button from './Button';
+import EmptyState from './EmptyState';
 import MapPlaceCard from './MapPlaceCard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+const PLACEMENT_HINT = 'Tap the map where you want to meet';
+// A screen reader cannot aim a tap at the map, so point it to the place-card route.
+const PLACEMENT_ANNOUNCEMENT = `${PLACEMENT_HINT}. Or open a stage or amenity and choose to set a meeting point there.`;
 
 /**
  * A static festival map-data marker (stage or amenity) pushed into the WebView
@@ -318,6 +326,16 @@ export default function OfflineMap({
   const hasAmenities = amenityPins.length > 0;
   const hasZones = zones.length > 0;
   const hasSiteplan = !!siteplan;
+  // Offline list order: nearest first once a fix exists, else as authored.
+  const nearestFirst = useCallback(
+    (list: Pin[]) =>
+      selfCoord
+        ? [...list].sort((a, b) => haversineDistance(selfCoord, a) - haversineDistance(selfCoord, b))
+        : list,
+    [selfCoord],
+  );
+  const listedStages = useMemo(() => nearestFirst(stagePins), [nearestFirst, stagePins]);
+  const listedAmenities = useMemo(() => nearestFirst(amenityPins), [nearestFirst, amenityPins]);
 
   // Resolve stage + amenity pins into WebView markers, attaching glyph + color
   // from the shared source so the inline document carries no category logic.
@@ -1229,6 +1247,7 @@ export default function OfflineMap({
     if (phase !== 'map' || !webRef.current) return;
     const next = !placing;
     setPlacing(next);
+    if (next) void AccessibilityInfo.announceForAccessibility(PLACEMENT_ANNOUNCEMENT);
     webRef.current.injectJavaScript(
       `window.__festieSetPlacement && window.__festieSetPlacement(${next ? 'true' : 'false'}); true;`,
     );
@@ -1306,6 +1325,29 @@ export default function OfflineMap({
     const coorded = pins;
     const livePeerPins = livePins.filter((p) => p.kind === 'peer');
     const hasAny = coorded.length > 0 || uncoordedPoints.length > 0 || livePins.length > 0;
+    const unmapped = !hasStages && !hasAmenities;
+    // Stage and amenity rows open the offline compass at the pin, like meeting-point rows.
+    const placeRow = (pin: Pin, sub: string | undefined, leading: ReactNode) => {
+      const away = selfCoord ? formatDistance(haversineDistance(selfCoord, pin)) : null;
+      const detail = [sub, away && away !== '—' ? `${away} away` : null].filter(Boolean).join(' · ');
+      return (
+        <AppPressable
+          key={`${pin.kind}:${pin.id}`}
+          style={styles.row}
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={`${pin.label}${detail ? ', ' + detail : ''}`}
+          accessibilityHint={MAP_COPY.pointMeThere}
+          onPress={() => router.push(compassHref(pin.label, { latitude: pin.latitude, longitude: pin.longitude }))}
+        >
+          {leading}
+          <View style={styles.rowBody}>
+            <Text style={styles.rowLabel}>{pin.label}</Text>
+            {detail ? <Text style={styles.rowSub}>{detail}</Text> : null}
+          </View>
+        </AppPressable>
+      );
+    };
     return (
       <ScrollView style={styles.screen} contentContainerStyle={[styles.fallbackContent, { paddingBottom: bottomPad + bottomInset }]}>
         {/* The banner carries offline-download advice only. A festival with no map archive says so once,
@@ -1434,8 +1476,30 @@ export default function OfflineMap({
           </View>
         ))}
 
-        {/* Stage/amenity map data: honest note when this festival was never mapped. */}
-        {!hasStages && !hasAmenities ? (
+        {listedStages.length > 0 ? <Text style={styles.sectionLabel} accessibilityRole="header">Stages</Text> : null}
+        {listedStages.map((pin) =>
+          placeRow(pin, undefined, <Ionicons name="musical-notes" size={iconSize.action} color={t.colors.accent.aqua} />),
+        )}
+        {listedAmenities.length > 0 ? <Text style={styles.sectionLabel} accessibilityRole="header">Amenities</Text> : null}
+        {listedAmenities.map((pin) =>
+          placeRow(
+            pin,
+            pin.amenityType ? humanizeAmenityType(pin.amenityType) : undefined,
+            <Text style={styles.rowGlyph} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              {amenityGlyph(pin.amenityType).glyph}
+            </Text>,
+          ),
+        )}
+
+        {/* Stage/amenity map data: honest note when this festival was never mapped. A visitor with no
+            meeting points and nothing to add gets the full empty state instead of a bare caption. */}
+        {unmapped && !hasAny && !onSetMeetingPoint ? (
+          <EmptyState
+            icon="map-outline"
+            title="This festival isn't mapped yet."
+            message="Stages and amenities show here once the organizers add them."
+          />
+        ) : unmapped ? (
           <Text style={styles.stageNote}>This festival isn't mapped yet.</Text>
         ) : null}
       </ScrollView>
@@ -1614,13 +1678,16 @@ export default function OfflineMap({
           >
             {liveTarget ? (
               // Pursue overlay: directional arrow + "Alex · 210 m NE · ~3 min".
-              <View
-                style={[styles.pursueBar, pursueIsSos ? styles.pursueBarSos : null]}
-                accessibilityRole="text"
-                accessibilityLabel={
-                  pursuit ? showingWayLabel(liveTarget.label, pursuit) : locationPromptCopy(geoState, liveTarget.label)
-                }
-              >
+              <View style={[styles.pursueBar, pursueIsSos ? styles.pursueBarSos : null]}>
+                {/* One accessible stop with a polite live region for name + distance. Once the bar
+                    asks for location it holds a button, so it must not be a single accessible group. */}
+                <View
+                  style={styles.pursueInfo}
+                  accessible={!!pursuit}
+                  accessibilityRole={pursuit ? 'text' : undefined}
+                  accessibilityLabel={pursuit ? showingWayLabel(liveTarget.label, pursuit) : undefined}
+                  accessibilityLiveRegion="polite"
+                >
                 {selfCoord && pursuit && Number.isFinite(pursuit.bearingDeg) ? (
                   <Ionicons
                     name="navigate"
@@ -1645,29 +1712,39 @@ export default function OfflineMap({
                       </Text>
                     </>
                   ) : (
-                    <TouchableOpacity onPress={locate} accessibilityRole="button">
+                    <TouchableOpacity
+                      onPress={locate}
+                      style={styles.pursueTap}
+                      accessibilityRole="button"
+                      accessibilityLabel={locationPromptCopy(geoState, liveTarget.label)}
+                    >
                       <Text style={styles.pursueEnable} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {locationPromptCopy(geoState, liveTarget.label)}
                       </Text>
                     </TouchableOpacity>
                   )}
                 </View>
-                {liveTarget.id.startsWith('peer:') ? (
-                  <TouchableOpacity
-                    onPress={() => router.push(peerCompassHref(liveTarget.id.slice('peer:'.length)))}
-                    accessibilityRole="button"
-                    accessibilityLabel={FIND_FRIEND_COPY.openCompassA11y(liveTarget.label)}
-                    hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-                  >
-                    <Text style={styles.pursueEnable} maxFontSizeMultiplier={1.4}>
-                      {FIND_FRIEND_COPY.openCompass}
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
+                </View>
+                {/* Every target opens the on-device compass: a peer by id, any other by its coords. */}
+                <TouchableOpacity
+                  onPress={() =>
+                    router.push(
+                      liveTarget.id.startsWith('peer:')
+                        ? peerCompassHref(liveTarget.id.slice('peer:'.length))
+                        : compassHref(liveTarget.label, liveTarget.coord),
+                    )
+                  }
+                  style={styles.pursueTap}
+                  accessibilityRole="button"
+                  accessibilityLabel={FIND_FRIEND_COPY.openCompassA11y(liveTarget.label)}
+                >
+                  <Text style={styles.pursueEnable} maxFontSizeMultiplier={1.4}>
+                    {FIND_FRIEND_COPY.openCompass}
+                  </Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                   onPress={clearPursue}
                   style={styles.pursueClose}
-                  hitSlop={{ top: 10, bottom: 10, left: 4, right: 10 }}
                   accessibilityRole="button"
                   accessibilityLabel={MAP_COPY.stopShowingWay}
                 >
@@ -1717,7 +1794,7 @@ export default function OfflineMap({
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Dismiss"
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    style={styles.noticeClose}
                   >
                     <Ionicons name="close" size={t.iconSize.sm} color={t.colors.text.muted} />
                   </TouchableOpacity>
@@ -1773,8 +1850,8 @@ export default function OfflineMap({
             ) : onMapPress && authoringMode === 'off' && placing ? (
               <View style={styles.mapHint} pointerEvents="none">
                 <Ionicons name="locate-outline" size={iconSize.compact} color={t.colors.text.onAccent} />
-                <Text style={styles.mapHintText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  Tap the map where you want to meet
+                <Text style={styles.mapHintText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  {PLACEMENT_HINT}
                 </Text>
               </View>
             ) : null}
@@ -1878,10 +1955,26 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     color: t.colors.accent.aqua,
   },
+  pursueInfo: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+  },
+  pursueTap: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
   pursueClose: {
-    padding: t.spacing[1],
-    minWidth: 32,
-    minHeight: 32,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noticeClose: {
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2074,6 +2167,16 @@ const useStyles = makeStyles((t) => ({
   rowCoordMuted: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
+  },
+  sectionLabel: {
+    ...typeStyle('caption', 600),
+    color: t.colors.text.muted,
+    paddingTop: t.spacing[2],
+  },
+  rowGlyph: {
+    ...typeStyle('body'),
+    width: iconSize.action,
+    textAlign: 'center',
   },
   stageNote: {
     ...typeStyle('caption'),

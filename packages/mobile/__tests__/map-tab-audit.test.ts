@@ -41,9 +41,28 @@ describe('OfflineMap audit source guards', () => {
     const bar = src.slice(src.indexOf('<View style={styles.pursueBody}>'), src.indexOf('styles.pursueClose'));
     expect(bar).toContain('style={styles.pursueName} numberOfLines={1}');
     expect(bar).not.toContain('<Text style={styles.pursueName}>');
-    const close = src.slice(src.indexOf('  pursueClose: {'), src.indexOf('  noticeRow: {'));
-    expect(close).toContain('minWidth: 32');
-    expect(close).toContain('minHeight: 32');
+    const close = src.slice(src.indexOf('  pursueClose: {'), src.indexOf('  noticeClose: {'));
+    expect(close).toContain('minWidth: 44');
+    expect(close).toContain('minHeight: 44');
+  });
+
+  it('offline list shows stages and amenities, each opening the compass', () => {
+    expect(src).toContain('listedStages.map(');
+    expect(src).toContain('listedAmenities.map(');
+    expect(src).toContain('compassHref(pin.label, { latitude: pin.latitude, longitude: pin.longitude })');
+    expect(src).toContain('<EmptyState');
+  });
+
+  it('pursue bar is one live-region stop and opens the compass for every target', () => {
+    const bar = src.slice(src.indexOf('style={[styles.pursueBar'), src.indexOf('styles.pursueClose'));
+    expect(bar).toContain('accessibilityLiveRegion="polite"');
+    expect(bar).toContain('compassHref(liveTarget.label, liveTarget.coord)');
+    expect(src).not.toMatch(/hitSlop=\{\{ top: 1[02]/);
+  });
+
+  it('placement hint is announced and may wrap to two lines', () => {
+    expect(src).toContain('announceForAccessibility(PLACEMENT_ANNOUNCEMENT)');
+    expect(src).toMatch(/mapHintText\} numberOfLines=\{2\}/);
   });
 
   it('recenter reuses the shared watch fix and no longer runs a one-shot GPS request', () => {
