@@ -44,6 +44,11 @@ interface LineupImportProps {
 
 type Step = 'source' | 'map' | 'preview' | 'result';
 
+const STATUS_LABEL = { new: 'New', changed: 'Will change', unchanged: 'Unchanged', error: 'Error' } as const;
+
+// Below md each row stacks as a card: the data-label shows the column name the hidden header would give.
+const cell = 'block md:table-cell px-3 py-1 md:py-2 before:content-[attr(data-label)":_"] before:text-text-muted md:before:content-none';
+
 const TOO_BIG = 'This is larger than 200 KB. Split it and import it in parts.';
 
 /**
@@ -307,12 +312,12 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
           </label>
         ) : x.outcome === 'did_you_mean' && x.suggestion && !keepNew.has(r.row) ? (
           <div key={`${x.name}-${i}`} className="flex flex-wrap items-center gap-2 text-sm">
-            <button type="button" className="text-accent-aqua underline" onClick={() => applySuggestion(r.row, x.suggestion!)}>
+            <button type="button" className="inline-flex items-center min-h-11 text-accent-aqua underline" onClick={() => applySuggestion(r.row, x.suggestion!)}>
               {`Use ${x.suggestion}`}
             </button>
             <button
               type="button"
-              className="text-text-muted underline"
+              className="inline-flex items-center min-h-11 text-text-muted underline"
               onClick={() => setKeepNew((prev) => new Set(prev).add(r.row))}
             >
               Create new
@@ -321,7 +326,7 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
         ) : null,
       )}
       {r.status === 'error' && (
-        <button type="button" className="text-xs text-text-danger underline" onClick={() => removeRow(r.row)}>
+        <button type="button" className="inline-flex items-center min-h-11 text-xs text-text-danger underline" onClick={() => removeRow(r.row)}>
           Remove row
         </button>
       )}
@@ -434,9 +439,9 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
           ))}
         </datalist>
         <div className="bg-bg-card/60 border border-glass-border rounded-xl overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="block md:table w-full text-sm">
             <caption className="sr-only">Lineup import preview</caption>
-            <thead>
+            <thead className="hidden md:table-header-group">
               <tr className="border-b border-glass-border">
                 {['Row', 'Status', 'Artists', 'Day', 'Stage', 'Start', 'End', 'Notes'].map((h) => (
                   <th key={h} className="px-3 py-2 text-left text-text-muted font-medium">
@@ -448,22 +453,22 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
             {groups
               .filter((g) => g.rows.length > 0)
               .map((g) => (
-                <tbody key={g.key} className="divide-y divide-glass-border">
-                  <tr className="bg-bg-primary/60">
-                    <th colSpan={8} scope="colgroup" className="px-3 py-2 text-left text-text-primary font-medium">
+                <tbody key={g.key} className="block md:table-row-group divide-y divide-glass-border">
+                  <tr className="block md:table-row bg-bg-primary/60">
+                    <th colSpan={8} scope="colgroup" className="block md:table-cell px-3 py-2 text-left text-text-primary font-medium">
                       {g.label} ({g.rows.length})
                     </th>
                   </tr>
                   {g.rows.map((r) => (
-                    <tr key={`${g.key}-${r.row}`} className={r.status === 'error' ? 'bg-accent-coral/10 align-top' : 'align-top'}>
-                      <td className="px-3 py-2">{r.row}</td>
-                      <td className="px-3 py-2">{r.status}</td>
-                      <td className="px-3 py-2">{r.artists.join(' b2b ') || '—'}</td>
-                      <td className="px-3 py-2">{r.dayLabel ?? (r.target === 'announced' ? 'Announced' : '—')}</td>
-                      <td className="px-3 py-2">{r.stageName ?? '—'}</td>
-                      <td className="px-3 py-2">{r.target === 'announced' ? '—' : (r.startTime ?? 'TBA')}</td>
-                      <td className="px-3 py-2">{r.target === 'announced' ? '—' : (r.endTime ?? 'TBA')}</td>
-                      <td className="px-3 py-2 space-y-1">{g.key === 'warnings' ? renderWarnings(r) : renderNotes(r, rows.find((x) => x.row === r.row))}</td>
+                    <tr key={`${g.key}-${r.row}`} className={`block md:table-row align-top ${r.status === 'error' ? 'bg-accent-coral/10' : ''}`}>
+                      <td className={cell} data-label="Row">{r.row}</td>
+                      <td className={cell} data-label="Status">{STATUS_LABEL[r.status]}</td>
+                      <td className={cell} data-label="Artists">{r.artists.join(' b2b ') || '—'}</td>
+                      <td className={cell} data-label="Day">{r.dayLabel ?? (r.target === 'announced' ? 'Announced' : '—')}</td>
+                      <td className={cell} data-label="Stage">{r.stageName ?? '—'}</td>
+                      <td className={cell} data-label="Start">{r.target === 'announced' ? '—' : (r.startTime ?? 'TBA')}</td>
+                      <td className={cell} data-label="End">{r.target === 'announced' ? '—' : (r.endTime ?? 'TBA')}</td>
+                      <td className={`${cell} space-y-1`} data-label="Notes">{g.key === 'warnings' ? renderWarnings(r) : renderNotes(r, rows.find((x) => x.row === r.row))}</td>
                     </tr>
                   ))}
                 </tbody>

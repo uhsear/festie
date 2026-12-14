@@ -7,7 +7,7 @@ import {
   withReauth,
   type AdminCrewRow,
 } from '@festie/shared/services/admin';
-import { filterAdminCrews, removeMemberCopy } from '@festie/shared/utils';
+import { filterAdminCrews, formatDate, removeMemberCopy } from '@festie/shared/utils';
 import { useToast } from '../../lib/toastContext';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import EmptyState from '../ui/EmptyState';
@@ -221,7 +221,7 @@ export default function AdminCrews() {
         placeholder="Search by crew name, creator or invite code…"
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
-        className="w-full px-4 py-2 rounded-xl bg-bg-card border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+        className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
       />
 
       {filteredCrews.length === 0 ? (
@@ -238,24 +238,27 @@ export default function AdminCrews() {
             const isLoadingMembers = !!membersLoading[crew.id];
             return (
               <div key={crew.id} className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex-1">
-                    <h2 className="text-base font-semibold text-text-primary">{crew.name}</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-base font-semibold text-text-primary">{crew.name}</h3>
                     <p className="text-xs text-text-muted mt-1">
                       {crew.memberCount} member{crew.memberCount !== 1 ? 's' : ''} ·{' '}
                       {crew.creatorUsername ? `Created by @${crew.creatorUsername}` : 'Created by a deleted user'} ·{' '}
-                      {crew.festivalName ?? 'Archived festival'} · {new Date(crew.createdAt).toLocaleDateString()}
+                      {crew.festivalName ?? 'Archived festival'} · {formatDate(crew.createdAt)}
                     </p>
                   </div>
                   <div className="flex gap-2">
                     <button
+                      type="button"
                       onClick={() => handleToggleExpand(crew.id)}
+                      aria-expanded={isExpanded}
                       aria-label={`${isExpanded ? 'Hide' : 'View'} ${crew.name}`}
                       className="text-xs px-3 py-1.5 min-h-11 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors"
                     >
                       {isExpanded ? 'Hide' : 'View'}
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleDelete(crew.id)}
                       aria-label={`Delete ${crew.name}`}
                       className="text-xs px-3 py-1.5 min-h-11 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors"
@@ -287,8 +290,9 @@ export default function AdminCrews() {
                       <div className="flex items-center justify-between mb-2">
                         <h4 className="text-sm font-semibold text-text-primary">Members</h4>
                         <button
+                          type="button"
                           onClick={() => setPickerCrewId(crew.id)}
-                          className="text-xs px-3 py-1.5 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors"
+                          className="text-xs px-3 py-1.5 min-h-11 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors"
                         >
                           Add member
                         </button>

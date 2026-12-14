@@ -5,14 +5,21 @@ import { MODERATION_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { fetchAdminReports, resolveAdminReport } from '@festie/shared/services/adminReports';
 import { buildSetUrl } from '@festie/shared/utils';
-import type { ReportReason, SetReportReason, UserReport } from '@festie/shared/types';
+import type { ReportReason, ReportStatus, SetReportReason, UserReport } from '@festie/shared/types';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import { INPUT_CLASS } from './adminStyles';
 import { useAdminSearch } from './useAdminSearch';
 
 const REPORTS_KEY = ['admin', 'reports'] as const;
+
+const FILTERS: { id: ReportStatus; label: string }[] = [
+  { id: 'open', label: 'Open' },
+  { id: 'actioned', label: 'Actioned' },
+  { id: 'dismissed', label: 'Dismissed' },
+];
 
 const smallButton =
   'inline-flex items-center justify-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
@@ -21,7 +28,7 @@ interface RowProps {
   report: UserReport;
   busy: boolean;
   onResolve: (report: UserReport, status: 'actioned' | 'dismissed', note: string) => void;
-  onOpenCrews: () => void;
+  onOpenCrews: (report: UserReport) => void;
 }
 
 function ReportRow({ report, busy, onResolve, onOpenCrews }: RowProps) {
@@ -34,9 +41,7 @@ function ReportRow({ report, busy, onResolve, onOpenCrews }: RowProps) {
     : MODERATION_COPY.reasonLabels[report.reason as ReportReason];
   return (
     <li className="rounded-xl border border-glass-border p-3 space-y-2">
-      <p className="font-semibold text-text-primary break-words">
-        {reasonLabel ?? report.reason}
-      </p>
+      <p className="font-semibold text-text-primary break-words">{reasonLabel ?? report.reason}</p>
       <p className="text-sm text-text-secondary break-words">
         {isSet
           ? `Set: ${report.setLabel} · By: ${report.reporterUsername}`
@@ -44,43 +49,56 @@ function ReportRow({ report, busy, onResolve, onOpenCrews }: RowProps) {
       </p>
       <p className="text-xs text-text-muted">{new Date(report.createdAt).toLocaleString()}</p>
       {report.details && <p className="text-sm text-text-primary whitespace-pre-wrap break-words">{report.details}</p>}
-      <div className="space-y-1">
-        <label htmlFor={noteId} className="text-xs text-text-muted">
-          Resolution note (optional)
-        </label>
-        <input
-          id={noteId}
-          className={INPUT_CLASS}
-          value={note}
-          maxLength={500}
-          onChange={(e) => setNote(e.target.value)}
-        />
-      </div>
+      {report.status !== 'open' && (
+        <p className="text-sm text-text-secondary break-words">
+          {report.status === 'actioned' ? 'Actioned' : 'Dismissed'}
+          {report.resolvedAt ? ` on ${new Date(report.resolvedAt).toLocaleString()}` : ''}
+          {report.resolutionNote ? ` · ${report.resolutionNote}` : ''}
+        </p>
+      )}
+      {report.status === 'open' && (
+        <div className="space-y-1">
+          <label htmlFor={noteId} className="text-xs text-text-muted">
+            Resolution note (optional)
+          </label>
+          <input
+            id={noteId}
+            className={INPUT_CLASS}
+            value={note}
+            maxLength={500}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={smallButton}
-          disabled={busy}
-          onClick={() => onResolve(report, 'actioned', note)}
-          aria-label={`Resolve report about ${subject} as actioned`}
-        >
-          Actioned
-        </button>
-        <button
-          type="button"
-          className={smallButton}
-          disabled={busy}
-          onClick={() => onResolve(report, 'dismissed', note)}
-          aria-label={`Resolve report about ${subject} as dismissed`}
-        >
-          Dismissed
-        </button>
+        {report.status === 'open' && (
+          <>
+            <button
+              type="button"
+              className={smallButton}
+              disabled={busy}
+              onClick={() => onResolve(report, 'actioned', note)}
+              aria-label={`Resolve report about ${subject} as actioned`}
+            >
+              Actioned
+            </button>
+            <button
+              type="button"
+              className={smallButton}
+              disabled={busy}
+              onClick={() => onResolve(report, 'dismissed', note)}
+              aria-label={`Resolve report about ${subject} as dismissed`}
+            >
+              Dismissed
+            </button>
+          </>
+        )}
         {report.setId ? (
           <a className={smallButton} href={buildSetUrl(report.setId)} target="_blank" rel="noopener noreferrer">
             {MODERATION_COPY.openSet}
           </a>
         ) : (
-          <button type="button" className={smallButton} onClick={onOpenCrews}>
+          <button type="button" className={smallButton} onClick={() => onOpenCrews(report)}>
             Open Crews to remove a member
           </button>
         )}
@@ -95,9 +113,13 @@ export default function AdminReports() {
   const { toast, toastError } = useToast();
   const [, setAdminSearch] = useAdminSearch();
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState<ReportStatus>('open');
+  const [pending, setPending] = useState<{ report: UserReport; status: 'actioned' | 'dismissed'; note: string } | null>(
+    null,
+  );
   const reports = useInfiniteQuery({
-    queryKey: REPORTS_KEY,
-    queryFn: ({ pageParam }) => fetchAdminReports('open', pageParam),
+    queryKey: [...REPORTS_KEY, filter],
+    queryFn: ({ pageParam }) => fetchAdminReports(filter, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
@@ -114,22 +136,28 @@ export default function AdminReports() {
       // Refetch on failure too: a 409 means another admin closed the report, so the row is stale.
       await queryClient.invalidateQueries({ queryKey: REPORTS_KEY });
       setBusy(false);
+      setPending(null);
     }
   };
 
   let body;
   if (reports.isPending) {
-    body = <p className="text-text-muted">Loading…</p>;
+    body = (
+      <div role="status" className="text-text-muted">
+        Loading…
+      </div>
+    );
   } else if (reports.isError) {
     body = (
       <EmptyState
         icon={<Flag className="h-9 w-9" aria-hidden="true" />}
-        title="Could not load reports."
+        title="Couldn't load reports"
         description={mapErrorToUserMessage(reports.error, 'Check your connection and try again.')}
+        cta={{ label: 'Retry', onClick: () => void reports.refetch() }}
       />
     );
   } else if (items.length === 0) {
-    body = <EmptyState icon={<Flag className="h-9 w-9" aria-hidden="true" />} title="No open reports." />;
+    body = <EmptyState icon={<Flag className="h-9 w-9" aria-hidden="true" />} title={`No ${filter} reports.`} />;
   } else {
     body = (
       <ul className="list-none p-0 space-y-3">
@@ -138,8 +166,8 @@ export default function AdminReports() {
             key={report.id}
             report={report}
             busy={busy}
-            onResolve={resolve}
-            onOpenCrews={() => setAdminSearch({ tab: 'crews' })}
+            onResolve={(r, status, note) => setPending({ report: r, status, note })}
+            onOpenCrews={(r) => setAdminSearch({ tab: 'crews', ...(r.crewName && { q: r.crewName }) })}
           />
         ))}
       </ul>
@@ -149,6 +177,19 @@ export default function AdminReports() {
   return (
     <section className="space-y-4">
       <h2 className="type-heading text-text-primary">Member reports</h2>
+      <div role="group" aria-label="Report status" className="flex flex-wrap gap-2">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            aria-pressed={filter === f.id}
+            className={`${smallButton} ${filter === f.id ? 'bg-bg-card border-accent-aqua' : ''}`}
+            onClick={() => setFilter(f.id)}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
       {body}
       {reports.hasNextPage && (
         <Button
@@ -160,6 +201,23 @@ export default function AdminReports() {
           Load more
         </Button>
       )}
+      {/* Resolving closes the report for every admin, so it is confirmed first. */}
+      <ConfirmDialog
+        open={!!pending}
+        onOpenChange={(open) => {
+          if (!open && !busy) setPending(null);
+        }}
+        title={pending?.status === 'actioned' ? 'Mark as actioned?' : 'Dismiss this report?'}
+        description={
+          pending
+            ? `This closes the report about ${pending.report.setId ? pending.report.setLabel : pending.report.reportedUsername} as ${pending.status}. It can't be reopened.`
+            : ''
+        }
+        confirmLabel={pending?.status === 'actioned' ? 'Mark actioned' : 'Dismiss'}
+        destructive
+        busy={busy}
+        onConfirm={() => (pending ? resolve(pending.report, pending.status, pending.note) : undefined)}
+      />
     </section>
   );
 }

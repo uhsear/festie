@@ -579,7 +579,7 @@ export default function FestivalEditForm({
                   <button
                     onClick={() => handleRemoveStage(stage.id)}
                     aria-label={`Remove stage ${stage.name || 'new stage'}`}
-                    className="px-2 py-2 min-h-11 shrink-0 rounded-xl bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-sm"
+                    className="px-2 py-2 min-h-11 shrink-0 rounded-xl bg-accent-coral/20 text-text-danger hover:bg-accent-coral/30 transition-colors text-sm"
                   >
                     Remove
                   </button>
@@ -638,19 +638,19 @@ export default function FestivalEditForm({
               max={720}
               value={shiftMinutes}
               onChange={(e) => setShiftMinutes(e.target.value)}
-              className="w-24 px-2 py-1 rounded bg-bg-primary border border-glass-border text-sm"
+              className="w-24 px-2 py-1 min-h-11 rounded bg-bg-primary border border-glass-border text-sm"
             />
             <button
               type="button"
               onClick={handleShift}
-              className="px-3 py-1.5 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium"
+              className="px-3 py-1.5 min-h-11 min-w-11 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium"
             >
               Shift times
             </button>
             <button
               type="button"
               onClick={() => setSelected(new Set())}
-              className="px-3 py-1.5 rounded-xl bg-bg-primary border border-glass-border text-sm"
+              className="px-3 py-1.5 min-h-11 min-w-11 rounded-xl bg-bg-primary border border-glass-border text-sm"
             >
               Clear
             </button>
