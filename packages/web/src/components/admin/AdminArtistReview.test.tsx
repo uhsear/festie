@@ -238,3 +238,18 @@ describe('AdminArtistReview', () => {
     await waitFor(() => expect(svc.fetchArtistReview.mock.calls.length).toBeGreaterThan(1));
   });
 });
+
+describe('AdminArtistReview paging', () => {
+  it('steps back to the last page with rows when a later page empties', async () => {
+    svc.fetchArtistReview.mockImplementation(async (_s: string, _l: number, offset: number) =>
+      offset === 0 ? { items: [item()], total: 1 } : { items: [], total: 1 },
+    );
+    // Start on page 2 by paging forward while the server still reports a second page.
+    svc.fetchArtistReview.mockResolvedValueOnce({ items: [item()], total: 30 });
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('1 to 1 of 1')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing is waiting for review.')).toBeNull();
+    expect(svc.fetchArtistReview).toHaveBeenLastCalledWith('pending', 25, 0);
+  });
+});

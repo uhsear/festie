@@ -65,8 +65,8 @@ const FILTERS: { key: Filter; label: string }[] = [
 
 const FIELD =
   'px-2 py-1.5 min-h-11 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
-const SMALL_BUTTON =
-  'px-3 py-1.5 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium';
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+const SMALL_BUTTON = `px-3 py-1.5 min-h-11 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium ${FOCUS}`;
 
 const nameKey = (name: string) => name.trim().toLowerCase();
 /** The match route takes at most this many names per call. */
@@ -465,7 +465,7 @@ export default function AnnouncedNames<D extends FormDay>({
             <button
               type="button"
               onClick={() => requestRemoval(lineup.map((_, i) => i))}
-              className="px-3 py-1.5 rounded-xl bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-sm"
+              className={`px-3 py-1.5 min-h-11 rounded-xl bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-sm ${FOCUS}`}
             >
               Remove all
             </button>
@@ -486,7 +486,7 @@ export default function AnnouncedNames<D extends FormDay>({
               {matched.length} {matched.length === 1 ? 'name matches an artist' : 'names match artists'} already in Festie.
               {needChoice > 0 && ` ${needChoice} ${needChoice === 1 ? 'needs' : 'need'} a choice.`}
             </span>
-            <button type="button" aria-expanded={reviewOpen} onClick={() => setReviewOpen((v) => !v)} className="text-accent-aqua hover:underline">
+            <button type="button" aria-expanded={reviewOpen} onClick={() => setReviewOpen((v) => !v)} className={`min-h-11 px-2 text-accent-aqua hover:underline ${FOCUS}`}>
               {reviewOpen ? 'Hide' : 'Review'}
             </button>
           </p>
@@ -518,7 +518,7 @@ export default function AnnouncedNames<D extends FormDay>({
                 type="button"
                 aria-pressed={filter === f.key}
                 onClick={() => setFilter(f.key)}
-                className={`px-3 py-1 min-h-11 rounded-xl text-xs ${filter === f.key ? 'bg-accent-aqua/20 text-accent-aqua' : 'bg-bg-primary text-text-muted'}`}
+                className={`px-3 py-1 min-h-11 rounded-xl text-sm ${FOCUS} ${filter === f.key ? 'bg-accent-aqua/20 text-accent-aqua' : 'bg-bg-primary text-text-muted'}`}
               >
                 {f.label}
               </button>
@@ -556,9 +556,10 @@ export default function AnnouncedNames<D extends FormDay>({
                     {dayGone && <option value={entry.dayDate!}>Day removed ({entry.dayDate})</option>}
                     {datedDays.map((d) => <option key={d.date} value={d.date}>{d.label || d.date}</option>)}
                   </select>
-                  <label className="flex items-center gap-1 text-xs text-text-primary">
+                  <label className="flex min-h-11 items-center gap-2 text-xs text-text-primary">
                     <input
                       type="checkbox"
+                      className="h-5 w-5"
                       checked={entry.status === 'cancelled'}
                       onChange={(e) => setCancelled(index, e.target.checked)}
                     />
@@ -571,7 +572,7 @@ export default function AnnouncedNames<D extends FormDay>({
                       type="button"
                       aria-label={`Remove ${label}`}
                       onClick={() => requestRemoval([index])}
-                      className="px-2 py-1 min-h-11 rounded-xl bg-accent-coral/20 text-accent-coral text-xs"
+                      className={`px-2 py-1 min-h-11 rounded-xl bg-accent-coral/20 text-accent-coral text-xs ${FOCUS}`}
                     >
                       Remove
                     </button>
@@ -627,18 +628,18 @@ export default function AnnouncedNames<D extends FormDay>({
           />
           {dialog === 'paste' && (
             <>
-              <label className="flex items-center gap-2 text-xs text-text-muted">
-                <input type="checkbox" checked={jsonMode} onChange={(e) => setJsonMode(e.target.checked)} />
+              <label className="flex min-h-11 items-center gap-2 text-xs text-text-muted">
+                <input type="checkbox" className="h-5 w-5" checked={jsonMode} onChange={(e) => setJsonMode(e.target.checked)} />
                 Advanced: paste lineup JSON
               </label>
               <fieldset className="text-xs text-text-primary space-y-1">
                 <legend className="text-text-muted">When names are already listed</legend>
-                <label className="flex items-center gap-2">
-                  <input type="radio" name="lineup-mode" checked={mode === 'add'} onChange={() => setMode('add')} />
+                <label className="flex min-h-11 items-center gap-2">
+                  <input type="radio" className="h-5 w-5" name="lineup-mode" checked={mode === 'add'} onChange={() => setMode('add')} />
                   Add and update
                 </label>
-                <label className="flex items-center gap-2">
-                  <input type="radio" name="lineup-mode" checked={mode === 'replace'} onChange={() => setMode('replace')} />
+                <label className="flex min-h-11 items-center gap-2">
+                  <input type="radio" className="h-5 w-5" name="lineup-mode" checked={mode === 'replace'} onChange={() => setMode('replace')} />
                   Replace list
                 </label>
               </fieldset>
@@ -775,9 +776,10 @@ export default function AnnouncedNames<D extends FormDay>({
                 const checked = byName || linked.includes(c.setId);
                 return (
                   <li key={c.setId}>
-                    <label className="flex items-center gap-2 text-xs text-text-primary">
+                    <label className="flex min-h-11 items-center gap-2 text-xs text-text-primary">
                       <input
                         type="checkbox"
+                        className="h-5 w-5"
                         checked={checked}
                         disabled={byName || (!checked && linked.length >= 10)}
                         onChange={(e) => setLinked((prev) => (e.target.checked ? [...prev, c.setId] : prev.filter((id) => id !== c.setId)))}

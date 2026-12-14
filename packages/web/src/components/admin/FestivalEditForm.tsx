@@ -20,6 +20,7 @@ import type { Artist } from '@festie/shared/types';
 import type { LineupDraft } from '@festie/shared/utils';
 import type { LineupInterestCounts, SetEngagementMap } from '@festie/shared/services';
 import { useToast } from '../../lib/toastContext';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import AnnouncedNames from './AnnouncedNames';
 import SetTimeReleasePanel from './SetTimeReleasePanel';
 import DayEditor, { Day } from './DayEditor';
@@ -130,6 +131,10 @@ export default function FestivalEditForm({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [shiftMinutes, setShiftMinutes] = useState('30');
   const [newSeries, setNewSeries] = useState(false);
+  // The set just added: its new row is first in a long list, so the Artist input takes focus and scrolls into view.
+  const focusSetId = useRef<string | null>(null);
+  // A day or stage that still holds sets is removed only after the admin confirms.
+  const [pendingRemove, setPendingRemove] = useState<{ title: string; description: string; run: () => void } | null>(null);
 
   // Other festivals only: this one's own saved id must not count as a second edition.
   const otherFestivals = useMemo(() => festivals.filter((f) => f.id !== editingId), [festivals, editingId]);
@@ -195,6 +200,16 @@ export default function FestivalEditForm({
   }, []);
 
   useEffect(() => {
+    const id = focusSetId.current;
+    if (!id) return;
+    const input = rootRef.current?.querySelector<HTMLInputElement>(`[data-issue-key="set:${id}"] input[type="text"]`);
+    if (!input) return;
+    focusSetId.current = null;
+    input.focus();
+    input.scrollIntoView?.({ block: 'center' });
+  }, [formData]);
+
+  useEffect(() => {
     if (issues.length === 0) return;
     rootRef.current?.querySelector('[data-issue="true"]')?.scrollIntoView?.({ block: 'center' });
   }, [issues]);
@@ -235,9 +250,14 @@ export default function FestivalEditForm({
   };
 
   const handleRemoveStage = (stageId: string) => {
-    setFormData({
-      ...formData,
-      stages: formData.stages?.filter((s) => s.id !== stageId),
+    const stage = formData.stages?.find((s) => s.id === stageId);
+    const used = (formData.days || []).reduce((n, d) => n + (d.sets || []).filter((x) => x.stageId === stageId).length, 0);
+    const run = () => setFormData({ ...formData, stages: formData.stages?.filter((s) => s.id !== stageId) });
+    if (used === 0) return run();
+    setPendingRemove({
+      title: `Remove ${stage?.name.trim() || 'this stage'}?`,
+      description: `${used === 1 ? '1 set is' : `${used} sets are`} on this stage. Pick a new stage for ${used === 1 ? 'it' : 'them'} before you save.`,
+      run,
     });
   };
 
@@ -260,9 +280,14 @@ export default function FestivalEditForm({
   };
 
   const handleRemoveDay = (dayId: string) => {
-    setFormData({
-      ...formData,
-      days: formData.days?.filter((d) => d.id !== dayId),
+    const day = formData.days?.find((d) => d.id === dayId);
+    const count = day?.sets?.length ?? 0;
+    const run = () => setFormData({ ...formData, days: formData.days?.filter((d) => d.id !== dayId) });
+    if (!day || count === 0) return run();
+    setPendingRemove({
+      title: `Remove ${day.label.trim() || 'this day'} and its ${count === 1 ? '1 set' : `${count} sets`}?`,
+      description: 'Nothing is deleted until you save.',
+      run,
     });
   };
 
@@ -278,13 +303,15 @@ export default function FestivalEditForm({
 
   // ── Sets (nested under each day) ──────────────────────────────
   const handleAddSet = (dayId: string) => {
+    const newSetId = `set-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    focusSetId.current = newSetId;
     const updated = (formData.days || []).map((d) =>
       d.id === dayId
         ? {
             ...d,
             sets: [
               {
-                id: `set-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                id: newSetId,
                 artist: '',
                 stageId: formData.stages?.[0]?.id || '',
                 startTime: '',
@@ -786,6 +813,18 @@ export default function FestivalEditForm({
         </button>
         )}
       </div>
+      <ConfirmDialog
+        open={pendingRemove !== null}
+        onOpenChange={(o) => !o && setPendingRemove(null)}
+        title={pendingRemove?.title ?? ''}
+        description={pendingRemove?.description}
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => {
+          pendingRemove?.run();
+          setPendingRemove(null);
+        }}
+      />
     </div>
   );
 }

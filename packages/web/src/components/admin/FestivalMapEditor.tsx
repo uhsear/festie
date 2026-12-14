@@ -468,13 +468,8 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
   if (loadError) {
     return (
       <div className="flex flex-col items-center gap-3 py-12">
-        <p className="text-sm text-text-secondary">Couldn’t load this festival.</p>
-        <button
-          onClick={() => void load()}
-          className="px-4 py-2 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-80 transition-opacity text-sm font-medium"
-        >
-          Try again
-        </button>
+        <p role="alert" className="text-sm text-text-secondary">Couldn’t load this festival. Check your connection, then try again.</p>
+        <Button onClick={() => void load()}>Try again</Button>
       </div>
     );
   }
@@ -483,12 +478,9 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="type-label text-text-primary">Festival map — {name || 'Untitled'}</h2>
-        <button
-          onClick={() => confirmLeave(onClose)}
-          className="px-3 py-1.5 rounded-md bg-bg-primary border border-glass-border text-text-secondary hover:text-text-primary transition-colors text-sm"
-        >
+        <Button variant="secondary" size="sm" onClick={() => confirmLeave(onClose)}>
           Back
-        </button>
+        </Button>
       </div>
 
       {/* Live map preview. Clicking the map applies to the armed target. */}
@@ -502,11 +494,10 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
             authoring
           />
         </Suspense>
+        {/* The live region stays mounted so screen readers announce the hint when it appears. */}
+        <div role="status" className="absolute top-2 left-1/2 -translate-x-1/2 z-[1] pointer-events-none">
         {armed && (
-          <div
-            className="absolute top-2 left-1/2 -translate-x-1/2 z-[1] flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent-aqua text-[var(--text-on-light-accent)] text-xs font-medium shadow-lg pointer-events-none"
-            role="status"
-          >
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent-aqua text-[var(--text-on-light-accent)] text-xs font-medium shadow-lg">
             {armed.kind === 'venue'
               ? 'Click the map at the venue'
               : armed.kind === 'move-amenity'
@@ -526,6 +517,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
                           : `Click the map to add zone points (${draftVertices.length} added — need 3+)`}
           </div>
         )}
+        </div>
       </div>
 
       {/* Venue: the festival point the map camera and weather use */}
@@ -679,21 +671,13 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
         onRemove={removeAmenityById}
       />
 
-      <div className="flex gap-2 justify-end">
-        <button
-          onClick={() => confirmLeave(onClose)}
-          disabled={saving}
-          className="px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-text-primary hover:bg-bg-primary/80 transition-colors text-sm font-medium disabled:opacity-60"
-        >
+      <div className="sticky bottom-0 z-10 flex gap-2 justify-end border-t border-glass-border bg-bg-primary px-2 pb-2 pt-4">
+        <Button variant="secondary" onClick={() => confirmLeave(onClose)} disabled={saving}>
           Cancel
-        </button>
-        <button
-          onClick={() => void handleSave()}
-          disabled={saving || basemapInvalid}
-          className="px-4 py-2 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-80 transition-opacity text-sm font-medium disabled:opacity-60"
-        >
+        </Button>
+        <Button onClick={() => void handleSave()} disabled={saving || basemapInvalid}>
           {saving ? 'Saving…' : 'Save map'}
-        </button>
+        </Button>
       </div>
       {guardDialog}
     </div>

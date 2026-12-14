@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import type { Artist } from '@festie/shared/types';
@@ -240,5 +241,50 @@ describe('FestivalEditForm announced names', () => {
     const next = setFormData.mock.calls.at(-1)![0];
     expect(next.lineup.map((e: { artists: { name: string }[] }) => e.artists[0]!.name)).toEqual(['Kai', 'Mira']);
     expect(next.name).toBe('Fest');
+  });
+});
+
+describe('FestivalEditForm removals', () => {
+  it('asks before removing a day that holds sets, and removes it on confirm', () => {
+    const setFormData = renderForm();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Friday' }));
+    expect(setFormData).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Remove Friday and its 3 sets?')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    expect(setFormData.mock.calls.at(-1)![0].days).toEqual([]);
+  });
+
+  it('removes an empty day at once', () => {
+    const setFormData = vi.fn();
+    const formData = { name: 'Fest', stages, days: [{ id: 'd2', label: 'Sat', date: '', sets: [] }] };
+    render(<FestivalEditForm {...baseProps} formData={formData} setFormData={setFormData} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Sat' }));
+    expect(setFormData.mock.calls.at(-1)![0].days).toEqual([]);
+  });
+
+  it('asks before removing a stage that sets use', () => {
+    const setFormData = renderForm();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove stage Tent' }));
+    expect(setFormData).not.toHaveBeenCalled();
+    expect(within(screen.getByRole('dialog')).getByText('Remove Tent?')).toBeInTheDocument();
+  });
+
+  it('focuses the Artist input of a newly added set', () => {
+    const { expanded: _expanded, ...initial } = lineup();
+    function Harness() {
+      const [formData, setFormData] = useState<Record<string, unknown>>(initial);
+      return (
+        <FestivalEditForm
+          {...baseProps}
+          formData={formData as never}
+          setFormData={setFormData as never}
+          initialExpandedDays={new Set(['d1'])}
+        />
+      );
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Artist' }));
+    expect(screen.getAllByLabelText('Artist')[0]).toHaveFocus();
   });
 });
