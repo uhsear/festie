@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { saveStatus } from './saveStatus';
+import { saveStatus, SAVED_CHIP_MS } from './saveStatus';
 
 const idle = { savesInFlight: 0, failedPicks: 0, failedSync: 0, offline: false, pendingSync: 0, lastSavedAt: null };
 
@@ -29,7 +29,11 @@ describe('saveStatus', () => {
   });
 
   it('saved after a server-acknowledged write', () => {
-    expect(saveStatus({ ...idle, lastSavedAt: 123 })).toEqual({ kind: 'saved', label: 'Saved' });
+    expect(saveStatus({ ...idle, lastSavedAt: 123 }, 123 + SAVED_CHIP_MS - 1)).toEqual({ kind: 'saved', label: 'Saved' });
+  });
+
+  it('clears "Saved" once the chip window has passed', () => {
+    expect(saveStatus({ ...idle, lastSavedAt: 123 }, 123 + SAVED_CHIP_MS)).toBeNull();
   });
 
   it('null when nothing has happened (offline with an empty queue included)', () => {

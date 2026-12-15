@@ -489,7 +489,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               method: mutation.method ?? 'POST',
               url: mutation.url ?? '',
               body: mutation.body,
-              error: 'Could not save offline (device storage unavailable)',
+              error: "Couldn't save this on your device. Free up space, then make the change again.",
               at: Date.now(),
             });
           } catch {

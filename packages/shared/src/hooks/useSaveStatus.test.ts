@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { useSaveStatus } from './useSaveStatus';
 import { useFestivalDataStore } from '../stores/festivalDataStore';
+import { SAVED_CHIP_MS } from '../utils/saveStatus';
 import { useUIStore } from '../stores/uiStore';
 
 vi.mock('../services/api', () => ({
@@ -20,13 +21,28 @@ describe('useSaveStatus', () => {
   });
 
   it('counts only failed pick entries', () => {
-    useFestivalDataStore.setState({ pickSync: { a: { state: 'queued', priority: 'must' } }, lastSavedAt: 1 });
+    useFestivalDataStore.setState({ pickSync: { a: { state: 'queued', priority: 'must' } }, lastSavedAt: Date.now() });
     const { result, rerender } = renderHook(() => useSaveStatus());
     expect(result.current?.kind).toBe('saved');
 
     useFestivalDataStore.setState({ pickSync: { a: { state: 'failed', priority: 'must' } } });
     rerender();
     expect(result.current).toEqual({ kind: 'failed', label: 'Not saved' });
+  });
+
+  it('drops "Saved" after the chip window without another store change', () => {
+    vi.useFakeTimers();
+    try {
+      useFestivalDataStore.setState({ lastSavedAt: Date.now() });
+      const { result } = renderHook(() => useSaveStatus());
+      expect(result.current?.kind).toBe('saved');
+      act(() => {
+        vi.advanceTimersByTime(SAVED_CHIP_MS + 1);
+      });
+      expect(result.current).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reads offline and pending sync from the UI store', () => {

@@ -259,7 +259,7 @@ describe('offlineQueue', () => {
       expect(failed).toHaveLength(1);
       expect(failed[0]!.clientId).toBe('a');
       expect(failed[0]!.label).toBe('Update picks');
-      expect(failed[0]!.error).toBe('Bad request. Retry it, or dismiss it.');
+      expect(failed[0]!.error).toBe('Bad request. Dismiss it and make the change again.');
     });
 
     it('treats a 409 conflict as a permanent failure', async () => {
@@ -747,8 +747,9 @@ describe('queue core helpers', () => {
     });
 
     it('ends other messages as a sentence and adds the next step', () => {
-      expect(failedSyncReason(new ApiClientError('Name is too long.', 400))).toBe('Name is too long. Retry it, or dismiss it.');
-      expect(failedSyncReason(undefined)).toBe('Sync failed. Retry it, or dismiss it.');
+      expect(failedSyncReason(new ApiClientError('Name is too long.', 400))).toBe('Name is too long. Dismiss it and make the change again.');
+      expect(failedSyncReason(new ApiClientError('Slow down.', 429))).toBe('Too many tries. Wait a moment and try again. It stays here until you retry.');
+      expect(failedSyncReason(undefined)).toBe('Sync failed. It stays here until you retry.');
     });
   });
 
