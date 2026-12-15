@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { View, Text, TextInput, ScrollView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { colors } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import DialogShell from '../DialogShell';
+import AppPressable from '../AppPressable';
 import {
   HEX_RE,
   isValidDate,
@@ -140,7 +141,7 @@ export function ModalSelect({
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TouchableOpacity
+      <AppPressable
         style={[styles.input, styles.selectRow, !editable && styles.inputDisabled]}
         onPress={() => {
           if (!editable) return;
@@ -157,7 +158,7 @@ export function ModalSelect({
           {selected?.label ?? placeholder}
         </Text>
         <Ionicons name="chevron-down" size={t.iconSize.sm} color={t.colors.text.placeholder} />
-      </TouchableOpacity>
+      </AppPressable>
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
 
       <DialogShell visible={open} onClose={() => setOpen(false)} cardStyle={styles.sheet}>
@@ -180,7 +181,7 @@ export function ModalSelect({
           {visibleOptions.map((opt) => {
             const isActive = opt.value === value;
             return (
-              <TouchableOpacity
+              <AppPressable
                 key={opt.value}
                 style={styles.optionRow}
                 onPress={() => {
@@ -198,7 +199,7 @@ export function ModalSelect({
                 {isActive ? (
                   <Ionicons name="checkmark" size={t.iconSize.md} color={t.colors.accent.aqua} />
                 ) : null}
-              </TouchableOpacity>
+              </AppPressable>
             );
           })}
         </ScrollView>
@@ -277,7 +278,7 @@ export function HexColorField({ label, value, onChangeText, hint, error, editabl
         {STAGE_COLOR_PRESETS.map((hex) => {
           const isActive = hex.toLowerCase() === value.trim().toLowerCase();
           return (
-            <TouchableOpacity
+            <AppPressable
               key={hex}
               style={[styles.swatch, { backgroundColor: hex }, isActive && styles.swatchActive]}
               onPress={() => editable && onChangeText(hex)}
@@ -288,7 +289,7 @@ export function HexColorField({ label, value, onChangeText, hint, error, editabl
               accessibilityState={{ selected: isActive }}
             >
               {isActive ? <Ionicons name="checkmark" size={t.iconSize.sm} color={t.colors.text.onDark} /> : null}
-            </TouchableOpacity>
+            </AppPressable>
           );
         })}
       </View>
@@ -349,7 +350,7 @@ function AndroidPickerField({
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.pickerRow}>
-        <TouchableOpacity
+        <AppPressable
           style={[styles.input, styles.selectRow, styles.pickerBox, error && styles.inputError, !editable && styles.inputDisabled]}
           onPress={open}
           activeOpacity={0.7}
@@ -361,16 +362,16 @@ function AndroidPickerField({
           <Text style={isBlank ? styles.selectPlaceholder : styles.selectValue} numberOfLines={1}>
             {isBlank ? `Tap to pick a ${noun}` : value}
           </Text>
-        </TouchableOpacity>
+        </AppPressable>
         {!isBlank && editable ? (
-          <TouchableOpacity
+          <AppPressable
             onPress={() => onChangeText('')}
             style={styles.clearButton}
             accessibilityRole="button"
             accessibilityLabel={`Clear ${label}`}
           >
             <Text style={styles.clearText}>Clear</Text>
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
       </View>
       {error ? (
