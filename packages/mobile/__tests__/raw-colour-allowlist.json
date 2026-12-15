@@ -9,6 +9,6 @@
   "components/PlanQRShare.tsx": 2,
   "components/admin/AdminFields.tsx": 1,
   "lib/backgroundShare.ts": 1,
-  "lib/mapDocument.ts": 12,
+  "lib/mapDocument.ts": 10,
   "widgets/NowNextActivity.ios.tsx": 2
 }
