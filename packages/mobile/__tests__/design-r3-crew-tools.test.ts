@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+// Source-level guards for the round 3 crew tools fixes. Mobile vitest runs in plain node
+// with no RN renderer, so these read the files directly.
+import { read } from './read-source';
+
+describe('schedule poll', () => {
+  const src = read('components/CrewPolls.tsx');
+
+  it('re-prefills the question through the shared helper and tells the empty cases apart', () => {
+    expect(src).toContain('questionAfterSlotChange(question, autoQuestion, slot.startTime)');
+    expect(src).toContain('scheduleSlotsEmptyReason(!!crewFestival, storeSets.length)');
+    expect(src).toContain("label=\"Open this crew's festival\"");
+  });
+
+  it('drops the second create button from the empty state', () => {
+    expect(src).not.toMatch(/action=\{\{ label: 'Create poll'/);
+  });
+
+  it('says so when no poll is open', () => {
+    expect(src).toContain('No open polls.');
+  });
+});
+
+describe('closed poll card', () => {
+  it('shows the check only when the poll has a decision', () => {
+    const src = read('components/CrewPollCard.tsx');
+    expect(src).toContain("isClosed && decision.kind !== 'none'");
+    expect(src).toContain("isClosed && decision.kind === 'none'");
+  });
+});
+
+describe('expense form', () => {
+  const src = read('components/CrewExpenses.tsx');
+
+  it('exposes selected and checked state on its chips', () => {
+    expect(src).toMatch(/accessibilityState=\{\{ selected: active \}\}\s+accessibilityLabel=\{`Category/);
+    expect(src).toMatch(/accessibilityRole="checkbox"\s+accessibilityState=\{\{ checked: active \}\}/);
+  });
+
+  it('falls back to the username through nameOf, with one fallback word', () => {
+    expect(src).not.toContain("m.name || 'Member'");
+    expect(src).toContain("nameOf(m.userId) ?? 'Crewmate'");
+  });
+
+  it('keeps the micro role for badges only', () => {
+    for (const style of ['ledgerLabel', 'statLabel', 'statSub']) {
+      expect(src).toMatch(new RegExp(`${style}: \\{\\s+\\.\\.\\.typeStyle\\('caption'\\)`));
+    }
+    expect(src.match(/<Text style=\{styles\.ledgerLabel\} accessibilityRole="header">/g)).toHaveLength(3);
+  });
+});
+
+describe('visible form labels', () => {
+  it.each([
+    ['components/CrewExpenses.tsx', ['Description', 'Amount']],
+    ['components/CrewMeetingPoints.tsx', ['Label', 'Location', 'Near stage (optional)']],
+    ['components/CrewRides.tsx', ['Driver', 'Open seats', 'Leaving from', 'Note', 'When']],
+    ['components/CrewPolls.tsx', ['Question']],
+  ])('%s labels its fields above the input', (file, labels) => {
+    const src = read(file);
+    for (const label of labels) expect(src).toMatch(new RegExp(`<Text style=\\{styles\\.(fieldLabel|splitLabel|optionsLabel)\\}>${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</Text>`));
+  });
+
+  it('keeps hints as example placeholders only', () => {
+    expect(read('components/CrewMeetingPoints.tsx')).toContain('placeholder="e.g. Main entrance"');
+  });
+});
+
+describe('labels start with the visible text (WCAG 2.5.3)', () => {
+  it.each([
+    ['components/CrewExpenses.tsx', 'accessibilityLabel="Add expense"'],
+    ['components/CrewExpenses.tsx', '`Reminded today: ${s.fromName}`'],
+    ['components/CrewPacking.tsx', 'accessibilityLabel="Add packing item"'],
+    ['components/CrewPacking.tsx', '`Not bringing it: ${item.label}`'],
+    ['components/CrewPacking.tsx', '`Remove claim: ${item.label}`'],
+    ['components/CrewPolls.tsx', 'accessibilityLabel="Create poll"'],
+    ['components/CrewPolls.tsx', 'accessibilityLabel="Which set? (from the lineup): create a schedule poll"'],
+    ['components/CrewMeetingPoints.tsx', 'accessibilityLabel="Add meeting point"'],
+  ])('%s contains %s', (file, text) => {
+    expect(read(file)).toContain(text);
+  });
+});
+
+describe('packing', () => {
+  const src = read('components/CrewPacking.tsx');
+
+  it('shows a pencil and lets the Android back key cancel a rename', () => {
+    expect(src).toContain('name="pencil-outline"');
+    expect(src).toContain("BackHandler.addEventListener('hardwareBackPress'");
+    expect(src).toContain('cancelEditRef.current');
+  });
+
+  it('drops the empty-state add button', () => {
+    expect(src).not.toContain("action={{ label: 'Add item'");
+  });
+});
+
+describe('meeting points', () => {
+  it('scrolls the edit form into view on the Find tab', () => {
+    expect(read('components/CrewMeetingPoints.tsx')).toContain('useFormShown(showForm, onFormShown)');
+    const tab = read('components/crew/CrewFindTab.tsx');
+    expect(tab).toContain('onFormShown={(y) =>');
+    expect(tab).toContain('scrollRef.current?.scrollTo');
+  });
+
+  it('says nothing is upcoming when only past points exist', () => {
+    expect(read('components/CrewMeetingPoints.tsx')).toContain('No meeting points right now.');
+  });
+
+  it('lifts the form above the Android keyboard in the new-point sheet', () => {
+    const src = read('app/meeting-point-new.tsx');
+    expect(src).toContain("behavior={Platform.OS === 'android' ? 'height' : undefined}");
+  });
+});
+
+describe('rides', () => {
+  const src = read('components/CrewRides.tsx');
+
+  it('names a full ride and explains a day with no time', () => {
+    expect(src).toContain('`Full: ${title}`');
+    expect(src).toContain('Add a time to save the day.');
+  });
+});
+
+describe('SOS banner', () => {
+  it('caps the font scale on every text node', () => {
+    const src = read('components/SosBanner.tsx');
+    expect(src.match(/maxFontSizeMultiplier=\{MAX_FONT_SCALE\}/g)).toHaveLength(4);
+  });
+});

@@ -102,6 +102,17 @@ describe('ExpensesTab', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 
+  it('does not guess a currency when the settlement plan fails to load', async () => {
+    vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
+      if (path.endsWith('/settlement-plan')) throw new Error('boom');
+      return [expense({})];
+    }) as never);
+    setup();
+    expect(await screen.findByText("Couldn't load the crew currency")).toBeInTheDocument();
+    expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
   it('says the device is offline when the load fails on a network error', async () => {
     vi.spyOn(api, 'get').mockRejectedValue(Object.assign(new Error('Failed to fetch'), { name: 'ApiClientError', status: 0, isNetworkError: true }));
     setup();
@@ -111,7 +122,7 @@ describe('ExpensesTab', () => {
   it('shows total spent and who I owe', async () => {
     mockApi([expense({})]);
     setup();
-    expect(await screen.findByText('Total spent')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Total spent' })).toBeInTheDocument();
     expect(await screen.findByText('You owe Sam $20.00')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /paid Sam/ })).toBeInTheDocument();
   });

@@ -1,9 +1,9 @@
-import { useId, type Dispatch, RefObject, SetStateAction, FormEvent } from 'react';
+import { useId, useLayoutEffect, type Dispatch, RefObject, SetStateAction, FormEvent } from 'react';
 import { COPY, MEETING_POINT_KINDS } from '@festie/shared/constants';
 import { MEETING_POINT_PAST_HINT, type resolveFestivalTimeZone } from '@festie/shared';
 import { Check, LocateFixed, Repeat, X } from 'lucide-react';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
-import { inputBase } from '../../lib/styles';
+import Input from '../ui/Input';
 import Button from '../ui/Button';
 import Switch from '../ui/Switch';
 import IconButton from '../ui/IconButton';
@@ -63,6 +63,11 @@ export default function MeetingPointForm({
   onCapture,
 }: MeetingPointFormProps) {
   const festivalTimeId = useId();
+  const labelId = useId();
+  // Input takes no ref, so point the caller's ref at the label input by id.
+  useLayoutEffect(() => {
+    labelInputRef.current = document.getElementById(labelId) as HTMLInputElement | null;
+  }, [labelInputRef, labelId]);
   return (
   <form ref={formRef} onSubmit={onSubmit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
     <div className="flex items-center justify-between">
@@ -72,15 +77,14 @@ export default function MeetingPointForm({
       <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={onReset} />
     </div>
 
-    <div className="crew-type-grid grid grid-cols-2 gap-2" role="radiogroup" aria-label="Meeting point type">
+    <div className="crew-type-grid grid grid-cols-2 gap-2" role="group" aria-label="Meeting point type">
       {MEETING_POINT_KINDS.map((k) => {
         const KindIcon = CONCEPT_ICON[k.icon];
         return (
           <button
             key={k.type}
             type="button"
-            role="radio"
-            aria-checked={type === k.type}
+            aria-pressed={type === k.type}
             onClick={() => onTypeChange(k.type)}
             className={`px-2 py-2 rounded-xl border text-xs font-medium min-h-11 flex flex-col items-center gap-1 transition-colors ${
               type === k.type
@@ -95,60 +99,43 @@ export default function MeetingPointForm({
       })}
     </div>
 
-    <label className="block text-xs text-text-muted">
-      Label
-      <input
-        className={`${inputBase} min-h-11 mt-1`}
-        placeholder="Main entrance"
-        ref={labelInputRef}
-        value={label}
-        onChange={(e) => onLabelChange(e.target.value)}
-        maxLength={100}
-        required
-      />
-    </label>
-    <label className="block text-xs text-text-muted">
-      Location
-      <input
-        className={`${inputBase} min-h-11 mt-1`}
-        placeholder="Near the food court"
-        value={location}
-        onChange={(e) => onLocationChange(e.target.value)}
-        maxLength={200}
-        required
-      />
-    </label>
-    <label className="block text-xs text-text-muted">
-      Near stage
-      <input
-        className={`${inputBase} min-h-11 mt-1`}
-        placeholder="Optional, e.g. Main Stage"
-        value={stageRef}
-        onChange={(e) => onStageRefChange(e.target.value)}
-        maxLength={100}
-      />
-    </label>
-    <label className="block text-xs text-text-muted">
-      Meet at (optional)
-      <input
-        type="datetime-local"
-        className={`${inputBase} min-h-11 mt-1`}
-        aria-describedby={festivalTimeZone ? festivalTimeId : undefined}
-        value={meetAt}
-        onChange={(e) => onMeetAtChange(e.target.value)}
-      />
-    </label>
+    <Input
+      label="Label"
+      placeholder="Main entrance"
+      id={labelId}
+      value={label}
+      onChange={(e) => onLabelChange(e.target.value)}
+      maxLength={100}
+      required
+    />
+    <Input
+      label="Location"
+      placeholder="Near the food court"
+      value={location}
+      onChange={(e) => onLocationChange(e.target.value)}
+      maxLength={200}
+      required
+    />
+    <Input
+      label="Near stage"
+      placeholder="Optional, e.g. Main Stage"
+      value={stageRef}
+      onChange={(e) => onStageRefChange(e.target.value)}
+      maxLength={100}
+    />
+    <Input
+      label="Meet at (optional)"
+      type="datetime-local"
+      aria-describedby={festivalTimeZone ? festivalTimeId : undefined}
+      value={meetAt}
+      onChange={(e) => onMeetAtChange(e.target.value)}
+      error={meetAtError}
+      helperText={meetAt && !recursDaily ? MEETING_POINT_PAST_HINT : undefined}
+    />
     {festivalTimeZone && (
       <p id={festivalTimeId} className="text-xs text-text-muted -mt-1">
         Festival time
       </p>
-    )}
-    {meetAtError ? (
-      <p role="alert" className="text-xs text-[var(--color-text-danger)]">
-        {meetAtError}
-      </p>
-    ) : (
-      meetAt && !recursDaily && <p className="text-xs text-text-muted">{MEETING_POINT_PAST_HINT}</p>
     )}
 
     {/* 055: daily-recurrence toggle — only meaningful for a timed point.

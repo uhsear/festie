@@ -152,8 +152,12 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
     refetch,
   } = useQuery({ ...meetingPointsQuery(crewId), enabled: !!crewId });
 
-  // A failed past query shows nothing; the active list owns the error state.
-  const { data: pastPoints = [] } = useQuery<CrewMeetingPoint[]>({
+  // The active list owns the main error state; a failed past query gets a small retry line instead.
+  const {
+    data: pastPoints = [],
+    isError: pastError,
+    refetch: refetchPast,
+  } = useQuery<CrewMeetingPoint[]>({
     queryKey: ['meeting-points-past', crewId],
     queryFn: () => fetchPastMeetingPoints(crewId) as Promise<CrewMeetingPoint[]>,
     enabled: !!crewId,
@@ -513,6 +517,15 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
             </Button>
           )}
 
+          {pastError && (
+            <p className="text-xs text-text-muted">
+              Couldn't load past points.{' '}
+              <button type="button" onClick={() => void refetchPast()} className="min-h-11 text-accent-aqua underline">
+                Retry
+              </button>
+            </p>
+          )}
+
           {current.length === 0 && past.length === 0 ? (
             !showForm && <EmptyState
               illustration="emptyList"
@@ -523,6 +536,7 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
             />
           ) : (
             <>
+            {current.length === 0 && <p className="text-sm text-text-muted">No meeting points right now.</p>}
             <div className="space-y-2">
               {current.filter((p) => !hiddenIds.has(p.id)).map((p) => (
                 <MeetingPointCard

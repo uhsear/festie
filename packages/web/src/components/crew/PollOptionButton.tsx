@@ -29,9 +29,13 @@ export default function PollOptionButton({
 }: PollOptionButtonProps) {
   return (
     <button
-      onClick={() => onVote(pollId, optionIndex)}
-      disabled={isPending || disabled}
-      aria-label={`${text}, ${pct} percent${voterLine ? ', ' + voterLine : ''}`}
+      onClick={() => {
+        if (!isPending) onVote(pollId, optionIndex);
+      }}
+      // aria-disabled, not disabled, while a vote is in flight: a disabled button drops keyboard focus.
+      disabled={disabled}
+      aria-disabled={isPending && !disabled ? 'true' : undefined}
+      aria-label={`${text}, ${pct} percent${isWinning ? ', leading' : ''}${voterLine ? ', ' + voterLine : ''}`}
       aria-pressed={isMine ? 'true' : 'false'}
       aria-busy={isPending ? 'true' : 'false'}
       className={cn(

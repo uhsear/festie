@@ -190,12 +190,13 @@ export default function CrewPollCard({
           </Animated.View>
         );
       })}
-      {isClosed ? (
+      {isClosed && decision.kind !== 'none' ? (
         <View style={styles.decisionRow}>
           <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.accent.aqua} />
           <Text style={styles.decisionText}>{decision.text}</Text>
         </View>
       ) : null}
+      {isClosed && decision.kind === 'none' ? <Text style={styles.pollMeta}>{decision.text}</Text> : null}
       {winningSetId && onAddToPicks ? (
         picks?.[winningSetId] ? (
           <Text style={styles.pollMeta}>In your picks</Text>

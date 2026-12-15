@@ -29,6 +29,7 @@ const RING_LENGTH = 2 * Math.PI * RING_R;
 // wait is capped at SOS_FIX_BUDGET_MS, because the geolocation timeout only
 // starts after the permission prompt is answered. Matches mobile's budget.
 const SOS_FIX_BUDGET_MS = 4_000;
+const SOS_MESSAGE_MAX = 280;
 function oneShotPosition(): Promise<SosPosition | undefined> {
   return new Promise((resolve) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(undefined);
@@ -67,6 +68,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
   const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const opened = useRef(false);
   const describedBy = useId();
+  const messageCountId = useId();
 
   useEffect(() => () => clearTimeout(holdTimer.current), []);
   useEffect(() => {
@@ -182,12 +184,16 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Optional: what's happening? (e.g. 'Lost near Main Stage')"
-          maxLength={280}
+          maxLength={SOS_MESSAGE_MAX}
           rows={3}
           aria-label="Optional SOS message"
           disabled={busy}
+          aria-describedby={messageCountId}
           className={`${inputBase} resize-none`}
         />
+        <p id={messageCountId} className="-mt-1 text-xs text-text-muted">
+          {SOS_MESSAGE_MAX - message.length} characters left
+        </p>
 
         <div className="flex gap-2">
           <RadixDialog.Close asChild>

@@ -21,7 +21,7 @@ import SyncMarker from './SyncMarker';
 import StaleNote from './StaleNote';
 import { useUndoableRemove } from './useUndoableRemove';
 import { useRevealForm } from '../../hooks/useRevealForm';
-import { Check, Plus, Trash2, X } from 'lucide-react';
+import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 
 const PACKING_LOAD_FAILED = 'Something went wrong loading the packing list.';
 
@@ -268,11 +268,12 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                     <button
                       type="button"
                       onClick={() => startEdit(item.id, item.label)}
-                      aria-label={`Rename ${item.label}`}
+                      aria-label={`Rename ${item.label}${packed ? ' (packed)' : ''}`}
                       className="flex items-center gap-1.5 max-w-full text-left text-sm text-text-primary min-h-11"
                     >
                       {packed ? <Check className="w-4 h-4 flex-shrink-0 text-accent-aqua" aria-hidden="true" /> : null}
                       <span className="line-clamp-2 break-words">{item.label}</span>
+                      <Pencil className="w-3.5 h-3.5 flex-shrink-0 text-text-muted" aria-hidden="true" />
                     </button>
                   )}
                   {claimerId ? (

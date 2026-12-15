@@ -1,5 +1,6 @@
 import type { CrewMember, CrewPoll, FestivalSet } from '../types/domain';
 import { festivalStartMinutes } from './setStatus';
+import { formatTime } from './format';
 
 interface PollTally {
   counts: number[];
@@ -158,4 +159,24 @@ export function buildPollSlots(sets: FestivalSet[]): PollSlot[] {
   return Array.from(byKey.values())
     .filter((s) => s.sets.length >= 2)
     .sort((a, b) => a.dayIndex - b.dayIndex || festivalStartMinutes(a.startTime) - festivalStartMinutes(b.startTime));
+}
+
+/** The auto-generated question for a timeslot. */
+export function schedulePollQuestion(startTime: string): string {
+  return `Which set at ${formatTime(startTime)}?`;
+}
+
+/**
+ * Question to show after the timeslot changes. Replace it when it is empty or
+ * still the text we generated for the previous slot; keep what the user typed.
+ */
+export function questionAfterSlotChange(current: string, lastAuto: string | null, startTime: string): string {
+  return !current.trim() || current === lastAuto ? schedulePollQuestion(startTime) : current;
+}
+
+/** Why the schedule poll composer has no timeslot to offer. */
+export function scheduleSlotsEmptyReason(festivalIsCurrent: boolean, setCount: number): string {
+  if (!festivalIsCurrent) return "Open this crew's festival to pick from its lineup.";
+  if (setCount === 0) return 'This festival has no lineup yet. Schedule polls need its sets.';
+  return 'No clashing timeslots in this lineup yet. Schedule polls need at least two sets starting at the same time.';
 }

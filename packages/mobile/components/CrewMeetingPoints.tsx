@@ -25,6 +25,7 @@ import type { CrewMeetingPoint, Festival, FestivalDay } from '@festie/shared/typ
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { useHaptics } from '../hooks/useHaptics';
+import { useFormShown } from '../hooks/useFormShown';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
 import { useNow } from '../hooks/useNow';
 import AppSwitch from './AppSwitch';
@@ -57,6 +58,8 @@ interface CrewMeetingPointsProps {
   formOnly?: boolean;
   /** Called when the form closes (saved or cancelled) in `formOnly` mode. */
   onDone?: () => void;
+  /** Called with the form's y offset when it opens, so the parent can scroll to it. */
+  onFormShown?: (y: number) => void;
 }
 
 /** A meeting point is navigable by the compass only if it carries finite coords. */
@@ -83,6 +86,7 @@ export default function CrewMeetingPoints({
   prefillCoords = null,
   formOnly = false,
   onDone,
+  onFormShown,
 }: CrewMeetingPointsProps) {
   const t = useTokens();
   const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
@@ -106,6 +110,7 @@ export default function CrewMeetingPoints({
   );
 
   const [showForm, setShowForm] = useState(formOnly);
+  const onFormLayout = useFormShown(showForm, onFormShown);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [label, setLabel] = useState('');
   const [location, setLocation] = useState('');
@@ -455,7 +460,7 @@ export default function CrewMeetingPoints({
   return (
     <View style={styles.container}>
       {showForm ? (
-        <View style={styles.formBox}>
+        <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>{editingId ? COPY.meetingPoint.edit : COPY.meetingPoint.add}</Text>
             <TouchableOpacity
@@ -491,10 +496,11 @@ export default function CrewMeetingPoints({
               );
             })}
           </View>
+          <Text style={styles.fieldLabel}>Label</Text>
           <TextInput
             testID="mp-label-input"
             style={[styles.input, focusedField === 'label' && styles.inputFocused]}
-            placeholder="Label (e.g. Main entrance)"
+            placeholder="e.g. Main entrance"
             placeholderTextColor={t.colors.text.placeholder}
             value={label}
             onChangeText={setLabel}
@@ -503,10 +509,11 @@ export default function CrewMeetingPoints({
             onBlur={() => setFocusedField((f) => (f === 'label' ? null : f))}
             accessibilityLabel="Meeting point label"
           />
+          <Text style={styles.fieldLabel}>Location</Text>
           <TextInput
             testID="mp-location-input"
             style={[styles.input, focusedField === 'location' && styles.inputFocused]}
-            placeholder="Location (e.g. Near the food court)"
+            placeholder="e.g. Near the food court"
             placeholderTextColor={t.colors.text.placeholder}
             value={location}
             onChangeText={setLocation}
@@ -517,10 +524,11 @@ export default function CrewMeetingPoints({
             onBlur={() => setFocusedField((f) => (f === 'location' ? null : f))}
             accessibilityLabel="Meeting point location"
           />
+          <Text style={styles.fieldLabel}>Near stage (optional)</Text>
           <TextInput
             testID="mp-stage-input"
             style={[styles.input, focusedField === 'stage' && styles.inputFocused]}
-            placeholder="Near stage (optional, e.g. Main Stage)"
+            placeholder="e.g. Main Stage"
             placeholderTextColor={t.colors.text.placeholder}
             value={stageRef}
             onChangeText={setStageRef}
@@ -671,7 +679,7 @@ export default function CrewMeetingPoints({
           onPress={() => setShowForm(true)}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel="Add a meeting point"
+          accessibilityLabel="Add meeting point"
         >
           <Ionicons name="location-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.toggleText}>Add meeting point</Text>
@@ -679,6 +687,9 @@ export default function CrewMeetingPoints({
         </TouchableOpacity>
       )}
 
+      {!formOnly && current.length === 0 && past.length > 0 ? (
+        <Text style={styles.toggleHint}>No meeting points right now.</Text>
+      ) : null}
       {formOnly ? null : current.length === 0 && past.length === 0 ? (
         <EmptyState
           illustration="emptyList"
@@ -813,6 +824,10 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     gap: 2,
   },
+  fieldLabel: {
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
+  },
   toggleTitle: {
     ...typeStyle('label'),
     color: t.colors.text.primary,
@@ -887,7 +902,7 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
   },
   pointType: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
     textTransform: 'uppercase',
     flexShrink: 0,

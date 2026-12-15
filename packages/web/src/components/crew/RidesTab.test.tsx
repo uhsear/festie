@@ -148,7 +148,7 @@ describe('RidesTab', () => {
 
   it('full ride shows a disabled Full button', async () => {
     setup([offer({ seats: 1, passenger_ids: ['sam2'] })]);
-    const full = (await screen.findByRole('button', { name: 'Full' })) as HTMLButtonElement;
+    const full = (await screen.findByRole('button', { name: 'Full: Sam' })) as HTMLButtonElement;
     expect(full.disabled).toBe(true);
   });
 

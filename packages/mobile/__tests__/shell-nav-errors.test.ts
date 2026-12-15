@@ -7,7 +7,7 @@ describe('meeting-point-new sheet', () => {
   it('pads the form above the home indicator and marks every state modal', () => {
     expect(src).toContain('paddingBottom: insets.bottom + t.spacing[4]');
     expect(src).toContain('accessibilityViewIsModal');
-    expect(src).toMatch(/return gate\(\s*<ScrollView/);
+    expect(src).toMatch(/return gate\(\s*<KeyboardAvoidingView[^>]*>\s*<ScrollView/);
   });
   it('hides the tabs from TalkBack for both form sheets', () => {
     const tabs = read('app/(tabs)/_layout.tsx');

@@ -172,7 +172,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     if (byDays.length === 0) return;
     setSplitWith((prev) => prev.filter((id) => !removed.includes(id)));
     setShareText(Object.fromEntries(byDays.map((sh) => [sh.userId, centsToInputText(sh.cents)])));
-    setRemovedNames(removed.map((id) => members.find((m) => m.userId === id)?.name || 'Member'));
+    setRemovedNames(removed.map((id) => members.find((m) => m.userId === id)?.name || 'Crewmate'));
   };
 
   const toggleMember = (uid: string) => {
@@ -491,7 +491,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
       {/* Payments to confirm — the payee answers "Got it" / "Not received". */}
       {toConfirm.length > 0 ? (
         <View style={styles.ledger}>
-          <Text style={styles.ledgerLabel}>Payments to confirm</Text>
+          <Text style={styles.ledgerLabel} accessibilityRole="header">Payments to confirm</Text>
           {toConfirm.map((p) => (
             <View key={p.id} style={styles.settleGroup}>
               <Text style={[styles.ledgerName, styles.tabularNums]}>
@@ -529,7 +529,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
       {settlements.length > 0 || nonZeroBalances.length > 0 ? (
         <View style={styles.ledger}>
           <View style={styles.ledgerHeader}>
-            <Text style={styles.ledgerLabel}>Settle up</Text>
+            <Text style={styles.ledgerLabel} accessibilityRole="header">Settle up</Text>
             <View style={styles.settleToggle}>
               {(['fewest', 'everyone'] as const).map((v) => {
                 const active = settleView === v;
@@ -620,7 +620,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                       accessibilityState={{ disabled: reminding || remindedUserIds.has(s.fromUserId), busy: reminding }}
                       accessibilityLabel={
                         remindedUserIds.has(s.fromUserId)
-                          ? `Reminded ${s.fromName} today`
+                          ? `Reminded today: ${s.fromName}`
                           : `Remind ${s.fromName} to pay you`
                       }
                     >
@@ -675,18 +675,20 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
             </TouchableOpacity>
           </View>
+          <Text style={styles.splitLabel}>Description</Text>
           <TextInput
             style={styles.input}
-            placeholder="Dinner at the food truck"
+            placeholder="e.g. Dinner at the food truck"
             placeholderTextColor={t.colors.text.placeholder}
             value={description}
             onChangeText={setDescription}
             maxLength={200}
             accessibilityLabel="Expense description"
           />
+          <Text style={styles.splitLabel}>Amount</Text>
           <TextInput
             style={styles.input}
-            placeholder="Amount (0.00)"
+            placeholder="e.g. 0.00"
             placeholderTextColor={t.colors.text.placeholder}
             value={amount}
             onChangeText={handleAmountChange}
@@ -708,6 +710,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   onPress={() => setCategory(c.id)}
                   activeOpacity={0.8}
                   accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   accessibilityLabel={`Category ${c.label}`}
                 >
                   <Ionicons
@@ -736,10 +739,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   activeOpacity={0.8}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active, disabled: payerLocked }}
-                  accessibilityLabel={`Paid by ${m.userId === currentUserId ? 'you' : m.name || 'member'}`}
+                  accessibilityLabel={`Paid by ${m.userId === currentUserId ? 'you' : (nameOf(m.userId) ?? 'crewmate')}`}
                 >
                   <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                    {m.userId === currentUserId ? 'You' : m.name || 'Member'}
+                    {m.userId === currentUserId ? 'You' : (nameOf(m.userId) ?? 'Crewmate')}
                   </Text>
                 </TouchableOpacity>
               );
@@ -760,10 +763,11 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   style={[styles.chip, active && styles.chipActive]}
                   onPress={() => toggleMember(m.userId)}
                   activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Split with ${m.name || 'member'}`}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: active }}
+                  accessibilityLabel={`Split with ${nameOf(m.userId) ?? 'crewmate'}`}
                 >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{m.name || 'Member'}</Text>
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{nameOf(m.userId) ?? 'Crewmate'}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -874,7 +878,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           }}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel="Add an expense"
+          accessibilityLabel="Add expense"
         >
           <Ionicons name="cash-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.toggleText}>Add expense</Text>
@@ -887,14 +891,6 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           illustration="emptyList"
           title="No expenses yet"
           message={`Add the first one, for example: Gas, ${formatAmount(60, currency)}, split 4 ways.`}
-          action={{
-            label: 'Add expense',
-            onPress: () => {
-              reset();
-              scrollOnLayout.current = true;
-              setShowForm(true);
-            },
-          }}
         />
       ) : visibleExpenses.length === 0 ? (
         <Text style={styles.empty}>
@@ -988,7 +984,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
 
       {view !== 'planned' && payments.length > 0 ? (
         <View style={styles.ledger}>
-          <Text style={styles.ledgerLabel}>Payments</Text>
+          <Text style={styles.ledgerLabel} accessibilityRole="header">Payments</Text>
           <Text style={styles.splitHint}>Settle-up payments. Not counted in Total spent.</Text>
           {payments.map((p) => (
             <View key={p.id} style={styles.ledgerRow}>
@@ -1037,7 +1033,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
   },
   statLabel: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
     textTransform: 'uppercase',
   },
@@ -1046,7 +1042,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   statSub: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
   balancePositive: {
@@ -1125,7 +1121,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.secondary,
   },
   ledgerLabel: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
     textTransform: 'uppercase',
   },

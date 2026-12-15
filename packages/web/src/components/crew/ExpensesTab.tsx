@@ -123,6 +123,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
   });
   const balances: Balance[] = plan?.balances ?? [];
   const settlements: CrewSettlement[] = plan?.settlements ?? [];
+  // Falls back to USD only before the plan loads; the render gates below never show amounts in that state.
   const currency = plan?.currency ?? 'USD';
 
   const addExpense = useMutation({
@@ -314,6 +315,17 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
       </div>
     );
 
+  // Without a plan the crew currency is unknown. Showing a guessed "$" for a euro crew is wrong.
+  if (planError && !plan)
+    return (
+      <EmptyState
+        illustration="loadError"
+        title="Couldn't load the crew currency"
+        description="Amounts stay hidden until we know which currency this crew uses."
+        cta={{ label: 'Retry', onClick: () => refetchPlan() }}
+      />
+    );
+
   return (
     <div className="space-y-3">
       <StaleNote
@@ -370,21 +382,21 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
       {expenses.length > 0 && (
         <div className="crew-stats-grid grid grid-cols-2 gap-2">
           <div className="p-3 rounded-xl bg-bg-card border border-border">
-            <div className="text-xs text-text-muted uppercase tracking-wide">Total spent</div>
+            <h3 className="text-xs text-text-muted uppercase tracking-wide">Total spent</h3>
             {/* A live total snaps to its value; re-keying replays the 200 ms flash on every change. */}
             <div key={totalSpent} className="value-flash rounded text-lg font-bold text-text-primary tabular-nums">
               {formatAmount(totalSpent, currency)}
             </div>
           </div>
           <div className="p-3 rounded-xl bg-bg-card border border-border">
-            <div className="text-xs text-text-muted uppercase tracking-wide">Your balance</div>
+            <h3 className="text-xs text-text-muted uppercase tracking-wide">Your balance</h3>
             <div className={cn('text-lg font-bold tabular-nums', balanceColor(myBalance))}>
               {formatBalance(myBalance, currency)}
             </div>
           </div>
           {totalPlanned > 0 && (
             <div className="p-3 rounded-xl bg-bg-card border border-border col-span-2">
-              <div className="text-xs text-text-muted uppercase tracking-wide">Planned (budget)</div>
+              <h3 className="text-xs text-text-muted uppercase tracking-wide">Planned (budget)</h3>
               <div className="text-lg font-bold text-accent-aqua tabular-nums">{formatAmount(totalPlanned, currency)}</div>
             </div>
           )}
@@ -408,7 +420,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
       {/* Payments the current user was paid, waiting on "Got it" / "Not received". */}
       {toConfirm.length > 0 && (
         <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
-          <div className="text-xs text-text-muted uppercase tracking-wide">Payments to confirm</div>
+          <h3 className="text-xs text-text-muted uppercase tracking-wide">Payments to confirm</h3>
           {toConfirm.map((p) => {
             const payer = nameOf(p.paid_by) ?? p.paid_by_name ?? 'A crewmate';
             return (

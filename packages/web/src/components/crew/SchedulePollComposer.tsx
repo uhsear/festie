@@ -9,6 +9,8 @@ import {
   resolveFestivalTimeZone,
   pollClosesAt,
   buildPollSlots,
+  questionAfterSlotChange,
+  scheduleSlotsEmptyReason,
   type PollEndChoice,
   type PollSetRef,
 } from '@festie/shared';
@@ -57,6 +59,9 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
 
   const [slotKey, setSlotKey] = useState('');
   const [question, setQuestion] = useState('');
+  // The last question we generated, so a slot change can replace it without clobbering the user's own text.
+  const [autoQuestion, setAutoQuestion] = useState<string | null>(null);
+  const [multiAnswer, setMultiAnswer] = useState(false);
   // Index-aligned with the selected slot's sets: which sets are included.
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
@@ -75,6 +80,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
     if (!slot) {
       setPicked({});
       setQuestion('');
+      setAutoQuestion(null);
       return;
     }
     // Default: include the first MAX_OPTIONS sets, prefill a friendly question.
@@ -83,7 +89,9 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
       next[set.id] = i < MAX_OPTIONS;
     });
     setPicked(next);
-    if (!question.trim()) setQuestion(`Which set at ${formatTime(slot.startTime)}?`);
+    const nextQuestion = questionAfterSlotChange(question, autoQuestion, slot.startTime);
+    if (nextQuestion !== question) setAutoQuestion(nextQuestion);
+    setQuestion(nextQuestion);
   }
 
   const chosenSets = useMemo(
@@ -120,7 +128,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
       });
       const metAt = setRefs.flatMap((r) => (r?.meetAt ? [Date.parse(r.meetAt)] : []));
       const closesAt = pollClosesAt(endChoice, Date.now(), metAt.length ? Math.min(...metAt) : null);
-      await createPoll(crewId, { question: question.trim(), options, closesAt }, setRefs);
+      await createPoll(crewId, { question: question.trim(), options, closesAt, multiAnswer }, setRefs);
       toast('Schedule poll created', 'success');
       onCreated();
     } catch (err) {
@@ -140,11 +148,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
           <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={onCancel} />
         </div>
         <p className="text-sm text-text-muted">
-          {!festivalIsCurrent
-            ? "Open this crew's festival to pick from its lineup."
-            : sets.length === 0
-              ? 'This festival has no lineup yet. Schedule polls need its sets.'
-              : 'No clashing timeslots in this lineup yet. Schedule polls need at least two sets starting at the same time.'}
+          {scheduleSlotsEmptyReason(festivalIsCurrent, sets.length)}
         </p>
       </div>
     );
@@ -219,6 +223,15 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
             )}
           </fieldset>
           <PollEndPicker labelId="schedule-poll-ends-label" value={endChoice} onChange={setEndChoice} />
+          <label className="flex items-center gap-2 min-h-11 text-sm text-text-primary cursor-pointer">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-accent-aqua"
+              checked={multiAnswer}
+              onChange={(e) => setMultiAnswer(e.target.checked)}
+            />
+            Allow more than one answer
+          </label>
           <Button type="submit" variant="primary" isLoading={busy} disabled={!canCreate} className="w-full min-h-11">
             Create schedule poll
           </Button>

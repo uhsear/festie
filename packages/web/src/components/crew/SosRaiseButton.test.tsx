@@ -122,6 +122,16 @@ describe('SosRaiseButton', () => {
     expect(toastSpy).toHaveBeenCalledWith(expect.stringContaining('without your location'), 'warning');
   });
 
+  it('counts the characters left in the message', async () => {
+    const user = userEvent.setup();
+    render(<SosRaiseButton crewId="c1" />);
+    await openWithKeyboard(user);
+    const box = screen.getByLabelText(/optional sos message/i);
+    expect(box).toHaveAccessibleDescription('280 characters left');
+    await user.type(box, 'Lost');
+    expect(box).toHaveAccessibleDescription('276 characters left');
+  });
+
   it('toasts plain success when a position was attached', async () => {
     Object.defineProperty(global.navigator, 'geolocation', {
       configurable: true,

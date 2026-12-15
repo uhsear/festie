@@ -2,7 +2,7 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useMemo, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuthStore, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
@@ -102,7 +102,9 @@ export default function MeetingPointNewScreen() {
     );
   }
 
+  // iOS shifts the form with automaticallyAdjustKeyboardInsets; Android needs the height behavior.
   return gate(
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'android' ? 'height' : undefined}>
     <ScrollView
       style={styles.screen}
       // The sheet reaches full height, where the form's last button would sit under the home indicator.
@@ -120,7 +122,8 @@ export default function MeetingPointNewScreen() {
         formOnly
         onDone={() => router.back()}
       />
-    </ScrollView>,
+    </ScrollView>
+    </KeyboardAvoidingView>,
   );
 }
 
