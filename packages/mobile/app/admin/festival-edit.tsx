@@ -508,6 +508,7 @@ export default function FestivalEditScreen() {
         {names.map((name, i) => (
           <View key={i}>
             <LabeledTextInput
+              fieldRef={i === 0 ? blockRef(`set:${s.id}:artist`) : undefined}
               label={i === 0 ? 'Artist' : `B2B artist ${i + 1}`}
               accessibilityLabel={i === 0 ? `Artist for ${setName}` : `B2B artist ${i + 1} for ${setName}`}
               value={name}
@@ -581,14 +582,17 @@ export default function FestivalEditScreen() {
     setShowRequired(true);
     if (!form.name.trim()) {
       setFormError('Festival name is required.');
+      scrollToField('festival:name');
       return;
     }
     if (!form.location.trim()) {
       setFormError('Location is required.');
+      scrollToField('festival:location');
       return;
     }
     if (!form.timeZone) {
       setFormError("Choose the festival's time zone. Set times, countdowns and reminders use it.");
+      scrollToField('festival:timeZone');
       return;
     }
     // Block obviously-malformed dates/times before hitting the server (the
@@ -706,6 +710,7 @@ export default function FestivalEditScreen() {
             return next;
           });
           setFormError('Fix the highlighted problems, then save again.');
+          openIssue(found[0]!);
         } else {
           setFormError(mapErrorToUserMessage(err, "Couldn't save festival. Try again."));
         }
@@ -818,6 +823,8 @@ export default function FestivalEditScreen() {
       inner,
       (_x, y) => {
         scroll.scrollTo({ y: Math.max(0, y - t.spacing[3]), animated: false });
+        // Inputs take keyboard focus; a select or block takes screen-reader focus.
+        (view as { focus?: () => void }).focus?.();
         const handle = findNodeHandle(view);
         if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
       },
@@ -827,11 +834,13 @@ export default function FestivalEditScreen() {
 
   // Tapping a line in the "Fix these" card opens the day it points at, scrolls to the block and moves screen-reader focus there.
   const openIssue = (issue: FestivalIssue) => {
-    const { kind, dayIndex, setIndex, setId, stageId, stageIndex } = issue.target;
+    const { kind, dayIndex, setIndex, setId, stageId, stageIndex, field } = issue.target;
     const day = dayIndex === undefined ? undefined : form.days[dayIndex];
     if (day) setExpandedDays((prev) => new Set(prev).add(day.id));
     let key: string | null = null;
-    if (kind === 'set') {
+    if (kind === 'festival') {
+      key = field ? `festival:${field}` : null;
+    } else if (kind === 'set') {
       const id = setId ?? (day && setIndex !== undefined ? day.sets[setIndex]?.id : undefined);
       key = id ? `set:${id}` : day ? `day:${day.id}` : null;
     } else if (kind === 'day') {
@@ -840,9 +849,18 @@ export default function FestivalEditScreen() {
       const id = stageId ?? (stageIndex !== undefined ? form.stages[stageIndex]?.id : undefined);
       key = id ? `stage:${id}` : null;
     }
-    // Two frames: a day that was collapsed has to mount its blocks before they can be measured.
-    requestAnimationFrame(() => requestAnimationFrame(() => scrollToBlock(key)));
+    scrollToField(key, field);
   };
+
+  // Two frames: a day that was collapsed has to mount its blocks before they can be measured.
+  // Goes to the named input when one is registered, else to the block that holds it.
+  const scrollToField = (key: string | null, field?: string) =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const fieldKey = key && field ? `${key}:${field}` : null;
+        scrollToBlock(fieldKey && blockViews.current.has(fieldKey) ? fieldKey : key);
+      }),
+    );
 
   // Non-admins never reach the editor (AuthGate also blocks the route).
   if (!isAdmin) {
@@ -915,6 +933,7 @@ export default function FestivalEditScreen() {
 
           {/* Festival fields */}
           <FestivalFieldsSection
+            blockRef={blockRef}
             fieldIssues={fieldIssues}
             form={form}
             requiredErrors={requiredErrors}

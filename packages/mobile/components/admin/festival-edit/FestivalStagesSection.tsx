@@ -69,6 +69,7 @@ export default function FestivalStagesSection({
                 </AppPressable>
               </View>
               <LabeledTextInput
+                fieldRef={blockRef(`stage:${stage.id}:name`)}
                 label="Name"
                 accessibilityLabel={`Name for stage ${stageIndex + 1}${stage.name.trim() ? `: ${stage.name.trim()}` : ''}`}
                 value={stage.name}
