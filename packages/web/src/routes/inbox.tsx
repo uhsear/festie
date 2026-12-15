@@ -87,7 +87,7 @@ export default function InboxView() {
           ghostRow="inbox"
           title={INBOX_COPY.emptyTitle}
           description={INBOX_COPY.emptyBody}
-          cta={{ label: NOTIFICATION_SETTINGS_LABEL, onClick: () => void navigate({ to: '/account' }) }}
+          cta={{ label: NOTIFICATION_SETTINGS_LABEL, onClick: () => void navigate({ to: '/account', hash: 'notifications' }) }}
         />
       )}
 

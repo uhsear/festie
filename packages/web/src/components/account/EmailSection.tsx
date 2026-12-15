@@ -59,18 +59,18 @@ export default function EmailSection() {
         {ACCOUNT_COPY.emailLabel}
       </h3>
       {user.email ? (
-        <p className="text-sm text-text-primary truncate">{user.email}</p>
+        <p className="text-sm text-text-primary truncate" title={user.email}>{user.email}</p>
       ) : (
         <p className="text-sm text-text-muted italic">{ACCOUNT_COPY.emailNotSet}</p>
       )}
       {user.pendingEmail ? <p className="text-xs text-text-muted">{ACCOUNT_COPY.emailPending(user.pendingEmail)}</p> : null}
       <div className="flex flex-wrap gap-2">
         {user.email && !user.emailVerified ? (
-          <Button variant="secondary" size="sm" isLoading={resending} disabled={offlineMode} onClick={handleResend} className="min-h-[44px]">
+          <Button variant="secondary" size="sm" isLoading={resending} disabled={offlineMode} aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined} onClick={handleResend} className="min-h-[44px]">
             {ACCOUNT_COPY.emailResend}
           </Button>
         ) : null}
-        <Button variant="secondary" size="sm" disabled={offlineMode} onClick={() => setShowChange(true)} className="min-h-[44px]">
+        <Button variant="secondary" size="sm" disabled={offlineMode} aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined} onClick={() => setShowChange(true)} className="min-h-[44px]">
           {user.email ? ACCOUNT_COPY.emailChange : ACCOUNT_COPY.emailAdd}
         </Button>
       </div>

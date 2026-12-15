@@ -75,7 +75,7 @@ describe('ProfileSection — rendering', () => {
 
   it('renders the Display name heading and no avatar card', () => {
     render(<ProfileSection user={{ name: 'Ada Lovelace', username: 'ada' }} />);
-    expect(screen.getByText('Display name')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Display name' })).toBeInTheDocument();
     expect(screen.queryByText('Avatar')).not.toBeInTheDocument();
   });
 });

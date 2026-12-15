@@ -54,6 +54,22 @@ describe('PublicScheduleSection', () => {
     expect(mockSetPublicSchedule).toHaveBeenCalledWith(true);
   });
 
+  it('announces the new state after the switch saves', async () => {
+    render(<PublicScheduleSection />);
+    await userEvent.click(screen.getByRole('switch'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Public schedule page on', 'success'));
+  });
+
+  it('says so and offers a retry when the sharing status fails', async () => {
+    storeUser = { id: 'u1', username: 'raver', publicSchedule: true };
+    mockFetchStatus.mockRejectedValueOnce(new Error('boom'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<PublicScheduleSection />);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't check which festival it shows.");
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/Shows your picks for EDC Orlando\./)).toBeInTheDocument();
+  });
+
   it('shows the link, copy and open buttons when on', () => {
     storeUser = { id: 'u1', username: 'raver', publicSchedule: true };
     render(<PublicScheduleSection />);

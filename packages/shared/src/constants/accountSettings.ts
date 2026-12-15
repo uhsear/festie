@@ -89,6 +89,13 @@ export const ACCOUNT_COPY = {
   devicesRetryA11y: 'Try loading devices again',
   offlineHint: 'Unavailable offline',
   offlineNote: "You're offline. Settings need a connection.",
+  // DOM id of the page-level offline note; offline-disabled web controls point aria-describedby at it.
+  offlineNoteId: 'account-offline-note',
+  publicScheduleOn: 'Public schedule page on',
+  publicScheduleOff: 'Public schedule page off',
+  publicFestivalFailed: "Couldn't check which festival it shows.",
+  displayNameLabel: 'Display name',
+  checkingSharing: 'Checking what you share…',
   displayNameSaved: 'Display name updated',
   displayNameFailed: "Couldn't change display name. Try again.",
   saveDisplayName: 'Save display name',

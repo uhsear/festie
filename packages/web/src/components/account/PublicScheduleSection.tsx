@@ -23,6 +23,8 @@ export default function PublicScheduleSection() {
   const [status, setStatus] = useState<SharingStatus | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [statusFailed, setStatusFailed] = useState(false);
+  const [statusTry, setStatusTry] = useState(0);
 
   const on = user?.publicSchedule === true;
 
@@ -30,8 +32,10 @@ export default function PublicScheduleSection() {
   useEffect(() => {
     if (!on) {
       setStatus(null);
+      setStatusFailed(false);
       return;
     }
+    setStatusFailed(false);
     let cancelled = false;
     fetchSharingStatus()
       .then((s) => {
@@ -39,11 +43,12 @@ export default function PublicScheduleSection() {
       })
       .catch((err) => {
         console.error('Could not load sharing status', err);
+        if (!cancelled) setStatusFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [on]);
+  }, [on, statusTry]);
 
   if (!user) return null;
   const url = buildPublicScheduleUrl(user.username, window.location.origin);
@@ -53,6 +58,7 @@ export default function PublicScheduleSection() {
     setSaving(true);
     try {
       await setPublicSchedule(next);
+      toast(next ? ACCOUNT_COPY.publicScheduleOn : ACCOUNT_COPY.publicScheduleOff, 'success');
     } catch (err) {
       toast(mapErrorToUserMessage(err, "Couldn't update your public schedule page. Try again."), 'error');
     } finally {
@@ -111,7 +117,7 @@ export default function PublicScheduleSection() {
           checked={on}
           onChange={toggle}
           label="Public schedule page"
-          describedBy="public-schedule-hint"
+          describedBy={offlineMode ? `public-schedule-hint ${ACCOUNT_COPY.offlineNoteId}` : 'public-schedule-hint'}
           disabled={saving || offlineMode}
         />
       </div>
@@ -141,6 +147,16 @@ export default function PublicScheduleSection() {
               </Button>
             )}
           </div>
+          {statusFailed && (
+            <div className="flex items-center justify-between gap-3">
+              <p role="alert" className="text-xs text-text-danger">
+                {ACCOUNT_COPY.publicFestivalFailed}
+              </p>
+              <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => setStatusTry((n) => n + 1)}>
+                {ACCOUNT_COPY.tryAgain}
+              </Button>
+            </div>
+          )}
           {status && (
             <p className="text-xs text-text-muted" data-testid="public-schedule-festival">
               {festivalName
@@ -151,7 +167,7 @@ export default function PublicScheduleSection() {
         </>
       )}
       <div className="space-y-1">
-        <Button variant="secondary" size="sm" disabled={offlineMode} onClick={() => setConfirmOpen(true)}>
+        <Button variant="secondary" size="sm" disabled={offlineMode} aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined} onClick={() => setConfirmOpen(true)}>
           Reset my share links
         </Button>
         <p className="text-xs text-text-muted">

@@ -115,7 +115,7 @@ export default function PaymentHandlesSection() {
             {error}
           </p>
         )}
-        <Button type="submit" variant="primary" size="md" isLoading={saving} disabled={offlineMode || !dirty} className="min-h-[44px]">
+        <Button type="submit" variant="primary" size="md" isLoading={saving} disabled={offlineMode || !dirty} aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined} className="min-h-[44px]">
           Save
         </Button>
       </form>
