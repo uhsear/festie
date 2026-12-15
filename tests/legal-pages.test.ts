@@ -76,3 +76,17 @@ test('release check flags a placeholder left in a legal page or the mobile priva
   write('packages/mobile/app/privacy.tsx', "const D = 'December 1, 2026';");
   assert.equal(check().status, 0);
 });
+
+test('every h2 of the whitepaper is reachable from its contents nav', () => {
+  const html = page('security-whitepaper.html');
+  assert.match(html, /<nav class="toc" aria-label="Contents">/);
+  const ids = [...html.matchAll(/<h2 id="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal([...html.matchAll(/<h2[ >]/g)].length, ids.length, 'every h2 needs an id');
+  for (const id of ids) assert.ok(html.includes(`<a href="#${id}">`), `contents nav lacks #${id}`);
+});
+
+test('the DMCA agent phone is a tel: link on the DMCA and terms pages', () => {
+  for (const name of ['dmca.html', 'terms.html']) {
+    assert.match(page(name), /<a href="tel:\+12035607099">\(203\) 560-7099<\/a>/, name);
+  }
+});
