@@ -658,7 +658,7 @@ export default function SetDetailScreen() {
                       maxFontSizeMultiplier={MAX_FONT_SCALE}
                       textBreakStrategy="simple"
                     >
-                      {option.short + ' '}
+                      {option.short + ' '}
                     </Text>
                   </TouchableOpacity>
                 );
