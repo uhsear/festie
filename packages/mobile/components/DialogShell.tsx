@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Modal, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { makeStyles } from '../hooks/useTokens';
 import { ModalToastHost } from './Toaster';
 import KeyboardAvoidingRoot from './KeyboardAvoidingRoot';
@@ -15,10 +15,14 @@ interface DialogShellProps {
   cardStyle: StyleProp<ViewStyle>;
   /** Lifts the card above the keyboard. On by default so any dialog with a TextInput stays reachable. */
   keyboardAvoiding?: boolean;
+  /** Scrolls the children inside the card once they pass its height cap (large text, open keyboard). `cardStyle` should then carry no gap; put it in `contentStyle`. */
+  scroll?: boolean;
+  /** Layout (gap) for the scrolling content; only used with `scroll`. */
+  contentStyle?: StyleProp<ViewStyle>;
   children: ReactNode;
 }
 
-export default function DialogShell({ visible, onClose, cardStyle, keyboardAvoiding = true, children }: DialogShellProps) {
+export default function DialogShell({ visible, onClose, cardStyle, keyboardAvoiding = true, scroll = false, contentStyle, children }: DialogShellProps) {
   const styles = useStyles();
   const body = (
     <View style={styles.scrim}>
@@ -26,7 +30,13 @@ export default function DialogShell({ visible, onClose, cardStyle, keyboardAvoid
           one screen-reader target. */}
       <Pressable style={styles.backdrop} onPress={onClose} accessible={false} />
       <View style={[styles.cap, cardStyle]} accessibilityViewIsModal>
-        {children}
+        {scroll ? (
+          <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={contentStyle}>
+            {children}
+          </ScrollView>
+        ) : (
+          children
+        )}
       </View>
     </View>
   );
