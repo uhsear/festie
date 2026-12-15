@@ -3,6 +3,7 @@ import {
   crewCapState,
   crewCopy,
   crewFestivalChoices,
+  crewMemberLabel,
   remindedUserIdsToday,
   festivalLabel,
   groupCrewsByFestival,
@@ -272,5 +273,21 @@ describe('keepsPicks copy', () => {
   it('appears in the hand-over body', () => {
     expect(crewCopy.keepsPicks).toBe('Your picks and notes stay with you.');
     expect(crewCopy.handOverBody).toContain(crewCopy.keepsPicks);
+  });
+});
+
+describe('crewMemberLabel', () => {
+  it('prefers name, then username, then the fallback', () => {
+    expect(crewMemberLabel({ name: 'Ari', username: 'ari1' })).toBe('Ari');
+    expect(crewMemberLabel({ name: '', username: 'ari1' })).toBe('ari1');
+    expect(crewMemberLabel({})).toBe('Member');
+    expect(crewMemberLabel(null, 'This member')).toBe('This member');
+  });
+});
+
+describe('crew badge and error copy', () => {
+  it('builds the tab badge phrases both apps read aloud', () => {
+    expect(crewCopy.tabBadgeOpen(3)).toBe(', 3 open');
+    expect(crewCopy.tabBadgeAttention).toBe(', needs attention');
   });
 });

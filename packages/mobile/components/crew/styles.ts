@@ -119,17 +119,6 @@ export const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   // Primary aqua CTAs migrated to components/Button (F8).
-  outlineButton: {
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-    borderRadius: t.radii.default,
-    paddingVertical: t.spacing[3],
-    alignItems: 'center',
-  },
-  outlineButtonText: {
-    ...typeStyle('label'),
-    color: t.colors.accent.aqua,
-  },
   flexButton: {
     flex: 1,
   },

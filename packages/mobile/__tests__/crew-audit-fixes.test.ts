@@ -12,7 +12,8 @@ describe('crew switcher sheet keyboard', () => {
     expect(read('components', 'CrewSwitcherSheet.tsx')).toContain('keyboardAvoiding');
     const shell = read('components', 'SheetShell.tsx');
     expect(shell).toContain('KeyboardAvoidingView');
-    expect(shell).toContain("Platform.OS === 'ios' ? 'padding' : 'height'");
+    expect(shell).toContain('behavior="padding"');
+    expect(shell).toContain('useKeyboardInset');
   });
 });
 

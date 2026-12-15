@@ -17,6 +17,7 @@ import {
   memberAvatarUrl,
   FESTIE_ORIGIN,
   memberIsOwner,
+  crewMemberLabel,
 } from '@festie/shared/utils';
 import type { Crew, CrewMember, Festival, User } from '@festie/shared/types';
 import { useTokens, useLargeText, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -27,8 +28,9 @@ import SectionLabel from '../SectionLabel';
 import CrewMyDays from '../CrewMyDays';
 import CrewLockRow from '../CrewLockRow';
 import MemberDayChips from '../MemberDayChips';
-import { useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
+import { useRef, useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
 import MemberSafetySheet from './MemberSafetySheet';
+import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { useStyles } from './styles';
 
 interface CrewMembersTabProps {
@@ -128,10 +130,15 @@ export default function CrewMembersTab({
   const t = useTokens();
   const largeText = useLargeText();
   const blockedUserIds = useModerationStore((s) => s.blockedUserIds);
+  const listRef = useRef<FlatList<CrewMember>>(null);
+  const keyboardInset = useKeyboardInset(() => {
+    if (TextInput.State.currentlyFocusedInput()) listRef.current?.scrollToEnd();
+  });
   const [safetyMember, setSafetyMember] = useState<{ userId: string; name: string } | null>(null);
   return (
     <>
     <FlatList
+      ref={listRef}
       style={tabBodyStyle}
       data={members}
       extraData={managingMemberId}
@@ -144,7 +151,7 @@ export default function CrewMembersTab({
       refreshControl={crewRefreshControl}
       renderItem={({ item }) => {
         const rowIsOwner = memberIsOwner(item, crew.owner);
-        const displayName = item.name || item.username || 'Member';
+        const displayName = crewMemberLabel(item);
         const isSelf = item.userId === user.id;
         // Owners may manage other members (kick + transfer). Force-add and
         // these controls hit admin-gated shared store actions.
@@ -245,7 +252,8 @@ export default function CrewMembersTab({
                     style={styles.inviteActionButton}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    accessibilityLabel="Regenerate invite code"
+                    accessibilityLabel="New code"
+                    accessibilityHint="Replaces the invite code. The old code stops working."
                   >
                     {regenBusy ? (
                       <ActivityIndicator size="small" color={t.colors.accent.aqua} />
@@ -293,7 +301,8 @@ export default function CrewMembersTab({
             disabled={reformBusy}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="Reform this crew for another festival"
+            accessibilityLabel={reformBusy ? 'Reforming…' : 'Reform for another festival'}
+            accessibilityHint="Starts a new crew for another festival"
           >
             <Ionicons name="calendar-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
             <Text style={styles.overlapToggleText}>
@@ -335,20 +344,17 @@ export default function CrewMembersTab({
                   />
                 </View>
                 <View style={styles.forceAddRow}>
-                  <TouchableOpacity
-                    style={[styles.outlineButton, styles.flexButton]}
+                  <Button
+                    variant="secondary"
+                    label="Cancel"
                     onPress={() => setTotemEditOpen(false)}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Cancel totem edit"
-                  >
-                    <Text style={styles.outlineButtonText}>Cancel</Text>
-                  </TouchableOpacity>
+                    accessibilityHint="Closes the totem editor"
+                    style={styles.flexButton}
+                  />
                   <Button
                     label={totemBusy ? 'Saving…' : 'Save totem'}
                     onPress={() => handleSaveTotem(crew.id)}
                     disabled={totemBusy}
-                    accessibilityLabel="Save crew totem"
                     style={styles.flexButton}
                   />
                 </View>
@@ -360,7 +366,7 @@ export default function CrewMembersTab({
                 onPress={() => openTotemEditor(crew)}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel="Edit crew totem"
+                accessibilityLabel={crew.totem_emoji || crew.totem_name ? 'Edit crew totem' : crewCopy.addTotem}
               >
                 <Ionicons name="flag-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                 <Text style={styles.overlapToggleText}>
@@ -387,20 +393,17 @@ export default function CrewMembersTab({
                   accessibilityLabel="Crew name"
                 />
                 <View style={styles.forceAddRow}>
-                  <TouchableOpacity
-                    style={[styles.outlineButton, styles.flexButton]}
+                  <Button
+                    variant="secondary"
+                    label="Cancel"
                     onPress={() => setRenameOpen(false)}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Cancel rename"
-                  >
-                    <Text style={styles.outlineButtonText}>Cancel</Text>
-                  </TouchableOpacity>
+                    accessibilityHint="Closes the rename form"
+                    style={styles.flexButton}
+                  />
                   <Button
                     label={renameBusy ? 'Saving…' : 'Save'}
                     onPress={() => handleSaveRename(crew.id)}
                     disabled={renameBusy || !renameText.trim() || renameText.trim() === crew.name}
-                    accessibilityLabel="Save crew name"
                     style={styles.flexButton}
                   />
                 </View>
@@ -443,23 +446,20 @@ export default function CrewMembersTab({
                   accessibilityLabel="Username to add"
                 />
                 <View style={styles.forceAddRow}>
-                  <TouchableOpacity
-                    style={[styles.outlineButton, styles.flexButton]}
+                  <Button
+                    variant="secondary"
+                    label="Cancel"
                     onPress={() => {
                       setForceAddOpen(false);
                       setForceAddName('');
                     }}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Cancel adding member"
-                  >
-                    <Text style={styles.outlineButtonText}>Cancel</Text>
-                  </TouchableOpacity>
+                    accessibilityHint="Closes the add member form"
+                    style={styles.flexButton}
+                  />
                   <Button
                     label={forceAddBusy ? 'Adding…' : 'Add'}
                     onPress={() => handleForceAdd(crew.id)}
                     disabled={forceAddBusy || !forceAddName.trim()}
-                    accessibilityLabel="Add member"
                     style={styles.flexButton}
                   />
                 </View>
@@ -471,7 +471,8 @@ export default function CrewMembersTab({
                 onPress={() => setForceAddOpen(true)}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel="Add member by username, admin only"
+                accessibilityLabel="Add member by username"
+                accessibilityHint="Admin only"
               >
                 <Ionicons name="person-add-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                 <Text style={styles.overlapToggleText}>Add member by username</Text>
@@ -510,6 +511,7 @@ export default function CrewMembersTab({
               <Text style={styles.formHint}>Deletes the crew for everyone.</Text>
             </View>
           ) : null}
+          {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
         </View>
       }
     />

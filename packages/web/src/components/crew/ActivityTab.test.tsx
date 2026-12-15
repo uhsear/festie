@@ -73,6 +73,14 @@ describe('ActivityTab', () => {
     renderTab();
     expect(await screen.findByText('sam', { selector: 'span.font-semibold' })).toBeInTheDocument();
     expect(screen.getByText(/settled up/)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Crew activity' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('prints the actor fallback when a row has no username', async () => {
+    apiGet.mockResolvedValue({ items: [{ ...row('a1', 'expense-settled', '$3.00 to Sam'), username: '' }], nextCursor: null });
+    renderTab();
+    expect(await screen.findByText('Someone', { selector: 'span.font-semibold' })).toBeInTheDocument();
   });
 
   it('shows the empty state when items is empty', async () => {

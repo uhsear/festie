@@ -29,6 +29,11 @@ describe('MemberSafetyMenu', () => {
     expect(screen.queryByText('Blocked')).not.toBeInTheDocument();
   });
 
+  it('announces the trigger as a menu button', () => {
+    renderMenu();
+    expect(screen.getByRole('button', { name: 'Report or block: Bob' })).toHaveAttribute('aria-haspopup', 'menu');
+  });
+
   it('renders the panel outside the member row so later rows cannot cover it', async () => {
     const { container } = renderMenu();
     await openMenu();

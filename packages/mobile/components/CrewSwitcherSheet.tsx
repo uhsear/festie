@@ -5,6 +5,7 @@ import * as Sentry from '@sentry/react-native';
 import { router } from 'expo-router';
 import { useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import {
+  crewCopy,
   groupCrewsByFestival,
   memberCountLabel,
   parseInviteCode,
@@ -24,9 +25,7 @@ interface CrewSwitcherSheetProps {
   initialMode?: Mode;
 }
 
-const BAD_CODE = "That code doesn't look right. Codes have 6 letters and numbers.";
-
-/** Switch, create or join crews. Crews are grouped by festival; past festivals are dimmed. */
+/** Switch, create or join crews. Crews are grouped by festival; past festivals say "Past" in the heading. */
 export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'list' }: CrewSwitcherSheetProps) {
   const t = useTokens();
   const styles = useStyles();
@@ -59,7 +58,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
   const join = () => {
     const parsed = parseInviteCode(code);
     if (!parsed) {
-      setCodeError(BAD_CODE);
+      setCodeError(crewCopy.badInviteCode);
       return;
     }
     onClose();
@@ -70,7 +69,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
     haptics.select();
     selectCrew(id).catch((err) => {
       Sentry.captureException(err);
-      useUIStore.getState().showToast("Couldn't select crew. Try again.", { kind: 'error' });
+      useUIStore.getState().showToast(crewCopy.selectFailed, { kind: 'error' });
     });
     onClose();
   };
@@ -84,10 +83,10 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
         <>
           <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
             {groups.map((g) => (
-              <View key={g.festivalId ?? 'unknown'} style={[styles.group, g.status === 'past' && styles.past]}>
+              <View key={g.festivalId ?? 'unknown'} style={styles.group}>
                 {g.label ? (
                   <Text style={styles.sectionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                    {g.label}
+                    {g.status === 'past' ? `${g.label} · Past` : g.label}
                   </Text>
                 ) : null}
                 {g.crews.map((c) => {
@@ -176,9 +175,6 @@ const useStyles = makeStyles((t) => ({
   },
   group: {
     gap: t.spacing[2],
-  },
-  past: {
-    opacity: 0.6,
   },
   sectionLabel: {
     ...typeStyle('caption'),

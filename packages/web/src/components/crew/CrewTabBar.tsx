@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Users, MapPin, CalendarClock, Banknote } from 'lucide-react';
-import { CREW_TABS, type CrewTabKey } from '@festie/shared/utils';
+import { CREW_TABS, crewCopy, type CrewTabKey } from '@festie/shared/utils';
 import { useRovingTabs } from '@/hooks/useRovingTabs';
 import { cn } from '@/lib/utils';
 import CountBadge from '@/components/ui/CountBadge';
@@ -53,7 +53,7 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
                   <CountBadge className="ml-0.5 shrink-0" aria-hidden="true">
                     {badge}
                   </CountBadge>
-                  <span className="sr-only">{`, ${badge} open`}</span>
+                  <span className="sr-only">{crewCopy.tabBadgeOpen(badge)}</span>
                 </>
               );
             }
@@ -61,7 +61,7 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
               return (
                 <>
                   <span className="ml-0.5 w-1.5 h-1.5 shrink-0 rounded-full bg-accent-aqua" aria-hidden="true" />
-                  <span className="sr-only">, needs attention</span>
+                  <span className="sr-only">{crewCopy.tabBadgeAttention}</span>
                 </>
               );
             }

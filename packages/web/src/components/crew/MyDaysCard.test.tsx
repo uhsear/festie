@@ -26,16 +26,16 @@ beforeEach(() => {
 describe('MyDaysCard', () => {
   it('sets an answer on tap', async () => {
     render(<MyDaysCard currentUserId="u1" />);
-    const group = screen.getByRole('radiogroup', { name: 'Saturday: are you going?' });
-    await userEvent.click(group.querySelectorAll('[role="radio"]')[2]!);
+    const group = screen.getByRole('group', { name: 'Saturday: are you going?' });
+    await userEvent.click(group.querySelectorAll('button')[2]!);
     expect(setMyDays).toHaveBeenCalledWith('c1', 'u1', { days: [{ dayIndex: 1, answer: 'no' }] });
   });
 
   it('clears the answer on a second tap', async () => {
     useCrewStore.setState({ crewDays: [{ userId: 'u1', dayIndex: 0, answer: 'going' }] } as never);
     render(<MyDaysCard currentUserId="u1" />);
-    const going = screen.getAllByRole('radio', { name: 'Going' })[0]!;
-    expect(going).toHaveAttribute('aria-checked', 'true');
+    const going = screen.getAllByRole('button', { name: 'Going' })[0]!;
+    expect(going).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(going);
     expect(setMyDays).toHaveBeenCalledWith('c1', 'u1', { days: [] });
   });

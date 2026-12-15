@@ -20,7 +20,10 @@ export default function CrewFacesRow() {
 
   return (
     <section aria-label="Your crew right now" data-testid="crew-faces">
-      <ul className="m-0 flex list-none gap-4 overflow-x-auto p-0 pb-1">
+      <ul
+        tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: keeps this overflow-x-auto row keyboard-scrollable
+        aria-label="Crew faces"
+        className="m-0 flex list-none gap-4 overflow-x-auto p-0 pb-1">
         {faces.map((f) => (
           <li key={f.userId} className="flex w-20 shrink-0 flex-col items-center gap-1 text-center">
             <span
@@ -29,7 +32,7 @@ export default function CrewFacesRow() {
             >
               <Avatar name={f.name} size="md" />
             </span>
-            <span className="type-label w-full truncate font-semibold text-text-primary">{f.name}</span>
+            <span title={f.name} className="type-label w-full truncate font-semibold text-text-primary">{f.name}</span>
             <span className={cn('type-caption w-full tabular-nums', f.sos ? 'font-bold text-text-danger' : 'text-text-secondary')}>
               {f.caption}
             </span>

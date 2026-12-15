@@ -12,7 +12,7 @@ const OPTIONS: Array<{ answer: CrewDayAnswer; label: string }> = [
   { answer: 'no', label: 'Not going' },
 ];
 
-/** Per-day Going / Maybe / Not going for the signed-in member. Tapping the selected answer clears it. */
+/** Per-day Going / Maybe / Not going for the signed-in member. Tapping the selected answer clears it, so each answer is a toggle button. */
 export default function MyDaysCard({ currentUserId }: { currentUserId: string }) {
   const { toast } = useToast();
   const crew = useCrewStore((s) => s.activeCrew);
@@ -37,7 +37,7 @@ export default function MyDaysCard({ currentUserId }: { currentUserId: string })
         <h3 id="my-days-heading" className="text-sm font-semibold text-text-primary">
           Your days
         </h3>
-        <p className="text-xs text-text-secondary">So your crew knows who&apos;s there each day.</p>
+        <p className="text-xs text-text-secondary">So your crew knows who&apos;s there each day. Tap your answer again to clear it.</p>
       </div>
       {days.map((day, dayIndex) => {
         const chip = formatDayChip(day);
@@ -48,13 +48,12 @@ export default function MyDaysCard({ currentUserId }: { currentUserId: string })
               {chip.label}
               {chip.date ? <span className="text-text-muted"> {chip.date}</span> : null}
             </span>
-            <div role="radiogroup" aria-label={`${chip.label}: are you going?`} className="flex gap-1">
+            <div role="group" aria-label={`${chip.label}: are you going?`} className="flex gap-1">
               {OPTIONS.map((o) => (
                 <button
                   key={o.answer}
                   type="button"
-                  role="radio"
-                  aria-checked={current === o.answer}
+                  aria-pressed={current === o.answer}
                   onClick={() => choose(dayIndex, o.answer)}
                   className={cn(
                     'min-h-11 px-3 rounded-full border text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',

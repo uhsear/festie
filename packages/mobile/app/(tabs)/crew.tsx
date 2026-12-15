@@ -26,6 +26,7 @@ import {
   inviteShareMessage,
   parseInviteCode,
   crewCopy,
+  crewMemberLabel,
   festivalLabel,
   handOverCandidates,
   memberCountLabel,
@@ -77,7 +78,7 @@ const IOS_NATIVE_TAB_BAR_HEIGHT = 49;
 const CREW_ERROR_RETRY_MS = 30_000;
 
 /** Same fallback chain as web, so two unnamed members still read differently in alerts. */
-const memberName = (m: CrewMember, fallback: string) => m.name || m.username || fallback;
+const memberName = (m: CrewMember, fallback: string) => crewMemberLabel(m, fallback);
 
 export default function CrewScreen() {
   const t = useTokens();
@@ -161,6 +162,7 @@ export default function CrewScreen() {
   const router = useRouter();
 
   const [inviteCode, setInviteCode] = useState('');
+  const [joinError, setJoinError] = useState<string | null>(null);
   const inviteInputRef = useRef<TextInputInstance>(null);
   // Owner-only totem editor (in the Manage footer). Opens prefilled from the
   // active crew; `null` while closed so we can re-seed on open.
@@ -412,10 +414,10 @@ export default function CrewScreen() {
     Keyboard.dismiss();
     const code = parseInviteCode(inviteCode);
     if (!code) {
-      setError("That code doesn't look right. Codes have 6 letters and numbers.");
+      setJoinError(crewCopy.badInviteCode);
       return;
     }
-    setError(null);
+    setJoinError(null);
     setInviteCode('');
     // The join screen shows the preview and the single Join button.
     router.push(`/join/${code}`);
@@ -697,13 +699,17 @@ export default function CrewScreen() {
     return (
       <CrewNoCrewView
         error={error}
+        joinError={joinError}
         formScrollStyle={formScrollStyle}
         handleJoin={handleJoin}
         inviteCode={inviteCode}
         inviteInputRef={inviteInputRef}
         notice={notice}
         pendingStart={pendingStart}
-        setInviteCode={setInviteCode}
+        setInviteCode={(v) => {
+          setInviteCode(v);
+          setJoinError(null);
+        }}
         tabBodyStyle={tabBodyStyle}
       />
     );
@@ -760,8 +766,8 @@ export default function CrewScreen() {
     // KAV is dropped: behavior='padding' is a no-op on Android and
     // behavior='height' doesn't scroll the focused field into view when it's
     // deep in the list (totem editor / force-add / expense inputs).
-    // automaticallyAdjustKeyboardInsets on each scroll body handles both
-    // platforms correctly (same pattern as account.tsx / app/set/[setId].tsx).
+    // automaticallyAdjustKeyboardInsets on each scroll body handles iOS only; on Android the
+    // Members and no-crew bodies add useKeyboardInset as bottom space and scroll the field into view.
     <View style={styles.screen} testID="crew-screen">
       <ScreenHeader
         title={crew.name}
@@ -858,7 +864,7 @@ export default function CrewScreen() {
           {/* Crew totem (rally marker) rides in the meta row so the pinned
               header stays one row tall. Renders only when set. */}
           {crew.totem_emoji || crew.totem_name ? (
-            <View style={styles.totemChip} accessibilityLabel={`Crew totem ${crew.totem_name ?? ''}`.trim()}>
+            <View style={styles.totemChip} accessible accessibilityLabel={`Crew totem ${crew.totem_name ?? ''}`.trim()}>
               {crew.totem_emoji ? <Text style={styles.totemChipEmoji}>{crew.totem_emoji}</Text> : null}
               {crew.totem_name ? (
                 <Text style={styles.totemChipName} numberOfLines={1}>

@@ -169,6 +169,7 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
       )}
       {full && <p className="text-xs text-text-secondary">{crewCopy.inviteCrewFull(isOwner)}</p>}
       <div role="status">
+        {copiedCode && <span className="sr-only">Invite link copied</span>}
         {inviteLocked && (
           <p className="text-xs text-text-secondary inline-flex items-center gap-1">
             <Lock className="w-4 h-4" aria-hidden="true" />

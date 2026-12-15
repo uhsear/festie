@@ -47,7 +47,7 @@ export default function CrewFacesRow() {
             </Text>
             <Text
               style={[styles.caption, f.sos && styles.sos]}
-              numberOfLines={2}
+              numberOfLines={3}
               maxFontSizeMultiplier={MAX_FONT_SCALE}
             >
               {f.caption}
@@ -63,7 +63,7 @@ export default function CrewFacesRow() {
 const useStyles = makeStyles((t) => ({
   wrap: { marginBottom: t.spacing[3] },
   scroll: { flexGrow: 0 },
-  // 4 faces (80 + 8 gap) fit a 361dp row; more scroll, with EndFade as the hint.
+  // Caption allows 3 lines so large text still reads whole. 4 faces (80 + 8 gap) fit a 361dp row; more scroll, with EndFade as the hint.
   row: { gap: t.spacing[2] },
   face: { width: 80, alignItems: 'center', gap: t.spacing[1] },
   name: { ...typeStyle('caption', 600), color: t.colors.text.primary, textAlign: 'center' },
