@@ -46,7 +46,10 @@ export function failedSyncReason(err: unknown): string {
   if (status === 409) return 'Someone changed this first. Dismiss it, or Retry to send it again.';
   if (status === 403 || status === 404) return 'You no longer have access to this. Dismiss it.';
   const message = mapErrorToUserMessage(err, 'Sync failed.').trim();
-  return `${/[.!?]$/.test(message) ? message : `${message}.`} Retry it, or dismiss it.`;
+  // Retry can fix network, 408, 429 and 5xx; any other 4xx will fail the same way again.
+  const retryable = typeof status !== 'number' || status < 400 || status === 408 || status === 429 || status >= 500;
+  const next = retryable ? 'It stays here until you retry.' : 'Dismiss it and make the change again.';
+  return `${/[.!?]$/.test(message) ? message : `${message}.`} ${next}`;
 }
 
 /** Idempotency-Key for a user retry: keep the old key only when an earlier attempt may have reached the server. */

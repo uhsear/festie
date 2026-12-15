@@ -129,7 +129,7 @@ describe('pick delta writes through api and the offline queue', () => {
 
     const failed = useUIStore.getState().failedSync;
     expect(failed).toHaveLength(1);
-    expect(failed[0]).toMatchObject({ clientId: 'pick-p1-s1', error: 'Pick references an unknown set. Retry it, or dismiss it.' });
+    expect(failed[0]).toMatchObject({ clientId: 'pick-p1-s1', error: 'Pick references an unknown set. Dismiss it and make the change again.' });
     expect(failed[0]!.body).toMatchObject({ pickDeltas: { s1: 'must' } });
     expect(sent()).toHaveLength(2); // the next entry still replays
     expect(queued()).toEqual([]);
