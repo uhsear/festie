@@ -71,6 +71,14 @@ describe('RouteErrorBoundary', () => {
     onLine.mockRestore();
   });
 
+  it('shows rate-limit copy with minutes for a 429 with a long Retry-After', () => {
+    const error = Object.assign(makeApiError('Too many requests', 429), { name: 'ApiClientError', retryAfter: '900' });
+    render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
+    expect(screen.getByText('Too many requests')).toBeInTheDocument();
+    expect(screen.getByText(/Wait about 15 minutes/)).toBeInTheDocument();
+    expect(screen.queryByText('Something broke')).not.toBeInTheDocument();
+  });
+
   // ── Generic / unknown errors ─────────────────────────────────────────
 
   it('renders generic error heading for unknown errors', () => {

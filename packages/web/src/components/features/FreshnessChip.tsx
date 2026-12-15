@@ -56,7 +56,7 @@ export default function FreshnessChip({ surface, className }: FreshnessChipProps
   const signal = signalStateFor(cachedAt, offlineMode);
 
   return (
-    <div className={cn('flex items-center gap-2 text-xs tabular-nums', className)} role="status" aria-live="polite">
+    <div className={cn('flex items-center gap-2 text-xs tabular-nums', className)}>
       <span
         className={cn(
           'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-medium',
@@ -69,14 +69,17 @@ export default function FreshnessChip({ surface, className }: FreshnessChipProps
         {label}
       </span>
 
-      {pendingSync > 0 && (
-        <span
-          className="inline-flex items-center px-2 py-0.5 rounded-full bg-accent-aqua/15 text-accent-aqua font-semibold"
-          aria-label={`${pendingSync} change${pendingSync === 1 ? '' : 's'} queued`}
-        >
-          {pendingSync} queued
-        </span>
-      )}
+      {/* Only the queued count is live. The freshness label changes every minute and must not be announced. */}
+      <span role="status">
+        {pendingSync > 0 && (
+          <span
+            className="inline-flex items-center px-2 py-0.5 rounded-full bg-accent-aqua/15 text-accent-aqua font-semibold"
+            aria-label={`${pendingSync} change${pendingSync === 1 ? '' : 's'} queued`}
+          >
+            {pendingSync} queued
+          </span>
+        )}
+      </span>
     </div>
   );
 }

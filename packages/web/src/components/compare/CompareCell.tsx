@@ -34,7 +34,7 @@ export default memo(function CompareCell({ priority, onAdd, label }: CompareCell
         <span
           ref={pillRef}
           tabIndex={-1}
-          className="inline-flex items-center gap-1 text-[length:var(--font-size-12)] font-semibold px-2 py-1 rounded focus:outline-none"
+          className="inline-flex items-center gap-1 text-[length:var(--font-size-12)] font-semibold px-2 py-1 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           style={{
             background: PRIORITY_STYLE[priority].bg,
             color: PRIORITY_STYLE[priority].fg,
