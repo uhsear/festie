@@ -77,6 +77,14 @@ describe('static page design', () => {
   });
 });
 
+describe('tab titles', () => {
+  for (const file of ['offline.html', 'index.html', 'support.html']) {
+    it(`${file} title uses the middle-dot separator`, () => {
+      assert.match(read(file), /<title>[^<\u2014-]+ \u00b7 [^<\u2014-]+<\/title>/);
+    });
+  }
+});
+
 describe('legal page structure, targets and meta', () => {
   for (const file of LEGAL_PAGES) {
     it(`${file} has a skip link, a main target, a description, the theme script and a footer`, () => {

@@ -289,6 +289,8 @@ describe('festival page: GET /f/:slug', () => {
   it('keeps an archived festival public as a read-only record with an ended notice and no planning prompts', async () => {
     const html: string = (await getPage(buildDeps({ festival: { ...FESTIVAL, archivedAt: '2026-12-14T20:27:12.441Z' } }).deps, 'edc-orlando-2026'))._sent;
     assert.ok(html.includes('This festival has ended. The lineup stays here as a record.'));
+    assert.ok(html.includes('<title>EDC Orlando lineup · Festie</title>'));
+    assert.ok(html.includes('og:title" content="EDC Orlando lineup"'));
     assert.ok(html.includes('>See it in Festie</a>'));
     assert.ok(!html.includes('Plan your days in Festie</a>'));
     assert.ok(!html.includes('Get alerts'));

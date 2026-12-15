@@ -266,6 +266,7 @@ export function renderFestivalPage({
   const description = archived
     ? `The lineup for ${name}${dateRange ? ` · ${dateRange}` : ''}${location ? ` · ${location}` : ''}, kept as a record.`
     : `${hasSets ? 'Lineup and set times' : 'Lineup'} for ${name}${dateRange ? ` · ${dateRange}` : ''}${location ? ` · ${location}` : ''}. Plan your days with Festie.`;
+  const pageTitle = archived ? `${name} lineup` : `${name} lineup and set times`;
   const placeLine = [dateRange, location].filter(Boolean).join(' · ');
   const days = buildFestivalPageDays(festival);
   const stages = (festival.stages || []) as any[];
@@ -304,13 +305,13 @@ export function renderFestivalPage({
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(`${name} lineup and set times · Festie`)}</title>
+  <title>${escapeHtml(`${pageTitle} · Festie`)}</title>
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="noindex">
   ${headSnippet}
   <script src="/page-theme.js"></script>
   <meta property="og:site_name" content="Festie">
-  <meta property="og:title" content="${escapeHtml(`${name} lineup and set times`)}">
+  <meta property="og:title" content="${escapeHtml(pageTitle)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${escapeHtml(pageUrl)}">
   <meta property="og:type" content="website">

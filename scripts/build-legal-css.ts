@@ -67,7 +67,7 @@ th { padding: 0.75rem; text-align: left; font-weight: 600; color: var(--ds-text)
 td { padding: 0.75rem; border-bottom: 1px solid var(--ds-border); }
 footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--ds-border); color: var(--ds-text-muted); font-size: 0.9rem; }
 footer a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 0.5rem; padding: 0 0.5rem; }
-p a[href^="mailto:"] { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.5rem; }
+p a[href^="mailto:"] { display: inline; padding: 0.75rem 0; margin: -0.75rem 0; }
 /* Paper is white: a chosen Stage theme must not print light text on it. */
 @media print {
   :root, :root[data-theme] { --ds-bg: #fff; --ds-card: #fff; --ds-text: #000; --ds-text-secondary: #222; --ds-text-muted: #333; --ds-accent: #000; --ds-accent-ink: #fff; --ds-border: #999; }
