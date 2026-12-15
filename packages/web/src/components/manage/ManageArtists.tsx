@@ -24,7 +24,10 @@ const smallButton =
   'inline-flex items-center justify-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors disabled:opacity-50';
 
 const STATUS_TEXT = { pending: 'Pending review', accepted: 'Accepted', rejected: 'Rejected' } as const;
-const MATCH_TEXT = { linked: 'Already on Festie', pick: 'Several match: pick one', new: 'Not on Festie yet' } as const;
+const MATCH_TEXT = { linked: 'Already on Festie', pick: 'Several match. Search the name to choose', new: 'Not on Festie yet' } as const;
+
+const SEARCH_LIMIT = 20; // the server's default page (routes/manage-artists.ts)
+const MAX_MATCH_NAMES = 50;
 
 const day = (iso: string) => {
   const ms = Date.parse(iso);
@@ -77,7 +80,7 @@ export default function ManageArtists({ organization }: Props) {
 
   const match = async (e: React.FormEvent) => {
     e.preventDefault();
-    const items = names.split('\n').map((n) => n.trim()).filter(Boolean).slice(0, 50).map((name) => ({ name }));
+    const items = names.split('\n').map((n) => n.trim()).filter(Boolean).slice(0, MAX_MATCH_NAMES).map((name) => ({ name }));
     if (items.length === 0) return;
     setBusy(true);
     try {
@@ -88,6 +91,8 @@ export default function ManageArtists({ organization }: Props) {
       setBusy(false);
     }
   };
+
+  const nameCount = names.split('\n').filter((n) => n.trim()).length;
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,6 +148,28 @@ export default function ManageArtists({ organization }: Props) {
     }
   };
 
+  const editForm = editing && (
+    <form aria-label={`Edit ${artistTitle(editing)}`} onSubmit={(e) => void save(e)} className="w-full space-y-3 rounded-xl border border-accent-aqua p-3">
+      <label className="flex flex-col gap-1 text-xs text-text-muted">
+        Name
+        <input ref={nameRef} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={300} className={INPUT_CLASS} />
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-text-muted">
+        Note that tells same-name artists apart
+        <input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} maxLength={200} className={INPUT_CLASS} />
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-text-muted">
+        Add a link
+        <input type="url" inputMode="url" value={draft.addLink} onChange={(e) => setDraft({ ...draft, addLink: e.target.value })} maxLength={500} className={INPUT_CLASS} placeholder="https://" />
+      </label>
+      <p className="text-xs text-text-muted">An artist that other festivals also list goes to Festie for review. Until then every festival shows the current details.</p>
+      <div className="flex gap-2">
+        <button type="submit" disabled={busy || !canWrite} className={smallButton}>Save</button>
+        <button type="button" onClick={() => setEditing(null)} className={smallButton}>Cancel</button>
+      </div>
+    </form>
+  );
+
   return (
     <div className="space-y-6">
       {!canWrite && (
@@ -173,7 +200,7 @@ export default function ManageArtists({ organization }: Props) {
         ) : (
           <ul className="space-y-2">
             {found.data?.map((artist) => (
-              <li key={artist.id} className="flex items-center justify-between gap-3 rounded-xl border border-glass-border p-3">
+              <li key={artist.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-glass-border p-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm text-text-primary">{artistTitle(artist)}</p>
                   <p className="text-xs text-text-muted">
@@ -184,46 +211,36 @@ export default function ManageArtists({ organization }: Props) {
                 <button type="button" disabled={!canWrite} title={canWrite ? undefined : reason} aria-label={`Edit ${artistTitle(artist)}`} onClick={(e) => startEdit(artist, e.currentTarget)} className={smallButton}>
                   Edit
                 </button>
+                {editing?.id === artist.id && editForm}
               </li>
             ))}
           </ul>
         )}
+        {found.data?.length === SEARCH_LIMIT && (
+          <p className="text-xs text-text-muted">Showing the first {SEARCH_LIMIT}. Search by full name to narrow.</p>
+        )}
       </section>
-
-      {editing && (
-        <form aria-label={`Edit ${artistTitle(editing)}`} onSubmit={(e) => void save(e)} className="space-y-3 rounded-xl border border-accent-aqua p-3">
-          <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Name
-            <input ref={nameRef} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={300} className={INPUT_CLASS} />
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Note that tells same-name artists apart
-            <input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} maxLength={200} className={INPUT_CLASS} />
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Add a link
-            <input value={draft.addLink} onChange={(e) => setDraft({ ...draft, addLink: e.target.value })} maxLength={500} className={INPUT_CLASS} placeholder="https://" />
-          </label>
-          <p className="text-xs text-text-muted">An artist that other festivals also list goes to Festie for review. Until then every festival shows the current details.</p>
-          <div className="flex gap-2">
-            <button type="submit" disabled={busy || !canWrite} className={smallButton}>Save</button>
-            <button type="button" onClick={() => setEditing(null)} className={smallButton}>Cancel</button>
-          </div>
-        </form>
-      )}
 
       <section aria-labelledby="manage-artists-match" className="space-y-3">
         <h2 id="manage-artists-match" className="type-subheading text-text-primary">Match names</h2>
         <form onSubmit={(e) => void match(e)} className="space-y-2">
-          <textarea aria-label="Artist names, one per line" value={names} onChange={(e) => setNames(e.target.value)} rows={3} className={INPUT_CLASS} placeholder="One name per line" />
-          <button type="submit" disabled={busy} className={smallButton}>Match</button>
+          <textarea aria-label="Artist names, one per line" value={names} onChange={(e) => setNames(e.target.value)} rows={3} className={INPUT_CLASS} placeholder="One name per line" aria-describedby="manage-artists-match-hint" />
+          <p id="manage-artists-match-hint" className="text-xs text-text-muted">
+            {nameCount} of {MAX_MATCH_NAMES} names.{nameCount > MAX_MATCH_NAMES ? ` Only the first ${MAX_MATCH_NAMES} are matched.` : ''}
+          </p>
+          <button type="submit" disabled={busy || nameCount === 0} className={smallButton}>Match</button>
         </form>
         {matches && (
-          <ul className="space-y-1 text-sm text-text-primary">
+          <ul role="status" className="space-y-1 text-sm text-text-primary">
             {matches.map((m, i) => (
               <li key={`${m.name}-${i}`}>
                 {m.name}: {MATCH_TEXT[m.outcome]}
                 {m.candidates.length > 0 && ` (${m.candidates.map((c) => artistTitle(c)).join(', ')})`}
+                {m.outcome === 'new' && canWrite && (
+                  <button type="button" onClick={() => setNewName(m.name)} className="ml-2 inline-flex min-h-11 items-center text-accent-aqua underline">
+                    Create {m.name}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -233,9 +250,18 @@ export default function ManageArtists({ organization }: Props) {
       <section aria-labelledby="manage-artists-create" className="space-y-3">
         <h2 id="manage-artists-create" className="type-subheading text-text-primary">Create an artist</h2>
         <form aria-label="Create an artist" onSubmit={(e) => void create(e)} className="space-y-2">
-          <input aria-label="New artist name" value={newName} onChange={(e) => setNewName(e.target.value)} required maxLength={300} disabled={!canWrite} className={INPUT_CLASS} placeholder="Name" />
-          <input aria-label="New artist note" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} maxLength={200} disabled={!canWrite} className={INPUT_CLASS} placeholder="Note, only if another artist has this name" />
-          <input aria-label="New artist link" value={newLink} onChange={(e) => setNewLink(e.target.value)} maxLength={500} disabled={!canWrite} className={INPUT_CLASS} placeholder="Link (optional)" />
+          <label className="flex flex-col gap-1 text-xs text-text-muted">
+            Name
+            <input value={newName} onChange={(e) => setNewName(e.target.value)} required maxLength={300} disabled={!canWrite} className={INPUT_CLASS} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-text-muted">
+            Note, only if another artist has this name
+            <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} maxLength={200} disabled={!canWrite} className={INPUT_CLASS} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-text-muted">
+            Link (optional)
+            <input type="url" inputMode="url" value={newLink} onChange={(e) => setNewLink(e.target.value)} maxLength={500} disabled={!canWrite} className={INPUT_CLASS} placeholder="https://" />
+          </label>
           <button type="submit" disabled={busy || !canWrite || !newName.trim()} title={canWrite ? undefined : reason} className={smallButton}>Create</button>
         </form>
       </section>

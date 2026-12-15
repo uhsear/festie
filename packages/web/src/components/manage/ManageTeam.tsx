@@ -204,7 +204,7 @@ export default function ManageTeam({ organization }: Props) {
 
         {isOwner && data.pending.length > 0 && (
           <>
-            <h4 className="text-sm font-semibold text-text-primary">Waiting to join ({data.pending.filter((p) => !p.expired).length})</h4>
+            <h4 className="text-sm font-semibold text-text-primary">Waiting to join ({data.pending.length})</h4>
             <ul className="list-none space-y-2 p-0">
               {data.pending.map((p) => (
                 <li key={p.email} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-glass-border p-3">
@@ -250,7 +250,7 @@ export default function ManageTeam({ organization }: Props) {
             </label>
             <label className="flex flex-col gap-1 text-xs text-text-muted">
               Role
-              <select value={role} onChange={(e) => setRole(e.target.value as OrgRole)} className={`${INPUT_CLASS} min-h-11`}>
+              <select value={role} onChange={(e) => setRole(e.target.value as OrgRole)} aria-describedby="add-member-roles" className={`${INPUT_CLASS} min-h-11`}>
                 {ROLES.map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.label}
@@ -262,6 +262,11 @@ export default function ManageTeam({ organization }: Props) {
               Add member
             </button>
           </form>
+        )}
+        {canManage && (
+          <p id="add-member-roles" className="text-xs text-text-muted">
+            Editors can change festivals. Viewers can look but not change. Only owners manage the team.
+          </p>
         )}
         {isOwner && data.status === 'pending' && (
           <p className="text-sm text-text-muted">Adding people unlocks when Festie approves your organization.</p>

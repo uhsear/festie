@@ -74,8 +74,8 @@ describe('ManageFestivalList', () => {
       [festival({ id: 'a', name: 'Draft Fest' }), festival({ id: 'b', name: 'Live Fest', published: true, slug: 's' })],
       [org()],
     );
-    expect(screen.getByRole('button', { name: 'Delete Draft Fest' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete Live Fest' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete draft Draft Fest' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete draft Live Fest' })).not.toBeInTheDocument();
   });
 
   it('hides Delete and New festival from a viewer and an editor', () => {

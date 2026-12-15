@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { updateManageOrganization, type ManageOrganizationDetail } from '@festie/shared/services/organizer';
 import { useToast } from '../../lib/toastContext';
@@ -16,6 +16,7 @@ const orNull = (value: string) => (value.trim() === '' ? null : value.trim());
 /** The profile of the organization: name, the display name teammates and emails use, contact and website. */
 export default function ManageOrgProfile({ organization, canEdit }: Props) {
   const queryClient = useQueryClient();
+  const id = useId();
   const { toast, toastError } = useToast();
   const [name, setName] = useState(organization.name);
   const [displayName, setDisplayName] = useState(organization.displayName ?? '');
@@ -77,25 +78,27 @@ export default function ManageOrgProfile({ organization, canEdit }: Props) {
 
   return (
     <form onSubmit={save} aria-label="Organization profile" className="grid grid-cols-1 gap-3 md:grid-cols-2">
-      <label className="flex flex-col gap-1 text-xs text-text-muted">
-        Name
-        <input required minLength={2} maxLength={80} value={name} disabled={nameLocked} onChange={(e) => setName(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
-        {nameLocked && <span>Verified organizations can only be renamed by Festie support.</span>}
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-text-muted">
-        Display name
-        <input minLength={2} maxLength={80} value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
-        <span>Teammates and emails use this instead of the name. Leave it empty to use the name.</span>
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-text-muted">
-        Contact email
-        <input type="email" maxLength={254} value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
-        <span>Where Festie writes to you about your festivals.</span>
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-text-muted">
-        Website
-        <input type="url" maxLength={2048} placeholder="https://" value={website} onChange={(e) => setWebsite(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
-      </label>
+      <div className="flex flex-col gap-1 text-xs text-text-muted">
+        <label htmlFor={`${id}-name`}>
+          Name <span aria-hidden="true">(required)</span>
+        </label>
+        <input id={`${id}-name`} required minLength={2} maxLength={80} value={name} disabled={nameLocked} aria-describedby={nameLocked ? `${id}-name-hint` : undefined} onChange={(e) => setName(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
+        {nameLocked && <span id={`${id}-name-hint`}>Verified organizations can only be renamed by Festie support.</span>}
+      </div>
+      <div className="flex flex-col gap-1 text-xs text-text-muted">
+        <label htmlFor={`${id}-display`}>Display name</label>
+        <input id={`${id}-display`} minLength={2} maxLength={80} value={displayName} aria-describedby={`${id}-display-hint`} onChange={(e) => setDisplayName(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
+        <span id={`${id}-display-hint`}>Teammates and emails use this instead of the name. Leave it empty to use the name.</span>
+      </div>
+      <div className="flex flex-col gap-1 text-xs text-text-muted">
+        <label htmlFor={`${id}-email`}>Contact email</label>
+        <input id={`${id}-email`} type="email" maxLength={254} value={contactEmail} aria-describedby={`${id}-email-hint`} onChange={(e) => setContactEmail(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
+        <span id={`${id}-email-hint`}>Where Festie writes to you about your festivals.</span>
+      </div>
+      <div className="flex flex-col gap-1 text-xs text-text-muted">
+        <label htmlFor={`${id}-website`}>Website</label>
+        <input id={`${id}-website`} type="url" maxLength={2048} placeholder="https://" value={website} onChange={(e) => setWebsite(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
+      </div>
       <div className="md:col-span-2">
         <button type="submit" disabled={busy || name.trim().length < 2} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent-aqua px-4 text-sm font-medium text-[var(--text-on-light-accent)] disabled:opacity-50">
           Save organization

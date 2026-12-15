@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ManageOrganization } from '@festie/shared/services/organizer';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
@@ -72,7 +72,7 @@ describe('ManageArtists', () => {
     mockPatch.mockRejectedValue(new Error('offline'));
     render(org());
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
-    expect(screen.getByLabelText('Name')).toHaveFocus();
+    expect(within(screen.getByRole('form', { name: /^Edit/ })).getByLabelText('Name')).toHaveFocus();
     await userEvent.type(screen.getByLabelText('Add a link'), 'https://x.example');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
@@ -90,7 +90,7 @@ describe('ManageArtists', () => {
   it('creates an artist for the organization', async () => {
     mockPost.mockResolvedValue({ artist: { ...artist, id: 'a2', name: 'New One' } });
     render(org({ role: 'owner' }));
-    await userEvent.type(screen.getByLabelText('New artist name'), 'New One');
+    await userEvent.type(within(screen.getByRole('form', { name: 'Create an artist' })).getByLabelText('Name'), 'New One');
     await userEvent.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/manage/artists', { name: 'New One', organizationId: 'org-a' }));
   });
@@ -102,7 +102,7 @@ describe('ManageArtists', () => {
     render(o);
     expect(await screen.findByText(reason)).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Edit Avello' })).toBeDisabled();
-    expect(screen.getByLabelText('New artist name')).toBeDisabled();
+    expect(within(screen.getByRole('form', { name: 'Create an artist' })).getByLabelText('Name')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled();
   });
 });
