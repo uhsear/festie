@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Linking, Platform, AccessibilityInfo, BackHandler, findNodeHandle, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, SectionList, ActivityIndicator, Linking, Platform, AccessibilityInfo, BackHandler, findNodeHandle, useWindowDimensions } from 'react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { WebView } from 'react-native-webview';
@@ -59,6 +59,7 @@ import {
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
 import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
+import { useNudge } from '@festie/shared/hooks';
 import { colors, elevation } from '@festie/shared/tokens';
 import { useAnnounceIos } from '../hooks/useAnnounce';
 import { useTokens, makeStyles, typeStyle, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -201,6 +202,20 @@ function makeShouldStartLoad(extraHost: string | string[] | null) {
 // (the watch stays alive, so a late fix still turns location on).
 const NO_FIX_TIMEOUT_MS = 15_000;
 
+/** One row of the offline fallback list. */
+type FallbackRow =
+  | { kind: 'sos'; sos: SosEntry }
+  | { kind: 'peer'; pin: LivePin }
+  | { kind: 'point'; pin: Pin }
+  | { kind: 'uncoorded'; point: CrewMeetingPoint }
+  | { kind: 'place'; pin: Pin; sub?: string; glyph: boolean }
+  | { kind: 'zone'; id: string; label: string; color: string };
+
+interface FallbackSection {
+  title: string;
+  data: FallbackRow[];
+}
+
 interface OfflineMapProps {
   meetingPoints: CrewMeetingPoint[];
   /** Live crew peers currently sharing (ephemeral; from liveLocationStore). */
@@ -261,6 +276,28 @@ interface OfflineMapProps {
 }
 
 /** An SOS entry carries a usable fix, so its row can open the offline compass. */
+/** "Looking for you" in the pursue bar: one push to the crewmate being pursued, as on the compass. */
+function PursueNudge({ crewId, userId, name }: { crewId: string; userId: string; name: string }) {
+  const styles = useStyles();
+  const { send, status, message } = useNudge(crewId, userId, name);
+  useAnnounceIos(message);
+  const disabled = status === 'sending' || status === 'sent';
+  return (
+    <AppPressable
+      onPress={() => void send()}
+      disabled={disabled}
+      style={[styles.pursueTap, disabled ? styles.pursueTapDisabled : null]}
+      accessibilityRole="button"
+      accessibilityLabel={FIND_FRIEND_COPY.nudgeA11y(name)}
+      accessibilityState={{ disabled }}
+    >
+      <Text style={styles.pursueEnable} maxFontSizeMultiplier={1.4}>
+        {FIND_FRIEND_COPY.nudge}
+      </Text>
+    </AppPressable>
+  );
+}
+
 function sosHasFix(s: SosEntry): boolean {
   return !!s.position && Number.isFinite(s.position.lat) && Number.isFinite(s.position.lng);
 }
@@ -1382,6 +1419,32 @@ export default function OfflineMap({
     return groups;
   }, [listedAmenities]);
 
+  // The fallback list as sections for a virtualized SectionList. Built only while the list shows,
+  // and in one pass per group, so a GPS tick re-sorts nothing here.
+  const fallbackSections = useMemo<FallbackSection[]>(() => {
+    if (phase !== 'fallback') return [];
+    const out: FallbackSection[] = [];
+    const add = (title: string, data: FallbackRow[]) => {
+      if (data.length > 0) out.push({ title, data });
+    };
+    add('SOS', sosList.map((sos) => ({ kind: 'sos', sos })));
+    add('Crew locations', livePins.filter((p) => p.kind === 'peer').map((pin) => ({ kind: 'peer', pin })));
+    add('Meeting points', [
+      ...pins.map<FallbackRow>((pin) => ({ kind: 'point', pin })),
+      ...uncoordedPoints.map<FallbackRow>((point) => ({ kind: 'uncoorded', point })),
+    ]);
+    add('Stages', listedStages.map((pin) => ({ kind: 'place', pin, glyph: false })));
+    for (const [category, group] of amenityGroups) {
+      add(`Amenities · ${category}`, group.map((pin) => ({ kind: 'place', pin, sub: category, glyph: true })));
+    }
+    // A text alternative to the zone shading, which a screen reader cannot see.
+    add(
+      MAP_COPY.zonesHeading,
+      zones.filter((z) => z.label).map((z) => ({ kind: 'zone', id: z.id, label: z.label, color: z.color })),
+    );
+    return out;
+  }, [phase, sosList, livePins, pins, uncoordedPoints, listedStages, amenityGroups, zones]);
+
   // Say only what is true for THIS festival: the control that starts a download lives on
   // Schedule, Map and My Picks (there is nothing to fetch once you are offline).
   const fallbackBanner =
@@ -1428,11 +1491,6 @@ export default function OfflineMap({
       const d = formatDistance(haversineDistance(selfCoord, c));
       return d === '—' ? null : `${d} away`;
     };
-    const header = (label: string) => (
-      <Text key={`h:${label}`} style={styles.sectionLabel} accessibilityRole="header">
-        {label}
-      </Text>
-    );
     // Stage and amenity rows open the offline compass at the pin, like meeting-point rows.
     const placeRow = (pin: Pin, sub: string | undefined, leading: ReactNode) => {
       const detail = [sub, awayFrom(pin)].filter(Boolean).join(' · ');
@@ -1454,194 +1512,233 @@ export default function OfflineMap({
         </AppPressable>
       );
     };
-    return (
-      <ScrollView style={styles.screen} contentContainerStyle={[styles.fallbackContent, { paddingBottom: bottomPad + bottomInset }]}>
-        {/* The banner carries offline-download advice only. A festival with no map archive says so once,
-            in the "isn't mapped yet" note below. */}
-        {fallbackBanner ? (
-          <View style={styles.banner} accessibilityRole={loadFailed ? 'alert' : undefined} accessibilityLiveRegion="polite">
-            <Ionicons name="cloud-offline-outline" size={iconSize.action} color={t.colors.accent.amber} />
-            <Text style={styles.bannerText}>{fallbackBanner}</Text>
-            {loadFailed ? (
-              <Button label="Retry map" size="sm" variant="secondary" onPress={retryMap} maxFontSizeMultiplier={MAX_FONT_SCALE} />
-            ) : null}
-          </View>
-        ) : null}
-
-        {/* Distances need a fix, and nothing else on this list asks for one. */}
-        {!selfCoord && hasPlaces ? (
-          <View style={styles.locateBlock}>
-            {geoState === 'locating' ? (
-              <View style={styles.locateRow} accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite">
-                <ActivityIndicator color={t.colors.accent.aqua} />
-                <Text style={styles.rowSub} maxFontSizeMultiplier={MAX_FONT_SCALE}>{locationPromptCopy('locating')}</Text>
+    const renderRow = ({ item }: { item: FallbackRow }) => {
+      switch (item.kind) {
+        case 'sos': {
+          const s = item.sos;
+          return (
+            <AppPressable
+              style={styles.sosRow}
+              accessible
+              // Only a row with a fix opens the offline compass; the rest stay inert alerts.
+              accessibilityRole={sosHasFix(s) ? 'button' : 'alert'}
+              accessibilityLabel={`SOS from ${s.username}${s.message ? ', ' + s.message : ''}`}
+              accessibilityHint={sosHasFix(s) ? MAP_COPY.pointMeThere : undefined}
+              disabled={!sosHasFix(s)}
+              onPress={() => {
+                if (s.position) router.push(compassHref(s.username, { latitude: s.position.lat, longitude: s.position.lng }));
+              }}
+            >
+              <Ionicons name="warning" size={t.iconSize.md} color={t.colors.accent.coral} />
+              <View style={styles.rowBody}>
+                <Text style={styles.rowLabel}>{s.username} — SOS</Text>
+                <Text style={styles.rowSub}>
+                  {s.message || (s.position ? 'Shared their location' : 'No location — reach them directly')}
+                </Text>
+                {s.position && awayFrom({ latitude: s.position.lat, longitude: s.position.lng }) ? (
+                  <Text style={styles.rowCoord}>{awayFrom({ latitude: s.position.lat, longitude: s.position.lng })}</Text>
+                ) : null}
               </View>
-            ) : (
-              <>
-                {locationRefused ? (
-                  <Text style={styles.rowSub} accessibilityRole="alert" maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                    {locationPromptCopy(geoState)}
-                  </Text>
-                ) : null}
-                <Button
-                  label="Show distances"
-                  size="sm"
-                  variant="secondary"
-                  icon="locate-outline"
-                  onPress={locate}
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
-                />
-                {geoState === 'denied' ? (
-                  <Button
-                    label={servicesOff && Platform.OS === 'android' ? COMPASS_COPY.turnOnLocation : LIVE_SHARE_COPY.openSettings}
-                    size="sm"
-                    variant="secondary"
-                    onPress={openLocationSettings}
-                    maxFontSizeMultiplier={MAX_FONT_SCALE}
-                  />
-                ) : null}
-              </>
-            )}
-          </View>
-        ) : null}
-
-        {/* SOS first — safety-critical, even with no map. One row per active SOS. */}
-        {sosList.length > 0 ? header('SOS') : null}
-        {sosList.map((s) => (
-          <AppPressable
-            key={`sos:${s.userId}`}
-            style={styles.sosRow}
-            accessible
-            // Only a row with a fix opens the offline compass; the rest stay inert alerts.
-            accessibilityRole={sosHasFix(s) ? 'button' : 'alert'}
-            accessibilityLabel={`SOS from ${s.username}${s.message ? ', ' + s.message : ''}`}
-            accessibilityHint={sosHasFix(s) ? MAP_COPY.pointMeThere : undefined}
-            disabled={!sosHasFix(s)}
-            onPress={() => {
-              if (s.position) router.push(compassHref(s.username, { latitude: s.position.lat, longitude: s.position.lng }));
-            }}
-          >
-            <Ionicons name="warning" size={t.iconSize.md} color={t.colors.accent.coral} />
-            <View style={styles.rowBody}>
-              <Text style={styles.rowLabel}>{s.username} — SOS</Text>
-              <Text style={styles.rowSub}>
-                {s.message || (s.position ? 'Shared their location' : 'No location — reach them directly')}
+            </AppPressable>
+          );
+        }
+        case 'peer': {
+          const p = item.pin;
+          return (
+            // Live peers: honest "last seen N ago" with no map.
+            <AppPressable
+              style={styles.row}
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel={`${p.label}, ${p.sublabel}`}
+              accessibilityHint={FIND_FRIEND_COPY.openCompassA11y(p.label)}
+              onPress={() => router.push(peerCompassHref(p.id.slice('peer:'.length)))}
+            >
+              <Ionicons name="navigate-circle" size={iconSize.action} color={t.colors.accent.aqua} />
+              <View style={styles.rowBody}>
+                <Text style={styles.rowLabel}>{p.label}</Text>
+                <Text style={styles.rowSub}>{p.sublabel}</Text>
+                {awayFrom(p) ? <Text style={styles.rowCoord}>{awayFrom(p)}</Text> : null}
+              </View>
+            </AppPressable>
+          );
+        }
+        case 'point': {
+          const pin = item.pin;
+          return (
+            <AppPressable
+              style={styles.row}
+              // a11y: announce the whole row as one meeting-point entry so the
+              // coords read as metadata, not a separate flat list item.
+              accessible={true}
+              accessibilityRole="button"
+              accessibilityLabel={`Meeting point: ${pin.label}${pin.sublabel ? ', ' + pin.sublabel : ''}`}
+              accessibilityHint={MAP_COPY.pointMeThere}
+              onPress={() => router.push(compassHref(pin.label, { latitude: pin.latitude, longitude: pin.longitude }))}
+            >
+              {/* Aqua, not coral: a meeting-point pin is a neutral location cue;
+                  coral is danger/SOS-only per the one-accent rule. */}
+              <Ionicons name="location" size={iconSize.action} color={t.colors.accent.aqua} />
+              <View style={styles.rowBody}>
+                <Text style={styles.rowLabel}>{pin.label}</Text>
+                {pin.sublabel ? <Text style={styles.rowSub}>{pin.sublabel}</Text> : null}
+                {awayFrom(pin) ? <Text style={styles.rowCoord}>{awayFrom(pin)}</Text> : null}
+              </View>
+            </AppPressable>
+          );
+        }
+        case 'uncoorded': {
+          const p = item.point;
+          return (
+            <View
+              style={styles.row}
+              accessible={true}
+              // Non-interactive info row (no onPress) — 'text', not 'button'.
+              accessibilityRole="text"
+              accessibilityLabel={`Meeting point: ${p.label}${p.location ? ', ' + p.location : ''}`}
+              accessibilityHint="No coordinates pinned"
+            >
+              <Ionicons name="location-outline" size={iconSize.action} color={t.colors.text.muted} />
+              <View style={styles.rowBody}>
+                <Text style={styles.rowLabel}>{p.label}</Text>
+                {p.location ? <Text style={styles.rowSub}>{p.location}</Text> : null}
+                <Text style={styles.rowCoordMuted}>No pinned location</Text>
+              </View>
+            </View>
+          );
+        }
+        case 'place':
+          return placeRow(
+            item.pin,
+            item.sub,
+            item.glyph ? (
+              <Text style={styles.rowGlyph} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {amenityGlyph(item.pin.amenityType).glyph}
               </Text>
-              {s.position && awayFrom({ latitude: s.position.lat, longitude: s.position.lng }) ? (
-                <Text style={styles.rowCoord}>{awayFrom({ latitude: s.position.lat, longitude: s.position.lng })}</Text>
+            ) : (
+              <Ionicons name="musical-notes" size={iconSize.action} color={t.colors.accent.aqua} />
+            ),
+          );
+        case 'zone':
+          return (
+            <View style={styles.row} accessible accessibilityRole="text" accessibilityLabel={`Zone: ${item.label}`}>
+              <View style={[styles.zoneSwatch, { backgroundColor: item.color }]} />
+              <View style={styles.rowBody}>
+                <Text style={styles.rowLabel}>{item.label}</Text>
+              </View>
+            </View>
+          );
+      }
+    };
+    const rowKey = (item: FallbackRow) => {
+      switch (item.kind) {
+        case 'sos':
+          return `sos:${item.sos.userId}`;
+        case 'peer':
+        case 'point':
+          return item.pin.id;
+        case 'uncoorded':
+          return `u:${item.point.id}`;
+        case 'place':
+          return `${item.pin.kind}:${item.pin.id}`;
+        case 'zone':
+          return `zone:${item.id}`;
+      }
+    };
+    return (
+      <SectionList
+        style={styles.screen}
+        contentContainerStyle={[styles.fallbackContent, { paddingBottom: bottomPad + bottomInset }]}
+        sections={fallbackSections}
+        keyExtractor={rowKey}
+        renderItem={renderRow}
+        renderSectionHeader={({ section }) => (
+          <Text style={styles.sectionLabel} accessibilityRole="header">
+            {section.title}
+          </Text>
+        )}
+        stickySectionHeadersEnabled={false}
+        initialNumToRender={12}
+        ListHeaderComponent={
+          <View style={styles.fallbackHead}>
+          {/* The banner carries offline-download advice only. A festival with no map archive says so once,
+              in the "isn't mapped yet" note below. */}
+          {fallbackBanner ? (
+            <View style={styles.banner} accessibilityRole={loadFailed ? 'alert' : undefined} accessibilityLiveRegion="polite">
+              <Ionicons name="cloud-offline-outline" size={iconSize.action} color={t.colors.accent.amber} />
+              <Text style={styles.bannerText}>{fallbackBanner}</Text>
+              {loadFailed ? (
+                <Button label="Retry map" size="sm" variant="secondary" onPress={retryMap} maxFontSizeMultiplier={MAX_FONT_SCALE} />
               ) : null}
             </View>
-          </AppPressable>
-        ))}
+          ) : null}
 
-        {/* Live peers — honest "last seen N ago" with no map. */}
-        {livePeerPins.length > 0 ? header('Crew locations') : null}
-        {livePeerPins.map((p) => (
-          <AppPressable
-            key={p.id}
-            style={styles.row}
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={`${p.label}, ${p.sublabel}`}
-            accessibilityHint={FIND_FRIEND_COPY.openCompassA11y(p.label)}
-            onPress={() => router.push(peerCompassHref(p.id.slice('peer:'.length)))}
-          >
-            <Ionicons name="navigate-circle" size={iconSize.action} color={t.colors.accent.aqua} />
-            <View style={styles.rowBody}>
-              <Text style={styles.rowLabel}>{p.label}</Text>
-              <Text style={styles.rowSub}>{p.sublabel}</Text>
-              {awayFrom(p) ? <Text style={styles.rowCoord}>{awayFrom(p)}</Text> : null}
+          {/* Distances need a fix, and nothing else on this list asks for one. */}
+          {!selfCoord && hasPlaces ? (
+            <View style={styles.locateBlock}>
+              {geoState === 'locating' ? (
+                <View style={styles.locateRow} accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite">
+                  <ActivityIndicator color={t.colors.accent.aqua} />
+                  <Text style={styles.rowSub} maxFontSizeMultiplier={MAX_FONT_SCALE}>{locationPromptCopy('locating')}</Text>
+                </View>
+              ) : (
+                <>
+                  {locationRefused ? (
+                    <Text style={styles.rowSub} accessibilityRole="alert" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      {locationPromptCopy(geoState)}
+                    </Text>
+                  ) : null}
+                  <Button
+                    label="Show distances"
+                    size="sm"
+                    variant="secondary"
+                    icon="locate-outline"
+                    onPress={locate}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  />
+                  {geoState === 'denied' ? (
+                    <Button
+                      label={servicesOff && Platform.OS === 'android' ? COMPASS_COPY.turnOnLocation : LIVE_SHARE_COPY.openSettings}
+                      size="sm"
+                      variant="secondary"
+                      onPress={openLocationSettings}
+                      maxFontSizeMultiplier={MAX_FONT_SCALE}
+                    />
+                  ) : null}
+                </>
+              )}
             </View>
-          </AppPressable>
-        ))}
+          ) : null}
 
-        {!hasAny && onSetMeetingPoint ? (
-          <View style={styles.emptyBlock}>
-            {/* One-off 32px: sits between iconSize.lg (24) and .xl (48) — neither
-                token fits this empty-state glyph without a visible size jump. */}
-            <Ionicons name="location-outline" size={t.iconSize.lg} color={t.colors.text.muted} />
-            <Text style={styles.emptyTitle}>No meeting points yet</Text>
-            <Text style={styles.emptyMsg}>
-              Add a meeting point with a location in the Crew tab and it'll show here.
-            </Text>
           </View>
-        ) : null}
-
-        {coorded.length + uncoordedPoints.length > 0 ? header('Meeting points') : null}
-        {coorded.map((pin) => (
-          <AppPressable
-            key={pin.id}
-            style={styles.row}
-            // a11y: announce the whole row as one meeting-point entry so the
-            // coords read as metadata, not a separate flat list item.
-            accessible={true}
-            accessibilityRole="button"
-            accessibilityLabel={`Meeting point: ${pin.label}${pin.sublabel ? ', ' + pin.sublabel : ''}`}
-            accessibilityHint={MAP_COPY.pointMeThere}
-            onPress={() => router.push(compassHref(pin.label, { latitude: pin.latitude, longitude: pin.longitude }))}
-          >
-            {/* Aqua, not coral: a meeting-point pin is a neutral location cue;
-                coral is danger/SOS-only per the one-accent rule. */}
-            <Ionicons name="location" size={iconSize.action} color={t.colors.accent.aqua} />
-            <View style={styles.rowBody}>
-              <Text style={styles.rowLabel}>{pin.label}</Text>
-              {pin.sublabel ? <Text style={styles.rowSub}>{pin.sublabel}</Text> : null}
-              {awayFrom(pin) ? <Text style={styles.rowCoord}>{awayFrom(pin)}</Text> : null}
-            </View>
-          </AppPressable>
-        ))}
-
-        {uncoordedPoints.map((p) => (
-          <View
-            key={p.id}
-            style={styles.row}
-            accessible={true}
-            // Non-interactive info row (no onPress) — 'text', not 'button'.
-            accessibilityRole="text"
-            accessibilityLabel={`Meeting point: ${p.label}${p.location ? ', ' + p.location : ''}`}
-            accessibilityHint="No coordinates pinned"
-          >
-            <Ionicons name="location-outline" size={iconSize.action} color={t.colors.text.muted} />
-            <View style={styles.rowBody}>
-              <Text style={styles.rowLabel}>{p.label}</Text>
-              {p.location ? <Text style={styles.rowSub}>{p.location}</Text> : null}
-              <Text style={styles.rowCoordMuted}>No pinned location</Text>
-            </View>
+        }
+        ListFooterComponent={
+          <View style={styles.fallbackHead}>
+            {!hasAny && onSetMeetingPoint ? (
+              <View style={styles.emptyBlock}>
+                {/* One-off 32px: sits between iconSize.lg (24) and .xl (48) — neither
+                    token fits this empty-state glyph without a visible size jump. */}
+                <Ionicons name="location-outline" size={t.iconSize.lg} color={t.colors.text.muted} />
+                <Text style={styles.emptyTitle}>No meeting points yet</Text>
+                <Text style={styles.emptyMsg}>
+                  Add a meeting point with a location in the Crew tab and it'll show here.
+                </Text>
+              </View>
+            ) : null}
+            {/* Stage/amenity map data: honest note when this festival was never mapped. A visitor with no
+                meeting points and nothing to add gets the full empty state instead of a bare caption. */}
+            {unmapped && !hasAny && !onSetMeetingPoint ? (
+              <EmptyState
+                icon="map-outline"
+                title="This festival isn't mapped yet."
+                message={MAP_COPY.organizersAddStages}
+              />
+            ) : unmapped ? (
+              <Text style={styles.stageNote}>This festival isn't mapped yet.</Text>
+            ) : null}
           </View>
-        ))}
-
-        {listedStages.length > 0 ? <Text style={styles.sectionLabel} accessibilityRole="header">Stages</Text> : null}
-        {listedStages.map((pin) =>
-          placeRow(pin, undefined, <Ionicons name="musical-notes" size={iconSize.action} color={t.colors.accent.aqua} />),
-        )}
-        {listedAmenities.length > 0 ? header('Amenities') : null}
-        {[...amenityGroups].map(([category, group]) => (
-          <View key={`amenity-group:${category}`} style={styles.amenityGroup}>
-            <Text style={styles.groupLabel}>{category}</Text>
-            {group.map((pin) =>
-              placeRow(
-                pin,
-                category,
-                <Text style={styles.rowGlyph} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  {amenityGlyph(pin.amenityType).glyph}
-                </Text>,
-              ),
-            )}
-          </View>
-        ))}
-
-        {/* Stage/amenity map data: honest note when this festival was never mapped. A visitor with no
-            meeting points and nothing to add gets the full empty state instead of a bare caption. */}
-        {unmapped && !hasAny && !onSetMeetingPoint ? (
-          <EmptyState
-            icon="map-outline"
-            title="This festival isn't mapped yet."
-            message="Stages and amenities show here once the organizers add them."
-          />
-        ) : unmapped ? (
-          <Text style={styles.stageNote}>This festival isn't mapped yet.</Text>
-        ) : null}
-      </ScrollView>
+        }
+      />
     );
   }
 
@@ -1746,7 +1843,7 @@ export default function OfflineMap({
               onPress={recenterToMe}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel="Recenter the map on my location"
+              accessibilityLabel={MAP_COPY.showMyLocation}
             >
               {pendingRecenter && geoState === 'locating' ? (
                 <ActivityIndicator size="small" color={t.colors.accent.aqua} />
@@ -1780,7 +1877,7 @@ export default function OfflineMap({
                       onPress={() => runNearest(type)}
                       activeOpacity={0.85}
                       accessibilityRole="button"
-                      accessibilityLabel={`Show the way to the nearest ${name}`}
+                      accessibilityLabel={MAP_COPY.nearestWayLabel(name)}
                     >
                       <Text style={styles.chipGlyph} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {glyph}
@@ -1888,6 +1985,9 @@ export default function OfflineMap({
                   )}
                 </View>
                 </View>
+                {pursuedPeer ? (
+                  <PursueNudge crewId={pursuedPeer.crewId} userId={pursuedPeer.userId} name={liveTarget.label} />
+                ) : null}
                 {/* Every target opens the on-device compass: a peer by id, any other by its coords. */}
                 <AppPressable
                   onPress={() =>
@@ -1965,7 +2065,7 @@ export default function OfflineMap({
                       setFarNoticeM(null);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="Dismiss"
+                    accessibilityLabel={MAP_COPY.dismiss}
                     style={styles.noticeClose}
                     borderless
                   >
@@ -2139,6 +2239,9 @@ const useStyles = makeStyles((t) => ({
     minHeight: 44,
     justifyContent: 'center',
   },
+  pursueTapDisabled: {
+    opacity: 0.4,
+  },
   pursueClose: {
     minWidth: 44,
     minHeight: 44,
@@ -2291,6 +2394,14 @@ const useStyles = makeStyles((t) => ({
   fallbackContent: {
     padding: t.spacing[4],
     gap: t.spacing[3],
+  },
+  fallbackHead: {
+    gap: t.spacing[3],
+  },
+  zoneSwatch: {
+    width: iconSize.action,
+    height: iconSize.action,
+    borderRadius: t.radii.default,
   },
   banner: {
     flexDirection: 'row',

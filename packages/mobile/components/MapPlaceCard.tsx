@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { View, Text, Share, AccessibilityInfo } from 'react-native';
+import { View, Text, ScrollView, Share, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -54,8 +54,11 @@ export default function MapPlaceCard({
     Share.share({ message: placeShareText(place) }).catch((err: unknown) => console.warn('MapPlaceCard share', err));
   };
 
+  // Cap the card at 45% of the screen so a long name or large type scrolls instead of covering the map.
+  const { height: windowHeight } = useWindowDimensions();
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { maxHeight: windowHeight * 0.45 }]}>
+      <ScrollView contentContainerStyle={styles.body} bounces={false}>
       <View style={styles.head}>
         {/* Plain sibling lines in one column, so a later line can slot in between. */}
         <View style={styles.lines}>
@@ -121,13 +124,16 @@ export default function MapPlaceCard({
           maxFontSizeMultiplier={MAX_FONT_SCALE}
         />
       </View>
+      </ScrollView>
     </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
+  body: {
     gap: t.spacing[2],
+  },
+  card: {
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.default,

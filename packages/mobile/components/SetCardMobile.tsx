@@ -376,13 +376,15 @@ function SetCardMobileImpl({
           <Text style={[styles.time, dimmed && styles.dimmedText]}>{timeLabel}</Text>
           {lateNight ? (
             <Text style={styles.reminderText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              Late
+              {COPY.scheduleLabels.lateNight}
             </Text>
           ) : null}
         </View>
-        <Text style={[styles.stageText, dimmed && styles.dimmedText]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {stageName}
-        </Text>
+        {stageName ? (
+          <Text style={[styles.stageText, dimmed && styles.dimmedText]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {stageName}
+          </Text>
+        ) : null}
       </AppPressable>
 
       {/* The name is its own button between two halves of the body: the halves are siblings of it, so no

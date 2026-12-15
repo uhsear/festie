@@ -77,7 +77,7 @@ describe('audit and organizations', () => {
   });
 
   it('organizations shows the create error above the button, with a Kind label and a disabled reason', () => {
-    expect(orgs).toContain('{createError ? <FieldError message={createError} /> : null}');
+    expect(orgs).toContain('{formError ? <FieldError message={formError} /> : null}');
     expect(orgs).not.toContain('error={createError}');
     expect(orgs).toContain('<Text style={styles.kindLabel}>Kind</Text>');
     expect(orgs).toContain('Enter a name of at least 2 characters.');

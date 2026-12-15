@@ -107,10 +107,7 @@ export const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.default,
     borderWidth: 1,
-    // border.light (0.10 alpha) instead of border.default (0.06) so the field
-    // reads as an interactive text input and is not confused with the card
-    // surfaces (same #1a1a1a bg) that lack a distinguishing border.
-    borderColor: t.colors.border.light,
+    borderColor: t.colors.border.input,
     backgroundColor: t.colors.bg.secondary,
   },
   searchIcon: {

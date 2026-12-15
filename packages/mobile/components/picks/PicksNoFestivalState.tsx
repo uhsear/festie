@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { festivalLoadState } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
+import { useFestivalDataStore } from '@festie/shared/stores';
 import EmptyState from '../EmptyState';
 import LoadErrorState from '../LoadErrorState';
 import LoadingState from '../LoadingState';
@@ -23,7 +24,8 @@ export default function PicksNoFestivalState({
   loadFestivals,
 }: PicksNoFestivalStateProps) {
   const router = useRouter();
-  const loadState = festivalLoadState({ currentFestival, festivals, isLoading, error });
+  const festivalsLoaded = useFestivalDataStore((s) => s.festivalsLoaded);
+  const loadState = festivalLoadState({ currentFestival, festivals, isLoading, error, festivalsLoaded });
   return (
 loadState === 'error' ? (
   <LoadErrorState

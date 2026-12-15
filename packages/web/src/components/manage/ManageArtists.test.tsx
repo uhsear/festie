@@ -161,4 +161,16 @@ describe('ManageArtists', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Search Avello' }));
     expect(screen.getByLabelText('Search artists')).toHaveValue('Avello');
   });
+
+  it('scrolls the match results into view', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    mockPost.mockResolvedValue({ results: [{ name: 'Fresh', outcome: 'new', candidates: [] }] });
+    render(org());
+    await userEvent.type(await screen.findByLabelText('Artist names, one per line'), 'Fresh');
+    await userEvent.click(screen.getByRole('button', { name: 'Match' }));
+    await screen.findByText('1 matched, 1 new');
+    expect(scroll).toHaveBeenCalled();
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
 });

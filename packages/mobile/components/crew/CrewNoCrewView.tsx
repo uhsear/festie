@@ -112,7 +112,13 @@ export default function CrewNoCrewView({
             {joinError}
           </LiveText>
         ) : null}
-        <Button label="Join with code" variant="secondary" onPress={handleJoin} disabled={!inviteCode.trim()} />
+        <Button
+          label="Join with code"
+          variant="secondary"
+          onPress={handleJoin}
+          disabled={!inviteCode.trim()}
+          accessibilityHint={inviteCode.trim() ? undefined : 'Enter an invite code or link first.'}
+        />
       </View>
       {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
     </ScrollView>

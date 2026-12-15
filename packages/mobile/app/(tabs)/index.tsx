@@ -424,7 +424,7 @@ export default function TimelineScreen() {
       ]),
       ...(entryCards.length > 0
         ? [
-            { kind: 'groupHeader' as const, key: 'group-lineup-tba', label: COPY.tba.group },
+            { kind: 'groupHeader' as const, key: 'group-lineup-tba', label: stages.length === 0 ? COPY.tba.time : COPY.tba.group },
             ...entryCards.map((card) => ({ kind: 'entry' as const, key: card.set.id, entry: card.entry, set: card.set })),
           ]
         : []),
@@ -573,7 +573,7 @@ export default function TimelineScreen() {
           <SetCardMobile
             set={set}
             b2bSeparator={currentFestival?.b2bSeparator}
-            stageName={COPY.tba.stage}
+            stageName={stages.length === 0 ? '' : COPY.tba.stage}
             stageColor={t.colors.text.muted}
             myPick={mark ? (mark.priority ?? 'want-to-see') : null}
             onPickChange={(priority) => {
@@ -591,7 +591,7 @@ export default function TimelineScreen() {
           set={set}
           b2bSeparator={currentFestival?.b2bSeparator}
           onListen={() => router.push(`/set/${set.id}?listen=1`)}
-          stageName={getStageName(set.stageId) || COPY.grid.stageUnknown}
+          stageName={getStageName(set.stageId) || (stages.length === 0 ? '' : COPY.grid.stageUnknown)}
           stageColor={safeStageColor(getStageColor(set.stageId), t.colors.text.muted)}
           myPick={getMyPick(set.id)}
           friendProfiles={getOtherPicks(set.id)}
@@ -606,6 +606,7 @@ export default function TimelineScreen() {
     },
     [
       styles,
+      stages,
       getStageName,
       getStageColor,
       getMyPick,
@@ -942,7 +943,7 @@ export default function TimelineScreen() {
         icon="calendar-outline"
         right={headerActions}
         onTitlePress={() => setPickingFestival(true)}
-        titleAccessibilityLabel={`${currentFestival.name}. Switch festival`}
+        titleAccessibilityLabel={COPY.scheduleLabels.switchFestivalA11y(currentFestival.name)}
       />
       {/* DC1 — one consolidated control row: LiveDot now-indicator, the
           view switcher, and the search/filter toggles. The search bar and the

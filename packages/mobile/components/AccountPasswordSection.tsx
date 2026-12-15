@@ -68,7 +68,7 @@ function MatchRevealRow({ matchState, reveal, onToggle }: { matchState: MatchSta
         activeOpacity={0.7}
         hitSlop={8}
         accessibilityRole="switch"
-        accessibilityLabel={ACCOUNT_COPY.showPasswords}
+        accessibilityLabel={reveal ? ACCOUNT_COPY.hidePasswords : ACCOUNT_COPY.showPasswords}
         accessibilityState={{ checked: reveal }}
         style={styles.reveal}
       >
@@ -251,11 +251,11 @@ function ChangePasswordForm() {
     next.length >= 8 ? passwordPolicyError(next, { username: user?.username, email: user?.email }) : null;
 
   const validate = (): string | null => {
-    if (!current) return 'Enter your current password.';
-    if (next.length < 8) return 'New password must be at least 8 characters.';
+    if (!current) return ACCOUNT_COPY.currentPasswordRequired;
+    if (next.length < 8) return ACCOUNT_COPY.newPasswordTooShort;
     if (policyError) return policyError;
     if (next !== confirm) return ACCOUNT_COPY.passwordsMismatch;
-    if (next === current) return 'New password must differ from the current one.';
+    if (next === current) return ACCOUNT_COPY.newPasswordSame;
     return null;
   };
 

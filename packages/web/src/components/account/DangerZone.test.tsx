@@ -111,6 +111,7 @@ describe('DangerZone', () => {
     expect(screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel)).toBeInTheDocument();
     expect(screen.getByText('Confirm delete')).toBeInTheDocument();
     expect(screen.getByText('Cancel')).toBeInTheDocument();
+    expect(screen.getByText(ACCOUNT_COPY.deletedAfter30Days)).toBeInTheDocument();
   });
 
   it('disables Confirm delete when password is empty', async () => {

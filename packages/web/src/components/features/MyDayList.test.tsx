@@ -91,6 +91,12 @@ describe('MyDayList', () => {
     expect(clash).not.toHaveClass('truncate');
   });
 
+  it('names the day in each part-of-day heading when a day label is given', () => {
+    render(<MyDayList myDay={myDay} onOpenSet={vi.fn()} underDayHeading dayLabel="Friday" />);
+    expect(screen.getByRole('heading', { name: 'Friday, Evening' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Friday, Late night' })).toBeInTheDocument();
+  });
+
   it('calls onOpenSet with the set when a row is clicked', () => {
     const onOpenSet = vi.fn();
     render(<MyDayList myDay={myDay} onOpenSet={onOpenSet} />);

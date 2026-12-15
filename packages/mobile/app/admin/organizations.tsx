@@ -148,6 +148,11 @@ export default function AdminOrganizationsScreen() {
     }
   }, [name, kind, website, router]);
 
+  // The server sends one message; put it under the field it names. An unnamed failure stays above the button.
+  const websiteError = createError && /website|url|https?/i.test(createError) ? createError : null;
+  const nameError = !websiteError && createError && /name|already|exists|taken/i.test(createError) ? createError : null;
+  const formError = createError && !websiteError && !nameError ? createError : null;
+
   const header = <Stack.Screen options={{ headerShown: true, title: 'Organizations' }} />;
 
   if (!isAdmin || organizerPlatform === false) {
@@ -303,7 +308,7 @@ export default function AdminOrganizationsScreen() {
       <SheetShell visible={sheetOpen} onClose={() => setSheetOpen(false)} backdropLabel="Close create organization" keyboardAvoiding maxHeight="85%">
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
           <Text style={styles.rowTitle}>Create an organization</Text>
-          <LabeledTextInput label="Organization name" value={name} onChangeText={setName} maxLength={80} />
+          <LabeledTextInput label="Organization name" value={name} onChangeText={setName} maxLength={80} error={nameError} />
           <Text style={styles.kindLabel}>Kind</Text>
           <View style={styles.filters} accessibilityRole="radiogroup" accessibilityLabel="Kind">
             {KINDS.map((k) => (
@@ -328,8 +333,9 @@ export default function AdminOrganizationsScreen() {
             autoCapitalize="none"
             keyboardType="url"
             maxLength={2048}
+            error={websiteError}
           />
-          {createError ? <FieldError message={createError} /> : null}
+          {formError ? <FieldError message={formError} /> : null}
           {name.trim().length < 2 ? <Text style={styles.rowHint}>Enter a name of at least 2 characters.</Text> : null}
           <Button
             label="Create organization"

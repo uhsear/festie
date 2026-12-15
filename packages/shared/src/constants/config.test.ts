@@ -234,3 +234,10 @@ describe('crew money and packing constants', () => {
     }
   });
 });
+
+describe('FIND_FRIEND_COPY compass lines', () => {
+  it('builds the walk estimate and distance label', () => {
+    expect(FIND_FRIEND_COPY.walkEta('4 min')).toBe('~4 min walk');
+    expect(FIND_FRIEND_COPY.distanceA11y('120 m', 'Main Stage')).toBe('120 m to Main Stage, straight-line distance');
+  });
+});

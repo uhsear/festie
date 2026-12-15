@@ -56,8 +56,7 @@ function foldIcsLine(line: any) {
  */
 // Mirrors formatReminderLead in packages/shared (tests/ics-parity.test.ts guards drift).
 function alarmLead(minutes: number): string {
-  if (minutes === 60) return '1 hour';
-  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+  return minutes === 60 ? '1 hour' : `${minutes} min`;
 }
 
 function buildVEvent({ uid, summary, dtstart, dtend, location, description, dtstamp, sequence, allDay, alarmMinutes }: any) {

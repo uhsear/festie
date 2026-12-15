@@ -151,6 +151,17 @@ describe('AnnouncedLineup', () => {
     expect(window.localStorage.getItem('festie.lineupView')).toBe('az');
   });
 
+  it('flows a long lineup into columns on wider screens, one column set per view, rows never split', async () => {
+    setFestival([entry('1', 'Zeds Dead', { tier: 1 }), entry('2', 'The Alpha'), entry('3', 'Bacardi')]);
+    const { container } = render(<AnnouncedLineup />);
+    for (const ul of container.querySelectorAll('ul')) expect(ul).toHaveClass('sm:columns-2', 'lg:columns-3', 'xl:columns-4');
+    for (const li of container.querySelectorAll('li')) expect(li).toHaveClass('break-inside-avoid');
+    await userEvent.click(screen.getByRole('button', { name: 'A-Z' }));
+    const azGroups = container.querySelector('h3')?.parentElement?.parentElement;
+    expect(azGroups).toHaveClass('sm:columns-2', 'lg:columns-3', 'xl:columns-4');
+    for (const ul of azGroups?.querySelectorAll('ul') ?? []) expect(ul.className).not.toContain('columns');
+  });
+
   it("follows the selected day: that day's acts first, then the Day TBA acts", () => {
     setFestival([
       entry('1', 'Day TBA Act'),

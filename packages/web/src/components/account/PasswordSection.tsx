@@ -95,7 +95,7 @@ export default function PasswordSection() {
         </p>
         {newPassword.length > 0 && newPassword.length < 8 && (
           <p id="pw-hint" role={newBlurred ? 'alert' : undefined} className={`text-xs ${newBlurred ? 'text-text-danger' : 'text-text-muted'}`}>
-            {8 - newPassword.length} more character{8 - newPassword.length === 1 ? '' : 's'} needed
+            {ACCOUNT_COPY.passwordMoreChars(8 - newPassword.length)}
           </p>
         )}
         <Input
@@ -126,6 +126,7 @@ export default function PasswordSection() {
         >
           {ACCOUNT_COPY.updatePassword}
         </Button>
+        {offlineMode && <p className="text-xs text-text-muted">{ACCOUNT_COPY.offlineHint}</p>}
       </form>
     </Card>
   );

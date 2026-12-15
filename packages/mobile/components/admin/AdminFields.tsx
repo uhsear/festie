@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View, Text, ScrollView, Platform } from 'react-native';
+import { useState, type ComponentRef, type Ref } from 'react';
+import { View, Text, TextInput, ScrollView, Platform, type HostInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { colors } from '@festie/shared/tokens';
@@ -66,6 +66,8 @@ export interface LabeledTextInputProps {
   secureTextEntry?: boolean;
   accessibilityLabel?: string;
   onSubmitEditing?: () => void;
+  /** Lets a screen scroll to this field and focus it, for example from an error list. */
+  fieldRef?: Ref<HostInstance>;
 }
 
 export function LabeledTextInput({
@@ -83,6 +85,7 @@ export function LabeledTextInput({
   secureTextEntry,
   accessibilityLabel,
   onSubmitEditing,
+  fieldRef,
 }: LabeledTextInputProps) {
   const styles = useStyles();
 
@@ -90,6 +93,7 @@ export function LabeledTextInput({
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextField
+        inputRef={fieldRef as Ref<ComponentRef<typeof TextInput>>}
         style={styles.fieldInput}
         invalid={!!error}
         value={value}
@@ -137,6 +141,8 @@ export interface ModalSelectProps {
   accessibilityLabel?: string;
   /** Show a search box above the list that filters options by label. */
   searchable?: boolean;
+  /** Lets a screen scroll to this select and move focus to it. */
+  fieldRef?: Ref<HostInstance>;
 }
 
 export function ModalSelect({
@@ -149,6 +155,7 @@ export function ModalSelect({
   editable = true,
   accessibilityLabel,
   searchable = false,
+  fieldRef,
 }: ModalSelectProps) {
   const t = useTokens();
   const styles = useStyles();
@@ -159,7 +166,7 @@ export function ModalSelect({
   const selected = options.find((o) => o.value === value) ?? null;
 
   return (
-    <View style={styles.field}>
+    <View ref={fieldRef} style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <AppPressable
         style={[styles.input, styles.selectRow, !editable && styles.inputDisabled]}

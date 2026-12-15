@@ -87,7 +87,7 @@ describe('OfflineMap location, stale fix and fallback rows', () => {
   });
 
   it('opens the offline compass from fallback SOS, peer and meeting-point rows', () => {
-    const list = between(src, 'SOS first', 'uncoordedPoints.map');
+    const list = between(src, 'const renderRow', "case 'uncoorded'");
     expect(list).toContain('compassHref(s.username');
     expect(list).toContain("peerCompassHref(p.id.slice('peer:'.length))");
     expect(list).toContain('compassHref(pin.label');
@@ -113,7 +113,7 @@ describe('Compass states', () => {
   it('no-sensor card never prints a dash distance and keeps ETA, note and age', () => {
     expect(noSensor).toContain('Number.isFinite(distanceM)');
     expect(noSensor).toContain('COMPASS_COPY.gettingBearings');
-    expect(noSensor).toContain('walk`');
+    expect(noSensor).toContain('FIND_FRIEND_COPY.walkEta(p.etaLabel)');
     expect(noSensor).toContain('{note ?? COMPASS_COPY.defaultNote}');
     expect(noSensor).toContain('{subNote}');
   });

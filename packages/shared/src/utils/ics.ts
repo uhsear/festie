@@ -10,6 +10,7 @@
  */
 import type { FestivalSet, Stage, Priority } from '../types';
 import { PRIORITY_LABELS } from '../constants';
+import { formatReminderLead } from './notificationSettings';
 import { effectiveReminders } from './reminderSchedule';
 import { FESTIVAL_DAY_START_HOUR, zonedWallTimeToMs } from './setStatus';
 
@@ -66,12 +67,6 @@ interface IcsEvent {
 }
 
 /** Build a single VEVENT block. */
-/** Alarm wording: 60 reads "1 hour", as in the app's reminders. Mirrored in lib/helpers/ics-builder.ts. */
-function alarmLead(minutes: number): string {
-  if (minutes === 60) return '1 hour';
-  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
-}
-
 export function buildVEvent(ev: IcsEvent): string[] {
   const stamp =
     ev.dtstamp ||
@@ -94,7 +89,7 @@ export function buildVEvent(ev: IcsEvent): string[] {
     lines.push(
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      foldIcsLine(`DESCRIPTION:${escIcs(`${ev.summary} starts in ${alarmLead(ev.alarmMinutes)}`)}`),
+      foldIcsLine(`DESCRIPTION:${escIcs(`${ev.summary} starts in ${formatReminderLead(ev.alarmMinutes)}`)}`),
       `TRIGGER:-PT${ev.alarmMinutes}M`,
       'END:VALARM',
     );

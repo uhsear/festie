@@ -181,6 +181,13 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(!empty.includes('<details') && empty.includes("The lineup isn't out yet."));
   });
 
+  it('links each day from a jump nav when there are two or more days', async () => {
+    const html: string = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent;
+    const dayCount = (html.match(/<section id="day-\d+"/g) ?? []).length;
+    const links = html.match(/<a class="fp-link" href="#day-\d+">/g) ?? [];
+    assert.ok(dayCount >= 2 && links.length === dayCount);
+  });
+
   it('passes an allow-listed ref through the CTA and falls back to festival-page for anything else', async () => {
     const cta = async (query: Record<string, unknown>) => {
       const html: string = (await getPage(buildDeps().deps, 'edc-orlando-2026', query))._sent;

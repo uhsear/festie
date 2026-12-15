@@ -42,8 +42,8 @@ describe('admin core r5', () => {
     expect(src).not.toContain('TouchableOpacity');
     expect(src).toMatch(/selectMode \? \(?\s*<Text style=\{styles\.rowHint\}>Tap /);
   });
-  it('users expander points down when collapsed', () => {
-    expect(admin('users')).toContain("expanded ? 'chevron-up' : 'chevron-down'");
+  it('users expander is a labeled Manage / Close button', () => {
+    expect(admin('users')).toContain("expanded ? 'Close' : 'Manage'");
   });
   it('selection bar count is a live region', () => {
     const src = read('components/admin/SelectionBar.tsx');

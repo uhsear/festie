@@ -87,6 +87,7 @@ export default function FestivalDaysSection({
             const filterForcesOpen = filter.trim() !== '' && visibleSets.length > 0;
             const isExpanded = expandedDays.has(day.id) || filterForcesOpen;
             const dayName = day.label.trim() || `day ${dayIndex + 1}`;
+            const dayChanged = day.sets.filter((s) => changes.newSetIds.has(s.id) || changes.changedSetIds.has(s.id)).length;
             return (
               <View key={day.id} ref={blockRef(`day:${day.id}`)} collapsable={false} style={styles.dayBlock}>
                 <View style={styles.dayHeader}>
@@ -96,7 +97,7 @@ export default function FestivalDaysSection({
                     style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.spacing[2], minHeight: 44 }}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    accessibilityLabel={`${isExpanded ? 'Collapse' : 'Expand'} ${day.label || 'day'}`}
+                    accessibilityLabel={`${isExpanded ? 'Collapse' : 'Expand'} ${dayName}${dayChanged > 0 ? `, ${dayChanged} changed` : ''}`}
                     accessibilityState={{ expanded: isExpanded, disabled: filterForcesOpen }}
                   >
                     <Ionicons
@@ -110,6 +111,7 @@ export default function FestivalDaysSection({
                     <Text style={styles.dayCount}>
                       {day.sets.length} {day.sets.length === 1 ? 'artist' : 'artists'}
                     </Text>
+                    {dayChanged > 0 ? <Text style={styles.changeCaption}>{dayChanged} changed</Text> : null}
                   </AppPressable>
                   <AppPressable
                     onPress={() => removeDay(day.id)}
@@ -163,8 +165,8 @@ export default function FestivalDaysSection({
                           ]}
                         >
                           <View style={styles.setHeader}>
-                            <Text style={styles.setHeaderText}>
-                              Artist set
+                            <Text style={styles.setHeaderText} numberOfLines={1}>
+                              {s.artist.trim() || 'Artist set'}
                               {isNew || isChanged ? (
                                 <Text style={styles.changeCaption}>{isNew ? '  New' : '  Changed'}</Text>
                               ) : null}
@@ -186,6 +188,7 @@ export default function FestivalDaysSection({
                           ) : null}
                           {artistInputs(day.id, s, fieldIssuesOf(keys, ['artist']))}
                           <ModalSelect
+                            fieldRef={blockRef(`set:${s.id}:stageId`)}
                             label="Stage"
                             accessibilityLabel={`Stage for ${setName}`}
                             value={s.stageId || null}

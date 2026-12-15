@@ -66,6 +66,13 @@ describe('AdminArtistReview', () => {
     expect(setAdminSearch).toHaveBeenCalledWith({ tab: 'artists' });
   });
 
+  it('puts the import form below the review queue', async () => {
+    render();
+    const queue = await screen.findByRole('region', { name: 'Review queue' });
+    const form = screen.getByRole('region', { name: 'Import a batch' });
+    expect(queue.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('lists the item with safe links, a confidence badge and evidence as plain text', async () => {
     const { container } = render();
     expect(await screen.findByText('Galactic Effect')).toBeInTheDocument();

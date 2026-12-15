@@ -58,3 +58,28 @@ describe('admin festival screens, design sweep r6', () => {
     expect(read('app/admin/lineup-import.tsx')).toContain('accessibilityLabel={`Undo import from ${dateTime(h.createdAt)}`}');
   });
 });
+
+describe('festival editor focuses the field an error names', () => {
+  it('forwards a field ref through LabeledTextInput and ModalSelect', () => {
+    const src = readOne('components/admin/AdminFields.tsx');
+    expect(src).toContain('ref={fieldRef as Ref<ComponentRef<typeof TextInput>>}');
+    expect(src).toContain('<View ref={fieldRef} style={styles.field}>');
+  });
+
+  it('registers the field refs and focuses the first problem on save and on an issue row', () => {
+    const edit = readOne('app/admin/festival-edit.tsx');
+    expect(edit).toContain("blockRef(`set:${s.id}:artist`)");
+    expect(edit).toContain("scrollToField('festival:location')");
+    expect(edit).toContain('openIssue(found[0]!)');
+    expect(edit).toContain('(view as { focus?: () => void }).focus?.()');
+    expect(readOne('components/admin/festival-edit/FestivalFieldsSection.tsx')).toContain("blockRef('festival:timeZone')");
+    expect(readOne('components/admin/festival-edit/FestivalStagesSection.tsx')).toContain('stage:${stage.id}:name');
+    expect(readOne('components/admin/festival-edit/FestivalDaysSection.tsx')).toContain('set:${s.id}:stageId');
+  });
+
+  it('shows an N changed chip on the day header and names each set card', () => {
+    const days = readOne('components/admin/festival-edit/FestivalDaysSection.tsx');
+    expect(days).toContain('{dayChanged} changed');
+    expect(days).toContain("{s.artist.trim() || 'Artist set'}");
+  });
+});

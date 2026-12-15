@@ -57,6 +57,8 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
   const [tried, setTried] = useState(false);
+  // The member whose last role change failed; their Select snaps back to the saved role, so say so beside it.
+  const [roleFailedFor, setRoleFailedFor] = useState<string | null>(null);
   const [profileDirty, setProfileDirty] = useState(false);
   const emailId = useId();
   const dirty = profileDirty || email.trim() !== '';
@@ -75,8 +77,10 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
       if (result === null) return;
       toast(typeof done === 'function' ? done(result) : done, warn?.(result) ? 'warning' : 'success');
       await refresh();
+      return true;
     } catch (err) {
       toastError(err, fail);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -186,9 +190,10 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
                       aria-label={`Role of ${label}`}
                       value={m.role}
                       disabled={busy}
-                      onChange={(e) => {
+                      onChange={async (e) => {
                         const next = e.target.value as OrgRole;
-                        void act(() => reauth(() => changeManageMemberRole(organization.id, m.userId, next)), 'Role changed.', "Couldn't change the role. Try again.");
+                        const ok = await act(() => reauth(() => changeManageMemberRole(organization.id, m.userId, next)), 'Role changed.', "Couldn't change the role. Try again.");
+                        setRoleFailedFor(ok === false ? m.userId : null);
                       }}
                       className="w-auto"
                     >
@@ -198,6 +203,11 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
                         </option>
                       ))}
                     </Select>
+                    {roleFailedFor === m.userId && (
+                      <span role="alert" className="text-xs text-text-danger">
+                        Role not changed. It is still {ROLE_LABEL[m.role]}.
+                      </span>
+                    )}
                     <Button
                       size="sm"
                       variant="secondary"

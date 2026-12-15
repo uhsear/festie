@@ -21,10 +21,12 @@ interface MyDayListProps {
   timeZone?: string;
   /** True when a day heading (h2) sits above the list, so section titles drop to h3. */
   underDayHeading?: boolean;
+  /** The day's name. Screen readers hear it before each part-of-day title, so repeated "Afternoon" headings stay distinct. */
+  dayLabel?: string;
 }
 
 /** One-day itinerary: picks in time order by part of day, with gaps, walks and meet-ups. */
-export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading }: MyDayListProps) {
+export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading, dayLabel }: MyDayListProps) {
   const Heading = underDayHeading ? 'h3' : 'h2';
   const b2bSeparator = useFestivalStore((state) => state.currentFestival?.b2bSeparator);
   const myPicks = useFestivalStore((state) => state.currentProfile?.picks);
@@ -104,6 +106,7 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading 
       {myDay.sections.map((section) => (
         <div key={section.part} className="mb-4">
           <Heading className="mb-3 pb-2.5 border-b border-border text-sm font-medium text-text-secondary">
+            {dayLabel && <><span className="sr-only">{dayLabel},</span>{' '}</>}
             {section.title}
           </Heading>
           {section.items.map(renderItem)}

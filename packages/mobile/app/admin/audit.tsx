@@ -57,6 +57,8 @@ type AuditScope = 'admin' | 'user';
 
 const PAGE_SIZE = 25;
 
+const SEARCH_DEBOUNCE_MS = 700;
+
 export default function AdminAuditScreen() {
   const t = useTokens();
   const styles = useStyles();
@@ -163,6 +165,13 @@ export default function AdminAuditScreen() {
     resetPaging();
     setApplied(draft.trim());
   }, [draft, resetPaging]);
+
+  // Typing applies on its own after a pause; Apply and the keyboard Search key apply at once.
+  useEffect(() => {
+    if (draft.trim() === applied || parseAuditQuery(draft).errors.length > 0) return;
+    const timer = setTimeout(applySearch, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [draft, applied, applySearch]);
 
   const applyQuery = useCallback(
     (next: string) => {
@@ -358,7 +367,7 @@ export default function AdminAuditScreen() {
           </View>
           <Button label="Apply" size="sm" variant="secondary" onPress={applySearch} accessibilityHint="Searches the audit log with the text in the box" />
         </View>
-        {draft.trim() !== applied ? <Text style={styles.rowHint}>Not applied yet. Tap Apply or Search on the keyboard.</Text> : null}
+        {draft.trim() !== applied ? <Text style={styles.rowHint}>Not applied yet. It applies when you stop typing, or tap Apply.</Text> : null}
         {exportNotice ? (
           <Text
             style={exportNotice.error ? styles.searchError : styles.rowHint}

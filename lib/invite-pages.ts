@@ -173,7 +173,7 @@ export function renderInviteIcs({ festivalName, crewName, startDate, endDate, in
   const code = encodeURIComponent(inviteCode);
   const event = {
     uid: `invite-${code}@${origin}`,
-    summary: festivalName || 'Festival',
+    summary: `Crew invite: ${festivalName || 'Festival'}`,
     dtstart: startDate.replace(/-/g, ''),
     // DTEND is exclusive for all-day events.
     dtend: addDaysCompact(endDate, 1),
