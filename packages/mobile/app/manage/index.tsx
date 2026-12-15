@@ -198,7 +198,8 @@ export default function ManageScreen() {
     <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}>
       {confirmBanner}
       {organizations.length > 1 ? (
-        <View style={styles.actions} accessibilityRole="tablist" accessibilityLabel={COPY.organization}>
+        <View style={styles.actions} accessibilityRole="tablist">
+          <Text style={styles.meta}>{COPY.organization}</Text>
           {organizations.map((org) => (
             <AppPressable
               key={org.id}
