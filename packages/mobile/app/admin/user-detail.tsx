@@ -100,7 +100,7 @@ export default function AdminUserDetailScreen() {
         <View style={styles.card}>
           <View style={styles.detailRow}>
             <Text style={styles.label}>Email</Text>
-            <Text style={[styles.value, styles.flex]} numberOfLines={1}>
+            <Text style={[styles.value, styles.flex]} selectable>
               {showEmail && user.email ? user.email : maskEmail(user.email)}
             </Text>
             {user.email ? (

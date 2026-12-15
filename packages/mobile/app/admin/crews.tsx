@@ -22,7 +22,7 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
-import { ConfirmDialog, UserPicker, useReauthPrompt } from '../../components/admin';
+import { ConfirmDialog, UserPicker, useNoticeScroll, useReauthPrompt } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -97,13 +97,18 @@ export default function AdminCrewsScreen() {
 
   const [banner, setBanner] = useState<{ text: string; error: boolean } | null>(null);
 
+  // Speaks each new banner on iOS too; the ref stays unattached so a delete does not jump the list to the top.
+  useNoticeScroll<FlatList<AdminCrewRow>>(banner);
+
   const load = useCallback(async () => {
     setError(false);
     try {
       const crewRows = await fetchAdminCrews();
       setCrews(Array.isArray(crewRows) ? crewRows : []);
+      setBanner(null);
     } catch {
       setError(true);
+      setBanner({ text: "Couldn't refresh crews. Pull to refresh to try again.", error: true });
     }
   }, []);
 
@@ -274,7 +279,8 @@ export default function AdminCrewsScreen() {
     );
   }
 
-  if (error) {
+  // A failed refresh keeps the loaded list and shows the banner instead.
+  if (error && crews.length === 0) {
     return (
       <View style={styles.screen}>
         <LoadErrorState
@@ -346,9 +352,7 @@ export default function AdminCrewsScreen() {
             <View style={[styles.card, styles.crewCard]}>
               <View style={styles.crewHead}>
                 <View style={styles.crewMeta}>
-                  <Text style={styles.crewName} numberOfLines={1}>
-                    {crew.name}
-                  </Text>
+                  <Text style={styles.crewName}>{crew.name}</Text>
                   <Text style={styles.crewSub} numberOfLines={3}>
                     {crewSubLine(crew)}
                   </Text>
@@ -493,6 +497,7 @@ const useStyles = makeStyles((t) => ({
     maxWidth: 600,
     alignSelf: 'center',
     paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[4],
     paddingBottom: t.spacing[6],
     gap: t.spacing[2],
   },

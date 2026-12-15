@@ -15,7 +15,7 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
-import { ConfirmDialog, LabeledTextInput } from '../../components/admin';
+import { ConfirmDialog, LabeledTextInput, useNoticeScroll } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -79,6 +79,9 @@ export default function AdminReportsScreen() {
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<{ text: string; error: boolean } | null>(null);
 
+  // Speaks each new banner on iOS too; the ref stays unattached so the list keeps its scroll position.
+  useNoticeScroll<FlatList<UserReport>>(banner);
+
   const load = useCallback(async (status: Filter) => {
     setError(false);
     try {
@@ -87,11 +90,13 @@ export default function AdminReportsScreen() {
       setNextCursor(page?.nextCursor ?? null);
     } catch {
       setError(true);
+      setBanner({ text: "Couldn't refresh reports. Pull to refresh to try again.", error: true });
     }
   }, []);
 
   const reload = useCallback(
     (status: Filter) => {
+      setBanner(null);
       setLoading(true);
       void load(status).finally(() => setLoading(false));
     },
@@ -122,12 +127,16 @@ export default function AdminReportsScreen() {
   }, [filter, nextCursor, loadingMore]);
 
   const onRefresh = useCallback(() => {
+    setBanner(null);
     setRefreshing(true);
     void load(filter).finally(() => setRefreshing(false));
   }, [filter, load]);
 
   const pickFilter = useCallback((next: Filter) => {
     setFilter(next);
+    // Another filter's rows must never sit under this filter's error state.
+    setItems([]);
+    setNextCursor(null);
     setExpandedId(null);
     setBanner(null);
   }, []);
@@ -189,7 +198,8 @@ export default function AdminReportsScreen() {
     </View>
   );
 
-  if (error) {
+  // A failed refresh keeps the loaded list and shows the banner instead.
+  if (error && items.length === 0) {
     return (
       <View style={styles.screen}>
         <View style={styles.scroll}>{filterBar}</View>
@@ -246,7 +256,7 @@ export default function AdminReportsScreen() {
                   onPress={() => toggleExpand(report.id)}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: isExpanded }}
-                  accessibilityLabel={`${isExpanded ? 'Hide' : 'View'} report about ${subjectOf(report)}`}
+                  accessibilityLabel={`${isExpanded ? 'Hide' : 'View'} report about ${subjectOf(report)}, ${reasonLabel(report)}, ${new Date(report.createdAt).toLocaleDateString()}`}
                   style={styles.reportMeta}
                 >
                   <Text style={styles.reportTitle}>{reasonLabel(report)}</Text>
@@ -373,6 +383,7 @@ const useStyles = makeStyles((t) => ({
     maxWidth: 600,
     alignSelf: 'center',
     paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[4],
     paddingBottom: t.spacing[6],
     gap: t.spacing[2],
   },

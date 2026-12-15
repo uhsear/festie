@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, ScrollView, RefreshControl, TouchableOpacity, type ScrollViewInstance } from 'react-native';
 import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -38,6 +38,8 @@ import PickInsight from '../../components/admin/PickInsight';
  *
  * Gated on isAdmin; the AuthGate on the admin segment also enforces this.
  */
+
+const PILL_ROW_PADDING = 16;
 
 /** Simple inline bar: three segments sized by proportion. */
 function PickBar({
@@ -98,8 +100,8 @@ export default function AdminAnalyticsScreen() {
         setPills([{ name: 'All festivals' }, ...next.festivalStats.map((f) => ({ id: f.id, name: f.name }))]);
       }
     } catch (err) {
+      // Keep the loaded numbers; the screen decides between the full error state and an inline notice.
       setError(mapErrorToUserMessage(err, 'Something went wrong reaching the server.'));
-      setData(null);
     }
   }, [festivalId]);
 
@@ -111,6 +113,8 @@ export default function AdminAnalyticsScreen() {
     }
     let cancelled = false;
     setLoading(true);
+    // A new scope must never show the previous scope's numbers under a failed load.
+    setData(null);
     fetchAnalytics().finally(() => {
       if (!cancelled) setLoading(false);
     });
@@ -118,6 +122,14 @@ export default function AdminAnalyticsScreen() {
       cancelled = true;
     };
   }, [isAdmin, fetchAnalytics]);
+
+  // Scroll the selected festival pill into view, since a tap on the Festivals list can select an off-screen one.
+  const pillScrollRef = useRef<ScrollViewInstance>(null);
+  const pillX = useRef<Record<string, number>>({});
+  useEffect(() => {
+    const x = pillX.current[festivalId ?? 'all'];
+    if (x !== undefined) pillScrollRef.current?.scrollTo({ x: Math.max(0, x - PILL_ROW_PADDING), animated: false });
+  }, [festivalId, pills]);
 
   const onRefresh = useCallback(() => {
     setRefreshToken((n) => n + 1);
@@ -145,7 +157,7 @@ export default function AdminAnalyticsScreen() {
           headerShown: true,
           title: 'Analytics',
           headerRight: () =>
-            !loading && !error ? (
+            !loading && !(error && !data) ? (
               <TouchableOpacity
                 onPress={onRefresh}
                 accessibilityRole="button"
@@ -160,6 +172,7 @@ export default function AdminAnalyticsScreen() {
 
       {/* Festival filter stays mounted while a scoped load runs or fails, so the scroll offset and focus survive. */}
       <ScrollView
+        ref={pillScrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.pillRow}
@@ -172,6 +185,9 @@ export default function AdminAnalyticsScreen() {
               key={f.id ?? 'all'}
               style={[styles.filterPill, selected && styles.filterPillActive]}
               onPress={() => setFestivalId(f.id)}
+              onLayout={(e) => {
+                pillX.current[f.id ?? 'all'] = e.nativeEvent.layout.x;
+              }}
               accessibilityRole="button"
               accessibilityLabel={f.name}
               accessibilityState={{ selected }}
@@ -208,6 +224,11 @@ export default function AdminAnalyticsScreen() {
             />
           }
         >
+          {error ? (
+            <Text style={styles.refreshError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              {`Couldn't refresh analytics. ${error} Pull down to try again.`}
+            </Text>
+          ) : null}
           <Text style={styles.scopeLine}>{analyticsScopeLine(data)}</Text>
 
           {/* ── Questions ─────────────────────────────────────── */}
@@ -283,13 +304,13 @@ export default function AdminAnalyticsScreen() {
                     accessibilityLabel={`${s.artist}, ${s.festivalName}${s.dayLabel ? `, ${s.dayLabel}` : ''}: ${s.pickCount} picks`}
                   >
                     <View style={styles.rowBody}>
-                      <Text style={styles.rowTitle} numberOfLines={1}>
+                      <Text style={styles.rowTitle}>
                         {s.artist}
                       </Text>
-                      <Text style={styles.rowHint} numberOfLines={1}>
+                      <Text style={styles.rowHint}>
                         {[s.festivalName, s.dayLabel].filter(Boolean).join(' · ')}
                       </Text>
-                      <Text style={styles.rowHint} numberOfLines={1}>
+                      <Text style={styles.rowHint}>
                         {s.mustCount} must · {s.wantCount} want · {s.maybeCount} maybe
                       </Text>
                     </View>
@@ -323,10 +344,10 @@ export default function AdminAnalyticsScreen() {
                     accessibilityLabel={`${f.name}: ${f.profileCount} festival plans, ${f.totalPicks} picks. Show only this festival.`}
                   >
                     <View style={styles.rowBody}>
-                      <Text style={styles.rowTitle} numberOfLines={1}>
+                      <Text style={styles.rowTitle}>
                         {f.name}
                       </Text>
-                      <Text style={styles.rowHint} numberOfLines={1}>
+                      <Text style={styles.rowHint}>
                         {f.profileCount} plans · {f.uniqueSetsPicked} sets · {f.totalPicks} picks
                       </Text>
                     </View>
@@ -349,10 +370,10 @@ export default function AdminAnalyticsScreen() {
                     accessibilityLabel={`${u.username}: ${u.totalPicks} picks, last active ${timeAgoFromIso(u.lastActive)}`}
                   >
                     <View style={styles.rowBody}>
-                      <Text style={styles.rowTitle} numberOfLines={1}>
+                      <Text style={styles.rowTitle}>
                         {u.username}
                       </Text>
-                      <Text style={styles.rowHint} numberOfLines={1}>
+                      <Text style={styles.rowHint}>
                         {u.profileCount} plan{u.profileCount !== 1 ? 's' : ''} · {u.totalPicks} picks · {timeAgoFromIso(u.lastActive)}
                       </Text>
                     </View>
@@ -375,10 +396,10 @@ export default function AdminAnalyticsScreen() {
                     accessibilityLabel={`${c.name}: ${c.memberCount} members`}
                   >
                     <View style={styles.rowBody}>
-                      <Text style={styles.rowTitle} numberOfLines={1}>
+                      <Text style={styles.rowTitle}>
                         {c.name}
                       </Text>
-                      <Text style={styles.rowHint} numberOfLines={1}>
+                      <Text style={styles.rowHint}>
                         {c.festivalName ? `${c.festivalName} · ` : ''}
                         {c.memberCount} member{c.memberCount !== 1 ? 's' : ''} · created {formatDate(c.createdAt)}
                       </Text>
@@ -417,7 +438,7 @@ function GrowthList({ title, rows, empty }: { title: string; rows: GrowthTotal[]
         ) : (
           rows.map((row) => (
             <View key={row.key} style={styles.growthRow} accessibilityRole="text" accessibilityLabel={`${row.label}: ${row.total}`}>
-              <Text style={[styles.rowHint, styles.growthLabel]} numberOfLines={1}>
+              <Text style={[styles.rowHint, styles.growthLabel]}>
                 {row.label}
               </Text>
               <Text style={styles.rowHint}>{row.total}</Text>
@@ -621,6 +642,10 @@ const useStyles = makeStyles((t) => ({
   },
   filterPillTextActive: {
     color: t.colors.accent.aqua,
+  },
+  refreshError: {
+    ...typeStyle('caption'),
+    color: t.colors.text.danger,
   },
   scopeLine: {
     ...typeStyle('body'),

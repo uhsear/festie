@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Linking, useWindowDimensions } from 'react-native';
+import {
+  AccessibilityInfo,
+  BackHandler,
+  View,
+  Text,
+  ScrollView,
+  RefreshControl,
+  TouchableOpacity,
+  Linking,
+  useWindowDimensions,
+  type ScrollViewInstance,
+} from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +22,8 @@ import {
   fetchAdminEnv,
   fetchAdminReports,
   fetchArchivedFestivals,
+  fetchArtistReview,
+  fetchReviewQueue,
   mapErrorToUserMessage,
   restoreFestival,
   withReauth,
@@ -40,7 +53,7 @@ import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
-import { ConfirmDialog, LabeledTextInput, SelectionBar, useReauthPrompt } from '../../components/admin';
+import { ConfirmDialog, LabeledTextInput, SelectionBar, useNoticeScroll, useReauthPrompt } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -82,6 +95,7 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 const RECENT_ACTIVITY_ROWS = 5;
 const WEB_ADMIN_URL = 'https://festie.us/admin';
 const LARGE_FONT_SCALE = 1.3;
+const REFRESH_FAILED = "Couldn't refresh admin data. Pull to refresh to try again.";
 const HEALTH_DETAILS_HEADING = 'This server process. A restart resets these numbers.';
 const HEALTH_ICONS = {
   ok: 'checkmark-circle-outline',
@@ -108,10 +122,16 @@ export default function AdminScreen() {
   const [healthOpen, setHealthOpen] = useState(false);
   const [festivals, setFestivals] = useState<AdminFestivalSummary[]>([]);
   const [openReports, setOpenReports] = useState<{ count: number; more: boolean } | null>(null);
+  // Waiting counts for the Organizations, Publish requests and Artist review rows; a failed fetch hides its badge.
+  const [waitingFestivals, setWaitingFestivals] = useState<number | null>(null);
+  const [waitingArtists, setWaitingArtists] = useState<number | null>(null);
   const [envLabel, setEnvLabel] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [archived, setArchived] = useState<ArchivedFestival[]>([]);
-  const [restoreStatus, setRestoreStatus] = useState<string | null>(null);
+  // A fresh object per notice, so the same text twice is spoken twice.
+  const [restoreStatus, setRestoreStatus] = useState<{ text: string } | null>(null);
+  // The ref stays unattached: the notice is a fixed banner above the list, so there is nothing to scroll to.
+  useNoticeScroll<ScrollViewInstance>(restoreStatus);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -126,12 +146,16 @@ export default function AdminScreen() {
   const load = useCallback(async () => {
     setError(false);
     try {
-      const [dashboard, festivalList, env, reports] = await Promise.all([
+      const [dashboard, festivalList, env, reports, queue, artistReview] = await Promise.all([
         fetchAdminDashboard(),
         fetchAdminFestivals(),
         fetchAdminEnv().catch(() => null),
         fetchAdminReports('open').catch(() => null),
+        organizerPlatform ? fetchReviewQueue().catch(() => null) : null,
+        fetchArtistReview('pending', 1, 0).catch(() => null),
       ]);
+      setWaitingFestivals(queue ? queue.requests.length : null);
+      setWaitingArtists(artistReview ? artistReview.total : null);
       setCrews(null);
       setCrewsFailed(false);
       setEnvLabel(env?.label ?? null);
@@ -145,14 +169,14 @@ export default function AdminScreen() {
     } catch {
       setError(true);
     }
-  }, []);
+  }, [organizerPlatform]);
 
   const loadArchived = useCallback(async () => {
     try {
       const rows = await fetchArchivedFestivals();
       setArchived(Array.isArray(rows) ? rows : []);
     } catch {
-      setRestoreStatus("Couldn't load archived festivals. Pull to refresh and try again.");
+      setRestoreStatus({ text: "Couldn't load archived festivals. Pull to refresh and try again." });
     }
   }, []);
 
@@ -167,10 +191,10 @@ export default function AdminScreen() {
       setRestoringId(f.id);
       try {
         await restoreFestival(f.id);
-        setRestoreStatus(`Restored ${f.name}. It is back in the festival list.`);
+        setRestoreStatus({ text: `Restored ${f.name}. It is back in the festival list.` });
         await Promise.all([load(), loadArchived()]);
       } catch {
-        setRestoreStatus(`Couldn't restore ${f.name}. Try again.`);
+        setRestoreStatus({ text: `Couldn't restore ${f.name}. Try again.` });
       } finally {
         setRestoringId(null);
       }
@@ -251,6 +275,18 @@ export default function AdminScreen() {
     setSelectNote(null);
   }, []);
 
+  // Android back leaves Select mode first, so ticked festivals are not dropped with the screen.
+  useFocusEffect(
+    useCallback(() => {
+      if (!selectMode) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        exitSelectMode();
+        return true;
+      });
+      return () => sub.remove();
+    }, [selectMode, exitSelectMode]),
+  );
+
   const onToggleFestival = useCallback(
     (id: string) => {
       const { next, limited } = toggleSelection(selected, id);
@@ -269,14 +305,21 @@ export default function AdminScreen() {
       if (!res) return;
       const archived = new Set(res.results.filter((r) => r.status === 'archived').map((r) => r.festivalId));
       setFestivals((prev) => prev.filter((f) => !archived.has(f.id)));
-      setRestoreStatus(summarizeBulkResults('archive', res.results));
+      setRestoreStatus({ text: summarizeBulkResults('archive', res.results) });
       exitSelectMode();
     } catch (err: unknown) {
-      setRestoreStatus(mapErrorToUserMessage(err, 'Action failed. Try again.'));
+      setRestoreStatus({ text: mapErrorToUserMessage(err, 'Action failed. Try again.') });
     } finally {
       setArchiving(false);
     }
   }, [selected, askPassword, exitSelectMode]);
+
+  // A failed refresh keeps the loaded screen and shows a notice; only a screen with nothing loaded gets the error state.
+  const hasData = stats !== null || festivals.length > 0;
+  const refreshFailed = error && hasData;
+  useEffect(() => {
+    if (refreshFailed) AccessibilityInfo.announceForAccessibility(REFRESH_FAILED);
+  }, [refreshFailed]);
 
   // Non-admins never see the data — bounce them with a clear empty state.
   if (!isAdmin) {
@@ -321,22 +364,36 @@ export default function AdminScreen() {
     ...(organizerPlatform ? [{ label: 'Artist suggestions', icon: 'bulb-outline' as const, route: '/admin/artist-suggestions' }] : []),
   ];
 
-  const actionTitle = (act: { label: string; route: string }) =>
-    act.route === '/admin/reports' && openReports?.count
-      ? `${act.label} (${openReports.count}${openReports.more ? '+' : ''} open)`
-      : act.label;
+  const waiting = (n: number | null) => (n ? `${n} waiting` : null);
+  const actionCount = (route: string): string | null => {
+    if (route === '/admin/reports') return openReports?.count ? `${openReports.count}${openReports.more ? '+' : ''} open` : null;
+    if (route === '/admin/organizations' || route === '/admin/publish-requests') return waiting(waitingFestivals);
+    if (route === '/admin/artist-review') return waiting(waitingArtists);
+    return null;
+  };
+  // The count is in the title, so a screen reader hears it with the row name.
+  const actionTitle = (act: { label: string; route: string }) => {
+    const count = actionCount(act.route);
+    return count ? `${act.label} (${count})` : act.label;
+  };
 
   return (
     <View style={styles.screen}>
       {loading ? (
         <LoadingState label="Loading admin data" />
-      ) : error ? (
+      ) : error && !hasData ? (
         <LoadErrorState
           title="Couldn't load admin data"
           message="Something went wrong reaching the server."
           action={{ label: 'Try again', onPress: () => void onRefresh() }}
         />
       ) : (
+        <>
+        {refreshFailed || restoreStatus ? (
+          <View style={styles.notice} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            <Text style={styles.noticeText}>{restoreStatus?.text ?? REFRESH_FAILED}</Text>
+          </View>
+        ) : null}
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
@@ -411,163 +468,6 @@ export default function AdminScreen() {
             </Text>
           ) : null}
 
-          {/* Festivals — each row links to edit, lineup import, map, links and preview; Select mode bulk-archives. */}
-          <View style={styles.sectionHeader}>
-            <View style={styles.rowBody}>
-              <SectionLabel>Festivals</SectionLabel>
-            </View>
-            {festivals.length > 0 ? (
-              <TouchableOpacity
-                style={styles.textBtn}
-                activeOpacity={0.7}
-                onPress={selectMode ? exitSelectMode : () => setSelectMode(true)}
-                accessibilityRole="button"
-                accessibilityLabel={selectMode ? 'Done selecting festivals' : 'Select festivals'}
-              >
-                <Text style={styles.textBtnLabel}>{selectMode ? 'Done' : 'Select'}</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-          <View style={styles.card}>
-            <TouchableOpacity
-              style={[styles.row, styles.rowDivider]}
-              activeOpacity={0.7}
-              onPress={() => router.push('/admin/festival-edit')}
-              accessibilityRole="button"
-              accessibilityLabel="New festival"
-            >
-              <Ionicons name="add-circle-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
-              <View style={styles.rowBody}>
-                <Text style={styles.rowTitle}>New festival</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
-            </TouchableOpacity>
-            {festivals.length > 0 ? (
-              festivals.map((f, i) => (
-                <TouchableOpacity
-                  key={f.id}
-                  style={[selectMode ? styles.row : styles.festivalRow, i < festivals.length - 1 && styles.rowDivider]}
-                  activeOpacity={0.7}
-                  disabled={!selectMode}
-                  onPress={() => onToggleFestival(f.id)}
-                  accessibilityRole={selectMode ? 'checkbox' : undefined}
-                  accessibilityState={selectMode ? { checked: selected.has(f.id) } : undefined}
-                  accessibilityLabel={selectMode ? `Select ${f.name}` : `Festival: ${f.name}`}
-                >
-                  {selectMode ? (
-                    <Ionicons
-                      name={selected.has(f.id) ? 'checkbox' : 'square-outline'}
-                      size={t.iconSize.md}
-                      color={selected.has(f.id) ? t.colors.accent.aqua : t.colors.text.secondary}
-                    />
-                  ) : null}
-                  <View style={styles.rowBody}>
-                    <Text style={styles.rowTitle} numberOfLines={1}>
-                      {f.name}
-                    </Text>
-                    {!f.published ? <Text style={styles.draftCaption}>Draft</Text> : null}
-                    {f.location ? (
-                      <Text style={styles.rowHint} numberOfLines={1}>
-                        {f.location}
-                      </Text>
-                    ) : null}
-                  </View>
-                  {selectMode ? null : (
-                  <View style={styles.rowActions}>
-                    {(
-                      [
-                        { label: 'Edit', icon: 'create-outline', path: 'festival-edit', a11y: `Edit ${f.name}` },
-                        {
-                          label: 'Import',
-                          icon: 'cloud-upload-outline',
-                          path: 'lineup-import',
-                          a11y: `Import lineup for ${f.name}`,
-                        },
-                        { label: 'Map', icon: 'map-outline', path: 'festival-map', a11y: `Edit map for ${f.name}` },
-                        {
-                          label: 'Artists',
-                          icon: 'musical-notes-outline',
-                          path: 'festival-links',
-                          a11y: `Artists for ${f.name}`,
-                        },
-                        { label: 'Preview', icon: 'eye-outline', path: 'festival-preview', a11y: `Preview ${f.name}` },
-                      ] as const
-                    ).map((b) => (
-                      <TouchableOpacity
-                        key={b.label}
-                        style={styles.actionBtn}
-                        activeOpacity={0.7}
-                        onPress={() => router.push(`/admin/${b.path}?id=${f.id}`)}
-                        accessibilityRole="button"
-                        accessibilityLabel={b.a11y}
-                      >
-                        <Ionicons name={b.icon} size={t.iconSize.md} color={t.colors.accent.aqua} />
-                        <Text style={styles.actionText}>{b.label}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                  )}
-                </TouchableOpacity>
-              ))
-            ) : (
-              <View style={styles.row}>
-                <Text style={styles.rowHint}>No festivals</Text>
-              </View>
-            )}
-            <TouchableOpacity
-              style={[styles.row, styles.rowTopDivider]}
-              activeOpacity={0.7}
-              onPress={toggleArchived}
-              accessibilityRole="button"
-              accessibilityLabel={showArchived ? 'Hide archived' : 'Show archived'}
-            >
-              <View style={styles.rowBody}>
-                <Text style={styles.rowTitle}>{showArchived ? 'Hide archived' : 'Show archived'}</Text>
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          {restoreStatus ? (
-            <Text style={styles.rowHint} accessibilityRole="text" accessibilityLiveRegion="polite">
-              {restoreStatus}
-            </Text>
-          ) : null}
-
-          {showArchived ? (
-            <View style={styles.card}>
-              {archived.length > 0 ? (
-                archived.map((f, i) => (
-                  <View
-                    key={f.id}
-                    style={[styles.row, i < archived.length - 1 && styles.rowDivider]}
-                    accessibilityLabel={`Archived festival: ${f.name}`}
-                  >
-                    <View style={styles.rowBody}>
-                      <Text style={styles.rowTitle} numberOfLines={1}>
-                        {f.name}
-                      </Text>
-                      <Text style={styles.rowHint}>Deleted {timeAgoFromIso(f.deletedAt)}</Text>
-                    </View>
-                    <TouchableOpacity
-                      style={styles.restoreBtn}
-                      activeOpacity={0.7}
-                      disabled={restoringId === f.id}
-                      onPress={() => void onRestore(f)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Restore ${f.name}`}
-                    >
-                      <Text style={styles.restoreText}>Restore</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))
-              ) : (
-                <View style={styles.row}>
-                  <Text style={styles.rowHint}>No archived festivals.</Text>
-                </View>
-              )}
-            </View>
-          ) : null}
-
           {/* Admin actions — navigation into the destructive sub-screens. */}
           <SectionLabel>Admin actions</SectionLabel>
           <View style={styles.card}>
@@ -603,6 +503,169 @@ export default function AdminScreen() {
             <Text style={styles.webNoteLinkText}>festie.us/admin</Text>
             <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           </TouchableOpacity>
+
+          {/* Festivals — each row links to edit, lineup import, map, links and preview; Select mode bulk-archives. */}
+          <View style={styles.sectionHeader}>
+            <View style={styles.rowBody}>
+              <SectionLabel>Festivals</SectionLabel>
+            </View>
+            {festivals.length > 0 ? (
+              <TouchableOpacity
+                style={styles.textBtn}
+                activeOpacity={0.7}
+                onPress={selectMode ? exitSelectMode : () => setSelectMode(true)}
+                accessibilityRole="button"
+                accessibilityLabel={selectMode ? 'Done selecting festivals' : 'Select festivals'}
+              >
+                <Text style={styles.textBtnLabel}>{selectMode ? 'Done' : 'Select'}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <View style={styles.card}>
+            <TouchableOpacity
+              style={[styles.row, styles.rowDivider]}
+              activeOpacity={0.7}
+              onPress={() => router.push('/admin/festival-edit')}
+              accessibilityRole="button"
+              accessibilityLabel="New festival"
+            >
+              <Ionicons name="add-circle-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
+              <View style={styles.rowBody}>
+                <Text style={styles.rowTitle}>New festival</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
+            </TouchableOpacity>
+            {festivals.length > 0 ? (
+              festivals.map((f, i) => {
+                // Outside Select mode the row is a plain View: a tappable parent would hide the five action buttons from VoiceOver.
+                const rowStyle = [selectMode ? styles.row : styles.festivalRow, i < festivals.length - 1 && styles.rowDivider];
+                const body = (
+                  <>
+                    {selectMode ? (
+                      <Ionicons
+                        name={selected.has(f.id) ? 'checkbox' : 'square-outline'}
+                        size={t.iconSize.md}
+                        color={selected.has(f.id) ? t.colors.accent.aqua : t.colors.text.secondary}
+                      />
+                    ) : null}
+                    <View style={styles.rowBody}>
+                      <Text style={styles.rowTitle} numberOfLines={1}>
+                        {f.name}
+                      </Text>
+                      {!f.published ? <Text style={styles.draftCaption}>Draft</Text> : null}
+                      {f.location ? (
+                        <Text style={styles.rowHint} numberOfLines={1}>
+                          {f.location}
+                        </Text>
+                      ) : null}
+                    </View>
+                    {selectMode ? null : (
+                      <View style={styles.rowActions}>
+                        {(
+                          [
+                            { label: 'Edit', icon: 'create-outline', path: 'festival-edit', a11y: `Edit ${f.name}` },
+                            {
+                              label: 'Import',
+                              icon: 'cloud-upload-outline',
+                              path: 'lineup-import',
+                              a11y: `Import lineup for ${f.name}`,
+                            },
+                            { label: 'Map', icon: 'map-outline', path: 'festival-map', a11y: `Edit map for ${f.name}` },
+                            {
+                              label: 'Artists',
+                              icon: 'musical-notes-outline',
+                              path: 'festival-links',
+                              a11y: `Artists for ${f.name}`,
+                            },
+                            { label: 'Preview', icon: 'eye-outline', path: 'festival-preview', a11y: `Preview ${f.name}` },
+                          ] as const
+                        ).map((b) => (
+                          <TouchableOpacity
+                            key={b.label}
+                            style={styles.actionBtn}
+                            activeOpacity={0.7}
+                            onPress={() => router.push(`/admin/${b.path}?id=${f.id}`)}
+                            accessibilityRole="button"
+                            accessibilityLabel={b.a11y}
+                          >
+                            <Ionicons name={b.icon} size={t.iconSize.md} color={t.colors.accent.aqua} />
+                            <Text style={styles.actionText}>{b.label}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
+                  </>
+                );
+                return selectMode ? (
+                  <TouchableOpacity
+                    key={f.id}
+                    style={rowStyle}
+                    activeOpacity={0.7}
+                    onPress={() => onToggleFestival(f.id)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: selected.has(f.id) }}
+                    accessibilityLabel={`Select ${f.name}`}
+                  >
+                    {body}
+                  </TouchableOpacity>
+                ) : (
+                  <View key={f.id} style={rowStyle}>
+                    {body}
+                  </View>
+                );
+              })
+            ) : (
+              <View style={styles.row}>
+                <Text style={styles.rowHint}>No festivals</Text>
+              </View>
+            )}
+            <TouchableOpacity
+              style={[styles.row, styles.rowTopDivider]}
+              activeOpacity={0.7}
+              onPress={toggleArchived}
+              accessibilityRole="button"
+              accessibilityLabel={showArchived ? 'Hide archived' : 'Show archived'}
+            >
+              <View style={styles.rowBody}>
+                <Text style={styles.rowTitle}>{showArchived ? 'Hide archived' : 'Show archived'}</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+
+          {showArchived ? (
+            <View style={styles.card}>
+              {archived.length > 0 ? (
+                archived.map((f, i) => (
+                  <View
+                    key={f.id}
+                    style={[styles.row, i < archived.length - 1 && styles.rowDivider]}
+                    accessibilityLabel={`Archived festival: ${f.name}`}
+                  >
+                    <View style={styles.rowBody}>
+                      <Text style={styles.rowTitle} numberOfLines={1}>
+                        {f.name}
+                      </Text>
+                      <Text style={styles.rowHint}>Deleted {timeAgoFromIso(f.deletedAt)}</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.restoreBtn}
+                      activeOpacity={0.7}
+                      disabled={restoringId === f.id}
+                      onPress={() => void onRestore(f)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Restore ${f.name}`}
+                    >
+                      <Text style={styles.restoreText}>Restore</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))
+              ) : (
+                <View style={styles.row}>
+                  <Text style={styles.rowHint}>No archived festivals.</Text>
+                </View>
+              )}
+            </View>
+          ) : null}
 
           {/* Recent admin activity — five rows, the rest on the audit screen */}
           <SectionLabel>Recent admin activity</SectionLabel>
@@ -762,6 +825,7 @@ export default function AdminScreen() {
             ) : null}
           </View>
         </ScrollView>
+        </>
       )}
 
       <SelectionBar
@@ -816,8 +880,25 @@ const useStyles = makeStyles((t) => ({
     maxWidth: 600,
     alignSelf: 'center',
     paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[4],
     paddingBottom: t.spacing[6],
     gap: t.spacing[2],
+  },
+  notice: {
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
+    marginTop: t.spacing[2],
+    paddingHorizontal: t.spacing[4],
+    paddingVertical: t.spacing[3],
+    backgroundColor: t.colors.bg.secondary,
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.accent.aqua,
+  },
+  noticeText: {
+    ...typeStyle('body'),
+    color: t.colors.text.primary,
   },
   card: {
     backgroundColor: t.colors.bg.secondary,

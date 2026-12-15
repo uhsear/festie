@@ -7,7 +7,7 @@ import {
   TextInput,
   RefreshControl,
   Pressable,
-  Alert,
+  type ScrollViewInstance,
 } from 'react-native';
 import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,6 +35,7 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import SectionLabel from '../../components/SectionLabel';
+import { useNoticeScroll } from '../../components/admin';
 
 /**
  * Admin Audit Log — filtered, cursor-paginated view of GET /admin/audit.
@@ -87,6 +88,12 @@ export default function AdminAuditScreen() {
   // Expanded row ids
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
+  // The type chips sit behind one row, so the first entry is not pushed below the fold.
+  const [typeOpen, setTypeOpen] = useState(false);
+  // Export result notice; a fresh object per notice so it is spoken on iOS as well.
+  const [exportNotice, setExportNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const listRef = useNoticeScroll<ScrollViewInstance>(exportNotice);
+
   const fetchAudit = useCallback(async (cursor: string | null, query: string, auditScope: AuditScope) => {
     setError(null);
     try {
@@ -112,6 +119,8 @@ export default function AdminAuditScreen() {
     }
     let cancelled = false;
     setLoading(true);
+    // Another page, scope or filter must never show the previous rows under a failed load.
+    setEntries([]);
     fetchAudit(currentCursor, applied, scope).finally(() => {
       if (!cancelled) setLoading(false);
     });
@@ -163,8 +172,9 @@ export default function AdminAuditScreen() {
   const handleExport = useCallback(async () => {
     if (exporting) return;
     setExporting(true);
+    setExportNotice(null);
     try {
-      const { csv, rows, capped } = await exportAuditCsv({ scope, ...parsed.filters });
+      const { csv, capped } = await exportAuditCsv({ scope, ...parsed.filters });
       const file = new File(Paths.cache, `festie-audit-${new Date().toISOString().slice(0, 10)}.csv`);
       file.create({ overwrite: true });
       file.write(csv);
@@ -174,26 +184,32 @@ export default function AdminAuditScreen() {
           UTI: 'public.comma-separated-values-text',
           dialogTitle: 'Export audit log',
         });
-        Alert.alert(
-          'Audit log exported',
-          capped ? 'Exported the newest 1,000 rows. Narrow the filters to export older rows.' : `Exported ${rows} rows.`,
-        );
+        // The share sheet is its own confirmation; only the 1,000-row cap needs saying.
+        if (capped) {
+          setExportNotice({
+            text: 'Exported the newest 1,000 rows. Narrow the filters to export older rows.',
+            error: false,
+          });
+        }
       } else {
-        Alert.alert('Sharing unavailable', 'File sharing is not available on this device.');
+        setExportNotice({ text: 'Sharing unavailable. File sharing is not available on this device.', error: true });
       }
     } catch {
-      Alert.alert("Couldn't export the audit log. Try again.");
+      setExportNotice({ text: "Couldn't export the audit log. Check your connection and try again.", error: true });
     } finally {
       setExporting(false);
     }
   }, [exporting, scope, parsed.filters]);
+
+  const scrollToTop = useCallback(() => listRef.current?.scrollTo({ y: 0, animated: false }), [listRef]);
 
   const goNext = useCallback(() => {
     if (!nextCursor) return;
     cursorStack.current = [...cursorStack.current, currentCursor ?? ''];
     setIsPrevAvailable(true);
     setCurrentCursor(nextCursor);
-  }, [nextCursor, currentCursor]);
+    scrollToTop();
+  }, [nextCursor, currentCursor, scrollToTop]);
 
   const goPrev = useCallback(() => {
     const stack = cursorStack.current;
@@ -202,7 +218,8 @@ export default function AdminAuditScreen() {
     cursorStack.current = stack.slice(0, -1);
     setIsPrevAvailable(stack.length > 1);
     setCurrentCursor(prev === '' ? null : prev);
-  }, []);
+    scrollToTop();
+  }, [scrollToTop]);
 
   const toggleExpand = useCallback((id: string) => {
     setExpandedIds((prev) => {
@@ -217,6 +234,7 @@ export default function AdminAuditScreen() {
   }, []);
 
   const hasActiveFilters = parsed.tokens.length > 0;
+  const activeTypeLabel = AUDIT_ACTION_FILTERS.find((c) => c.prefix === (parsed.filters.action ?? ''))?.label ?? 'Custom';
 
   if (!isAdmin) {
     return (
@@ -233,7 +251,26 @@ export default function AdminAuditScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: true, title: 'Audit log' }} />
+      <Stack.Screen
+        options={{
+          headerShown: true,
+          title: 'Audit log',
+          headerRight: () => (
+            <TouchableOpacity
+              style={styles.headerButton}
+              onPress={handleExport}
+              disabled={exporting}
+              accessibilityRole="button"
+              accessibilityLabel="Export CSV"
+              accessibilityHint="Exports the rows that match your filters, up to 1,000"
+            >
+              <Text style={[styles.headerButtonText, exporting && styles.filterApplyBtnDisabled]}>
+                {exporting ? 'Exporting…' : 'Export'}
+              </Text>
+            </TouchableOpacity>
+          ),
+        }}
+      />
 
       {total !== null ? (
         <Text style={styles.headerSubtitle} numberOfLines={1}>
@@ -241,7 +278,7 @@ export default function AdminAuditScreen() {
         </Text>
       ) : null}
 
-      <View style={styles.scopeRow} accessibilityRole="tablist">
+      <View style={[styles.scopeRow, total === null && styles.scopeRowFirst]} accessibilityRole="tablist">
         {(['admin', 'user'] as const).map((value) => {
           const active = scope === value;
           return (
@@ -261,6 +298,7 @@ export default function AdminAuditScreen() {
       </View>
 
       <ScrollView
+        ref={listRef}
         contentContainerStyle={[
           styles.scroll,
           { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) },
@@ -284,6 +322,15 @@ export default function AdminAuditScreen() {
           placeholder="actor:sam action:festival.*"
           onSubmitEditing={applySearch}
         />
+        {exportNotice ? (
+          <Text
+            style={exportNotice.error ? styles.searchError : styles.rowHint}
+            accessibilityRole={exportNotice.error ? 'alert' : 'text'}
+            accessibilityLiveRegion="polite"
+          >
+            {exportNotice.text}
+          </Text>
+        ) : null}
         {submitErrors.map((message) => (
           <Text key={message} style={styles.searchError} accessibilityLiveRegion="polite">
             {message}
@@ -306,6 +353,17 @@ export default function AdminAuditScreen() {
             ))}
           </View>
         )}
+        <TouchableOpacity
+          style={styles.typeRow}
+          onPress={() => setTypeOpen((v) => !v)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: typeOpen }}
+          accessibilityLabel={`Filter by type, ${activeTypeLabel}`}
+        >
+          <Text style={styles.scopeLabel}>{`Filter by type: ${activeTypeLabel}`}</Text>
+          <Ionicons name={typeOpen ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.muted} />
+        </TouchableOpacity>
+        {typeOpen ? (
         <View style={styles.chipWrap} accessibilityLabel="Filter by action type">
           {AUDIT_ACTION_FILTERS.map((chip) => {
             const active = (parsed.filters.action ?? '') === chip.prefix;
@@ -322,22 +380,12 @@ export default function AdminAuditScreen() {
             );
           })}
         </View>
-        <TouchableOpacity
-          style={[styles.scopeBtn, exporting && styles.filterApplyBtnDisabled]}
-          onPress={handleExport}
-          disabled={exporting}
-          accessibilityRole="button"
-          accessibilityLabel="Export CSV"
-          accessibilityHint="Exports the rows that match your filters, up to 1,000"
-        >
-          <Text style={styles.scopeLabel}>{exporting ? 'Exporting…' : 'Export CSV'}</Text>
-        </TouchableOpacity>
-        <Text style={styles.rowHint}>Exports the rows that match your filters, up to 1,000.</Text>
+        ) : null}
       </View>
 
         {loading ? (
           <LoadingState label="Loading audit log" />
-        ) : error ? (
+        ) : error && entries.length === 0 ? (
           <LoadErrorState
             title="Couldn't load audit log"
             message={error}
@@ -345,6 +393,11 @@ export default function AdminAuditScreen() {
           />
         ) : (
           <>
+            {error ? (
+              <Text style={styles.searchError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                {`${error} Pull down to try again.`}
+              </Text>
+            ) : null}
             <SectionLabel>
               {entries.length > 0
                 ? `${entries.length} entries${isPrevAvailable || nextCursor ? ' (page)' : ''}`
@@ -374,7 +427,7 @@ export default function AdminAuditScreen() {
                         style={[styles.row, !isLast && styles.rowDivider]}
                         onPress={() => toggleExpand(entry.id)}
                         accessibilityRole="button"
-                        accessibilityLabel={`${auditActionLabel(entry.action)}${entry.status !== 'success' ? ' (failed)' : ''} by ${entry.actorUsername ?? 'System'}, ${timeAgoFromIso(entry.createdAt)}. ${isExpanded ? 'Collapse' : 'Expand'} details.`}
+                        accessibilityLabel={`${auditActionLabel(entry.action)}${entry.status !== 'success' ? ' (failed)' : ''} by ${entry.actorUsername ?? 'System'}${entry.targetLabel ? `, ${entry.targetLabel}` : ''}, ${timeAgoFromIso(entry.createdAt)}. ${isExpanded ? 'Collapse' : 'Expand'} details.`}
                         accessibilityState={{ expanded: isExpanded }}
                       >
                         <View style={styles.rowBody}>
@@ -578,7 +631,32 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
     paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[4],
     paddingBottom: t.spacing[2],
+  },
+  scopeRowFirst: {
+    paddingTop: t.spacing[4],
+  },
+  headerButton: {
+    minHeight: 44,
+    minWidth: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerButtonText: {
+    ...typeStyle('label', 600),
+    color: t.colors.accent.aqua,
+  },
+  typeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 44,
+    paddingHorizontal: t.spacing[4],
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.secondary,
   },
   scopeRow: {
     flexDirection: 'row',
