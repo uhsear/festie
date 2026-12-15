@@ -234,6 +234,9 @@ export const sosRaiseSchema = z
   })
   .strip();
 
+// SOS location: the raiser's late fix for an SOS already sent (send first, locate later).
+export const sosLocationSchema = z.object({ position: sosPositionSchema }).strip();
+
 // SOS clear: the raiser ("I'm safe") or any crew member dismisses an SOS. The
 // actor is req.user; the crew is the path param; `raiserId` names whose SOS to
 // clear and defaults to the caller.

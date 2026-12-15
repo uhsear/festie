@@ -417,6 +417,7 @@ const ALLOWLIST: Record<string, string> = {
   'POST /api/v1/crews/{crewId}/reform': 'undocumented: public route not yet in the spec',
   'POST /api/v1/crews/{crewId}/rides/{itemId}/seat': 'undocumented: public route not yet in the spec',
   'POST /api/v1/crews/{crewId}/sos': 'undocumented: public route not yet in the spec',
+  'POST /api/v1/crews/{crewId}/sos/location': 'undocumented: public route not yet in the spec',
   'POST /api/v1/crews/{crewId}/sos/clear': 'undocumented: public route not yet in the spec',
   'POST /api/v1/crews/{crewId}/sos/seen': 'undocumented: public route not yet in the spec',
   'POST /api/v1/csp-report': 'internal: out of the public spec on purpose',

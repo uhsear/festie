@@ -58,6 +58,7 @@ import type {
   SosRaisedPayload,
   SosClearedPayload,
   SosSeenPayload,
+  SosLocationPayload,
   CrewPhotoAlbumUpdatedPayload,
 } from '../types/socket-events';
 
@@ -218,6 +219,12 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       useLiveLocationStore.getState().applySosSeen(data.raiserId, data.seenBy);
     };
 
+    const handleSosLocation = (data: SosLocationPayload) => {
+      if (data.crewId !== getActiveCrewId()) return;
+      if (useModerationStore.getState().isBlocked(data.userId)) return;
+      useLiveLocationStore.getState().applySosLocation(data.userId, data.position);
+    };
+
     // Written straight to the store, like sos:seen: the album link lives on the crew record.
     const handlePhotoAlbumUpdated = (data: CrewPhotoAlbumUpdatedPayload) => {
       useCrewStore.getState().applyPhotoAlbumUpdate(data.crewId, { photoAlbumUrl: data.photoAlbumUrl });
@@ -248,6 +255,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     socket.on('sos:raised', handleSosRaised);
     socket.on('sos:cleared', handleSosCleared);
     socket.on('sos:seen', handleSosSeen);
+    socket.on('sos:location', handleSosLocation);
 
     // ── Crew room lifecycle ─────────────────────────────────────────────────
     // Join on connect AND immediately (the socket may already be connected when
@@ -303,6 +311,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       socket.off('sos:raised', handleSosRaised);
       socket.off('sos:cleared', handleSosCleared);
       socket.off('sos:seen', handleSosSeen);
+      socket.off('sos:location', handleSosLocation);
       socket.off('connect', handleConnect);
 
       // Cancel pending debounced reloads.

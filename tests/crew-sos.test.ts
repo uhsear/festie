@@ -129,6 +129,9 @@ function makeFakeRedis() {
       hashes.get(key)!.set(field, value);
       return 1;
     },
+    async hget(key: string, field: string) {
+      return hashes.get(key)?.get(field) ?? null;
+    },
     async hdel(key: string, field: string) {
       return hashes.get(key)?.delete(field) ? 1 : 0;
     },
@@ -1016,5 +1019,79 @@ describe('lib/schemas — pollCreate setRefs and sosClear', () => {
   test('sosClear keeps a trimmed raiserId and strips unknown keys', () => {
     assert.deepEqual(schemas.sosClear.parse({ raiserId: ' user-a ', extra: 1 }), { raiserId: 'user-a' });
     assert.deepEqual(schemas.sosClear.parse({}), {});
+  });
+});
+
+// =====================================================================
+//  POST /:crewId/sos/location — send first, locate later (R4-124)
+// =====================================================================
+describe('routes/crew-sos.ts — POST /:crewId/sos/location', () => {
+  const raised = (userId: string) =>
+    JSON.stringify({ _v: 1, crewId: 'crew-1', userId, username: 'testuser', raisedAt: new Date().toISOString() });
+
+  test('the raiser adds a coarse position to their active SOS and the crew is told', async () => {
+    const redis = makeFakeRedis();
+    await redis.hset('sos:raisers:crew-1', 'user-1', raised('user-1'));
+    const ioObj = makeIo();
+    const { app, deps } = await buildApp({ redis, io: ioObj });
+
+    const res = await request(app).post('/crew-1/sos/location').send({ position: { ...VALID_POSITION, lat: 41.884251 } });
+
+    assert.equal(res.status, 200);
+    const stored = JSON.parse(redis.hashes.get('sos:raisers:crew-1')!.get('user-1')!);
+    assert.equal(stored.position.lat, 41.8843);
+    assert.equal(stored.username, 'testuser');
+    const [event, payload] = (ioObj._emit.mock.calls as any[])[0].arguments;
+    assert.equal(event, 'sos:location');
+    assert.equal(payload.userId, 'user-1');
+    assert.equal(payload.position.lat, 41.8843);
+    assert.equal((deps._notificationService.send as any).mock.calls.length, 0, 'no second push');
+  });
+
+  test('a caller with no active SOS gets 409 and nothing is broadcast', async () => {
+    const redis = makeFakeRedis();
+    await redis.hset('sos:raisers:crew-1', 'user-a', raised('user-a'));
+    const ioObj = makeIo();
+    const { app } = await buildApp({ redis, io: ioObj });
+
+    const res = await request(app).post('/crew-1/sos/location').send({ position: VALID_POSITION });
+
+    assert.equal(res.status, 409);
+    assert.equal(JSON.parse(redis.hashes.get('sos:raisers:crew-1')!.get('user-a')!).position, undefined);
+    assert.equal(ioObj._emit.mock.calls.length, 0);
+  });
+
+  test('a non-member gets 403', async () => {
+    const redis = makeFakeRedis();
+    const { app } = await buildApp({
+      redis,
+      stores: { crews: { getMember: mock.fn(async () => null) } },
+    });
+    const res = await request(app).post('/crew-1/sos/location').send({ position: VALID_POSITION });
+    assert.equal(res.status, 403);
+  });
+
+  test('an invalid latitude gets 400', async () => {
+    const redis = makeFakeRedis();
+    await redis.hset('sos:raisers:crew-1', 'user-1', raised('user-1'));
+    const { app } = await buildApp({ redis });
+    const res = await request(app).post('/crew-1/sos/location').send({ position: { ...VALID_POSITION, lat: 91 } });
+    assert.equal(res.status, 400);
+  });
+
+  test('a body without a position gets 400', async () => {
+    const { app } = await buildApp({ redis: makeFakeRedis() });
+    const res = await request(app).post('/crew-1/sos/location').send({});
+    assert.equal(res.status, 400);
+  });
+
+  test('members the raiser blocked are left out of the broadcast', async () => {
+    const redis = makeFakeRedis();
+    await redis.hset('sos:raisers:crew-1', 'user-1', raised('user-1'));
+    const ioObj = makeIo();
+    const { app } = await buildApp({ redis, io: ioObj, blockedIds: ['user-9'] });
+    const res = await request(app).post('/crew-1/sos/location').send({ position: VALID_POSITION });
+    assert.equal(res.status, 200);
+    assert.deepEqual((ioObj._except.mock.calls as any[])[0].arguments[0], ['user:user-9']);
   });
 });

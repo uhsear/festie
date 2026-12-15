@@ -4,7 +4,7 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { AlertCircle } from 'lucide-react';
-import { raiseSos, sosErrorMessage, isApiClientError } from '@festie/shared';
+import { raiseSos, updateSosLocation, sosErrorMessage, isApiClientError } from '@festie/shared';
 import { toSosPosition } from '@festie/shared/services';
 import { SOS_CONTROL } from '@festie/shared/constants';
 import type { SosPosition } from '@festie/shared/services';
@@ -24,10 +24,10 @@ const HINT_MS = 2500;
 const RING_R = 29;
 const RING_LENGTH = 2 * Math.PI * RING_R;
 
-// Best-effort one-shot fix to attach to the SOS so the crew can actually find
-// the person. Never blocks the raise: a cached fix returns at once and the whole
-// wait is capped at SOS_FIX_BUDGET_MS, because the geolocation timeout only
-// starts after the permission prompt is answered. Matches mobile's budget.
+// Best-effort one-shot fix so the crew can actually find the person. The SOS is sent
+// first and the fix follows as a location update (owner decision R4-124), so this never
+// delays the raise. The whole wait is capped at SOS_FIX_BUDGET_MS, because the
+// geolocation timeout only starts after the permission prompt is answered.
 const SOS_FIX_BUDGET_MS = 4_000;
 const SOS_MESSAGE_MAX = 280;
 function oneShotPosition(): Promise<SosPosition | undefined> {
@@ -110,18 +110,31 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
     opened.current = false;
   }
 
+  // Same honesty as mobile: without a fix the crew was alerted but cannot see where.
+  async function addLocation() {
+    const position = await oneShotPosition();
+    if (!position) {
+      toast('SOS sent without your location. Your crew was alerted; tell them where you are.', 'warning');
+      return;
+    }
+    try {
+      await updateSosLocation(crewId, position);
+      toast('Location added to your SOS', 'success');
+    } catch {
+      toast('SOS sent without your location. Your crew was alerted; tell them where you are.', 'warning');
+    }
+  }
+
   async function send() {
     if (busy) return;
     setBusy(true);
     try {
-      const position = await oneShotPosition();
       const text = message.trim();
-      await raiseSos(crewId, { ...(text ? { message: text } : {}), ...(position ? { position } : {}) });
-      // Same honesty as mobile: without a fix the crew was alerted but cannot see where.
-      if (position) toast('SOS sent to your crew', 'success');
-      else toast('SOS sent without your location. Your crew was alerted; tell them where you are.', 'warning');
+      await raiseSos(crewId, text ? { message: text } : {});
+      toast('SOS sent. Adding your location…', 'success');
       setOpen(false);
       setMessage('');
+      void addLocation();
     } catch (err) {
       toast(sosErrorMessage(err, 'send'), 'error');
       // 429: the user's own SOS is already showing, so the dialog has nothing left to do.

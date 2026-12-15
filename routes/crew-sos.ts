@@ -7,7 +7,7 @@ import type { Request, Response } from 'express';
 import type { z } from 'zod';
 
 import type { RouteDeps } from '../lib/types';
-import type { crewIdParams, sosClearSchema, sosRaiseSchema, sosSeenSchema } from '../lib/schemas';
+import type { crewIdParams, sosClearSchema, sosLocationSchema, sosRaiseSchema, sosSeenSchema } from '../lib/schemas';
 import {
   SOS_RAISE_LIMIT,
   SOS_RAISE_MIN_GAP,
@@ -15,6 +15,7 @@ import {
   listActiveSos,
   isSosActive,
   markSosSeen,
+  updateSosPosition,
   listSosSeen,
   clearSosSeen,
 } from '../lib/rate-limiting.js';
@@ -38,8 +39,9 @@ import { coarse, createSosRaiser } from '../lib/sos-raise.js';
  * A check-in timer (routes/crew-checkin.ts) also keeps one coarse position in
  * Redis until the timer ends plus one hour, so a missed timer can raise an SOS.
  *
- * Four endpoints, mounted by routes/crews.ts alongside status/meeting-point:
+ * Five endpoints, mounted by routes/crews.ts alongside status/meeting-point:
  *   POST /:crewId/sos        — raise an SOS (side effects in lib/sos-raise.ts)
+ *   POST /:crewId/sos/location — add the raiser's late fix to their active SOS; broadcasts `sos:location`, no second push
  *   POST /:crewId/sos/clear  — clear one raiser's SOS ("I'm safe" or any crew member)
  *   POST /:crewId/sos/seen   — ack that the caller saw a raiser's SOS; broadcasts `sos:seen`
  *   GET  /:crewId/sos        — the active SOS entries with `seenBy`, for clients that join late
@@ -138,6 +140,46 @@ export default function createCrewSosRoutes(deps: RouteDeps) {
       } catch (err) {
         log.error('sos raise failed', { error: (err as Error).message, crewId: (req.validatedParams as any)?.crewId });
         return sendError(res, 500, 'Failed to raise SOS', ErrorCodes.INTERNAL_ERROR);
+      }
+    },
+  );
+
+  // ── POST /:crewId/sos/location — late fix for the caller's own SOS ──
+  // The SOS goes out at once without waiting for GPS; the fix follows here. It only
+  // ever updates the caller's own active SOS and sends no second push.
+  router.post(
+    '/:crewId/sos/location',
+    userAuth,
+    rateLimit(10, 'crew-sos-location'),
+    validateParams(schemas.crewIdParams),
+    crewMember,
+    validate(schemas.sosLocation),
+    async (req: Request, res: Response) => {
+      try {
+        const params = req.validatedParams as z.infer<typeof crewIdParams>;
+        const body = req.validatedBody as z.infer<typeof sosLocationSchema>;
+        const crewId = sanitizeIdentifier(params.crewId);
+        const userId = req.user.userId;
+        const position = {
+          lat: coarse(body.position.lat),
+          lng: coarse(body.position.lng),
+          accuracy: body.position.accuracy,
+          capturedAt: body.position.capturedAt,
+        };
+
+        // Redis unknown (down) fails open, as clear does: the raiser's own fix still reaches the crew.
+        const updated = await updateSosPosition(redis, crewId, userId, position);
+        if ('active' in updated && updated.active === false) {
+          return sendError(res, 409, 'No active SOS to add a location to', ErrorCodes.ALREADY_EXISTS);
+        }
+
+        const blockedIds = await raiserBlockedIds(crewId, userId);
+        if (emitter) emitter.toCrew(crewId, 'sos:location', { _v: 1, crewId, userId, position }, blockedIds);
+        log.info('crew:sos-location', { crewId, userId });
+        return sendSuccess(res, { code: 'OK' });
+      } catch (err) {
+        log.error('sos location failed', { error: (err as Error).message, crewId: (req.validatedParams as any)?.crewId });
+        return sendError(res, 500, 'Failed to add SOS location', ErrorCodes.INTERNAL_ERROR);
       }
     },
   );
