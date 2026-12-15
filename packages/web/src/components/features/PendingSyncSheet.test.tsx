@@ -214,4 +214,18 @@ describe('PendingSyncSheet', () => {
     await act(async () => finishers.forEach((f) => f()));
     expect(onClose).toHaveBeenCalled();
   });
+  it('shows a Retrying state, not "0 changes", while the list is empty and a retry drains', async () => {
+    const user = userEvent.setup();
+    const processQueue = vi.fn(() => new Promise<void>(() => {}));
+    const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue };
+    setStoreState([item({ clientId: 'a' })]);
+    const { rerender } = renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, queue);
+    await user.click(screen.getByText('Retry all'));
+    setStoreState([]);
+    rerender(<OfflineQueueContext.Provider value={queue}><PendingSyncSheet onClose={vi.fn()} /></OfflineQueueContext.Provider>);
+    expect(screen.getByText('Retrying your changes')).toBeTruthy();
+    expect(screen.queryByText(/0 changes/)).toBeNull();
+    expect(screen.queryByText('Dismiss all')).toBeNull();
+  });
+
 });

@@ -66,6 +66,8 @@ export default function Sheet({
           onCloseAutoFocus={returnFocus.onCloseAutoFocus}
           className={cn(
             'fixed bottom-0 inset-x-0 z-[var(--z-modal)] rounded-t-2xl bg-bg-primary border-t border-border-light',
+            // At lg every sheet is a centred 420px panel, not a full-width bar.
+            'lg:bottom-auto lg:inset-x-auto lg:top-1/2 lg:left-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2 lg:w-[min(420px,calc(100vw-2rem))] lg:rounded-2xl lg:border lg:border-border-light',
             'shadow-2xl p-5 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-4 max-h-[90dvh] overflow-y-auto flex flex-col outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua',
             className,
           )}
