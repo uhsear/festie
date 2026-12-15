@@ -616,7 +616,7 @@ export default function FestivalEditForm({
                   <input
                     type="text"
                     placeholder="Stage name"
-                    aria-label="Stage name"
+                    aria-label={`Stage ${i + 1} name`}
                     aria-invalid={stageIssues.length ? true : undefined}
                     value={stage.name}
                     onChange={(e) => handleStageName(i, e.target.value)}

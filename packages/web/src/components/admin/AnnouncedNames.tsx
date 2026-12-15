@@ -26,6 +26,8 @@ import Checkbox from '../ui/Checkbox';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Dialog from '../ui/Dialog';
 import Radio from '../ui/Radio';
+import Select from '../ui/Select';
+import Textarea from '../ui/Textarea';
 import ArtistSlotMatch from './ArtistSlotMatch';
 import type { SlotMatch } from './ArtistSlotMatch';
 
@@ -539,25 +541,25 @@ export default function AnnouncedNames<D extends FormDay>({
                     value={entry.displayName ?? ''}
                     onCommit={(v) => patch(index, { displayName: v.trim() || null })}
                   />
-                  <select
+                  <Select
                     aria-label={`Tier for ${label}`}
                     value={entry.tier ?? ''}
                     onChange={(e) => patch(index, { tier: e.target.value ? Number(e.target.value) : null })}
-                    className={FIELD}
+                    className="w-auto"
                   >
                     <option value="">No tier</option>
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((t) => <option key={t} value={t}>Tier {t}</option>)}
-                  </select>
-                  <select
+                  </Select>
+                  <Select
                     aria-label={`Day for ${label}`}
                     value={entry.dayDate ?? ''}
                     onChange={(e) => patch(index, { dayDate: e.target.value || null })}
-                    className={FIELD}
+                    className="w-auto"
                   >
                     <option value="">Day TBA</option>
                     {dayGone && <option value={entry.dayDate!}>Day removed ({entry.dayDate})</option>}
                     {datedDays.map((d) => <option key={d.date} value={d.date}>{d.label || d.date}</option>)}
-                  </select>
+                  </Select>
                   <Checkbox
                     label="Cancelled"
                     className="text-xs"
@@ -614,7 +616,7 @@ export default function AnnouncedNames<D extends FormDay>({
         description="One name per line. 'A b2b B' is one line with two artists. To show a different name on the poster, add it after a bar. Start a tier with a # heading."
       >
         <div className="space-y-3">
-          <textarea
+          <Textarea
             aria-label={jsonMode ? 'Lineup JSON' : 'Names'}
             rows={8}
             value={text}
@@ -623,7 +625,7 @@ export default function AnnouncedNames<D extends FormDay>({
               setSameAs({});
               setConfirmRemoval(false);
             }}
-            className={`${FIELD} w-full font-mono`}
+            className="w-full font-mono"
           />
           {dialog === 'paste' && (
             <>
@@ -640,10 +642,10 @@ export default function AnnouncedNames<D extends FormDay>({
               </fieldset>
               <label className="flex flex-col gap-1 text-xs text-text-muted">
                 Day
-                <select aria-label="Paste for day" value={dayDate} onChange={(e) => setDayDate(e.target.value)} className={FIELD}>
+                <Select aria-label="Paste for day" value={dayDate} onChange={(e) => setDayDate(e.target.value)} className="w-auto">
                   <option value="">No day (TBA)</option>
                   {datedDays.map((d) => <option key={d.date} value={d.date}>{d.label || d.date}</option>)}
-                </select>
+                </Select>
               </label>
             </>
           )}
@@ -731,17 +733,17 @@ export default function AnnouncedNames<D extends FormDay>({
             <>
               <label className="flex flex-col gap-1 text-xs text-text-muted">
                 Day
-                <select aria-label="Copy to day" value={copyDay} onChange={(e) => setCopyDay(e.target.value)} className={FIELD}>
+                <Select aria-label="Copy to day" value={copyDay} onChange={(e) => setCopyDay(e.target.value)} className="w-auto">
                   <option value="">Choose a day</option>
                   {days.map((d, i) => <option key={i} value={i}>{d.label || d.date || `Day ${i + 1}`}</option>)}
-                </select>
+                </Select>
               </label>
               <label className="flex flex-col gap-1 text-xs text-text-muted">
                 Stage
-                <select aria-label="Copy to stage" value={copyStage} onChange={(e) => setCopyStage(e.target.value)} className={FIELD}>
+                <Select aria-label="Copy to stage" value={copyStage} onChange={(e) => setCopyStage(e.target.value)} className="w-auto">
                   <option value="">Choose a stage</option>
                   {stages.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
-                </select>
+                </Select>
               </label>
             </>
           )}
