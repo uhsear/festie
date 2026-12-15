@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
+import AppPressable from '../AppPressable';
 import DialogShell from '../DialogShell';
 import { LabeledTextInput } from './AdminFields';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
@@ -53,10 +54,10 @@ export default function PromptDialog({
         {message ? <Text style={styles.message}>{message}</Text> : null}
         <LabeledTextInput label={label} value={value} onChangeText={setValue} placeholder={placeholder} maxLength={maxLength} multiline />
         <View style={styles.actions}>
-          <TouchableOpacity style={[styles.button, styles.cancelButton]} onPress={onCancel} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Cancel">
+          <AppPressable style={[styles.button, styles.cancelButton]} onPress={onCancel} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Cancel">
             <Text style={styles.cancelLabel}>Cancel</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+          </AppPressable>
+          <AppPressable
             style={[styles.button, destructive ? styles.confirmDanger : styles.confirmPrimary, blocked ? styles.disabled : null]}
             onPress={() => onConfirm(value.trim())}
             disabled={blocked}
@@ -66,7 +67,7 @@ export default function PromptDialog({
             accessibilityState={{ disabled: blocked }}
           >
             <Text style={destructive ? styles.confirmDangerLabel : styles.confirmPrimaryLabel}>{confirmLabel}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       </ScrollView>
     </DialogShell>
