@@ -12,6 +12,7 @@ import {
   nextIntroStep,
 } from '@festie/shared/utils';
 import type { IntroCrewChoice, IntroStepKey } from '@festie/shared/utils';
+import RovingGroup from '../ui/RovingGroup';
 import IntroLineup from './IntroLineup';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
@@ -109,12 +110,17 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
     };
   }, [visible]);
 
+  const [advancing, setAdvancing] = useState(false);
   const handleNext = useCallback(async () => {
+    if (advancing) return;
     if (stepKey === 'festival' && selectedId && selectedId !== currentFestival?.id) {
+      setAdvancing(true);
       try {
         await selectFestival(selectedId);
       } catch (err) {
         toastError(err, "Couldn't open that festival. Pick it from the festival menu.");
+      } finally {
+        setAdvancing(false);
       }
     }
     const next = nextIntroStep(steps, stepKey);
@@ -123,7 +129,7 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
       // The focused Next button may unmount on the last step; the card keeps focus inside the dialog.
       cardRef.current?.focus();
     }
-  }, [stepKey, steps, selectedId, currentFestival?.id, selectFestival, toastError]);
+  }, [advancing, stepKey, steps, selectedId, currentFestival?.id, selectFestival, toastError]);
 
   const handleCrewChoice = (choice: IntroCrewChoice) => {
     const { start, needsAccount } = introCrewAction(choice, !!user);
@@ -196,7 +202,12 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
             <p className="text-sm text-text-secondary leading-relaxed max-w-xs mb-4">
               {ONBOARDING_COPY.festival.description}
             </p>
-            <div className="flex w-full flex-col gap-2 mb-6">
+            <RovingGroup
+              itemRole="radio"
+              role="radiogroup"
+              aria-label={ONBOARDING_COPY.festival.title}
+              className="flex w-full flex-col gap-2 mb-6"
+            >
               {choices.map((f) => {
                 const selected = f.id === selectedId;
                 const dates = formatFestivalDateRange(f.startDate, f.endDate);
@@ -204,7 +215,8 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
                   <button
                     key={f.id}
                     type="button"
-                    aria-pressed={selected}
+                    role="radio"
+                    aria-checked={selected}
                     onClick={() => setPickedId(f.id)}
                     className={cn(
                       'flex w-full items-center gap-3 rounded-lg border px-3 py-2 min-h-[52px] text-left cursor-pointer',
@@ -219,7 +231,7 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
                   </button>
                 );
               })}
-            </div>
+            </RovingGroup>
           </>
         )}
         {isGoing && (
@@ -286,7 +298,7 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
             {ONBOARDING_COPY.skip}
           </Button>
           {!isGoing && (
-            <Button variant="primary" size="md" className="flex-1" onClick={() => void handleNext()}>
+            <Button variant="primary" size="md" className="flex-1" disabled={advancing} onClick={() => void handleNext()}>
               <span className="flex items-center gap-1">
                 {ONBOARDING_COPY.next}
                 <ChevronRight className="w-4 h-4" />
