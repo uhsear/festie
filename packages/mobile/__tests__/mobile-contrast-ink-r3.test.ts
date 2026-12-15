@@ -15,7 +15,7 @@ describe('mobile contrast design sweep round 3 source guards', () => {
 
   it('stage header text is contrast-fixed while dot and border keep the raw colour', () => {
     const src = read('components/TimelineView.tsx');
-    expect(src).toContain('color: ensureStageTextContrast(stageColor, t.colors.bg.primary)');
+    expect(src).toContain('color: ensureStageTextContrast(stageColor, t.colors.bg.sticky)');
     expect(src).toContain('backgroundColor: stageColor');
   });
 
