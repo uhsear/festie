@@ -1,10 +1,11 @@
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import Checkbox from '../ui/Checkbox';
 import Select from '../ui/Select';
+import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
 import { fieldBase } from '../ui/fieldStyles';
 import { cn } from '../../lib/utils';
-import { Trash2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { createArtist, matchArtists } from '@festie/shared/services';
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
@@ -270,13 +271,15 @@ export default function SetEditor({
           className={cn(fieldBase, 'w-full min-w-0 px-1.5 py-1.5')}
         />
       </label>
-      <IconButton
+      <Button
         variant="danger"
-        icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-        label={`Remove set: ${setName}`}
+        size="sm"
+        aria-label={`Remove set: ${setName}`}
         onClick={onRemove}
         className="col-span-2 md:col-span-1"
-      />
+      >
+        Remove
+      </Button>
       {issues.length > 0 && (
         <div className="col-span-full space-y-0.5">
           {issues.map((m, i) => (

@@ -129,6 +129,25 @@ describe('FestivalEditForm lineup tools', () => {
     expect(within(row).getByLabelText(/^Start time for /).getAttribute('aria-invalid')).toBeNull();
   });
 
+  it('gives each stage name input a unique accessible name', () => {
+    render(
+      <FestivalEditForm
+        {...baseProps}
+        formData={{
+          name: 'Fest',
+          stages: [
+            { id: 'a', name: 'Main', color: '#111111' },
+            { id: 'b', name: 'Tent', color: '#222222' },
+          ],
+          days: [],
+        }}
+        setFormData={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('textbox', { name: 'Stage 1 name' })).toHaveValue('Main');
+    expect(screen.getByRole('textbox', { name: 'Stage 2 name' })).toHaveValue('Tent');
+  });
+
   it('hints at adding stages and days when there are none', () => {
     render(<FestivalEditForm {...baseProps} formData={{ name: 'Fest', stages: [], days: [] }} setFormData={vi.fn()} />);
     expect(screen.getByText('No stages yet. Add one before you add artists.')).toBeInTheDocument();
