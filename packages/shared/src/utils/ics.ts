@@ -10,6 +10,7 @@
  */
 import type { FestivalSet, Stage, Priority } from '../types';
 import { PRIORITY_LABELS } from '../constants';
+import { effectiveReminders } from './reminderSchedule';
 import { FESTIVAL_DAY_START_HOUR, zonedWallTimeToMs } from './setStatus';
 
 /** Escape a value for an ICS TEXT property (RFC 5545). */
@@ -65,6 +66,12 @@ interface IcsEvent {
 }
 
 /** Build a single VEVENT block. */
+/** Alarm wording: 60 reads "1 hour", as in the app's reminders. Mirrored in lib/helpers/ics-builder.ts. */
+function alarmLead(minutes: number): string {
+  if (minutes === 60) return '1 hour';
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+}
+
 export function buildVEvent(ev: IcsEvent): string[] {
   const stamp =
     ev.dtstamp ||
@@ -87,7 +94,7 @@ export function buildVEvent(ev: IcsEvent): string[] {
     lines.push(
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      foldIcsLine(`DESCRIPTION:${escIcs(`${ev.summary} starts in ${ev.alarmMinutes} ${ev.alarmMinutes === 1 ? 'minute' : 'minutes'}`)}`),
+      foldIcsLine(`DESCRIPTION:${escIcs(`${ev.summary} starts in ${alarmLead(ev.alarmMinutes)}`)}`),
       `TRIGGER:-PT${ev.alarmMinutes}M`,
       'END:VALARM',
     );
@@ -140,6 +147,8 @@ interface BuildPicksIcsOpts {
   picks: Record<string, Priority>;
   notes?: Record<string, string>;
   origin?: string;
+  /** The profile's default lead for Must See picks; an explicit reminder wins. */
+  mustSeeLead?: number | null;
 }
 
 /** `YYYY-MM-DD` plus `days`, as `YYYYMMDD` (UTC math, so no DST or zone drift). */
@@ -178,7 +187,8 @@ function icsDateTime(date: string, hhmm: string, timeZone?: string | null): stri
  * (tests/ics-parity.test.ts guards drift).
  */
 export function buildPicksIcsExport(opts: BuildPicksIcsOpts & { reminders?: Record<string, number> }): PicksIcsResult {
-  const { festival, sets, stages, picks, notes = {}, reminders = {}, origin = 'festie.us' } = opts;
+  const { festival, sets, stages, picks, notes = {}, origin = 'festie.us' } = opts;
+  const reminders = effectiveReminders(opts.reminders, picks, opts.mustSeeLead);
   const stageMap = new Map(stages.map((s) => [s.id, s]));
   const events: IcsEvent[] = [];
   let timed = 0;

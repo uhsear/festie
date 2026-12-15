@@ -67,6 +67,16 @@ describe('buildPicksIcsExport', () => {
     expect(run([mk({ id: 'a', date: '2026-07-10', startTime: '05:30' })]).ics).toContain('DTEND:20260711T063000');
   });
 
+  it('writes 60 as "1 hour" and gives Must See picks the default lead', () => {
+    const sets = [
+      mk({ id: 'a', date: '2026-06-01', startTime: '20:00', endTime: '21:00' }),
+      mk({ id: 'b', date: '2026-06-01', startTime: '22:00', endTime: '23:00' }),
+    ];
+    const r = run(sets, { reminders: { a: 60 }, mustSeeLead: 30 });
+    expect(r.ics).toContain('DESCRIPTION:Artist starts in 1 hour');
+    expect(r.ics).toContain('TRIGGER:-PT30M');
+  });
+
   it('adds an alarm for a positive reminder only', () => {
     const sets = [
       mk({ id: 'a', date: '2026-06-01', startTime: '20:00', endTime: '21:00' }),

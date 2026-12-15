@@ -49,6 +49,13 @@ function mergeMustSeeLeads(
   return { ...mustSeeMap, ...reminders };
 }
 
+// Mirrors reminderTitle in packages/mobile/hooks/useLocalReminders.ts (the backend cannot import
+// @festie/shared); tests/reminder-title-parity.test.ts guards drift.
+function reminderPushTitle(artistName: string, minutesBefore: number): string {
+  if (minutesBefore <= 0) return `${artistName} starts now`;
+  return `${artistName} in ${minutesBefore === 60 ? '1 hour' : `${minutesBefore} min`}`;
+}
+
 function createReminderScheduler({ pool, stores, notificationService, log, config }: any) {
   // ── Leader election (PM2 cluster) ──────────────────────────────────────────
   // PM2 sets NODE_APP_INSTANCE to '0'..'3' in cluster mode. Only instance 0
@@ -177,7 +184,7 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
         const result = await notify({
           userId: profile.userId,
           type: 'set_reminder',
-          title: `${setInfo.artistName} in ${minutesBefore} min`,
+          title: reminderPushTitle(setInfo.artistName, minutesBefore as number),
           body: setInfo.stageName
             ? `${formatClock12(setInfo.startTime)} at ${setInfo.stageName}`
             : `Starts at ${formatClock12(setInfo.startTime)}`,
@@ -352,4 +359,4 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
   return { start, stop, tick, _timer: () => _timer };
 }
 
-export { createReminderScheduler, mergeMustSeeLeads };
+export { createReminderScheduler, mergeMustSeeLeads, reminderPushTitle };

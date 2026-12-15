@@ -54,6 +54,12 @@ function foldIcsLine(line: any) {
 /**
  * Build a single VEVENT block from an event descriptor.
  */
+// Mirrors formatReminderLead in packages/shared (tests/ics-parity.test.ts guards drift).
+function alarmLead(minutes: number): string {
+  if (minutes === 60) return '1 hour';
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+}
+
 function buildVEvent({ uid, summary, dtstart, dtend, location, description, dtstamp, sequence, allDay, alarmMinutes }: any) {
   const stamp = dtstamp || new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const lines = [
@@ -71,7 +77,7 @@ function buildVEvent({ uid, summary, dtstart, dtend, location, description, dtst
     lines.push(
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      foldIcsLine(`DESCRIPTION:${escIcs(`${summary} starts in ${alarmMinutes} ${alarmMinutes === 1 ? 'minute' : 'minutes'}`)}`),
+      foldIcsLine(`DESCRIPTION:${escIcs(`${summary} starts in ${alarmLead(alarmMinutes)}`)}`),
       `TRIGGER:-PT${alarmMinutes}M`,
       'END:VALARM',
     );
@@ -201,7 +207,7 @@ export function buildIcsEventsFromPicks(festival: any, profile: any, origin: str
       const m = total % 1440;
       endHhmm = String(Math.floor(m / 60)).padStart(2, '0') + String(m % 60).padStart(2, '0');
     }
-    const reminder = reminders[set.id];
+    const reminder = reminders[set.id] ?? (priority === 'must' ? profile.mustSeeLead : undefined);
 
     events.push({
       ...base,
