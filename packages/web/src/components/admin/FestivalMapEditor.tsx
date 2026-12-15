@@ -562,7 +562,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
             onKeyDown={(e) => {
               if (e.key === 'Enter') applyVenueText();
             }}
-            className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className="flex-1 min-w-0 px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
           />
           <Button size="sm" onClick={applyVenueText}>
             Use
@@ -645,7 +645,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') applyStageText(stage.id);
                     }}
-                    className="flex-1 min-w-0 min-h-11 px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+                    className="flex-1 min-w-0 min-h-11 px-3 py-2 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
                   />
                   <Button size="sm" onClick={() => applyStageText(stage.id)} aria-label={`Use these coordinates for ${stage.name || 'stage'}`}>
                     Apply

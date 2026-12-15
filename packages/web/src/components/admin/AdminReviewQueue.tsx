@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { SearchX } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { publishFestival } from '@festie/shared/services/festivalAdmin';
 import { auditActionLabel, describeHeldChange } from '@festie/shared/utils';
@@ -14,6 +14,7 @@ import {
 } from '@festie/shared/services/adminOrganizations';
 import { useToast } from '../../lib/toastContext';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
 import { adminKeys } from './adminQueries';
@@ -103,15 +104,13 @@ export default function AdminReviewQueue({ section, queue }: Props) {
 
   if (queue.isPending) {
     return (
-      <div role="status" className="py-12 text-center text-text-muted">
-        Loading the queue…
-      </div>
+      <LoadingState label="Loading the queue…" />
     );
   }
   if (queue.isError) {
     return (
       <EmptyState
-        icon={<SearchX className="h-9 w-9" aria-hidden="true" />}
+        illustration="loadError"
         title="Couldn't load the queue"
         description={mapErrorToUserMessage(queue.error, 'Check your connection, then try again.')}
         cta={{ label: 'Retry', onClick: () => void queue.refetch() }}
@@ -127,7 +126,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
         <section aria-label="Review queue" className="space-y-3">
           <h2 className="type-heading text-text-primary">Review queue ({requests.length})</h2>
           {requests.length === 0 ? (
-            <EmptyState icon={<SearchX className="h-9 w-9" aria-hidden="true" />} title="Nothing is waiting for review." />
+            <EmptyState icon={<CheckCircle2 className="h-9 w-9" aria-hidden="true" />} title="Nothing is waiting for review." />
           ) : (
             <ul className="list-none space-y-3 p-0">
               {requests.map((r) => (
@@ -189,7 +188,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
             An organizer&apos;s save does not message attendees by itself. You send these alerts, or discard them.
           </p>
           {held.length === 0 ? (
-            <EmptyState icon={<SearchX className="h-9 w-9" aria-hidden="true" />} title="No alerts are held." />
+            <EmptyState icon={<CheckCircle2 className="h-9 w-9" aria-hidden="true" />} title="No alerts are held." />
           ) : (
             <ul className="list-none space-y-3 p-0">
               {held.map((h) => (

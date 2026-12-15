@@ -5,7 +5,9 @@ import type { FestivalScope } from '@festie/shared/services/festivalAdmin';
 import { ANNOUNCEMENT_COPY as COPY } from '@festie/shared/constants/announcementCopy';
 import { ANNOUNCEMENT_SCREENS, announcementStatus } from '@festie/shared/utils/announcements';
 import type { AdminAnnouncement, AnnouncementScreen, AnnouncementSeverity } from '@festie/shared/types/announcement';
+
 import { useToast } from '../../lib/toastContext';
+import { INPUT_CLASS } from './adminStyles';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
@@ -32,8 +34,6 @@ const localMinValue = () => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
-const fieldClass =
-  'w-full px-3 py-2 rounded-md bg-bg-card border border-glass-border text-text-primary text-sm min-h-11';
 const buttonClass =
   'px-3 py-1.5 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 disabled:opacity-50 transition-colors text-sm font-medium min-h-11';
 
@@ -146,7 +146,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
           </label>
           <input
             id="announce-title"
-            className={fieldClass}
+            className={INPUT_CLASS}
             value={title}
             maxLength={TITLE_MAX}
             onChange={(e) => setTitle(e.target.value)}
@@ -159,7 +159,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
           </label>
           <textarea
             id="announce-message"
-            className={fieldClass}
+            className={INPUT_CLASS}
             rows={3}
             value={message}
             maxLength={BODY_MAX}
@@ -191,7 +191,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
           </label>
           <select
             id="announce-screen"
-            className={fieldClass}
+            className={INPUT_CLASS}
             value={screen}
             onChange={(e) => setScreen(e.target.value as AnnouncementScreen)}
           >
@@ -224,13 +224,13 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
               id="announce-send-at"
               type="datetime-local"
               min={localMinValue()}
-              className={fieldClass}
+              className={INPUT_CLASS}
               value={sendAtLocal}
               onChange={(e) => setSendAtLocal(e.target.value)}
             />
           </div>
         )}
-        <button type="submit" className={buttonClass} disabled={!canSubmit}>
+        <button type="submit" className="px-4 py-1.5 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-90 disabled:opacity-50 transition-colors text-sm font-medium min-h-11" disabled={!canSubmit}>
           {when === 'now' ? (organizer ? COPY.organizer.submitNow : COPY.submitNow(recipients ?? 0)) : COPY.submitLater}
         </button>
       </form>

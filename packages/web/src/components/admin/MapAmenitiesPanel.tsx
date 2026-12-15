@@ -40,7 +40,7 @@ export default function MapAmenitiesPanel({
       placeholder="Label (optional), for example North water station"
       value={amenityLabel}
       onChange={(e) => onLabelChange(e.target.value)}
-      className="w-full px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+      className="w-full px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
     />
     <div className="flex flex-wrap gap-2">
       {AMENITY_PALETTE.map((type) => {
