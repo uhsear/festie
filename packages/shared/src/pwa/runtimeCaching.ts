@@ -46,7 +46,13 @@ export const OFFLINE_MAP_CACHE = 'offline-map-cache';
  */
 export interface RuntimeCachingRule {
   urlPattern: RegExp | ((opts: { url: URL; request: Request }) => boolean);
-  handler: 'StaleWhileRevalidate' | 'NetworkFirst' | 'CacheFirst' | 'NetworkOnly' | 'CacheOnly';
+  handler:
+    | 'StaleWhileRevalidate'
+    | 'NetworkFirst'
+    | 'CacheFirst'
+    | 'NetworkOnly'
+    | 'CacheOnly'
+    | ((opts: { request: Request }) => Promise<Response>);
   options?: {
     cacheName?: string;
     networkTimeoutSeconds?: number;
@@ -143,5 +149,19 @@ export const FESTIE_RUNTIME_CACHING: RuntimeCachingRule[] = [
       expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 30 },
       cacheableResponse: { statuses: [200] },
     },
+  },
+  {
+    // Offline fallback for navigations the SPA shell does not cover (legal,
+    // support, /f/, /join/ and other navigateFallbackDenylist paths). Workbox
+    // registers the NavigationRoute first, so only denylisted navigations reach
+    // this rule. Network only: nothing is cached, so no cross-account risk. On
+    // failure, serve the precached offline.html (revision query ignored).
+    // Self-contained: workbox copies this into sw.js as source text.
+    urlPattern: ({ request }: { url: URL; request: Request }) => request.mode === 'navigate',
+    handler: ({ request }: { request: Request }) =>
+      fetch(request).catch(async () => {
+        const offline = await caches.match('/offline.html', { ignoreSearch: true });
+        return offline ?? Response.error();
+      }),
   },
 ];

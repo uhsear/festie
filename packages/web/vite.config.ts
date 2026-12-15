@@ -7,6 +7,8 @@ import { FESTIE_RUNTIME_CACHING } from '@festie/shared/pwa';
 import { colors } from '@festie/shared/tokens/colors';
 import path from 'path';
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 // Build id for the Account version line and the Sentry release. Vitest keeps 'dev'.
 function buildId(): string {
@@ -156,6 +158,15 @@ export default defineConfig({
         // The share image is only fetched by link-preview crawlers; keep it out
         // of the install-time precache.
         globIgnores: ['og-image.png'],
+        // offline.html lives in the repo-root public/ (server-served), not in this
+        // build's dist, so precache it explicitly. The catch rule in
+        // @festie/shared/pwa serves it when a denylisted navigation fails offline.
+        additionalManifestEntries: [
+          {
+            url: '/offline.html',
+            revision: createHash('md5').update(readFileSync(path.resolve(__dirname, '../../public/offline.html'))).digest('hex'),
+          },
+        ],
         cleanupOutdatedCaches: true,
         // Web Push push/notificationclick handlers live in public/push-sw.js.
         importScripts: ['push-sw.js'],

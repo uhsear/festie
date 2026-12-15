@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   FESTIE_RUNTIME_CACHING,
   FESTIVAL_CATALOG_RE,
@@ -84,13 +84,13 @@ describe('SW cache boundary — the SHIPPED matcher functions (not just the cons
 });
 
 describe('runtimeCaching config parity (vite.config.ts ↔ shared)', () => {
-  it('has exactly four rules', () => {
-    expect(FESTIE_RUNTIME_CACHING).toHaveLength(6);
+  it('has exactly seven rules', () => {
+    expect(FESTIE_RUNTIME_CACHING).toHaveLength(7);
   });
 
   it('declares the expected cacheNames in order', () => {
     const names = FESTIE_RUNTIME_CACHING.map((r) => r.options?.cacheName);
-    expect(names).toEqual(['api-cache', 'weather-cache', 'art-cache', 'google-fonts', 'offline-map-cache', 'siteplan-cache']);
+    expect(names).toEqual(['api-cache', 'weather-cache', 'art-cache', 'google-fonts', 'offline-map-cache', 'siteplan-cache', undefined]);
   });
 
   it('declares the expected handlers in order', () => {
@@ -102,6 +102,7 @@ describe('runtimeCaching config parity (vite.config.ts ↔ shared)', () => {
       'CacheFirst',
       'CacheFirst',
       'CacheFirst',
+      expect.any(Function),
     ]);
   });
 
@@ -181,5 +182,37 @@ describe('SW matchers survive serialization into sw.js', () => {
     expect(rebuild(FESTIE_RUNTIME_CACHING[4]!.urlPattern)(opts('/uploads/basemaps/x.pmtiles'))).toBe(true);
     expect(rebuild(FESTIE_RUNTIME_CACHING[5]!.urlPattern)(opts('/uploads/siteplans/x.webp'))).toBe(true);
     expect(rebuild(FESTIE_RUNTIME_CACHING[5]!.urlPattern)(opts('/uploads/avatars/x.webp'))).toBe(false);
+  });
+});
+
+describe('SW offline navigation fallback', () => {
+  // Rebuild from source text, as sw.js does, so a free reference fails here.
+  const rebuild = <T,>(fn: unknown) => new Function(`return (${String(fn)})`)() as T; // eslint-disable-line no-new-func
+  const rule = FESTIE_RUNTIME_CACHING[6]!;
+  const matcher = rebuild<(o: { url: URL; request: Request }) => boolean>(rule.urlPattern);
+  const nav = (mode: string) => matcher({ url: new URL('https://festie.us/terms'), request: { mode } as Request });
+
+  it('matches navigations only', () => {
+    expect(nav('navigate')).toBe(true);
+    expect(nav('cors')).toBe(false);
+  });
+
+  it('serves precached offline.html when the network fails, never caching', async () => {
+    const handler = rebuild<(o: { request: Request }) => Promise<Response>>(rule.handler);
+    const offline = new Response('offline');
+    const matchSpy = vi.fn().mockResolvedValue(offline);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    vi.stubGlobal('caches', { match: matchSpy });
+    expect(await handler({ request: {} as Request })).toBe(offline);
+    expect(matchSpy).toHaveBeenCalledWith('/offline.html', { ignoreSearch: true });
+    vi.unstubAllGlobals();
+  });
+
+  it('passes the network response through when online', async () => {
+    const handler = rebuild<(o: { request: Request }) => Promise<Response>>(rule.handler);
+    const ok = new Response('ok');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok));
+    expect(await handler({ request: {} as Request })).toBe(ok);
+    vi.unstubAllGlobals();
   });
 });
