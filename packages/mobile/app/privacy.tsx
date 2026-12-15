@@ -705,7 +705,8 @@ export default function PrivacyScreen() {
               onPress={() => jumpTo(index)}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel={`Jump to ${section.title}`}
+              accessibilityLabel={`${index + 1}. ${section.title}`}
+              accessibilityHint="Jumps to this section"
             >
               <Text style={styles.linkText}>{`${index + 1}. ${section.title}`}</Text>
             </AppPressable>
@@ -804,6 +805,17 @@ export default function PrivacyScreen() {
 
             {/* Contact box for the final Contact section. */}
             {section.title === 'Contact' ? <ContactCard /> : null}
+
+            <AppPressable
+              style={styles.linkRow}
+              onPress={() => scrollRef.current?.scrollTo({ y: 0 })}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Back to contents"
+            >
+              <Ionicons name="arrow-up-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+              <Text style={styles.linkText}>Back to contents</Text>
+            </AppPressable>
           </View>
         ))}
       </ScrollView>

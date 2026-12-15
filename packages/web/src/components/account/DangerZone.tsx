@@ -21,6 +21,9 @@ import Input from '../ui/Input';
 import { AlertTriangle, Download } from 'lucide-react';
 import { Card } from '../ui/Card';
 
+// Deleting waits for the crew list so an owner always gets the handover choice.
+const CREWS_CHECKING = 'Checking your crews…';
+
 export default function DangerZone() {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -46,16 +49,20 @@ export default function DangerZone() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   // Without the crew list an owner would delete with no choice of who takes over, so deleting waits for it.
   const [crewsFailed, setCrewsFailed] = useState(false);
+  const [crewsLoading, setCrewsLoading] = useState(false);
   const deleteFormRef = useRef<HTMLFormElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
 
-  const retryCrews = () => {
+  const fetchCrews = () => {
     setCrewsFailed(false);
-    loadCrews().catch(() => setCrewsFailed(true));
+    setCrewsLoading(true);
+    loadCrews()
+      .catch(() => setCrewsFailed(true))
+      .finally(() => setCrewsLoading(false));
   };
 
   useEffect(() => {
-    if (showDeleteConfirm && crews.length === 0) loadCrews().catch(() => setCrewsFailed(true));
+    if (showDeleteConfirm && crews.length === 0) fetchCrews();
     // Load once per open; the crew list is the store's, not this form's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showDeleteConfirm]);
@@ -83,7 +90,7 @@ export default function DangerZone() {
 
   const handleDelete = async () => {
     if (!providerOnly && !deletePassword) return;
-    if (crewsFailed || identitiesPending) return;
+    if (crewsFailed || crewsLoading || identitiesPending) return;
 
     setDeleting(true);
     try {
@@ -169,10 +176,13 @@ export default function DangerZone() {
             {crewsFailed && (
               <div className="flex items-center justify-between gap-3">
                 <p role="alert" className="text-sm text-text-danger">{ACCOUNT_COPY.crewsLoadFailed}</p>
-                <Button type="button" variant="ghost" size="sm" className="min-h-[44px]" onClick={retryCrews}>
+                <Button type="button" variant="ghost" size="sm" className="min-h-[44px]" onClick={fetchCrews}>
                   {ACCOUNT_COPY.tryAgain}
                 </Button>
               </div>
+            )}
+            {crewsLoading && (
+              <p role="status" className="text-sm text-text-muted">{CREWS_CHECKING}</p>
             )}
             {identitiesFailed && !identities && (
               <div className="flex items-center justify-between gap-3">
@@ -232,7 +242,7 @@ export default function DangerZone() {
                 type="submit"
                 variant="danger"
                 isLoading={deleting}
-                disabled={offlineMode || crewsFailed || identitiesPending || (!providerOnly && !deletePassword)}
+                disabled={offlineMode || crewsFailed || crewsLoading || identitiesPending || (!providerOnly && !deletePassword)}
                 className="flex-1 min-h-[44px]"
               >
                 {ACCOUNT_COPY.deleteConfirm}

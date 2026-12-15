@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { View, Text, TextInput } from 'react-native';
 import AppPressable from './AppPressable';
 import LiveText from './LiveText';
@@ -21,6 +21,7 @@ import { useHaptics } from '../hooks/useHaptics';
  * read-only beneath the form.
  */
 const MAX_LEN = 50;
+const DISPLAY_NAME_LABEL = 'New display name';
 
 export default function AccountDisplayNameSection() {
   const t = useTokens();
@@ -41,16 +42,9 @@ export default function AccountDisplayNameSection() {
   // non-destructive success the user can already see worked (matches the
   // password/avatar sections; Alerts are reserved for destructive confirmations).
   const [saved, setSaved] = useState(false);
-  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // iOS lacks Android's input ripple, so give the field an explicit focus
   // affordance: accent border + subtle aqua ring (paired per token note).
   const [focused, setFocused] = useState(false);
-
-  useEffect(() => {
-    return () => {
-      if (savedTimer.current) clearTimeout(savedTimer.current);
-    };
-  }, []);
 
   const reset = () => {
     setValue(currentName);
@@ -89,13 +83,8 @@ export default function AccountDisplayNameSection() {
     try {
       await updateDisplayName(trimmed);
       haptics.success();
-      // Keep the card open briefly to show the inline confirmation, then collapse.
+      // Stay open: collapsing on a timer would pull the form out from under screen reader focus.
       setSaved(true);
-      if (savedTimer.current) clearTimeout(savedTimer.current);
-      savedTimer.current = setTimeout(() => {
-        setSaved(false);
-        setOpen(false);
-      }, 1800);
     } catch (err) {
       haptics.warning();
       setError(mapErrorToUserMessage(err, ACCOUNT_COPY.displayNameFailed));
@@ -127,6 +116,7 @@ export default function AccountDisplayNameSection() {
 
       {open ? (
         <View style={styles.form}>
+          <Text style={styles.inputLabel}>{DISPLAY_NAME_LABEL}</Text>
           <View style={[styles.inputWrap, focused && styles.inputFocused]}>
             <TextInput
               style={styles.input}
@@ -134,6 +124,7 @@ export default function AccountDisplayNameSection() {
               onChangeText={(v) => {
                 setValue(v);
                 setError(null);
+                setSaved(false);
               }}
               placeholder={ACCOUNT_COPY.displayNamePlaceholder}
               placeholderTextColor={t.colors.text.placeholder}
@@ -145,7 +136,7 @@ export default function AccountDisplayNameSection() {
               onBlur={() => setFocused(false)}
               returnKeyType="done"
               onSubmitEditing={() => !offlineMode && void submit()}
-              accessibilityLabel="New display name"
+              accessibilityLabel={DISPLAY_NAME_LABEL}
             />
             {value.length > 0 && !submitting ? (
               <AppPressable
@@ -238,6 +229,10 @@ const useStyles = makeStyles((t) => ({
     borderTopWidth: 1,
     borderTopColor: t.colors.border.default,
     paddingTop: t.spacing[3],
+  },
+  inputLabel: {
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
   },
   inputWrap: {
     flexDirection: 'row',

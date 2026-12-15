@@ -95,6 +95,7 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
       </AppPressable>
       {open ? (
         <View style={styles.form}>
+          <Text style={styles.inputLabel}>New password</Text>
           <TextInput
             style={styles.input}
             value={next}
@@ -112,6 +113,7 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
             blurOnSubmit={false}
           />
           <Text style={styles.rowHint}>{PASSWORD_RULES}</Text>
+          <Text style={styles.inputLabel}>Confirm new password</Text>
           <TextInput
             ref={confirmRef}
             style={styles.input}
@@ -258,6 +260,7 @@ function ChangePasswordForm() {
 
       {open ? (
         <View style={styles.form}>
+          <Text style={styles.inputLabel}>Current password</Text>
           <TextInput
             style={styles.input}
             value={current}
@@ -275,6 +278,7 @@ function ChangePasswordForm() {
             blurOnSubmit={false}
           />
 
+          <Text style={styles.inputLabel}>New password</Text>
           <TextInput
             ref={nextRef}
             style={styles.input}
@@ -298,6 +302,7 @@ function ChangePasswordForm() {
 
           <PasswordStrengthMeter password={next} username={user?.username} email={user?.email} />
 
+          <Text style={styles.inputLabel}>Confirm new password</Text>
           <TextInput
             ref={confirmRef}
             style={[
@@ -409,6 +414,10 @@ const useStyles = makeStyles((t) => ({
     borderTopWidth: 1,
     borderTopColor: t.colors.border.default,
     paddingTop: t.spacing[3],
+  },
+  inputLabel: {
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
   },
   input: {
     ...typeStyle('body'),

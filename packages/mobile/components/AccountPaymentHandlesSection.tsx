@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Linking } from 'react-native';
+import { View, Text, TextInput, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { mapErrorToUserMessage } from '@festie/shared/services';
@@ -226,15 +226,15 @@ function PrefixField({
           accessibilityLabel={accessibilityLabel}
         />
         {value.length > 0 && editable ? (
-          <TouchableOpacity
+          <AppPressable
             onPress={() => onChangeText('')}
-            hitSlop={8}
+            borderless
             accessibilityRole="button"
             accessibilityLabel={`Clear ${label}`}
             style={styles.clear}
           >
             <Ionicons name="close-circle" size={t.iconSize.sm} color={t.colors.text.placeholder} />
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
       </View>
       {value.trim().length > 0 ? (
@@ -353,7 +353,10 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.accent.aqua,
   },
   clear: {
-    padding: t.spacing[1],
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   error: {
     ...typeStyle('caption'),

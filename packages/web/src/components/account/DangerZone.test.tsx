@@ -323,4 +323,16 @@ describe('DangerZone', () => {
     await waitFor(() => expect(screen.queryByText(ACCOUNT_COPY.crewsLoadFailed)).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: ACCOUNT_COPY.deleteConfirm })).toBeEnabled();
   });
+
+  it('holds delete while the crew list is still loading', async () => {
+    let finish!: () => void;
+    mockLoadCrews.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
+    render(<DangerZone />);
+    await userEvent.click(screen.getByText('Delete my account'));
+    await userEvent.type(screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel), 'mypass123');
+    expect(screen.getByRole('status')).toHaveTextContent('Checking your crews');
+    expect(screen.getByRole('button', { name: ACCOUNT_COPY.deleteConfirm })).toBeDisabled();
+    finish();
+    await waitFor(() => expect(screen.getByRole('button', { name: ACCOUNT_COPY.deleteConfirm })).toBeEnabled());
+  });
 });
