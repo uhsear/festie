@@ -73,8 +73,10 @@ export const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[1],
     borderRadius: t.radii.pill,
   },
+  // 12px caption role: the stage name is meaning-bearing text, too small at the 10px micro role.
   stageText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption', 600),
+    textTransform: 'uppercase',
   },
   artist: {
     ...typeStyle('display-lg'),

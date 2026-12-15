@@ -50,12 +50,12 @@ describe('Set deep link', () => {
   const src = read('app/set/[setId].tsx');
 
   it('tells a network error from a missing set and can retry', () => {
-    expect(src).toContain('isNetworkError');
-    expect(src).toContain("This set link needs signal to open. Try again once you're back online.");
+    expect(src).toContain('classifySetLinkError(err)');
+    expect(src).toContain("SET_SHEET_COPY.setLink[resolveOffline ? 'offline' : 'error']");
     expect(src).toContain("resolveOffline ? 'offline' : 'loadError'");
     expect(src).toMatch(/resolveTried\.current = false;[\s\S]*setResolveAttempt\(\(n\) => n \+ 1\)/);
     expect(src).toContain('resolveAttempt]');
-    expect(src).toContain('title="Set not found"');
+    expect(src).toContain('title={SET_SHEET_COPY.setLink.gone.title}');
   });
 });
 

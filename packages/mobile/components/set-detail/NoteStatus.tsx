@@ -1,17 +1,18 @@
 import { useEffect } from 'react';
-import { AccessibilityInfo, Platform, View, Text, TouchableOpacity } from 'react-native';
+import { AccessibilityInfo, Platform, View, Text } from 'react-native';
 import { QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
 import type { NoteSaveStatus } from '@festie/shared/hooks';
+import AppPressable from '../AppPressable';
 import { useStyles } from './styles';
 
-/** Save-state line under a note input. Renders nothing while idle. */
+/** Save-state line under a note input. Renders nothing while idle. Without `onRetry` (read-only) a failure has no Retry. */
 export default function NoteStatus({
   status,
   onRetry,
   noteLabel,
 }: {
   status: NoteSaveStatus;
-  onRetry: () => void;
+  onRetry?: () => void;
   noteLabel: 'personal' | 'crew';
 }) {
   const styles = useStyles();
@@ -27,14 +28,16 @@ export default function NoteStatus({
     return (
       <View style={styles.statusRow} accessibilityLiveRegion="polite">
         <Text style={styles.statusWarn}>Not saved.</Text>
-        <TouchableOpacity
-          style={styles.statusAction}
-          onPress={onRetry}
-          accessibilityRole="button"
-          accessibilityLabel={`Retry saving ${noteLabel} note`}
-        >
-          <Text style={styles.statusActionText}>Retry</Text>
-        </TouchableOpacity>
+        {onRetry ? (
+          <AppPressable
+            style={styles.statusAction}
+            onPress={onRetry}
+            accessibilityRole="button"
+            accessibilityLabel={`Retry saving ${noteLabel} note`}
+          >
+            <Text style={styles.statusActionText}>Retry</Text>
+          </AppPressable>
+        ) : null}
       </View>
     );
   }

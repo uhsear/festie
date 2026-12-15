@@ -17,16 +17,34 @@ describe('DetailCrewSection', () => {
     expect(screen.getByText('When friends pick this set, they show up here.')).toBeInTheDocument();
   });
 
-  it('exposes the title and Crew Notes as headings', () => {
+  it('exposes the title and Crew notes as headings', () => {
     render(
       <DetailCrewSection
         title="Who's Going (1)"
         others={[{ profileId: 'p1', name: 'Alex', priority: 'must' }]}
-        crewNotes={[{ name: 'Ana', note: 'Rail' }]}
+        crewNotes={[{ profileId: 'p9', name: 'Ana', note: 'Rail' }]}
       />,
     );
     expect(screen.getByRole('heading', { level: 2, name: "Who's Going (1)" })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 3, name: 'Crew Notes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Crew notes' })).toBeInTheDocument();
+  });
+
+  it('lists two crew notes that share an author name', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <DetailCrewSection
+        title="Who"
+        others={[]}
+        crewNotes={[
+          { profileId: 'p8', name: 'Crew member', note: 'Rail left' },
+          { profileId: 'p9', name: 'Crew member', note: 'Bar right' },
+        ]}
+      />,
+    );
+    expect(screen.getByText('Rail left')).toBeInTheDocument();
+    expect(screen.getByText('Bar right')).toBeInTheDocument();
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it('shows no empty line once someone is going', () => {

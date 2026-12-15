@@ -49,10 +49,10 @@ describe('ClashCards catch instead (source-level guards)', () => {
 });
 
 describe('set sheet order and same-time cap (DP-36)', () => {
-  it('puts the pick control before time, map actions and context', () => {
+  it('puts the pick control before map actions and context', () => {
     const pick = sheet.indexOf('PRIORITY_BUTTONS.map');
     expect(pick).toBeGreaterThan(sheet.indexOf('accessibilityRole="header"'));
-    for (const later of ['styles.time}', 'styles.stageActions', '<AlsoPlaysSection', '<SetContextSection']) {
+    for (const later of ['styles.stageActions', '<AlsoPlaysSection', '<SetContextSection']) {
       expect(sheet.indexOf(later)).toBeGreaterThan(pick);
     }
   });

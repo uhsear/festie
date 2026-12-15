@@ -23,6 +23,7 @@ interface CrewMemberPick {
 }
 
 interface CrewNote {
+  profileId: string;
   name: string;
   note: string;
 }
@@ -60,7 +61,7 @@ export function useDetailPanelData(set: FestivalSet) {
   const primaryArtist = set.artists?.[0];
 
   const allGenres = useMemo(() => {
-    return [...new Set((set.artists || []).flatMap((a) => a.genres || []))].slice(0, 6);
+    return [...new Set((set.artists || []).flatMap((a) => a.genres || []))];
   }, [set.artists]);
 
   const conflicts = useMemo(() => {
@@ -91,7 +92,7 @@ export function useDetailPanelData(set: FestivalSet) {
   const crewNotes: CrewNote[] = useMemo(() => {
     return allProfiles
       .filter((p) => p.id !== currentProfile?.id && p.notes?.['crew:' + set.id])
-      .map((p) => ({ name: p.name || NAMELESS_CREW_MEMBER, note: p.notes['crew:' + set.id]! }));
+      .map((p) => ({ profileId: p.id, name: p.name || NAMELESS_CREW_MEMBER, note: p.notes['crew:' + set.id]! }));
   }, [allProfiles, currentProfile?.id, set.id]);
 
   // Non-crew picks arrive only as an anonymous count, so the title shows the number without names.

@@ -12,7 +12,7 @@ vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: { getState: () => ({ festivals, loadFestivals, selectFestival }) },
 }));
 
-import { pushTargetPath, openInboxItem } from './pushTargetPath';
+import { pushTargetPath, openInboxItem, inboxItemHasTarget } from './pushTargetPath';
 import type { InboxItem } from '@festie/shared/stores/inboxStore';
 
 const item = (over: Partial<InboxItem>): InboxItem => ({
@@ -90,5 +90,17 @@ describe('openInboxItem', () => {
     await vi.waitFor(() => expect(selectFestival).toHaveBeenCalledWith('f1'));
     expect(loadFestivals).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith({ to: '/' });
+  });
+});
+
+describe('inboxItemHasTarget', () => {
+  it('is true when the item names a set', () => {
+    expect(inboxItemHasTarget(item({ data: { setId: 's1' } }))).toBe(true);
+  });
+  it('is true for an SOS row that names a crew', () => {
+    expect(inboxItemHasTarget(item({ type: 'crew_sos', data: { crewId: 'c1' } }))).toBe(true);
+  });
+  it('is false when nothing resolves, so the row must not look tappable', () => {
+    expect(inboxItemHasTarget(item({ data: {} }))).toBe(false);
   });
 });

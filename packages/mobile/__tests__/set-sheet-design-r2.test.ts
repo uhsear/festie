@@ -6,9 +6,9 @@ describe('set sheet design sweep round 2', () => {
 
   it('offers a retry for a non-404 resolve failure and keeps "not found" for 404', () => {
     expect(src).toContain('setResolveError(true)');
-    expect(src).toContain('e?.status !== 404');
+    expect(src).toContain("kind === 'error'");
     expect(src).toContain('resolveOffline || resolveError');
-    expect(src).toContain('message="That set link is no longer available."');
+    expect(src).toContain('message={SET_SHEET_COPY.setLink.gone.message}');
     expect(src).not.toContain("This set isn't loaded");
   });
 
@@ -26,8 +26,8 @@ describe('set sheet design sweep round 2', () => {
   it('puts the clash card and rating next to the pick row, rating first once ended', () => {
     expect(src.indexOf('{ended ? ratingBlock : null}')).toBeLessThan(src.indexOf('Priority picker'));
     expect(src.indexOf('<ClashPrompt')).toBeGreaterThan(src.indexOf('Priority picker'));
-    expect(src.indexOf('<ClashPrompt')).toBeLessThan(src.indexOf('<Text style={styles.time}>'));
-    expect(src.indexOf('{!ended ? ratingBlock : null}')).toBeLessThan(src.indexOf('<Text style={styles.time}>'));
+    // The time leads the actions (R4-28), so the clash card never names a time before the sheet does.
+    expect(src.indexOf('<Text style={styles.time}>')).toBeLessThan(src.indexOf('Priority picker'));
   });
 
   it('renders the live badge beside the stage pill', () => {
@@ -37,7 +37,7 @@ describe('set sheet design sweep round 2', () => {
 
   it('marks section labels as headings and labels the player', () => {
     const flat = src.replace(/\s+/g, ' ');
-    for (const label of ['Your pick', 'Your note', 'Rate this set', 'Crew Notes', 'Crew note (your crew sees this)']) {
+    for (const label of ['Your pick', 'Your note', 'Rate this set', '{SET_SHEET_COPY.crewNotes}', 'Crew note (your crew sees this)']) {
       expect(flat).toContain(`accessibilityRole="header"> ${label} </Text>`);
     }
     expect(src).toContain('Spotify player for');

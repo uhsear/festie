@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { read } from './read-source';
+
+const sheet = read('app/set/[setId].tsx');
+
+describe('set sheet design sweep round 4', () => {
+  it('disables the clash Keep buttons and both note inputs when the festival is archived', () => {
+    expect(read('components/ClashPrompt.tsx')).toContain('disabled={readOnly}');
+    expect(sheet).toContain('readOnly={readOnly}');
+    expect(sheet.match(/editable=\{!readOnly\}/g)).toHaveLength(2);
+    expect(sheet).toContain('SET_SHEET_COPY.readOnlyNote');
+    expect(sheet).toContain('onRetry={readOnly ? undefined');
+  });
+
+  it('disables Also plays "Pick this one too" when archived', () => {
+    expect(read('components/AlsoPlaysSection.tsx')).toContain('useFestivalReadOnly()');
+  });
+
+  it('gives the header name screen-reader actions and the section labels a header role', () => {
+    expect(sheet).toContain('{...artistOpenActions(set, b2bSeparator)}');
+    expect(read('components/AlsoPlaysSection.tsx')).toContain('style={styles.sectionLabel} accessibilityRole="header"');
+    expect(read('components/SetContextSection.tsx').match(/accessibilityRole="header"/g)).toHaveLength(2);
+  });
+
+  it('uses the 12px caption role for the stage pill and the live badge, not the 10px micro role', () => {
+    expect(read('components/set-detail/styles.ts')).toMatch(/stageText: \{\s*\.\.\.typeStyle\('caption', 600\)/);
+    expect(read('components/LiveBadge.tsx')).toContain("typeStyle('caption', 500)");
+    expect(sheet).not.toMatch(/styles\.stageText[^>]*numberOfLines/);
+  });
+
+  it('uses AppPressable, never TouchableOpacity, on the sheet controls', () => {
+    for (const rel of ['app/set/[setId].tsx', 'components/set-detail/CloseButton.tsx', 'components/set-detail/NoteStatus.tsx', 'components/AlsoPickedSection.tsx']) {
+      expect(read(rel)).not.toContain('TouchableOpacity');
+    }
+    expect(sheet).toContain('<PressableScale');
+  });
+
+  it('announces reminder warnings for VoiceOver', () => {
+    expect(sheet).toContain('useAnnounce(deliveryMessage)');
+    expect(sheet).toContain("useAnnounce(reminderFailed ? 'Reminder not saved.' : null)");
+  });
+
+  it('scopes who is going by the active crew, as web does', () => {
+    expect(sheet).toContain('activeCrew ? getCrewScopedOtherPicks(set.id) : getOtherPicks(set.id)');
+  });
+
+  it('leads with the time and shows a check on the active reminder chip', () => {
+    expect(sheet.indexOf('<Text style={styles.time}>')).toBeLessThan(sheet.indexOf('Priority picker'));
+    expect(sheet).toContain('name="checkmark"');
+  });
+
+  it('renders inbox rows with no target without a press handler', () => {
+    const inbox = read('app/inbox.tsx');
+    expect(inbox).toContain('hasNotificationTarget(data)');
+    expect(inbox).toContain('<Skeleton');
+  });
+});

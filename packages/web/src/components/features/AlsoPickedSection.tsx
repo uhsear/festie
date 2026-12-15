@@ -2,7 +2,7 @@ import { useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useAlsoPicked, useFestival } from '@festie/shared/hooks';
 import { DISCOVER_COPY } from '@festie/shared/constants';
-import { artistDisplayName, formatTime } from '@festie/shared/utils';
+import { artistDisplayName, dayRowLabel, formatTime } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
 import ArtistName, { RowOpenButton } from './ArtistName';
 
@@ -27,7 +27,7 @@ export default function AlsoPickedSection({ set }: { set: FestivalSet }) {
         {sets.map((s) => {
           const day = days[s.dayIndex ?? -1];
           const detail = [
-            day ? day.label || day.date : '',
+            day ? dayRowLabel(day) : '',
             s.startTime ? formatTime(s.startTime) : '',
             getStageName(s.stageId) ?? '',
           ]
@@ -37,10 +37,10 @@ export default function AlsoPickedSection({ set }: { set: FestivalSet }) {
             <li key={s.id}>
               <div className="relative w-full min-h-[44px] rounded-lg px-3 py-2 text-left hover:bg-bg-input">
                 <RowOpenButton label={detail ? `${artistDisplayName(s)}, ${detail}` : artistDisplayName(s)} onClick={() => setDetailSet(s)} />
-                <span className="block truncate text-sm font-semibold text-text-primary">
+                <span className="block text-sm font-semibold text-text-primary [overflow-wrap:anywhere]">
                   <ArtistName set={s} />
                 </span>
-                {detail && <span className="block truncate text-xs text-text-muted">{detail}</span>}
+                {detail && <span className="block text-xs text-text-muted [overflow-wrap:anywhere]">{detail}</span>}
               </div>
             </li>
           );

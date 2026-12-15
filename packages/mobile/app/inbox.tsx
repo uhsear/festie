@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,12 +9,13 @@ import { NOTIFICATION_SETTINGS_LABEL, timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useAnnounce } from '../hooks/useAnnounce';
 import { useListBottomInset } from '../hooks/useListBottomInset';
-import { routeNotification } from '../lib/routeNotification';
+import { hasNotificationTarget, routeNotification } from '../lib/routeNotification';
 import AppPressable from '../components/AppPressable';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import LoadErrorState from '../components/LoadErrorState';
 import ArtistName from '../components/ArtistName';
+import { Skeleton } from '../components/Skeleton';
 
 /** The artist a notification is about, as its own button under the row. Hidden when the set is not loaded. */
 function InboxArtist({ setId }: { setId?: string }) {
@@ -65,14 +66,10 @@ export default function InboxScreen() {
   const renderItem = ({ item }: { item: InboxItem }) => {
     const unread = isInboxItemUnread(item, prevSeenAt.current);
     const ago = timeAgo(Date.parse(item.createdAt));
-    return (
-      <View>
-        <AppPressable
-          style={styles.row}
-          accessibilityRole="button"
-          accessibilityLabel={inboxRowLabel(item, ago, unread)}
-          onPress={() => routeNotification(router, { ...item.data, type: item.type })}
-        >
+    const data = { ...item.data, type: item.type };
+    const tappable = hasNotificationTarget(data);
+    const rowContent = (
+      <>
           <View
             style={[styles.dot, !unread && styles.dotHidden]}
             accessibilityElementsHidden
@@ -83,8 +80,27 @@ export default function InboxScreen() {
             <Text style={styles.rowBody}>{item.body}</Text>
             <Text style={styles.rowTime}>{[ago, item.festivalName].filter(Boolean).join(' · ')}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} style={styles.chevron} />
-        </AppPressable>
+          {tappable ? (
+            <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} style={styles.chevron} />
+          ) : null}
+      </>
+    );
+    return (
+      <View>
+        {tappable ? (
+          <AppPressable
+            style={styles.row}
+            accessibilityRole="button"
+            accessibilityLabel={inboxRowLabel(item, ago, unread)}
+            onPress={() => routeNotification(router, data)}
+          >
+            {rowContent}
+          </AppPressable>
+        ) : (
+          <View style={styles.row} accessible accessibilityLabel={inboxRowLabel(item, ago, unread)}>
+            {rowContent}
+          </View>
+        )}
         <InboxArtist setId={item.data.setId} />
       </View>
     );
@@ -92,12 +108,15 @@ export default function InboxScreen() {
 
   const body =
     !loaded && loading && items.length === 0 ? (
-      <ActivityIndicator
-        style={styles.spinner}
-        color={t.colors.accent.aqua}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Loading notifications"
-      />
+      <View style={styles.skeletonList} accessibilityRole="progressbar" accessibilityLabel="Loading notifications">
+        {Array.from({ length: 4 }, (_, i) => (
+          <View key={i} style={styles.skeletonRow}>
+            <Skeleton width="66%" />
+            <Skeleton />
+            <Skeleton width="33%" />
+          </View>
+        ))}
+      </View>
     ) : error && items.length === 0 ? (
       <LoadErrorState title={error} action={{ label: INBOX_COPY.retry, onPress: () => void load() }} />
     ) : (
@@ -133,7 +152,8 @@ export default function InboxScreen() {
 const useStyles = makeStyles((t) => ({
   screen: { flex: 1, backgroundColor: t.colors.bg.primary },
   emptyGrow: { flexGrow: 1 },
-  spinner: { marginTop: t.spacing[8] },
+  skeletonList: { paddingTop: t.spacing[2] },
+  skeletonRow: { gap: t.spacing[2], paddingHorizontal: t.spacing[4], paddingVertical: t.spacing[3], paddingLeft: t.spacing[4] + 8 + t.spacing[3] },
   row: {
     minHeight: 56,
     flexDirection: 'row',

@@ -68,7 +68,7 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
     <>
       {before || after ? (
         <View style={styles.section}>
-          <Text style={styles.sectionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          <Text style={styles.sectionLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {COPY.setContext.stageHeading(stageName(set))}
           </Text>
           {before ? row(before, COPY.setContext.before) : null}
@@ -77,7 +77,7 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
       ) : null}
       {overlaps.length > 0 ? (
         <View style={styles.section}>
-          <Text style={styles.sectionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          <Text style={styles.sectionLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {COPY.setContext.overlapHeading}
           </Text>
           {(showAllOverlaps ? overlaps : overlaps.slice(0, OVERLAP_PREVIEW_LIMIT)).map((e) => row(e))}

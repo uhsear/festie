@@ -20,7 +20,7 @@ export function NoteStatusLine({ status, onRetry }: { status: NoteSaveStatus; on
           Not saved.{' '}
           <button
             type="button"
-            className="min-h-[44px] px-2 underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua"
+            className="inline-flex items-center min-h-[44px] -my-3 px-2 underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua"
             onClick={onRetry}
           >
             Retry

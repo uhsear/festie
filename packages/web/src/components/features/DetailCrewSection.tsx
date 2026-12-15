@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { getAvatarColor, getInitials, viewAsButtonLabel } from '@festie/shared/utils';
-import { PRIORITY_LABELS } from '@festie/shared/constants';
+import { PRIORITY_LABELS, SET_SHEET_COPY } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import { avatarInk } from '../../lib/avatarInk';
 
@@ -12,6 +12,7 @@ interface OtherPick {
 }
 
 interface CrewNote {
+  profileId: string;
   name: string;
   note: string;
 }
@@ -102,9 +103,9 @@ export default function DetailCrewSection({ title, others, crewNotes, canViewAs,
 
       {crewNotes.length > 0 && (
         <div className="border-t border-glass-border py-2">
-          <h3 className="m-0 mb-1.5 text-xs font-semibold text-accent-aqua">Crew Notes</h3>
+          <h3 className="m-0 mb-1.5 text-xs font-semibold text-accent-aqua">{SET_SHEET_COPY.crewNotes}</h3>
           {crewNotes.map((cn) => (
-            <div key={cn.name} className="py-1 text-[length:var(--font-size-14)] break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
+            <div key={cn.profileId} className="py-1 text-[length:var(--font-size-14)] break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
               <strong className="text-text-secondary">{cn.name + ': '}</strong>
               {cn.note}
             </div>

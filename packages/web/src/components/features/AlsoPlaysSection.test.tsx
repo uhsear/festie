@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   slots: [] as unknown[],
   picks: {} as Record<string, Priority>,
   canPick: true,
+  readOnly: false,
 }));
 const savePick = vi.hoisted(() => vi.fn());
 const setDetailSet = vi.hoisted(() => vi.fn());
@@ -30,6 +31,7 @@ vi.mock('@festie/shared/hooks', () => ({
   useAlsoPlays: () => state.slots,
   useFestival: () => ({ getStageName: (id: string) => ({ st1: 'Main', st2: 'Sahara' })[id] }),
   useCanPick: () => state.canPick,
+  useFestivalReadOnly: () => state.readOnly,
   usePicks: () => ({ getMyPick: (id: string) => state.picks[id], savePick }),
 }));
 
@@ -45,6 +47,7 @@ describe('AlsoPlaysSection', () => {
     vi.clearAllMocks();
     state.slots = [slot];
     state.picks = { s1: 'must' };
+    state.readOnly = false;
     state.canPick = true;
     savePick.mockResolvedValue(undefined);
   });
@@ -91,6 +94,12 @@ describe('AlsoPlaysSection', () => {
     state.picks = {};
     render(<AlsoPlaysSection set={makeSet('s1')} />);
     expect(screen.queryByText('Pick this one too')).not.toBeInTheDocument();
+  });
+
+  it('disables Pick this one too in a read-only festival', () => {
+    state.readOnly = true;
+    render(<AlsoPlaysSection set={makeSet('s1')} />);
+    expect(screen.getByRole('button', { name: /^Pick .* too$/ })).toBeDisabled();
   });
 
   it('offers no button when picking is not allowed', () => {

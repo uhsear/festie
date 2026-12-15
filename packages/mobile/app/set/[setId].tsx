@@ -4,7 +4,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
   TextInput,
   Linking,
@@ -63,6 +62,7 @@ import {
   whoGoingTitle,
   NAMELESS_CREW_MEMBER,
   NOTE_MAX_LENGTH,
+  classifySetLinkError,
   type ReminderPermission,
 } from '@festie/shared/utils';
 import type { Priority } from '@festie/shared/types';
@@ -70,11 +70,12 @@ import { useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../../hoo
 import { setReturnTo } from '../../lib/returnTo';
 import { safeStageColor } from '../../lib/stageColor';
 import { priorityColor } from '../../lib/priorityColor';
-import { PRIORITY_SYMBOLS, GUEST_PROMPT_COPY, MODERATION_COPY, genreChipLabel } from '@festie/shared/constants';
+import { PRIORITY_SYMBOLS, GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY, ARCHIVE_COPY, genreChipLabel } from '@festie/shared/constants';
 import { PRIORITY_BUTTONS, priorityIconName } from '../../lib/prioritySymbol';
 import { useListBottomInset } from '../../hooks/useListBottomInset';
 import { ensureStageTextContrast } from '../../lib/stageTextContrast';
 import { useHaptics } from '../../hooks/useHaptics';
+import { useAnnounce } from '../../hooks/useAnnounce';
 import { useNow } from '../../hooks/useNow';
 import Button from '../../components/Button';
 import SpotifyAttribution from '../../components/SpotifyAttribution';
@@ -85,12 +86,13 @@ import LiveBadge from '../../components/LiveBadge';
 import RatingButtons from '../../components/RatingButtons';
 import ClashPrompt from '../../components/ClashPrompt';
 import ArtistSheetHost from '../../components/ArtistSheetHost';
-import { ArtistNameButton, ArtistNameRuns } from '../../components/ArtistName';
+import { ArtistNameButton, ArtistNameRuns, artistOpenActions } from '../../components/ArtistName';
 import AlsoPickedSection from '../../components/AlsoPickedSection';
 import AlsoPlaysSection from '../../components/AlsoPlaysSection';
 import SetContextSection from '../../components/SetContextSection';
 import SetReportSheet from '../../components/SetReportSheet';
 import AppPressable from '../../components/AppPressable';
+import PressableScale from '../../components/PressableScale';
 import { undoNotifier } from '../../lib/undoNotifier';
 import { compassHref, stageMapHref } from '../../lib/dayOfRoutes';
 import { useStyles } from '../../components/set-detail/styles';
@@ -122,13 +124,9 @@ async function askNotificationPermission(artist: string): Promise<void> {
 }
 
 /** Reminder lead-time options (minutes) — must match the server's allowed set. */
-const REMINDER_OPTIONS: readonly { value: number; label: string }[] = [
-  { value: 5, label: '5m' },
-  { value: 10, label: '10m' },
-  { value: 15, label: '15m' },
-  { value: 30, label: '30m' },
-  { value: 60, label: '1h' },
-];
+const REMINDER_OPTIONS = [5, 10, 15, 30, 60] as const;
+
+const WHO_COLLAPSED_ROWS = 8;
 
 /**
  * Non-color priority signal for the "Who's going" rows (F27). The dot already
@@ -225,9 +223,9 @@ export default function SetDetailScreen() {
           setResolveFailed(true);
         }
       } catch (err) {
-        const e = err as { isNetworkError?: boolean; status?: number } | null;
-        if (e?.isNetworkError) setResolveOffline(true);
-        else if (e?.status !== 404) setResolveError(true);
+        const kind = classifySetLinkError(err);
+        if (kind === 'offline') setResolveOffline(true);
+        else if (kind === 'error') setResolveError(true);
         setResolveFailed(true);
       }
     })();
@@ -309,10 +307,11 @@ export default function SetDetailScreen() {
   }, [sets, myPicks, set]);
 
   // Crew / who's going.
+  const activeCrew = useCurrentFestivalCrew();
   const others = useMemo(() => {
     if (!set || !currentProfile) return { list: [], crewScoped: false };
-    const raw = getCrewScopedOtherPicks(set.id);
-    const scoped = raw.length > 0 ? raw : getOtherPicks(set.id);
+    // Branch on the crew, not on the result: an empty crew must not fall back to other users' picks (web parity).
+    const scoped = activeCrew ? getCrewScopedOtherPicks(set.id) : getOtherPicks(set.id);
     const list = scoped.map((o) => {
       const profile = allProfiles.find((p) => p.id === o.profileId);
       return {
@@ -321,13 +320,12 @@ export default function SetDetailScreen() {
         name: profile?.name || NAMELESS_CREW_MEMBER,
       };
     });
-    return { list, crewScoped: raw.length > 0 };
-  }, [set, currentProfile, getCrewScopedOtherPicks, getOtherPicks, allProfiles]);
+    return { list, crewScoped: !!activeCrew };
+  }, [set, currentProfile, activeCrew, getCrewScopedOtherPicks, getOtherPicks, allProfiles]);
 
   // Non-crew picks arrive only as an anonymous count, so the fallback shows the number without names.
   const { list: othersList, crewScoped } = others;
   const othersTotal = set ? getPickCount(set.id) : 0;
-  const activeCrew = useCurrentFestivalCrew();
   const whoTitle = whoGoingTitle({ crewName: activeCrew?.name, going: othersList.length, total: othersTotal });
 
   const crewNotes = useMemo(() => {
@@ -335,6 +333,7 @@ export default function SetDetailScreen() {
     return allProfiles
       .filter((p) => p.id !== currentProfile?.id && p.notes?.['crew:' + set.id])
       .map((p) => ({
+        profileId: p.id,
         name: p.name || NAMELESS_CREW_MEMBER,
         note: p.notes['crew:' + set.id]!,
       }));
@@ -412,6 +411,7 @@ export default function SetDetailScreen() {
   const [spotifyOpen, setSpotifyOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [showAllWho, setShowAllWho] = useState(false);
   // Opened from a card's Listen button: open the player once it is ready.
   const listenHandled = useRef(false);
   useEffect(() => {
@@ -466,6 +466,21 @@ export default function SetDetailScreen() {
     [set, currentFestival, readOnly, saveReminder, haptics, artistName],
   );
 
+  // iOS VoiceOver ignores accessibilityLiveRegion, so speak the reminder warnings that appear under the chips.
+  const reminderRowsOpen = noteOpen && canRemind;
+  const deliveryMessage =
+    !reminderRowsOpen || !deliveryProblem
+      ? null
+      : deliveryProblem === 'not-enabled'
+        ? "Notifications are off, so this reminder can't reach you."
+        : deliveryProblem === 'denied'
+          ? "Notifications are off for Festie, so this reminder can't reach you."
+          : deliveryProblem === 'pref-off'
+            ? 'Set reminders are turned off in More.'
+            : null;
+  useAnnounce(deliveryMessage);
+  useAnnounce(reminderFailed ? 'Reminder not saved.' : null);
+
   // Clash-prompt clear — demote one side of a clash to null, with an undo
   // toast. The write is offline-queued, so resolving a clash works on dead signal.
   const handleClashClear = useCallback(
@@ -515,15 +530,11 @@ export default function SetDetailScreen() {
         <View style={styles.container}>
           <CloseButton onPress={dismiss} style={[styles.floatingClose, { top: topInset }]} />
           <LoadErrorState
-            title={resolveOffline ? "You're offline" : "Couldn't open this set"}
-            message={
-              resolveOffline
-                ? "This set link needs signal to open. Try again once you're back online."
-                : 'Something went wrong on our end. Try again in a moment.'
-            }
+            title={SET_SHEET_COPY.setLink[resolveOffline ? 'offline' : 'error'].title}
+            message={SET_SHEET_COPY.setLink[resolveOffline ? 'offline' : 'error'].message}
             illustration={resolveOffline ? 'offline' : 'loadError'}
             action={{
-              label: 'Try again',
+              label: SET_SHEET_COPY.setLink.retry,
               onPress: () => {
                 resolveTried.current = false;
                 setResolveFailed(false);
@@ -541,8 +552,8 @@ export default function SetDetailScreen() {
         <CloseButton onPress={dismiss} style={[styles.floatingClose, { top: topInset }]} />
         <EmptyState
           icon="alert-circle-outline"
-          title="Set not found"
-          message="That set link is no longer available."
+          title={SET_SHEET_COPY.setLink.gone.title}
+          message={SET_SHEET_COPY.setLink.gone.message}
           action={{ label: 'Back to schedule', onPress: dismiss }}
         />
       </View>
@@ -569,16 +580,16 @@ export default function SetDetailScreen() {
           row, not floating over the content: absolutely positioned, they covered
           the stage pill (iOS adds the sheet's top inset) and the artist photo. */}
       <View style={[styles.headerBar, { paddingTop: topInset }]}>
-        <TouchableOpacity
+        <AppPressable
           style={styles.headerButton}
           onPress={handleShare}
-          activeOpacity={0.7}
+          borderless
           accessibilityRole="button"
           accessibilityLabel="Share set"
           hitSlop={8}
         >
           <Ionicons name="share-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
-        </TouchableOpacity>
+        </AppPressable>
         <CloseButton onPress={dismiss} />
       </View>
 
@@ -599,7 +610,7 @@ export default function SetDetailScreen() {
         {/* Stage pill and the live / countdown badge */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.spacing[2] }}>
           <View style={[styles.stagePill, { backgroundColor: stageColor + '25' }]}>
-            <Text style={[styles.stageText, { color: stageTextColor }]} numberOfLines={1}>
+            <Text style={[styles.stageText, { color: stageTextColor }]}>
               {stageName}
             </Text>
           </View>
@@ -619,13 +630,31 @@ export default function SetDetailScreen() {
             />
           ) : null}
           <View style={styles.artistText}>
-            <Text style={styles.artist} accessibilityRole="header" maxFontSizeMultiplier={typeScaleCap('display-lg')}>
+            <Text
+              style={styles.artist}
+              accessibilityRole="header"
+              maxFontSizeMultiplier={typeScaleCap('display-lg')}
+              // The nested name presses are not focusable by VoiceOver or TalkBack, so offer each as an action.
+              {...artistOpenActions(set, b2bSeparator)}
+            >
               <ArtistNameRuns set={set} separator={b2bSeparator} displayFontSize={styles.artist.fontSize} />
             </Text>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           </View>
         </View>
         {spotifyAttribution ? <SpotifyAttribution href={spotifyAttribution.href} /> : null}
+        {/* The time leads, as on web, so the clash card below never names a time before the sheet does. */}
+        <Text style={styles.time}>{whenLine}</Text>
+        {move ? (
+          <Text style={styles.moved} accessibilityLabel={move.a11y}>
+            {move.line}
+          </Text>
+        ) : null}
+        {readOnly ? (
+          <Text style={styles.statusText} accessibilityLiveRegion="polite">
+            {SET_SHEET_COPY.readOnlyNote}
+          </Text>
+        ) : null}
         {ended ? ratingBlock : null}
         {/* Priority picker: guests pick on this device */}
         {canPick ? (
@@ -648,12 +677,11 @@ export default function SetDetailScreen() {
                 const activeInk = isMust ? t.colors.text.primary : t.colors.text.onLightAccent;
                 const disabled = readOnly || priorityBusy;
                 return (
-                  <TouchableOpacity
+                  <PressableScale
                     key={option.value}
                     style={[styles.priorityButton, activeStyle]}
                     onPress={() => handlePriority(active ? null : option.value)}
                     disabled={disabled}
-                    activeOpacity={0.7}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active, disabled, busy: priorityBusy && !active }}
                     accessibilityLabel={
@@ -677,7 +705,7 @@ export default function SetDetailScreen() {
                     >
                       {option.short + ' '}
                     </Text>
-                  </TouchableOpacity>
+                  </PressableScale>
                 );
               })}
             </View>
@@ -722,16 +750,11 @@ export default function SetDetailScreen() {
             stages={stages}
             getPriority={getMyPick}
             onClear={handleClashClear}
+            readOnly={readOnly}
           />
         ) : null}
         {!ended ? ratingBlock : null}
 
-        <Text style={styles.time}>{whenLine}</Text>
-        {move ? (
-          <Text style={styles.moved} accessibilityLabel={move.a11y}>
-            {move.line}
-          </Text>
-        ) : null}
         {coord ? (
           <View style={styles.stageActions}>
             <Button
@@ -799,11 +822,11 @@ export default function SetDetailScreen() {
                   {canRemind ? (
                     <>
                       <View style={styles.reminderRow}>
-                        {REMINDER_OPTIONS.map((opt) => {
-                          const active = myReminder === opt.value;
+                        {REMINDER_OPTIONS.map((minutes) => {
+                          const active = myReminder === minutes;
                           return (
                             <AppPressable
-                              key={opt.value}
+                              key={minutes}
                               style={[
                                 styles.reminderChip,
                                 active && {
@@ -811,23 +834,33 @@ export default function SetDetailScreen() {
                                   borderColor: t.colors.accent.aqua,
                                 },
                               ]}
-                              onPress={() => handleReminder(active && !reminderIsDefault ? null : opt.value)}
+                              onPress={() => handleReminder(active && !reminderIsDefault ? null : minutes)}
                               disabled={readOnly}
                               accessibilityRole="button"
                               accessibilityState={{ selected: active, disabled: readOnly }}
-                              accessibilityLabel={
+                              accessibilityLabel={SET_SHEET_COPY.reminder.chipA11y(minutes)}
+                              accessibilityHint={
                                 active
                                   ? reminderIsDefault
-                                    ? `Default reminder ${opt.label} before, tap to keep it`
-                                    : `Reminder set ${opt.label} before, tap to clear`
-                                  : `Remind me ${opt.label} before`
+                                    ? SET_SHEET_COPY.reminder.keepHint
+                                    : SET_SHEET_COPY.reminder.clearHint
+                                  : undefined
                               }
                             >
+                              {/* Always laid out, so the chip keeps its width when it turns active. */}
+                              <Ionicons
+                                name="checkmark"
+                                size={t.iconSize.compact}
+                                color={t.colors.text.onLightAccent}
+                                style={{ opacity: active ? 1 : 0 }}
+                                accessibilityElementsHidden
+                                importantForAccessibility="no-hide-descendants"
+                              />
                               <Text
                                 style={[styles.priorityText, active && { color: t.colors.text.onLightAccent }]}
                                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                               >
-                                {opt.label}
+                                {SET_SHEET_COPY.reminder.chipLabel(minutes)}
                               </Text>
                             </AppPressable>
                           );
@@ -909,8 +942,9 @@ export default function SetDetailScreen() {
                     placeholderTextColor={t.colors.text.placeholder}
                     multiline
                     accessibilityLabel="Personal note"
+                    accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
                   />
-                  <NoteStatus status={personal.status} onRetry={personal.retry} noteLabel="personal" />
+                  <NoteStatus status={personal.status} onRetry={readOnly ? undefined : personal.retry} noteLabel="personal" />
                 </>
               ) : null}
             </View>
@@ -929,11 +963,10 @@ export default function SetDetailScreen() {
         {spotifyArtist ? (
           <View style={styles.spotifySection}>
             {spotifyStatus === 'ready' || spotifyStatus === 'loading' ? (
-              <TouchableOpacity
+              <AppPressable
                 style={styles.spotifyButton}
                 onPress={() => setSpotifyOpen((v) => !v)}
                 disabled={spotifyStatus === 'loading'}
-                activeOpacity={0.8}
                 accessibilityRole="button"
                 accessibilityState={{
                   expanded: spotifyOpen,
@@ -958,7 +991,7 @@ export default function SetDetailScreen() {
                   size={t.iconSize.sm}
                   color={t.colors.text.secondary}
                 />
-              </TouchableOpacity>
+              </AppPressable>
             ) : null}
             {spotifyStatus === 'offline' ? <Text style={styles.statusText}>Listening needs signal.</Text> : null}
             {spotifyOpen && spotifyStatus === 'ready' && embedUrl ? (
@@ -995,16 +1028,15 @@ export default function SetDetailScreen() {
               </View>
             ) : null}
             {spotifyStatus !== 'loading' && (spotifyStatus !== 'ready' || spotifyOpen) ? (
-              <TouchableOpacity
+              <AppPressable
                 style={styles.linkButton}
                 onPress={() => openLink(spotifyArtist.url)}
-                activeOpacity={0.7}
                 accessibilityRole="link"
                 accessibilityLabel={`Open ${spotifyArtist.name} in Spotify`}
               >
                 <Ionicons name="open-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
                 <Text style={styles.linkText}>Open in Spotify</Text>
-              </TouchableOpacity>
+              </AppPressable>
             ) : null}
           </View>
         ) : null}
@@ -1033,17 +1065,16 @@ export default function SetDetailScreen() {
                   {isB2B ? <ArtistNameButton name={entry.name} textStyle={styles.sectionLabel} /> : null}
                   <View style={styles.linkRow}>
                     {visible.map(([key, url]) => (
-                      <TouchableOpacity
+                      <AppPressable
                         key={key}
                         style={styles.linkButton}
                         onPress={() => openLink(url)}
-                        activeOpacity={0.7}
                         accessibilityRole="link"
                         accessibilityLabel={`Open ${entry.name} on ${platformLabel(key)}`}
                       >
                         <Ionicons name="open-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
                         <Text style={styles.linkText}>{platformLabel(key)}</Text>
-                      </TouchableOpacity>
+                      </AppPressable>
                     ))}
                   </View>
                 </View>
@@ -1057,7 +1088,7 @@ export default function SetDetailScreen() {
           <Text style={styles.sectionLabel} accessibilityRole="header">
             {whoTitle}
           </Text>
-          {othersList.map((o) => {
+          {(showAllWho ? othersList : othersList.slice(0, WHO_COLLAPSED_ROWS)).map((o) => {
             // F27: the priority tier must not be color-only. The dot keeps the
             // color; a label + matching icon carry the same signal for
             // color-blind users, and the row exposes it to screen readers.
@@ -1088,16 +1119,24 @@ export default function SetDetailScreen() {
               </View>
             );
           })}
+          {othersList.length > WHO_COLLAPSED_ROWS ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              label={showAllWho ? 'Show fewer' : `Show all ${othersList.length}`}
+              onPress={() => setShowAllWho((v) => !v)}
+            />
+          ) : null}
           {othersList.length === 0 && othersTotal === 0 && crewNotes.length === 0 ? (
             <Text style={styles.statusText}>When friends pick this set, they show up here.</Text>
           ) : null}
           {crewNotes.length > 0 ? (
             <Text style={styles.sectionLabel} accessibilityRole="header">
-              Crew Notes
+              {SET_SHEET_COPY.crewNotes}
             </Text>
           ) : null}
-          {crewNotes.map((n, i) => (
-            <View key={`note-${i}`} style={styles.crewNoteRow}>
+          {crewNotes.map((n) => (
+            <View key={n.profileId} style={styles.crewNoteRow}>
               <Text style={styles.crewNoteName}>{n.name}</Text>
               <Text style={styles.crewNoteText}>{n.note}</Text>
             </View>
@@ -1122,8 +1161,9 @@ export default function SetDetailScreen() {
               placeholderTextColor={t.colors.text.placeholder}
               multiline
               accessibilityLabel="Crew note"
+              accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
             />
-            <NoteStatus status={crew.status} onRetry={crew.retry} noteLabel="crew" />
+            <NoteStatus status={crew.status} onRetry={readOnly ? undefined : crew.retry} noteLabel="crew" />
           </View>
         ) : null}
       </ScrollView>

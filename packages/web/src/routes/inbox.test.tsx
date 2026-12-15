@@ -36,7 +36,7 @@ const items: InboxItem[] = [
     createdAt: '2026-11-02T10:00:00.000Z',
     data: { setId: 's1' },
   },
-  { id: 'b', type: 'crew_news', title: 'Crew news', body: 'Hello', createdAt: '2026-11-01T10:00:00.000Z', data: {} },
+  { id: 'b', type: 'crew_news', title: 'Crew news', body: 'Hello', createdAt: '2026-11-01T10:00:00.000Z', data: { festivalId: 'f2' } },
 ];
 
 function setState(over: Record<string, unknown>) {
@@ -68,11 +68,21 @@ describe('InboxView', () => {
 
   it('names the festival on the same meta line as the time and in the row label, without a doubled period', () => {
     setState({
-      items: [{ id: 'c', type: 'announcement', title: 'Third', body: 'Bloom.', festivalName: 'EDC Orlando', createdAt: '2026-11-01T10:00:00.000Z', data: {} }],
+      items: [{ id: 'c', type: 'announcement', title: 'Third', body: 'Bloom.', festivalName: 'EDC Orlando', createdAt: '2026-11-01T10:00:00.000Z', data: { festivalId: 'f1' } }],
     });
     render(<InboxView />);
     expect(screen.getByText(/ · EDC Orlando$/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Third\. Bloom\. [^.]*\. EDC Orlando\.$/ })).toBeTruthy();
+  });
+
+  it('renders a row with no target as plain text, with no button and no chevron', () => {
+    setState({
+      items: [{ id: 'n', type: 'announcement', title: 'Notice', body: 'Heads up.', createdAt: '2026-11-01T10:00:00.000Z', data: {} }],
+    });
+    const { container } = render(<InboxView />);
+    expect(screen.queryByRole('button', { name: /Notice/ })).toBeNull();
+    expect(screen.getByRole('group', { name: /^Notice\. Heads up\./ })).toBeTruthy();
+    expect(container.querySelector('li svg')).toBeNull();
   });
 
   it('gives every row the same three lines: title, body, then time and festival, with a chevron', () => {

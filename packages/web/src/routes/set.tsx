@@ -3,6 +3,8 @@ import { useParams, useNavigate } from '@tanstack/react-router';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { locateSet } from '@festie/shared/services';
+import { SET_SHEET_COPY } from '@festie/shared/constants';
+import { classifySetLinkError } from '@festie/shared/utils';
 import { useToast } from '../lib/toastContext';
 import CardsSkeleton from '../components/ui/skeletons/CardsSkeleton';
 import EmptyState from '../components/ui/EmptyState';
@@ -56,16 +58,15 @@ export default function SetDeepLink() {
       } catch (err) {
         // fall through — land on the schedule
         console.warn('set deep link failed', err);
-        const e = err as { isNetworkError?: boolean; status?: number } | null;
         // Only a 404 means the set is gone; a 5xx or timeout is transient, so offer a retry.
-        if (e?.isNetworkError === true) failed = 'offline';
-        else if (e?.status !== 404) failed = 'error';
+        const kind = classifySetLinkError(err);
+        if (kind !== 'gone') failed = kind;
       } finally {
         if (failed) {
           // Stay on the link so a retry can resolve it.
           setFailure(failed);
         } else {
-          if (!found) toast('That set link is no longer available.', 'info');
+          if (!found) toast(SET_SHEET_COPY.setLink.gone.message, 'info');
           navigate({ to: '/', replace: true });
         }
       }
@@ -74,15 +75,16 @@ export default function SetDeepLink() {
 
   if (failure) {
     const offline = failure === 'offline';
+    const copy = SET_SHEET_COPY.setLink[failure];
     return (
-      <div ref={alertRef} tabIndex={-1} role={offline ? 'alert' : undefined} className="outline-none">
+      <div ref={alertRef} tabIndex={-1} role="alert" className="outline-none">
         <EmptyState
           illustration={offline ? 'offline' : 'loadError'}
           headingLevel={1}
-          title={offline ? "You're offline" : "Couldn't open this set"}
-          description={offline ? "This set link can't open until you're back online." : 'Something went wrong on our end. Try again in a moment.'}
+          title={copy.title}
+          description={copy.message}
           cta={{
-            label: 'Try again',
+            label: SET_SHEET_COPY.setLink.retry,
             onClick: () => {
               ran.current = false;
               setFailure(null);
