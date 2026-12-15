@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ACCOUNT_REACTIVATED_MESSAGE, useAuthStore, useUIStore } from '@festie/shared/stores';
 import { COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { availableProviders, getNonce, getProviders, mapErrorToUserMessage } from '@festie/shared/services';
 import type { ProviderCredentialBody, ProviderName, ProviderSignupPayload, ProvidersConfig } from '@festie/shared/types';
+import AppPressable from './AppPressable';
 import Button from './Button';
 import { Skeleton } from './Skeleton';
 import {
@@ -119,7 +120,7 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
         <Text style={styles.unavailable} accessibilityRole="alert" accessibilityLiveRegion="polite">
           {PROVIDER_COPY.loadFailed}
         </Text>
-        <TouchableOpacity
+        <AppPressable
           style={styles.retry}
           onPress={() => {
             setLoadFailed(false);
@@ -130,7 +131,7 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
           accessibilityLabel={PROVIDER_COPY.tryAgain}
         >
           <Text style={styles.retryText}>{PROVIDER_COPY.tryAgain}</Text>
-        </TouchableOpacity>
+        </AppPressable>
       </View>
     );
   }

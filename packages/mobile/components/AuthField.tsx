@@ -1,8 +1,9 @@
 import { useState, type Ref } from 'react';
-import { Text, TextInput, TouchableOpacity, View, type TextInputInstance, type TextInputProps } from 'react-native';
+import { Text, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AUTH_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import AppPressable from './AppPressable';
 
 const useStyles = makeStyles((t) => ({
   label: { ...typeStyle('label', 600), color: t.colors.text.primary, marginBottom: t.spacing[1] },
@@ -38,7 +39,7 @@ const useStyles = makeStyles((t) => ({
   // iOS has no input ripple, so mark the focused field with an accent border and aqua ring.
   focused: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.ring.aqua },
   eyeButton: { padding: t.spacing[2], minWidth: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
-  error: { ...typeStyle('caption'), color: t.colors.text.danger, marginTop: -t.spacing[2], marginBottom: t.spacing[2] },
+  error: { ...typeStyle('label'), color: t.colors.text.danger, marginTop: t.spacing[1], marginBottom: t.spacing[2] },
 }));
 
 interface Props extends Omit<TextInputProps, 'secureTextEntry' | 'style'> {
@@ -105,15 +106,16 @@ export default function AuthField({
       {reveal ? (
         <View style={[styles.row, ...stateStyle]}>
           {input}
-          <TouchableOpacity
+          <AppPressable
             testID={toggleTestID}
             onPress={() => setShowPw((v) => !v)}
             style={styles.eyeButton}
+            borderless
             accessibilityRole="button"
             accessibilityLabel={showPw ? AUTH_COPY.hidePassword : AUTH_COPY.showPassword}
           >
             <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.md} color={t.colors.text.secondary} />
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       ) : (
         input
