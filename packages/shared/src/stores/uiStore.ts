@@ -198,7 +198,7 @@ const uiStore: StateCreator<UIStore> = (set, get) => ({
       id,
       message,
       kind,
-      durationMs: options?.durationMs ?? (kind === 'error' || kind === 'warning' ? 5000 : 3000),
+      durationMs: options?.durationMs ?? defaultToastDurationMs(kind, message),
       onUndo: options?.onUndo,
     };
     set((state) => ({ toasts: [...state.toasts, toast].slice(-3) }));
@@ -261,6 +261,12 @@ const uiStore: StateCreator<UIStore> = (set, get) => ({
 
 /** localStorage key; packages/web/index.html reads it before first paint. */
 export const THEME_STORAGE_KEY = 'festie-ui-theme-v1';
+
+/** 3 s (5 s for error and warning) floor; a long message gets 60 ms per character, capped at 10 s, so it can be read. */
+export function defaultToastDurationMs(kind: Toast['kind'], message: string): number {
+  const floor = kind === 'error' || kind === 'warning' ? 5000 : 3000;
+  return Math.min(10000, Math.max(floor, 1500 + 60 * message.length));
+}
 
 export const useUIStore = create<UIStore>()(
   persist(uiStore, {

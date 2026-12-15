@@ -16,6 +16,13 @@ describe('t3 toast host source guards', () => {
     expect(src).toContain('dismissToast');
   });
 
+  it('Undo button names its message and plain toasts get screen-reader time', () => {
+    const src = read('components/Toaster.tsx');
+    expect(src).toContain('accessibilityLabel={`Undo: ${toast.message}`}');
+    expect(src).toContain('isScreenReaderEnabled');
+    expect(src).toContain('getRecommendedTimeoutMillis');
+  });
+
   it('Toaster uses amber for errors, dismisses on tap and offsets with useListBottomInset', () => {
     const src = read('components/Toaster.tsx');
     expect(src).toContain('error: t.colors.accent.amber');
