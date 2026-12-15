@@ -81,7 +81,7 @@ describe('festival picker order', () => {
   // The order itself is tested once, in shared festivalTime.test.ts (festivalPickerSections).
   it('the mobile list renders the shared picker sections', () => {
     const list = read('components/FestivalList.tsx');
-    expect(list).toContain('festivalPickerSections(festivals)');
+    expect(list).toContain('festivalPickerSections(matches)');
     expect(list).not.toContain('splitBySeries(');
   });
 });

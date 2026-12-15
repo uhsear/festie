@@ -24,6 +24,19 @@ describe('mobile archived festivals', () => {
     expect(layout).toContain('<ArchivedBanner');
   });
 
+  it('searches both views with the shared filter, and shows load, error and no-match feedback', () => {
+    expect(list).toContain('filterFestivals');
+    expect(list).toContain('keyboardShouldPersistTaps="handled"');
+    expect(list).toContain('archivedLoading');
+    expect(list).toContain('selectErrorBar');
+    expect(list).toContain('testID="festival-search-past"');
+  });
+
+  it('announces the banner to screen readers on both platforms', () => {
+    expect(banner).toContain('accessibilityLiveRegion="polite"');
+    expect(banner).toContain('announceForAccessibility');
+  });
+
   it('imports only @festie/shared subpaths and its own deps', () => {
     for (const source of [list, banner]) {
       expect(source).not.toMatch(/from '(zustand|zod|socket\.io-client)/);

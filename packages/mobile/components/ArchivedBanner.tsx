@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ARCHIVE_COPY } from '@festie/shared/constants';
@@ -25,6 +25,13 @@ export default function ArchivedBanner({ padTop, onActiveChange }: ArchivedBanne
     return () => onActiveChange?.(false);
   }, [readOnly, onActiveChange]);
 
+  const label = `${ARCHIVE_COPY.banner}. ${ARCHIVE_COPY.bannerDetail}`;
+
+  // Android announces through accessibilityLiveRegion; iOS has no live regions, so announce the switch by hand.
+  useEffect(() => {
+    if (readOnly && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(label);
+  }, [readOnly, label]);
+
   if (!readOnly) return null;
 
   return (
@@ -33,7 +40,8 @@ export default function ArchivedBanner({ padTop, onActiveChange }: ArchivedBanne
       style={[s.banner, { paddingTop: (padTop ? insets.top : 0) + t.spacing[2] }]}
       accessible
       accessibilityRole="text"
-      accessibilityLabel={`${ARCHIVE_COPY.banner}. ${ARCHIVE_COPY.bannerDetail}`}
+      accessibilityLiveRegion="polite"
+      accessibilityLabel={label}
     >
       <Ionicons name="archive-outline" size={iconSize.md} color={t.colors.text.secondary} />
       <View style={s.body}>

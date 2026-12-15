@@ -41,6 +41,17 @@ describe('archived festivals in the festival store', () => {
     const state = useFestivalDataStore.getState();
     expect(state.archivedFestivals.map((f) => f.id)).toEqual(['fest-1']);
     expect(state.archivedLoaded).toBe(true);
+    expect(state.archivedLoading).toBe(false);
+  });
+
+  it('flags archivedLoading while the request runs', async () => {
+    let release: (v: unknown[]) => void = () => {};
+    vi.mocked(api.get).mockReturnValueOnce(new Promise((r) => { release = r as typeof release; }));
+    const pending = useFestivalDataStore.getState().loadArchivedFestivals();
+    expect(useFestivalDataStore.getState().archivedLoading).toBe(true);
+    release([]);
+    await pending;
+    expect(useFestivalDataStore.getState().archivedLoading).toBe(false);
   });
 
   it('an old server without /festivals/past reads as an empty archive', async () => {
@@ -57,6 +68,7 @@ describe('archived festivals in the festival store', () => {
     await expect(useFestivalDataStore.getState().loadArchivedFestivals()).rejects.toBeInstanceOf(ApiClientError);
     expect(useFestivalDataStore.getState().archivedError).toBeTruthy();
     expect(useFestivalDataStore.getState().archivedLoaded).toBe(false);
+    expect(useFestivalDataStore.getState().archivedLoading).toBe(false);
   });
 
   it('a pick on the archived festival on screen fails before any request', async () => {

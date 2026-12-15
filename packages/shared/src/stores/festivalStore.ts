@@ -106,6 +106,8 @@ useFestivalStore.setState = (partial: Partial<FestivalStore>) => {
     'archivedFestivals',
     'archivedLoaded',
     'archivedError',
+    'archivedLoading',
+    'festivalsLoaded',
     'currentFestivalId',
     'currentFestival',
     'currentProfile',

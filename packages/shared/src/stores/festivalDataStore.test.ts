@@ -104,6 +104,14 @@ describe('festivalDataStore', () => {
       await useFestivalDataStore.getState().loadFestivals();
       expect(useFestivalDataStore.getState().festivals).toEqual([mockFestival]);
       expect(useFestivalDataStore.getState().isLoading).toBe(false);
+      expect(useFestivalDataStore.getState().festivalsLoaded).toBe(true);
+    });
+
+    it('marks an empty catalogue as loaded', async () => {
+      useFestivalDataStore.setState({ festivalsLoaded: false });
+      vi.mocked(api.get).mockResolvedValueOnce([]);
+      await useFestivalDataStore.getState().loadFestivals();
+      expect(useFestivalDataStore.getState().festivalsLoaded).toBe(true);
     });
 
     it('sets error and throws on failure', async () => {

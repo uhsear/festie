@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, FlatList, BackHandler, TouchableOpacity, ScrollView, RefreshControl, Share } from 'react-native';
+import { View, Text, FlatList, BackHandler, TextInput, TouchableOpacity, ScrollView, RefreshControl, Share } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import { ARCHIVE_COPY, COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
-import { buildFestivalPageUrl, formatFestivalDateRange, festivalPickerSections, festivalStatus, isFestivalArchived, type FestivalStatus } from '@festie/shared/utils';
+import { buildFestivalPageUrl, formatFestivalDateRange, festivalPickerSections, filterFestivals, FESTIVAL_SEARCH_THRESHOLD, festivalStatus, isFestivalArchived, type FestivalStatus } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
@@ -38,6 +38,8 @@ interface FestivalCardProps {
   isSelecting: boolean;
   /** The festival on screen: marked in the list, as on web. */
   isCurrent?: boolean;
+  /** The archive lists only past festivals, so the status badge repeats the heading. */
+  hideStatus?: boolean;
 }
 
 // useStyles must be defined at module level (makeStyles caches the sheet).
@@ -64,7 +66,45 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label'),
     color: t.colors.text.danger,
     textAlign: 'center',
-    marginTop: t.spacing[3],
+  },
+  // Anchored over the list so a failed tap is seen wherever the list is scrolled.
+  selectErrorBar: {
+    position: 'absolute' as const,
+    left: t.spacing[4],
+    right: t.spacing[4],
+    bottom: t.spacing[4],
+    padding: t.spacing[3],
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.secondary,
+  },
+  fill: {
+    flex: 1,
+  },
+  searchWrap: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    backgroundColor: t.colors.bg.primary,
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.input,
+    paddingRight: t.spacing[2],
+    marginBottom: t.spacing[3],
+    minHeight: 48,
+  },
+  searchInput: {
+    ...typeStyle('body'),
+    flex: 1,
+    color: t.colors.text.primary,
+    paddingHorizontal: t.spacing[3],
+    paddingVertical: t.spacing[3],
+  },
+  searchClear: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   emptyTitle: {
     // F7: festival name uses typeStyle('title') — Space Grotesk 600 brand face.
@@ -192,13 +232,13 @@ const useStyles = makeStyles((t) => ({
   },
 }));
 
-function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: FestivalCardProps) {
+function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, hideStatus = false }: FestivalCardProps) {
   const styles = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
   const dateRange = formatFestivalDateRange(festival.startDate, festival.endDate);
   const status = festivalStatus(festival);
-  const badgeSpec = statusBadge(status);
+  const badgeSpec = hideStatus ? null : statusBadge(status);
   const isPast = status === 'past';
 
   // Resolve badge colors from tokens at render time.
@@ -213,7 +253,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: Fes
   // Compose the card's pieces into one accessible name so a screen reader reads
   // "<name>, <status>, <dates>, <location>" as a single button instead of fragments.
   const progressLabel = festival.scheduleProgress && !isPast ? DISCOVER_COPY.scheduleProgress[festival.scheduleProgress] : null;
-  const a11yLabel = [festival.name, isCurrent ? 'Current' : null, badgeSpec?.label, progressLabel, dateRange, festival.location].filter(Boolean).join(', ');
+  const a11yLabel = [festival.name, badgeSpec?.label, progressLabel, dateRange, festival.location].filter(Boolean).join(', ');
 
   // An archived festival has nothing left to follow, even when it has no dates and so no status.
   const followable = !isFestivalArchived(festival) && (status === 'upcoming' || status === null);
@@ -265,7 +305,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: Fes
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             />
-            <Text style={styles.metaText}>{dateRange}</Text>
+            <Text style={styles.metaText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{dateRange}</Text>
           </View>
         ) : null}
         {progressLabel ? (
@@ -277,7 +317,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: Fes
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             />
-            <Text style={styles.metaText}>{progressLabel}</Text>
+            <Text style={styles.metaText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{progressLabel}</Text>
           </View>
         ) : null}
         {festival.location ? (
@@ -289,7 +329,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false }: Fes
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             />
-            <Text style={styles.metaText} numberOfLines={2}>
+            <Text style={styles.metaText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {festival.location}
             </Text>
           </View>
@@ -355,7 +395,7 @@ function ListSeparator() {
 type ListRow =
   | { kind: 'heading'; key: string; label: string }
   | { kind: 'back'; key: string }
-  | { kind: 'note'; key: string; label: string; retry?: boolean }
+  | { kind: 'note'; key: string; label: string; retry?: boolean; searchPast?: boolean }
   | { kind: 'loading'; key: string }
   | { kind: 'festival'; key: string; festival: Festival };
 
@@ -368,6 +408,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   const [selectError, setSelectError] = useState(false);
   // The archive: past festivals kept for good, opened read-only. It is a view of this list, not a screen.
   const [showPast, setShowPast] = useState(false);
+  const [query, setQuery] = useState('');
   const styles = useStyles();
   const t = useTokens();
   const festivals = useFestivalDataStore((s) => s.festivals);
@@ -378,6 +419,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   const archivedFestivals = useFestivalDataStore((s) => s.archivedFestivals);
   const archivedLoaded = useFestivalDataStore((s) => s.archivedLoaded);
   const archivedError = useFestivalDataStore((s) => s.archivedError);
+  const archivedLoading = useFestivalDataStore((s) => s.archivedLoading);
   const loadArchivedFestivals = useFestivalDataStore((s) => s.loadArchivedFestivals);
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
   const currentFestivalId = useFestivalDataStore((s) => s.currentFestival?.id);
@@ -387,33 +429,51 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   // The shared picker sections, each under its heading, as on web: Live now, Upcoming, Dates to come, Past.
   const listRows = useMemo<ListRow[]>(() => {
     if (showPast) {
+      const matches = filterFestivals(archivedFestivals, query);
       const body: ListRow[] =
         archivedFestivals.length > 0
-          ? archivedFestivals.map((festival): ListRow => ({ kind: 'festival', key: festival.id, festival }))
+          ? matches.length > 0
+            ? matches.map((festival): ListRow => ({ kind: 'festival', key: festival.id, festival }))
+            : [{ kind: 'note', key: 'past-nomatch', label: `No past festival matches "${query.trim()}".` }]
           : archivedError
             ? [{ kind: 'note', key: 'past-error', label: archivedError, retry: true }]
             : archivedLoaded
               ? [{ kind: 'note', key: 'past-empty', label: ARCHIVE_COPY.pickerEmpty }]
               : [{ kind: 'loading', key: 'past-loading' }];
+      // A failed refresh over a cached list stays visible as a note above it.
+      const staleError: ListRow[] =
+        archivedError && archivedFestivals.length > 0 ? [{ kind: 'note', key: 'past-error', label: archivedError, retry: true }] : [];
       return [
         { kind: 'back', key: 'past-back' },
         { kind: 'heading', key: 'heading-past-archive', label: ARCHIVE_COPY.pickerSection },
+        ...staleError,
         ...body,
       ];
     }
-    return festivalPickerSections(festivals).flatMap((section): ListRow[] => [
+    const matches = filterFestivals(festivals, query);
+    if (query.trim() && matches.length === 0) {
+      return [{ kind: 'note', key: 'no-match', label: `No festival matches "${query.trim()}".`, searchPast: true }];
+    }
+    return festivalPickerSections(matches).flatMap((section): ListRow[] => [
       { kind: 'heading', key: `heading-${section.key}`, label: section.heading },
       ...section.items.map((festival): ListRow => ({ kind: 'festival', key: festival.id, festival })),
     ]);
-  }, [festivals, showPast, archivedFestivals, archivedError, archivedLoaded]);
+  }, [festivals, showPast, archivedFestivals, archivedError, archivedLoaded, query]);
 
-  const openPast = useCallback(() => {
+  // A search that matched nothing carries its query into the archive; the plain row starts clean.
+  const openPast = useCallback((keepQuery = false) => {
     haptics.select();
+    setSelectError(false);
+    if (!keepQuery) setQuery('');
     setShowPast(true);
     if (!archivedLoaded) loadArchivedFestivals().catch(() => {});
   }, [haptics, archivedLoaded, loadArchivedFestivals]);
 
-  const closePast = useCallback(() => setShowPast(false), []);
+  const closePast = useCallback(() => {
+    setSelectError(false);
+    setQuery('');
+    setShowPast(false);
+  }, []);
 
   // Back from the archive returns to the festival list, one step, before the picker itself closes.
   useEffect(() => {
@@ -475,11 +535,14 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
       if (item.kind === 'note') {
         return (
           <View>
-            <Text style={styles.pastNote} accessibilityRole={item.retry ? 'alert' : undefined}>
+            <Text style={styles.pastNote} accessibilityRole={item.retry ? 'alert' : undefined} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {item.label}
             </Text>
             {item.retry ? (
-              <Button label={COPY.festivalLoad.retry} variant="secondary" size="sm" onPress={() => loadArchivedFestivals().catch(() => {})} />
+              <Button label={COPY.festivalLoad.retry} variant="secondary" size="sm" loading={archivedLoading} onPress={() => loadArchivedFestivals().catch(() => {})} />
+            ) : null}
+            {item.searchPast ? (
+              <Button label={`Search ${ARCHIVE_COPY.pickerSection}`} variant="secondary" size="sm" onPress={() => openPast(true)} testID="festival-search-past" />
             ) : null}
           </View>
         );
@@ -492,16 +555,16 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
           </View>
         );
       }
-      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={isLoading} isCurrent={item.festival.id === currentFestivalId} />;
+      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={isLoading} isCurrent={item.festival.id === currentFestivalId} hideStatus={showPast} />;
     },
-    [handleSelect, isLoading, styles, loadArchivedFestivals, closePast, currentFestivalId, t],
+    [handleSelect, isLoading, styles, loadArchivedFestivals, archivedLoading, closePast, openPast, currentFestivalId, showPast, t],
   );
 
   const keyExtractor = useCallback((item: ListRow) => item.key, []);
 
   const refreshControl = (
     <RefreshControl
-      refreshing={isLoading}
+      refreshing={showPast ? archivedLoading : isLoading}
       onRefresh={handleRefresh}
       tintColor={t.colors.accent.aqua}
       colors={[t.colors.accent.aqua]}
@@ -536,7 +599,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
           message={error ?? COPY.festivalLoad.errorBody}
           action={{ label: COPY.festivalLoad.retry, onPress: handleRefresh }}
         />
-        <PastFestivalsRow onPress={openPast} />
+        <PastFestivalsRow onPress={() => openPast()} />
       </ScrollView>
     );
   }
@@ -548,35 +611,71 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
     return (
       <ScrollView contentContainerStyle={styles.scrollCentered} refreshControl={refreshControl}>
         <Ionicons name="musical-notes-outline" size={t.iconSize.xl} color={t.colors.text.muted} />
-        <Text style={styles.emptyTitle}>No festivals available</Text>
-        <Text style={styles.emptySubtitle}>Pull down to refresh</Text>
-        <PastFestivalsRow onPress={openPast} />
+        <Text style={styles.emptyTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>No festivals available</Text>
+        <Text style={styles.emptySubtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>Pull down to refresh</Text>
+        <PastFestivalsRow onPress={() => openPast()} />
       </ScrollView>
     );
   }
 
+  const searchable = (showPast ? archivedFestivals : festivals).length > FESTIVAL_SEARCH_THRESHOLD;
+  const searchLabel = showPast ? 'Search past festivals' : 'Search festivals';
+
   return (
-    <FlatList
-      ref={listRef}
-      data={listRows}
-      renderItem={renderItem}
-      keyExtractor={keyExtractor}
-      contentContainerStyle={styles.listContent}
-      ItemSeparatorComponent={ListSeparator}
-      refreshControl={refreshControl}
-      ListHeaderComponent={
-        selectError ? (
-          <Text style={[styles.selectError, { marginTop: 0, marginBottom: t.spacing[3] }]} accessibilityRole="alert">
+    <View style={styles.fill}>
+      <FlatList
+        ref={listRef}
+        data={listRows}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        contentContainerStyle={styles.listContent}
+        ItemSeparatorComponent={ListSeparator}
+        refreshControl={refreshControl}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          searchable ? (
+            <View style={styles.searchWrap}>
+              <TextInput
+                style={styles.searchInput}
+                value={query}
+                onChangeText={setQuery}
+                placeholder={searchLabel}
+                placeholderTextColor={t.colors.text.muted}
+                accessibilityLabel={searchLabel}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                testID="festival-search"
+              />
+              {query ? (
+                <TouchableOpacity
+                  style={styles.searchClear}
+                  onPress={() => setQuery('')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  testID="festival-search-clear"
+                >
+                  <Ionicons name="close-circle" size={t.iconSize.md} color={t.colors.text.muted} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : undefined
+        }
+        ListFooterComponent={
+          <>
+            {showPast ? null : <PastFestivalsRow onPress={() => openPast()} />}
+            {isGuest ? <GuestLegalFooter /> : null}
+          </>
+        }
+      />
+      {selectError ? (
+        <View style={styles.selectErrorBar}>
+          <Text style={styles.selectError} accessibilityRole="alert" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             Couldn&apos;t load that festival. Check your signal and try again.
           </Text>
-        ) : undefined
-      }
-      ListFooterComponent={
-        <>
-          {showPast ? null : <PastFestivalsRow onPress={openPast} />}
-          {isGuest ? <GuestLegalFooter /> : null}
-        </>
-      }
-    />
+        </View>
+      ) : null}
+    </View>
   );
 }
