@@ -417,9 +417,7 @@ describe('CrewView', () => {
     expect(within(panel).getByText('Crew plan')).toBeInTheDocument();
     expect(within(panel).getByText('Compare schedules')).toBeInTheDocument();
     expect(within(panel).getByRole('heading', { name: 'Polls' })).toBeInTheDocument();
-    const footer = document.querySelector('[aria-labelledby="crew-setup-heading"]') as HTMLElement;
-    expect(within(footer).queryByText('Crew plan')).not.toBeInTheDocument();
-    expect(within(footer).queryByText('Compare schedules')).not.toBeInTheDocument();
+    expect(document.querySelector('[aria-labelledby="crew-setup-heading"]')).toBeNull();
   });
 
   it('prints the crew once: the switcher is the title and there is no second avatar stack', () => {
@@ -586,19 +584,26 @@ describe('CrewView', () => {
     expect(screen.getByText('Invite your crew')).toBeInTheDocument();
     expect(screen.getAllByTestId('crew-invite-bar')).toHaveLength(1);
     unmount();
+    h.search = { tab: 'members' };
     ownerCrew([me, bob]);
     render(<CrewView />);
     expect(screen.queryByText('Invite your crew')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('crew-invite-bar')).toHaveLength(1);
   });
 
-  it('leads the Find tab of a multi-member crew with the faces row, above the invite bar', () => {
+  it('leads the Find tab of a multi-member crew with the faces row and keeps the setup block off it', () => {
     ownerCrew([me, bob]);
     render(<CrewView />);
     const faces = screen.getByTestId('crew-faces');
-    const invite = screen.getByTestId('crew-invite-bar');
-    expect(faces.compareDocumentPosition(invite) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('tabpanel').querySelector(':scope > div')!.firstElementChild).toBe(faces);
+    expect(screen.queryByTestId('crew-invite-bar')).not.toBeInTheDocument();
+  });
+
+  it('puts the setup block and invite bar on the Members tab', () => {
+    h.search = { tab: 'members' };
+    ownerCrew([me, bob]);
+    render(<CrewView />);
+    expect(screen.getByTestId('crew-invite-bar')).toBeInTheDocument();
   });
 
   it('keeps the faces row and invite card off the other tabs', () => {
