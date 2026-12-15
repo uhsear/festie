@@ -160,6 +160,8 @@ const PAGE_STYLE = `
     .fp-section { margin-bottom: 1.5rem; }
     h2 { font-size: 1.125rem; line-height: 1.3; margin-bottom: 0.75rem; }
     .fp-date { font-weight: 500; color: var(--ds-text-secondary); font-size: 0.875rem; margin-left: 0.5rem; }
+    .fp-jump { display: flex; flex-wrap: wrap; column-gap: 1rem; margin-bottom: 0.5rem; }
+    .fp-day { scroll-margin-top: 1rem; }
     .fp-stages { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .fp-stages li { display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; min-width: 0; overflow-wrap: anywhere; padding: 0.375rem 0.75rem; border: 1px solid var(--ds-border); border-radius: 999px; background: var(--ds-card); font-size: 0.875rem; }
     .fp-dot { width: 0.625rem; height: 0.625rem; border-radius: 50%; flex: none; }
@@ -216,13 +218,13 @@ function renderActs(names: string[], className = 'fp-acts') {
       </ul>`;
 }
 
-function renderDay(day: ReturnType<typeof buildFestivalPageDays>[number], acts: string[], archived: boolean) {
+function renderDay(day: ReturnType<typeof buildFestivalPageDays>[number], acts: string[], archived: boolean, index: number) {
   const heading = `<h2>${day.label}${day.date ? ` <span class="fp-date">${day.date}</span>` : ''}</h2>`;
   // An ended festival gets no promise of times that will never arrive.
   const actsHtml = acts.length > 0 ? `<p class="fp-note">${archived ? 'Stages and times were not recorded.' : 'Stages and times to come.'}</p>\n      ${renderActs(acts)}` : '';
   if (day.sets.length === 0) {
     const empty = `<p class="fp-empty">${archived ? 'No set times were recorded.' : 'Set times to come.'}</p>`;
-    return `<section class="fp-section fp-day${acts.length > MANY_ACTS ? ' fp-wide' : ''}">${heading}${actsHtml || empty}</section>`;
+    return `<section id="day-${index + 1}" class="fp-section fp-day${acts.length > MANY_ACTS ? ' fp-wide' : ''}">${heading}${actsHtml || empty}</section>`;
   }
   const rows = day.sets
     .map(
@@ -230,7 +232,7 @@ function renderDay(day: ReturnType<typeof buildFestivalPageDays>[number], acts: 
         `<li class="fp-set"><time class="fp-set-time"${set.dateTime ? ` datetime="${set.dateTime}"` : ''}>${set.timeText}</time><div><div class="fp-set-artist">${set.artist}</div>${set.stage ? `<div class="fp-set-stage"><span class="fp-dot" style="background: ${set.stageColor}" aria-hidden="true"></span>${set.stage}</div>` : ''}</div></li>`,
     )
     .join('\n        ');
-  return `<section class="fp-section fp-day">${heading}
+  return `<section id="day-${index + 1}" class="fp-section fp-day">${heading}
       <ul class="fp-sets">
         ${rows}
       </ul>${actsHtml ? `\n      ${actsHtml}` : ''}
@@ -304,7 +306,12 @@ export function renderFestivalPage({
       ${renderActs(lineup.cancelled, 'fp-acts fp-cancelled')}
     </section>`
     : '';
-  const dayCards = [...days.map((day: any, index: number) => renderDay(day, lineup.perDay[index] ?? [], archived)), announcedHtml, cancelledHtml].filter(Boolean);
+  const dayCards = [...days.map((day: any, index: number) => renderDay(day, lineup.perDay[index] ?? [], archived, index)), announcedHtml, cancelledHtml].filter(Boolean);
+  // A long lineup is one tall page, so two or more days get links that jump to each day.
+  const jumpHtml =
+    days.length > 1
+      ? `<nav class="fp-jump" aria-label="Jump to a day">${days.map((day: any, index: number) => `<a class="fp-link" href="#day-${index + 1}">${day.label}</a>`).join('')}</nav>\n    `
+      : '';
   // Always open: the lineup is the page's content, and closed details hide it from phones and crawlers.
   const daysHtml = dayCards.length
     ? `<details class="fp-full" open><summary>Full lineup</summary><div class="fp-days">
@@ -357,7 +364,7 @@ ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
     </header>
     <main>
     ${stagesHtml}
-    ${daysHtml}
+    ${jumpHtml}${daysHtml}
     </main>
     <footer class="fp-footer">${escapeHtml(`Unofficial guide. Festie is a planning app. It isn't run by or connected to ${name}.${archived ? '' : ' Times can change, so check the official schedule too.'}`)}${LEGAL_NAV_HTML}</footer>
   </div>

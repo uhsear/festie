@@ -103,7 +103,7 @@ describe('backend ↔ shared ICS builder parity', () => {
     const shared = buildPicksIcsExport({ festival, sets: sets as any, stages: stages as any, picks: picks as any, reminders: rem, mustSeeLead: 10, origin: 'festie.us' }).ics;
     assert.deepStrictEqual(vevents(backend), vevents(shared));
     assert.ok(backend.includes('DESCRIPTION:Rem starts in 1 hour'));
-    assert.ok(backend.includes('DESCRIPTION:Timed starts in 10 minutes'));
+    assert.ok(backend.includes('DESCRIPTION:Timed starts in 10 min'));
     assert.ok(!backend.includes('DESCRIPTION:Tba starts in'));
   });
 });

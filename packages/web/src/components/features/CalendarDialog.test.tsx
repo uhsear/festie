@@ -7,6 +7,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 const festivalState: Record<string, unknown> = {};
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) => sel(festivalState)),
+  useNotificationPrefsStore: vi.fn((sel: (s: unknown) => unknown) => sel({ prefs: { mustSeeReminderMinutes: 30 } })),
   selectMyPicks: (s: { currentProfile?: { picks?: unknown }; guestPicks?: Record<string, unknown> }) =>
     s.currentProfile?.picks ?? s.guestPicks?.f1 ?? null,
 }));
@@ -63,7 +64,7 @@ describe('CalendarDialog', () => {
     render(<CalendarDialog />);
     open();
     fireEvent.click(screen.getByRole('button', { name: 'Download once' }));
-    expect(mockBuild).toHaveBeenCalledWith(expect.objectContaining({ reminders: { s1: 15 } }));
+    expect(mockBuild).toHaveBeenCalledWith(expect.objectContaining({ reminders: { s1: 15 }, mustSeeLead: 30 }));
     expect(mockToast).toHaveBeenCalledWith('Added 1 set to your calendar file.', 'success');
     clickSpy.mockRestore();
   });

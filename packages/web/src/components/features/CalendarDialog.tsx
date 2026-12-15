@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { CalendarPlus } from 'lucide-react';
-import { selectMyPicks, useFestivalStore } from '@festie/shared/stores';
+import { selectMyPicks, useFestivalStore, useNotificationPrefsStore } from '@festie/shared/stores';
 import { fetchCalendarLinks } from '@festie/shared/services';
 import { CALENDAR_LINK_COPY } from '@festie/shared/constants';
 import { buildPicksIcsExport, describeIcsExport } from '@festie/shared/utils';
@@ -33,6 +33,7 @@ export default function CalendarDialog() {
   const myPicks = useFestivalStore(selectMyPicks);
   const sets = useFestivalStore((s) => s.sets);
   const stages = useFestivalStore((s) => s.stages);
+  const mustSeeLead = useNotificationPrefsStore((s) => s.prefs.mustSeeReminderMinutes);
 
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
@@ -78,6 +79,7 @@ export default function CalendarDialog() {
       picks: myPicks,
       notes: currentProfile?.notes,
       reminders: currentProfile?.reminders,
+      mustSeeLead,
     });
     const safeName = (currentFestival.name || 'festival').replace(/[^a-z0-9_-]/gi, '_').slice(0, 60);
     saveBlob(new Blob([result.ics], { type: 'text/calendar;charset=utf-8' }), `${safeName}_picks.ics`);
