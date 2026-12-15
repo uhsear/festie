@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewCompare, useFestival, usePicks } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { artistDisplayName, compareAloneCopy, formatTime, memberSummary, noFestivalCrewCopy } from '@festie/shared/utils';
+import { artistDisplayName, compareAloneCopy, formatTime, memberSummary, noFestivalCrewCopy, pluralize } from '@festie/shared/utils';
 import { COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { safeStageColor } from '../lib/stageColor';
@@ -213,6 +213,9 @@ export default function CrewCompareScreen() {
   // Lives inside the vertical ScrollView so a long Split/Together list or large text scrolls away instead of squeezing the grid.
   const listHeader = (
     <>
+      <Text style={styles.crewLine} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {`${activeCrew.name} · ${festivalName} · ${pluralize(columns.length, 'member')}`}
+      </Text>
       <View style={styles.topWrap}>
         <CrewSuggestionStrip title="Your crew is seeing, you're missing" />
         <CrewCompareSummary
@@ -229,6 +232,11 @@ export default function CrewCompareScreen() {
       {notThere.length > 0 ? (
         <Text style={styles.notThere} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {`Not there ${days.find((d) => d.index === selectedDay)?.label ?? days.find((d) => d.index === selectedDay)?.date ?? 'this day'}: ${memberSummary(notThere.map((c) => c.name))}`}
+        </Text>
+      ) : null}
+      {columns.length > 2 ? (
+        <Text style={styles.notThere} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          Swipe the grid sideways for more members.
         </Text>
       ) : null}
       <View style={styles.sortRow}>
@@ -465,10 +473,8 @@ export default function CrewCompareScreen() {
                             </View>
                           ) : null}
                           {p ? (
-                            // The header row scrolls away in long lists, so each pick names its member.
-                            <Text style={styles.cellInitial} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                              {(col.isMe ? 'You' : col.name).charAt(0).toUpperCase()}
-                            </Text>
+                            // The header row scrolls away in long lists, so each pick carries its member colour.
+                            <View style={[styles.cellDot, { backgroundColor: col.color }]} />
                           ) : (
                             <Text style={styles.dash} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                               —
@@ -645,9 +651,16 @@ const useStyles = makeStyles((t) => ({
   rowHeaderText: {
     gap: 2,
   },
-  cellInitial: {
-    ...typeStyle('caption', 700),
+  cellDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  crewLine: {
+    ...typeStyle('caption'),
     color: t.colors.text.secondary,
+    paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[2],
   },
   setArtist: {
     ...typeStyle('label'),

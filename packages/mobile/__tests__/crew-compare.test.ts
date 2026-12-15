@@ -89,3 +89,17 @@ describe('crew compare design round 3', () => {
     expect(read('app/crew-compare.tsx')).not.toContain('pickedNames');
   });
 });
+
+describe('crew compare design sweep round 4', () => {
+  const src = read('app/crew-compare.tsx');
+  it('shows the crew line, a member colour dot and a sideways hint', () => {
+    expect(src).toContain("pluralize(columns.length, 'member')");
+    expect(src).toContain('styles.cellDot');
+    expect(src).toContain('columns.length > 2');
+  });
+  it('wraps friend-picks banner buttons and uses the corrected stage colour for the badge border', () => {
+    const fp = read('app/friend-picks.tsx');
+    expect(fp).toContain("flexWrap: 'wrap'");
+    expect(fp).toContain('{ borderColor: stageTextColor }');
+  });
+});

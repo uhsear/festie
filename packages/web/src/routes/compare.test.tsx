@@ -200,14 +200,14 @@ describe('CompareView', () => {
 
   it('toasts the added artist when adding a pick succeeds', async () => {
     render(<CompareView />);
-    fireEvent.click(screen.getByRole('button', { name: 'Add Daft Punk to my picks' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Add Daft Punk as / }));
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.stringMatching(/^Added Daft Punk as /), 'success'));
   });
 
   it('toasts when adding a pick fails', async () => {
     mocks.savePick.mockImplementation(() => Promise.reject(new Error('Network request failed')));
     render(<CompareView />);
-    fireEvent.click(screen.getByRole('button', { name: 'Add Daft Punk to my picks' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Add Daft Punk as / }));
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(expect.any(Error), "Couldn't save your pick. Try again."));
   });
 

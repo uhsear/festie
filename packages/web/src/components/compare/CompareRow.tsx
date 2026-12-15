@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { Link } from '@tanstack/react-router';
 import { artistDisplayName, formatTime } from '@festie/shared/utils';
+import { PRIORITY_LABEL } from '@festie/shared/constants';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { stageTextColor } from '../ui/StageBadge';
@@ -53,7 +54,7 @@ export default memo(function CompareRow({
         <Link
           to="/set/$setId"
           params={{ setId: set.id }}
-          className="block min-h-11 text-xs text-text-secondary"
+          className="block min-h-11 text-xs text-text-secondary underline underline-offset-2 hover:text-text-primary"
         >
           {formatTime(set.startTime)}
           {'–'}
@@ -79,7 +80,7 @@ export default memo(function CompareRow({
           key={c.id}
           priority={picks[c.id]}
           onAdd={c.isMe && !mine && onAdd ? () => onAdd(set.id, topPriority, artist) : undefined}
-          label={`Add ${artist} to my picks`}
+          label={`Add ${artist} as ${PRIORITY_LABEL[topPriority]}`}
         />
       ))}
     </tr>

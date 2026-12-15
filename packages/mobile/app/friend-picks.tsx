@@ -348,7 +348,7 @@ export default function FriendPicksScreen() {
               {row.time}
             </Text>
             {row.stage ? (
-              <View style={[styles.stageBadge, { borderColor: stageColor }]}>
+              <View style={[styles.stageBadge, { borderColor: stageTextColor }]}>
                 <Text style={[styles.stageText, { color: stageTextColor }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {row.stage}
                 </Text>
@@ -430,7 +430,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.card,
   },
   bannerText: { ...typeStyle('body'), color: t.colors.text.primary },
-  bannerActions: { flexDirection: 'row', gap: t.spacing[2] },
+  bannerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
   addSection: { gap: t.spacing[2] },
   dayHeader: { ...typeStyle('label'), color: t.colors.text.primary, marginTop: t.spacing[3] },
   row: {
