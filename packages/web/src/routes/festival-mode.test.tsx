@@ -33,6 +33,7 @@ vi.mock('@festie/shared/hooks', () => ({
 
 vi.mock('../components/festival-mode/WeatherStrip', () => ({ default: () => <div data-testid="weather-strip" /> }));
 vi.mock('../components/festival-mode/CaughtNowCard', () => ({ default: () => <div data-testid="caught-now" /> }));
+vi.mock('../components/layout/RefreshableView', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../components/features/OfflineStatusChip', () => ({ default: () => <div data-testid="offline-chip" /> }));
 vi.mock('../components/features/FreshnessChip', () => ({ default: () => <div data-testid="freshness-chip" /> }));
 vi.mock('../components/features/LowPowerIndicator', () => ({ default: () => null }));

@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   error: null as string | null,
   festivals: [] as Array<{ id: string; name: string; startDate: string; endDate: string }>,
   currentFestival: null as unknown,
+  offlineMode: false,
   loadFestivals: vi.fn(),
   selectFestival: vi.fn(),
 }));
@@ -12,12 +13,16 @@ const state = vi.hoisted(() => ({
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: Object.assign((sel: (s: typeof state) => unknown) => sel(state), { getState: () => state }),
 }));
+vi.mock('@festie/shared/stores/uiStore', () => ({
+  useUIStore: (sel: (s: typeof state) => unknown) => sel(state),
+}));
 
 import FestivalLoadError from './FestivalLoadError';
 
 beforeEach(() => {
   vi.clearAllMocks();
   state.error = null;
+  state.offlineMode = false;
   state.currentFestival = null;
   state.festivals = [];
   state.loadFestivals.mockResolvedValue(undefined);
@@ -30,6 +35,13 @@ describe('FestivalLoadError', () => {
     render(<FestivalLoadError />);
     expect(screen.getByText("Couldn't load festivals")).toBeInTheDocument();
     expect(screen.getByText('Network down')).toBeInTheDocument();
+  });
+
+  it('says offline, not a server error, when the device is offline', () => {
+    state.offlineMode = true;
+    render(<FestivalLoadError />);
+    expect(screen.getByText("You're offline")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load festivals")).not.toBeInTheDocument();
   });
 
   it('falls back to the default body when the store has no message', () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   findNodeHandle,
@@ -102,6 +102,7 @@ function CaughtBody() {
   const festivals = useFestivalDataStore((s) => s.festivals);
   const festivalsLoading = useFestivalDataStore((s) => s.isLoading);
   const festivalsError = useFestivalDataStore((s) => s.error);
+  const festivalsLoaded = useFestivalDataStore((s) => s.festivalsLoaded);
   const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
   const userId = useAuthStore((s) => s.user?.id);
   const festivalId = festivalParam || currentFestival?.id;
@@ -279,7 +280,7 @@ function CaughtBody() {
   );
 
   if (!festivalId) {
-    const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError });
+    const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError, festivalsLoaded });
     if (loadState === 'loading') return loadingView;
     if (loadState === 'error') {
       return (
@@ -493,13 +494,15 @@ function AddPanel({
   const b2bSeparator = isCurrent ? currentFestival?.b2bSeparator : detail?.b2bSeparator;
   const stageName = useCallback((id?: string | null) => stages.find((s) => s.id === id)?.name ?? null, [stages]);
 
+  // Typing stays responsive: the lineup search runs on the deferred query, not on every keystroke.
+  const deferredQuery = useDeferredValue(query);
   const { sets: results, truncated } = useMemo(() => {
     if (!data) return { sets: [], truncated: false };
     return findSetsToAdd({
       lineup,
       days: lineupDays,
       excludeIds: new Set([...data.planned, ...(data.caughtExtra ?? [])].map((s) => s.setId)),
-      query,
+      query: deferredQuery,
       stages,
       // eslint-disable-next-line react-hooks/purity -- recomputed only when the inputs change; wall-clock is an input
       nowMs: Date.now(),
@@ -507,7 +510,7 @@ function AddPanel({
       festivalOver: isWrapUnlocked(data.festival),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lineupDays follows lineup
-  }, [data, lineup, query, stages]);
+  }, [data, lineup, deferredQuery, stages]);
 
   // Sits in the list header, under the empty state, so it never hides below hundreds of rows.
   return (

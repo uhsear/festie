@@ -21,8 +21,8 @@ export default function WeatherStrip({ festivalId, nowMs }: WeatherStripProps) {
     (weather.todayHigh != null && weather.todayLow != null ? ` · High ${weather.todayHigh} · Low ${weather.todayLow}` : '');
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.nowLine} accessibilityLabel={`Weather, ${nowLine}`} maxFontSizeMultiplier={cap}>
+    <View style={styles.card} accessibilityRole="summary" accessibilityLabel="Weather">
+      <Text style={styles.nowLine} maxFontSizeMultiplier={cap}>
         {nowLine}
       </Text>
       {weather.hours.length > 0 ? (

@@ -16,6 +16,11 @@ interface RefreshableViewProps {
   queryKeys?: readonly unknown[][];
 
   /**
+   * Refresh for state outside react-query, such as a zustand store load
+   */
+  onRefresh?: () => void | Promise<unknown>;
+
+  /**
    * Optional CSS class name
    */
   className?: string;
@@ -34,11 +39,13 @@ interface RefreshableViewProps {
 export default function RefreshableView({
   children,
   queryKeys = [],
+  onRefresh,
   className,
 }: RefreshableViewProps) {
   const { pullProgress, isRefreshing, bind } = usePullToRefresh({
     threshold: 80,
     queryKeys,
+    onRefresh,
   });
 
   return (
