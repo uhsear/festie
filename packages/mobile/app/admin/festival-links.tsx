@@ -23,6 +23,7 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import NoticeBanner from '../../components/admin/NoticeBanner';
+import SpotifyCandidatesPanel from '../../components/admin/SpotifyCandidatesPanel';
 import { ArtistMergePanel, ConfirmDialog, LabeledTextInput, useNoticeScroll, useUnsavedGuard } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
@@ -32,7 +33,7 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  * every festival that lists the artist, past ones too, so the first save of an artist on other
  * festivals asks "Change it everywhere?". Each row saves on its own. It is a separate screen from
  * the festival editor. Verify and merge work here as on the Artists screen.
- * Spotify candidates are picked on the web: mobile has no picker.
+ * "Find Spotify links" opens the candidate picker for the artists that have no Spotify link.
  *
  *   ?id=<festivalId>  (required)
  */
@@ -40,8 +41,6 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 type Notice = { text: string; error?: boolean };
 
 const HEADER_TITLE = 'Festival artists';
-/** Mobile has no Spotify picker: the candidates and "None of these" are on the web Artists screen. */
-const PICK_ON_WEB = 'Find Spotify links on the web.';
 
 type Show = 'all' | 'nolinks' | 'unverified';
 const SHOW_OPTIONS: { key: Show; label: string }[] = [
@@ -69,6 +68,7 @@ export default function FestivalArtistsScreen() {
   const [asked, setAsked] = useState<Set<string>>(new Set());
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [mergeId, setMergeId] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   // Key of the running request: 'save:<artistId>' or 'verify:<artistId>'.
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -271,7 +271,13 @@ export default function FestivalArtistsScreen() {
           ))}
         </View>
 
-        {artists.some((a) => !a.links.spotify) ? <Text style={styles.emptyHint}>{PICK_ON_WEB}</Text> : null}
+        {picking ? (
+          <SpotifyCandidatesPanel festivalId={festivalId} onApplied={() => void load()} onClose={() => setPicking(false)} />
+        ) : artists.some((a) => !a.links.spotify) ? (
+          <AppPressable onPress={() => setPicking(true)} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Find Spotify links">
+            <Text style={styles.secondaryBtnText}>Find Spotify links</Text>
+          </AppPressable>
+        ) : null}
 
         {loadError ? (
           <View style={styles.card} accessibilityRole="alert">
