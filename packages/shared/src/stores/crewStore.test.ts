@@ -138,6 +138,17 @@ describe('crewStore', () => {
       expect(useCrewStore.getState().crewLoading).toBe(false);
     });
 
+    it('records loadError on a failed load and leaves it alone on a mutation failure', async () => {
+      vi.mocked(api.get).mockRejectedValueOnce(new Error('Network error'));
+      await expect(useCrewStore.getState().loadCrews()).rejects.toThrow();
+      expect(useCrewStore.getState().loadError).toBe('Network error');
+      useCrewStore.getState().setError("Couldn't add the expense");
+      expect(useCrewStore.getState().loadError).toBe('Network error');
+      vi.mocked(api.get).mockResolvedValueOnce([]);
+      await useCrewStore.getState().loadCrews();
+      expect(useCrewStore.getState().loadError).toBeNull();
+    });
+
     it('clears previous error on load', async () => {
       useCrewStore.setState({ error: 'old error' });
       vi.mocked(api.get).mockResolvedValueOnce([]);

@@ -69,7 +69,8 @@ export default function CrewView() {
 function CrewViewInner() {
   const user = useAuthStore((state) => state.user);
   const crews = useCrewStore((state) => state.crews);
-  const crewError = useCrewStore((state) => state.error);
+  const crewError = useCrewStore((state) => state.loadError);
+  const offlineMode = useUIStore((state) => state.offlineMode);
   const activeCrew = useCrewStore((state) => state.activeCrew);
   const selectCrew = useCrewStore((state) => state.selectCrew);
   const updateCrew = useCrewStore((state) => state.updateCrew);
@@ -343,7 +344,7 @@ function CrewViewInner() {
         ) : status === 'error' ? (
           <Card padding="lg" className="space-y-4">
             <EmptyState
-              illustration="loadError"
+              illustration={offlineMode ? 'offline' : 'loadError'}
               title="Couldn't load your crew"
               description={crewError ?? 'Check your connection, then try again.'}
               cta={{ label: 'Try again', onClick: retry }}

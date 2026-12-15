@@ -127,6 +127,9 @@ interface CrewState {
   sectionStatus: Record<CrewSectionKey, CrewSectionStatus>;
   crewLoading: boolean;
   error: string | null;
+  // Message of the last failed crew load (loadCrews / selectCrew) only. `error` also carries mutation
+  // failures; the load-error card and its retry read this one so they never show or redo a mutation.
+  loadError: string | null;
   // ── Offline read-cache bookkeeping (persisted) ──────────────────
   // `_cachedAt` is the epoch-ms when the active crew's data was last loaded;
   // a later UI can render "showing offline data · synced N ago" from it.
@@ -373,11 +376,12 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   sectionStatus: idleSections(),
   crewLoading: false,
   error: null,
+  loadError: null,
   _cachedAt: null,
   _cachedCrewId: null,
 
   loadCrews: async () => {
-    set({ crewLoading: true, error: null });
+    set({ crewLoading: true, error: null, loadError: null });
     try {
       const crews = await api.get<Crew[]>('/crews');
       set({ crews, crewLoading: false });
@@ -385,7 +389,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       followFestivalCrew();
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load crews');
-      set({ error: message, crewLoading: false });
+      set({ error: message, loadError: message, crewLoading: false });
       throw err;
     }
   },
@@ -400,6 +404,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       return {
         crewLoading: true,
         error: null,
+        loadError: null,
         // Same-crew foreground revalidation must not blank every crew-backed
         // screen while the request is in flight (or forever when offline / 429).
         // A different target still clears immediately to prevent cross-crew data.
@@ -446,7 +451,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         return;
       }
       const message = mapErrorToUserMessage(err, 'Failed to load crew');
-      set({ error: message, crewLoading: false });
+      set({ error: message, loadError: message, crewLoading: false });
       throw err;
     }
   },

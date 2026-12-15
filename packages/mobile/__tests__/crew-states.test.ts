@@ -12,6 +12,12 @@ describe('crew tab states', () => {
   it('shows the offline-join state instead of the load error', () => {
     expect(read('app/(tabs)/crew.tsx')).toContain("Joining when you're back online");
   });
+  it('keeps the load error apart from mutation errors', () => {
+    const card = read('components/crew/CrewLoadErrorState.tsx');
+    expect(card).toContain('s.loadError');
+    expect(card).toContain("offlineMode ? 'offline' : 'loadError'");
+    expect(read('app/(tabs)/crew.tsx')).toContain('error === loadError ? (');
+  });
   it('announces a queued home base save', () => {
     const src = read('components/CrewHomeBase.tsx');
     expect(src).toContain("outcome === 'queued'");

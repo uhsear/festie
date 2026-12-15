@@ -134,6 +134,7 @@ export default function CrewScreen() {
   const expenseCurrency = useCrewStore((s) => s.expenseCurrency);
   const crewLoading = useCrewStore((s) => s.crewLoading);
   const error = useCrewStore((s) => s.error);
+  const loadError = useCrewStore((s) => s.loadError);
   const loadCrews = useCrewStore((s) => s.loadCrews);
   const selectCrew = useCrewStore((s) => s.selectCrew);
   const updateCrew = useCrewStore((s) => s.updateCrew);
@@ -847,9 +848,13 @@ export default function CrewScreen() {
               accessibilityLiveRegion="assertive"
               maxFontSizeMultiplier={MAX_FONT_SCALE}
             >
-              {error}
+              {error === loadError ? `Showing saved data. ${error}` : error}
             </Text>
             <Button label="Dismiss" variant="secondary" size="sm" onPress={() => useCrewStore.getState().setError(null)} />
+            {/* retry() only reloads the crew; it cannot redo a failed mutation. */}
+            {error === loadError ? (
+              <Button label="Try again" variant="secondary" size="sm" onPress={retry} />
+            ) : null}
           </>
         ) : null}
         {sectionLoadError ? (
