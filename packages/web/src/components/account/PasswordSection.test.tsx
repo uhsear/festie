@@ -78,9 +78,9 @@ describe('PasswordSection', () => {
   it('shows the strength meter once a new password is typed', async () => {
     const user = userEvent.setup();
     render(<PasswordSection />);
-    expect(screen.queryByRole('status', { name: /Password strength/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/New password/), 'Abcdefgh1!');
-    expect(screen.getByRole('status', { name: 'Password strength: Strong' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Password strength: Strong');
   });
 
   it('shows character count hint when new password is too short', async () => {
