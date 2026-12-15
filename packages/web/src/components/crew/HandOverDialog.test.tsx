@@ -31,4 +31,11 @@ describe('HandOverDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Hand over and leave' }));
     expect(onConfirm).toHaveBeenCalledWith('u3');
   });
+
+  it('shows a failure inline', () => {
+    render(
+      <HandOverDialog open onOpenChange={vi.fn()} crewName="Squad" candidates={candidates} onConfirm={vi.fn()} error="Nope" />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Nope');
+  });
 });

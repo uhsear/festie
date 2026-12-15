@@ -112,6 +112,7 @@ function CrewViewInner() {
   const [confirmKind, setConfirmKind] = useState<'leave' | 'delete' | null>(null);
   const [handOverOpen, setHandOverOpen] = useState(false);
   const [handOverBusy, setHandOverBusy] = useState(false);
+  const [handOverError, setHandOverError] = useState<string | undefined>();
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [kickTarget, setKickTarget] = useState<CrewMember | null>(null);
   const [transferTarget, setTransferTarget] = useState<CrewMember | null>(null);
@@ -251,6 +252,7 @@ function CrewViewInner() {
     if (!activeCrew) return;
     const heir = members.find((m) => m.userId === newOwnerId);
     const heirName = crewMemberLabel(heir, 'Your pick');
+    setHandOverError(undefined);
     setHandOverBusy(true);
     try {
       const outcome = await handOverAndLeave(activeCrew.id, newOwnerId);
@@ -258,7 +260,7 @@ function CrewViewInner() {
       else toast(crewCopy.handOverPartial(activeCrew.name, heirName), 'error');
       setHandOverOpen(false);
     } catch (e) {
-      toastError(e, "Couldn't hand over the crew. Try again.");
+      setHandOverError(mapErrorToUserMessage(e, "Couldn't hand over the crew. Try again."));
     } finally {
       setHandOverBusy(false);
     }
@@ -535,11 +537,15 @@ function CrewViewInner() {
       />
       <HandOverDialog
         open={handOverOpen}
-        onOpenChange={setHandOverOpen}
+        onOpenChange={(open) => {
+          setHandOverOpen(open);
+          if (!open) setHandOverError(undefined);
+        }}
         crewName={activeCrew?.name ?? ''}
         candidates={handOverCandidates(members, user.id)}
         notice={exitNotice(null, 'leave')}
         busy={handOverBusy}
+        error={handOverError}
         onConfirm={submitHandOver}
       />
       <ConfirmDialog
