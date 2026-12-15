@@ -488,7 +488,7 @@ export const GUEST_PROMPT_COPY = {
   signIn: 'Sign in',
   setSheet: 'Create a free account to keep private notes, set reminders and compare crew overlap.',
   /** Signed in but not yet in this festival: no profile to hold notes or reminders. */
-  joinForNotes: 'Pick a set to join this festival and unlock notes and reminders.',
+  joinForNotes: 'Join this festival to unlock notes and reminders.',
   follow: {
     title: (festivalName: string): string => `Follow ${festivalName}`,
     message: 'Create a free account to hear when the lineup and set times are out.',

@@ -230,6 +230,7 @@ export default function ScheduleControls({
   {searchOpen ? (
     <View style={[styles.searchRow, { marginHorizontal: hPad }]}>
       <Ionicons name="search" size={t.iconSize.sm} color={t.colors.text.placeholder} style={styles.searchIcon} />
+      {/* Raw TextInput on purpose: the searchRow owns the border, icon and clear button, so TextField's own row would double them. */}
       <TextInput
         style={styles.searchInput}
         value={searchQuery}

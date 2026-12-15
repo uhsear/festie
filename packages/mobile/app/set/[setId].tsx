@@ -184,6 +184,7 @@ export default function SetDetailScreen() {
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
   const nowMs = useNow(60_000);
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
+  const joinFestival = useFestivalDataStore((s) => s.joinFestival);
   const currentProfile = useFestivalDataStore((s) => s.currentProfile);
   const myPicks = useFestivalDataStore(selectMyPicks);
   const allProfiles = useUnblockedProfiles();
@@ -197,6 +198,19 @@ export default function SetDetailScreen() {
   const { getCrewScopedOtherPicks } = useCrew();
   const viewAs = useViewAs();
   const haptics = useHaptics();
+
+  const [joining, setJoining] = useState(false);
+  const handleJoin = useCallback(() => {
+    if (!currentFestival || joining) return;
+    setJoining(true);
+    joinFestival(currentFestival.id)
+      .catch((err) => {
+        useUIStore
+          .getState()
+          .showToast(mapErrorToUserMessage(err, SET_SHEET_COPY.join.failure), { kind: 'error' });
+      })
+      .finally(() => setJoining(false));
+  }, [currentFestival, joining, joinFestival]);
 
   const set = useMemo(() => sets.find((x) => x.id === setId), [sets, setId]);
   const move = useSetMove(set ?? null);
@@ -528,7 +542,7 @@ export default function SetDetailScreen() {
       return (
         <View style={[styles.container, styles.loadingContainer]}>
           <CloseButton onPress={dismiss} style={[styles.floatingClose, { top: topInset }]} />
-          <LoadingState />
+          <LoadingState label={SET_SHEET_COPY.opening} />
         </View>
       );
     }
@@ -966,7 +980,17 @@ export default function SetDetailScreen() {
             </View>
           </>
         ) : user ? (
-          <Text style={styles.joinCopy}>{GUEST_PROMPT_COPY.joinForNotes}</Text>
+          <View style={styles.joinBox}>
+            <Text style={styles.joinCopy}>{GUEST_PROMPT_COPY.joinForNotes}</Text>
+            {readOnly ? null : (
+              <Button
+                label={SET_SHEET_COPY.join.cta}
+                loading={joining}
+                loadingLabel={SET_SHEET_COPY.join.busy}
+                onPress={handleJoin}
+              />
+            )}
+          </View>
         ) : (
           <View style={styles.joinBox}>
             <Text style={styles.joinCopy}>{GUEST_PROMPT_COPY.setSheet}</Text>

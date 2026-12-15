@@ -325,7 +325,7 @@ jobs:
 
   mobile-typecheck:
     needs: changes
-    if: needs.changes.outputs.mobile == 'true'
+    if: github.event_name == 'push' || needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -342,11 +342,11 @@ jobs:
         run: pnpm --filter @festie/mobile lint
 
   mobile-tests:
-    # Mirrors frontend-tests: path-gated on packages/mobile or packages/shared
-    # changes (same filter the changes job exposes as `mobile`). Pass/fail only
+    # Path-gated on pull requests (packages/mobile or packages/shared, the `mobile`
+    # filter from the changes job); always runs on push to main (CI-1). Pass/fail only
     # — no coverage threshold enforced here (jest config owned separately).
     needs: changes
-    if: needs.changes.outputs.mobile == 'true'
+    if: github.event_name == 'push' || needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
