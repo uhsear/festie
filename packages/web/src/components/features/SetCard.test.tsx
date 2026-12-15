@@ -631,6 +631,12 @@ describe('SetCard', () => {
     expect(screen.getByRole('img', { name: 'Has note' })).toBeInTheDocument();
   });
 
+  it('names the real acts in the click-target label when a display name hides them', () => {
+    const set = makeSet({ displayName: 'Surprise Show', artists: [{ name: 'Ana' }, { name: 'Bo' }] });
+    render(<SetCard {...defaultProps} set={set} />);
+    expect(document.querySelector('.set-card-click-target')?.getAttribute('aria-label')).toContain(', with Ana b2b Bo');
+  });
+
   it('does not render note indicator when no note', () => {
     render(<SetCard {...defaultProps} />);
     expect(screen.queryByLabelText('Has note')).not.toBeInTheDocument();

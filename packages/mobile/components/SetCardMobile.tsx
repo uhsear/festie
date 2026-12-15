@@ -339,9 +339,11 @@ function SetCardMobileImpl({
   // carries the same "now" context the visual progress bar does for sighted users.
   const livePct = isLive ? Math.round(setStatus.progress * 100) : 0;
   const reminderA11y = reminderMinutes != null ? `Reminder ${reminderLeadA11y(reminderMinutes)} before` : null;
+  const a11yName = subtitle ? `${artistName}, with ${subtitle}` : artistName;
+  const a11yWhere = stageName ? `${a11yName}, ${stageName}` : a11yName;
   const a11yBase = isLive
-    ? `${artistName}, ${stageName}, ${timeLabel}, live, ${livePct}% through`
-    : `${artistName}, ${stageName}, ${timeLabel}`;
+    ? `${a11yWhere}, ${timeLabel}, live, ${livePct}% through`
+    : `${a11yWhere}, ${timeLabel}`;
   const a11yBody =
     (hasConflict ? `${a11yBase}, ${clashLabel ?? 'clash'}` : a11yBase) +
     (reminderA11y ? `, ${reminderA11y.toLowerCase()}` : '') +
