@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Text, TouchableOpacity } from 'react-native';
+import { Text } from 'react-native';
 import { parseLatLng, LAT_LNG_ERROR } from '@festie/shared/utils';
+import AppPressable from '../../AppPressable';
 import { LabeledTextInput } from '..';
 import { useStyles } from './styles';
 
@@ -38,7 +39,7 @@ export default function CoordinateField({ label, onApply }: CoordinateFieldProps
         autoCapitalize="none"
         error={error}
       />
-      <TouchableOpacity
+      <AppPressable
         onPress={apply}
         disabled={text.trim() === ''}
         style={[styles.armBtn, styles.zoneStartBtn, text.trim() === '' ? styles.btnDisabled : null]}
@@ -48,7 +49,7 @@ export default function CoordinateField({ label, onApply }: CoordinateFieldProps
         accessibilityLabel={`${label}: use these coordinates`}
       >
         <Text style={styles.armBtnText}>Use</Text>
-      </TouchableOpacity>
+      </AppPressable>
     </>
   );
 }

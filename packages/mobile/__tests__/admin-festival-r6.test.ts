@@ -27,7 +27,7 @@ describe('admin festival screens, design sweep r6', () => {
   });
 
   it('marks a failed LabeledTextInput with the error border', () => {
-    expect(read('components/admin/AdminFields.tsx')).toContain('error ? styles.inputError : null');
+    expect(read('components/admin/AdminFields.tsx')).toContain('invalid={!!error}');
   });
 
   it('keeps the map editor mounted when the reload after a save fails', () => {
@@ -62,7 +62,7 @@ describe('admin festival screens, design sweep r6', () => {
 describe('festival editor focuses the field an error names', () => {
   it('forwards a field ref through LabeledTextInput and ModalSelect', () => {
     const src = readOne('components/admin/AdminFields.tsx');
-    expect(src).toContain('ref={fieldRef as Ref<ComponentRef<typeof TextInput>>}');
+    expect(src).toContain('inputRef={fieldRef as Ref<ComponentRef<typeof TextInput>>}');
     expect(src).toContain('<View ref={fieldRef} style={styles.field}>');
   });
 

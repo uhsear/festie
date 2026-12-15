@@ -4,7 +4,6 @@ import {
   Modal,
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
   findNodeHandle,
   useWindowDimensions,
@@ -306,14 +305,14 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
       {!user ? (
         <View style={styles.signInRow}>
           <Text style={styles.signInPrompt} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ONBOARDING_COPY.signInPrompt}</Text>
-          <TouchableOpacity
+          <AppPressable
             style={styles.skipButton}
             onPress={handleSignIn}
             accessibilityRole="button"
             accessibilityLabel={ONBOARDING_COPY.signIn}
           >
             <Text style={styles.signInLink} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ONBOARDING_COPY.signIn}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       ) : null}
     </View>
@@ -334,7 +333,7 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
         accessibilityViewIsModal
       >
         <View style={styles.skipRow}>
-          <TouchableOpacity
+          <AppPressable
             testID="intro-skip"
             style={styles.skipButton}
             onPress={handleSkip}
@@ -343,7 +342,7 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <Text style={styles.skip} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ONBOARDING_COPY.skip}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
 
         {/* Paging ScrollView — each step gets exactly one screen-width slot. */}

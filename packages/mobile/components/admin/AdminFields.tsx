@@ -9,6 +9,7 @@ import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { inkOnFill } from '../../lib/inkOnFill';
 import DialogShell from '../DialogShell';
 import AppPressable from '../AppPressable';
+import TextField from '../TextField';
 import {
   HEX_RE,
   isValidDate,
@@ -86,31 +87,27 @@ export function LabeledTextInput({
   onSubmitEditing,
   fieldRef,
 }: LabeledTextInputProps) {
-  const t = useTokens();
   const styles = useStyles();
-  const [focused, setFocused] = useState(false);
 
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput
-        ref={fieldRef as Ref<ComponentRef<typeof TextInput>>}
-        style={[styles.input, multiline && styles.inputMultiline, focused && styles.inputFocused, error ? styles.inputError : null]}
+      <TextField
+        inputRef={fieldRef as Ref<ComponentRef<typeof TextInput>>}
+        style={styles.fieldInput}
+        invalid={!!error}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={t.colors.text.placeholder}
         autoCapitalize={autoCapitalize}
         autoCorrect={false}
         keyboardType={keyboardType}
         maxLength={maxLength}
         editable={editable}
         multiline={multiline}
-        secureTextEntry={secureTextEntry}
+        reveal={secureTextEntry}
         {...(onSubmitEditing ? { returnKeyType: 'done' as const, onSubmitEditing } : {})}
         {...(secureTextEntry ? { textContentType: 'password' as const, autoComplete: 'current-password' as const } : {})}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={error ?? undefined}
       />
@@ -196,12 +193,11 @@ export function ModalSelect({
           {label}
         </Text>
         {searchable ? (
-          <TextInput
-            style={styles.input}
+          <TextField
+            style={styles.fieldInput}
             value={query}
             onChangeText={setQuery}
             placeholder="Search"
-            placeholderTextColor={t.colors.text.placeholder}
             autoCapitalize="none"
             autoCorrect={false}
             accessibilityLabel={`Search ${label}`}
@@ -298,7 +294,6 @@ export interface HexColorFieldProps {
 export function HexColorField({ label, accessibilityLabel, value, onChangeText, hint, error, editable = true }: HexColorFieldProps) {
   const t = useTokens();
   const styles = useStyles();
-  const [focused, setFocused] = useState(false);
 
   const isValid = HEX_RE.test(value.trim());
   const previewColor = isValid ? value.trim() : t.colors.stage.fallback;
@@ -309,18 +304,16 @@ export function HexColorField({ label, accessibilityLabel, value, onChangeText, 
       <Text style={styles.label}>{label}</Text>
       <View style={styles.hexRow}>
         <View style={[styles.swatchPreview, { backgroundColor: previewColor }]} accessibilityLabel="Selected color preview" />
-        <TextInput
-          style={[styles.input, styles.hexInput, focused && styles.inputFocused, shownError && styles.inputError]}
+        <TextField
+          style={[styles.fieldInput, styles.hexInput]}
+          invalid={!!shownError}
           value={value}
           onChangeText={onChangeText}
           placeholder="#00e8d0"
-          placeholderTextColor={t.colors.text.placeholder}
           autoCapitalize="none"
           autoCorrect={false}
           maxLength={7}
           editable={editable}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
           accessibilityLabel={`${accessibilityLabel ?? label} hex value`}
           accessibilityHint={shownError ?? undefined}
         />
@@ -450,7 +443,6 @@ function IosPickerField({
 }: DateTimeFieldProps & { kind: PickerKind; error: string | null }) {
   const t = useTokens();
   const styles = useStyles();
-  const [focused, setFocused] = useState(false);
   const [picking, setPicking] = useState(false);
   const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
   const isDate = kind === 'date';
@@ -460,19 +452,17 @@ function IosPickerField({
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.pickerRow}>
-        <TextInput
-          style={[styles.input, styles.pickerBox, focused && styles.inputFocused, error && styles.inputError]}
+        <TextField
+          style={[styles.fieldInput, styles.pickerBox]}
+          invalid={!!error}
           value={value}
           onChangeText={onChangeText}
           placeholder={isDate ? 'YYYY-MM-DD' : 'HH:MM'}
-          placeholderTextColor={t.colors.text.placeholder}
           autoCapitalize="characters"
           autoCorrect={false}
           keyboardType="numbers-and-punctuation"
           maxLength={isDate ? 10 : 5}
           editable={editable}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
           accessibilityLabel={`${spoken}, ${isDate ? 'format year month day' : 'format hours minutes 24 hour'}`}
           accessibilityHint={error ?? undefined}
         />
@@ -574,14 +564,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[3],
     minHeight: 48,
   },
-  inputMultiline: {
-    minHeight: 96,
-    textAlignVertical: 'top',
-  },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
+  fieldInput: { marginBottom: 0 },
   inputError: {
     borderColor: t.colors.accent.coral,
   },

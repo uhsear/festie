@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SCHEDULE_VIEWS, type ScheduleView } from '@festie/shared/utils';
@@ -67,7 +68,7 @@ export default function ScheduleViewSwitcher({
       />
     </View>
     {festivalHasTimedSets ? (
-      <TouchableOpacity
+      <AppPressable
         testID="full-grid-action"
         style={styles.fullGridButton}
         onPress={() => router.push('/grid')}
@@ -79,9 +80,9 @@ export default function ScheduleViewSwitcher({
           {GRID_LABEL}
         </Text>
         <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
-      </TouchableOpacity>
+      </AppPressable>
     ) : null}
-    <TouchableOpacity
+    <AppPressable
       style={[styles.toggleButton, searchOpen && styles.toggleButtonActive]}
       // searchOpen stays true while a query is present (searchOpen = showSearch
       // || search.length > 0), so merely toggling showSearch can't close an
@@ -109,8 +110,8 @@ export default function ScheduleViewSwitcher({
         size={t.iconSize.action}
         color={searchOpen ? t.colors.accent.aqua : t.colors.text.secondary}
       />
-    </TouchableOpacity>
-    <TouchableOpacity
+    </AppPressable>
+    <AppPressable
       style={[styles.toggleButton, filtersOpen && styles.toggleButtonActive]}
       onPress={() => {
         if (!filtersOpen) revealControls();
@@ -127,7 +128,7 @@ export default function ScheduleViewSwitcher({
         color={filtersOpen ? t.colors.accent.aqua : t.colors.text.secondary}
       />
       {filtersActive ? <View style={styles.toggleDot} /> : null}
-    </TouchableOpacity>
+    </AppPressable>
   </View>
   );
 }

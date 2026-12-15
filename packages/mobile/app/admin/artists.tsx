@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, FlatList, TextInput, RefreshControl, Linking } from 'react-native';
+import { View, Text, FlatList, RefreshControl, Linking } from 'react-native';
 import AppPressable from '../../components/AppPressable';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +24,7 @@ import NoticeBanner from '../../components/admin/NoticeBanner';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
+import TextField from '../../components/TextField';
 import { ArtistMergePanel, ConfirmDialog, LabeledTextInput, useNoticeScroll, useUnsavedGuard } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
@@ -297,7 +298,7 @@ export default function AdminArtistsScreen() {
       {/* Outside the list so the search box stays in reach on a long list. */}
       {scope === 'all' ? (
         <View style={styles.searchRow}>
-        <TextInput
+        <TextField
           style={styles.search}
           value={query}
           onChangeText={(text) => { setQuery(text); setMergeId(null); }}
@@ -541,6 +542,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     paddingHorizontal: t.spacing[3],
     color: t.colors.text.primary,
+    marginBottom: 0,
   },
   secondaryBtn: {
     minHeight: 44,

@@ -22,6 +22,7 @@ import type { Crew, CrewMember, Festival, User } from '@festie/shared/types';
 import { useTokens, useLargeText, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import Button from '../Button';
 import AppPressable from '../AppPressable';
+import TextField from '../TextField';
 import Avatar from '../Avatar';
 import EmptyState from '../EmptyState';
 import SectionLabel from '../SectionLabel';
@@ -326,20 +327,18 @@ export default function CrewMembersTab({
               <View style={styles.forceAddBox}>
                 <Text style={styles.formLabel}>Crew totem</Text>
                 <View style={styles.totemFieldRow}>
-                  <TextInput
+                  <TextField
                     style={[styles.input, styles.totemEmojiInput]}
                     placeholder="Emoji"
-                    placeholderTextColor={t.colors.text.placeholder}
                     value={editTotemEmoji}
                     onChangeText={setEditTotemEmoji}
                     maxLength={16}
                     autoCorrect={false}
                     accessibilityLabel="Crew totem emoji"
                   />
-                  <TextInput
+                  <TextField
                     style={[styles.input, styles.totemNameInput]}
                     placeholder="Totem name"
-                    placeholderTextColor={t.colors.text.placeholder}
                     value={editTotemName}
                     onChangeText={setEditTotemName}
                     maxLength={40}
@@ -388,7 +387,7 @@ export default function CrewMembersTab({
             renameOpen ? (
               <View style={styles.forceAddBox}>
                 <Text style={styles.formLabel}>Crew name</Text>
-                <TextInput
+                <TextField
                   style={styles.input}
                   value={renameText}
                   onChangeText={setRenameText}
@@ -438,10 +437,9 @@ export default function CrewMembersTab({
               <View style={styles.forceAddBox}>
                 <Text style={styles.formLabel}>Username</Text>
                 <Text style={styles.formHint}>Admin only.</Text>
-                <TextInput
+                <TextField
                   style={styles.input}
                   placeholder="username"
-                  placeholderTextColor={t.colors.text.placeholder}
                   value={forceAddName}
                   onChangeText={setForceAddName}
                   autoCapitalize="none"

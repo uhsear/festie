@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from './AppPressable';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
@@ -116,14 +117,14 @@ function StepRow({
 
       {/* Right-side: time label or retry */}
       {isError && onRetry ? (
-        <TouchableOpacity
+        <AppPressable
           style={styles.retryButton}
           onPress={onRetry}
           accessibilityRole="button"
           accessibilityLabel={`Retry ${label}`}
         >
           <Text style={styles.retryText}>Retry</Text>
-        </TouchableOpacity>
+        </AppPressable>
       ) : timeLabel ? (
         <Text style={[styles.timeLabel, isError && styles.timeLabelError]} numberOfLines={1}>
           {timeLabel}
@@ -190,7 +191,7 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
         <Text style={styles.statusText} numberOfLines={2}>
           {offlineStatusLabel(summary) + sizeNote + '\u00A0'}
         </Text>
-        <TouchableOpacity
+        <AppPressable
           onPress={() => setExpanded((v) => !v)}
           accessibilityRole="button"
           accessibilityLabel="Show offline download details"
@@ -198,9 +199,9 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
           style={styles.chevron}
         >
           <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.muted} />
-        </TouchableOpacity>
+        </AppPressable>
       </View>
-      <TouchableOpacity
+      <AppPressable
         onPress={download}
         disabled={isDownloading || offlineMode}
         accessibilityRole="button"
@@ -222,7 +223,7 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
         <Text style={styles.buttonText} textBreakStrategy="simple">
           {offlineActionLabel(summary, offlineMode) + ' '}
         </Text>
-      </TouchableOpacity>
+      </AppPressable>
 
       {mapMessage ? (
         <Text style={styles.notice} accessibilityRole="alert">
@@ -254,14 +255,14 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
           </View>
           {siteplanNeedsConnection ? <Text style={styles.siteplanNote}>{OFFLINE_MAP_COPY.siteplanNeedsConnection}</Text> : null}
           {hasMap && mapReady ? (
-            <TouchableOpacity
+            <AppPressable
               onPress={removeMap}
               accessibilityRole="button"
               accessibilityLabel="Delete downloaded map"
               style={styles.deleteMap}
             >
               <Text style={styles.deleteMapText}>Delete downloaded map</Text>
-            </TouchableOpacity>
+            </AppPressable>
           ) : null}
         </>
       ) : null}

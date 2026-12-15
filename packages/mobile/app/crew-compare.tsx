@@ -6,7 +6,6 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   RefreshControl,
   useWindowDimensions,
 } from 'react-native';
@@ -24,6 +23,7 @@ import { safeStageColor } from '../lib/stageColor';
 import { ensureStageTextContrast } from '../lib/stageTextContrast';
 import { useHaptics } from '../hooks/useHaptics';
 import { priorityIconName } from '../lib/prioritySymbol';
+import AppPressable from '../components/AppPressable';
 import Avatar from '../components/Avatar';
 import EmptyState from '../components/EmptyState';
 import LoadErrorState from '../components/LoadErrorState';
@@ -135,7 +135,7 @@ export default function CrewCompareScreen() {
           {days.map((day) => {
             const active = day.index === selectedDay;
             return (
-              <TouchableOpacity
+              <AppPressable
                 key={day.index}
                 style={styles.dayChip}
                 onPress={() => setSelectedDay(day.index)}
@@ -151,7 +151,7 @@ export default function CrewCompareScreen() {
                 >
                   {day.label ?? day.date}
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
             );
           })}
         </ScrollView>
@@ -307,7 +307,7 @@ export default function CrewCompareScreen() {
         ).map(([key, label]) => {
           const active = sort === key;
           return (
-            <TouchableOpacity
+            <AppPressable
               key={key}
               style={styles.dayChip}
               onPress={() => setSort(key)}
@@ -323,7 +323,7 @@ export default function CrewCompareScreen() {
               >
                 {label}
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           );
         })}
       </View>
@@ -399,7 +399,7 @@ export default function CrewCompareScreen() {
                     : formatTime(set.startTime)
                   : 'TBA';
                 return (
-                  <TouchableOpacity
+                  <AppPressable
                     key={set.id}
                     style={[styles.rowHeaderCell, styles.gridRowHeight, { height: rowHeight }]}
                     onPress={() => router.push(`/set/${set.id}`)}
@@ -430,7 +430,7 @@ export default function CrewCompareScreen() {
                         </Text>
                       ) : null}
                     </View>
-                  </TouchableOpacity>
+                  </AppPressable>
                 );
               })}
             </View>
@@ -449,7 +449,7 @@ export default function CrewCompareScreen() {
                       if (!p && col.isMe) {
                         const artist = artistDisplayName(set, currentFestival?.b2bSeparator);
                         return (
-                          <TouchableOpacity
+                          <AppPressable
                             key={col.profileId}
                             style={[styles.cell, styles.addCell, { width: cellW, height: rowHeight }]}
                             onPress={() => handleAdd(set.id, artist, topPriority, `${set.id}:${col.profileId}`)}
@@ -461,7 +461,7 @@ export default function CrewCompareScreen() {
                             <Text style={styles.addText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                               Add
                             </Text>
-                          </TouchableOpacity>
+                          </AppPressable>
                         );
                       }
                       return (

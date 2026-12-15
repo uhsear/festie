@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  TextInput,
   RefreshControl,
   Pressable,
   type ScrollViewInstance,
@@ -31,6 +30,7 @@ import {
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import AppPressable from '../../components/AppPressable';
+import TextField from '../../components/TextField';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -624,12 +624,12 @@ function FilterInput({
 }: FilterInputProps) {
   const t = useTokens();
   const styles = useFilterStyles();
-  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput
-        style={[styles.input, focused && styles.inputFocused, error ? styles.inputError : null]}
+      <TextField
+        style={styles.input}
+        invalid={!!error}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -639,8 +639,6 @@ function FilterInput({
         keyboardType={keyboardType}
         returnKeyType="search"
         onSubmitEditing={onSubmitEditing}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
         accessibilityLabel={label}
         accessibilityHint={error ?? undefined}
       />
@@ -667,12 +665,7 @@ const useFilterStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
     minHeight: 44,
-  },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-  },
-  inputError: {
-    borderColor: t.colors.accent.coral,
+    marginBottom: 0,
   },
 }));
 

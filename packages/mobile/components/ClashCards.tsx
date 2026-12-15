@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, AccessibilityInfo, Platform } from 'react-native';
+import { View, Text, AccessibilityInfo, Platform } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { ClashSwatch } from './ClashHatch';
 import { useRouter } from 'expo-router';
@@ -12,6 +12,7 @@ import type { ConflictGroup } from '@festie/shared/utils';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { ARCHIVE_COPY, COPY, PRIORITY_SYMBOLS, clashCount } from '@festie/shared/constants';
 import { ArtistNameRuns, artistOpenActions } from './ArtistName';
+import AppPressable from './AppPressable';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useHaptics } from '../hooks/useHaptics';
@@ -130,7 +131,7 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
             {bar.message}
           </Text>
           {bar.undo ? (
-            <TouchableOpacity
+            <AppPressable
               style={styles.undoButton}
               onPress={onUndo}
               // Keep the bar while Undo has focus (keyboard or switch control); restart the timer on blur.
@@ -145,7 +146,7 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
               <Text style={styles.undoButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {COPY.clash.undo}
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           ) : null}
         </View>
       ) : null}
@@ -235,7 +236,7 @@ function ClashCard({
           const stage = getStageName(pick.set.stageId) || pick.set.stageName || '';
           const when = [timeRange, stage].filter(Boolean).join(' · ');
           return (
-            <TouchableOpacity
+            <AppPressable
               key={pick.set.id}
               style={styles.clashActRow}
               activeOpacity={0.8}
@@ -269,7 +270,7 @@ function ClashCard({
                   </Text>
                 </View>
               ) : null}
-            </TouchableOpacity>
+            </AppPressable>
           );
         })}
       </View>
@@ -341,7 +342,7 @@ function ActionButton({
 }) {
   const styles = useStyles();
   return (
-    <TouchableOpacity
+    <AppPressable
       style={[styles.actionButton, disabled && styles.actionButtonDisabled]}
       activeOpacity={0.8}
       disabled={disabled}
@@ -354,7 +355,7 @@ function ActionButton({
       <Text style={styles.actionButtonText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {label}
       </Text>
-    </TouchableOpacity>
+    </AppPressable>
   );
 }
 

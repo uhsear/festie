@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
+import AppPressable from '../AppPressable';
 import DialogShell from '../DialogShell';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 import { LabeledTextInput, ModalSelect, TimeField, isValidTime, type SelectOption } from './AdminFields';
@@ -77,7 +78,7 @@ function ShiftTimesForm({ stages, onCancel, onConfirm }: Omit<ShiftTimesDialogPr
         error={submitted && minutes === null ? MINUTES_ERROR : null}
       />
       <View style={styles.actions}>
-        <TouchableOpacity
+        <AppPressable
           style={[styles.button, styles.cancelButton]}
           onPress={onCancel}
           activeOpacity={0.7}
@@ -85,8 +86,8 @@ function ShiftTimesForm({ stages, onCancel, onConfirm }: Omit<ShiftTimesDialogPr
           accessibilityLabel="Cancel"
         >
           <Text style={styles.cancelLabel}>Cancel</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+        </AppPressable>
+        <AppPressable
           style={[styles.button, styles.confirmButton]}
           onPress={submit}
           activeOpacity={0.7}
@@ -94,7 +95,7 @@ function ShiftTimesForm({ stages, onCancel, onConfirm }: Omit<ShiftTimesDialogPr
           accessibilityLabel="Shift"
         >
           <Text style={styles.confirmLabel}>Shift</Text>
-        </TouchableOpacity>
+        </AppPressable>
       </View>
     </ScrollView>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, type TextInputInstance, Alert, Platform, Linking, AccessibilityInfo, useWindowDimensions } from 'react-native';
+import { View, Text, type TextInputInstance, Alert, Platform, Linking, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
@@ -36,6 +36,7 @@ import Button from './Button';
 import EmptyState from './EmptyState';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
+import TextField from './TextField';
 
 // F4: capture the device's current GPS position via expo-location to fill
 // latitude/longitude on create/edit, mirroring the web MeetingPointsTab. Permission
@@ -141,7 +142,6 @@ export default function CrewMeetingPoints({
   // F4: optional captured GPS coords. null = no coord (free-text only).
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
-  const [focusedField, setFocusedField] = useState<'label' | 'location' | 'stage' | null>(null);
   const nowMs = useNow(60_000);
   // A one-shot point moves to Past 30 minutes after its time; the server lists the last 12 hours.
   const [pastPoints, setPastPoints] = useState<CrewMeetingPoint[]>([]);
@@ -523,50 +523,41 @@ export default function CrewMeetingPoints({
             })}
           </View>
           <Text style={styles.fieldLabel}>Label</Text>
-          <TextInput
+          <TextField
             testID="mp-label-input"
-            style={[styles.input, focusedField === 'label' && styles.inputFocused]}
+            style={styles.fieldFlush}
             placeholder="e.g. Main entrance"
-            placeholderTextColor={t.colors.text.placeholder}
             value={label}
             onChangeText={setLabel}
             maxLength={100}
-            onFocus={() => setFocusedField('label')}
-            onBlur={() => setFocusedField((f) => (f === 'label' ? null : f))}
             returnKeyType="next"
             blurOnSubmit={false}
             onSubmitEditing={() => locationRef.current?.focus()}
             accessibilityLabel="Meeting point label"
           />
           <Text style={styles.fieldLabel}>Location</Text>
-          <TextInput
-            ref={locationRef}
+          <TextField
+            inputRef={locationRef}
             testID="mp-location-input"
-            style={[styles.input, focusedField === 'location' && styles.inputFocused]}
+            style={styles.fieldFlush}
             placeholder="e.g. Near the food court"
-            placeholderTextColor={t.colors.text.placeholder}
             value={location}
             onChangeText={setLocation}
             maxLength={200}
             returnKeyType="next"
             blurOnSubmit={false}
             onSubmitEditing={() => stageInputRef.current?.focus()}
-            onFocus={() => setFocusedField('location')}
-            onBlur={() => setFocusedField((f) => (f === 'location' ? null : f))}
             accessibilityLabel="Meeting point location"
           />
           <Text style={styles.fieldLabel}>Near stage (optional)</Text>
-          <TextInput
-            ref={stageInputRef}
+          <TextField
+            inputRef={stageInputRef}
             testID="mp-stage-input"
-            style={[styles.input, focusedField === 'stage' && styles.inputFocused]}
+            style={styles.fieldFlush}
             placeholder="e.g. Main Stage"
-            placeholderTextColor={t.colors.text.placeholder}
             value={stageRef}
             onChangeText={setStageRef}
             maxLength={100}
-            onFocus={() => setFocusedField('stage')}
-            onBlur={() => setFocusedField((f) => (f === 'stage' ? null : f))}
             returnKeyType="done"
             onSubmitEditing={handleCreate}
             accessibilityLabel="Meeting point stage reference"
@@ -848,10 +839,7 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('body'),
     color: t.colors.text.primary,
   },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
+  fieldFlush: { marginBottom: 0 },
   captureRow: {
     flexDirection: 'row',
     alignItems: 'center',

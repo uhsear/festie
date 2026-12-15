@@ -10,6 +10,7 @@ import { useReauthPrompt } from './admin';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
+import TextField from './TextField';
 import LiveText from './LiveText';
 
 /**
@@ -127,12 +128,11 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
       {open ? (
         <View style={styles.form}>
           <Text style={styles.inputLabel}>{ACCOUNT_COPY.emailNewLabel}</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            style={styles.emailInput}
             value={email}
             onChangeText={setEmail}
             placeholder={ACCOUNT_COPY.emailNewLabel}
-            placeholderTextColor={t.colors.text.placeholder}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
@@ -261,6 +261,10 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.input,
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[3],
+    minHeight: 48,
+  },
+  emailInput: {
+    marginBottom: 0,
     minHeight: 48,
   },
   error: {

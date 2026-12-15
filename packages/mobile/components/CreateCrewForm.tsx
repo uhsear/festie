@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { Text, View, type TextInputInstance } from 'react-native';
 import { useCreateCrew } from '@festie/shared/hooks';
 import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import type { Crew } from '@festie/shared/types';
 import { canCreateCrew, crewCapState, crewCopy, crewFestivalChoices, festivalLabel, isFestivalArchived } from '@festie/shared/utils';
 import { ARCHIVE_COPY } from '@festie/shared/constants';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
 import AppPressable from './AppPressable';
 import FestivalChoiceSheet from './FestivalChoiceSheet';
 import LiveText from './LiveText';
+import TextField from './TextField';
 
 interface CreateCrewFormProps {
   onCreated?: (crew: Crew) => void;
@@ -20,7 +21,6 @@ interface CreateCrewFormProps {
 
 /** Create-a-crew form. A crew belongs to one festival, so the festival is chosen here, not assumed. */
 export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormProps) {
-  const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
   const createCrew = useCreateCrew();
@@ -93,13 +93,12 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
       <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         Crew name
       </Text>
-      <TextInput
-        ref={nameInputRef}
+      <TextField
+        inputRef={nameInputRef}
         style={styles.input}
         value={name}
         onChangeText={setName}
         placeholder="Sunset Squad"
-        placeholderTextColor={t.colors.text.placeholder}
         maxLength={60}
         editable={!busy}
         returnKeyType="done"
@@ -183,17 +182,7 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label'),
     color: t.colors.text.primary,
   },
-  input: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    minHeight: 48,
-  },
+  input: { minHeight: 48 },
   festivalRow: {
     flexDirection: 'row',
     alignItems: 'center',

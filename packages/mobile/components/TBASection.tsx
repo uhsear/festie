@@ -1,11 +1,12 @@
 import { useState, useMemo, useCallback } from 'react';
-import { View, Text, Pressable, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet, Priority, Stage, Festival } from '@festie/shared/types';
 import { artistDisplayName, groupUntimedByStage, setTimeRangeLabel } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import Avatar from './Avatar';
+import AppPressable from './AppPressable';
 import { priorityColor } from '../lib/priorityColor';
 import { PRIORITY_BUTTONS } from '../lib/prioritySymbol';
 
@@ -73,7 +74,7 @@ function TBACard({
         },
       ]}
     >
-      <TouchableOpacity
+      <AppPressable
         style={styles.cardBody}
         onPress={() => onOpenDetail(set)}
         activeOpacity={0.7}
@@ -83,7 +84,7 @@ function TBACard({
       >
         <ArtistName set={set} separator={b2bSeparator} textStyle={styles.cardArtist} numberOfLines={2} />
         {timeRange ? <Text style={styles.cardTime}>{timeRange}</Text> : null}
-      </TouchableOpacity>
+      </AppPressable>
 
       {showPicks ? (
         <View style={styles.pickRow}>
@@ -91,7 +92,7 @@ function TBACard({
             const active = myPick === option.value;
             const accent = priorityColor(t, option.value);
             return (
-              <TouchableOpacity
+              <AppPressable
                 key={option.value}
                 style={[styles.pickButton, active && { backgroundColor: accent, borderColor: accent }]}
                 onPress={() => onSavePick(set.id, active ? null : option.value)}
@@ -111,7 +112,7 @@ function TBACard({
                 >
                   {option.short}
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
             );
           })}
         </View>

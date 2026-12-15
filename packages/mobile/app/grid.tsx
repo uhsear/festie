@@ -4,7 +4,6 @@ import {
   Text,
   ScrollView,
   Pressable,
-  TouchableOpacity,
   AccessibilityInfo,
   ActivityIndicator,
   Share,
@@ -65,6 +64,7 @@ import { useNow } from '../hooks/useNow';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useAnnouncedLineup } from '@festie/shared/hooks/useAnnouncedLineup';
 import { useQuickPick } from '../hooks/useQuickPick';
+import AppPressable from '../components/AppPressable';
 import EmptyState from '../components/EmptyState';
 import LoadErrorState from '../components/LoadErrorState';
 import LoadingState from '../components/LoadingState';
@@ -709,7 +709,7 @@ export default function GridScreen() {
           title: screenTitle,
           headerShown: true,
           headerRight: () => (
-            <TouchableOpacity
+            <AppPressable
               onPress={() => void handleExport()}
               disabled={sharing}
               accessibilityState={{ busy: sharing, disabled: sharing }}
@@ -723,7 +723,7 @@ export default function GridScreen() {
               ) : (
                 <Ionicons name="share-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
               )}
-            </TouchableOpacity>
+            </AppPressable>
           ),
         }}
       />
@@ -736,7 +736,7 @@ export default function GridScreen() {
           </Text>
         ) : null}
         <View style={styles.zoomButtons}>
-          <TouchableOpacity
+          <AppPressable
             onPress={() => router.push('/picks-image?mode=full')}
             accessibilityRole="button"
             accessibilityLabel={COPY.grid.lockScreenImageA11y}
@@ -744,8 +744,8 @@ export default function GridScreen() {
             style={styles.zoomButton}
           >
             <Ionicons name="phone-portrait-outline" size={t.iconSize.md} color={t.colors.text.primary} />
-          </TouchableOpacity>
-          <TouchableOpacity
+          </AppPressable>
+          <AppPressable
             onPress={() => changeZoom(zoom - 1)}
             disabled={zoom === 0}
             accessibilityRole="button"
@@ -755,8 +755,8 @@ export default function GridScreen() {
             style={[styles.zoomButton, zoom === 0 && styles.zoomButtonDisabled]}
           >
             <Ionicons name="remove-outline" size={t.iconSize.md} color={t.colors.text.primary} />
-          </TouchableOpacity>
-          <TouchableOpacity
+          </AppPressable>
+          <AppPressable
             onPress={() => changeZoom(zoom + 1)}
             disabled={zoom === GRID_ZOOM_LEVELS.length - 1}
             accessibilityRole="button"
@@ -766,7 +766,7 @@ export default function GridScreen() {
             style={[styles.zoomButton, zoom === GRID_ZOOM_LEVELS.length - 1 && styles.zoomButtonDisabled]}
           >
             <Ionicons name="add-outline" size={t.iconSize.md} color={t.colors.text.primary} />
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       </View>
 
@@ -817,7 +817,7 @@ export default function GridScreen() {
           {stages.map((st) => {
             const on = activeStages.includes(st.id);
             return (
-              <TouchableOpacity
+              <AppPressable
                 key={st.id}
                 style={scheduleStyles.stageChip}
                 onPress={() => setActiveStages(toggleStageFilter(activeStages, stages.map((x) => x.id), st.id))}
@@ -834,7 +834,7 @@ export default function GridScreen() {
                 >
                   {st.name}
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
             );
           })}
         </FadeScrollRow>
@@ -914,7 +914,7 @@ export default function GridScreen() {
           </ScrollView>
         </ScrollView>
         {nowPx != null ? (
-          <TouchableOpacity
+          <AppPressable
             style={[styles.fab, { backgroundColor: t.colors.accent.aqua, bottom: t.spacing[5] + bodyPadBottom }]}
             onPress={() => bodyScrollRef.current?.scrollTo({ y: Math.max(0, nowPx - bodyH / 2), animated: !reduceMotion })}
             activeOpacity={0.8}
@@ -923,7 +923,7 @@ export default function GridScreen() {
           >
             <Ionicons name={CONCEPT_IONICON.jumpToNow} size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
             <Text style={styles.fabText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.jumpToNow.label}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
       </View>
       {untimedSets.length > 0 || lineupHasRows ? (

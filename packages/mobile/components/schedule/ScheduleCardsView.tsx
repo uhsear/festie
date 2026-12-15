@@ -1,9 +1,9 @@
 import {
   Text,
-  TouchableOpacity,
   FlatList,
   type ListRenderItem,
 } from 'react-native';
+import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { type FestivalPhase } from '@festie/shared/utils';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -97,7 +97,7 @@ export default function ScheduleCardsView({
         contentInsetAdjustmentBehavior="automatic"
       />
       {showScrollTop ? (
-        <TouchableOpacity
+        <AppPressable
           style={[styles.scrollTopFab, { right: hPad, bottom: t.spacing[5] + scheduleViewportBottomInset }]}
           onPress={scrollCardsToTop}
           activeOpacity={0.85}
@@ -108,7 +108,7 @@ export default function ScheduleCardsView({
           <Text style={styles.scrollTopText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             Top
           </Text>
-        </TouchableOpacity>
+        </AppPressable>
       ) : null}
     </>
   );

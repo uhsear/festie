@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, type TextInputInstance, Pressable, Alert, Linking, AccessibilityInfo } from 'react-native';
+import { View, Text, type TextInputInstance, Pressable, Alert, Linking, AccessibilityInfo } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
@@ -58,6 +58,7 @@ import Button from './Button';
 import EmptyState from './EmptyState';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
+import TextField from './TextField';
 
 interface CrewExpensesProps {
   crewId: string;
@@ -691,10 +692,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             </AppPressable>
           </View>
           <Text style={styles.splitLabel}>Description</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            style={styles.fieldFlush}
             placeholder="e.g. Dinner at the food truck"
-            placeholderTextColor={t.colors.text.placeholder}
             value={description}
             onChangeText={setDescription}
             maxLength={200}
@@ -704,11 +704,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             accessibilityLabel="Expense description"
           />
           <Text style={styles.splitLabel}>Amount ({currency})</Text>
-          <TextInput
-            ref={amountRef}
-            style={styles.input}
+          <TextField
+            inputRef={amountRef}
+            style={styles.fieldFlush}
             placeholder="e.g. 0.00"
-            placeholderTextColor={t.colors.text.placeholder}
             value={amount}
             onChangeText={handleAmountChange}
             keyboardType="decimal-pad"
@@ -810,10 +809,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   <Text style={styles.shareName} numberOfLines={2}>
                     {uid === currentUserId ? 'You' : (nameOf(uid) ?? 'Crewmate')}
                   </Text>
-                  <TextInput
-                    style={[styles.input, styles.shareInput]}
+                  <TextField
+                    style={[styles.fieldFlush, styles.shareInput]}
                     placeholder="0.00"
-                    placeholderTextColor={t.colors.text.placeholder}
                     value={shareText[uid] ?? ''}
                     onChangeText={(next) => setShareText((prev) => ({ ...prev, [uid]: sanitizeAmountInput(next) }))}
                     keyboardType="decimal-pad"
@@ -1334,16 +1332,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     flex: 1,
   },
-  input: {
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
+  fieldFlush: { marginBottom: 0 },
   chipGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

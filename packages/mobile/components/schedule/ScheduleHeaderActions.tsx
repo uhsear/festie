@@ -1,9 +1,9 @@
 import {
   View,
   Text,
-  TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
+import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { COPY } from '@festie/shared/constants';
@@ -32,7 +32,7 @@ export default function ScheduleHeaderActions({
       list + fallback scroll, leaving Timeline with no pull-to-refresh. */}
   {/* Cards has pull-to-refresh, so the button only shows in Timeline. */}
   {width >= 400 && viewMode === 'timeline' ? (
-    <TouchableOpacity
+    <AppPressable
       style={styles.headerIconButton}
       onPress={handleRefresh}
       disabled={isLoading}
@@ -47,9 +47,9 @@ export default function ScheduleHeaderActions({
       ) : (
         <Ionicons name="refresh" size={t.iconSize.lg} color={t.colors.accent.aqua} />
       )}
-    </TouchableOpacity>
+    </AppPressable>
   ) : null}
-  <TouchableOpacity
+  <AppPressable
     style={styles.headerNowPill}
     onPress={() => router.push('/festival-mode')}
     activeOpacity={0.7}
@@ -61,7 +61,7 @@ export default function ScheduleHeaderActions({
     <Text style={styles.headerNowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
       {COPY.nowNext.name}
     </Text>
-  </TouchableOpacity>
+  </AppPressable>
 </View>
   );
 }

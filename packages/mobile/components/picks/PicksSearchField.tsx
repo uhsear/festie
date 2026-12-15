@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { Pressable, TouchableOpacity, TextInput, type TextInputInstance } from 'react-native';
+import { Pressable, TextInput, type TextInputInstance } from 'react-native';
+import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useTokens } from '../../hooks/useTokens';
 import { useStyles } from './styles';
@@ -36,14 +37,14 @@ export default function PicksSearchField({
     accessibilityLabel={planList === 'reminders' ? 'Search reminders' : planList === 'notes' ? 'Search notes' : 'Filter my picks'}
   />
   {search.length > 0 ? (
-    <TouchableOpacity
+    <AppPressable
       style={styles.clearSearchButton}
       onPress={() => setSearch('')}
       accessibilityRole="button"
       accessibilityLabel="Clear search"
     >
       <Ionicons name="close-circle" size={t.iconSize.action} color={t.colors.text.muted} />
-    </TouchableOpacity>
+    </AppPressable>
   ) : null}
 </Pressable>
   );

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewNudges, usePicks, useFestival } from '@festie/shared/hooks';
@@ -14,6 +14,7 @@ import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTo
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useHaptics } from '../hooks/useHaptics';
 import { safeStageColor } from '../lib/stageColor';
+import AppPressable from './AppPressable';
 import Avatar from './Avatar';
 import Button from './Button';
 import ArtistName from './ArtistName';
@@ -189,7 +190,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
                 onPress={() => handleAdd(set, nudge.topPriority)}
                 accessibilityLabel={addLabel(name, nudge.count, nudge.breakdown)}
               />
-              <TouchableOpacity
+              <AppPressable
                 style={styles.dismiss}
                 activeOpacity={0.7}
                 onPress={() => dismiss(set.id)}
@@ -197,7 +198,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
                 accessibilityLabel={`Dismiss suggestion: ${name}`}
               >
                 <Ionicons name="close" size={t.iconSize.sm} color={t.colors.text.muted} />
-              </TouchableOpacity>
+              </AppPressable>
             </View>
           );
         })}

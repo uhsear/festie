@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import { router } from 'expo-router';
@@ -13,6 +13,7 @@ import {
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
+import TextField from './TextField';
 import Avatar from './Avatar';
 import Button from './Button';
 import CreateCrewForm from './CreateCrewForm';
@@ -136,7 +137,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
           <Text style={styles.fieldLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             Invite code or link
           </Text>
-          <TextInput
+          <TextField
             style={styles.input}
             autoFocus
             value={code}
@@ -224,14 +225,7 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
   },
   input: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
+    marginBottom: 0,
     minHeight: 48,
   },
   fieldLabel: {

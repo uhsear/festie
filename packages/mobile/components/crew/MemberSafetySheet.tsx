@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Alert, Linking, ScrollView, Text, TextInput } from 'react-native';
+import { Alert, Linking, ScrollView, Text } from 'react-native';
 import { ACCOUNT_COPY, MODERATION_COPY, SUPPORT_EMAIL } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { blockUser, reportUser, unblockUser } from '@festie/shared/services/moderation';
 import { useModerationStore, useUIStore } from '@festie/shared/stores';
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from '@festie/shared/types';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import AppPressable from '../AppPressable';
+import TextField from '../TextField';
 import Button from '../Button';
 import SheetShell from '../SheetShell';
 
@@ -65,7 +66,6 @@ export async function submitUnblock(userId: string, crewId: string) {
 /** Report or block another crew member. Report and block state lives here, so no screen prop is needed. */
 export default function MemberSafetySheet({ visible, crewId, member, onClose }: MemberSafetySheetProps) {
   const styles = useStyles();
-  const t = useTokens();
   const [step, setStep] = useState<'menu' | 'report'>('menu');
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState('');
@@ -143,12 +143,11 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose }: 
               </AppPressable>
             ))}
             <Text style={styles.legend} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.detailsLabel}</Text>
-            <TextInput
+            <TextField
               style={styles.input}
               value={details}
               onChangeText={setDetails}
               placeholder={MODERATION_COPY.detailsPlaceholder}
-              placeholderTextColor={t.colors.text.placeholder}
               maxLength={REPORT_DETAILS_MAX}
               multiline
               accessibilityLabel={MODERATION_COPY.detailsLabel}

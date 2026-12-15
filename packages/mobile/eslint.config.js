@@ -77,7 +77,8 @@ module.exports = [
     return [
       { files: ['**/*.{ts,tsx}'], ignores: ['components/AppSwitch.tsx', ...legacy], rules: rule(SWITCH, TOUCHABLE) },
       { files: ['components/AppSwitch.tsx'], ignores: legacy, rules: rule(TOUCHABLE) },
-      { files: legacy, ignores: ['components/AppSwitch.tsx'], rules: rule(SWITCH) },
+      // An empty list is an invalid `files` array, and means every file is migrated.
+      ...(legacy.length ? [{ files: legacy, ignores: ['components/AppSwitch.tsx'], rules: rule(SWITCH) }] : []),
     ];
   })(),
   {

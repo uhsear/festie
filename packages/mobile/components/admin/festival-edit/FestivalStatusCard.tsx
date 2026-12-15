@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from '../../AppPressable';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTokens } from '../../../hooks/useTokens';
@@ -73,7 +74,7 @@ export default function FestivalStatusCard({
                 {item.label}
               </Text>
               {item.key === 'sets' && item.status !== 'done' ? (
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => router.push({ pathname: '/admin/lineup-import', params: { id: editingId } })}
                   style={styles.locationBtn}
                   activeOpacity={0.7}
@@ -81,10 +82,10 @@ export default function FestivalStatusCard({
                   accessibilityLabel="Import lineup"
                 >
                   <Text style={styles.locationBtnText}>Import lineup</Text>
-                </TouchableOpacity>
+                </AppPressable>
               ) : null}
               {item.key === 'pins' && item.status === 'warn' ? (
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => goToMapEditor()}
                   style={styles.locationBtn}
                   activeOpacity={0.7}
@@ -92,11 +93,11 @@ export default function FestivalStatusCard({
                   accessibilityLabel="Edit map"
                 >
                   <Text style={styles.locationBtnText}>Edit map</Text>
-                </TouchableOpacity>
+                </AppPressable>
               ) : null}
             </View>
           ))}
-          <TouchableOpacity
+          <AppPressable
             onPress={() => setConfirmPublish(true)}
             style={[styles.actionBtn, styles.saveBtn, !canPublish && styles.btnDisabled]}
             activeOpacity={0.7}
@@ -108,7 +109,7 @@ export default function FestivalStatusCard({
             <Text style={styles.saveBtnText} maxFontSizeMultiplier={1.4}>
               Publish festival
             </Text>
-          </TouchableOpacity>
+          </AppPressable>
           {publishHint ? <Text style={styles.emptyHint}>{publishHint}</Text> : null}
         </>
       ) : null}
@@ -120,7 +121,7 @@ export default function FestivalStatusCard({
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] }}>
             {TOOLS.map((tool) => (
-              <TouchableOpacity
+              <AppPressable
                 key={tool.label}
                 onPress={() => router.push({ pathname: tool.pathname, params: tool.withId ? { id: editingId } : {} })}
                 style={styles.locationBtn}
@@ -129,7 +130,7 @@ export default function FestivalStatusCard({
                 accessibilityLabel={tool.label}
               >
                 <Text style={styles.locationBtnText}>{tool.label}</Text>
-              </TouchableOpacity>
+              </AppPressable>
             ))}
           </View>
         </View>

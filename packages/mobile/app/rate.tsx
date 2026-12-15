@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, ScrollView, Text, TouchableOpacity, View, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, ScrollView, Text, View, type HostInstance, type ScrollViewInstance } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchWrap, isApiClientError, mapErrorToUserMessage, markCaught } from '@festie/shared/services';
@@ -12,6 +12,7 @@ import EmptyState from '../components/EmptyState';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import LoadErrorState from '../components/LoadErrorState';
 import Button from '../components/Button';
+import AppPressable from '../components/AppPressable';
 import { Skeleton } from '../components/Skeleton';
 import RatingButtons from '../components/RatingButtons';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -164,7 +165,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   // Under the empty states the link is the last item, so it clears the gesture bar; atop the rating card it must not.
   const fullListLink = (clearBottomInset: boolean) =>
     festivalId ? (
-      <TouchableOpacity
+      <AppPressable
         onPress={() => router.push({ pathname: '/caught', params: { festival: festivalId } })}
         style={[styles.fullList, clearBottomInset && { paddingBottom: insets.bottom + t.spacing[2] }]}
         accessibilityRole="link"
@@ -173,7 +174,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
         <Text style={styles.fullListText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           See the full list
         </Text>
-      </TouchableOpacity>
+      </AppPressable>
     ) : null;
 
   if (!userId) {

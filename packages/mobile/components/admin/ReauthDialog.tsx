@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type ReactElement } from 'react';
-import { Linking, Platform, View, Text, TouchableOpacity } from 'react-native';
+import { Linking, Platform, View, Text } from 'react-native';
+import AppPressable from '../AppPressable';
 import { PROVIDER_COPY } from '@festie/shared/constants';
 import { REAUTH_COPY, listIdentities, type ReauthBody } from '@festie/shared/services';
 import type { ProviderName } from '@festie/shared/types';
@@ -118,7 +119,7 @@ function ProviderReauthDialog({
       ) : (
         <>
           <Text style={styles.message}>Confirm on festie.us, or set a password first.</Text>
-          <TouchableOpacity
+          <AppPressable
             style={[styles.button, styles.confirmButton]}
             onPress={() => void Linking.openURL(WEB_ACCOUNT_URL)}
             activeOpacity={0.7}
@@ -126,10 +127,10 @@ function ProviderReauthDialog({
             accessibilityLabel="Open festie.us account page"
           >
             <Text style={styles.confirmLabel}>Open festie.us</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </>
       )}
-      <TouchableOpacity
+      <AppPressable
         style={[styles.button, styles.cancelButton]}
         onPress={() => onResult(null)}
         activeOpacity={0.7}
@@ -137,7 +138,7 @@ function ProviderReauthDialog({
         accessibilityLabel="Cancel"
       >
         <Text style={styles.cancelLabel}>Cancel</Text>
-      </TouchableOpacity>
+      </AppPressable>
     </DialogShell>
   );
 }
@@ -169,7 +170,7 @@ function ReauthDialog({ visible, password, onChangePassword, onConfirm, onCancel
         secureTextEntry
       />
       <View style={styles.actions}>
-        <TouchableOpacity
+        <AppPressable
           style={[styles.button, styles.cancelButton]}
           onPress={onCancel}
           activeOpacity={0.7}
@@ -177,8 +178,8 @@ function ReauthDialog({ visible, password, onChangePassword, onConfirm, onCancel
           accessibilityLabel="Cancel"
         >
           <Text style={styles.cancelLabel}>Cancel</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+        </AppPressable>
+        <AppPressable
           style={[styles.button, styles.confirmButton, !canConfirm && styles.confirmDisabled]}
           onPress={onConfirm}
           disabled={!canConfirm}
@@ -188,7 +189,7 @@ function ReauthDialog({ visible, password, onChangePassword, onConfirm, onCancel
           accessibilityState={{ disabled: !canConfirm }}
         >
           <Text style={styles.confirmLabel}>{REAUTH_COPY.button}</Text>
-        </TouchableOpacity>
+        </AppPressable>
       </View>
     </DialogShell>
   );
