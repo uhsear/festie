@@ -186,7 +186,7 @@ describe('FestivalPicker dialog', () => {
     expect(screen.getByTestId('festival-option-f8')).toBeInTheDocument();
     expect(screen.queryByTestId('festival-option-f0')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Search festivals'), { target: { value: 'zzz' } });
-    expect(screen.getByText('No festival matches "zzz".')).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('festival-picker-live')).toHaveTextContent('No festival matches "zzz".');
     fireEvent.change(screen.getByLabelText('Search festivals'), { target: { value: 'haystack' } });
     expect(screen.getAllByRole('status').some((el) => el.textContent === '1 festival')).toBe(true);
   });
@@ -212,7 +212,7 @@ describe('FestivalPicker dialog', () => {
   it('says "No festivals yet." for an empty loaded list', () => {
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
-    expect(screen.getByText('No festivals yet.')).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('festival-picker-live')).toHaveTextContent('No festivals yet.');
   });
 });
 
@@ -330,7 +330,7 @@ describe('FestivalPicker past festivals', () => {
     const { unmount } = render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
     fireEvent.click(screen.getByTestId('festival-past-open'));
-    expect(screen.getByText('No past festivals yet.')).toBeInTheDocument();
+    expect(screen.getByTestId('festival-picker-live')).toHaveTextContent('No past festivals yet.');
     unmount();
     state.archivedLoaded = false;
     state.archivedError = "Couldn't load past festivals. Try again.";
@@ -361,7 +361,7 @@ describe('FestivalPicker past festivals', () => {
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
     fireEvent.change(screen.getByLabelText('Search festivals'), { target: { value: 'zebra' } });
-    expect(screen.getByText('No festival matches "zebra".')).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('festival-picker-live')).toHaveTextContent('No festival matches "zebra".');
     fireEvent.click(screen.getByRole('button', { name: 'Search Past festivals' }));
     expect(screen.getByTestId('festival-option-arch')).toBeInTheDocument();
   });

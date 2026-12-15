@@ -30,6 +30,7 @@ import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import { cn } from '../../lib/utils';
 import Input from '../ui/Input';
 import ScrollRow from '../ui/ScrollRow';
+import Skeleton from '../ui/Skeleton';
 import LowPowerIndicator from '../features/LowPowerIndicator';
 import ScheduleStatusLine from '../features/ScheduleStatusLine';
 import SpotifyAttribution from '../features/SpotifyAttribution';
@@ -261,7 +262,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
             aria-hidden="true"
           >
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="skeleton-shimmer h-[44px] w-[72px] rounded-full shrink-0" />
+              <Skeleton key={i} className="h-[44px] w-[72px] rounded-full shrink-0" />
             ))}
           </div>
         )}
@@ -497,7 +498,9 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
         )}
 
         {showMyPicksSkeleton && (
-          <div className="skeleton-shimmer h-[44px] w-[104px] rounded-full shrink-0 md:order-2" aria-hidden="true" />
+          <div className="shrink-0 md:order-2" aria-hidden="true">
+            <Skeleton className="h-[44px] w-[104px] rounded-full" />
+          </div>
         )}
 
         {/* Stage filter chips */}
@@ -505,7 +508,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
           <div className="stage-filter-scroll relative min-w-0 w-full md:order-2 md:max-xl:order-4 md:w-auto md:flex-[1_1_8rem]" aria-hidden="true">
             <div className="filter-stage flex gap-[var(--space-3)] flex-nowrap overflow-x-auto scrollbar-hide">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="skeleton-shimmer h-[44px] w-[76px] rounded-full shrink-0" />
+                <Skeleton key={i} className="h-[44px] w-[76px] rounded-full shrink-0" />
               ))}
             </div>
           </div>
