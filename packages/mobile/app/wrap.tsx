@@ -474,7 +474,7 @@ function WrapSkeleton() {
   const t = useTokens();
   const styles = useStyles();
   return (
-    <View style={styles.skeletonWrap} accessibilityRole="progressbar" accessibilityLabel="Loading your wrap">
+    <View style={styles.skeletonWrap} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading your wrap">
       <View style={styles.skeletonHeader}>
         <Skeleton width={140} height={12} radius={t.radii.xs} />
         <Skeleton width={200} height={24} radius={t.radii.xs} />
@@ -1080,7 +1080,7 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
   },
   previewCaption: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
   topRow: {
@@ -1180,7 +1180,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.accent.aqua,
   },
   footer: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
     textAlign: 'center',
     paddingTop: t.spacing[2],

@@ -38,7 +38,7 @@ import { CREW_MEET_HREF, CREW_MEMBERS_HREF, SCHEDULE_HREF, meetHref } from '../l
 function FestivalModeSkeleton() {
   const styles = useStyles();
   return (
-    <View style={styles.content} accessibilityRole="progressbar" accessibilityLabel="Loading Now & Next">
+    <View style={styles.content} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading Now & Next">
       <Skeleton card height={120} />
       <Skeleton card height={168} />
       <Skeleton card height={96} />

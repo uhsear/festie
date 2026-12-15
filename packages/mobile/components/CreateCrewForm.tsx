@@ -9,6 +9,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
 import AppPressable from './AppPressable';
 import FestivalChoiceSheet from './FestivalChoiceSheet';
+import LiveText from './LiveText';
 
 interface CreateCrewFormProps {
   onCreated?: (crew: Crew) => void;
@@ -117,17 +118,17 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
         </Text>
       )}
       {cap.text ? (
-        <Text style={cap.atCap ? styles.warn : styles.helper} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        <LiveText kind="status" style={cap.atCap ? styles.warn : styles.helper} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {cap.text}
-        </Text>
+        </LiveText>
       ) : null}
       <Text style={styles.helper} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {crewCopy.createHelper}
       </Text>
       {error ? (
-        <Text style={styles.warn} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        <LiveText style={styles.warn} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {error}
-        </Text>
+        </LiveText>
       ) : null}
       <Button
         label="Create crew"

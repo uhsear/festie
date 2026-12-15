@@ -275,6 +275,9 @@ export function PickControl({ artistName, myPick, pending, onPick }: PickControl
  * time, a conflict indicator, and a 3-level priority picker. All data and
  * callbacks come from the parent; this component holds no state.
  */
+let lastFailedAnnounceAt = 0;
+const FAILED_ANNOUNCE_WINDOW_MS = 3000;
+
 function SetCardMobileImpl({
   set,
   stageName,
@@ -316,6 +319,16 @@ function SetCardMobileImpl({
   const days = useFestivalDataStore((s) => s.days);
 
   const artistName = artistDisplayName(set, b2bSeparator);
+  // iOS ignores accessibilityLiveRegion, so say a failed pick out loud. One announcement per window,
+  // so a list that fails many picks at once does not queue dozens.
+  const failed = sync?.state === 'failed';
+  useEffect(() => {
+    if (!failed || Platform.OS !== 'ios') return;
+    const now = Date.now();
+    if (now - lastFailedAnnounceAt < FAILED_ANNOUNCE_WINDOW_MS) return;
+    lastFailedAnnounceAt = now;
+    AccessibilityInfo.announceForAccessibility(`Pick not saved for ${artistName}.`);
+  }, [failed, artistName]);
   const subtitle = artistSubtitle(set, b2bSeparator);
   const timeLabel = formatSetTimeRange(set) || COPY.tba.time;
   const lateNight = isAfterMidnight(set, days);
@@ -418,7 +431,7 @@ function SetCardMobileImpl({
             />
           ) : null}
           {reminderMinutes != null ? (
-            <View style={styles.reminderMark} accessibilityLabel={reminderA11y ?? undefined}>
+            <View style={styles.reminderMark} accessible accessibilityLabel={reminderA11y ?? undefined}>
               <Ionicons name="notifications-outline" size={t.iconSize.xs} color={t.colors.text.muted} />
               <Text style={styles.reminderText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {reminderLeadLabel(reminderMinutes)}
@@ -472,6 +485,8 @@ function SetCardMobileImpl({
             style={styles.retryButton}
             onPress={handleRetry}
             disabled={retrying}
+            android_ripple={{ color: t.colors.overlay[4] }}
+            hitSlop={{ top: 8, bottom: 8 }}
             accessibilityRole="button"
             accessibilityLabel={`Retry saving your pick for ${artistName}`}
           >
@@ -609,7 +624,7 @@ function CrewCluster({ friendProfiles }: CrewClusterProps) {
 
   if (!hasAvatarData) {
     return (
-      <View style={styles.crewCluster} accessibilityRole="text" accessibilityLabel={a11yLabel}>
+      <View style={styles.crewCluster} accessible accessibilityRole="text" accessibilityLabel={a11yLabel}>
         <Text style={styles.countPill} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {countLabel}
         </Text>
@@ -618,7 +633,7 @@ function CrewCluster({ friendProfiles }: CrewClusterProps) {
   }
 
   return (
-    <View style={styles.crewCluster} accessibilityRole="image" accessibilityLabel={a11yLabel}>
+    <View style={styles.crewCluster} accessible accessibilityRole="image" accessibilityLabel={a11yLabel}>
       {visible.map((f, i) => (
         <View key={f.profileId ?? `${f.name ?? 'crew'}-${i}`} style={i > 0 ? styles.avatarOverlap : undefined}>
           <Avatar name={f.name || f.initials || 'Crew'} image={f.avatarUrl} size="xs" borderColor={t.colors.bg.card} />
@@ -725,7 +740,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
   },
   reminderText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
   conflictBadge: {
@@ -739,7 +754,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.clash.tint,
   },
   conflictText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     flexShrink: 1,
     color: t.colors.text.primary,
   },
@@ -843,7 +858,7 @@ const useStyles = makeStyles((t) => ({
   priorityLabel: {
     // F4: typeStyle('micro', 700) selects SpaceGrotesk_700Bold instead of the
     // inert raw fontWeight override.
-    ...typeStyle('micro', 700),
+    ...typeStyle('caption', 700),
     // Android/Fabric under-measures uppercase, letter-spaced text and the pill's
     // rounded bounds clip the trailing glyph ("MUS", "MAYB") — a trailing pad
     // alone did NOT clear it. The micro role's caps tracking (0.08em) is the

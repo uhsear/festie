@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, FlatList, BackHandler, TextInput, TouchableOpacity, ScrollView, RefreshControl, Share, Platform, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
-import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
+import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { ARCHIVE_COPY, COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
 import { buildFestivalPageUrl, nativeSharePayload, formatFestivalDateRange, festivalPickerSections, filterFestivals, FESTIVAL_SEARCH_THRESHOLD, festivalStatus, isFestivalArchived, type FestivalStatus } from '@festie/shared/utils';
@@ -13,6 +13,7 @@ import LoadErrorState from './LoadErrorState';
 import { Skeleton } from './Skeleton';
 import FollowButton from './FollowButton';
 import GuestLegalFooter from './GuestLegalFooter';
+import LiveText from './LiveText';
 
 // Status pill styling. The list endpoint now provides startDate/endDate, so a
 // festival classifies as upcoming/ongoing/past. Returns null when undetermined.
@@ -266,7 +267,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, hideS
     Share.share({
       ...nativeSharePayload(FESTIVAL_SHARE_COPY.text(festival.name), url, Platform.OS === 'ios'),
       title: festival.name,
-    }).catch(() => undefined);
+    }).catch(() => useUIStore.getState().showToast(FESTIVAL_SHARE_COPY.failed, { kind: 'error' }));
   };
 
   return (
@@ -602,7 +603,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
       }
       if (item.kind === 'loading') {
         return (
-          <View style={styles.skeletonBody} accessibilityRole="progressbar" accessibilityLabel={ARCHIVE_COPY.pickerLoading}>
+          <View style={styles.skeletonBody} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel={ARCHIVE_COPY.pickerLoading}>
             <Skeleton width="64%" height={18} radius={t.radii.xs} />
             <Skeleton width="44%" height={14} radius={t.radii.xs} />
           </View>
@@ -629,7 +630,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
   // geometry instead of a bare spinner.
   if (!showPast && isLoading && festivals.length === 0) {
     return (
-      <View style={styles.centered} accessibilityRole="progressbar" accessibilityLabel="Loading festivals">
+      <View style={styles.centered} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading festivals">
         {[0, 1, 2, 3].map((i) => (
           <View key={i} style={styles.skeletonCard}>
             <View style={styles.skeletonBody}>
@@ -695,9 +696,9 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
       />
       {selectError ? (
         <View style={styles.selectErrorBar}>
-          <Text style={styles.selectError} accessibilityRole="alert" maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            Couldn&apos;t load that festival. Check your signal and try again.
-          </Text>
+          <LiveText style={styles.selectError} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {"Couldn't load that festival. Check your signal and try again."}
+          </LiveText>
         </View>
       ) : null}
     </View>

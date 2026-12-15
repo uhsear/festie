@@ -84,6 +84,7 @@ function StepRow({
   return (
     <View
       style={styles.row}
+      accessible={!(isError && onRetry)}
       accessibilityRole="none"
       accessibilityLabel={`${label}: ${isActive ? 'downloading' : isDone ? 'ready' : isError ? 'error' : 'not downloaded'}`}
     >
@@ -337,7 +338,7 @@ const useCardStyles = makeStyles((t) => ({
     marginTop: t.spacing[3],
   },
   detail: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.accent.coral,
     paddingBottom: t.spacing[2],
   },
@@ -417,7 +418,7 @@ const useRowStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   retryText: {
-    ...typeStyle('micro', 600),
+    ...typeStyle('caption', 600),
     color: t.colors.accent.coral,
   },
 }));

@@ -235,7 +235,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
         {header}
         <View
           style={[styles.content, styles.column]}
-          accessibilityRole="progressbar"
+          accessible accessibilityState={{ busy: true }} accessibilityRole="progressbar"
           accessibilityLabel="Loading your sets"
         >
           <Skeleton height={16} width="40%" />

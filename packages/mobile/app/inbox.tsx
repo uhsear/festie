@@ -108,7 +108,7 @@ export default function InboxScreen() {
 
   const body =
     !loaded && loading && items.length === 0 ? (
-      <View style={styles.skeletonList} accessibilityRole="progressbar" accessibilityLabel="Loading notifications">
+      <View style={styles.skeletonList} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading notifications">
         {Array.from({ length: 4 }, (_, i) => (
           <View key={i} style={styles.skeletonRow}>
             <Skeleton width="66%" />

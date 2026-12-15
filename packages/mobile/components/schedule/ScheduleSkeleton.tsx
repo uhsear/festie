@@ -17,7 +17,7 @@ export default function ScheduleSkeleton({ hPad = 0, timeline = false }: { hPad?
     return (
       <View
         style={[styles.skeletonContent, { paddingHorizontal: hPad }]}
-        accessibilityRole="progressbar"
+        accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }}
         accessibilityLabel="Loading the schedule"
       >
         <Skeleton width="100%" height={40} radius={t.radii.xs} />
@@ -30,7 +30,7 @@ export default function ScheduleSkeleton({ hPad = 0, timeline = false }: { hPad?
   return (
     <View
       style={[styles.skeletonContent, { paddingHorizontal: hPad }]}
-      accessibilityRole="progressbar"
+      accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }}
       accessibilityLabel="Loading the schedule"
     >
       <Skeleton width="40%" height={20} radius={t.radii.xs} style={styles.skeletonDay} />

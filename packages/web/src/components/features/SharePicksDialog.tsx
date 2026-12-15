@@ -7,7 +7,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Share2 } from 'lucide-react';
 import { useFestivalStore, useCrewStore, useAuthStore } from '@festie/shared/stores';
 import { fetchShareLink, mapErrorToUserMessage } from '@festie/shared/services';
-import { encodePlanSnapshot, buildPlanSnapshotInput, buildPlanQrUrl, MAX_ENCODED_LENGTH } from '@festie/shared/utils';
+import { picksShareText, encodePlanSnapshot, buildPlanSnapshotInput, buildPlanQrUrl, MAX_ENCODED_LENGTH } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { colors } from '@festie/shared/tokens';
 import { useToast } from '../../lib/toastContext';
@@ -63,9 +63,9 @@ function LinkSection({ festivalId, festivalName }: { festivalId: string; festiva
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const share = async (url: string) => {
-    const text = `My ${festivalName} picks on Festie`;
+    const text = picksShareText(festivalName);
     try {
-      await navigator.share({ title: text, text, url });
+      await navigator.share({ text, url });
     } catch (err) {
       // AbortError = user dismissed the sheet. Any other failure keeps the link on screen: Copy and Open still work.
       if (!(err instanceof DOMException && err.name === 'AbortError')) {

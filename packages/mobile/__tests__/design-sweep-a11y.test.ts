@@ -29,7 +29,7 @@ describe('design sweep: account, wrap, inbox, rate', () => {
   });
 
   it('app/inbox.tsx skeleton rows sit in a named progressbar', () => {
-    expect(read('app/inbox.tsx')).toMatch(/accessibilityRole="progressbar" accessibilityLabel="Loading notifications"/);
+    expect(read('app/inbox.tsx')).toMatch(/accessible accessibilityRole="progressbar" accessibilityState=\{\{ busy: true \}\} accessibilityLabel="Loading notifications"/);
   });
 
   it('app/rate.tsx loading skeleton is named', () => {

@@ -32,6 +32,7 @@ export default function SaveStatusChip() {
   return (
     <View
       style={[styles.chip, warn && styles.chipWarn]}
+      accessible
       accessibilityRole="text"
       accessibilityLabel={status.label}
       accessibilityLiveRegion="polite"

@@ -11,7 +11,7 @@ describe('empty states are wired to EmptyState with an illustration', () => {
     ['components/CrewPolls.tsx', 'illustration="emptyList"', 'title="No polls yet"'],
     ['app/inbox.tsx', 'ghostRow="inbox"', 'title={INBOX_COPY.emptyTitle}'],
     ['app/+not-found.tsx', 'illustration="notFound"', 'title={COPY.notFound.title}'],
-    ['components/LoadErrorState.tsx', "illustration = 'loadError'", '<EmptyState'],
+    ['components/LoadErrorState.tsx', "(offline ? 'offline' : 'loadError')", '<EmptyState'],
   ])('%s', (file, illustration, title) => {
     const src = read(file);
     expect(src).toContain('<EmptyState');

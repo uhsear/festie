@@ -10,8 +10,8 @@ describe('crew hub design sweep round 2', () => {
 
   it('announces the no-crew error to screen readers (R2-42)', () => {
     const src = read('components/crew/CrewNoCrewView.tsx');
-    expect(src).toContain('accessibilityRole="alert"');
-    expect(src).toContain('accessibilityLiveRegion="assertive"');
+    // LiveText sets role alert and announces on iOS; the assertive live region stays for TalkBack.
+    expect(src).toContain('<LiveText style={styles.error} accessibilityLiveRegion="assertive"');
   });
 
   it('falls back to the username before a generic member label (R2-46)', () => {

@@ -134,7 +134,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
                 </View>
                 <View style={styles.metaRow}>
                   {hasAvatarData ? (
-                    <View style={styles.faces} accessibilityRole="image" accessibilityLabel={clusterA11y}>
+                    <View style={styles.faces} accessible accessibilityRole="image" accessibilityLabel={clusterA11y}>
                       {shown.map((b, i) => (
                         <View key={b.userId} style={i > 0 ? styles.avatarOverlap : undefined}>
                           <Avatar name={b.name || 'Crew'} size="xs" borderColor={t.colors.bg.card} />
@@ -149,7 +149,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
                       ) : null}
                     </View>
                   ) : (
-                    <View style={styles.faces} accessibilityRole="text" accessibilityLabel={clusterA11y}>
+                    <View style={styles.faces} accessible accessibilityRole="text" accessibilityLabel={clusterA11y}>
                       <Text style={styles.countPill} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {goingLabel(nudge.count, '')}
                       </Text>

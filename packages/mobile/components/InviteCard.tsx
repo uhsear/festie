@@ -1,12 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { useAuthStore } from '@festie/shared/stores';
 import { AUTH_COPY } from '@festie/shared/constants';
 import { useInvitePreview } from '@festie/shared/hooks';
-import { describeInvitePreview, inviteStatusMessage, type InviteStatus } from '@festie/shared/utils';
+import { describeInvitePreview, inviteIsDead, inviteStatusMessage, type InviteStatus } from '@festie/shared/utils';
 import type { InvitePreview } from '@festie/shared/types';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import DisplayWords from './DisplayWords';
+import Button from './Button';
 import { useAnnounceIos } from '../hooks/useAnnounce';
 
 const useStyles = makeStyles((t) => ({
@@ -20,12 +21,6 @@ const useStyles = makeStyles((t) => ({
   },
   // Roughly the height of the ready card, so the form below does not jump when the preview arrives.
   loading: { minHeight: 120, justifyContent: 'center' },
-  eyebrow: {
-    ...typeStyle('caption', 600),
-    color: t.colors.text.muted,
-    textTransform: 'uppercase',
-    marginBottom: t.spacing[1],
-  },
   title: {
     ...typeStyle('heading'),
     color: t.colors.text.primary,
@@ -41,12 +36,23 @@ const useStyles = makeStyles((t) => ({
  * Shows who started the invite: crew name, spots left, festival and dates. Renders
  * nothing without a code, and a fixed-height placeholder while loading, so it is safe on every auth screen.
  */
-export default function InviteCard({
+export default function InviteCard(props: {
+  code: string | null;
+  onStatus?: (status: InviteStatus, preview: InvitePreview | null) => void;
+}) {
+  // A new key remounts the card, which fetches the preview again: the shared hook has no retry of its own.
+  const [attempt, setAttempt] = useState(0);
+  return <InviteCardBody key={attempt} {...props} onRetry={() => setAttempt((n) => n + 1)} />;
+}
+
+function InviteCardBody({
   code,
   onStatus,
+  onRetry,
 }: {
   code: string | null;
   onStatus?: (status: InviteStatus, preview: InvitePreview | null) => void;
+  onRetry: () => void;
 }) {
   const styles = useStyles();
   const user = useAuthStore((s) => s.user);
@@ -78,6 +84,7 @@ export default function InviteCard({
     return (
       <View style={styles.card} accessibilityRole="alert" accessibilityLiveRegion="assertive">
         <Text style={styles.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>{statusMessage}</Text>
+        {inviteIsDead(status) ? null : <Button label="Try again" variant="ghost" onPress={onRetry} maxFontSizeMultiplier={MAX_FONT_SCALE} />}
       </View>
     );
   }
@@ -86,7 +93,6 @@ export default function InviteCard({
   const lines = [stateLine, festivalLine, ownerLine].filter((l): l is string => !!l);
   return (
     <View style={styles.card} accessible accessibilityLabel={['Crew invitation', title, ...lines, ...(user ? [] : [AUTH_COPY.inviteNextStep])].join('. ')}>
-      <Text style={styles.eyebrow} maxFontSizeMultiplier={MAX_FONT_SCALE}>You're invited</Text>
       <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         <DisplayWords text={title} fontSize={styles.title.fontSize} />
       </Text>
