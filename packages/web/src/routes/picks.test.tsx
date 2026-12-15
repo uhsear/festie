@@ -710,7 +710,7 @@ describe('PicksView', () => {
     useFestivalDataStore.setState({ refreshFailed: true, selectFestival } as never);
     render(<PicksView />);
     expect(screen.getByText("Couldn't refresh. Showing saved data.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(selectFestival).toHaveBeenCalledWith('f1');
   });
 

@@ -451,13 +451,6 @@ function CrewViewInner() {
                   onSaved={() => selectCrew(activeCrew.id)}
                 />
 
-                <CrewPhotosCard
-                  crewId={activeCrew.id}
-                  currentUrl={crew?.photoAlbumUrl ?? null}
-                  readOnly={readOnly}
-                  onSaved={() => selectCrew(activeCrew.id)}
-                />
-
                 <ReformCrewButton
                   crewId={activeCrew.id}
                   sourceFestivalId={activeCrew.festivalId}
@@ -488,6 +481,13 @@ function CrewViewInner() {
                   currentLocation={crew?.homeBaseLocation ?? null}
                   currentTime={crew?.homeBaseTime ?? null}
                   isOwner={isOwner && !readOnly}
+                  onSaved={() => selectCrew(activeCrew.id)}
+                />
+
+                <CrewPhotosCard
+                  crewId={activeCrew.id}
+                  currentUrl={crew?.photoAlbumUrl ?? null}
+                  readOnly={readOnly}
                   onSaved={() => selectCrew(activeCrew.id)}
                 />
               </>

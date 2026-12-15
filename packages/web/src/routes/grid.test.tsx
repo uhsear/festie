@@ -621,7 +621,7 @@ describe('GridView', () => {
       setFilters({ ...timedDay });
       render(<GridView />);
       expect(screen.getByText("Couldn't refresh. Showing saved data.")).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
       expect(storeState.selectFestival).toHaveBeenCalledWith('f1');
     });
 

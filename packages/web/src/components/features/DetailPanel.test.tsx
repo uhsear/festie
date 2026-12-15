@@ -18,7 +18,7 @@ vi.mock('vaul', () => ({
       onOpenChange: (o: boolean) => void;
     }) => (open ? <div data-testid="drawer-root">{children}</div> : null),
     Portal: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    Overlay: () => <div data-testid="drawer-overlay" />,
+    Overlay: ({ className }: { className?: string }) => <div data-testid="drawer-overlay" className={className} />,
     // Radix runs onOpenAutoFocus on mount and onCloseAutoFocus on unmount; mirror that.
     Content: ({
       children,
@@ -312,6 +312,13 @@ describe('DetailPanel', () => {
       unmount();
       expect(cellButton).toHaveFocus();
     });
+  });
+
+  it('draws the overlay with the shared scrim token', () => {
+    render(<DetailPanel {...defaultProps} />);
+    const overlay = screen.getByTestId('drawer-overlay');
+    expect(overlay.className).toContain('bg-[var(--color-scrim)]');
+    expect(overlay.className).not.toContain('bg-black');
   });
 
   it('renders the drawer with set detail aria-label', () => {

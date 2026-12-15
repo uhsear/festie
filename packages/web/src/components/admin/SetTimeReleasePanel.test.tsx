@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ApiClientError } from '@festie/shared/services/api';
 import SetTimeReleasePanel from './SetTimeReleasePanel';
 
 const api = vi.hoisted(() => ({ panel: vi.fn(), send: vi.fn() }));
@@ -148,6 +149,15 @@ describe('SetTimeReleasePanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(toast.toastError).toHaveBeenCalled();
     expect(api.panel).toHaveBeenCalledTimes(2);
+  });
+
+  it('a refused send shows the plain copy for its 409 reason', async () => {
+    api.send.mockRejectedValue(new ApiClientError('refused', 409, 'DRAFT'));
+    render(<SetTimeReleasePanel festivalId="f1" />);
+    await userEvent.click(await screen.findByRole('button', { name: /^Send alert for / }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(toast.toast).toHaveBeenCalledWith('Publish the festival before you send its set times.', 'error', 5000);
+    expect(toast.toastError).not.toHaveBeenCalled();
   });
 
   it('a load error shows Retry, which loads again', async () => {

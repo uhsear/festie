@@ -16,13 +16,13 @@ describe('StaleNote', () => {
     let finish: () => void = () => {};
     const onRetry = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
     render(<StaleNote show onRetry={onRetry} />);
-    const retry = screen.getByRole('button', { name: 'Retry' });
+    const retry = screen.getByRole('button', { name: 'Try again' });
     expect(retry.className).toContain('min-h-11');
     fireEvent.click(retry);
     expect(onRetry).toHaveBeenCalledTimes(1);
     const busy = screen.getByRole('button', { name: 'Refreshing…' });
     expect(busy).toBeDisabled();
     finish();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled());
   });
 });

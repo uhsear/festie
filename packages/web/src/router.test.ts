@@ -30,6 +30,40 @@ describe('crew route search', () => {
   });
 });
 
+describe('crew route meeting-point prefill search', () => {
+  const valid = { mpLat: '28.5', mpLng: '-81.4', mpLocation: 'Main gate' };
+
+  it('keeps a valid lat, lng and location, and defaults the label', () => {
+    expect(validateCrewSearch(valid)).toMatchObject({
+      mpLat: 28.5,
+      mpLng: -81.4,
+      mpLocation: 'Main gate',
+      mpLabel: 'Meet at Main gate',
+    });
+  });
+
+  it.each([
+    ['lat out of range', { ...valid, mpLat: '91' }],
+    ['lat not a number', { ...valid, mpLat: 'abc' }],
+    ['lng out of range', { ...valid, mpLng: '-181' }],
+    ['lng missing', { mpLat: '28.5', mpLocation: 'Main gate' }],
+    ['location blank', { ...valid, mpLocation: '   ' }],
+    ['location missing', { mpLat: '28.5', mpLng: '-81.4' }],
+  ])('drops the whole prefill to undefined for %s', (_name, search) => {
+    const out = validateCrewSearch(search) as Record<string, unknown>;
+    for (const key of ['mpLat', 'mpLng', 'mpLabel', 'mpLocation', 'mpStage']) expect(out[key]).toBeUndefined();
+  });
+
+  it('trims and caps the location and label', () => {
+    const out = validateCrewSearch({ ...valid, mpLocation: `  ${'x'.repeat(300)}  `, mpLabel: ` ${'y'.repeat(300)} ` }) as Record<
+      string,
+      string
+    >;
+    expect(out.mpLocation).toBe('x'.repeat(200));
+    expect(out.mpLabel).toBe('y'.repeat(100));
+  });
+});
+
 describe('login and register next param', () => {
   const validate = (path: '/login' | '/register', search: Record<string, unknown>) =>
     (router.routesByPath[path].options.validateSearch as (s: Record<string, unknown>) => { next?: string })(search);
