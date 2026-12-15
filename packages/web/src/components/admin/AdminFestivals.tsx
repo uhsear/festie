@@ -112,6 +112,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const waitingIds = new Set((useReviewQueue(!organizer && organizerPlatformOn).data?.requests ?? []).map((r) => r.festivalId));
   const festivals = festivalsQuery.data ?? [];
   const [archived, setArchived] = useState<ArchivedFestival[]>([]);
+  const [archivedState, setArchivedState] = useState<'loading' | 'error' | 'loaded'>('loading');
   const [listView, setListView] = useState<ListView>('live');
   const [notifyPickers, setNotifyPickers] = useState(true);
   const [formData, setFormData] = useState<Partial<FormFestival>>({});
@@ -297,10 +298,13 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const refreshAdmin = () => queryClient.invalidateQueries({ queryKey: ['admin'] });
 
   const loadArchived = async () => {
+    setArchivedState('loading');
     try {
       const result = await fetchArchivedFestivals();
       setArchived(Array.isArray(result) ? result : []);
+      setArchivedState('loaded');
     } catch (err: unknown) {
+      setArchivedState('error');
       toastError(err, "Couldn't load archived festivals. Try again.");
     }
   };
@@ -330,7 +334,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   // `confirmed` is a verified organization's yes to the head count of the people the save would alert.
   const save = async (confirmed = false) => {
     if (!formData.name || !formData.location) {
-      toast('Name and location are required', 'error');
+      toast('Name and location are required.', 'error');
       return;
     }
     if (!formData.timeZone) {
@@ -524,6 +528,9 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
 
   const needle = searchQuery.trim().toLowerCase();
   // Upcoming first and past last, the order every festival picker uses.
+  const filteredArchived = archived.filter(
+    (f) => f.name.toLowerCase().includes(needle) || (f.location ?? '').toLowerCase().includes(needle),
+  );
   const filteredFestivals = sortFestivalsForPicker(
     festivals.filter((f) => f.name.toLowerCase().includes(needle) || (f.location ?? '').toLowerCase().includes(needle)),
   );
@@ -756,7 +763,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             />
           ) : (
             <EmptyState
-              icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
+              illustration="loadError"
               title="Couldn't load this festival"
               description={mapErrorToUserMessage(detail.error, 'Check your connection, then try again.')}
               cta={{ label: 'Retry', onClick: () => void detail.refetch() }}
@@ -871,15 +878,24 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         </div>
 
         {listView === 'archived' &&
-          (archived.length === 0 ? (
+          (archivedState === 'loading' ? (
+            <LoadingState label="Loading archived festivals…" />
+          ) : archivedState === 'error' ? (
+            <EmptyState
+              illustration="loadError"
+              title="Couldn't load archived festivals"
+              description="Check your connection, then try again."
+              cta={{ label: 'Retry', onClick: () => void loadArchived() }}
+            />
+          ) : filteredArchived.length === 0 ? (
             <EmptyState
               icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
-              title="No archived festivals."
+              title={archived.length === 0 ? 'No archived festivals.' : 'No archived festivals match your search.'}
               description="Deleted festivals appear here so you can restore them."
             />
           ) : (
             <div className="space-y-3">
-              {archived.map((item) => (
+              {filteredArchived.map((item) => (
                 <ArchivedFestivalRow key={item.id} item={item} onRestore={() => handleRestore(item)} />
               ))}
             </div>
@@ -888,7 +904,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         {listView === 'live' &&
           (festivalsQuery.isError ? (
             <EmptyState
-              icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
+              illustration="loadError"
               title="Couldn't load festivals"
               description={mapErrorToUserMessage(festivalsQuery.error, 'Check your connection, then try again.')}
               cta={{ label: 'Retry', onClick: () => void festivalsQuery.refetch() }}

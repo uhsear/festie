@@ -7,7 +7,7 @@ interface MapBasemapPanelProps {
 }
 
 const inputClass =
-  'w-full px-3 py-2 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
+  'w-full px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua';
 
 export default function MapBasemapPanel({ url, attribution, onChange }: MapBasemapPanelProps) {
   const invalid = url.trim() !== '' && !isPmtilesInput(url.trim());
