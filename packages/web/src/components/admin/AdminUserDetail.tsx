@@ -4,6 +4,7 @@ import { fetchAdminUserDetail, type AdminUserDetail as Detail } from '@festie/sh
 import { ApiClientError, mapErrorToUserMessage } from '@festie/shared/services/api';
 import { auditRowLabel, maskEmail, timeAgoFromIso, PRIVATE_VIEW_NOTICE } from '@festie/shared/utils';
 import { UserX } from 'lucide-react';
+import Badge from '../ui/Badge';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import Button from '../ui/Button';
@@ -159,7 +160,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
                 <div className="text-text-primary">
                   {auditRowLabel(a.action, a.status)}
                   {a.status !== 'success' && (
-                    <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-coral/20 text-[var(--color-coral-tint-text)] text-xs">Failed</span>
+                    <Badge variant="count" className="ml-2 py-0.5">Failed</Badge>
                   )}
                 </div>
                 <div className="text-xs text-text-muted">

@@ -23,10 +23,10 @@ function setup(props: Partial<React.ComponentProps<typeof UserPickerDialog>> = {
 }
 
 describe('UserPickerDialog', () => {
-  it('shows Already in crew for a member and no Add button', async () => {
+  it('shows Already a member for a member and no Add button', async () => {
     setup({ existingUserIds: ['u1'] });
     expect(await screen.findByText('@alice')).toBeInTheDocument();
-    expect(screen.getByText('Already in crew')).toBeInTheDocument();
+    expect(screen.getByText('Already a member')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Add @/ })).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Add @bob' })).toBeInTheDocument();
   });
