@@ -15,7 +15,7 @@ interface AvatarProps {
 }
 
 const sizeMap = {
-  xxs: 'w-4 h-4 text-[length:var(--font-size-10)]',
+  xxs: 'w-4 h-4',
   xs: 'w-6 h-6 text-xs',
   sm: 'w-8 h-8 text-sm',
   md: 'w-10 h-10 text-base',
@@ -99,19 +99,20 @@ export default function Avatar({
           {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': normalizedName })}
           className={cn('rounded-full flex-center font-semibold', sizeMap[size])}
         >
-          {initials}
+          {size === 'xxs' ? null : initials}
         </div>
       )}
 
       {showOnline && (
         <div
           ref={dotRef}
+          title={isOnline ? 'Online' : 'Offline'}
           className={cn(
             'absolute bottom-0 right-0 rounded-full border-2 border-bg-primary overflow-visible',
             dotSizeMap[size],
-            // R6: ONLINE -> aqua dot; OFFLINE -> muted neutral.
-            // No greens -- accent rule: aqua = primary/positive, green retired.
-            isOnline ? 'bg-accent-aqua' : 'bg-text-muted',
+            // R6: ONLINE -> filled aqua dot; OFFLINE -> hollow muted ring, so the state
+            // is a shape as well as a hue. No greens -- aqua = primary/positive.
+            isOnline ? 'bg-accent-aqua' : 'bg-bg-primary !border-text-muted',
           )}
         />
       )}

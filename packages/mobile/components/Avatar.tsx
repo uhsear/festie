@@ -7,7 +7,7 @@ import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 
 /** Avatar diameters (px) -- mirror the web Avatar's sizes; lg is the Account identity card. */
-const SIZE_PX = { xxs: 18, xs: 24, sm: 32, md: 40, lg: 64 } as const;
+const SIZE_PX = { xxs: 16, xs: 24, sm: 32, md: 40, lg: 56 } as const;
 
 /** Status dot diameter per avatar size. */
 const DOT_PX = { xxs: 4, xs: 6, sm: 8, md: 10, lg: 14 } as const;
@@ -17,7 +17,7 @@ interface AvatarProps {
   name?: string;
   /** Avatar image URL. When absent, renders the initials fallback. */
   image?: string | null;
-  /** Diameter preset: xxs=18 (grid tiles), xs=24, sm=32, md=40, lg=64. */
+  /** Diameter preset: xxs=16 (grid tiles), xs=24, sm=32, md=40, lg=56. */
   size?: keyof typeof SIZE_PX;
   /**
    * Border ring color. Defaults to the card background so overlapping

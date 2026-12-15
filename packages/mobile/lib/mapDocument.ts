@@ -73,7 +73,10 @@ import {
 const DARK_CHROME = {
   bg: colors.bg.primary,
   text: colors.text.primary,
-  chipText: '#cfcfe0',
+  chipText: colors.text.secondary,
+  staleBg: colors.text.muted,
+  staleInk: colors.bg.primary,
+  shadow: 'rgba(0,0,0,0.5)',
   chipBorder: 'rgba(255,255,255,0.14)',
   zoneBorder: 'rgba(255,255,255,0.25)',
   ring: colors.text.onAccent,
@@ -99,6 +102,9 @@ function documentChrome(theme: ThemePreference) {
     bg: colorsDaylight.bg.primary,
     text: colorsDaylight.text.primary,
     chipText: colorsDaylight.text.secondary,
+    staleBg: colorsDaylight.text.muted,
+    staleInk: colorsDaylight.bg.primary,
+    shadow: 'rgba(0,0,0,0.25)',
     chipBorder: 'rgba(0,0,0,0.14)',
     zoneBorder: 'rgba(0,0,0,0.25)',
     ring: colorsDaylight.text.primary,
@@ -241,8 +247,8 @@ export function buildMapHtml(
     /* Stale peer (Snap Map-style): desaturated, no pulse, "last seen N ago" chip
        so an out-of-date dot can't be mistaken for a live one. */
     .festie-peer-stale {
-      background: #8a8aa0; color: #0c0c12; border-color: ${ui.chipText};
-      box-shadow: none; animation: none; opacity: 0.9; filter: grayscale(1);
+      background: ${ui.staleBg}; color: ${ui.staleInk}; border-color: ${ui.chipText};
+      box-shadow: none; animation: none; opacity: 0.9;
     }
     .festie-chip {
       position: absolute; top: 28px; left: 50%; transform: translateX(-50%);
@@ -281,7 +287,7 @@ export function buildMapHtml(
        per-marker from the shared amenityGlyph/stage-color source on the RN side. */
     .festie-stage {
       width: 14px; height: 14px; border-radius: 50%;
-      border: 2px solid ${ui.ring}; box-shadow: 0 0 6px rgba(0,0,0,0.5);
+      border: 2px solid ${ui.ring}; box-shadow: 0 0 6px ${ui.shadow};
     }
     .festie-stage-tag {
       position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%);
@@ -293,7 +299,7 @@ export function buildMapHtml(
     .festie-amenity {
       display: flex; align-items: center; justify-content: center;
       width: 24px; height: 24px; border-radius: 50%;
-      border: 2px solid ${ui.ring}; box-shadow: 0 0 6px rgba(0,0,0,0.5);
+      border: 2px solid ${ui.ring}; box-shadow: 0 0 6px ${ui.shadow};
       font-size: ${px(13)}; line-height: 1;
     }
     .festie-amenity.festie-amenity-hidden { display: none; }
