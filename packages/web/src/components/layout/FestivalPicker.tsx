@@ -267,7 +267,7 @@ export default function FestivalPicker() {
             )}
             {showSearch && (
               <p role="status" className="sr-only">
-                {query.trim() ? `${matchCount} ${matchCount === 1 ? 'festival' : 'festivals'}` : ''}
+                {query.trim() && matchCount > 0 ? `${matchCount} ${matchCount === 1 ? 'festival' : 'festivals'}` : ''}
               </p>
             )}
             {festivals.length === 0 ? (
