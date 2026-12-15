@@ -352,10 +352,10 @@ export function buildExportHtml(
     ? `<div class="snapshot-card"><span class="snapshot-kicker">Crew overlap</span><h3>${escapeHtml(crewOverlap.set.artist)}</h3><p>${escapeHtml(`${formatCrewOverlapLabel(crewOverlap.otherNames)} · ${formatSetLocationLabel(crewOverlap.set, stageMap)}`)}</p><div class="snapshot-meta">${escapeHtml(crewOverlap.mode)}</div></div>`
     : '<div class="snapshot-card"><span class="snapshot-kicker">Crew overlap</span><h3>No shared set yet</h3><p>When your crew saves the same set, the next overlap will show up here.</p></div>';
 
-  const liveMarkup = `<section class="section"><div class="section-title"><div class="dot" style="background:${escapeHtml('#39ff14')}"></div>Live Snapshot</div><div class="snapshot-grid">${nextMoveMarkup}${overlapMarkup}</div></section>`;
+  const liveMarkup = `<section class="section"><h2 class="section-title"><span class="dot" style="background:${escapeHtml('#39ff14')}"></span>Live Snapshot</h2><div class="snapshot-grid">${nextMoveMarkup}${overlapMarkup}</div></section>`;
 
   const remindersMarkup = reminders.length > 0
-    ? `<section class="section"><div class="section-title"><div class="dot" style="background:${escapeHtml('#ffb020')}"></div>Upcoming Reminders</div><div class="reminder-list">${reminders.slice(0, 4).map((entry) => `<div class="reminder-item"><div class="reminder-copy"><strong>${escapeHtml(entry.set.artist)}</strong><span>${escapeHtml(formatSetLocationLabel(entry.set, stageMap))}</span></div><span class="chip chip-reminder">${escapeHtml(`${entry.lead}m alert`)}</span></div>`).join('')}</div></section>`
+    ? `<section class="section"><h2 class="section-title"><span class="dot" style="background:${escapeHtml('#ffb020')}"></span>Upcoming Reminders</h2><div class="reminder-list">${reminders.slice(0, 4).map((entry) => `<div class="reminder-item"><div class="reminder-copy"><strong>${escapeHtml(entry.set.artist)}</strong><span>${escapeHtml(formatSetLocationLabel(entry.set, stageMap))}</span></div><span class="chip chip-reminder">${escapeHtml(`${entry.lead}m alert`)}</span></div>`).join('')}</div></section>`
     : '';
 
   const categories: [string, string, string][] = [
@@ -381,12 +381,12 @@ export function buildExportHtml(
                 .map((otherProfile) => {
                   const colorValue = getAvatarColor(otherProfile.name);
                   const initials = getInitials(otherProfile.name);
-                  return `<span class="mini-avatar" style="background:${escapeHtml(colorValue)}" title="${escapeHtml(otherProfile.name)}">${escapeHtml(initials)}</span>`;
+                  return `<span class="mini-avatar" style="background:${escapeHtml(colorValue)}" title="${escapeHtml(otherProfile.name)}" role="img" aria-label="${escapeHtml(otherProfile.name)}">${escapeHtml(initials)}</span>`;
                 })
                 .join('')}</span>`
             : '<span class="solo">Solo</span>';
           const note = profile.notes?.[set.id]
-            ? `<div class="note">&#128221; ${escapeHtml(profile.notes[set.id])}</div>`
+            ? `<div class="note"><span class="vh">Note: </span>${escapeHtml(profile.notes[set.id])}</div>`
             : '';
           const reminderChip = reminderMap.has(set.id)
             ? `<span class="chip chip-reminder">${escapeHtml(`${reminderMap.get(set.id)}m alert`)}</span>`
@@ -396,11 +396,11 @@ export function buildExportHtml(
         })
         .join('');
 
-      return `<section class="section"><div class="section-title"><div class="dot" style="background:${escapeHtml(color)}"></div>${escapeHtml(label)} (${items.length})</div>${rows}</section>`;
+      return `<section class="section"><h2 class="section-title"><span class="dot" style="background:${escapeHtml(color)}"></span>${escapeHtml(label)} (${items.length})</h2>${rows}</section>`;
     })
     .join('');
 
-  const content = sections || '<div class="empty-state"><div class="empty-icon">&#127914;</div><p>No sets picked yet.</p></div>';
+  const content = sections || '<div class="empty-state"><p>No sets picked yet.</p></div>';
 
   const crewMembers = allProfiles.filter((p) => p.id !== profile.id && Object.keys(p.picks || {}).length > 0);
   let crewMarkup = '';
@@ -420,14 +420,14 @@ export function buildExportHtml(
         const pri = memberPicks[set.id];
         const priClass = pri === 'must' ? 'chip-must' : pri === 'want-to-see' ? 'chip-want' : 'chip-maybe';
         const priLabel = pri === 'must' ? 'Must' : pri === 'want-to-see' ? 'Want' : 'Maybe';
-        const overlap = myPicks[set.id] ? ' \u{1F91D}' : '';
+        const overlap = myPicks[set.id] ? ' (shared)' : '';
         return `<div class="set-row"><span class="time">${escapeHtml(formatSetRangeLabel(set))}</span><span class="artist">${escapeHtml(set.artist)}${overlap}</span><span class="stage" style="background:${escapeHtml(stage.color)}25;color:${escapeHtml(stage.color)}">${escapeHtml(stage.name)}</span><span class="chip ${priClass}">${escapeHtml(priLabel)}</span></div>`;
       }).join('');
 
-      return `<div class="crew-member-section"><div class="crew-member-header"><span class="mini-avatar" style="background:${escapeHtml(colorValue)}">${escapeHtml(initials)}</span><strong>${escapeHtml(member.name)}</strong><span class="crew-meta">${memberSets.length} picks &middot; ${shared} shared</span></div>${setRows}</div>`;
+      return `<div class="crew-member-section"><div class="crew-member-header"><span class="mini-avatar" style="background:${escapeHtml(colorValue)}" aria-hidden="true">${escapeHtml(initials)}</span><strong>${escapeHtml(member.name)}</strong><span class="crew-meta">${memberSets.length} picks &middot; ${shared} shared</span></div>${setRows}</div>`;
     }).join('');
 
-    crewMarkup = `<section class="section"><div class="section-title"><div class="dot" style="background:#a78bfa"></div>Crew Schedules (${crewMembers.length})</div>${crewRows}</section>`;
+    crewMarkup = `<section class="section"><h2 class="section-title"><span class="dot" style="background:#a78bfa"></span>Crew Schedules (${crewMembers.length})</h2>${crewRows}</section>`;
   }
 
   return template

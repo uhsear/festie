@@ -45,6 +45,8 @@ p{color:var(--ds-text-secondary);margin:0 0 1.5rem;font-size:.95rem}
 .ds-cta{min-width:120px;transition:transform .15s ease,opacity .15s ease}
 .ds-cta:hover{opacity:.9}
 .ds-cta:active{transform:scale(.97)}
+#still-offline{display:none;color:var(--ds-text);font-size:.95rem;margin:1rem 0 0}
+#still-offline:target{display:block}
 @media(prefers-reduced-motion:reduce){.ds-cta{transition:none}}
 </style>
 </head>
@@ -57,8 +59,10 @@ p{color:var(--ds-text-secondary);margin:0 0 1.5rem;font-size:.95rem}
 </div>
 <h1>You're offline</h1>
 <p>We couldn't reach Festie. Once you're back online, the app will load your schedule automatically.</p>
-<!-- A plain link: the CSP (script-src-attr none) blocks an inline onclick handler. -->
-<a class="ds-cta" href="">Retry</a>
+<!-- A plain link: the CSP (script-src-attr none) blocks an inline onclick handler.
+     The changed query forces a real reload; if it lands here again, #still-offline:target shows the notice. -->
+<a class="ds-cta" href="?retry=1#still-offline">Retry</a>
+<p id="still-offline" role="status">Still offline. Try again when you have a signal.</p>
 </main>
 </body>
 </html>
