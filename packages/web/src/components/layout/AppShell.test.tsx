@@ -26,11 +26,13 @@ vi.mock('@festie/shared', async (importOriginal) => ({
 }));
 
 let mockDetailSet: { id: string } | null = null;
+let mockOffline = false;
 vi.mock('@festie/shared/stores/uiStore', () => ({
   useUIStore: Object.assign(
     (selector: (s: Record<string, unknown>) => unknown) =>
       selector({
         detailSet: mockDetailSet,
+        offlineMode: mockOffline,
         setDetailSet: vi.fn(),
         detailAutoSpotify: false,
         setDetailAutoSpotify: vi.fn(),
@@ -213,11 +215,11 @@ describe('AppShell', () => {
   it('shows the legal footer to guests and hides it once signed in', () => {
     mockUser = null;
     const { unmount } = render(<AppShell />);
-    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy.html');
+    expect(screen.getByRole('link', { name: /^Privacy/ })).toHaveAttribute('href', '/privacy.html');
     unmount();
     mockUser = { id: 'u1', username: 'asir' };
     render(<AppShell />);
-    expect(screen.queryByRole('link', { name: 'Privacy' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Privacy/ })).not.toBeInTheDocument();
   });
 
   it('renders the guest footer inside the page wrapper so it follows long content', () => {
@@ -246,7 +248,7 @@ describe('AppShell', () => {
   it('shows the legal footer on sign-in pages', () => {
     mockPathname = '/login';
     render(<AppShell />);
-    expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms.html');
+    expect(screen.getByRole('link', { name: /^Terms/ })).toHaveAttribute('href', '/terms.html');
   });
 
   it('renders auth screen layout for /login route', () => {
@@ -281,5 +283,34 @@ describe('AppShell', () => {
     mockJoinLoader.pendingJoinCode = 'abc123';
     render(<AppShell />);
     expect(screen.getByTestId('join-sheet')).toBeInTheDocument();
+  });
+});
+
+describe('RouteFallback', () => {
+  it('says the load is slow with a Reload button after 8 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      const { RouteFallback } = await import('./AppShell');
+      render(<RouteFallback />);
+      expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(8000);
+      });
+      expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+      expect(screen.getByText(/Still loading/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says to reconnect while offline', async () => {
+    mockOffline = true;
+    try {
+      const { RouteFallback } = await import('./AppShell');
+      render(<RouteFallback />);
+      expect(screen.getByText(/You're offline\. Reconnect to open this page\./)).toBeInTheDocument();
+    } finally {
+      mockOffline = false;
+    }
   });
 });

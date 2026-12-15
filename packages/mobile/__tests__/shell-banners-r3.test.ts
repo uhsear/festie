@@ -4,7 +4,7 @@ import { read } from './read-source';
 describe('top banner overlay', () => {
   const layout = read('app/_layout.tsx');
   it('pushes the stack below the banners on native-header routes', () => {
-    expect(layout).toContain("segments[0] === 'admin'");
+    expect(layout).toContain('isNativeHeaderRoute(segments[0])');
     expect(layout).not.toContain("segments[0] === 'privacy'");
     expect(layout).toContain('paddingTop: nativeHeaderOffset');
     expect(layout).toContain('Math.max(0, topBannerHeight - insets.top)');
@@ -119,5 +119,23 @@ describe('connection banners (design sweep r4)', () => {
     expect(bar).not.toContain('modalDismissArea');
     expect(bar).not.toContain('accessibilityLabel="Close"');
     expect(read('components/SheetShell.tsx')).toMatch(/onPress=\{onClose\} accessible=\{false\}/);
+  });
+});
+
+describe('round 5 shell fixes', () => {
+  it('picks the error boundary action from the error kind (R5-281)', () => {
+    const src = read('components/ErrorBoundary.tsx');
+    expect(src).toContain("kind === 'update' ? 'Reload'");
+    expect(src).toContain("retryable ? 'Try again'");
+    expect(src).toContain('Updates.reloadAsync()');
+  });
+  it('labels only the rows in flight as Retrying (R5-286)', () => {
+    const src = read('components/OfflineBanner.tsx');
+    expect(src).toContain("retryingIds.has(item.clientId) ? 'Retrying…' : 'Retry'");
+  });
+  it('disables only the tapped festival card and keeps the past row under skeletons (R5-291, R5-293)', () => {
+    const src = read('components/FestivalList.tsx');
+    expect(src).toContain('isSelecting={selectingId === item.festival.id}');
+    expect(src).toContain("alignSelf: 'stretch'");
   });
 });

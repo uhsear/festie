@@ -156,7 +156,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
   // Now & Next carries no controls: the festival name is its page title, so the lead object owns the surface.
   if (pathname === FESTIVAL_MODE_PATH) {
     return currentFestival ? (
-      <section aria-label="Festival title and clock" className="px-6 py-2 border-b border-border bg-[var(--color-bg-chrome)] shrink-0 min-w-0">
+      <section aria-label="Festival title and clock" className="px-6 py-2 [@media(max-height:480px)_and_(orientation:landscape)]:py-1 border-b border-border bg-[var(--color-bg-chrome)] shrink-0 min-w-0">
         {/* Same column as the page below (festival-mode PAGE), so the title and the content share one left edge. */}
         <div className="flex w-full min-w-0 max-w-[560px] lg:max-w-5xl mx-auto items-center justify-between gap-3">
           <h1 className="type-title text-text-primary break-words min-w-0" data-testid="festival-mode-title">
@@ -184,6 +184,8 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
           // Density: compact (tighter) on <640px, comfortable on desktop. px-6 is the page gutter, so the chrome and the content below share one left edge.
           'flex items-center px-6 py-2 gap-[var(--space-3)]',
           'sm:py-3 sm:gap-[var(--space-6)]',
+          // Short landscape phones: tighten the rows so the schedule keeps the height.
+          '[@media(max-height:480px)_and_(orientation:landscape)]:py-1 [@media(max-height:480px)_and_(orientation:landscape)]:gap-y-1',
           'bg-[var(--color-bg-chrome)] backdrop-saturate-150 backdrop-blur-sm',
           'border-b border-border flex-wrap shrink-0',
           // --space-9 never existed in the scale (invalid var -> column-gap

@@ -13,27 +13,30 @@ const EXTRA_LINKS = [
   { label: 'Security', href: '/security-whitepaper.html' },
 ] as const;
 
-/** Privacy, Terms and Help for signed-out visitors. Sits in the page flow, so it never overlays the tab bar or SOS. */
+// Support already lists the mailbox, so the footer has no separate Help mailto link.
+const NewTabCue = () => <span className="sr-only"> (opens in a new tab)</span>;
+
+/** Privacy, Terms and Support for signed-out visitors. Sits in the page flow, so it never overlays the tab bar or SOS. */
 export default function GuestFooter() {
-  const { ariaLabel, privacy, terms, help, privacyPath, termsPath, helpHref } = GUEST_LEGAL_COPY;
+  const { ariaLabel, privacy, terms, privacyPath, termsPath } = GUEST_LEGAL_COPY;
   return (
     <footer aria-label={ariaLabel} className="shrink-0 flex flex-wrap items-center justify-center py-4" data-guest-footer>
       <a href={privacyPath} target="_blank" rel="noopener noreferrer" className={linkClass}>
         {privacy}
+        <NewTabCue />
       </a>
       <span aria-hidden="true" className="text-xs text-text-muted">·</span>
       <a href={termsPath} target="_blank" rel="noopener noreferrer" className={linkClass}>
         {terms}
+        <NewTabCue />
       </a>
       <span aria-hidden="true" className="text-xs text-text-muted">·</span>
-      <a href={helpHref} className={linkClass}>
-        {help}
-      </a>
       {EXTRA_LINKS.map(({ label, href }) => (
         <span key={href} className="contents">
           <span aria-hidden="true" className="text-xs text-text-muted">·</span>
           <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>
             {label}
+            <NewTabCue />
           </a>
         </span>
       ))}

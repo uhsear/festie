@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { AccessibilityInfo, Platform, ScrollView, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Sentry from '@sentry/react-native';
+import * as Updates from 'expo-updates';
 import { useUIStore } from '@festie/shared/stores';
 import { describeError } from '@festie/shared/utils';
 import { typeStyle, useTokens, makeStyles, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -46,8 +47,13 @@ function ErrorFallback({ error, onReset, onEscape }: { error: Error; onReset: ()
   const offline = useUIStore((s) => s.offlineMode);
   // Same wording as the web boundary: say what failed, and show the support ref for a server error.
   const { kind, heading, description } = describeError(error, { offline });
-  // A root escape navigates home, so say so; a plain reset re-renders the same screen.
-  const action = onEscape ? 'Back to the schedule' : 'Retry';
+  // The button must match the description above it. 'Try again' and 'Reload' errors say so; only
+  // generic and not-found copy points home. A root escape navigates home before it resets.
+  const leave = onEscape ?? onReset;
+  const retryable = kind === 'network' || kind === 'server' || kind === 'rate-limited';
+  const action = kind === 'update' ? 'Reload' : retryable ? 'Try again' : onEscape ? 'Back to the schedule' : 'Retry';
+  // A fresh bundle needs a real reload; if it fails (dev client, no update), fall back to leaving.
+  const onPress = kind === 'update' ? () => Updates.reloadAsync().catch(leave) : leave;
   // VoiceOver ignores the alert role, and the crash leaves its focus on nothing.
   useEffect(() => {
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${heading}. ${action}`);
@@ -78,7 +84,7 @@ function ErrorFallback({ error, onReset, onEscape }: { error: Error; onReset: ()
             ? 'Go back to the schedule to keep using Festie.'
             : 'Tap Retry to try again.'}
       </Text>
-      <Button label={action} onPress={onEscape ?? onReset} style={{ marginTop: t.spacing[5] }} />
+      <Button label={action} onPress={onPress} style={{ marginTop: t.spacing[5] }} />
     </ScrollView>
   );
 }

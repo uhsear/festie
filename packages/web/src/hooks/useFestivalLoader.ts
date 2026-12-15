@@ -9,6 +9,8 @@ import { useToast } from '../lib/toastContext';
 
 const REF_KEY = 'festie-ref';
 const REF_PATTERN = /^[a-z0-9_-]{1,40}$/;
+// The id goes into a request path, so only plain slug or UUID characters may through.
+const LINKED_ID = /^[\w-]{1,64}$/;
 const EDITOR_PATH = /^\/(admin|manage)(\/|$)/;
 
 function stripJoinCrewParam() {
@@ -108,19 +110,31 @@ export function useFestivalLoader() {
       .then(() => {
         const fests = useFestivalStore.getState().festivals;
         if (linkedId) stripFestivalParam();
+        const pickFallback = () => {
+          const cached = useFestivalStore.getState().currentFestival;
+          // Signed-in users revalidate in the effect below; guests would otherwise keep the cache forever.
+          if (cached && !useAuthStore.getState().user) selectFestival(cached.id).catch((err) => console.warn('Festival select failed', err));
+          // A festival chosen while the list loaded (crew festival, push landing) keeps its place while its
+          // select is in flight. An id whose select failed has no data: retry it, or pick a default if it is gone.
+          const { currentFestivalId: chosenId, isLoading } = useFestivalStore.getState();
+          if (fests.length === 0 || cached || (chosenId && isLoading)) return;
+          const pick = fests.find((f) => f.id === chosenId) ?? pickDefaultFestival(fests);
+          if (pick) selectFestival(pick.id).catch((err) => console.warn('Festival select failed', err));
+        };
         if (linkedId && fests.some((f) => f.id === linkedId)) {
           selectFestival(linkedId).catch((err) => console.warn('Festival select failed', err));
           return;
         }
-        const cached = useFestivalStore.getState().currentFestival;
-        // Signed-in users revalidate in the effect below; guests would otherwise keep the cache forever.
-        if (cached && !useAuthStore.getState().user) selectFestival(cached.id).catch((err) => console.warn('Festival select failed', err));
-        // A festival chosen while the list loaded (crew festival, push landing) keeps its place while its
-        // select is in flight. An id whose select failed has no data: retry it, or pick a default if it is gone.
-        const { currentFestivalId: chosenId, isLoading } = useFestivalStore.getState();
-        if (fests.length === 0 || cached || (chosenId && isLoading)) return;
-        const pick = fests.find((f) => f.id === chosenId) ?? pickDefaultFestival(fests);
-        if (pick) selectFestival(pick.id).catch((err) => console.warn('Festival select failed', err));
+        // The list holds active festivals only, but GET /festivals/:id also serves an archived one (the
+        // archived /f/ page links here). Open it; fall back to the default pick only if that load fails.
+        if (linkedId && LINKED_ID.test(linkedId)) {
+          selectFestival(linkedId).catch((err) => {
+            console.warn('Linked festival select failed', err);
+            pickFallback();
+          });
+          return;
+        }
+        pickFallback();
       })
       .catch((err) => console.warn('Festival list load failed', err));
   }, [loadFestivals, selectFestival, userId]); // userId: refetch after sign-in/out, logout resets the stores

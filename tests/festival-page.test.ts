@@ -4,7 +4,7 @@ import { describe, it, mock } from 'node:test';
 import sharp from 'sharp';
 
 import createPageRoutes from '../routes/pages';
-import { buildFestivalPageDays, buildFestivalPageLineup, festivalTimeZoneLine, renderFestivalPage } from '../lib/festival-page';
+import { buildFestivalPageDays, buildFestivalPageLineup, festivalTimeZoneLine, renderFestivalPage, renderFestivalNotFoundPage, renderFestivalErrorPage } from '../lib/festival-page';
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image';
 import { FESTIE_MARK_PATHS } from '../packages/shared/src/brand/festieMark';
 
@@ -579,7 +579,10 @@ describe('festival page: round 4 server-page fixes', () => {
 
   it('puts banner and contentinfo outside main and labels the lockup nav', () => {
     const html = renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'x' });
-    assert.match(html, /<nav aria-label="Festie home">/);
+    assert.doesNotMatch(html, /aria-label="Festie home"/);
+    assert.match(html, /<footer[\s\S]*href="\/privacy\.html"[\s\S]*href="\/terms\.html"[\s\S]*href="\/support\.html"[\s\S]*<\/footer>/);
+    assert.match(renderFestivalNotFoundPage('https://festie.us'), /href="\/privacy\.html"/);
+    assert.match(renderFestivalErrorPage('x'), /support@festie\.us/);
     assert.ok(html.indexOf('</header>') < html.indexOf('<main>'));
     assert.ok(html.indexOf('</main>') < html.indexOf('<footer'));
   });

@@ -1,6 +1,8 @@
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { read } from './read-source';
-import { headerTopPadding } from '../contexts/TopBannerContext';
+import { headerTopPadding, isNativeHeaderRoute } from '../contexts/TopBannerContext';
 
 describe('headerTopPadding (FU-P56)', () => {
   it('owns the status-bar inset when no overlay shows', () => {
@@ -33,6 +35,33 @@ describe('top banner tap targets (FU-P56)', () => {
 describe('native stack headers (FU-P56)', () => {
   it('only ScreenHeader registers as padding below the overlay', () => {
     expect(read('components/ScreenHeader.tsx')).toContain('useAddPaddedHeader()');
+  });
+});
+
+describe('native header routes sit below the banners (R5-279)', () => {
+  it('flags every top-level route that sets headerShown: true', () => {
+    for (const route of ['admin', 'grid', 'compass', 'crew-plan', 'crew-compare', 'festival-mode', 'friend-picks', 'caught', 'rate', 'wrap', 'plan-share', 'inbox', 'picks-image']) {
+      expect(isNativeHeaderRoute(route)).toBe(true);
+    }
+    for (const route of ['(tabs)', '(auth)', 'set', 'privacy', 'meeting-point-new', 'join', 'reset-password', undefined]) {
+      expect(isNativeHeaderRoute(route)).toBe(false);
+    }
+  });
+
+  it('every app route that shows the native header is in the list', () => {
+    const missing = readdirSync(resolve(__dirname, '../app'))
+      .filter((f) => f.endsWith('.tsx') && !f.startsWith('_') && !f.startsWith('+'))
+      .filter((f) => read(`app/${f}`).includes('headerShown: true'))
+      .map((f) => f.replace(/\.tsx$/, ''))
+      .filter((route) => !isNativeHeaderRoute(route));
+    expect(missing).toEqual([]);
+  });
+
+  it('the root overlay scrolls instead of clipping its bars', () => {
+    const layout = read('app/_layout.tsx');
+    expect(layout).toContain('isNativeHeaderRoute(segments[0])');
+    expect(layout).toContain('<ScrollView');
+    expect(layout).not.toMatch(/maxHeight: '40%',\s*overflow: 'hidden'/);
   });
 });
 

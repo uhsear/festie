@@ -176,6 +176,7 @@ const PAGE_STYLE = `
     .fp-acts li { overflow-wrap: anywhere; }
     .fp-cancelled li { color: var(--ds-text-secondary); font-weight: 400; text-decoration: line-through; }
     .fp-footer { max-width: 40rem; font-size: 0.8125rem; color: var(--ds-text-secondary); padding: 1.5rem 0; border-top: 1px solid var(--ds-border); }
+    .fp-legal { margin-top: 0.5rem; display: flex; flex-wrap: wrap; column-gap: 1rem; }
     .fp-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 0.25em; }
     .fp-error { padding: 3rem 0; max-width: 40rem; }
     .fp-error p { font-size: 0.875rem; color: var(--ds-text-secondary); margin: 0.75rem 0 1.5rem; }
@@ -332,7 +333,7 @@ ${PAGE_STYLE}
 <body>
   <div class="fp-container">
     <header class="fp-header">
-      <nav aria-label="Festie home">${brandLinkHtml('horizontal', '/')}</nav>
+      ${brandLinkHtml('horizontal', '/')}
       <h1>${escapeHtml(name)}</h1>
 ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
   archived
@@ -348,11 +349,14 @@ ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
     ${stagesHtml}
     ${daysHtml}
     </main>
-    <footer class="fp-footer">${escapeHtml(`Unofficial guide. Festie is a planning app. It isn't run by or connected to ${name}.${archived ? '' : ' Times can change, so check the official schedule too.'}`)}</footer>
+    <footer class="fp-footer">${escapeHtml(`Unofficial guide. Festie is a planning app. It isn't run by or connected to ${name}.${archived ? '' : ' Times can change, so check the official schedule too.'}`)}${LEGAL_NAV_HTML}</footer>
   </div>
 </body>
 </html>`;
 }
+
+// Shared by the festival page and its 404 and 500 pages, which strangers reach from a shared link.
+const LEGAL_NAV_HTML = `<nav class="fp-legal" aria-label="Legal and help"><a class="fp-link" href="/privacy.html">Privacy</a><a class="fp-link" href="/terms.html">Terms</a><a class="fp-link" href="/support.html">Support</a></nav>`;
 
 function renderFestivalMessagePage(title: string, message: string, linkHref: string, linkLabel: string) {
   return `<!DOCTYPE html>
@@ -376,6 +380,7 @@ ${PAGE_STYLE}
     <p>${escapeHtml(message)}</p>
     <a class="fp-link" href="${escapeHtml(linkHref)}">${escapeHtml(linkLabel)}</a>
   </main>
+  <footer class="fp-container fp-footer">${LEGAL_NAV_HTML}</footer>
 </body>
 </html>`;
 }
@@ -387,5 +392,5 @@ export function renderFestivalNotFoundPage(_origin: string) {
 
 /** The 500 page: the link may be fine, so it says to try again and offers a retry link to the same page. */
 export function renderFestivalErrorPage(slug: string) {
-  return renderFestivalMessagePage("We couldn't load this festival", 'Try again in a moment.', `/f/${encodeURIComponent(slug)}`, 'Try again');
+  return renderFestivalMessagePage("We couldn't load this festival", 'Try again in a moment. If it keeps happening, email support@festie.us.', `/f/${encodeURIComponent(slug)}`, 'Try again');
 }

@@ -263,11 +263,14 @@ export default function FestivalPicker() {
             ) : archivedError ? null : archivedLoaded ? (
               <p className="px-3 text-sm text-text-muted">{ARCHIVE_COPY.pickerEmpty}</p>
             ) : (
-              <div className="space-y-2" aria-hidden="true">
-                {[0, 1].map((i) => (
-                  <Skeleton key={i} className="h-[52px] rounded-lg" />
-                ))}
-              </div>
+              <>
+                <p role="status" className="sr-only">Loading past festivals…</p>
+                <div className="space-y-2" aria-hidden="true">
+                  {[0, 1].map((i) => (
+                    <Skeleton key={i} className="h-[52px] rounded-lg" />
+                  ))}
+                </div>
+              </>
             )}
           </section>
         ) : (
@@ -283,11 +286,14 @@ export default function FestivalPicker() {
             )}
             {festivals.length === 0 ? (
               isLoading ? (
-                <div className="space-y-2" aria-hidden="true">
-                  {[0, 1, 2].map((i) => (
-                    <Skeleton key={i} className="h-[52px] rounded-lg" />
-                  ))}
-                </div>
+                <>
+                  <p role="status" className="sr-only">Loading festivals…</p>
+                  <div className="space-y-2" aria-hidden="true">
+                    {[0, 1, 2].map((i) => (
+                      <Skeleton key={i} className="h-[52px] rounded-lg" />
+                    ))}
+                  </div>
+                </>
               ) : loadError ? (
                 <div role="alert" className="space-y-2 text-sm text-text-muted">
                   <p>{loadError}</p>
