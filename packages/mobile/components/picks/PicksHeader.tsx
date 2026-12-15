@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { COPY } from '@festie/shared/constants';
@@ -58,10 +59,9 @@ export default function PicksHeader({
   <View style={[styles.headerActions, largeText && styles.headerActionsLarge]}>
     {calendarButton}
     {noPicks ? null : (
-    <TouchableOpacity
+    <AppPressable
       style={[styles.calendarButton, largeText && styles.calendarButtonLarge]}
       onPress={() => router.push('/picks-image')}
-      activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityLabel={COPY.picks.saveImage}
     >
@@ -69,13 +69,12 @@ export default function PicksHeader({
       <Text style={styles.calendarButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
         {COPY.picks.saveImage}
       </Text>
-    </TouchableOpacity>
+    </AppPressable>
     )}
-    <TouchableOpacity
+    <AppPressable
       style={[styles.calendarButton, largeText && styles.calendarButtonLarge, !currentFestival && styles.calendarButtonDisabled]}
       onPress={handleSharePicks}
       disabled={!currentFestival}
-      activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityLabel={COPY.picks.share}
       accessibilityHint={user ? undefined : 'Sign in required'}
@@ -85,7 +84,7 @@ export default function PicksHeader({
       <Text style={styles.calendarButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
         {COPY.picks.share}
       </Text>
-    </TouchableOpacity>
+    </AppPressable>
   </View>
   {summaryRow}
   {controlsRow}

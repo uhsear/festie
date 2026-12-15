@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import type { Priority } from '@festie/shared/types';
 import { BULK_GENRE_PREVIEW, BULK_SCOPE_LABEL, type BulkPickGroup } from '@festie/shared/utils';
@@ -51,13 +52,12 @@ export default function PicksBulkPanel({
   if (readOnly) return null;
   return (
 <View style={styles.bulkPanel}>
-  <TouchableOpacity
+  <AppPressable
     style={styles.bulkHeader}
     onPress={() => {
       haptics.tap();
       setBulkOpen((v) => !v);
     }}
-    activeOpacity={0.8}
     accessibilityRole="button"
     accessibilityState={{ expanded: bulkOpen }}
     accessibilityLabel="Bulk add picks for all days"
@@ -70,7 +70,7 @@ export default function PicksBulkPanel({
       color={t.colors.text.muted}
       style={styles.bulkChevron}
     />
-  </TouchableOpacity>
+  </AppPressable>
 
   {bulkOpen && (
     <View style={styles.bulkBody}>
@@ -84,13 +84,12 @@ export default function PicksBulkPanel({
         {PRIORITY_CHOICES.map((p) => {
           const active = bulkPriority === p.value;
           return (
-            <TouchableOpacity
+            <AppPressable
               key={p.value}
               onPress={() => {
                 haptics.select();
                 setBulkPriority(p.value);
               }}
-              activeOpacity={0.8}
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}
               accessibilityLabel={`${p.label} priority`}
@@ -98,7 +97,7 @@ export default function PicksBulkPanel({
             >
               <Ionicons name={priorityIconName(p.value)} size={t.iconSize.xs} color={priorityColor(t, p.value)} />
               <Text style={[styles.bulkChipText, active && styles.bulkChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{p.label}</Text>
-            </TouchableOpacity>
+            </AppPressable>
           );
         })}
         </View>
@@ -138,12 +137,11 @@ export default function PicksBulkPanel({
             ))}
           </View>
           {genreGroups.length > BULK_GENRE_PREVIEW && (
-            <TouchableOpacity
+            <AppPressable
               onPress={() => {
                 haptics.tap();
                 setShowAllGenres((v) => !v);
               }}
-              activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityState={{ expanded: showAllGenres }}
               style={styles.bulkChip}
@@ -151,7 +149,7 @@ export default function PicksBulkPanel({
               <Text style={styles.bulkChipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {showAllGenres ? 'Show fewer genres' : 'Show all genres'}
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           )}
           {genreAttribution ? <SpotifyAttribution href={genreAttribution.href} /> : null}
         </View>
