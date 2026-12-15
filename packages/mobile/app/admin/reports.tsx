@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, FlatList, RefreshControl, TouchableOpacity, Linking } from 'react-native';
+import { View, Text, FlatList, RefreshControl, Linking } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODERATION_COPY } from '@festie/shared/constants';
@@ -11,6 +11,7 @@ import {
 import { useAuthStore } from '@festie/shared/stores';
 import { buildSetUrl } from '@festie/shared/utils';
 import type { ReportReason, ReportStatus, SetReportReason, UserReport } from '@festie/shared/types';
+import AppPressable from '../../components/AppPressable';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -141,6 +142,8 @@ export default function AdminReportsScreen() {
     setNextCursor(null);
     setExpandedId(null);
     setBanner(null);
+    // Same batch as the filter change, so the first render shows the spinner and not "No actioned reports."
+    setLoading(true);
   }, []);
 
   const toggleExpand = useCallback(
@@ -194,7 +197,7 @@ export default function AdminReportsScreen() {
           onPress={() => pickFilter(f.id)}
           accessibilityLabel={`Show ${f.label.toLowerCase()} reports`}
           accessibilityState={{ selected: filter === f.id }}
-          style={styles.flexBtn}
+          style={styles.filterBtn}
         />
       ))}
     </View>
@@ -244,7 +247,7 @@ export default function AdminReportsScreen() {
             const isExpanded = expandedId === report.id;
             return (
               <View style={[styles.card, styles.reportCard]}>
-                <TouchableOpacity
+                <AppPressable
                   activeOpacity={0.7}
                   onPress={() => toggleExpand(report.id)}
                   accessibilityRole="button"
@@ -257,7 +260,7 @@ export default function AdminReportsScreen() {
                     {subLine(report)}
                   </Text>
                   <Text style={styles.reportHint}>{new Date(report.createdAt).toLocaleString()}</Text>
-                </TouchableOpacity>
+                </AppPressable>
                 {isExpanded ? (
                   <View style={styles.detailBlock}>
                     {report.details ? <Text style={styles.reportBody}>{report.details}</Text> : null}
@@ -387,6 +390,11 @@ const useStyles = makeStyles((t) => ({
   filters: {
     flexDirection: 'row',
     gap: t.spacing[2],
+  },
+  // Three filter buttons share one row: no minWidth, so a 360pt phone or a large font scale does not push the last one off screen.
+  filterBtn: {
+    flex: 1,
+    minWidth: 0,
   },
   flexBtn: {
     flex: 1,

@@ -31,8 +31,8 @@ export default function FestivalStats({ stats, onSelect }: FestivalStatsProps) {
             <tr className="text-left text-text-muted border-b border-glass-border">
               <th className="px-4 py-2">Festival</th>
               <th className="px-4 py-2 text-right">Festival plans</th>
-              <th className="px-4 py-2 text-right">Unique Sets Picked</th>
-              <th className="px-4 py-2 text-right">Total Picks</th>
+              <th className="px-4 py-2 text-right">Unique sets picked</th>
+              <th className="px-4 py-2 text-right">Total picks</th>
             </tr>
           </thead>
           <tbody>
@@ -42,6 +42,7 @@ export default function FestivalStats({ stats, onSelect }: FestivalStatsProps) {
                   <button
                     type="button"
                     onClick={() => onSelect(f.id)}
+                    aria-label={`Show only ${f.name}`}
                     className="min-h-11 text-left underline decoration-dotted hover:text-accent-aqua"
                   >
                     {f.name}

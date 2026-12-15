@@ -31,7 +31,7 @@ interface Props {
   reauth: <T>(run: () => Promise<T>) => Promise<T | null>;
 }
 
-type Pending = { title: string; description: string; label: string; successMessage: string; destructive?: boolean; run: () => Promise<unknown> } | null;
+type Pending = { focus?: { next: string | null; fallback: string }; title: string; description: string; label: string; successMessage: string; destructive?: boolean; run: () => Promise<unknown> } | null;
 
 const ROLES: ReadonlyArray<{ value: OrgRole; label: string }> = [
   { value: 'owner', label: 'Owner' },
@@ -62,6 +62,20 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
   const [moveId, setMoveId] = useState('');
   const [newName, setNewName] = useState('');
   const festivals = useAdminFestivals();
+
+  // The removed row's button unmounts and takes focus with it. Once the dialog has closed, focus the next
+  // row's button, or the section heading when none is left. The timeout runs after the dialog's own return-focus step.
+  const focusPlan = useRef<{ next: string | null; fallback: string } | null>(null);
+  useEffect(() => {
+    const plan = focusPlan.current;
+    if (!plan || pending || busy) return;
+    setTimeout(() => {
+      if (focusPlan.current !== plan) return;
+      focusPlan.current = null;
+      const next = plan.next && document.querySelector<HTMLElement>(plan.next);
+      (next || document.getElementById(plan.fallback))?.focus();
+    }, 0);
+  });
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: adminKeys.organization(organizationId) });
@@ -113,9 +127,14 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
 
   const confirm = async () => {
     if (!pending) return;
-    const { run, successMessage } = pending;
-    setPending(null);
-    await act(run, successMessage, "Couldn't finish that. Try again.");
+    const { run, successMessage, focus } = pending;
+    focusPlan.current = focus ?? null;
+    // The dialog stays open with its busy label until the request and the refetch end.
+    try {
+      await act(run, successMessage, "Couldn't finish that. Try again.");
+    } finally {
+      setPending(null);
+    }
   };
 
   const back = (
@@ -153,6 +172,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
 
   const setStatus = (status: 'active' | 'suspended') => () => setOrganizationStatus(organizationId, status);
   const ownIds = new Set(data.festivals.map((f) => f.id));
+  const liveFestivals = data.festivals.filter((f) => !f.deleted);
   const movable = (festivals.data ?? []).filter((f) => !ownIds.has(f.id));
   const moving = movable.find((f) => f.id === moveId);
 
@@ -224,12 +244,14 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
       </section>
 
       <section aria-label="Members" className="space-y-3">
-        <h3 className="type-label text-text-primary">Members ({data.members.length})</h3>
+        <h3 id="org-members-heading" tabIndex={-1} className="type-label text-text-primary outline-none">
+          Members ({data.members.length})
+        </h3>
         {data.members.length === 0 ? (
           <p className="text-sm text-text-muted">No members yet. Add the owner by email below.</p>
         ) : (
           <ul className="list-none space-y-2 p-0">
-            {data.members.map((m) => (
+            {data.members.map((m, i, all) => (
               <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-glass-border p-3">
                 <div className="min-w-0">
                   <p className="break-all text-sm text-text-primary">{m.email ?? m.username}</p>
@@ -241,10 +263,15 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
                 <button
                   type="button"
                   disabled={busy}
+                  data-org-member-remove={m.userId}
                   className={smallButton}
                   aria-label={`Remove ${m.email ?? m.username}`}
                   onClick={() =>
                     setPending({
+                      focus: {
+                        next: all.length > 1 ? `[data-org-member-remove="${CSS.escape((all[i + 1] ?? all[i - 1])!.userId)}"]` : null,
+                        fallback: 'org-members-heading',
+                      },
                       title: `Remove ${m.email ?? m.username}?`,
                       description: `They lose access to ${data.name}. You can add them again later.`,
                       label: 'Remove',
@@ -322,11 +349,11 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
       </section>
 
       <section aria-label="Festivals" className="space-y-3">
-        <h3 className="type-label text-text-primary">Festivals ({data.festivals.filter((f) => !f.deleted).length})</h3>
+        <h3 id="org-festivals-heading" tabIndex={-1} className="type-label text-text-primary outline-none">
+          Festivals ({liveFestivals.length})
+        </h3>
         <ul className="list-none space-y-2 p-0">
-          {data.festivals
-            .filter((f) => !f.deleted)
-            .map((f) => (
+          {liveFestivals.map((f, i, all) => (
               <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-glass-border p-3">
                 <div className="min-w-0">
                   <p className="text-sm text-text-primary">{f.name}</p>
@@ -339,10 +366,15 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
                   <button
                     type="button"
                     disabled={busy}
+                    data-org-handback={f.id}
                     className={smallButton}
                     aria-label={`Hand ${f.name} back to Festie`}
                     onClick={() =>
                       setPending({
+                        focus: {
+                          next: all.length > 1 ? `[data-org-handback="${CSS.escape((all[i + 1] ?? all[i - 1])!.id)}"]` : null,
+                          fallback: 'org-festivals-heading',
+                        },
                         title: `Hand ${f.name} back to Festie?`,
                         description: `Only Festie admins can edit it again. ${data.name} loses access to it.`,
                         label: 'Hand back',
@@ -358,22 +390,38 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
               </li>
             ))}
         </ul>
-        {data.festivals.every((f) => f.deleted) && <p className="text-sm text-text-muted">No festivals yet.</p>}
+        {liveFestivals.length === 0 && <p className="text-sm text-text-muted">No festivals yet.</p>}
         {data.status !== 'active' ? (
           <p className="text-sm text-text-muted">Activate the organization to move a festival into it.</p>
         ) : (
         <div className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto] md:items-end">
-          <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Move a festival here
-            <select value={moveId} onChange={(e) => setMoveId(e.target.value)} className={`${INPUT_CLASS} min-h-11`}>
-              <option value="">Choose a festival</option>
-              {movable.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1 text-xs text-text-muted">
+              Move a festival here
+              <select value={moveId} onChange={(e) => setMoveId(e.target.value)} className={`${INPUT_CLASS} min-h-11`}>
+                <option value="">Choose a festival</option>
+                {movable.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {festivals.isPending ? (
+              <p role="status" className="text-xs text-text-muted">
+                Loading festivals…
+              </p>
+            ) : festivals.isError ? (
+              <p role="alert" className="text-xs text-text-danger">
+                Couldn't load the festival list.{' '}
+                <button type="button" className="min-h-11 underline" onClick={() => void festivals.refetch()}>
+                  Try again
+                </button>
+              </p>
+            ) : movable.length === 0 ? (
+              <p className="text-xs text-text-muted">No other festivals to move.</p>
+            ) : null}
+          </div>
           <button
             type="button"
             disabled={busy || !moving}

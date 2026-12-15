@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiClientError, fetchAdminUserDetail, mapErrorToUserMessage, type AdminUserDetail } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { auditRowLabel, maskEmail, PRIVATE_VIEW_NOTICE, timeAgoFromIso } from '@festie/shared/utils';
+import AppPressable from '../../components/AppPressable';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -104,14 +105,14 @@ export default function AdminUserDetailScreen() {
               {showEmail && user.email ? user.email : maskEmail(user.email)}
             </Text>
             {user.email ? (
-              <TouchableOpacity
+              <AppPressable
                 style={styles.showButton}
                 onPress={() => setShowEmail((v) => !v)}
                 accessibilityRole="button"
                 accessibilityLabel={showEmail ? 'Hide email' : 'Show email'}
               >
                 <Text style={styles.link}>{showEmail ? 'Hide' : 'Show'}</Text>
-              </TouchableOpacity>
+              </AppPressable>
             ) : null}
           </View>
           {rows.map(([label, value]) => (

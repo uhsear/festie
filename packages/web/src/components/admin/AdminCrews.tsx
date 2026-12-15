@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api, mapErrorToUserMessage } from '@festie/shared/services/api';
 import {
   addCrewMember,
@@ -121,11 +121,11 @@ export default function AdminCrews() {
   const handleDelete = (crewId: string) => {
     const target = crews.find((c) => c.id === crewId);
     const name = target?.name || 'this crew';
-    const links = `${target?.memberCount ?? ''} member link${target?.memberCount === 1 ? '' : 's'}`.trim();
+    const members = target ? `${target.memberCount} member${target.memberCount === 1 ? '' : 's'}` : 'members';
     setConfirmDelete({
       id: crewId,
       title: `Delete ${name}?`,
-      description: `This removes the crew and all ${links}. Members will lose access to shared picks.`,
+      description: `This removes the crew and its ${members}. Members lose access to shared picks. This can't be undone.`,
     });
   };
 
@@ -140,6 +140,9 @@ export default function AdminCrews() {
         return true;
       }, askPassword, { retryWrongPassword: true });
       if (done === null) return;
+      const at = filteredCrews.findIndex((c) => c.id === id);
+      const next = filteredCrews[at + 1] ?? filteredCrews[at - 1];
+      focusPlan.current = { next: next ? `[data-crew-view="${CSS.escape(next.id)}"]` : null, fallback: 'crews-heading' };
       setCrews(crews.filter((c) => c.id !== id));
       toast(`Deleted ${name}`, 'success');
       setConfirmDelete(null);
@@ -180,6 +183,13 @@ export default function AdminCrews() {
     setRemoveBusy(true);
     try {
       await removeCrewMember(crewId, member.userId);
+      const list = membersByCrew[crewId] ?? [];
+      const at = list.findIndex((m) => m.userId === member.userId);
+      const next = [list[at + 1], list[at - 1]].find((m) => m && m.role !== 'owner');
+      focusPlan.current = {
+        next: next ? `[data-member-remove="${CSS.escape(`${crewId}:${next.userId}`)}"]` : null,
+        fallback: `crew-${crewId}-members-heading`,
+      };
       setMembersByCrew((prev) => ({ ...prev, [crewId]: (prev[crewId] ?? []).filter((m) => m.userId !== member.userId) }));
       adjustMemberCount(crewId, -1);
       toast(`Removed @${member.username || member.userId} from ${crewName}.`, 'success');
@@ -192,6 +202,21 @@ export default function AdminCrews() {
   };
 
   const filteredCrews = filterAdminCrews(crews, searchQuery);
+
+  // The deleted crew's or removed member's button unmounts and takes focus with it. Once the dialog has closed,
+  // focus the next row's button, or the section heading when none is left. The timeout runs after the
+  // dialog's own return-focus step.
+  const focusPlan = useRef<{ next: string | null; fallback: string } | null>(null);
+  useEffect(() => {
+    const plan = focusPlan.current;
+    if (!plan || removeTarget || confirmDelete) return;
+    setTimeout(() => {
+      if (focusPlan.current !== plan) return;
+      focusPlan.current = null;
+      const next = plan.next && document.querySelector<HTMLElement>(plan.next);
+      (next || document.getElementById(plan.fallback))?.focus();
+    }, 0);
+  });
   const removeCopy = removeTarget
     ? removeMemberCopy(
         removeTarget.member.username || removeTarget.member.userId,
@@ -218,7 +243,7 @@ export default function AdminCrews() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="type-heading text-text-primary">Crews ({filteredCrews.length})</h2>
+        <h2 id="crews-heading" tabIndex={-1} className="type-heading text-text-primary outline-none">Crews ({filteredCrews.length})</h2>
       </div>
 
       <input
@@ -260,6 +285,7 @@ export default function AdminCrews() {
                   <div className="flex gap-2">
                     <button
                       type="button"
+                      data-crew-view={crew.id}
                       onClick={() => handleToggleExpand(crew.id)}
                       aria-expanded={isExpanded}
                       aria-label={`${isExpanded ? 'Hide' : 'View'} ${crew.name}`}
@@ -298,7 +324,9 @@ export default function AdminCrews() {
 
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <h4 className="text-sm font-semibold text-text-primary">Members</h4>
+                        <h4 id={`crew-${crew.id}-members-heading`} tabIndex={-1} className="text-sm font-semibold text-text-primary outline-none">
+                          Members
+                        </h4>
                         <button
                           type="button"
                           onClick={() => setPickerCrewId(crew.id)}
@@ -350,6 +378,7 @@ export default function AdminCrews() {
                                 <span className="ml-auto text-text-muted">Owner</span>
                               ) : (
                                 <button
+                                  data-member-remove={`${crew.id}:${m.userId}`}
                                   onClick={() => setRemoveTarget({ crewId: crew.id, member: m })}
                                   aria-label={`Remove ${m.username || m.userId} from ${crew.name}`}
                                   className="ml-auto inline-flex items-center min-h-11 px-3 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors"

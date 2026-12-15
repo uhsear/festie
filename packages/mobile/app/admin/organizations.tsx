@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, FlatList, RefreshControl, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, FlatList, RefreshControl, ScrollView } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import {
 } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { orgStatusLabel } from '@festie/shared/utils';
+import AppPressable from '../../components/AppPressable';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -73,6 +74,7 @@ export default function AdminOrganizationsScreen() {
   const loadedOnce = useRef(false);
   const [status, setStatus] = useState('');
   const [ownerless, setOwnerless] = useState(false);
+  const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [name, setName] = useState('');
@@ -120,10 +122,15 @@ export default function AdminOrganizationsScreen() {
     void load().finally(() => setRefreshing(false));
   }, [load]);
 
-  const visible = useMemo(
-    () => orgs.filter((o) => (!status || o.status === status) && (!ownerless || o.ownerCount === 0)),
-    [orgs, status, ownerless],
-  );
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return orgs.filter(
+      (o) =>
+        (!status || o.status === status) &&
+        (!ownerless || o.ownerCount === 0) &&
+        (!needle || o.name.toLowerCase().includes(needle)),
+    );
+  }, [orgs, status, ownerless, query]);
 
   const create = useCallback(async () => {
     setCreating(true);
@@ -185,6 +192,7 @@ export default function AdminOrganizationsScreen() {
         keyExtractor={(o) => o.id}
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) }]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -201,7 +209,7 @@ export default function AdminOrganizationsScreen() {
                 Couldn't refresh organizations. Pull down to try again.
               </Text>
             ) : null}
-            <TouchableOpacity
+            <AppPressable
               style={styles.row}
               activeOpacity={0.7}
               onPress={() => router.push('/admin/publish-requests')}
@@ -217,7 +225,7 @@ export default function AdminOrganizationsScreen() {
                 ) : null}
               </View>
               <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
-            </TouchableOpacity>
+            </AppPressable>
             <SectionLabel>Organizations ({visible.length})</SectionLabel>
             <Button
               label="Create organization"
@@ -228,9 +236,17 @@ export default function AdminOrganizationsScreen() {
                 setSheetOpen(true);
               }}
             />
+            <LabeledTextInput
+              label="Search organizations"
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Organization name"
+              autoCapitalize="none"
+              maxLength={80}
+            />
             <View style={styles.filters}>
               {STATUS_FILTERS.map((f) => (
-                <TouchableOpacity
+                <AppPressable
                   key={f.value}
                   style={[styles.chip, status === f.value && styles.chipActive]}
                   activeOpacity={0.7}
@@ -240,9 +256,9 @@ export default function AdminOrganizationsScreen() {
                   accessibilityLabel={`Show ${f.label} organizations`}
                 >
                   <Text style={[styles.chipText, status === f.value && styles.chipTextActive]}>{f.label}</Text>
-                </TouchableOpacity>
+                </AppPressable>
               ))}
-              <TouchableOpacity
+              <AppPressable
                 style={[styles.chip, ownerless && styles.chipActive]}
                 activeOpacity={0.7}
                 onPress={() => setOwnerless((v) => !v)}
@@ -251,12 +267,12 @@ export default function AdminOrganizationsScreen() {
                 accessibilityLabel="Only organizations with no owner"
               >
                 <Text style={[styles.chipText, ownerless && styles.chipTextActive]}>No owner</Text>
-              </TouchableOpacity>
+              </AppPressable>
             </View>
           </View>
         }
         renderItem={({ item: o }) => (
-          <TouchableOpacity
+          <AppPressable
             style={styles.row}
             activeOpacity={0.7}
             onPress={() => router.push(`/admin/organization-detail?id=${encodeURIComponent(o.id)}`)}
@@ -274,13 +290,13 @@ export default function AdminOrganizationsScreen() {
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
-          </TouchableOpacity>
+          </AppPressable>
         )}
         ListEmptyComponent={
           <EmptyState
             icon="business-outline"
             title="No organizations found"
-            message={status || ownerless ? 'No organization matches this filter.' : 'No organization has been created yet.'}
+            message={status || ownerless || query.trim() ? 'No organization matches this filter.' : 'No organization has been created yet.'}
           />
         }
       />
@@ -291,17 +307,17 @@ export default function AdminOrganizationsScreen() {
           <Text style={styles.kindLabel}>Kind</Text>
           <View style={styles.filters} accessibilityRole="radiogroup" accessibilityLabel="Kind">
             {KINDS.map((k) => (
-              <TouchableOpacity
+              <AppPressable
                 key={k.value}
                 style={[styles.chip, kind === k.value && styles.chipActive]}
                 activeOpacity={0.7}
                 onPress={() => setKind(k.value)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: kind === k.value }}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: kind === k.value }}
                 accessibilityLabel={`Kind: ${k.label}`}
               >
                 <Text style={[styles.chipText, kind === k.value && styles.chipTextActive]}>{k.label}</Text>
-              </TouchableOpacity>
+              </AppPressable>
             ))}
           </View>
           <LabeledTextInput
@@ -353,7 +369,7 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
   },
-  chipActive: { borderColor: t.colors.accent.aqua },
+  chipActive: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.ring.aqua },
   chipText: { ...typeStyle('label'), color: t.colors.text.secondary },
   chipTextActive: { color: t.colors.accent.aqua },
   row: {

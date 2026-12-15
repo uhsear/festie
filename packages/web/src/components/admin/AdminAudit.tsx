@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { exportAuditCsv, fetchAuditPage } from '@festie/shared/services/admin';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { pluralize } from '@festie/shared/utils/format';
 import {
   AUDIT_ACTION_FILTERS,
   auditActionLabel,
@@ -114,7 +115,7 @@ export default function AdminAudit() {
       toast(
         result.capped
           ? 'Exported the newest 1,000 rows. Narrow the filters to export older rows.'
-          : `Exported ${result.rows} rows.`,
+          : `Exported ${pluralize(result.rows, 'row')}.`,
         'success',
       );
     } catch {

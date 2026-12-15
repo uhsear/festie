@@ -11,7 +11,7 @@ export function useAdminUserList({ enabled = true, pageSize = 50 }: { enabled?: 
   const [loading, setLoading] = useState(enabled);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+  const [search, setSearchTerm] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
   const requestId = useRef(0);
   const firstLoad = useRef(true);
@@ -48,6 +48,16 @@ export function useAdminUserList({ enabled = true, pageSize = 50 }: { enabled?: 
     }, delay);
     return () => clearTimeout(timer);
   }, [enabled, search, pageSize, reloadTick]);
+
+  // Flag the pending search at once: the debounced fetch only sets loading after SEARCH_DEBOUNCE_MS,
+  // and until then an empty list would read as "no users match" for a term nobody has searched yet.
+  const setSearch = useCallback(
+    (next: string) => {
+      if (enabled && next !== search) setLoading(true);
+      setSearchTerm(next);
+    },
+    [enabled, search],
+  );
 
   const loadMore = useCallback(async () => {
     if (!nextCursor || loadingMore || loading) return;

@@ -76,8 +76,8 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
   const rows: Array<[string, React.ReactNode]> = [
     [
       'Email',
-      <span key="email" className="flex items-center gap-2">
-        <span>{user.email !== null && reveal ? user.email : maskEmail(user.email)}</span>
+      <span key="email" className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="min-w-0 break-all">{user.email !== null && reveal ? user.email : maskEmail(user.email)}</span>
         {user.email !== null && (
           <button
             type="button"

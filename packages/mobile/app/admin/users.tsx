@@ -28,6 +28,7 @@ import AppPressable from '../../components/AppPressable';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
+import NoticeBanner from '../../components/admin/NoticeBanner';
 import Button from '../../components/Button';
 import { ConfirmDialog, LabeledTextInput, SelectionBar, useNoticeScroll, useReauthPrompt } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
@@ -86,8 +87,9 @@ export default function AdminUsersScreen() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [limited, setLimited] = useState(false);
   // A fresh object per notice: it is spoken on iOS and scrolled into view, since the row that caused it may be far down.
-  const [notice, setNotice] = useState<{ text: string } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const scrollRef = useNoticeScroll<ScrollViewInstance>(notice);
+  const dismissNotice = useCallback(() => setNotice(null), []);
 
   // Which user's inline action panel is expanded.
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -207,7 +209,7 @@ export default function AdminUsersScreen() {
     } catch (err) {
       // Close the dialog so the live-region notice is visible; the admin can start the action again.
       setPending(null);
-      setNotice({ text: mapErrorToUserMessage(err, "Couldn't finish that. Try again.") });
+      setNotice({ text: mapErrorToUserMessage(err, "Couldn't finish that. Try again."), error: true });
     } finally {
       setReauthed(false);
       setBusy(false);
@@ -332,11 +334,7 @@ export default function AdminUsersScreen() {
             <Text style={styles.rowHint}>Tap users to choose them, then sign them out everywhere.</Text>
           ) : null}
 
-          {notice ? (
-            <Text style={styles.rowHint} accessibilityRole="text" accessibilityLiveRegion="polite">
-              {notice.text}
-            </Text>
-          ) : null}
+          {notice ? <NoticeBanner notice={notice} onDismiss={dismissNotice} /> : null}
 
           {loading && search !== '' ? (
             <Text style={styles.rowHint} accessibilityRole="text" accessibilityLiveRegion="polite">
@@ -350,7 +348,7 @@ export default function AdminUsersScreen() {
               message={error}
               action={{ label: 'Try again', onPress: refresh }}
             />
-          ) : users.length === 0 ? (
+          ) : users.length === 0 && loading ? null : users.length === 0 ? (
             <EmptyState
               icon="search-outline"
               title="No users found"
