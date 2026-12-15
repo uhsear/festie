@@ -1,5 +1,6 @@
 import { Component, useEffect, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import ErrorState from './ErrorState';
 
 // ---------------------------------------------------------------------------
@@ -17,7 +18,7 @@ function isApiError(err: unknown): err is Error & ApiErrorLike {
   return err instanceof Error && typeof (err as unknown as ApiErrorLike).status === 'number';
 }
 
-type ErrorKind = 'network' | 'update' | 'not-found' | 'server' | 'generic';
+type ErrorKind = 'network' | 'update' | 'not-found' | 'rate-limited' | 'server' | 'generic';
 
 /** A failed lazy route chunk: the browser caches the rejected import, so only a reload can recover. */
 function isChunkLoadError(error: unknown): boolean {
@@ -35,6 +36,7 @@ function classifyError(error: unknown): ErrorKind {
   if (isApiError(error)) {
     if (error.isNetworkError || error.status === 0) return 'network';
     if (error.status === 404) return 'not-found';
+    if (error.status === 429) return 'rate-limited';
     if (error.status >= 500) return 'server';
   }
 
@@ -80,6 +82,11 @@ function presentationFor(kind: ErrorKind, error: unknown): ErrorPresentation {
       return {
         heading: 'Page not found',
         description: 'The page you’re looking for doesn’t exist or may have been moved.',
+      };
+    case 'rate-limited':
+      return {
+        heading: 'Too many requests',
+        description: mapErrorToUserMessage(error, 'Too many tries. Wait a moment and try again.'),
       };
     case 'server':
       return {

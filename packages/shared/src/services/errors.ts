@@ -53,6 +53,11 @@ export function mapErrorToUserMessage(err: unknown, fallback = 'Something went w
       // A business cap (daily limit) flags itself with `cap` and carries its own reason; waiting would not help.
       // Any other 429 without Retry-After keeps the generic words: its server text can name an account or an address.
       if (!secs) return err.details?.cap === true && err.message ? err.message : 'Too many tries. Wait a moment and try again.';
+      // Seconds read well up to a minute or so; longer waits are rounded to minutes ("about 15 minutes").
+      if (secs >= 90) {
+        const mins = Math.ceil(secs / 60);
+        return `Too many tries. Wait about ${mins} minutes and try again.`;
+      }
       return `Too many tries. Wait ${secs} ${secs === 1 ? 'second' : 'seconds'} and try again.`;
     }
     if (err.status === 423) {

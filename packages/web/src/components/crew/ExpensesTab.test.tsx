@@ -86,7 +86,9 @@ describe('ExpensesTab', () => {
     expect(caption.className).not.toMatch(/\b(border|bg-bg-card|rounded)/);
     const add = screen.getByRole('button', { name: 'Add expense' });
     expect(add.parentElement).toBe(caption.parentElement);
-    expect(add.parentElement!.parentElement!.firstElementChild).toBe(add.parentElement);
+    // StaleNote keeps an always-mounted live region first in the tab; the action row leads everything visible.
+    const visible = [...add.parentElement!.parentElement!.children].filter((el) => el.getAttribute('role') !== 'status');
+    expect(visible[0]).toBe(add.parentElement);
   });
 
   it('splits the Actual, Planned and All filter into three equal columns', async () => {

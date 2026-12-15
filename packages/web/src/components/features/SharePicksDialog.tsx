@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { QRCodeSVG } from 'qrcode.react';
 import { Share2 } from 'lucide-react';
@@ -25,6 +25,14 @@ function LinkSection({ festivalId, festivalName }: { festivalId: string; festiva
   const [state, setState] = useState<LinkState>({ status: 'loading' });
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -62,7 +70,8 @@ function LinkSection({ festivalId, festivalName }: { festivalId: string; festiva
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       toast("Couldn't copy the link. Select it and copy it by hand.", 'error');
     }
@@ -99,6 +108,9 @@ function LinkSection({ festivalId, festivalName }: { festivalId: string; festiva
             <Button variant="secondary" size="sm" type="button" onClick={() => copy(state.url)}>
               {copied ? 'Copied' : 'Copy'}
             </Button>
+            <span role="status" className="sr-only">
+              {copied ? 'Link copied' : ''}
+            </span>
             <a
               href={state.url}
               target="_blank"

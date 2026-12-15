@@ -87,6 +87,7 @@ describe('SharePicksDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('http://localhost:3000/s/abcdefghijklmnopqrstuv'));
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Link copied');
   });
 
   it('toasts when the clipboard is blocked, and keeps the link and Copy button', async () => {

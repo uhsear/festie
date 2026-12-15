@@ -39,6 +39,15 @@ describe('FreshnessChip', () => {
     setFestivalCachedAt(null);
   });
 
+  it('keeps the minute-by-minute label out of a live region, but announces the queued count', () => {
+    setUI({ pendingSync: 2 });
+    setCrewCachedAt(Date.now() - 5 * 60_000);
+    render(<FreshnessChip surface="crew" />);
+    const live = screen.getByRole('status');
+    expect(live).toHaveTextContent('2 queued');
+    expect(live).not.toHaveTextContent(/Updated/);
+  });
+
   it('renders nothing when the surface has never been cached', () => {
     setCrewCachedAt(null);
     const { container } = render(<FreshnessChip surface="crew" />);

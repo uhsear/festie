@@ -1,6 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
-import { useAuthStore, useUIStore } from '@festie/shared';
+import { useAuthStore, useFestivalStore, useUIStore } from '@festie/shared';
 import { useInboxStore, selectInboxUnread } from '@festie/shared/stores/inboxStore';
 import { APP_SECTIONS, badgeA11yLabel } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
@@ -24,6 +25,29 @@ function trackInstallShown() {
   if (window.matchMedia('(min-width: 768px)').matches) postInstallEvent('shown');
 }
 
+// A socket drop shorter than this is routine (reconnect, tab resume), so it stays silent.
+const SOCKET_DOWN_CUE_MS = 5000;
+
+/** True once the realtime socket should be up but has been down for SOCKET_DOWN_CUE_MS. */
+function useSocketDownCue(): boolean {
+  const user = useAuthStore((state) => state.user);
+  const inFestival = useFestivalStore((state) => !!state.currentFestivalId && !!state.currentProfile);
+  const offline = useUIStore((state) => state.offlineMode);
+  const socketUp = useUIStore((state) => state.connected);
+  // useSocket only joins with a festival and a profile; offline has its own bar.
+  const expected = !!user && inFestival && !offline && !socketUp;
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    if (!expected) {
+      setDown(false);
+      return;
+    }
+    const timer = setTimeout(() => setDown(true), SOCKET_DOWN_CUE_MS);
+    return () => clearTimeout(timer);
+  }, [expected]);
+  return expected && down;
+}
+
 export default function Header() {
   const user = useAuthStore((state) => state.user);
   const location = useLocation();
@@ -37,10 +61,9 @@ export default function Header() {
   const lineupHref = useLineupHref();
   const desktopTabs = APP_SECTIONS.filter((section) => user || section.key !== 'more');
 
-  // Connection status — reflects real network state (uiStore.offlineMode, driven by
-  // useOffline and API failures), not the realtime socket: HTTP can work while the
-  // socket is down. Only shown when signed in and offline.
-  const connected = !useUIStore((state) => state.offlineMode);
+  // Realtime socket cue. Offline is the OfflineBanner's job, so this shows only when
+  // the network is up and the live-updates socket has stayed down.
+  const socketDown = useSocketDownCue();
 
   // Availability mirrors the captured install prompt so the button hides where
   // it would no-op (Firefox/Safari, or after a successful install).
@@ -79,16 +102,18 @@ export default function Header() {
               '[&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11 [&_a]:py-1.5',
             )}
           >
-            {user && !connected && (
-              <>
-                <span
-                  className="w-2 h-2 rounded-full shrink-0 bg-accent-amber shadow-[0_0_8px_var(--color-accent-amber)]"
-                  aria-hidden="true"
-                />
-                {/* The socket is down, not the network (the offline bar covers that), so the label says reconnecting. */}
-                <span className="type-micro text-accent-amber max-[480px]:sr-only">Reconnecting…</span>
-              </>
-            )}
+            {/* Always mounted so screen readers announce the text when it fills in. */}
+            <span role="status" className="flex items-center gap-2">
+              {socketDown && (
+                <>
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0 bg-accent-amber shadow-[0_0_8px_var(--color-accent-amber)]"
+                    aria-hidden="true"
+                  />
+                  <span className="type-micro text-accent-amber max-[480px]:sr-only">Live updates paused, reconnecting…</span>
+                </>
+              )}
+            </span>
             {/* Cap height 14 px (docs/brand/README.md). Under 480 px the right-hand controls leave under 100 px, so the mark drops and the name stays whole. */}
             <Link to="/" aria-label="FESTIE home" className="text-[inherit] no-underline gap-2">
               <BrandMark size={24} className="shrink-0 max-[480px]:hidden" />

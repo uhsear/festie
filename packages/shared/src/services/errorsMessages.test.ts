@@ -24,6 +24,14 @@ describe('mapErrorToUserMessage', () => {
     );
   });
 
+  it('rounds a long Retry-After up to minutes', () => {
+    expect(mapErrorToUserMessage(apiError(429, { retryAfter: '900' }))).toBe(
+      'Too many tries. Wait about 15 minutes and try again.',
+    );
+    expect(mapErrorToUserMessage(apiError(429, { retryAfter: '89' }))).toBe('Too many tries. Wait 89 seconds and try again.');
+    expect(mapErrorToUserMessage(apiError(429, { retryAfter: '90' }))).toBe('Too many tries. Wait about 2 minutes and try again.');
+  });
+
   it('maps a 429 with no delay and no reason to a moment', () => {
     expect(mapErrorToUserMessage(apiError(429, {}, ''))).toBe('Too many tries. Wait a moment and try again.');
   });

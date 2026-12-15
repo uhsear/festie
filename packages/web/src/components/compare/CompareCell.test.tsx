@@ -80,11 +80,35 @@ describe('CompareCell', () => {
     renderInTable(<CompareCell priority={undefined} onAdd={onAdd} label="Add X to my picks" />);
     screen.getByRole('button', { name: 'Add X to my picks' }).click();
     expect(onAdd).toHaveBeenCalled();
-    expect(screen.queryByText('—')).not.toBeInTheDocument();
+    expect(screen.queryByText('â€”')).not.toBeInTheDocument();
   });
 
   it('states "No pick" for screen readers on an empty cell', () => {
     renderInTable(<CompareCell priority={undefined} />);
     expect(screen.getByText('No pick')).toHaveClass('sr-only');
+  });
+
+  it('moves focus to the new badge after Add lands, so the keyboard user keeps their place', () => {
+    const onAdd = vi.fn();
+    const ui = (priority?: 'must') => (
+      <table>
+        <tbody>
+          <tr>
+            <CompareCell priority={priority} onAdd={onAdd} label="Add X to my picks" />
+          </tr>
+        </tbody>
+      </table>
+    );
+    const { rerender } = render(ui());
+    fireEvent.click(screen.getByRole('button', { name: 'Add X to my picks' }));
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    rerender(ui('must'));
+    expect(screen.getByText('Must')).toHaveFocus();
+  });
+
+  it('does not steal focus when a pick arrives from elsewhere', () => {
+    const { rerender } = render(<table><tbody><tr><CompareCell priority={undefined} /></tr></tbody></table>);
+    rerender(<table><tbody><tr><CompareCell priority="must" /></tr></tbody></table>);
+    expect(screen.getByText('Must')).not.toHaveFocus();
   });
 });

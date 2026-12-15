@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -17,11 +17,15 @@ vi.mock('@tanstack/react-router', () => ({
 // Mock auth store
 const mockAuthStore = vi.fn();
 let mockConnected = true;
+let mockOffline = false;
+let mockInFestival = true;
 const mockFestival = { scheduleView: null as string | null, sets: [], days: [], currentFestival: null };
 vi.mock('@festie/shared', () => ({
-  useFestivalStore: (selector: (s: typeof mockFestival) => unknown) => selector(mockFestival),
+  useFestivalStore: (selector: (s: typeof mockFestival & { currentFestivalId: string | null; currentProfile: unknown }) => unknown) =>
+    selector({ ...mockFestival, currentFestivalId: mockInFestival ? 'f1' : null, currentProfile: mockInFestival ? {} : null }),
   useAuthStore: (selector: (s: { user: unknown }) => unknown) => selector({ user: mockAuthStore() }),
-  useUIStore: (selector: (s: { offlineMode: boolean }) => unknown) => selector({ offlineMode: !mockConnected }),
+  useUIStore: (selector: (s: { offlineMode: boolean; connected: boolean }) => unknown) =>
+    selector({ offlineMode: mockOffline, connected: mockConnected }),
 }));
 
 vi.mock('@festie/shared/utils', async (importOriginal) => ({
@@ -53,11 +57,15 @@ import { useInboxStore } from '@festie/shared/stores/inboxStore';
 import { useUIStore as useRealUIStore } from '@festie/shared/stores/uiStore';
 import { useLocation } from '@tanstack/react-router';
 
+const PAUSED = 'Live updates paused, reconnecting…';
+
 describe('Header', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockAuthStore.mockReturnValue(null);
     mockConnected = true;
+    mockOffline = false;
+    mockInFestival = true;
     mockFestival.scheduleView = null;
     mockBadge.value = { count: 0, dot: false, label: null };
     useInboxStore.setState({ items: [], seenAt: null });
@@ -117,22 +125,50 @@ describe('Header', () => {
   it('hides the connection indicator while connected', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     render(<Header />);
-    expect(screen.queryByText('Reconnecting…')).not.toBeInTheDocument();
+    expect(screen.queryByText(PAUSED)).not.toBeInTheDocument();
   });
 
   it('hides the connection indicator for guests', () => {
     render(<Header />);
-    expect(screen.queryByText('Reconnecting…')).not.toBeInTheDocument();
+    expect(screen.queryByText(PAUSED)).not.toBeInTheDocument();
   });
 
-  it('shows a Reconnecting label next to a decorative dot when the socket is down, with no second offline cue', () => {
-    mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
-    mockConnected = false;
-    const { container } = render(<Header />);
-    expect(screen.getByText('Reconnecting…')).toBeInTheDocument();
-    expect(screen.queryByText('Offline')).not.toBeInTheDocument();
-    expect(container.querySelector('.animate-blink')).toBeNull();
-    expect(container.querySelector('[aria-hidden="true"].bg-accent-amber')).not.toBeNull();
+  describe('socket-down cue', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
+      mockConnected = false;
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('stays silent for a short drop, then shows the paused label in a live region', () => {
+      const { container } = render(<Header />);
+      act(() => void vi.advanceTimersByTime(4000));
+      expect(screen.queryByText(PAUSED)).not.toBeInTheDocument();
+      act(() => void vi.advanceTimersByTime(1500));
+      expect(within(screen.getByRole('status')).getByText(PAUSED)).toBeInTheDocument();
+      expect(screen.queryByText('Offline')).not.toBeInTheDocument();
+      expect(container.querySelector('[aria-hidden="true"].bg-accent-amber')).not.toBeNull();
+    });
+
+    it('stays silent while offline, signed out, or outside a festival', () => {
+      mockOffline = true;
+      const { unmount } = render(<Header />);
+      act(() => void vi.advanceTimersByTime(6000));
+      expect(screen.queryByText(PAUSED)).not.toBeInTheDocument();
+      unmount();
+      mockOffline = false;
+      mockInFestival = false;
+      const second = render(<Header />);
+      act(() => void vi.advanceTimersByTime(6000));
+      expect(screen.queryByText(PAUSED)).not.toBeInTheDocument();
+      second.unmount();
+      mockInFestival = true;
+      mockAuthStore.mockReturnValue(null);
+      render(<Header />);
+      act(() => void vi.advanceTimersByTime(6000));
+      expect(screen.queryByText(PAUSED)).not.toBeInTheDocument();
+    });
   });
 
   it('floats the Crew count over the tab padding, so Map and More do not shift when it appears', () => {
