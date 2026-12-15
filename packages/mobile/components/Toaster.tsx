@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { useSegments } from 'expo-router';
 import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,8 +19,10 @@ const TOAST_ICON = {
   warning: 'warning',
   error: 'alert-circle',
 } as const;
-// Clears the tab bar.
+// Clears the tab bar. Pushed screens have none, so they get the plain list cushion.
 const TAB_BAR_CLEARANCE = 72;
+// A toast stays card-sized on a tablet instead of spanning the screen.
+const TOAST_MAX_WIDTH = 480;
 
 // Android: an RN Modal is its own window above the root view, so the root host is hidden while a
 // sheet or dialog is open. Each open SheetShell/DialogShell mounts a ModalToastHost; the root host
@@ -96,7 +99,8 @@ function ToastCard({ toast, reduceMotion, passive = false }: { toast: Toast; red
 function ToastHost({ modal }: { modal: boolean }) {
   const toasts = useUIStore((s) => s.toasts);
   const modalHosts = useSyncExternalStore(subscribeModalHosts, getOpenModalHosts);
-  const bottom = useListBottomInset({ base: TAB_BAR_CLEARANCE });
+  const onTabs = useSegments()[0] === '(tabs)';
+  const bottom = useListBottomInset(onTabs ? { base: TAB_BAR_CLEARANCE } : {});
   const t = useTokens();
   const insets = useSafeAreaInsets();
   const styles = useStyles();
@@ -149,9 +153,12 @@ const useStyles = makeStyles((t) => ({
     position: 'absolute',
     left: t.spacing[4],
     right: t.spacing[4],
+    alignItems: 'center',
     gap: t.spacing[2],
   },
   card: {
+    width: '100%',
+    maxWidth: TOAST_MAX_WIDTH,
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[3],
