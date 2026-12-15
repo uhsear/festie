@@ -76,6 +76,18 @@ describe('usePushNotifications', () => {
     expect(result.current.keyError).toBe(false);
   });
 
+  it('stays checking until the subscription is known', async () => {
+    get.mockResolvedValue({ publicKey: 'BAAA' });
+    let resolveSub!: (v: unknown) => void;
+    getSubscription.mockReturnValue(new Promise((r) => { resolveSub = r; }));
+    const { result } = await freshHook();
+    await waitFor(() => expect(result.current.isSupported).toBe(true));
+    expect(result.current.checking).toBe(true);
+    await act(async () => resolveSub({ options: {}, endpoint: 'e' }));
+    await waitFor(() => expect(result.current.checking).toBe(false));
+    expect(result.current.subscribed).toBe(true);
+  });
+
   it('does not subscribe on auto-register when there is no subscription', async () => {
     get.mockResolvedValue({ publicKey: 'BAAA' });
     getSubscription.mockResolvedValue(null);

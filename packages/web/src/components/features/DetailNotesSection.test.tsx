@@ -1,6 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+const ro = vi.hoisted(() => ({ value: false }));
+vi.mock('@festie/shared/hooks', async (orig) => ({
+  ...(await orig<typeof import('@festie/shared/hooks')>()),
+  useFestivalReadOnly: () => ro.value,
+}));
+
 import DetailNotesSection from './DetailNotesSection';
 
 describe('DetailNotesSection', () => {
@@ -59,5 +66,24 @@ describe('DetailNotesSection', () => {
     render(<DetailNotesSection {...defaultProps} crewStatus="failed" onRetryCrew={onRetryCrew} />);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetryCrew).toHaveBeenCalledOnce();
+  });
+
+  it('read-only: dims the field, drops the placeholder and points to the read-only note', () => {
+    ro.value = true;
+    try {
+      render(<DetailNotesSection {...defaultProps} />);
+      const box = screen.getByLabelText(LABEL);
+      expect(box).toHaveAttribute('readonly');
+      expect(box).not.toHaveAttribute('placeholder');
+      expect(box).toHaveAccessibleDescription(/read-only/i);
+      expect(box.className).toContain('text-text-disabled');
+    } finally {
+      ro.value = false;
+    }
+  });
+
+  it('uses the shared 16px field style', () => {
+    render(<DetailNotesSection {...defaultProps} />);
+    expect(screen.getByLabelText(LABEL).className).toContain('text-base');
   });
 });

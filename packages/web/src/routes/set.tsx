@@ -21,7 +21,7 @@ export default function SetDeepLink() {
   const { setId } = useParams({ from: '/set/$setId' });
   const navigate = useNavigate();
   const { toast } = useToast();
-  const ran = useRef(false);
+  const ranFor = useRef<string | null>(null);
   const [failure, setFailure] = useState<'offline' | 'error' | null>(null);
   const [attempt, setAttempt] = useState(0);
   const alertRef = useRef<HTMLDivElement>(null);
@@ -32,8 +32,9 @@ export default function SetDeepLink() {
   }, [failure]);
 
   useEffect(() => {
-    if (ran.current) return;
-    ran.current = true;
+    if (ranFor.current === setId) return;
+    ranFor.current = setId;
+    setFailure(null);
     (async () => {
       let found = false;
       let failed: 'offline' | 'error' | null = null;
@@ -86,7 +87,7 @@ export default function SetDeepLink() {
           cta={{
             label: SET_SHEET_COPY.setLink.retry,
             onClick: () => {
-              ran.current = false;
+              ranFor.current = null;
               setFailure(null);
               setAttempt((n) => n + 1);
             },

@@ -104,10 +104,10 @@ export default function InboxView() {
                     className={`mt-2 h-2 w-2 shrink-0 rounded-full ${unread ? 'bg-accent-aqua' : 'bg-transparent'}`}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className={`block text-text-primary ${unread ? 'font-semibold' : 'font-medium'}`}>{item.title}</span>
+                    <span className={`block text-text-primary [overflow-wrap:anywhere] ${unread ? 'font-semibold' : 'font-medium'}`}>{item.title}</span>
                     <span className="block text-sm text-text-secondary [overflow-wrap:anywhere]">{item.body}</span>
                     {/* One meta line, the same shape on every row. */}
-                    <span className="block text-xs text-text-secondary">
+                    <span className="block text-xs text-text-secondary [overflow-wrap:anywhere]">
                       {[ago, item.festivalName].filter(Boolean).join(' · ')}
                     </span>
                   </span>

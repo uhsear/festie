@@ -1,6 +1,12 @@
 import { useFestivalReadOnly, type NoteSaveStatus } from '@festie/shared/hooks';
 import { NOTE_MAX_LENGTH, QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
+import { SET_SHEET_COPY } from '@festie/shared/constants';
+import { cn } from '../../lib/utils';
+import Textarea from '../ui/Textarea';
 import SectionLabel from './SectionLabel';
+
+/** An archived festival's notes read as inert: the disabled token pair and no focus glow. */
+export const READ_ONLY_FIELD = 'bg-bg-disabled text-text-disabled focus-visible:outline-0';
 
 interface Props {
   crewNote: string;
@@ -36,18 +42,20 @@ export default function DetailNotesSection({ crewNote, onCrewChange, crewStatus 
   const readOnly = useFestivalReadOnly();
   return (
     <div>
-      <SectionLabel as="h2" id="crew-notes-label" className="text-accent-aqua">
+      <SectionLabel as="h2" id="crew-notes-label">
         Crew note (your crew sees this)
       </SectionLabel>
-      <textarea
-        placeholder="Share a note with your crew…"
+      <Textarea
+        placeholder={readOnly ? undefined : 'Share a note with your crew…'}
         aria-labelledby="crew-notes-label"
-        className="w-full min-h-[80px] resize-y text-sm p-3 rounded-sm bg-bg-input border border-border-input text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+        aria-describedby={readOnly ? 'crew-notes-readonly' : undefined}
+        className={cn('min-h-[80px] resize-y', readOnly && READ_ONLY_FIELD)}
         value={crewNote}
         maxLength={NOTE_MAX_LENGTH}
         readOnly={readOnly}
         onChange={(e) => onCrewChange(e.target.value)}
       />
+      {readOnly && <span id="crew-notes-readonly" className="sr-only">{SET_SHEET_COPY.readOnlyNote}</span>}
       <NoteStatusLine status={crewStatus} onRetry={onRetryCrew} />
     </div>
   );

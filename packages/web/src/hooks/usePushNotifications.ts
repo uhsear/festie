@@ -7,7 +7,7 @@ type UnsupportedReason = 'browser' | 'ios-needs-install' | 'not-configured' | nu
 
 interface UsePushNotificationsReturn {
   isSupported: boolean;
-  /** True until the hook knows whether push is supported (the VAPID key request is in flight). */
+  /** True until the hook knows whether push is supported and whether this browser is subscribed. */
   checking: boolean;
   /** The VAPID key request failed for a reason other than 404 (offline, 5xx, 429). `retry` tries again. */
   keyError: boolean;
@@ -138,17 +138,22 @@ export function usePushNotifications(): UsePushNotificationsReturn {
         return;
       }
       if (cancelled) return;
-      setChecking(false);
       if (!key) {
+        setChecking(false);
         setIsSupported(false);
         setUnsupportedReason('not-configured');
         return;
       }
       setIsSupported(true);
       setUnsupportedReason(null);
-      const registration = await navigator.serviceWorker.ready;
-      const existing = await registration.pushManager.getSubscription();
-      if (!cancelled) setSubscribed(existing !== null);
+      // Stay "checking" until the subscription is known, so a subscribed user never sees "off" first.
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        const existing = await registration.pushManager.getSubscription();
+        if (!cancelled) setSubscribed(existing !== null);
+      } finally {
+        if (!cancelled) setChecking(false);
+      }
     })().catch(console.error);
     return () => {
       cancelled = true;
