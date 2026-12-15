@@ -256,7 +256,7 @@ describe('AdminArtistReview', () => {
     svc.fetchArtistReview.mockRejectedValueOnce(new Error('offline'));
     render();
     expect(await screen.findByText("Couldn't load the review queue")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('keeps the loaded queue and shows a retry banner when a refetch fails', async () => {

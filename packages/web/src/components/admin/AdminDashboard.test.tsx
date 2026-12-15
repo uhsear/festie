@@ -113,6 +113,6 @@ describe('AdminDashboard', () => {
     mockFetch.mockRejectedValue(new Error('boom'));
     renderDashboard();
     expect(await screen.findByText("Couldn't load the dashboard")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });

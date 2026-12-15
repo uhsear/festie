@@ -25,6 +25,7 @@ import { INPUT_CLASS } from './adminStyles';
 import Button from '../ui/Button';
 import { adminKeys, useArtistReview } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const PAGE_SIZE = 25;
 const MAX_BATCH_BYTES = 200_000;
@@ -357,7 +358,7 @@ export default function AdminArtistReview() {
         illustration="loadError"
         title="Couldn't load the review queue"
         description={mapErrorToUserMessage(queue.error, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void queue.refetch() }}
+        cta={{ label: RETRY_LABEL, onClick: () => void queue.refetch() }}
       />
     );
   } else if (queue.data.items.length === 0) {
@@ -411,7 +412,7 @@ export default function AdminArtistReview() {
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-text-danger">
             <span>Couldn't refresh the queue. What you see may be out of date.</span>
             <Button size="sm" variant="secondary" onClick={() => void queue.refetch()}>
-              Retry
+              {RETRY_LABEL}
             </Button>
           </div>
         ) : null}

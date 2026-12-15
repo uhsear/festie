@@ -107,7 +107,7 @@ describe('AdminArtistSuggestions', () => {
     svc.fetchArtistSuggestions.mockRejectedValueOnce(new Error('offline'));
     render();
     expect(await screen.findByText("Couldn't load the suggestions")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('reports a failed decision and reloads the list', async () => {

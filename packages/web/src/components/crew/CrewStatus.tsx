@@ -44,6 +44,7 @@ import {
 } from 'lucide-react';
 import { inputBase } from '../../lib/styles';
 import Select from '../ui/Select';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   crewId: string;
@@ -443,7 +444,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
           title="Couldn't load crew status"
           description={loadError}
           cta={{
-            label: 'Retry',
+            label: RETRY_LABEL,
             onClick: () => setReloadKey((k) => k + 1),
           }}
         />

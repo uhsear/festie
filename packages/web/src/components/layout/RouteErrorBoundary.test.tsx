@@ -113,7 +113,7 @@ describe('RouteErrorBoundary', () => {
     expect(screen.getAllByRole('heading')).toHaveLength(1);
     expect(container.querySelectorAll('p')).toHaveLength(1);
     expect(screen.getAllByRole('button')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
   });
 
   it('makes the route error the page h1, since it replaces the page body', () => {
@@ -126,7 +126,7 @@ describe('RouteErrorBoundary', () => {
     const resetFn = vi.fn();
     const error = new Error('Crash');
     render(<RouteErrorBoundary error={error} reset={resetFn} />);
-    await user.click(screen.getByRole('button', { name: /retry/i }));
+    await user.click(screen.getByRole('button', { name: /try again/i }));
     expect(resetFn).toHaveBeenCalledOnce();
   });
 
@@ -154,7 +154,7 @@ describe('RouteErrorBoundary', () => {
     const error = makeApiError('Network request failed', 0, { isNetworkError: true });
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
     expect(screen.getByText("Can't reach Festie")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
     // No "Back to the schedule" button for network errors
     expect(screen.queryByRole('button', { name: /back to the schedule/i })).not.toBeInTheDocument();
   });
@@ -183,7 +183,7 @@ describe('RouteErrorBoundary', () => {
     const error = makeApiError('Not Found', 404);
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
     expect(screen.getByRole('button', { name: /back to the schedule/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
   });
 
   it('navigates to / when Back to the schedule is clicked on 404', async () => {
@@ -212,7 +212,7 @@ describe('RouteErrorBoundary', () => {
   it('shows retry button for server errors', () => {
     const error = makeApiError('Internal Server Error', 503);
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
   });
 
   // ── Context message ──────────────────────────────────────────────────

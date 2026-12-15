@@ -26,6 +26,7 @@ import TextField from '../../components/TextField';
 import { ConfirmDialog, UserPicker, useNoticeScroll, useReauthPrompt } from '../../components/admin';
 import NoticeBanner from '../../components/admin/NoticeBanner';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 /**
  * Admin — Crew management. The native mirror of the web admin crew console
@@ -402,11 +403,11 @@ export default function AdminCrewsScreen() {
                     <View style={styles.inviteRow}>
                       <Text style={[styles.memberHint, styles.inviteText]}>Couldn't load members.</Text>
                       <Button
-                        label="Retry"
+                        label={RETRY_LABEL}
                         variant="ghost"
                         size="sm"
                         onPress={() => void loadCrewMembers(crew.id)}
-                        accessibilityLabel={`Retry loading members of ${crew.name}`}
+                        accessibilityLabel={`${RETRY_LABEL} loading members of ${crew.name}`}
                         style={styles.removeBtn}
                       />
                     </View>

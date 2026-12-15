@@ -110,7 +110,7 @@ describe('AdminCrews', () => {
     render(<AdminCrews />);
     expect(await screen.findByText("Couldn't load crews")).toBeInTheDocument();
     expect(screen.queryByText('No crews found')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Sunset Squad')).toBeInTheDocument();
     expect(mockFetchCrews).toHaveBeenCalledTimes(2);
   });
@@ -121,7 +121,7 @@ describe('AdminCrews', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'View Sunset Squad' }));
     expect(await screen.findByText("Couldn't load members.")).toBeInTheDocument();
     expect(screen.queryByText('No members.')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('bob')).toBeInTheDocument();
   });
 

@@ -22,6 +22,7 @@ import { festivalForCrew } from '../lib/crewFestival';
 import Button from './Button';
 import AppPressable from './AppPressable';
 import { Skeleton } from './Skeleton';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface CrewActivityProps {
   crewId: string;
@@ -165,7 +166,7 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
           <Text style={styles.empty} accessibilityRole="alert" accessibilityLiveRegion="polite">
             Couldn&apos;t load activity.
           </Text>
-          <Button label="Retry" variant="secondary" size="sm" onPress={fetchFeed} />
+          <Button label={RETRY_LABEL} variant="secondary" size="sm" onPress={fetchFeed} />
         </View>
       );
     }
@@ -196,7 +197,7 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
           <Text style={styles.empty} accessibilityRole="alert" accessibilityLiveRegion="polite">
             Couldn&apos;t refresh activity. Showing the last loaded list.
           </Text>
-          <Button label="Retry" variant="secondary" size="sm" onPress={fetchFeed} />
+          <Button label={RETRY_LABEL} variant="secondary" size="sm" onPress={fetchFeed} />
         </View>
       ) : null}
       {visible.map((it, idx) => {

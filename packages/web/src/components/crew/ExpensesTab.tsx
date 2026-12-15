@@ -50,6 +50,7 @@ import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { invalidateCrewMoney } from '../../lib/queryPersist';
 import { useRevealForm } from '../../hooks/useRevealForm';
 import Select from '../ui/Select';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 type RawExpense = CrewExpense;
 
@@ -326,7 +327,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
           illustration="offline"
           title="You're offline"
           description="Expenses load once you're back online."
-          cta={{ label: 'Retry', onClick: () => refetch() }}
+          cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
         />
       </div>
     );
@@ -344,7 +345,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
           illustration="loadError"
           title="Couldn't load expenses"
           description={loadErrorMessage(error, 'Something went wrong loading expenses.')}
-          cta={{ label: 'Retry', onClick: () => refetch() }}
+          cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
         />
       </div>
     );
@@ -356,7 +357,7 @@ export default function ExpensesTab({ crewId, members, currentUserId, readOnly =
         illustration="loadError"
         title="Couldn't load the crew currency"
         description="Amounts stay hidden until we know which currency this crew uses."
-        cta={{ label: 'Retry', onClick: () => refetchPlan() }}
+        cta={{ label: RETRY_LABEL, onClick: () => refetchPlan() }}
       />
     );
 

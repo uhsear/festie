@@ -21,6 +21,7 @@ import LoadingState from '../ui/LoadingState';
 import { SearchX } from 'lucide-react';
 import { ADMIN_QUERY_OPTIONS, adminKeys } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const PAGE_SIZE = 50;
 const DEBOUNCE_MS = 300;
@@ -241,7 +242,7 @@ export default function AdminAudit() {
           icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
           title="Couldn't load the audit log"
           description={mapErrorToUserMessage(error, 'Check your connection, then try again.')}
-          cta={{ label: 'Retry', onClick: () => void refetch() }}
+          cta={{ label: RETRY_LABEL, onClick: () => void refetch() }}
         />
       ) : !data ? (
         <LoadingState label="Loading audit log…" />

@@ -13,6 +13,7 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import Radio from '../ui/Radio';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   festivalId: string;
@@ -255,7 +256,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
           illustration="loadError"
           title="Couldn't load announcements"
           description={mapErrorToUserMessage(loadError, 'Check your connection, then try again.')}
-          cta={{ label: 'Retry', onClick: () => void reload() }}
+          cta={{ label: RETRY_LABEL, onClick: () => void reload() }}
         />
       ) : items.length === 0 ? (
         <p className="text-sm text-text-muted">{COPY.listEmpty}</p>

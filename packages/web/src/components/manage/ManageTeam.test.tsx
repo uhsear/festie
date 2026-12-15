@@ -233,7 +233,7 @@ describe('ManageTeam', () => {
   it('offers Retry when the team cannot load', async () => {
     mockGet.mockRejectedValueOnce(new Error('network'));
     render();
-    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Sam')).toBeInTheDocument();
   });
 });

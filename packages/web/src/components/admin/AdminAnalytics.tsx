@@ -13,6 +13,7 @@ import FestivalStats from './FestivalStats';
 import AdminGrowth from './AdminGrowth';
 import { ADMIN_QUERY_OPTIONS, adminKeys } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 /**
  * Analytics dashboard: named questions, funnel and true totals.
@@ -48,7 +49,7 @@ function AnalyticsDashboard() {
         <EmptyState
           title="Couldn't load analytics"
           description={mapErrorToUserMessage(error, 'Check your connection, then try again.')}
-          cta={{ label: 'Retry', onClick: () => void refetch() }}
+          cta={{ label: RETRY_LABEL, onClick: () => void refetch() }}
         />
         {festival && (
           <div className="text-center">

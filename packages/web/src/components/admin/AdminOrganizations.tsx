@@ -23,6 +23,7 @@ import { useAdminSearch, type AdminSearch } from './useAdminSearch';
 import AdminOrganizationDetail from './AdminOrganizationDetail';
 import AdminReviewQueue from './AdminReviewQueue';
 import AdminArtistSuggestions from './AdminArtistSuggestions';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 type Section = NonNullable<AdminSearch['section']>;
 
@@ -224,7 +225,7 @@ export default function AdminOrganizations() {
                 icon={<SearchX className="h-9 w-9" aria-hidden="true" />}
                 title="Couldn't load organizations"
                 description={mapErrorToUserMessage(orgs.error, 'Check your connection, then try again.')}
-                cta={{ label: 'Retry', onClick: () => void orgs.refetch() }}
+                cta={{ label: RETRY_LABEL, onClick: () => void orgs.refetch() }}
               />
             ) : visible.length === 0 ? (
               <EmptyState

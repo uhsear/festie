@@ -29,6 +29,7 @@ import { useUndoableRemove } from './useUndoableRemove';
 import { loadErrorMessage } from './loadErrorMessage';
 import { useRevealForm } from '../../hooks/useRevealForm';
 import { Car, MapPin, Pencil, Plus, Trash2, Users, X } from 'lucide-react';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const RIDES_LOAD_FAILED = 'Something went wrong loading rides.';
 
@@ -354,7 +355,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = fa
           title={offlineMode ? "You're offline" : "Couldn't load rides"}
           description={offlineMode ? 'Rides loads once you\'re back online.' : loadError}
           cta={{
-            label: 'Retry',
+            label: RETRY_LABEL,
             onClick: () => setReloadKey((k) => k + 1),
           }}
         />

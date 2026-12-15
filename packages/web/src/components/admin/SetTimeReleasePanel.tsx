@@ -22,6 +22,7 @@ import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   festivalId: string;
@@ -98,7 +99,7 @@ export default function SetTimeReleasePanel({ festivalId, refreshKey = 0, onLoad
       <EmptyState
         title="Couldn't load set-time alerts"
         description={mapErrorToUserMessage(loadError, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void reload() }}
+        cta={{ label: RETRY_LABEL, onClick: () => void reload() }}
       />
     );
   }
@@ -141,10 +142,10 @@ export default function SetTimeReleasePanel({ festivalId, refreshKey = 0, onLoad
                     type="button"
                     className={releaseButton}
                     disabled={busy}
-                    aria-label={`${state === 'stuck' ? 'Retry' : 'Send alert'} for ${row.date}`}
+                    aria-label={`${state === 'stuck' ? RETRY_LABEL : 'Send alert'} for ${row.date}`}
                     onClick={() => open(row, state === 'stuck')}
                   >
-                    {state === 'stuck' ? 'Retry' : 'Send alert'}
+                    {state === 'stuck' ? RETRY_LABEL : 'Send alert'}
                   </button>
                 )}
               </li>
