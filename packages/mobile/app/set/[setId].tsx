@@ -62,6 +62,7 @@ import {
   setDetailStageName,
   whoGoingTitle,
   NAMELESS_CREW_MEMBER,
+  NOTE_MAX_LENGTH,
   type ReminderPermission,
 } from '@festie/shared/utils';
 import type { Priority } from '@festie/shared/types';
@@ -899,7 +900,9 @@ export default function SetDetailScreen() {
                     Your note
                   </Text>
                   <TextInput
-                    style={styles.noteInput}
+                    style={[styles.noteInput, readOnly && { opacity: 0.6 }]}
+                    editable={!readOnly}
+                    maxLength={NOTE_MAX_LENGTH}
                     value={personal.value}
                     onChangeText={personal.setValue}
                     placeholder='Private note, e.g. "meet at the rail"'
@@ -907,7 +910,7 @@ export default function SetDetailScreen() {
                     multiline
                     accessibilityLabel="Personal note"
                   />
-                  <NoteStatus status={personal.status} onRetry={personal.retry} />
+                  <NoteStatus status={personal.status} onRetry={personal.retry} noteLabel="personal" />
                 </>
               ) : null}
             </View>
@@ -1110,7 +1113,9 @@ export default function SetDetailScreen() {
               Crew note (your crew sees this)
             </Text>
             <TextInput
-              style={styles.noteInput}
+              style={[styles.noteInput, readOnly && { opacity: 0.6 }]}
+              editable={!readOnly}
+              maxLength={NOTE_MAX_LENGTH}
               value={crew.value}
               onChangeText={crew.setValue}
               placeholder="Share a note with your crew…"
@@ -1118,7 +1123,7 @@ export default function SetDetailScreen() {
               multiline
               accessibilityLabel="Crew note"
             />
-            <NoteStatus status={crew.status} onRetry={crew.retry} />
+            <NoteStatus status={crew.status} onRetry={crew.retry} noteLabel="crew" />
           </View>
         ) : null}
       </ScrollView>
