@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from '../AppPressable';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { fetchAdminPickInsight } from '@festie/shared/services';
@@ -86,7 +87,7 @@ export default function PickInsight({ festivalId, refreshToken }: { festivalId: 
                 {"Couldn't load clashing picks."}
               </Text>
             </View>
-            <TouchableOpacity
+            <AppPressable
               onPress={() => setRetry((n) => n + 1)}
               style={styles.retryBtn}
               accessibilityRole="button"
@@ -95,7 +96,7 @@ export default function PickInsight({ festivalId, refreshToken }: { festivalId: 
               <Text style={styles.retryText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 Retry
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           </View>
         ) : !data ? (
           <View style={styles.row}>
@@ -132,7 +133,7 @@ export default function PickInsight({ festivalId, refreshToken }: { festivalId: 
           ))
         )}
       </View>
-      <TouchableOpacity
+      <AppPressable
         onPress={handleExport}
         disabled={!data || exporting}
         style={[styles.exportBtn, (!data || exporting) && styles.exportBtnDisabled]}
@@ -144,7 +145,7 @@ export default function PickInsight({ festivalId, refreshToken }: { festivalId: 
         <Text style={styles.exportText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {exporting ? 'Exporting…' : 'Export picks per set'}
         </Text>
-      </TouchableOpacity>
+      </AppPressable>
       {exportError ? (
         <Text style={styles.exportError} accessibilityRole="alert" accessibilityLiveRegion="polite">
           {exportError}

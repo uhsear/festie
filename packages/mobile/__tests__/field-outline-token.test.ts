@@ -16,7 +16,6 @@ const FIELD_STYLES: Record<string, string[]> = {
   'app/admin/artists.tsx': ['search'],
   'app/admin/audit.tsx': ['input'],
   'app/admin/crews.tsx': ['search'],
-  'components/admin/ArtistMergePanel.tsx': ['input'],
   'components/CrewRides.tsx': ['input'],
   'components/CrewMeetingPoints.tsx': ['input'],
   'components/RatingButtons.tsx': ['memoryInput'],

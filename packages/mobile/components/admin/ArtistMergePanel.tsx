@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
 import {
   ARTIST_CHANGED,
   artistTitle,
@@ -15,7 +15,9 @@ import {
 } from '@festie/shared/services';
 import { ApiClientError } from '@festie/shared/services/api';
 import type { AdminArtistRow, ArtistUse, MergeField, MergeSelection } from '@festie/shared/services';
-import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
+import { makeStyles, typeStyle } from '../../hooks/useTokens';
+import AppPressable from '../AppPressable';
+import TextField from '../TextField';
 import ConfirmDialog from './ConfirmDialog';
 import { useReauthPrompt } from './ReauthDialog';
 
@@ -40,7 +42,6 @@ const appearances = (use: ArtistUse) => use.counts.sets + use.counts.lineupEntri
  * asks to confirm and then for a recent password check.
  */
 export default function ArtistMergePanel({ artist, suggested = [], onMerged, onStale, onClose }: ArtistMergePanelProps) {
-  const t = useTokens();
   const styles = useStyles();
   const { ask, reauthDialog } = useReauthPrompt();
   const [query, setQuery] = useState(artist.name);
@@ -126,7 +127,7 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
   };
 
   const radio = (label: string, selected: boolean, onPress: () => void, a11y: string) => (
-    <TouchableOpacity
+    <AppPressable
       key={a11y}
       onPress={onPress}
       style={styles.radioRow}
@@ -137,26 +138,24 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
     >
       <View style={[styles.radio, selected ? styles.radioOn : null]} />
       <Text style={styles.radioText}>{label}</Text>
-    </TouchableOpacity>
+    </AppPressable>
   );
 
   return (
     <View style={styles.panel} accessibilityLabel={`Merge ${artist.name}`}>
       <View style={styles.headRow}>
         <Text style={styles.title}>{`Merge ${artistTitle(artist)} with…`}</Text>
-        <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Cancel merge" style={styles.textBtn}>
+        <AppPressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Cancel merge" style={styles.textBtn}>
           <Text style={styles.linkText}>Cancel</Text>
-        </TouchableOpacity>
+        </AppPressable>
       </View>
 
       {!other ? (
         <>
-          <TextInput
-            style={styles.input}
+          <TextField
             value={query}
             onChangeText={setQuery}
             placeholder="Search by name"
-            placeholderTextColor={t.colors.text.placeholder}
             autoCapitalize="none"
             autoCorrect={false}
             accessibilityLabel="Search for the other artist"
@@ -165,7 +164,7 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
           {!searching && candidates.length === 0 ? <Text style={styles.hint}>No other artist matches.</Text> : null}
           {candidates.length > 20 ? <Text style={styles.hint}>{`Showing 20 of ${candidates.length}. Type more of the name.`}</Text> : null}
           {candidates.slice(0, 20).map((row) => (
-            <TouchableOpacity
+            <AppPressable
               key={row.id}
               onPress={() => void choose(row)}
               disabled={busy}
@@ -175,7 +174,7 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
               accessibilityLabel={`Merge with ${artistTitle(row)}`}
             >
               <Text style={styles.pickText}>{artistTitle(row)}</Text>
-            </TouchableOpacity>
+            </AppPressable>
           ))}
         </>
       ) : null}
@@ -209,7 +208,7 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
           ))}
           <Text style={styles.preview}>{preview}</Text>
           <View style={styles.headRow}>
-            <TouchableOpacity
+            <AppPressable
               onPress={() => setConfirming(true)}
               disabled={busy}
               style={[styles.dangerBtn, busy ? styles.btnDisabled : null]}
@@ -219,8 +218,8 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
               accessibilityState={{ busy, disabled: busy }}
             >
               <Text style={styles.dangerBtnText}>{busy ? 'Merging…' : 'Merge'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+            </AppPressable>
+            <AppPressable
               onPress={() => {
                 setOther(null);
                 setUses(null);
@@ -231,7 +230,7 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
               accessibilityLabel="Pick another artist"
             >
               <Text style={styles.linkText}>Pick another artist</Text>
-            </TouchableOpacity>
+            </AppPressable>
           </View>
         </>
       ) : null}
@@ -271,14 +270,6 @@ const useStyles = makeStyles((t) => ({
   hint: { ...typeStyle('caption'), color: t.colors.text.muted },
   preview: { ...typeStyle('caption'), color: t.colors.text.secondary },
   error: { ...typeStyle('caption'), color: t.colors.text.danger },
-  input: {
-    minHeight: 44,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[3],
-    color: t.colors.text.primary,
-  },
   pickBtn: {
     minHeight: 44,
     paddingHorizontal: t.spacing[3],
