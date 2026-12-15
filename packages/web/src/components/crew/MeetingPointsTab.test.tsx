@@ -179,7 +179,7 @@ const mockRefetchPast = vi.fn();
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => {
     rq.idx = 0;
-    return { invalidateQueries: mockInvalidateQueries };
+    return { invalidateQueries: mockInvalidateQueries, getQueryData: vi.fn(), setQueryData: vi.fn() };
   },
   useQuery: (opts: { queryKey: string[] }) =>
     opts.queryKey[0] === 'meeting-points-past'

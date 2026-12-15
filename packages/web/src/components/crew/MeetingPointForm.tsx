@@ -135,7 +135,7 @@ export default function MeetingPointForm({
     />
     {festivalTimeZone && (
       <p id={festivalTimeId} className="text-xs text-text-muted -mt-1">
-        Festival time
+        {crewFormCopy.ride.festivalTime}
       </p>
     )}
 

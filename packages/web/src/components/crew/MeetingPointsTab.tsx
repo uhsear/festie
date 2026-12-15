@@ -338,11 +338,28 @@ export default function MeetingPointsTab({
         return next;
       });
     setBusy(true);
+    // Show the RSVP at once; the catch restores the snapshot.
+    const previous = qc.getQueryData<CrewMeetingPoint[]>(['meeting-points', crewId]);
+    qc.setQueryData<CrewMeetingPoint[]>(['meeting-points', crewId], (old) =>
+      old?.map((m) =>
+        m.id === p.id
+          ? {
+              ...m,
+              coming: on
+                ? [...(m.coming ?? []).filter((id) => id !== currentUserId), currentUserId]
+                : (m.coming ?? []).filter((id) => id !== currentUserId),
+            }
+          : m,
+      ),
+    );
     useCrewStore
       .getState()
       .setMeetingPointComing(crewId, p.id, currentUserId, on)
       .then(() => qc.invalidateQueries({ queryKey: ['meeting-points', crewId] }))
-      .catch((e) => toastError(e, "Couldn't update your RSVP. Try again."))
+      .catch((e) => {
+        qc.setQueryData(['meeting-points', crewId], previous);
+        toastError(e, "Couldn't update your RSVP. Try again.");
+      })
       .finally(() => setBusy(false));
   }
 
