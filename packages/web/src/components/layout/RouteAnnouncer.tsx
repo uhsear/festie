@@ -32,6 +32,9 @@ const ROUTE_TITLES: Record<string, { page: string; festival: boolean }> = {
   '/forgot-password': { page: 'Forgot password', festival: false },
 };
 
+// These routes set their own title once their data loads (owner name, festival), so the announcer must not overwrite it.
+const OWN_TITLE_PATHS = new Set(['/p', '/friend-picks']);
+
 export function routeTitle(pathname: string): { page: string; festival: boolean } {
   if (pathname.startsWith('/set/')) return { page: 'Set', festival: true };
   return ROUTE_TITLES[pathname] ?? { page: 'Page not found', festival: false };
@@ -45,6 +48,7 @@ export default function RouteAnnouncer() {
   const firstRun = useRef(true);
 
   useEffect(() => {
+    if (OWN_TITLE_PATHS.has(pathname)) return;
     const { page, festival } = routeTitle(pathname);
     document.title = festival && festivalName ? `${page} · ${festivalName} · Festie` : `${page} · Festie`;
   }, [pathname, festivalName]);

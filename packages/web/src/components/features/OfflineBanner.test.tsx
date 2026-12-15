@@ -145,8 +145,38 @@ describe('OfflineBanner', () => {
     expect(busy).toBeDisabled();
     expect(busy).toHaveAttribute('aria-busy', 'true');
     release();
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith("Still can't reach the server. Your changes are safe.", 'info', 5000));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith("Still can't reach the server. Your changes are safe. They send on their own when it's back.", 'info', 5000));
     expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled();
+  });
+
+  it('announces "Back online" in the same live region when offline ends with nothing failed, then clears', async () => {
+    setStoreState({ offlineMode: true, pendingSync: 2 });
+    const { rerender } = render(<OfflineBanner />);
+    const region = screen.getByRole('status');
+    setStoreState({ offlineMode: false, pendingSync: 0 });
+    rerender(<OfflineBanner />);
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region).toHaveTextContent('Back online. All changes synced.');
+    await waitFor(() => expect(region).toBeEmptyDOMElement(), { timeout: 4000 });
+  });
+
+  it('does not announce recovery on first render or when a failure remains', () => {
+    setStoreState({ offlineMode: false, pendingSync: 0 });
+    const { rerender } = render(<OfflineBanner />);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    setStoreState({ offlineMode: true });
+    rerender(<OfflineBanner />);
+    setStoreState({ offlineMode: false, failedSync: [failedItem()] });
+    rerender(<OfflineBanner />);
+    expect(screen.queryByText(/Back online/)).not.toBeInTheDocument();
+  });
+
+  it('hides the syncing dot from assistive tech and stops its pulse under reduced motion', () => {
+    setStoreState({ offlineMode: false, pendingSync: 1 });
+    const { container } = render(<OfflineBanner />);
+    const dot = container.querySelector('.animate-pulse');
+    expect(dot).toHaveAttribute('aria-hidden', 'true');
+    expect(dot).toHaveClass('motion-reduce:animate-none');
   });
 
   it('stays quiet after Sync now when the pending count dropped', async () => {

@@ -459,9 +459,14 @@ let _draining = false;
  *                          An edge 5xx counts toward MAX_EDGE_RETRIES, then is surfaced like a failure.
  *  - transient 5xx      -> leave in queue, skip to the next entry
  */
-export async function drainQueue(): Promise<void> {
-  if (_draining || isOffline()) return;
+export async function drainQueue(): Promise<DrainResult> {
+  if (_draining) return { busy: true, deferredUntil: null };
+  if (isOffline()) return { busy: false, deferredUntil: null };
   _draining = true;
+  let deferredUntil: number | null = null;
+  const defer = (at: number) => {
+    deferredUntil = deferredUntil === null ? at : Math.min(deferredUntil, at);
+  };
   try {
     const snapshot = (await withQueueLock(() => readQueue())).sort((a, b) => a.createdAt - b.createdAt);
     // Entries that stay queued after a transient or rate-limited failure. Their children still
@@ -471,6 +476,7 @@ export async function drainQueue(): Promise<void> {
       // Re-read: an earlier entry's temp-id remap may have rewritten this one since the snapshot.
       const m = (await withQueueLock(() => readQueue())).find((q) => q.clientId === queued.clientId) ?? queued;
       if ((m.notBefore ?? 0) > Date.now()) {
+        defer(m.notBefore!);
         unsent.add(m.clientId);
         continue;
       }
@@ -518,6 +524,7 @@ export async function drainQueue(): Promise<void> {
           // Transient: wait out Retry-After, no retry consumed (7-day age-out still bounds it).
           const waitMs = parseRetryAfterMs((err as { retryAfter?: number | string | null }).retryAfter) ?? DEFAULT_RATE_LIMIT_WAIT_MS;
           await patchQueued(m.clientId, { notBefore: Date.now() + waitMs });
+          defer(Date.now() + waitMs);
           unsent.add(m.clientId);
         } else if (outcome === 'hold-network' || outcome === 'hold-edge') {
           // Weak signal, not a server verdict (an edge 5xx means the origin is down): keep the
@@ -556,6 +563,27 @@ export async function drainQueue(): Promise<void> {
   } finally {
     _draining = false; // eslint-disable-line require-atomic-updates -- module-level flag, not a real race
   }
+  return { busy: false, deferredUntil };
+}
+
+/** What a drain pass found, so Sync now can say why nothing left the queue. */
+export interface DrainResult {
+  /** Another drain was already running, so this call did nothing. */
+  busy: boolean;
+  /** Epoch ms when the earliest rate-limited entry may be retried, or null when none waits. */
+  deferredUntil: number | null;
+}
+
+export const SYNC_RECOVERED_COPY = 'Back online. All changes synced.';
+
+/** The toast for a Sync now tap that left the queue unchanged. One wording for web and mobile. */
+export function syncNowCopy(result: DrainResult | null | undefined, now = Date.now()): string {
+  if (result?.busy) return 'Already syncing. Hang on.';
+  if (result?.deferredUntil != null) {
+    const seconds = Math.max(1, Math.ceil((result.deferredUntil - now) / 1000));
+    return `The server asked us to wait. Retrying in ${seconds} second${seconds === 1 ? '' : 's'}. Your changes are safe.`;
+  }
+  return "Still can't reach the server. Your changes are safe. They send on their own when it's back.";
 }
 
 /**

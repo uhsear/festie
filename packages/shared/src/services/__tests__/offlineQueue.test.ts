@@ -24,6 +24,7 @@ import { api, ApiClientError } from '../api';
 import {
   enqueueMutation,
   drainQueue,
+  syncNowCopy,
   refreshPendingCount,
   retryFailed,
   registerCreateReconciler,
@@ -383,6 +384,22 @@ describe('offlineQueue', () => {
       vi.mocked(api.put).mockClear();
       await drainQueue();
       expect(api.put).not.toHaveBeenCalled(); // still backing off
+    });
+
+    it('reports a rate-limited entry as deferred and a concurrent call as busy', async () => {
+      seed([makeMutation({ clientId: 'a' })]);
+      vi.mocked(api.put).mockRejectedValue(Object.assign(new ApiClientError('Slow down', 429), { retryAfter: '60' }));
+      const first = drainQueue();
+      const concurrent = await drainQueue();
+      expect(concurrent).toEqual({ busy: true, deferredUntil: null });
+      const result = await first;
+      expect(result.busy).toBe(false);
+      expect(result.deferredUntil).toBeGreaterThan(Date.now() + 50_000);
+      // Entry still waits out its window: the next pass defers it again without sending.
+      expect((await drainQueue()).deferredUntil).toBe(result.deferredUntil);
+      expect(syncNowCopy(concurrent)).toBe('Already syncing. Hang on.');
+      expect(syncNowCopy({ busy: false, deferredUntil: Date.now() + 30_000 })).toMatch(/Retrying in 30 seconds\. Your changes are safe\./);
+      expect(syncNowCopy({ busy: false, deferredUntil: null })).toMatch(/Still can't reach the server/);
     });
 
     it('holds a child of a create that failed transiently, then replays it against the real id', async () => {

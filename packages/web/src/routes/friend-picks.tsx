@@ -174,8 +174,8 @@ function FriendPicksInner() {
   }, [userTicks, comparison]);
 
   useEffect(() => {
-    if (!payload) return;
-    document.title = `${payload.username}'s ${payload.festivalName} picks · Festie`;
+    // RouteAnnouncer leaves this route's title alone, so set the generic one until the payload loads.
+    document.title = payload ? `${payload.username}'s ${payload.festivalName} picks · Festie` : 'Friend picks · Festie';
   }, [payload]);
 
   const scrolled = useRef(false);

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { encodePlanSnapshot } from '@festie/shared/utils';
 
 const apiGet = vi.fn();
@@ -421,5 +423,16 @@ describe('PlanSnapshotPage', () => {
       expect(screen.getByText(/You haven't joined Snap Fest yet/)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Open Snap Fest' })).toHaveAttribute('href', '/cards');
     });
+  });
+});
+
+describe('font-size tokens', () => {
+  it('uses only var(--font-size-N) tokens that theme.generated.css defines', () => {
+    const theme = readFileSync(resolve(process.cwd(), 'src/styles/theme.generated.css'), 'utf8');
+    const defined = new Set([...theme.matchAll(/(--font-size-\d+):/g)].map((m) => m[1]));
+    const source = readFileSync(resolve(process.cwd(), 'src/routes/plan-snapshot.tsx'), 'utf8');
+    const used = [...source.matchAll(/var\((--font-size-\d+)\)/g)].map((m) => m[1]!);
+    expect(used.length).toBeGreaterThan(0);
+    for (const token of used) expect(defined.has(token), token).toBe(true);
   });
 });

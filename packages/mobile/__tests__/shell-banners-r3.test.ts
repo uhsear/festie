@@ -105,7 +105,12 @@ describe('connection banners (design sweep r4)', () => {
   });
   it('marks Sync now busy and tells the user when nothing synced', () => {
     expect(bar).toContain('accessibilityState={{ disabled: flushing, busy: flushing }}');
-    expect(bar).toContain("Still can't reach the server. Your changes are safe.");
+    expect(bar).toContain('offlineQueue.syncNowCopy(result)');
+  });
+  it('uses AppPressable for every bar and sheet control, and tracks retrying rows by id', () => {
+    expect(bar).not.toContain('TouchableOpacity');
+    expect(bar).toContain('retryingIds.has(item.clientId)');
+    expect(bar).toContain('SYNC_RECOVERED_COPY');
   });
   it('leaves the scrim to SheetShell, which hides it from the screen-reader order, so only one control is named Close', () => {
     expect(bar).toContain('<SheetShell');
