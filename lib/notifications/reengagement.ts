@@ -226,7 +226,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     const deepLink = `${appOrigin(config)}/wrap?festival=${encodeURIComponent(festivalId)}`;
     const pushSent = await pushFanout(fresh, () => ({
       type: 'wrap_ready',
-      title: festival.name ? `${festival.name}: your Festival Wrap is ready` : 'Your Festival Wrap is ready',
+      title: festival.name ? `${festival.name}: your Wrap is ready` : 'Your Wrap is ready',
       body: 'Relive your top sets and crew superlatives.',
       data: { festivalId, eventKey, deepLink },
     }));

@@ -136,9 +136,9 @@ const EMAIL_HEADER_URL = 'https://festie.us/icons/email-header.png';
 
 // `footer` is overridable because a security alert must not close with "you can
 // safely ignore this email" directly under "change your password immediately".
-function _wrapTemplate(title: any, bodyHtml: any, footer = "If you didn't request this, you can safely ignore this email.") {
+function _wrapTemplate(title: any, bodyHtml: any, footer = "If you didn't request this, you can safely ignore this email.", preheaderText?: string) {
   const c = emailColors;
-  const preheader = _preheader(bodyHtml);
+  const preheader = preheaderText ? escapeHtml(preheaderText) : _preheader(bodyHtml);
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>Festie: ${title}</title><style>.fb a{color:${c.accent}}</style></head>
@@ -208,7 +208,8 @@ export async function sendPasswordResetEmail({ to, username, resetUrl, config, l
     ${_buttonHtml(resetUrl, 'Reset password')}
     ${_urlFallback(resetUrl)}`;
 
-  const html = _wrapTemplate('Reset your password', bodyHtml);
+  // Explicit preheader: the first paragraph holds the username, which must not show in an inbox preview.
+  const html = _wrapTemplate('Reset your password', bodyHtml, undefined, `Choose a new password. This link expires in ${minutes}.`);
   const text = `Your username is ${username}.\n\nWe received a request to reset your Festie password.\n\nReset your password: ${resetUrl}\n\nThis link expires in ${minutes}.\n\nIf you didn't request this, you can safely ignore this email.`;
 
   return sendEmail({ to, subject: 'Reset your Festie password', html, text, config, log, _client, type: 'password_reset', redis, dedupe: false });
@@ -278,12 +279,13 @@ export async function sendEmailChangeNoticeEmail({ to, resetUrl, config, log, _c
       : 'If this was not you, change your password immediately. Your session may be compromised. Changing it cancels the pending change and signs every device out.',
   ];
   let bodyHtml = lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ');
-  let text = lines.join('\n\n');
+  // The HTML line points at a button; a plain-text reader has a link instead.
+  const textLines = resetUrl ? [...lines.slice(0, 2), `If this was not you, open this link to set a new password: ${resetUrl}\nThat cancels the change and signs out every device. This link expires in ${_hoursText(config)}.`] : lines;
+  const text = textLines.join('\n\n');
   if (resetUrl) {
     bodyHtml += `\n    ${_buttonHtml(resetUrl, "This wasn't me")}\n    ${_urlFallback(resetUrl)}`;
-    text += `\n\nThis wasn't me: ${resetUrl}`;
   }
-  const html = _wrapTemplate('Security alert', bodyHtml, SECURITY_FOOTER);
+  const html = _wrapTemplate('Security alert', bodyHtml, SECURITY_FOOTER, 'Someone asked to change the email on your Festie account.');
   return sendEmail({
     to,
     subject: 'Security alert: Festie email change requested',
@@ -308,7 +310,7 @@ export async function sendEmailChangedEmail({ to, config, log, _client }: any) {
     'If this was not you, write to support@festie.us right away.',
   ];
   const bodyHtml = lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ');
-  const html = _wrapTemplate('Security alert', bodyHtml, SECURITY_FOOTER);
+  const html = _wrapTemplate('Security alert', bodyHtml, SECURITY_FOOTER, 'The email on your Festie account was changed.');
   return sendEmail({
     to,
     subject: 'Your Festie email was changed',
@@ -397,7 +399,6 @@ export async function sendOrganizationMemberEmail({ to, organizationName: stored
   const lines = [
     `You were added to ${organizationName} on Festie as ${role === 'viewer' ? 'a viewer' : `an ${role}`}.`,
     'Sign in with this email address, or create an account with it and confirm it. Then open Manage to see the festivals of your team.',
-    'Manage your festival at festie.us/manage on a laptop or phone browser.',
   ];
   const url = `${_origin(config)}/manage`;
   const bodyHtml = `${lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ')}
@@ -478,15 +479,15 @@ function _marketingPrep(type: string, userId: any, config: any, log: any) {
 function _reengagementFooter(label: string, config: any, prep: { url: string; address: string }) {
   const settings = `${_origin(config)}/account`;
   return {
-    html: `You get this email because "${label}" is on in your Festie notification settings. <a href="${prep.url}" style="color:${emailColors.textMuted}">Unsubscribe</a> in one click, or change your <a href="${settings}" style="color:${emailColors.textMuted}">notification settings</a>.<br>${escapeHtml(prep.address)}`,
-    text: `You get this email because "${label}" is on in your Festie notification settings. Unsubscribe in one click: ${prep.url}
+    html: `You get this email because "${label}" is on in your Festie notification settings. <a href="${prep.url}" style="color:${emailColors.textMuted}">Unsubscribe from lineup, crew and Wrap emails</a> in one click, or change your <a href="${settings}" style="color:${emailColors.textMuted}">notification settings</a>.<br>${escapeHtml(prep.address)}`,
+    text: `You get this email because "${label}" is on in your Festie notification settings. Unsubscribe from lineup, crew and Wrap emails in one click: ${prep.url}
 Notification settings: ${settings}
 ${prep.address}`,
   };
 }
 
 /**
- * "Your Festival Wrap is ready" — deep-links to /wrap for the finished festival.
+ * "Your Wrap is ready" — deep-links to /wrap for the finished festival.
  */
 export async function sendWrapReadyEmail({ to, userId, username, festivalName, festivalId, config, log, _client, redis }: any) {
   const prep = _marketingPrep('wrap_ready', userId, config, log);
@@ -495,15 +496,16 @@ export async function sendWrapReadyEmail({ to, userId, username, festivalName, f
   const wrapUrl = `${origin}/wrap${festivalId ? `?festival=${encodeURIComponent(festivalId)}` : ''}`;
   // With no festival name the sentence cannot start with it, so the name lines are left out.
   const lead = festivalName ? `${festivalName} wrapped up. ` : '';
+  const leadHtml = festivalName ? `<strong style="color:${emailColors.text}">${escapeHtml(festivalName)}</strong> wrapped up. ` : '';
   const bodyHtml = `
     <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">${escapeHtml(lead)}Your Wrap is ready: top sets, crew superlatives and your numbers.</p>
+    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">${leadHtml}Your Wrap is ready: top sets, crew superlatives and your numbers.</p>
     ${_buttonHtml(wrapUrl, 'Open your Wrap')}
     ${_urlFallback(wrapUrl)}`;
   const footer = _reengagementFooter('Wrap and rating nudges', config, prep);
-  const html = _wrapTemplate('Your Festival Wrap', bodyHtml, footer.html);
-  const text = `Hey ${username || 'there'},\n\n${lead}Your Wrap is ready.\n\nOpen your Wrap: ${wrapUrl}\n\n${footer.text}`;
-  return sendEmail({ to, subject: festivalName ? `${festivalName}: your Festival Wrap is ready` : 'Your Festival Wrap is ready', html, text, headers: prep.headers, config, log, _client, type: 'wrap_ready', redis });
+  const html = _wrapTemplate('Your Wrap is ready', bodyHtml, footer.html);
+  const text = `Hey ${username || 'there'},\n\n${lead}Your Wrap is ready: top sets, crew superlatives and your numbers.\n\nOpen your Wrap: ${wrapUrl}\n\n${footer.text}`;
+  return sendEmail({ to, subject: festivalName ? `${festivalName}: your Wrap is ready` : 'Your Wrap is ready', html, text, headers: prep.headers, config, log, _client, type: 'wrap_ready', redis });
 }
 
 /**
