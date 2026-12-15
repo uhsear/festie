@@ -4,11 +4,12 @@ import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import { useCreateCrew } from '@festie/shared/hooks';
 import { ARCHIVE_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/errors';
-import { crewCapState, crewCopy, crewFestivalChoices, festivalLabel, isFestivalArchived } from '@festie/shared/utils';
+import { canCreateCrew, crewCapState, crewCopy, crewFestivalChoices, festivalLabel, isFestivalArchived } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 import { inputBase } from '../../lib/styles';
 import { useToast } from '../../lib/toastContext';
+import Select from '../ui/Select';
 
 interface CreateCrewDialogProps {
   open: boolean;
@@ -46,11 +47,11 @@ export default function CreateCrewDialog({ open, onOpenChange }: CreateCrewDialo
   const cap = crewCapState(crews, chosen?.id);
   const trimmed = name.trim();
   const archived = isFestivalArchived(chosen);
-  const canCreate = !!chosen && !archived && !cap.atCap && trimmed.length > 0 && !busy;
+  const canCreate = canCreateCrew(chosen, cap, trimmed);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!chosen || !canCreate) return;
+    if (!chosen || !canCreate || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -76,19 +77,19 @@ export default function CreateCrewDialog({ open, onOpenChange }: CreateCrewDialo
             <label htmlFor={`${uid}-festival`} className="text-xs font-semibold text-text-muted">
               Festival
             </label>
-            <select
+            <Select
               id={`${uid}-festival`}
               value={chosen?.id ?? ''}
               onChange={(e) => setPicked(e.target.value)}
               disabled={busy}
-              className={`${inputBase} min-h-11`}
+              className="min-h-11"
             >
               {choices.map((f) => (
                 <option key={f.id} value={f.id}>
                   {festivalLabel(f, festivals)}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
         <div className="space-y-1">
@@ -102,7 +103,8 @@ export default function CreateCrewDialog({ open, onOpenChange }: CreateCrewDialo
             value={name}
             maxLength={60}
             placeholder="Sunset Squad"
-            disabled={busy}
+            // readOnly, not disabled: a disabled field drops keyboard focus to the page.
+            readOnly={busy}
             onChange={(e) => setName(e.target.value)}
             className={`${inputBase} min-h-11`}
           />
@@ -129,8 +131,8 @@ export default function CreateCrewDialog({ open, onOpenChange }: CreateCrewDialo
               Cancel
             </Button>
           </RadixDialog.Close>
-          <Button type="submit" variant="primary" disabled={!canCreate} className="flex-1 min-h-11">
-            {busy ? 'Creating…' : 'Create crew'}
+          <Button type="submit" variant="primary" disabled={!canCreate} isLoading={busy} loadingLabel="Creating…" className="flex-1 min-h-11">
+            Create crew
           </Button>
         </div>
       </form>

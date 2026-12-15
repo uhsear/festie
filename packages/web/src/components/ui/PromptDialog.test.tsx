@@ -16,6 +16,12 @@ describe('PromptDialog', () => {
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
   });
 
+  it('names the field with fieldLabel and ties the description to it', () => {
+    render(<PromptDialog {...defaultProps} fieldLabel="Invite code" description="Type the code" />);
+    const input = screen.getByRole('textbox', { name: 'Invite code' });
+    expect(input).toHaveAccessibleDescription('Type the code');
+  });
+
   it('renders title when open', () => {
     render(<PromptDialog {...defaultProps} />);
     expect(screen.getByText('Enter Name')).toBeInTheDocument();
@@ -120,12 +126,13 @@ describe('PromptDialog', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
-  it('disables input and confirm when busy', () => {
+  it('makes the input read-only, not disabled, when busy so keyboard focus stays', () => {
     render(
       <PromptDialog {...defaultProps} busy defaultValue="test" />,
     );
     const input = screen.getByRole('textbox');
-    expect(input).toBeDisabled();
+    expect(input).toHaveAttribute('readonly');
+    expect(input).not.toBeDisabled();
   });
 
   it('respects maxLength', () => {

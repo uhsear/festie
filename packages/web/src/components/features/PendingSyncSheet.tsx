@@ -16,6 +16,8 @@ import Sheet from '../ui/Sheet';
  */
 async function retryItem(item: FailedSyncItem, q: OfflineQueueBridge | null): Promise<boolean> {
   if (!q) return false;
+  // Dismissed while the retry was starting: the user discarded it, so do not bring it back.
+  if (!useUIStore.getState().failedSync.some((f) => f.clientId === item.clientId)) return true;
   const { maybeSent, idempotencyKey } = item as FailedSyncRecord;
   try {
     await q.queueMutation({
@@ -99,6 +101,8 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
 
   // Snapshot before mutating the store as we iterate.
   const handleRetryAll = () => handleRetry([...failedSync]);
+  // "Retrying…" only when every row is in flight, as on mobile.
+  const retryingAll = failedSync.length > 0 && failedSync.every((f) => retryingIds.has(f.clientId));
 
   if (failedSync.length === 0 && retrying === 0) return null;
 
@@ -137,7 +141,8 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
               <button
                 onClick={() => handleRetry([item])}
                 aria-disabled={retrying > 0}
-                aria-label={`Retry ${item.label}`}
+                aria-busy={retryingIds.has(item.clientId) || undefined}
+                aria-label={`${retryingIds.has(item.clientId) ? 'Retrying' : 'Retry'} ${item.label}`}
                 className="text-xs font-bold px-3 rounded bg-accent-aqua/15 text-accent-aqua hover:bg-accent-aqua/25 min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua aria-disabled:opacity-50"
               >
                 {retryingIds.has(item.clientId) ? 'Retrying…' : 'Retry'}
@@ -158,19 +163,23 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
       </ul>
 
       {failedSync.length > 0 && (
-      <div className="flex items-center justify-end gap-2 pt-3 border-t border-border-default">
+      <div className="sticky bottom-0 -mx-5 flex items-center justify-end gap-2 bg-inherit px-5 pt-3 border-t border-border-default">
         <button
-          onClick={() => setConfirmingDismissAll(true)}
-          className="text-xs font-medium px-3 min-h-11 rounded text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+          onClick={() => {
+            if (retrying === 0) setConfirmingDismissAll(true);
+          }}
+          aria-disabled={retrying > 0}
+          className="text-xs font-medium px-3 min-h-11 rounded text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua aria-disabled:opacity-50"
         >
           Dismiss all
         </button>
         <button
           onClick={handleRetryAll}
-          disabled={retrying > 0}
-          className="text-xs font-bold px-3 min-h-11 rounded bg-accent-aqua/15 text-accent-aqua hover:bg-accent-aqua/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua disabled:opacity-50"
+          aria-disabled={retrying > 0}
+          aria-busy={retryingAll || undefined}
+          className="text-xs font-bold px-3 min-h-11 rounded bg-accent-aqua/15 text-accent-aqua hover:bg-accent-aqua/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua aria-disabled:opacity-50"
         >
-          {retrying > 0 ? 'Retrying…' : 'Retry all'}
+          {retryingAll ? 'Retrying…' : 'Retry all'}
         </button>
       </div>
       )}

@@ -142,11 +142,39 @@ describe('OfflineBanner', () => {
     render(<OfflineBanner />);
     await userEvent.click(screen.getByRole('button', { name: 'Sync now' }));
     const busy = screen.getByRole('button', { name: 'Syncing…' });
-    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
     expect(busy).toHaveAttribute('aria-busy', 'true');
     release();
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith("Still can't reach the server. Your changes are safe. They send on their own when it's back.", 'info', 5000));
-    expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sync now' })).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('says the drain is already running when processQueue reports busy', async () => {
+    setStoreState({ offlineMode: false, pendingSync: 3 });
+    mockProcessQueue.mockResolvedValue({ busy: true, deferredUntil: null });
+    render(<OfflineBanner />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Already syncing. Hang on.', 'info', 5000));
+  });
+
+  it('says the server asked us to wait when processQueue reports a rate limit', async () => {
+    setStoreState({ offlineMode: false, pendingSync: 3 });
+    mockProcessQueue.mockResolvedValue({ busy: false, deferredUntil: Date.now() + 10_000 });
+    render(<OfflineBanner />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('The server asked us to wait'), 'info', 5000),
+    );
+  });
+
+  it('keeps the live region count-free so a drain is not one announcement per change', () => {
+    setStoreState({ offlineMode: false, pendingSync: 5 });
+    const { rerender } = render(<OfflineBanner />);
+    const before = screen.getByRole('status').querySelector('.sr-only')?.textContent;
+    setStoreState({ offlineMode: false, pendingSync: 4 });
+    rerender(<OfflineBanner />);
+    expect(screen.getByRole('status').querySelector('.sr-only')?.textContent).toBe(before);
+    expect(before).not.toMatch(/\d/);
   });
 
   it('announces "Back online" in the same live region when offline ends with nothing failed, then clears', async () => {

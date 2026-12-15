@@ -2,12 +2,15 @@ import React, { useEffect, useId, useState } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import Button from './Button';
 import Dialog from './Dialog';
-import { inputBase } from '../../lib/styles';
+import { cn } from '../../lib/utils';
+import { fieldBase } from './fieldStyles';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  /** Accessible name of the field when the title is not a good one (for example "Invite code"). Defaults to the title. */
+  fieldLabel?: string;
   description?: string;
   placeholder?: string;
   defaultValue?: string;
@@ -34,6 +37,7 @@ export default function PromptDialog({
   open,
   onOpenChange,
   title,
+  fieldLabel,
   description,
   placeholder,
   defaultValue = '',
@@ -51,6 +55,8 @@ export default function PromptDialog({
   useEffect(() => { if (open) setValue(defaultValue); }, [open, defaultValue]);
   const uid = useId();
   const errorId = error ? `${uid}-error` : undefined;
+  const descriptionId = description ? `${uid}-description` : undefined;
+  const describedBy = [descriptionId, errorId].filter(Boolean).join(' ') || undefined;
 
   const canPaste = !!parsePaste && typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
 
@@ -72,7 +78,7 @@ export default function PromptDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description} closeDisabled={busy}>
+    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description} descriptionId={descriptionId} closeDisabled={busy}>
       <form onSubmit={submit} className="space-y-3" {...(busy ? { 'aria-busy': true } : {})}>
         <div className="flex gap-2">
           <input
@@ -85,11 +91,13 @@ export default function PromptDialog({
               onInputChange?.();
             }}
             placeholder={placeholder}
-            disabled={busy}
+            // readOnly, not disabled: a disabled field drops keyboard focus to the page.
+            readOnly={busy}
             {...(inputType === 'password' ? { autoComplete: 'current-password' } : {})}
-            aria-label={title}
-            {...(error ? { 'aria-invalid': true, 'aria-describedby': errorId } : {})}
-            className={`${inputBase} min-h-11 min-w-0`}
+            aria-label={fieldLabel ?? title}
+            aria-describedby={describedBy}
+            {...(error ? { 'aria-invalid': true } : {})}
+            className={cn(fieldBase, 'min-w-0')}
           />
           {canPaste && (
             <Button variant="secondary" type="button" className="min-h-11 shrink-0" disabled={busy} onClick={paste}>
@@ -116,7 +124,8 @@ export default function PromptDialog({
             type="submit"
             variant="primary"
             isLoading={busy}
-            disabled={!value.trim() || busy}
+            loadingLabel="Working…"
+            disabled={!value.trim()}
             className="flex-1 min-h-11"
           >
             {confirmLabel}

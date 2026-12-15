@@ -191,6 +191,7 @@ export default function FestivalPicker() {
         data-testid="festival-select"
         data-festival-id={currentFestival?.id ?? ''}
         aria-haspopup="dialog"
+        aria-expanded={open}
         aria-label={name ? `Festival: ${name}. Change festival` : 'Choose a festival'}
         onClick={() => setOpen(true)}
         className={cn(
@@ -239,6 +240,7 @@ export default function FestivalPicker() {
             </h3>
             {showSearch && (
               <Input
+                data-autofocus
                 variant="search"
                 placeholder={ARCHIVE_COPY.searchPast}
                 aria-label={ARCHIVE_COPY.searchPast}
@@ -277,6 +279,7 @@ export default function FestivalPicker() {
           <>
             {showSearch && (
               <Input
+                data-autofocus
                 variant="search"
                 placeholder="Search festivals"
                 aria-label="Search festivals"

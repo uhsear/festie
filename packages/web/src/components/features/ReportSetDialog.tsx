@@ -4,10 +4,10 @@ import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { reportSet } from '@festie/shared/services/moderation';
 import { REPORT_DETAILS_MAX, SET_REPORT_REASONS, type SetReportReason } from '@festie/shared/types';
 import { useToast } from '../../lib/toastContext';
-import { inputBase } from '../../lib/styles';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 import Radio from '../ui/Radio';
+import Textarea from '../ui/Textarea';
 
 interface Props {
   open: boolean;
@@ -67,14 +67,14 @@ export default function ReportSetDialog({ open, onOpenChange, festivalId, setId,
           <label htmlFor="report-set-details" className="text-sm font-semibold text-text-primary">
             {MODERATION_COPY.detailsLabel}
           </label>
-          <textarea
+          <Textarea
             id="report-set-details"
             value={details}
             onChange={(e) => setDetails(e.target.value)}
             maxLength={REPORT_DETAILS_MAX}
             rows={4}
             placeholder={MODERATION_COPY.setDetailsPlaceholder}
-            className={inputBase}
+            className="min-h-11"
           />
         </div>
         <a

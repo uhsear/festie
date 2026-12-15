@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useSegments } from 'expo-router';
 import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
@@ -59,12 +59,15 @@ function ToastCard({ toast, reduceMotion, passive = false }: { toast: Toast; red
   // delete timer, so only a plain toast is lengthened, and only for a screen-reader user who needs time
   // to move focus to it (WCAG 2.2.1).
   const hasUndo = !!toast.onUndo;
+  // Holding a plain toast pauses its timer, as hover and focus do on web. Undo keeps its fixed timer.
+  const timer = useRef<{ id: ReturnType<typeof setTimeout>; startedAt: number; remaining: number } | null>(null);
+  const paused = useRef(false);
   useEffect(() => {
     if (passive) return;
-    let id: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
     const start = (ms: number) => {
-      if (!cancelled) id = setTimeout(() => dismissToast(toast.id), ms);
+      if (cancelled) return;
+      timer.current = { id: setTimeout(() => dismissToast(toast.id), ms), startedAt: Date.now(), remaining: ms };
     };
     if (hasUndo) {
       start(toast.durationMs);
@@ -81,9 +84,26 @@ function ToastCard({ toast, reduceMotion, passive = false }: { toast: Toast; red
     }
     return () => {
       cancelled = true;
-      if (id) clearTimeout(id);
+      if (timer.current) clearTimeout(timer.current.id);
+      timer.current = null;
+      paused.current = false;
     };
   }, [toast.id, toast.durationMs, dismissToast, passive, hasUndo]);
+
+  const holdToast = useCallback(() => {
+    const cur = timer.current;
+    if (hasUndo || passive || !cur || paused.current) return;
+    paused.current = true;
+    clearTimeout(cur.id);
+    cur.remaining = Math.max(0, cur.remaining - (Date.now() - cur.startedAt));
+  }, [hasUndo, passive]);
+  const releaseToast = useCallback(() => {
+    const cur = timer.current;
+    if (!cur || !paused.current) return;
+    paused.current = false;
+    cur.startedAt = Date.now();
+    cur.id = setTimeout(() => dismissToast(toast.id), cur.remaining);
+  }, [dismissToast, toast.id]);
 
   const { onUndo } = toast;
   return (
@@ -96,6 +116,9 @@ function ToastCard({ toast, reduceMotion, passive = false }: { toast: Toast; red
       <Ionicons name={TOAST_ICON[toast.kind]} size={t.iconSize.action} color={accent} />
       <Pressable
         onPress={() => dismissToast(toast.id)}
+        onPressIn={holdToast}
+        onPressOut={releaseToast}
+        android_ripple={{ color: t.colors.overlay[4] }}
         style={styles.messageHit}
         accessibilityRole="button"
         accessibilityLabel={`${toast.message}. Dismiss`}
@@ -108,6 +131,7 @@ function ToastCard({ toast, reduceMotion, passive = false }: { toast: Toast; red
             onUndo();
             dismissToast(toast.id);
           }}
+          android_ripple={{ color: t.colors.overlay[4], borderless: true }}
           style={styles.undo}
           accessibilityRole="button"
           accessibilityLabel={`Undo: ${toast.message}`}

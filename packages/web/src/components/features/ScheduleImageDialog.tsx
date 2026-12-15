@@ -17,6 +17,7 @@ import LockscreenPanel, { GROUP_LABEL, optionClass } from './LockscreenPanel';
 import ScheduleImagePoster from './ScheduleImagePoster';
 import { captureAndShareImage } from '../../lib/shareImage';
 import { useToast } from '../../lib/toastContext';
+import Select from '../ui/Select';
 
 const PREVIEW_WIDTH = 240;
 // The tallest shape's preview (Story, 1080 x 1920), so the other shapes sit in the same box.
@@ -192,10 +193,10 @@ export default function ScheduleImageDialog({ initialMode }: { initialMode?: Loc
               {shapeGroup}
               <label className="flex items-center gap-2 text-sm text-text-secondary">
                 Day
-                <select
+                <Select
                   value={dayIndex}
                   onChange={(e) => setDayChoice(Number(e.target.value))}
-                  className="min-h-11 rounded-xl border border-border-input bg-bg-card pl-2 pr-8 text-sm text-text-primary"
+                  className="w-auto pl-2 pr-8"
                 >
                   {Array.from({ length: dayCount }, (_, i) => (
                     <option key={i} value={i} disabled={!timedDays.has(i)}>
@@ -203,7 +204,7 @@ export default function ScheduleImageDialog({ initialMode }: { initialMode?: Loc
                       {timedDays.has(i) ? '' : ' (no timed picks)'}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               {untimedCount > 0 && (
                 <p className="text-xs text-text-muted">

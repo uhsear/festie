@@ -12,6 +12,8 @@ export interface Toast {
   type: ToastType;
   duration?: number;
   onUndo?: () => void;
+  /** When it was raised, so Ctrl/Cmd+Z in a text field can tell whether the user typed after it. */
+  createdAt?: number;
   /** Set by removeToast while the exit animation plays. */
   leaving?: boolean;
 }
@@ -35,6 +37,21 @@ const UNDO_SHORTCUT_HINT = 'Press Control or Command Z to undo.';
 function isTextEditingTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+}
+
+/** Most toasts on screen at once. Undo toasts may exceed it: evicting one strands a delete that is still pending. */
+const MAX_TOASTS = 3;
+
+/** Appends `next`, evicting the oldest plain toasts beyond the cap. Returns the new list and the evicted ids. */
+export function capToasts(prev: Toast[], next: Toast): { list: Toast[]; evicted: string[] } {
+  const list = [...prev, next];
+  const evicted: string[] = [];
+  while (list.length > MAX_TOASTS) {
+    const idx = list.findIndex((t) => !t.onUndo);
+    if (idx === -1 || list[idx] === next) break;
+    evicted.push(list.splice(idx, 1)[0]!.id);
+  }
+  return { list, evicted };
 }
 
 /** Matches the .toast-leave animation length (--duration-fast) in animations.css. */
@@ -114,31 +131,39 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       // A sentence about a failure needs longer than 3 s to read; matches the mobile store.
       duration ??= type === 'error' || type === 'warning' ? 5000 : 3000;
       const id = `${Date.now()}-${Math.random()}`;
-      const newToast: Toast = { id, message, type, duration };
+      const newToast: Toast = { id, message, type, duration, createdAt: Date.now() };
 
-      setToasts((prev) => [...prev.slice(-2), newToast]); // Keep max 3 visible
+      setToasts((prev) => {
+        const { list, evicted } = capToasts(prev, newToast);
+        evicted.forEach(clearTimer); // an evicted toast must not leave its timer behind
+        return list;
+      });
       announce(message, type);
 
       if (duration > 0) {
         scheduleRemoval(id, duration);
       }
     },
-    [scheduleRemoval, announce],
+    [scheduleRemoval, announce, clearTimer],
   );
 
   const toastUndo = useCallback(
     (message: string, onUndo: () => void, duration = UNDO_WINDOW_MS) => {
       const id = `${Date.now()}-${Math.random()}`;
-      const newToast: Toast = { id, message, type: 'info', duration, onUndo };
+      const newToast: Toast = { id, message, type: 'info', duration, onUndo, createdAt: Date.now() };
 
-      setToasts((prev) => [...prev.slice(-2), newToast]);
+      setToasts((prev) => {
+        const { list, evicted } = capToasts(prev, newToast);
+        evicted.forEach(clearTimer);
+        return list;
+      });
       announce(`${message}. ${UNDO_SHORTCUT_HINT}`, 'info');
 
       if (duration > 0) {
         scheduleRemoval(id, duration);
       }
     },
-    [scheduleRemoval, announce],
+    [scheduleRemoval, announce, clearTimer],
   );
 
   const toastError = useCallback(
@@ -149,17 +174,25 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => onSignedOutNotice((message) => toast(message, 'info', 6000)), [toast]);
 
   // Ctrl/Cmd+Z fires the newest Undo toast, so a keyboard user need not Tab to a toast that is the
-  // last stop in the page. Text fields keep their own undo.
+  // last stop in the page. A text field keeps its own undo, unless the user has not typed since the toast.
   const toastsRef = useRef(toasts);
   useEffect(() => {
     toastsRef.current = toasts;
   }, [toasts]);
+  const lastInputAt = useRef(0);
+  useEffect(() => {
+    const onInput = () => {
+      lastInputAt.current = Date.now();
+    };
+    window.addEventListener('input', onInput, true);
+    return () => window.removeEventListener('input', onInput, true);
+  }, []);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
-      if (isTextEditingTarget(e.target)) return;
       const latest = [...toastsRef.current].reverse().find((t) => t.onUndo && !t.leaving);
       if (!latest) return;
+      if (isTextEditingTarget(e.target) && (latest.createdAt ?? 0) <= lastInputAt.current) return;
       e.preventDefault();
       latest.onUndo?.();
       removeToast(latest.id);

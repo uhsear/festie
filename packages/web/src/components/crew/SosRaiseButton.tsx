@@ -12,7 +12,7 @@ import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { inputBase } from '../../lib/styles';
+import Textarea from '../ui/Textarea';
 
 interface Props {
   crewId: string;
@@ -191,7 +191,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
         description="Everyone in this crew gets an alert with your last location so they can find you. Use this for emergencies. It alerts your crew only. It does not contact 911 or festival staff."
         closeDisabled={busy}
       >
-        <textarea
+        <Textarea
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Optional: what's happening? (e.g. 'Lost near Main Stage')"
@@ -200,7 +200,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
           aria-label="Optional SOS message"
           disabled={busy}
           aria-describedby={messageCountId}
-          className={`${inputBase} resize-none`}
+          className="resize-none"
         />
         <p id={messageCountId} className="-mt-1 text-xs text-text-muted">
           {SOS_MESSAGE_MAX - message.length} characters left

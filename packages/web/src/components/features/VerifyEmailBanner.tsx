@@ -55,7 +55,7 @@ export default function VerifyEmailBanner() {
       >
         {error || (sent ? COPY.verifyBannerSent(user.email) : COPY.verifyBannerBody(user.email))}
       </p>
-      <Button type="button" variant="ghost" isLoading={busy} disabled={busy} onClick={resend}>
+      <Button type="button" variant="ghost" isLoading={busy} loadingLabel="Sending…" onClick={resend}>
         {error ? 'Try again' : sent ? COPY.verifyResendLink : COPY.verifySendLink}
       </Button>
       <button

@@ -1,10 +1,11 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
-import { offlineStatusLabel } from '@festie/shared/utils';
+import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
+import { offlineActionLabel, offlineStatusLabel } from '@festie/shared/utils';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useOfflineDownload } from '../hooks/useOfflineDownload';
 import { useOfflinePackReminder } from '../hooks/useOfflinePackReminder';
+import AppPressable from './AppPressable';
 
 /**
  * One-line offline status for a festival surface. "Available offline · synced
@@ -26,6 +27,7 @@ function Chip({ festivalId, remind }: { festivalId: string; remind: boolean }) {
   const t = useTokens();
   const styles = useStyles();
   const { summary, download, isDownloading, hasMap } = useOfflineDownload(festivalId);
+  const offlineMode = useUIStore((s) => s.offlineMode);
   // Only one surface (the festival home) owns the day-before reminder.
   useOfflinePackReminder(festivalId, summary.overall === 'ready', remind, hasMap);
 
@@ -34,9 +36,15 @@ function Chip({ festivalId, remind }: { festivalId: string; remind: boolean }) {
   const { overall } = summary;
   // Coral and "incomplete" only when a step failed; unsaved steps are neutral.
   const failed = overall === 'partial' && summary.hasError;
-  const label = failed ? 'Offline download incomplete · Retry' : offlineStatusLabel(summary, undefined, hasMap);
+  // Downloading needs signal: offline, say so and disable instead of failing every step (web does the same).
+  const offlineBlocked = offlineMode && !isDownloading;
+  const label = offlineBlocked
+    ? offlineActionLabel(summary, true)
+    : failed
+      ? 'Offline download incomplete · Retry'
+      : offlineStatusLabel(summary, undefined, hasMap);
   const a11yLabel =
-    overall === 'partial' && summary.pending.length ? `${label}. Not saved yet: ${summary.pending.join(', ')}` : label;
+    overall === 'partial' && summary.pending.length && !offlineBlocked ? `${label}. Not saved yet: ${summary.pending.join(', ')}` : label;
   const icon = overall === 'ready' ? 'checkmark-circle' : failed ? 'alert-circle' : 'download-outline';
   const iconColor = overall === 'ready' ? t.colors.accent.aqua : failed ? t.colors.accent.coral : t.colors.text.muted;
 
@@ -63,18 +71,17 @@ function Chip({ festivalId, remind }: { festivalId: string; remind: boolean }) {
 
   return (
     <View style={styles.row}>
-      <TouchableOpacity
+      <AppPressable
         style={[styles.chip, styles.chipButton]}
         onPress={download}
-        disabled={isDownloading}
+        disabled={isDownloading || offlineBlocked}
         hitSlop={CHIP_HIT_SLOP}
         accessibilityRole="button"
         accessibilityLabel={a11yLabel}
-        accessibilityState={{ busy: isDownloading, disabled: isDownloading }}
-        activeOpacity={0.8}
+        accessibilityState={{ busy: isDownloading, disabled: isDownloading || offlineBlocked }}
       >
         {content}
-      </TouchableOpacity>
+      </AppPressable>
     </View>
   );
 }

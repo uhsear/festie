@@ -60,7 +60,7 @@ export default function ConfirmDialog({
           type="button"
           variant={destructive ? 'danger' : 'primary'}
           isLoading={busy}
-          disabled={busy}
+          loadingLabel="Working…"
           onClick={() => onConfirm()}
           className="flex-1 min-h-11"
         >

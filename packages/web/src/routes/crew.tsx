@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Pencil } from 'lucide-react';
@@ -105,6 +105,8 @@ function CrewViewInner() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameError, setRenameError] = useState<string | undefined>();
   const [joinOpen, setJoinOpen] = useState(false);
+  // The Join-with-code button, so focus returns to it after the prompt hands off to the invite sheet.
+  const joinOpenerRef = useRef<HTMLElement | null>(null);
   const [joinError, setJoinError] = useState<string | undefined>();
   const [sheetCode, setSheetCode] = useState<string | null>(null);
   const [confirmKind, setConfirmKind] = useState<'leave' | 'delete' | null>(null);
@@ -201,6 +203,7 @@ function CrewViewInner() {
   const handleCreateCrew = () => setCreateOpen(true);
 
   const handleJoinCrew = () => {
+    joinOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setJoinError(undefined);
     setJoinOpen(true);
   };
@@ -496,6 +499,7 @@ function CrewViewInner() {
         open={joinOpen}
         onOpenChange={setJoinOpen}
         title="Join crew"
+        fieldLabel="Invite code"
         description="Type the 6-character code, or paste the invite link."
         placeholder="K7XQ2M"
         confirmLabel="Join"
@@ -505,7 +509,11 @@ function CrewViewInner() {
         onInputChange={() => setJoinError(undefined)}
         onConfirm={submitJoinCrew}
       />
-      <JoinCrewSheet code={sheetCode} onClose={() => setSheetCode(null)} />
+      <JoinCrewSheet
+        code={sheetCode}
+        onClose={() => setSheetCode(null)}
+        returnFocusTo={() => joinOpenerRef.current}
+      />
       <UserPickerDialog
         open={adminOpen}
         onOpenChange={setAdminOpen}

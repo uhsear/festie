@@ -16,6 +16,7 @@ import {
   OFFLINE_QUEUE_KEY,
   OFFLINE_QUEUE_CORRUPT_KEY,
 } from '@festie/shared/services';
+import type { DrainResult } from '@festie/shared/services';
 import { describeMutation } from '@festie/shared/utils';
 
 const DB_NAME = 'festie-offline-queue';
@@ -54,7 +55,7 @@ interface UseOfflineQueueReturn {
       ack: (response: { ok: boolean; error?: string }) => void,
     ) => void,
     onSent?: (sent: { url: string; method: string }) => void,
-  ) => Promise<void>;
+  ) => Promise<DrainResult>;
   clearQueue: () => Promise<void>;
 }
 
@@ -511,9 +512,10 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         ack: (response: { ok: boolean; error?: string }) => void,
       ) => void,
       onSent?: (sent: { url: string; method: string }) => void,
-    ): Promise<void> => {
-      if (_processing) return;
+    ): Promise<DrainResult> => {
+      if (_processing) return { busy: true, deferredUntil: null };
       _processing = true;
+      let deferredUntil: number | null = null;
 
       try {
         const mutations = await getAll();
@@ -626,7 +628,10 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               // Rate limited: transient. Keep it queued, honour Retry-After (capped),
               // and do not consume a retry; the 7-day prune still bounds it.
               const waitMs = parseRetryAfterMs((err as { retryAfter?: number | string | null }).retryAfter) ?? RETRY_BACKOFF_BASE;
-              await new Promise((r) => setTimeout(r, Math.min(waitMs, 30_000)));
+              const waitCapped = Math.min(waitMs, 30_000);
+              const retryAt = Date.now() + waitCapped;
+              deferredUntil = deferredUntil === null ? retryAt : Math.min(deferredUntil, retryAt);
+              await new Promise((r) => setTimeout(r, waitCapped));
               unsent.add(mutation.clientId);
               continue;
             }
@@ -683,6 +688,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         _processing = false; // eslint-disable-line require-atomic-updates -- module-level flag, not a real race
         await updatePendingCount();
       }
+      return { busy: false, deferredUntil };
     },
     [updatePendingCount],
   );
@@ -694,9 +700,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
   const processQueue = useCallback<typeof drainQueue>(
     async (...args) => {
       if (typeof navigator === 'undefined' || !navigator.locks) return drainQueue(...args);
-      await navigator.locks.request('festie-queue-drain', async () => {
-        await drainQueue(...args);
-      });
+      return navigator.locks.request('festie-queue-drain', () => drainQueue(...args));
     },
     [drainQueue],
   );

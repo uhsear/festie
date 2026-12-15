@@ -20,6 +20,7 @@ import Button from '../ui/Button';
 import Input from '../ui/Input';
 import { AlertTriangle, Download } from 'lucide-react';
 import { Card } from '../ui/Card';
+import Select from '../ui/Select';
 
 // Deleting waits for the crew list so an owner always gets the handover choice.
 const CREWS_CHECKING = 'Checking your crews…';
@@ -157,8 +158,8 @@ export default function DangerZone() {
                 {handover.map((h) => (
                   <label key={h.crew.id} className="block text-sm text-text-secondary">
                     {crewCopy.newOwnerFor(h.crew.name)}
-                    <select
-                      className="mt-1 block w-full min-h-11 rounded-xl bg-bg-card border border-border-input px-2 text-text-primary"
+                    <Select
+                      className="mt-1 block px-2"
                       value={newOwners[h.crew.id] ?? h.defaultOwnerId}
                       onChange={(e) => setNewOwners((prev) => ({ ...prev, [h.crew.id]: e.target.value }))}
                     >
@@ -167,7 +168,7 @@ export default function DangerZone() {
                           {m.name || m.username}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                 ))}
               </div>

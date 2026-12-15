@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  canCreateCrew,
   crewCapState,
   crewCopy,
   crewFestivalChoices,
@@ -125,6 +126,22 @@ describe('crewFestivalChoices', () => {
   });
   it('returns an empty list for no festivals', () => {
     expect(crewFestivalChoices([], 'cur', NOW)).toEqual([]);
+  });
+});
+
+describe('canCreateCrew', () => {
+  const live = fest('cur', 'Live', '2026-06-01');
+  const open = { atCap: false };
+  it('allows a named crew on a live festival under the cap', () => {
+    expect(canCreateCrew(live, open, 'Squad')).toBe(true);
+  });
+  it('blocks without a festival, a name, or room', () => {
+    expect(canCreateCrew(undefined, open, 'Squad')).toBe(false);
+    expect(canCreateCrew(live, open, '')).toBe(false);
+    expect(canCreateCrew(live, { atCap: true }, 'Squad')).toBe(false);
+  });
+  it('blocks an archived festival', () => {
+    expect(canCreateCrew({ ...live, archivedAt: '2026-07-01T00:00:00Z' }, open, 'Squad')).toBe(false);
   });
 });
 

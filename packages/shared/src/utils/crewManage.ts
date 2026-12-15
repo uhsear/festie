@@ -1,5 +1,6 @@
 import { MAX_CREWS_PER_FESTIVAL, MAX_OPEN_POLLS_PER_CREW } from '../constants/config';
 import type { Crew, CrewMember, Festival } from '../types/domain';
+import { isFestivalArchived } from './festivalArchive';
 import { festivalStatus, sortFestivalsForPicker, type FestivalStatus } from './festivalTime';
 
 // Shared crew-management logic and copy. Web and mobile both render these
@@ -178,6 +179,15 @@ export function crewCapState(
     ? `You're in ${max} of ${max} crews for this festival. Leave one to start another.`
     : `${count} of ${max} crews for this festival`;
   return { count, max, atCap, text };
+}
+
+/** Whether the create form may submit: a festival is chosen, it is not archived, the cap allows it and the name is filled. */
+export function canCreateCrew(
+  chosen: Festival | null | undefined,
+  cap: { atCap: boolean },
+  trimmedName: string,
+): boolean {
+  return !!chosen && !isFestivalArchived(chosen) && !cap.atCap && trimmedName.length > 0;
 }
 
 export function memberCountLabel(count: number, maxMembers?: number | null): string {

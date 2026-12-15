@@ -7,8 +7,8 @@ import type { ReformCrewResponse } from '@festie/shared/types';
 import { crewFestivalChoices } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
-import { inputBase } from '../../lib/styles';
 import { useToast } from '../../lib/toastContext';
+import Select from '../ui/Select';
 
 interface Props {
   /** The source crew being reformed. */
@@ -77,13 +77,13 @@ export default function ReformCrewButton({ crewId, sourceFestivalId, crewName }:
         description={`Start “${crewName}” fresh for another festival. Members who’ve already joined that festival are added automatically; share the invite link with everyone else.`}
       >
         <form onSubmit={submit} className="space-y-3" {...(busy ? { 'aria-busy': true } : {})}>
-          <select
+          <Select
             data-autofocus
             value={target}
             onChange={(e) => setTarget(e.target.value)}
             disabled={busy}
             aria-label="Target festival"
-            className={`${inputBase} min-h-11`}
+            className="min-h-11"
           >
             <option value="">Choose a festival…</option>
             {options.map((f) => (
@@ -91,7 +91,7 @@ export default function ReformCrewButton({ crewId, sourceFestivalId, crewName }:
                 {f.name}
               </option>
             ))}
-          </select>
+          </Select>
           {options.length === 0 && <p className="text-sm text-text-secondary">No other festivals available yet.</p>}
           <div className="flex gap-2">
             <RadixDialog.Close asChild>

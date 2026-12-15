@@ -1,6 +1,9 @@
+import type { DrainResult } from './offlineQueue';
+
 export interface OfflineQueueBridge {
   queueMutation: (args: unknown) => Promise<unknown>;
-  processQueue: () => Promise<unknown>;
+  /** Resolves with what the drain found when the queue reports it, so Sync now can say why nothing left. */
+  processQueue: () => Promise<DrainResult | void>;
 }
 
 let bridge: OfflineQueueBridge | null = null;

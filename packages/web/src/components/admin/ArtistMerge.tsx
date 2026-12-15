@@ -213,7 +213,7 @@ export default function ArtistMerge({ artist, suggested = [], onMerged, onStale,
 
           <p className="text-sm text-text-secondary">{mergePreviewText(loser, winner, loserUse)}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" disabled={busy} isLoading={busy} onClick={() => void merge()}>
+            <Button size="sm" isLoading={busy} loadingLabel="Merging…" onClick={() => void merge()}>
               Merge
             </Button>
             <Button

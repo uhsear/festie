@@ -60,6 +60,7 @@ import ScreenHeader from '../../components/ScreenHeader';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import Button from '../../components/Button';
+import AppPressable from '../../components/AppPressable';
 import SetCardMobile from '../../components/SetCardMobile';
 import { WalkRow, GapRow, MeetRow, PlanListRow } from '../../components/PlanRows';
 import { usePicksCalendar } from '../../hooks/usePicksCalendar';
@@ -710,14 +711,14 @@ export default function PicksScreen() {
           {`Couldn’t refresh your picks. ${error}`}
         </Text>
         <Button label="Try again" variant="secondary" size="sm" onPress={handleRefresh} />
-        <TouchableOpacity
+        <AppPressable
           onPress={() => setDismissedError(error)}
           accessibilityRole="button"
           accessibilityLabel="Dismiss"
           style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
         >
           <Ionicons name="close" size={t.iconSize.sm} color={t.colors.text.muted} />
-        </TouchableOpacity>
+        </AppPressable>
       </View>
     ) : null;
 

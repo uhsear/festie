@@ -337,7 +337,7 @@ describe('ToastProvider live regions', () => {
     expect(undoSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves Ctrl+Z to a focused text field', async () => {
+  it('undoes from a focused text field when the user has not typed since the toast', async () => {
     undoSpy.mockClear();
     render(
       <ToastProvider>
@@ -349,6 +349,23 @@ describe('ToastProvider live regions', () => {
     const user = userEvent.setup();
     await user.click(screen.getByText('undo'));
     await user.click(screen.getByLabelText('note'));
+    await user.keyboard('{Control>}z{/Control}');
+    expect(undoSpy).toHaveBeenCalledOnce();
+  });
+
+  it('leaves Ctrl+Z to a focused text field the user has typed in since the toast', async () => {
+    undoSpy.mockClear();
+    render(
+      <ToastProvider>
+        <Caller />
+        <input aria-label="note" />
+        <Toast />
+      </ToastProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByText('undo'));
+    await user.click(screen.getByLabelText('note'));
+    await user.keyboard('a');
     await user.keyboard('{Control>}z{/Control}');
     expect(undoSpy).not.toHaveBeenCalled();
   });
