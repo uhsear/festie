@@ -6,8 +6,8 @@ import { read } from './read-source';
 const src = read('components/FirstRunIntro.tsx').replace(/\r\n/g, '\n');
 
 describe('FirstRunIntro is modal for screen readers', () => {
-  it('renders inside a Modal that Android back dismisses like Skip', () => {
-    expect(src).toMatch(/<Modal\s+visible\s+animationType="none"\s+statusBarTranslucent\s+navigationBarTranslucent\s+onRequestClose=\{handleSkip\}/);
+  it('renders inside a Modal that Android back steps back a page (Skip only from the first)', () => {
+    expect(src).toMatch(/<Modal\s+visible\s+animationType="none"\s+statusBarTranslucent\s+navigationBarTranslucent\s+onRequestClose=\{handleBack\}/);
     expect(src).toContain('</Modal>');
   });
 
