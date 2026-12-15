@@ -4,7 +4,7 @@ import { read } from './read-source';
 describe('design sweep r3: mobile a11y misc', () => {
   it('Button reports busy and cannot lose it to caller props', () => {
     const src = read('components/Button.tsx');
-    expect(src).toContain('accessibilityState={{ disabled, busy: loading }}');
+    expect(src).toContain('accessibilityState={{ ...rest.accessibilityState, disabled, busy: loading }}');
     expect(src).toContain('loading ? (loadingLabel ?? label)');
     expect(src.indexOf('{...rest}')).toBeLessThan(src.indexOf('accessibilityState='));
   });
