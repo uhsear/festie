@@ -85,7 +85,7 @@ export function getAvatarColor(name: string) {
 }
 
 // Dark or white initials, whichever clears the higher contrast on the avatar colour.
-export function getAvatarInk(background: string) {
+function getAvatarInk(background: string) {
   const bg = parseHex(background);
   if (!bg) return '#fff';
   return contrastRatioRgb(bg, [10, 10, 10]) >= contrastRatioRgb(bg, [255, 255, 255]) ? '#0a0a0a' : '#fff';
