@@ -95,9 +95,23 @@ describe('PickBulkActions', () => {
         id: 's1', festivalId: 'f1', stageId: 'st1', dayIndex: 0, artist: 's1', createdAt: '', updatedAt: '',
         artists: [{ id: 'a1', name: 's1', genres: ['House'], links: { spotify: 'https://open.spotify.com/artist/abc123' } }],
       }),
+      makeSet('s2', 'st1', 1, ['House']),
     ];
     render(<PickBulkActions />);
     fireEvent.click(screen.getByRole('button', { name: /^Bulk add picks/ }));
     expect(screen.getByTestId('spotify-attribution')).toBeInTheDocument();
+  });
+
+  it('caps genres at 12 behind a Show all genres toggle', () => {
+    festivalState.sets = Array.from({ length: 30 }, (_, i) =>
+      makeSet(`g${i}`, 'st1', 0, [`Genre ${String(Math.floor(i / 2)).padStart(2, '0')}`]),
+    );
+    render(<PickBulkActions />);
+    fireEvent.click(screen.getByRole('button', { name: /^Bulk add picks/ }));
+    const genreButtons = () => screen.getAllByRole('button', { name: /^Add all 2 Genre/ });
+    expect(genreButtons()).toHaveLength(12);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all genres' }));
+    expect(genreButtons()).toHaveLength(15);
+    expect(screen.getByRole('button', { name: 'Show fewer genres' })).toBeInTheDocument();
   });
 });

@@ -159,17 +159,29 @@ describe('buildBulkPickGroups', () => {
     const sets = [
       makeSet({ id: 't1', stageId: 'tent', dayIndex: 1, artists: artists({ name: 'X', genres: ['UK garage'] }) }),
       makeSet({ id: 'm1', stageId: 'main', dayIndex: 0, artists: artists({ name: 'Y', genres: ['uk Garage', 'House'] }) }),
+      makeSet({ id: 'm2', stageId: 'main', dayIndex: 0, artists: artists({ name: 'Z', genres: ['House'] }) }),
     ];
     const name = (id: string) => STAGES.find((s) => s.id === id)?.name;
     const g = buildBulkPickGroups(sets, STAGES, name);
     expect(g.stages.map((s) => [s.label, s.setIds])).toEqual([
-      ['Main Stage', ['m1']],
+      ['Main Stage', ['m1', 'm2']],
       ['Tent', ['t1']],
     ]);
+    // House has 2 sets, UK garage 2: equal counts fall back to label order; singletons drop out.
     expect(g.genres.map((s) => [s.label, s.setIds])).toEqual([
-      ['House', ['m1']],
+      ['House', ['m1', 'm2']],
       ['UK garage', ['t1', 'm1']],
     ]);
+  });
+
+  it('drops one-set genres and sorts the rest by set count', () => {
+    const sets = [
+      makeSet({ id: 'a', stageId: 'main', artists: artists({ name: 'A', genres: ['Zouk', 'Acid'] }) }),
+      makeSet({ id: 'b', stageId: 'main', artists: artists({ name: 'B', genres: ['Zouk', 'Acid'] }) }),
+      makeSet({ id: 'c', stageId: 'main', artists: artists({ name: 'C', genres: ['Zouk', 'Solo'] }) }),
+    ];
+    const g = buildBulkPickGroups(sets, STAGES, () => 'Main Stage');
+    expect(g.genres.map((s) => s.label)).toEqual(['Zouk', 'Acid']);
   });
 });
 

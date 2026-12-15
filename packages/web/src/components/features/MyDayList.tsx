@@ -61,7 +61,7 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading 
           </span>
           {stageName && <StageBadge variant="pick" stageName={stageName} stageColor={stageColor(set.stageId)} />}
           {clashLabel && (
-            <span className="max-w-full truncate rounded-full bg-[var(--color-clash-tint)] px-2 py-0.5 text-xs font-semibold text-[var(--color-clash)]">
+            <span className="max-w-full break-words rounded-full bg-[var(--color-clash-tint)] px-2 py-0.5 text-xs font-semibold text-[var(--color-clash)]">
               {clashLabel}
             </span>
           )}
@@ -102,15 +102,15 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading 
   return (
     <div>
       {myDay.sections.map((section) => (
-        <section key={section.part} aria-label={section.title} className="mb-4">
+        <div key={section.part} className="mb-4">
           <Heading className="mb-3 pb-2.5 border-b border-border text-sm font-medium text-text-secondary">
             {section.title}
           </Heading>
           {section.items.map(renderItem)}
-        </section>
+        </div>
       ))}
       {myDay.unscheduled.length > 0 && (
-        <section aria-label={COPY.myDay.unscheduled} className="mb-4">
+        <div className="mb-4">
           <Heading className="mb-3 pb-2.5 border-b border-border text-sm font-medium text-text-secondary">
             {COPY.myDay.unscheduled}
           </Heading>
@@ -135,7 +135,7 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading 
             </div>
             );
           })}
-        </section>
+        </div>
       )}
     </div>
   );
