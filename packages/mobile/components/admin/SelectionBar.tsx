@@ -6,7 +6,8 @@ import { makeStyles, typeStyle } from '../../hooks/useTokens';
 
 /**
  * Bottom selection bar for admin lists. Renders nothing when nothing is
- * selected. Mirrors the web SelectionBar props.
+ * selected. Mirrors the web SelectionBar props. It sits in the screen's column below the list, so it
+ * never covers the last rows.
  */
 export interface SelectionBarProps {
   count: number;
@@ -46,6 +47,7 @@ export default function SelectionBar({ count, actionLabel, onAction, onClear, bu
           style={styles.touch}
         />
       </View>
+      <Text style={styles.note}>Tap rows to add or remove them. {actionLabel} applies to every selected row.</Text>
       {note ? <Text style={styles.note}>{note}</Text> : null}
     </View>
   );
@@ -53,10 +55,6 @@ export default function SelectionBar({ count, actionLabel, onAction, onClear, bu
 
 const useStyles = makeStyles((t) => ({
   bar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
     backgroundColor: t.colors.bg.secondary,
     borderTopWidth: 1,
     borderTopColor: t.colors.border.light,

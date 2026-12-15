@@ -200,7 +200,7 @@ export default function AdminArtistSuggestionsScreen() {
           </View>
         }
         ListEmptyComponent={
-          <EmptyState icon="checkmark-circle-outline" title="No artist suggestions are waiting" message="Organizer changes to shared artists appear here." />
+          <EmptyState icon="checkmark-circle-outline" title="No pending artist suggestions" message="Accepted and rejected ones are not listed. New organizer changes to shared artists appear here." />
         }
         renderItem={({ item: s }) => {
           const merged = !!s.artist.mergedInto;
@@ -258,7 +258,7 @@ export default function AdminArtistSuggestionsScreen() {
       <PromptDialog
         visible={action?.kind === 'reject'}
         title={target ? `Reject the change to ${artistTitle(target.artist)}?` : ''}
-        message={rejectError ?? 'The organization reads your note, so write why.'}
+        message={`${rejectError ? `${rejectError} Your note is kept. ` : ''}The organization reads your note, so write why. Reject stays off until you write one.`}
         label="Reject note"
         placeholder="Why is it rejected?"
         confirmLabel="Reject"
