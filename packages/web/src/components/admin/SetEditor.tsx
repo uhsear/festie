@@ -1,6 +1,10 @@
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import Checkbox from '../ui/Checkbox';
 import Select from '../ui/Select';
+import IconButton from '../ui/IconButton';
+import { fieldBase } from '../ui/fieldStyles';
+import { cn } from '../../lib/utils';
+import { Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { createArtist, matchArtists } from '@festie/shared/services';
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
@@ -182,11 +186,13 @@ export default function SetEditor({
                       changeDrafts(drafts.map((d, j) => (j === i ? e.target.value : d)));
                     }}
                     onBlur={() => void matchSlot(i)}
-                    className="flex-1 min-w-0 px-2 py-1.5 min-h-11 rounded bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-1 focus:ring-accent-aqua"
+                    className={cn(fieldBase, 'flex-1 min-w-0 px-2 py-1.5')}
                   />
                   {i > 0 && (
-                    <button
-                      type="button"
+                    <IconButton
+                      variant="danger"
+                      icon={<X className="h-4 w-4" aria-hidden="true" />}
+                      label={`Remove ${name.trim() || 'artist'}`}
                       onClick={() => {
                         setMatches({});
                         changeDrafts(
@@ -194,11 +200,7 @@ export default function SetEditor({
                           origin?.filter((_, j) => j !== i),
                         );
                       }}
-                      className="px-2 min-h-11 min-w-11 rounded bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors text-xs"
-                      aria-label={`Remove ${name.trim() || 'artist'}`}
-                    >
-                      ×
-                    </button>
+                    />
                   )}
                 </div>
                 {match && (
@@ -254,7 +256,7 @@ export default function SetEditor({
           aria-invalid={invalid('startTime')}
           value={s.startTime && s.startTime !== 'TBA' ? s.startTime : ''}
           onChange={(e) => onField('startTime', e.target.value || 'TBA')}
-          className="w-full min-w-0 px-1.5 py-1.5 min-h-11 rounded bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-aqua"
+          className={cn(fieldBase, 'w-full min-w-0 px-1.5 py-1.5')}
         />
       </label>
       <label className={`${FIELD_LABEL} col-span-1`}>
@@ -265,18 +267,16 @@ export default function SetEditor({
           aria-invalid={invalid('endTime')}
           value={s.endTime && s.endTime !== 'TBA' ? s.endTime : ''}
           onChange={(e) => onField('endTime', e.target.value || null)}
-          className="w-full min-w-0 px-1.5 py-1.5 min-h-11 rounded bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-aqua"
+          className={cn(fieldBase, 'w-full min-w-0 px-1.5 py-1.5')}
         />
       </label>
-      <button
-        type="button"
+      <IconButton
+        variant="danger"
+        icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+        label={`Remove set: ${setName}`}
         onClick={onRemove}
-        className="col-span-2 md:col-span-1 px-2 py-1.5 md:py-0 min-h-11 md:min-w-11 rounded bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors text-xs"
-        aria-label={`Remove set: ${setName}`}
-      >
-        <span className="md:hidden">Remove set</span>
-        <span className="hidden md:inline">×</span>
-      </button>
+        className="col-span-2 md:col-span-1"
+      />
       {issues.length > 0 && (
         <div className="col-span-full space-y-0.5">
           {issues.map((m, i) => (

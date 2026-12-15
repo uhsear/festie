@@ -115,7 +115,7 @@ describe('FestivalArtists', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unverified' }));
     expect(screen.queryByText('Cyclops')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Unverified' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Avello, edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Avello.*, edit$/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Verify Avello' }));
     await waitFor(() => expect(verifyArtist).toHaveBeenCalledWith('art-1'));
     expect(await screen.findByText('Verified')).toBeTruthy();
@@ -126,7 +126,7 @@ describe('FestivalArtists', () => {
     updateArtist.mockResolvedValue({ artist: artist({ links: { soundcloud: 'https://soundcloud.com/avello' }, updatedAt: '2026-06-02T00:00:00.000Z' }), festivalsUpdated: 1 });
     await open();
     expect(screen.queryByLabelText('Add link for Avello')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Avello, edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Avello.*, edit$/ }));
     fireEvent.change(screen.getByLabelText('Add link for Avello'), { target: { value: 'https://soundcloud.com/avello' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Avello' }));
     await waitFor(() =>
@@ -139,7 +139,7 @@ describe('FestivalArtists', () => {
   it('asks "Change everywhere?" once, only for an artist on other festivals', async () => {
     updateArtist.mockResolvedValue({ artist: artist({ id: 'art-2', name: 'Cyclops', alsoOn: 2, links: {}, linkCount: 0 }), festivalsUpdated: 3 });
     await open();
-    fireEvent.click(screen.getByRole('button', { name: 'Cyclops, edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Cyclops.*, edit$/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove Spotify link for Cyclops' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save Cyclops' }));
     expect(await screen.findByText('Cyclops is also on 2 festivals, including past ones. Change it everywhere?')).toBeTruthy();
@@ -162,7 +162,7 @@ describe('FestivalArtists', () => {
       }),
     );
     await open();
-    fireEvent.click(screen.getByRole('button', { name: 'Avello, edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Avello.*, edit$/ }));
     fireEvent.change(screen.getByLabelText('Add link for Avello'), { target: { value: 'https://x.com/avello' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Avello' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
@@ -175,7 +175,7 @@ describe('FestivalArtists', () => {
   it('shows the server message when a save is refused', async () => {
     updateArtist.mockRejectedValue(new ApiClientError('This is a Spotify track link. Open the artist page and copy that link.', 400, 'INVALID_INPUT'));
     await open();
-    fireEvent.click(screen.getByRole('button', { name: 'Avello, edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Avello.*, edit$/ }));
     fireEvent.change(screen.getByLabelText('Add link for Avello'), { target: { value: 'https://open.spotify.com/track/1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Avello' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Spotify track link');
@@ -218,7 +218,7 @@ describe('FestivalArtists', () => {
   it('renames an artist through the Name field and shows a refused name on the row', async () => {
     updateArtist.mockRejectedValueOnce(new ApiClientError('Avello Two already exists. Pick that artist, or use a different note.', 409, 'ARTIST_EXISTS'));
     await open();
-    fireEvent.click(screen.getByRole('button', { name: 'Avello, edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Avello.*, edit$/ }));
     fireEvent.change(screen.getByLabelText('Name for Avello'), { target: { value: 'Avello Two' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Avello' }));
     await waitFor(() => expect(updateArtist).toHaveBeenCalledWith('art-1', '2026-06-01T00:00:00.000Z', { name: 'Avello Two' }));
@@ -268,7 +268,7 @@ describe('FestivalArtists', () => {
     searchArtists.mockResolvedValue([]);
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'Possible duplicates' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Quartz Harbour, edit' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Quartz Harbour.*, edit$/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Merge Quartz Harbour into another artist' }));
     expect(await screen.findByRole('button', { name: 'Merge with Quartz Harbor' })).toBeTruthy();
   });
@@ -276,7 +276,7 @@ describe('FestivalArtists', () => {
   it('Merge into opens the merge panel on that row and searches by the artist name', async () => {
     searchArtists.mockResolvedValue([artist({ id: 'art-7', name: 'Avello', label: 'NL' })]);
     await open();
-    fireEvent.click(screen.getByRole('button', { name: 'Avello, edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Avello.*, edit$/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Merge Avello into another artist' }));
     expect(await screen.findByRole('group', { name: 'Merge Avello' })).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Merge with Avello (NL)' })).toBeTruthy();

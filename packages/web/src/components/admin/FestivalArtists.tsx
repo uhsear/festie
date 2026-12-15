@@ -1,7 +1,6 @@
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  artistTitle,
   changeEverywhereText,
   changedArtistFrom,
   listDuplicateArtists,
@@ -298,7 +297,6 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
               <button
                 type="button"
                 aria-expanded={open}
-                aria-label={`${artistTitle(artist)}${open ? ', collapse' : ', edit'}`}
                 onClick={() => setOpenId(open ? null : artist.id)}
                 className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
               >
@@ -311,6 +309,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
                   {links.length === 0 ? 'No links' : links.map(([platform]) => platformLabel(platform)).join(', ')}
                   {artist.alsoOn > 0 && ` · Also on ${artist.alsoOn} ${artist.alsoOn === 1 ? 'festival' : 'festivals'}`}
                 </span>
+                <span className="sr-only">{open ? ', collapse' : ', edit'}</span>
               </button>
 
               {open && (

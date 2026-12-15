@@ -526,7 +526,7 @@ export default function AnnouncedNames<D extends FormDay>({
               </button>
             ))}
           </div>
-          <div className="space-y-2 max-h-[32rem] overflow-y-auto">
+          <div className="space-y-2">
             {rows.map(({ entry, index }) => {
               const dayGone = !!entry.dayDate && !datedDays.some((d) => d.date === entry.dayDate);
               const label = joinNames(entry, sep);
