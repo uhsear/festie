@@ -1,6 +1,7 @@
 import { Component, useEffect, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { COPY } from '@festie/shared/constants';
 import ErrorState from './ErrorState';
 
 // ---------------------------------------------------------------------------
@@ -70,7 +71,7 @@ function presentationFor(kind: ErrorKind, error: unknown): ErrorPresentation {
   switch (kind) {
     case 'network':
       return {
-        heading: 'You appear to be offline',
+        heading: "You're offline",
         description: 'Check your connection and try again. Your data is safe; we’ll sync it when you reconnect.',
       };
     case 'update':
@@ -80,8 +81,8 @@ function presentationFor(kind: ErrorKind, error: unknown): ErrorPresentation {
       };
     case 'not-found':
       return {
-        heading: 'Page not found',
-        description: 'The page you’re looking for doesn’t exist or may have been moved.',
+        heading: COPY.notFound.title,
+        description: COPY.notFound.description,
       };
     case 'rate-limited':
       return {
@@ -144,7 +145,7 @@ export default function RouteErrorBoundary({ error, reset, contextMessage }: Rou
     kind === 'update'
       ? { label: 'Reload', onClick: () => window.location.reload() }
       : kind === 'not-found'
-        ? { label: 'Go home', onClick: () => void navigate({ to: '/' }) }
+        ? { label: COPY.notFound.cta, onClick: () => void navigate({ to: '/' }) }
         : { label: 'Retry', onClick: reset };
 
   return (

@@ -34,6 +34,9 @@ function mockRes() {
   return res;
 }
 
+// The fixtures run on 2026-11-06/07. Pin the clock before them so "live" pages stay live; ended-by-date tests pass `now`.
+mock.method(Date, 'now', () => Date.parse('2026-10-01T00:00:00Z'));
+
 const FESTIVAL = {
   id: 'fest 1/x',
   name: 'EDC Orlando',
@@ -292,6 +295,30 @@ describe('festival page: GET /f/:slug', () => {
     const live: string = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent;
     assert.ok(!live.includes('This festival has ended.'));
     assert.ok(live.includes('Plan your days in Festie</a>'));
+  });
+
+  it('treats a festival past its last day as ended even before archivedAt is set', () => {
+    const render = (now: number, festival: any = FESTIVAL) => renderFestivalPage({ festival, origin: 'https://x.test', slug: 's', now });
+    const ended = render(Date.parse('2026-11-08T12:00:00Z'));
+    assert.ok(ended.includes('This festival has ended.'));
+    assert.ok(!ended.includes('Get alerts'));
+    assert.ok(!ended.includes('Times can change'));
+    assert.ok(ended.includes(', kept as a record.'));
+    assert.ok(!ended.includes('Plan your days with Festie.'));
+    const live = render(Date.parse('2026-11-07T12:00:00Z'));
+    assert.ok(!live.includes('This festival has ended.'));
+    assert.ok(live.includes('Times can change'));
+    const empty = render(0, { ...FESTIVAL, archivedAt: '2026-12-14T00:00:00Z', days: [] });
+    assert.ok(empty.includes('No lineup was recorded for this festival.'));
+    assert.ok(!empty.includes("The lineup isn't out yet."));
+  });
+
+  it('only uses --ds-* variables that the theme defines', () => {
+    const html = renderFestivalPage({ festival: FESTIVAL, origin: 'https://x.test', slug: 's' });
+    const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
+    const defined = new Set([...style.matchAll(/(--ds-[a-z-]+)\s*:/g)].map((m) => m[1]));
+    const used = new Set([...style.matchAll(/var\((--ds-[a-z-]+)/g)].map((m) => m[1]));
+    for (const name of used) assert.ok(defined.has(name), `${name} is used but never defined`);
   });
 
   it('shows empty states: no days, no stages, no dates', async () => {

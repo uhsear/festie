@@ -139,6 +139,12 @@ export const COPY = {
   wrapUp: { checking: 'Checking your balance', failed: "Couldn't load your balance. Open expenses to check." },
   status: { playing: 'Playing', playingA11y: 'Playing now', liveLocation: 'Live' },
   session: { signedOut: 'You were signed out on this device. Sign in again to continue.' },
+  /** The unknown-route screen on web (page and route boundary) and mobile. */
+  notFound: {
+    title: 'Page not found',
+    description: 'That link does not match anything in Festie. It may have moved, or the address has a typo.',
+    cta: 'Back to the schedule',
+  },
   boot: { offline: 'Opening your saved plan', restoring: 'Restoring your saved data', waiting: 'Getting Festie ready' },
   /** A set card with no stage or time yet, a checklist day with no date, and the group that holds the cards for acts with no set. */
   tba: { stage: 'Stage TBA', time: 'Time TBA', day: 'Day TBA', group: 'Stage and time TBA' },

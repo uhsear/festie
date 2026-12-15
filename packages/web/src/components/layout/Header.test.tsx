@@ -122,7 +122,7 @@ describe('Header', () => {
     expect(screen.getByText('FESTIE')).toBeInTheDocument();
   });
 
-  it('hides the connection indicator while connected', () => {
+  it('shows no connection cue of its own while offline, because the offline banner owns that state', () => {
     mockAuthStore.mockReturnValue({ id: '1', username: 'test' });
     render(<Header />);
     expect(screen.queryByText(PAUSED)).not.toBeInTheDocument();

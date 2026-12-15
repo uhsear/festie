@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 
@@ -22,6 +24,15 @@ describe('routeTitle', () => {
     expect(routeTitle('/inbox').page).toBe('Notifications');
     expect(routeTitle('/forgot-password').page).toBe('Forgot password');
     expect(routeTitle('/nope')).toEqual({ page: 'Page not found', festival: false });
+  });
+});
+
+describe('ROUTE_TITLES', () => {
+  it('has a title for every static path in the router', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/router.tsx'), 'utf8');
+    const paths = [...source.matchAll(/^\s*path: '(\/[^'$]*)'/gm)].map((m) => m[1]!);
+    expect(paths.length).toBeGreaterThan(20);
+    for (const path of paths) expect(routeTitle(path).page, path).not.toBe('Page not found');
   });
 });
 

@@ -66,7 +66,8 @@ table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.9
 th { padding: 0.75rem; text-align: left; font-weight: 600; color: var(--ds-text); border-bottom: 2px solid var(--ds-border); }
 td { padding: 0.75rem; border-bottom: 1px solid var(--ds-border); }
 footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--ds-border); color: var(--ds-text-muted); font-size: 0.9rem; }
-footer a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 1rem; }
+footer a { margin-right: 0.5rem; }
+footer a, p a[href^="mailto:"] { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.5rem; }
 `;
 
 /** Contents of public/legal.css. */

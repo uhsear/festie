@@ -49,7 +49,7 @@ describe('GlobalErrorBoundary', () => {
 
   it('uses the classified offline copy for a network failure', () => {
     renderBoom(Object.assign(new Error('Failed to fetch'), { status: 0, isNetworkError: true }));
-    expect(screen.getByRole('alert')).toHaveTextContent('You appear to be offline');
+    expect(screen.getByRole('alert')).toHaveTextContent("You're offline");
     expect(screen.queryByText('Failed to fetch')).toBeNull();
   });
 
