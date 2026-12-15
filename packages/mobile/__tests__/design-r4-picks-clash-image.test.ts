@@ -31,7 +31,7 @@ describe('design sweep r4: picks clash cards, plan rows, save image (source-leve
     expect(src).toContain("label: 'Daylight'");
     expect(src).not.toContain('Sunlight');
     expect(src).toContain("' (no picks)'");
-    expect(src).toContain("linkButton('Back to wallpaper'");
+    expect(src).toContain("linkButton('Back to lock screen'");
     expect(src).toContain('onMomentumScrollEnd');
     expect(src).toContain('accessibilityLiveRegion="polite"');
     expect(src).not.toMatch(/'#(?:000|fff)'|rgba\(/);

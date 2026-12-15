@@ -244,8 +244,8 @@ export default function ScheduleImageDialog({ initialMode }: { initialMode?: Loc
                   )}
                 </>
               ) : (
-                <Button variant="primary" size="sm" type="button" fullWidth onClick={save} disabled={busy}>
-                  {busy ? 'Making image…' : 'Save image'}
+                <Button variant="primary" size="sm" type="button" fullWidth onClick={save} isLoading={busy} loadingLabel="Making image…">
+                  Save image
                 </Button>
               )}
             </div>

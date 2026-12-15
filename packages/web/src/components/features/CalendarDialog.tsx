@@ -25,6 +25,7 @@ export default function CalendarDialog() {
   const [links, setLinks] = useState<CalendarLinks | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const linksRef = useRef<HTMLDivElement>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { toast } = useToast();
   const currentFestival = useFestivalStore((s) => s.currentFestival);
@@ -34,6 +35,11 @@ export default function CalendarDialog() {
   const stages = useFestivalStore((s) => s.stages);
 
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
+
+  // Subscribe unmounts the focused button; move focus to the first link button so it is not dropped.
+  useEffect(() => {
+    if (links) linksRef.current?.querySelector('button')?.focus();
+  }, [links]);
 
   const subscribe = async () => {
     if (!currentFestival) return;
@@ -113,8 +119,11 @@ export default function CalendarDialog() {
         title="Add to calendar"
         description="Subscribe keeps your calendar up to date when set times change. Download once saves a file that does not update."
       >
+        <span role="status" className="sr-only">
+          {copied ? 'Calendar link copied' : links ? 'Calendar links ready' : ''}
+        </span>
         {links ? (
-          <div className="flex flex-col gap-2">
+          <div ref={linksRef} className="flex flex-col gap-2">
             <Button
               variant="secondary"
               size="sm"
@@ -136,9 +145,6 @@ export default function CalendarDialog() {
             <Button variant="secondary" size="sm" type="button" onClick={() => copyLink(links.httpsUrl)}>
               {copied ? 'Copied' : 'Copy calendar link'}
             </Button>
-            <span role="status" className="sr-only">
-              {copied ? 'Calendar link copied' : ''}
-            </span>
             <p className="text-xs text-text-muted">{CALENDAR_LINK_COPY.privacy}</p>
             <RadixDialog.Close asChild>
               <Button variant="ghost" size="sm" type="button">
