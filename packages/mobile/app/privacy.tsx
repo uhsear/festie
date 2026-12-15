@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   Linking,
   Alert,
   AccessibilityInfo,
@@ -12,6 +11,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import AppPressable from '../components/AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -570,7 +570,7 @@ function ContactCard() {
         <Text style={styles.contactLabel}>Run by</Text>
         <Text style={styles.contactValue}>{OPERATOR_NAME}</Text>
       </View>
-      <TouchableOpacity
+      <AppPressable
         style={styles.contactRow}
         onPress={openEmail}
         activeOpacity={0.7}
@@ -582,8 +582,8 @@ function ContactCard() {
           <Ionicons name="mail-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.contactLink}>{CONTACT_EMAIL}</Text>
         </View>
-      </TouchableOpacity>
-      <TouchableOpacity
+      </AppPressable>
+      <AppPressable
         style={styles.contactRow}
         onPress={openService}
         activeOpacity={0.7}
@@ -595,7 +595,7 @@ function ContactCard() {
           <Ionicons name="globe-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.contactLink}>{SERVICE_URL}</Text>
         </View>
-      </TouchableOpacity>
+      </AppPressable>
     </View>
   );
 }
@@ -631,10 +631,9 @@ export default function PrivacyScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.effective}>
-          Effective {EFFECTIVE_DATE}.{' '}
-          The previous policy applies until {EFFECTIVE_DATE}.
+          This policy takes effect {EFFECTIVE_DATE}. Until then the previous policy applies.
         </Text>
-        <TouchableOpacity
+        <AppPressable
           style={styles.linkRow}
           onPress={() => void openPage(PREVIOUS_POLICY_PATH)}
           activeOpacity={0.7}
@@ -645,7 +644,7 @@ export default function PrivacyScreen() {
           <Ionicons name="time-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
           <Text style={styles.linkText}>Read the previous policy</Text>
           <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        </TouchableOpacity>
+        </AppPressable>
         <View style={styles.contactCard}>
           <Text style={styles.sectionTitle} accessibilityRole="header">
             In short
@@ -659,7 +658,7 @@ export default function PrivacyScreen() {
             On this page
           </Text>
           {SECTIONS.map((section, index) => (
-            <TouchableOpacity
+            <AppPressable
               key={section.title}
               style={styles.tocRow}
               onPress={() => jumpTo(index)}
@@ -668,7 +667,7 @@ export default function PrivacyScreen() {
               accessibilityLabel={`Jump to ${section.title}`}
             >
               <Text style={styles.linkText}>{`${index + 1}. ${section.title}`}</Text>
-            </TouchableOpacity>
+            </AppPressable>
           ))}
         </View>
         {SECTIONS.map((section, index) => (
@@ -718,7 +717,7 @@ export default function PrivacyScreen() {
 
             {/* Tappable Terms link for the Other documents section. */}
             {section.title === 'Other documents' ? (
-              <TouchableOpacity
+              <AppPressable
                 style={styles.linkRow}
                 onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
                 activeOpacity={0.7}
@@ -729,10 +728,10 @@ export default function PrivacyScreen() {
                 <Ionicons name="document-text-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
                 <Text style={styles.linkText}>Terms of Service</Text>
                 <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-              </TouchableOpacity>
+              </AppPressable>
             ) : null}
             {section.title === 'Other documents' ? (
-              <TouchableOpacity
+              <AppPressable
                 style={styles.linkRow}
                 onPress={() => void openPage(DELETE_ACCOUNT_PATH)}
                 activeOpacity={0.7}
@@ -743,12 +742,12 @@ export default function PrivacyScreen() {
                 <Ionicons name="trash-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
                 <Text style={styles.linkText}>Delete your account</Text>
                 <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-              </TouchableOpacity>
+              </AppPressable>
             ) : null}
 
             {/* Web links the account page named in the App stores text. */}
             {section.title === 'App stores' ? (
-              <TouchableOpacity
+              <AppPressable
                 style={styles.linkRow}
                 onPress={() => void openPage(ACCOUNT_PATH)}
                 activeOpacity={0.7}
@@ -759,7 +758,7 @@ export default function PrivacyScreen() {
                 <Ionicons name="person-circle-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
                 <Text style={styles.linkText}>festie.us/account</Text>
                 <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-              </TouchableOpacity>
+              </AppPressable>
             ) : null}
 
             {/* Contact box for the final Contact section. */}

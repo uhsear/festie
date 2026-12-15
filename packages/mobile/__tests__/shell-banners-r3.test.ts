@@ -49,7 +49,7 @@ describe('verify banner error state and toast role', () => {
   it('marks a failed send as danger and offers Try again', () => {
     const src = read('components/VerifyEmailBanner.tsx');
     expect(src).toContain('t.colors.text.danger');
-    expect(src).toContain("error ? 'Try again'");
+    expect(src).toContain('error ? ACCOUNT_COPY.tryAgain');
   });
   it('gives the toast message a button role', () => {
     const toast = read('components/Toaster.tsx');
@@ -107,10 +107,10 @@ describe('connection banners (design sweep r4)', () => {
     expect(bar).toContain('accessibilityState={{ disabled: flushing, busy: flushing }}');
     expect(bar).toContain("Still can't reach the server. Your changes are safe.");
   });
-  it('keeps the scrim out of the screen-reader order so only the X is named Close', () => {
-    const scrim = bar.slice(bar.indexOf('style={styles.modalDismissArea}'), bar.indexOf('<View\n            style={[styles.sheet'));
-    expect(scrim).toContain('accessible={false}');
-    expect(scrim).toContain('importantForAccessibility="no"');
-    expect(scrim).not.toContain('accessibilityLabel');
+  it('leaves the scrim to SheetShell, which hides it from the screen-reader order, so only one control is named Close', () => {
+    expect(bar).toContain('<SheetShell');
+    expect(bar).not.toContain('modalDismissArea');
+    expect(bar).not.toContain('accessibilityLabel="Close"');
+    expect(read('components/SheetShell.tsx')).toMatch(/onPress=\{onClose\} accessible=\{false\}/);
   });
 });

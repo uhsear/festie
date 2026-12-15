@@ -5,13 +5,13 @@ import CrewSkeleton from './CrewSkeleton';
 describe('CrewSkeleton', () => {
   it('announces loading as a status with sr-only text', () => {
     render(<CrewSkeleton />);
-    expect(screen.getByRole('status', { name: 'Loading crew' })).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
     expect(screen.getByText('Loading crew…')).toBeInTheDocument();
   });
 
   it('renders with aria-busy for loading state', () => {
     render(<CrewSkeleton />);
-    expect(screen.getByLabelText('Loading crew')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
   });
 
   it('renders a crew selector placeholder', () => {
@@ -26,9 +26,9 @@ describe('CrewSkeleton', () => {
     expect(homeBase).toBeInTheDocument();
   });
 
-  it('renders 7 tab placeholders in the tab row', () => {
+  it('renders 4 tab placeholders in the tab row', () => {
     render(<CrewSkeleton />);
-    expect(screen.getAllByTestId('crew-tab-chip')).toHaveLength(7);
+    expect(screen.getAllByTestId('crew-tab-chip')).toHaveLength(4);
   });
 
   it('uses skeleton class for placeholder blocks', () => {

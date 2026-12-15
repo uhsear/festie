@@ -1,5 +1,5 @@
-import { RotateCcw } from 'lucide-react';
 import { INTRO_REPLAY_COPY } from '@festie/shared/constants';
+import Button from '../ui/Button';
 
 // Same key as features/Onboarding.tsx.
 const ONBOARDING_KEY = 'festie_onboarding_completed';
@@ -21,14 +21,9 @@ export default function ReplayIntroRow() {
         <p className="text-sm font-semibold text-text-primary">{INTRO_REPLAY_COPY.title}</p>
         <p className="text-xs text-text-muted">{INTRO_REPLAY_COPY.hint}</p>
       </div>
-      <button
-        type="button"
-        onClick={replay}
-        aria-label={INTRO_REPLAY_COPY.a11y}
-        className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border text-text-secondary hover:text-text-primary"
-      >
-        <RotateCcw className="w-4 h-4" aria-hidden="true" />
-      </button>
+      <Button variant="secondary" size="sm" className="min-h-[44px] shrink-0" onClick={replay} aria-label={INTRO_REPLAY_COPY.a11y}>
+        {INTRO_REPLAY_COPY.button}
+      </Button>
     </div>
   );
 }

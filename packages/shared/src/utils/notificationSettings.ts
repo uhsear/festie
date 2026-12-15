@@ -48,8 +48,8 @@ const QUIET_EXCEPTIONS = 'except SOS and nudges from your crew';
 
 /** The quiet-hours hint both platforms show. `window` is the formatted time range, `zone` an optional city. */
 export function quietHoursHint(window?: string | null, zone?: string | null): string {
-  if (!window) return `Mutes alerts during your chosen window, ${QUIET_EXCEPTIONS}`;
-  return `Mutes alerts ${window}${zone ? ` (${zone} time)` : ''}, ${QUIET_EXCEPTIONS}`;
+  if (!window) return `Mutes alerts during your chosen window, ${QUIET_EXCEPTIONS}.`;
+  return `Mutes alerts ${window}${zone ? ` (${zone} time)` : ''}, ${QUIET_EXCEPTIONS}.`;
 }
 
 /** Label for the action that leads from the inbox to the notification settings. */

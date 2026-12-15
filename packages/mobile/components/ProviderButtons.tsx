@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Platform, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ACCOUNT_REACTIVATED_MESSAGE, useAuthStore, useUIStore } from '@festie/shared/stores';
 import { COPY, PROVIDER_COPY } from '@festie/shared/constants';
@@ -17,8 +17,7 @@ import {
 import { getPendingInvite } from '../lib/pendingInvite';
 import { setReturnTo } from '../lib/returnTo';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
-
-const UNAVAILABLE_COPY = 'Social sign-in is unavailable';
+import { useAnnounceIos } from '../hooks/useAnnounce';
 
 // The sign-up token stays out of the URL: the screen gets only this key.
 const pendingSignups = new Map<string, ProviderSignupPayload>();
@@ -40,6 +39,8 @@ const useStyles = makeStyles((t) => ({
   spinner: { position: 'absolute' as const, alignSelf: 'center' as const },
   error: { ...typeStyle('label'), color: t.colors.text.danger, textAlign: 'center' as const },
   unavailable: { ...typeStyle('caption'), color: t.colors.text.muted, textAlign: 'center' as const },
+  retry: { alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: 44 },
+  retryText: { ...typeStyle('label', 600), color: t.colors.accent.aqua },
 }));
 
 interface Props {
@@ -67,13 +68,13 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
   const [busyProvider, setBusyProvider] = useState<ProviderName | null>(null);
   const busy = busyProvider !== null;
   const [loaded, setLoaded] = useState(false);
+  // Bumping this re-runs the load after a failure.
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
 
   // accessibilityLiveRegion is Android-only, so tell VoiceOver about a failure directly.
-  useEffect(() => {
-    if (error) AccessibilityInfo.announceForAccessibility(error);
-  }, [error]);
+  useAnnounceIos(error);
 
   useEffect(() => {
     let live = true;
@@ -96,7 +97,7 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
     return () => {
       live = false;
     };
-  }, []);
+  }, [attempt]);
 
   const providers = availableProviders(cfg, platform).filter((p) => {
     if (only && !only.includes(p)) return false;
@@ -112,7 +113,27 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
       </View>
     );
   }
-  if (loadFailed) return <Text style={styles.unavailable}>{UNAVAILABLE_COPY}</Text>;
+  if (loadFailed) {
+    return (
+      <View>
+        <Text style={styles.unavailable} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {PROVIDER_COPY.loadFailed}
+        </Text>
+        <TouchableOpacity
+          style={styles.retry}
+          onPress={() => {
+            setLoadFailed(false);
+            setLoaded(false);
+            setAttempt((n) => n + 1);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={PROVIDER_COPY.tryAgain}
+        >
+          <Text style={styles.retryText}>{PROVIDER_COPY.tryAgain}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
   if (providers.length === 0) return null;
   const googleLabel = mode === 'link' ? PROVIDER_COPY.linkGoogle : PROVIDER_COPY.continueGoogle;
 

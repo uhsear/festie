@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useAuthStore } from '@festie/shared';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { useAnnouncementStore } from '@festie/shared/stores/announcementStore';
 import VerifyEmailBanner from './VerifyEmailBanner';
 
 const resendVerification = vi.fn();
@@ -12,6 +13,7 @@ describe('VerifyEmailBanner', () => {
   beforeEach(() => {
     resendVerification.mockReset().mockResolvedValue(undefined);
     useUIStore.setState({ verifyBannerDismissed: false });
+    useAnnouncementStore.setState({ items: [], dismissed: [] } as never);
     setUser({ id: 'u1', email: 'a@b.co', emailVerified: false });
   });
 
@@ -39,6 +41,14 @@ describe('VerifyEmailBanner', () => {
   it('hides after dismiss', () => {
     render(<VerifyEmailBanner />);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByTestId('verify-email-banner')).toBeNull();
+  });
+
+  it('waits while an announcement banner is showing', () => {
+    useAnnouncementStore.setState({
+      items: [{ id: 'a1', festivalId: 'f1', severity: 'info', title: 'Gates', body: 'Doors at 2 PM.', screen: 'map', sentAt: '2026-11-01T10:00:00Z' }],
+    } as never);
+    render(<VerifyEmailBanner />);
     expect(screen.queryByTestId('verify-email-banner')).toBeNull();
   });
 });

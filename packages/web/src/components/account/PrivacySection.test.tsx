@@ -35,13 +35,28 @@ beforeEach(() => {
   useLiveLocationStore.setState({ shareIntent: null });
   useCrewStore.setState({ crews: [], activeCrew: null, crewStatuses: [] });
   useUIStore.setState({ offlineMode: false });
-  useModerationStore.setState({ load: vi.fn().mockResolvedValue(undefined), unblock: vi.fn().mockResolvedValue(undefined), blockedUsers: [] });
+  useModerationStore.setState({ load: vi.fn().mockResolvedValue(undefined), unblock: vi.fn().mockResolvedValue(undefined), blockedUsers: [], loaded: true });
 });
 
 describe('PrivacySection', () => {
   it('shows the empty state when nobody is blocked', async () => {
     render(<PrivacySection />);
     expect(await screen.findByText(MODERATION_COPY.blockedListEmpty)).toBeInTheDocument();
+  });
+
+  it('does not claim nobody is blocked until the list has loaded', async () => {
+    useModerationStore.setState({ loaded: false });
+    render(<PrivacySection />);
+    expect(await screen.findByText(MODERATION_COPY.blockedListChecking)).toBeInTheDocument();
+    expect(screen.queryByText(MODERATION_COPY.blockedListEmpty)).toBeNull();
+  });
+
+  it('shows an error with a retry when the blocked list fails to load', async () => {
+    useModerationStore.setState({ loaded: false, load: vi.fn().mockRejectedValue(new Error('boom')) });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<PrivacySection />);
+    expect(await screen.findByText(MODERATION_COPY.blockedListLoadFailed)).toBeInTheDocument();
+    expect(screen.queryByText(MODERATION_COPY.blockedListEmpty)).toBeNull();
   });
 
   it('lists blocked people and unblocks one', async () => {

@@ -200,7 +200,7 @@ describe('AccountPage', () => {
   it('redirects to /login when there is no user', () => {
     setStoreState({ user: null });
     const { container } = render(<AccountPage />);
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/login' });
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', search: { next: '/account' } });
     // Inner component returns null while the redirect is in-flight.
     expect(container.firstChild).toBeNull();
   });

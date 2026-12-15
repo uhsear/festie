@@ -49,17 +49,19 @@ describe('guest legal footer (source-level guards)', () => {
     expect(read('app/(auth)/forgot-password.tsx')).toContain('AUTH_COPY.emailLabel');
   });
 
-  it('gives the register Terms and Privacy links a 44pt hit area', () => {
+  it('writes the register Terms and Privacy links inline so the sentence wraps as prose', () => {
     const text = read('app/(auth)/register.tsx');
-    expect(text.match(/hitSlop=\{TOS_LINK_HIT_SLOP\}/g)).toHaveLength(2);
+    expect(text.match(/accessibilityRole="link"/g)).toHaveLength(3);
+    expect(text).not.toContain('tosTextWrap');
   });
 
   it('shows the aqua focus state on every auth input, as login does', () => {
+    const field = read('components/AuthField.tsx');
+    expect(field).toContain('styles.focused');
+    expect(field).toContain('onFocus={');
+    expect(field).toContain('onBlur={');
     for (const file of ['app/(auth)/forgot-password.tsx', 'app/reset-password.tsx', 'app/(auth)/complete-signup.tsx']) {
-      const text = read(file);
-      expect(text).toContain('styles.inputFocused');
-      expect(text).toContain('onFocus=');
-      expect(text).toContain('onBlur=');
+      expect(read(file)).toContain('<AuthField');
     }
   });
 

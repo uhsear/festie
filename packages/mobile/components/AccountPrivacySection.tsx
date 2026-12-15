@@ -39,6 +39,8 @@ export default function AccountPrivacySection() {
   const [statusFailed, setStatusFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const blockedUsers = useModerationStore((s) => s.blockedUsers);
+  const blockedLoaded = useModerationStore((s) => s.loaded);
+  const [blockedFailed, setBlockedFailed] = useState(false);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -62,9 +64,17 @@ export default function AccountPrivacySection() {
     if (user) load();
   }, [user, load]);
 
-  useEffect(() => {
-    if (user) useModerationStore.getState().load().catch((err) => console.error('Could not load blocked people', err));
+  const loadBlocked = useCallback(() => {
+    if (!user) return;
+    useModerationStore.getState().load().catch((err) => {
+      console.error('Could not load blocked people', err);
+      setBlockedFailed(true);
+    });
   }, [user]);
+
+  useEffect(() => {
+    loadBlocked();
+  }, [loadBlocked]);
 
   const summary = useMemo(
     () =>
@@ -166,7 +176,18 @@ export default function AccountPrivacySection() {
       />
       {!summary.canStop && summary.statusKnown ? <Text style={styles.guarantee}>{PRIVACY_COPY.stopHintNone}</Text> : null}
       <Text style={styles.blockedTitle} accessibilityRole="header">{MODERATION_COPY.blockedListTitle}</Text>
-      {blockedUsers.length === 0 ? <Text style={styles.guarantee}>{MODERATION_COPY.blockedListEmpty}</Text> : null}
+      {blockedUsers.length === 0 && !blockedLoaded ? (
+        blockedFailed ? (
+          <>
+            <LiveText style={styles.guarantee}>{MODERATION_COPY.blockedListLoadFailed}</LiveText>
+            <Button label={ACCOUNT_COPY.tryAgain} variant="secondary" onPress={() => { setBlockedFailed(false); loadBlocked(); }} />
+          </>
+        ) : (
+          <Text style={styles.guarantee}>{MODERATION_COPY.blockedListChecking}</Text>
+        )
+      ) : blockedUsers.length === 0 ? (
+        <Text style={styles.guarantee}>{MODERATION_COPY.blockedListEmpty}</Text>
+      ) : null}
       {blockedUsers.map((b) => {
         const disabled = offlineMode || unblockingId === b.userId;
         return (

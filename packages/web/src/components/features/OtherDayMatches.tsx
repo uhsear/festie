@@ -1,6 +1,7 @@
 import React from 'react';
 import type { FestivalSet, Stage } from '@festie/shared/types';
 import { artistDisplayName, formatTime } from '@festie/shared/utils';
+import { COPY } from '@festie/shared/constants';
 import ArtistName, { RowOpenButton } from './ArtistName';
 
 interface OtherDayMatchesProps {
@@ -24,8 +25,8 @@ export default function OtherDayMatches({ groups, dayLabels, stages, b2bSeparato
             <ul className="flex flex-col gap-2">
               {sets.map((set) => {
                 const artist = artistDisplayName(set, b2bSeparator);
-                const stageName = stages.find((s) => s.id === set.stageId)?.name ?? set.stageName ?? 'Unknown';
-                const time = set.startTime ? formatTime(set.startTime) : 'TBA';
+                const stageName = stages.find((s) => s.id === set.stageId)?.name ?? set.stageName ?? COPY.tba.stage;
+                const time = set.startTime ? formatTime(set.startTime) : COPY.tba.time;
                 return (
                   <li key={set.id}>
                     <div className="relative min-h-[44px] w-full text-left px-4 py-2 rounded-xl bg-bg-card border border-border-light text-sm text-text-primary">

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, AppState } from 'react-native';
+import { View, Text, ActivityIndicator, AppState } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import AppPressable from './AppPressable';
+import LiveText from './LiveText';
 
 /**
  * Email-verification status + resend action for the Account screen.
@@ -79,7 +81,7 @@ export default function AccountEmailVerifySection() {
       startCooldown();
     } catch (err) {
       haptics.warning();
-      setError(mapErrorToUserMessage(err, 'Could not send. Please try again.'));
+      setError(mapErrorToUserMessage(err, ACCOUNT_COPY.verifySendFailedShort));
     } finally {
       setSubmitting(false);
     }
@@ -97,20 +99,18 @@ export default function AccountEmailVerifySection() {
             <Ionicons name="mail-unread-outline" size={t.iconSize.md} color={t.colors.accent.amber} />
           </View>
           <View style={styles.rowBody}>
-            <Text style={styles.rowTitle}>Verify your email</Text>
+            <Text style={styles.rowTitle}>{ACCOUNT_COPY.verifyCardTitle}</Text>
             <Text style={styles.rowHint} numberOfLines={3}>
               {user.email}
             </Text>
           </View>
-          <TouchableOpacity
+          <AppPressable
             style={[styles.resend, disabled && styles.resendDisabled]}
             onPress={() => void handleResend()}
             disabled={disabled}
-            activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel={
-              cooldown > 0 ? `Resend available in ${cooldown} seconds` : ACCOUNT_COPY.verifySendA11y
-            }
+            accessibilityLabel={sent ? ACCOUNT_COPY.verifyResendA11y : ACCOUNT_COPY.verifySendA11y}
+            accessibilityValue={cooldown > 0 ? { text: ACCOUNT_COPY.verifyCooldownA11y(cooldown) } : undefined}
             accessibilityState={{ disabled }}
           >
             {submitting ? (
@@ -120,22 +120,20 @@ export default function AccountEmailVerifySection() {
                 {buttonLabel}
               </Text>
             )}
-          </TouchableOpacity>
+          </AppPressable>
         </View>
 
         {sent && !error ? (
-          <View style={styles.notice} accessibilityLiveRegion="polite">
+          <View style={styles.notice}>
             <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.noticeIcon} />
-            <Text style={styles.noticeText}>Sent — check your inbox (and spam) for the link.</Text>
+            <LiveText kind="status" style={styles.noticeText}>{ACCOUNT_COPY.verifyCardSent}</LiveText>
           </View>
         ) : (
-          <Text style={styles.subHint}>Verify to secure your account and keep recovery options open.</Text>
+          <Text style={styles.subHint}>{ACCOUNT_COPY.verifyCardHint}</Text>
         )}
 
         {error ? (
-          <Text style={styles.error} accessibilityLiveRegion="polite">
-            {error}
-          </Text>
+          <LiveText style={styles.error}>{error}</LiveText>
         ) : null}
       </View>
     </View>

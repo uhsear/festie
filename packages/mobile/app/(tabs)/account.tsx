@@ -242,7 +242,7 @@ export default function AccountScreen() {
     ),
     appearance: (
       <View style={styles.card}>
-        <View accessibilityRole="radiogroup" accessibilityLabel="Theme">
+        <View accessibilityRole="radiogroup" accessibilityLabel={ACCOUNT_COPY.themeTitle}>
         {THEME_MODE_OPTIONS.filter((o) => o.value !== 'system' || canMatchSystem).map((o) => {
           const checked = themeMode === o.value;
           return (
@@ -262,7 +262,7 @@ export default function AccountScreen() {
             >
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle}>{o.label}</Text>
-                <Text style={styles.rowHint} numberOfLines={3}>
+                <Text style={styles.rowHint}>
                   {o.hint}
                 </Text>
               </View>
@@ -281,7 +281,7 @@ export default function AccountScreen() {
           </View>
           <View style={styles.rowBody}>
             <Text style={styles.rowTitle}>{ACCOUNT_COPY.vibrationTitle}</Text>
-            <Text style={styles.rowHint} numberOfLines={3}>
+            <Text style={styles.rowHint}>
               {ACCOUNT_COPY.vibrationHint}
             </Text>
           </View>
@@ -396,7 +396,8 @@ export default function AccountScreen() {
           disabled={loggingOut}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Sign out of your account"
+          accessibilityLabel={COPY.auth.signOut}
+          accessibilityHint={ACCOUNT_COPY.signOutAccountHint}
           accessibilityState={{ disabled: loggingOut, busy: loggingOut }}
         >
           <View style={styles.rowIcon}>
@@ -406,7 +407,7 @@ export default function AccountScreen() {
             <Text style={[styles.rowTitle, styles.dangerText]}>{COPY.auth.signOut}</Text>
           </View>
           {loggingOut ? (
-            <ActivityIndicator size="small" color={t.colors.text.danger} accessibilityRole="progressbar" accessibilityLabel="Signing out" />
+            <ActivityIndicator size="small" color={t.colors.text.danger} accessibilityRole="progressbar" accessibilityLabel={ACCOUNT_COPY.signingOut} />
           ) : (
             <Ionicons name="chevron-forward" size={t.iconSize.action} color={t.colors.text.placeholder} />
           )}
@@ -520,7 +521,7 @@ function LinkRow({
       <View style={styles.rowBody}>
         <Text style={styles.rowTitle}>{title}</Text>
         {hint ? (
-          <Text style={styles.rowHint} numberOfLines={3}>
+          <Text style={styles.rowHint}>
             {hint}
           </Text>
         ) : null}

@@ -18,6 +18,8 @@ interface Props {
   busy?: boolean;
   maxLength?: number;
   error?: string;
+  /** Fires when the user edits the field, so the caller can clear a stale `error`. */
+  onInputChange?: () => void;
   /** Shows a Paste button when the clipboard API exists. Maps the clipboard text to the field value; null leaves the field alone. */
   parsePaste?: (text: string) => string | null;
 }
@@ -42,6 +44,7 @@ export default function PromptDialog({
   busy = false,
   maxLength = 200,
   error,
+  onInputChange,
   parsePaste,
 }: Props) {
   const [value, setValue] = useState(defaultValue);
@@ -77,7 +80,10 @@ export default function PromptDialog({
             type={inputType}
             value={value}
             maxLength={maxLength}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => {
+              setValue(e.target.value);
+              onInputChange?.();
+            }}
             placeholder={placeholder}
             disabled={busy}
             {...(inputType === 'password' ? { autoComplete: 'current-password' } : {})}

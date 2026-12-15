@@ -67,6 +67,8 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
   // Rows are dismissed before a retry resolves, so hold the sheet open until
   // every retry settles; a re-failure then re-adds the rows instead of closing it.
   const [retrying, setRetrying] = React.useState(0);
+  // Which rows are in flight, so only those read "Retrying…".
+  const [retryingIds, setRetryingIds] = React.useState<ReadonlySet<string>>(new Set());
 
   // If the list empties (e.g. user dismissed the last item), close the sheet.
   React.useEffect(() => {
@@ -76,6 +78,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
   const handleRetry = (items: FailedSyncItem[]) => {
     if (retrying > 0) return;
     setRetrying((n) => n + 1);
+    setRetryingIds(new Set(items.map((item) => item.clientId)));
     toast(
       offlineMode
         ? "Queued. It will send when you're back online."
@@ -86,7 +89,10 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
       .then((results) => {
         if (results.includes(false)) toast("Couldn't queue the retry. It stays in the list. Try again.", 'error', 5000);
       })
-      .finally(() => setRetrying((n) => n - 1));
+      .finally(() => {
+        setRetrying((n) => n - 1);
+        setRetryingIds(new Set());
+      });
   };
 
   // Snapshot before mutating the store as we iterate.
@@ -128,11 +134,11 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
             <div className="flex items-center gap-2 flex-shrink-0">
               <button
                 onClick={() => handleRetry([item])}
-                disabled={retrying > 0}
+                aria-disabled={retrying > 0}
                 aria-label={`Retry ${item.label}`}
-                className="text-xs font-bold px-3 rounded bg-accent-aqua/15 text-accent-aqua hover:bg-accent-aqua/25 min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua disabled:opacity-50"
+                className="text-xs font-bold px-3 rounded bg-accent-aqua/15 text-accent-aqua hover:bg-accent-aqua/25 min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua aria-disabled:opacity-50"
               >
-                {retrying > 0 ? 'Retrying…' : 'Retry'}
+                {retryingIds.has(item.clientId) ? 'Retrying…' : 'Retry'}
               </button>
               <button
                 onClick={() => setConfirmingItem(item)}

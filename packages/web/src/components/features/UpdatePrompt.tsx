@@ -59,7 +59,7 @@ export default function UpdatePrompt() {
   return (
     <div
       role="status"
-      className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-h,0px)+12px)] z-50 flex items-center justify-between gap-3 rounded-lg border border-border bg-bg-elevated px-4 py-2 text-sm text-text-primary shadow-lg"
+      className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--sos-dock-h,0px)+12px+env(safe-area-inset-bottom,0px))] z-[var(--z-toast)] flex items-center justify-between gap-3 rounded-lg border border-border bg-bg-elevated px-4 py-2 text-sm text-text-primary shadow-lg"
     >
       <span>A new version of Festie is ready.</span>
       <div className="flex shrink-0 gap-2">

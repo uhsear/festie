@@ -59,7 +59,8 @@ function CaughtPageInner() {
   const loadState = useFestivalStore((s) => festivalLoadState(s));
   const navigate = useNavigate();
   if (!festivalId) {
-    if (loadState === 'error') return <FestivalLoadError />;
+    if (loadState === 'error') return <FestivalLoadError headingLevel={1} />;
+    if (loadState === 'loading') return <CaughtSkeleton />;
     return (
       <EmptyState
         headingLevel={1}
@@ -73,15 +74,25 @@ function CaughtPageInner() {
   return <CaughtList key={festivalId} festivalId={festivalId} />;
 }
 
+function CaughtSkeleton() {
+  return (
+    <div className="max-w-[560px] mx-auto w-full space-y-3 py-4">
+      <h1 className="sr-only">What you caught</h1>
+      <SkeletonGroup>
+        <Skeleton variant="card" />
+      </SkeletonGroup>
+    </div>
+  );
+}
+
 function CaughtList({ festivalId }: { festivalId: string }) {
   const qc = useQueryClient();
   const userId = useAuthStore((s) => s.user?.id);
-  const { toastError } = useToast();
+  const { toast, toastError } = useToast();
   const navigate = useNavigate();
-  const [addOpen, setAddOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
 
-  const { data, error, isLoading, isError, refetch } = useQuery<WrapResponse>({
+  const { data, error, isLoading, isError, isFetching, refetch } = useQuery<WrapResponse>({
     queryKey: ['wrap', festivalId],
     queryFn: () => fetchWrap(festivalId),
   });
@@ -116,7 +127,8 @@ function CaughtList({ festivalId }: { festivalId: string }) {
     });
   }, []);
 
-  if (isError) {
+  // A retry keeps isError true until it settles, so show the loading state while it runs.
+  if (isError && !isFetching) {
     if (isApiClientError(error) && error.status === 404) {
       return (
         <EmptyState
@@ -131,6 +143,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
     return (
       <EmptyState
         headingLevel={1}
+        illustration="loadError"
         icon={<Music className="w-9 h-9" aria-hidden="true" />}
         title="Couldn't load your sets"
         description={COPY.festivalLoad.errorBody}
@@ -138,14 +151,9 @@ function CaughtList({ festivalId }: { festivalId: string }) {
       />
     );
   }
-  if (isLoading || !data || !checklist) {
+  if (isLoading || isError || !data || !checklist) {
     return (
-      <div className="max-w-[560px] mx-auto w-full space-y-3 py-4">
-        <h1 className="sr-only">What you caught</h1>
-        <SkeletonGroup>
-          <Skeleton variant="card" />
-        </SkeletonGroup>
-      </div>
+      <CaughtSkeleton />
     );
   }
 
@@ -175,18 +183,6 @@ function CaughtList({ festivalId }: { festivalId: string }) {
       </p>
       {/* The hint and the shortcut describe rows, so they wait for a row. */}
       {!isEmpty && <p className="text-xs text-text-secondary mt-1">{ratingCaption(null)}</p>}
-      {!isEmpty && (
-        <button
-          type="button"
-          onClick={() => {
-            setAddOpen(true);
-            requestAnimationFrame(() => document.getElementById('caught-search')?.focus());
-          }}
-          className={cn(chipClass, 'mt-3')}
-        >
-          Add a set
-        </button>
-      )}
       <span className="sr-only" aria-live="polite">
         {announcement}
       </span>
@@ -198,6 +194,9 @@ function CaughtList({ festivalId }: { festivalId: string }) {
           description="Pick sets from the lineup, or add a set you caught."
         />
       )}
+
+      {/* Under the count line, as on mobile, so Add never hides below hundreds of rows. */}
+      <AddSet festivalId={festivalId} data={data} onAdd={apply} onlyAction={isEmpty} />
 
       {checklist.days.map((day) => {
         const dayKey = String(day.dayIndex ?? 'tba');
@@ -233,6 +232,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                         aria-label={`Remove ${name}`}
                         onClick={() => {
                           apply(row.setId, null, `Removed mark for ${name}`);
+                          toast(`Removed ${name}`, 'success');
                           focusAfterRemove(dayKey);
                         }}
                         className={chipClass}
@@ -257,6 +257,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                       <RatingButtons
                         setId={row.setId}
                         festivalId={festivalId}
+                        name={name}
                         compact
                         showMemory={false}
                         showCaption={false}
@@ -273,8 +274,6 @@ function CaughtList({ festivalId }: { festivalId: string }) {
         </section>
         );
       })}
-
-      <AddSet festivalId={festivalId} data={data} open={addOpen} onOpenChange={setAddOpen} onAdd={apply} onlyAction={isEmpty} />
     </div>
   );
 }
@@ -284,12 +283,8 @@ function AddSet({
   data,
   onAdd,
   onlyAction,
-  open,
-  onOpenChange,
 }: {
   festivalId: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   data: WrapResponse;
   onlyAction: boolean;
   onAdd: (
@@ -303,7 +298,9 @@ function AddSet({
   const storeSets = useFestivalStore((s) => s.sets);
   const storeDays = useFestivalStore((s) => s.days);
   const storeStages = useFestivalStore((s) => s.stages);
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const { toast } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const isCurrent = festivalId === currentFestival?.id;
 
@@ -350,13 +347,13 @@ function AddSet({
     set.dayIndex == null ? COPY.tba.time : data.festival.days[set.dayIndex]?.label || `Day ${set.dayIndex + 1}`;
 
   return (
-    <section className="mt-6">
+    <section className="mt-4">
       <div className={cn(onlyAction && 'flex justify-center')}>
         <button
           type="button"
           aria-expanded={open}
           aria-controls="caught-add-panel"
-          onClick={() => onOpenChange(!open)}
+          onClick={() => setOpen((v) => !v)}
           className={onlyAction ? primaryClass : chipClass}
         >
           Add a set I caught
@@ -397,6 +394,9 @@ function AddSet({
               <Skeleton variant="card" />
             </SkeletonGroup>
           )}
+          <p className="sr-only" aria-live="polite">
+            {query.trim() && source ? (results.length === 0 ? 'No sets match' : `${results.length} ${results.length === 1 ? 'set' : 'sets'}`) : ''}
+          </p>
           {query.trim() && source && results.length === 0 && (
             <p className="mt-3 text-sm text-text-secondary">No sets match &quot;{query.trim()}&quot;.</p>
           )}
@@ -426,6 +426,7 @@ function AddSet({
                       aria-label={`Add ${name}`}
                       onClick={() => {
                         onAdd(set.id, true, `Added ${name}`, label);
+                        toast(`Added ${name} to ${dayLabel(set)}`, 'success');
                         setQuery('');
                         inputRef.current?.focus();
                       }}

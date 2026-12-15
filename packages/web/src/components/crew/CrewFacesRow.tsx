@@ -30,7 +30,7 @@ export default function CrewFacesRow() {
               className={cn('rounded-full border-2 p-0.5', f.stageId ? '' : 'border-border')}
               style={f.stageId ? { borderColor: resolveStageColor(getStageColor(f.stageId), 'var(--color-border)') } : undefined}
             >
-              <Avatar name={f.name} size="md" />
+              <Avatar name={f.name} size="md" decorative />
             </span>
             <span title={f.name} className="type-label w-full truncate font-semibold text-text-primary">{f.name}</span>
             <span className={cn('type-caption w-full tabular-nums', f.sos ? 'font-bold text-text-danger' : 'text-text-secondary')}>

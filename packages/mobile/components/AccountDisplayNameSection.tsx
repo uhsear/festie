@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { View, Text, TextInput } from 'react-native';
 import AppPressable from './AppPressable';
 import LiveText from './LiveText';
 import { Ionicons } from '@expo/vector-icons';
@@ -118,7 +118,7 @@ export default function AccountDisplayNameSection() {
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>Display name</Text>
-          <Text style={styles.rowHint} numberOfLines={3}>
+          <Text style={styles.rowHint}>
             {currentName || (username ? `@${username}` : 'Set a display name')}
           </Text>
         </View>
@@ -148,15 +148,16 @@ export default function AccountDisplayNameSection() {
               accessibilityLabel="New display name"
             />
             {value.length > 0 && !submitting ? (
-              <TouchableOpacity
+              <AppPressable
                 onPress={() => setValue('')}
+                borderless
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel="Clear display name"
                 style={styles.clear}
               >
                 <Ionicons name="close-circle" size={t.iconSize.action} color={t.colors.text.placeholder} />
-              </TouchableOpacity>
+              </AppPressable>
             ) : null}
           </View>
 

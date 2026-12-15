@@ -1,9 +1,10 @@
 import { cn } from '../../lib/utils';
 
 const segmentClass =
-  'min-h-11 px-4 text-sm font-semibold cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua';
-const onClass = 'bg-accent-aqua text-[var(--text-on-light-accent)]';
-const offClass = 'text-text-secondary';
+  'min-h-11 px-4 text-sm font-semibold cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2';
+// The inset ring sits on the segment: aqua on the idle one, dark ink on the aqua fill.
+const onClass = 'bg-accent-aqua text-[var(--text-on-light-accent)] focus-visible:outline-[var(--text-on-light-accent)]';
+const offClass = 'text-text-secondary focus-visible:outline-accent-aqua';
 
 interface Props {
   /** The artist, when the page shows many rows, so each button names its row. Omit on a one-set screen. */
