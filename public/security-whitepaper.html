@@ -43,21 +43,23 @@
 
     <main id="main">
         <section class="section">
-            <h2>Table of contents</h2>
-            <div class="toc">
+            <nav class="toc" aria-label="Contents">
+                <p><strong>Contents</strong></p>
                 <ol>
-                    <li><a href="#infrastructure">Infrastructure overview</a></li>
-                    <li><a href="#authentication">Authentication & session management</a></li>
-                    <li><a href="#input-validation">Input validation & injection prevention</a></li>
-                    <li><a href="#rate-limiting">Rate limiting & DDoS mitigation</a></li>
-                    <li><a href="#data-protection">Data protection</a></li>
-                    <li><a href="#audit-logging">Audit logging</a></li>
-                    <li><a href="#backup-recovery">Backup & recovery</a></li>
-                    <li><a href="#dependency-management">Dependency management</a></li>
-                    <li><a href="#incident-response">Incident response</a></li>
-                    <li><a href="#scope">What this document does not cover</a></li>
+                    <li><a href="#infrastructure">1. Infrastructure overview</a></li>
+                    <li><a href="#authentication">2. Authentication & session management</a></li>
+                    <li><a href="#input-validation">3. Input validation & injection prevention</a></li>
+                    <li><a href="#rate-limiting">4. Rate limiting & DDoS mitigation</a></li>
+                    <li><a href="#data-protection">5. Data protection</a></li>
+                    <li><a href="#audit-logging">6. Audit logging</a></li>
+                    <li><a href="#backup-recovery">7. Backup & recovery</a></li>
+                    <li><a href="#dependency-management">8. Dependency management</a></li>
+                    <li><a href="#incident-response">9. Incident response</a></li>
+                    <li><a href="#scope">10. What this document does not cover</a></li>
+                    <li><a href="#conclusion">Conclusion</a></li>
+                    <li><a href="#contact">Contact &amp; questions</a></li>
                 </ol>
-            </div>
+            </nav>
         </section>
 
         <section class="section">
@@ -682,13 +684,13 @@
         </section>
 
         <section class="section">
-            <h2>Conclusion</h2>
+            <h2 id="conclusion">Conclusion</h2>
             <p>Festie implements a comprehensive, defense-in-depth security architecture addressing authentication, data protection, injection prevention, rate limiting, audit logging, and incident response. The application is designed to be resilient against common web application attacks while maintaining usability and performance.</p>
             <p>This whitepaper documents existing security practices as of November 2026. Security is an ongoing process requiring continuous improvement, monitoring, and adaptation to emerging threats. For vendor security assessments or specific security questions, contact <a href="mailto:security@festie.us">security@festie.us</a>.</p>
         </section>
 
         <section class="section">
-            <h2>Contact & questions</h2>
+            <h2 id="contact">Contact & questions</h2>
             <div class="contact-info">
                 <p><strong>Security Issues:</strong> <a href="mailto:security@festie.us">security@festie.us</a></p>
                 <p><strong>Vulnerability Disclosure:</strong> <a href="mailto:security@festie.us">security@festie.us</a></p>
