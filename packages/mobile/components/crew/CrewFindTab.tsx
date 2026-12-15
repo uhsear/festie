@@ -36,6 +36,7 @@ interface CrewFindTabProps {
   crew: Crew;
   crewFestival: Festival | null | undefined;
   crewRefreshControl: ReactElement;
+  staleNote?: ReactNode;
   festivalDays: ReturnType<typeof useFestivalStore.getState>['days'];
   inviteCard: ReactNode;
   isOwner: boolean;
@@ -50,6 +51,7 @@ export default function CrewFindTab({
   crew,
   crewFestival,
   crewRefreshControl,
+  staleNote,
   festivalDays,
   inviteCard,
   isOwner,
@@ -77,6 +79,7 @@ export default function CrewFindTab({
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
+      {staleNote}
       {/* DC2: SOS must be reachable without any scroll — top of the pane,
           always visible the instant the Find tab opens. */}
       <CrewSos crewId={crew.id} currentUserId={user.id} />

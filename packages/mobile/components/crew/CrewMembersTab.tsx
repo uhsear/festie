@@ -29,7 +29,7 @@ import SectionLabel from '../SectionLabel';
 import CrewMyDays from '../CrewMyDays';
 import CrewLockRow from '../CrewLockRow';
 import MemberDayChips from '../MemberDayChips';
-import { useRef, useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
+import { useRef, useState, type Dispatch, type ReactElement, type ReactNode, type SetStateAction } from 'react';
 import MemberSafetySheet from './MemberSafetySheet';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { useStyles } from './styles';
@@ -38,6 +38,7 @@ interface CrewMembersTabProps {
   crew: Crew;
   crewFestival: Festival | null | undefined;
   crewRefreshControl: ReactElement;
+  staleNote?: ReactNode;
   editTotemEmoji: string;
   editTotemName: string;
   festivalDays: ReturnType<typeof useFestivalStore.getState>['days'];
@@ -87,6 +88,7 @@ export default function CrewMembersTab({
   crew,
   crewFestival,
   crewRefreshControl,
+  staleNote,
   editTotemEmoji,
   editTotemName,
   festivalDays,
@@ -213,6 +215,7 @@ export default function CrewMembersTab({
       }}
       ListHeaderComponent={
         <View style={styles.membersHeader}>
+          {staleNote}
           {crew.inviteCode ? (
             <View style={styles.inviteBar}>
               <Ionicons name="key-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />

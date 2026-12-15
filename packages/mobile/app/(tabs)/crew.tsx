@@ -756,6 +756,26 @@ export default function CrewScreen() {
   const packingDone = packingItems.length > 0 && packingLeft === 0;
   const rideCount = rideOffers.length;
 
+  // Quiet stale row; each tab renders it as the first item of its scroll body.
+  const staleNote =
+    (error && error === loadError) || (stale && !error) || sectionLoadError ? (
+      <View style={styles.staleNote} accessibilityLiveRegion="polite">
+        <Text style={styles.formHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          Couldn't refresh. Showing saved data.
+        </Text>
+        {/* retry() only reloads the crew; it cannot redo a failed mutation. */}
+        <Button
+          label="Retry"
+          variant="ghost"
+          size="sm"
+          onPress={() => {
+            if ((error && error === loadError) || (stale && !error)) retry();
+            if (sectionLoadError) reloadCrewSections();
+          }}
+        />
+      </View>
+    ) : null;
+
   // Shared pull-to-refresh control (only one tab renders at a time).
   const crewRefreshControl = (
     <RefreshControl
@@ -847,7 +867,7 @@ export default function CrewScreen() {
           the crew switcher. The invite card is setup, so it scrolls inside each
           tab body; the code strip lives in the Members header. */}
       <View style={[styles.crewChrome, tabletInset]}>
-        {/* Mutation failures stay assertive; a failed refresh is one quiet row (matches web StaleNote). */}
+        {/* Mutation failures stay assertive; a failed refresh is a quiet row at the top of each tab body (matches web StaleNote). */}
         {error && error !== loadError ? (
           <>
             <Text
@@ -860,23 +880,6 @@ export default function CrewScreen() {
             </Text>
             <Button label="Dismiss" variant="secondary" size="sm" onPress={() => useCrewStore.getState().setError(null)} />
           </>
-        ) : null}
-        {(error && error === loadError) || (stale && !error) || sectionLoadError ? (
-          <View style={styles.staleNote} accessibilityLiveRegion="polite">
-            <Text style={styles.formHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              Couldn't refresh. Showing saved data.
-            </Text>
-            {/* retry() only reloads the crew; it cannot redo a failed mutation. */}
-            <Button
-              label="Retry"
-              variant="ghost"
-              size="sm"
-              onPress={() => {
-                if ((error && error === loadError) || (stale && !error)) retry();
-                if (sectionLoadError) reloadCrewSections();
-              }}
-            />
-          </View>
         ) : null}
 
         <View style={styles.crewMetaRow}>
@@ -924,6 +927,7 @@ export default function CrewScreen() {
           crew={crew}
           crewFestival={crewFestival}
           crewRefreshControl={crewRefreshControl}
+          staleNote={staleNote}
           editTotemEmoji={editTotemEmoji}
           editTotemName={editTotemName}
           festivalDays={festivalDays}
@@ -971,6 +975,7 @@ export default function CrewScreen() {
         <CrewPlanTab
           crew={crew}
           crewRefreshControl={crewRefreshControl}
+          staleNote={staleNote}
           handleToggleOverlap={handleToggleOverlap}
           isOwner={isOwner}
           readOnly={readOnly}
@@ -992,6 +997,7 @@ export default function CrewScreen() {
           crew={crew}
           crewFestival={crewFestival}
           crewRefreshControl={crewRefreshControl}
+          staleNote={staleNote}
           festivalDays={festivalDays}
           inviteCard={inviteCard}
           isOwner={isOwner}
@@ -1005,6 +1011,7 @@ export default function CrewScreen() {
         <CrewMoneyTab
           crew={crew}
           crewRefreshControl={crewRefreshControl}
+          staleNote={staleNote}
           hasUnsettledBalance={unsettled}
           members={members}
           tabBodyStyle={tabBodyStyle}

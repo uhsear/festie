@@ -45,4 +45,14 @@ describe('crew stale-data note (design r6 R6gaps-69)', () => {
     expect(src).toContain('accessibilityLiveRegion="polite"');
     expect(src).not.toContain('Showing saved data. $');
   });
+  it('keeps the stale row out of the pinned chrome and in each tab body', () => {
+    const src = read('app/(tabs)/crew.tsx');
+    const chrome = src.slice(src.indexOf('style={[styles.crewChrome'), src.indexOf('<CrewMembersTab'));
+    expect(chrome).not.toContain('Showing saved data');
+    expect(chrome).toContain('accessibilityLiveRegion="assertive"');
+    for (const tab of ['CrewMembersTab', 'CrewPlanTab', 'CrewFindTab', 'CrewMoneyTab']) {
+      expect(src).toMatch(new RegExp(`<${tab}[^>]*staleNote=\\{staleNote\\}`));
+      expect(read(`components/crew/${tab}.tsx`)).toContain('{staleNote}');
+    }
+  });
 });
