@@ -106,6 +106,8 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
   const {
     data: expenses = [],
     isLoading,
+    isPending,
+    fetchStatus,
     isError,
     error,
     refetch,
@@ -121,6 +123,8 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
   const {
     data: plan,
     isLoading: planLoading,
+    isPending: planPending,
+    fetchStatus: planFetchStatus,
     isError: planError,
     refetch: refetchPlan,
   } = useQuery<CrewSettlementPlan>({
@@ -311,6 +315,18 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
   const ownerPicksCurrency = isOwner && currency !== 'USD';
 
   // Hold the load gate until the plan knows the crew currency, so no amount renders in a guessed dollar sign.
+  // A cold open offline leaves the queries pending and paused (isLoading false): say so instead of showing a guessed-USD empty list.
+  if ((isPending && fetchStatus === 'paused') || (planPending && planFetchStatus === 'paused'))
+    return (
+      <div>
+        <EmptyState
+          illustration="offline"
+          title="You're offline"
+          description="Expenses load once you're back online."
+          cta={{ label: 'Retry', onClick: () => refetch() }}
+        />
+      </div>
+    );
   if (isLoading || planLoading)
     return (
       <SkeletonGroup className="space-y-2">

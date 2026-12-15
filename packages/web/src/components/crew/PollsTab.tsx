@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   fetchCrewPolls,
@@ -69,6 +69,8 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
   const [endChoice, setEndChoice] = useState<PollEndChoice>('none');
   const [multiAnswer, setMultiAnswer] = useState(false);
   const [showDecided, setShowDecided] = useState(false);
+  // Ending a poll unmounts its End poll button; once it lands in Decided, move focus to that toggle.
+  const focusDecidedRef = useRef(false);
   const [meetHint, setMeetHint] = useState(false);
 
   // Close goes through the crewStore: the server picks the winner from the
@@ -87,6 +89,8 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
     data: polls = [],
     error,
     isLoading,
+    isPending,
+    fetchStatus,
     isError,
     refetch,
   } = useQuery<CrewPoll[]>({
@@ -149,6 +153,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
       return useCrewStore.getState().meetingPoints.find((m) => !knownPoints.has(m.id)) ?? null;
     },
     onSuccess: (meetingPoint) => {
+      focusDecidedRef.current = true;
       qc.invalidateQueries({ queryKey: ['polls', crewId] });
       qc.invalidateQueries({ queryKey: ['meeting-points', crewId] });
       toast(meetingPoint ? `Poll ended. ${meetingPoint.label} is now a meeting point.` : 'Poll ended', 'success');
@@ -226,6 +231,23 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
   const pollState = openPollState(polls);
   const { open: openPolls, decided } = splitPolls(polls);
 
+  useEffect(() => {
+    if (!focusDecidedRef.current || decided.length === 0) return;
+    focusDecidedRef.current = false;
+    document.getElementById('polls-decided-toggle')?.focus();
+  }, [decided.length]);
+
+  if (isPending && fetchStatus === 'paused')
+    return (
+      <div>
+        <EmptyState
+          illustration="offline"
+          title="You're offline"
+          description="Polls load once you're back online."
+          cta={{ label: 'Retry', onClick: () => refetch() }}
+        />
+      </div>
+    );
   if (isLoading)
     return (
       <SkeletonGroup className="space-y-2">
@@ -331,7 +353,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
                   />
                   {options.length > 2 && (
                     <IconButton
-                      label="Remove option"
+                      label={`Remove option ${i + 1}`}
                       variant="danger"
                       icon={<X className="w-4 h-4" />}
                       onClick={() => removeOpt(i)}
@@ -399,6 +421,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
             <li>
             <button
               type="button"
+              id="polls-decided-toggle"
               aria-expanded={showDecided}
               onClick={() => setShowDecided((v) => !v)}
               className="min-h-11 text-sm text-text-secondary hover:text-text-primary"

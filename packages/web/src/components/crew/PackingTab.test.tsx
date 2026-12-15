@@ -83,15 +83,15 @@ describe('PackingTab', () => {
 
   it('open item offers a claim button', async () => {
     setup([item({})]);
-    fireEvent.click(await screen.findByRole('button', { name: "I'll bring it" }));
+    fireEvent.click(await screen.findByRole('button', { name: /^I'll bring it/ }));
     expect(updatePackingItem).toHaveBeenCalledWith('crew-1', 'p1', { claimed: true });
   });
 
   it('my claim shows packed and release actions, never struck through', async () => {
     const { container } = setup([item({ claimed: true, brought_by: 'me' })]);
     expect(await screen.findByText("You're bringing it")).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Packed' }).getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByRole('button', { name: 'Not bringing it' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Packed/ }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: /^Not bringing it/ })).toBeTruthy();
     expect(container.querySelector('.line-through')).toBeNull();
   });
 
@@ -103,13 +103,13 @@ describe('PackingTab', () => {
   it('another member claim names them and hides release for a non-owner', async () => {
     setup([item({ claimed: true, brought_by: 'sam' })]);
     expect(await screen.findByText('Sam is bringing it')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Remove claim' })).toBeNull();
-    expect(screen.queryByRole('button', { name: "I'll bring it" })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Remove claim/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^I'll bring it/ })).toBeNull();
   });
 
   it('the owner can remove another member claim', async () => {
     setup([item({ claimed: true, brought_by: 'sam' })], true);
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove claim' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Remove claim/ }));
     expect(updatePackingItem).toHaveBeenCalledWith('crew-1', 'p1', { claimed: false });
   });
 
