@@ -10,6 +10,7 @@ describe('StaleRow', () => {
     expect(row).toContain('accessibilityLiveRegion="polite"');
     expect(row).not.toMatch(/<View[^>]*accessibilityLiveRegion/);
     expect(row).toContain('onPress={onRetry}');
+    expect(row).toContain('label={RETRY_LABEL}');
   });
 
   it('is rendered under the header on the Schedule and Picks tabs, wired to their refresh', () => {

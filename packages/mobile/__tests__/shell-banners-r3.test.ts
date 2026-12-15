@@ -43,7 +43,7 @@ describe('boot overlay and error boundary', () => {
     const src = read('components/ErrorBoundary.tsx');
     expect(src).toContain('<ScrollView');
     expect(src).toContain('flexGrow: 1');
-    expect(src).toContain("onEscape ? 'Back to the schedule' : 'Retry'");
+    expect(src).toContain("onEscape ? 'Back to the schedule' : RETRY_LABEL");
     expect(src).toContain('announceForAccessibility(`${heading}. ${action}`)');
     expect(src).toContain('accessibilityViewIsModal');
   });
@@ -133,7 +133,7 @@ describe('round 5 shell fixes', () => {
   });
   it('labels only the rows in flight as Retrying (R5-286)', () => {
     const src = read('components/OfflineBanner.tsx');
-    expect(src).toContain("retryingIds.has(item.clientId) ? 'Retrying…' : 'Retry'");
+    expect(src).toContain("retryingIds.has(item.clientId) ? 'Retrying…' : RETRY_LABEL");
   });
   it('disables only the tapped festival card and keeps the past row under skeletons (R5-291, R5-293)', () => {
     const src = read('components/FestivalList.tsx');

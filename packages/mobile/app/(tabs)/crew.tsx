@@ -19,6 +19,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuthStore, useCrewStore, useFestivalStore, useFestivalModeStore, useUIStore } from '@festie/shared/stores';
 import { useActiveCrew, useCrewSections, useFestivalReadOnly } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import {
   buildJoinUrl,
   formatInviteExpiry,
@@ -765,7 +766,7 @@ export default function CrewScreen() {
         </Text>
         {/* retry() only reloads the crew; it cannot redo a failed mutation. */}
         <Button
-          label="Retry"
+          label={RETRY_LABEL}
           variant="ghost"
           size="sm"
           onPress={() => {

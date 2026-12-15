@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 import { STATUS_ROW_COPY } from '@festie/shared/constants/statusRowCopy';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import Button from './Button';
 
@@ -22,7 +23,7 @@ export default function StaleRow({ show, onRetry }: StaleRowProps) {
           <Text style={s.text} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {STATUS_ROW_COPY.staleRefresh}
           </Text>
-          <Button label="Retry" variant="ghost" size="sm" onPress={onRetry} />
+          <Button label={RETRY_LABEL} variant="ghost" size="sm" onPress={onRetry} />
         </View>
       ) : null}
     </View>

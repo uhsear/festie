@@ -39,6 +39,7 @@ import type {
 } from '@festie/shared/services';
 import type { UserReport } from '@festie/shared/types';
 import { useAuthStore } from '@festie/shared/stores';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import {
   sortFestivalsForPicker,
   timeAgoFromIso,
@@ -733,9 +734,9 @@ export default function AdminScreen() {
                     activeOpacity={0.7}
                     onPress={() => void loadArchived()}
                     accessibilityRole="button"
-                    accessibilityLabel="Retry loading archived festivals"
+                    accessibilityLabel={`${RETRY_LABEL} loading archived festivals`}
                   >
-                    <Text style={styles.restoreText}>Retry</Text>
+                    <Text style={styles.restoreText}>{RETRY_LABEL}</Text>
                   </AppPressable>
                 </View>
               ) : archived.length > 0 ? (

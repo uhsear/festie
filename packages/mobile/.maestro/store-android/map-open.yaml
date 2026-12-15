@@ -25,7 +25,7 @@ appId: us.festie.app
           when:
             visible: "The map didn.t load.*"
           commands:
-            - tapOn: "Retry map"
+            - tapOn: "Try again"
             - waitForAnimationToEnd:
                 timeout: 3000
             - extendedWaitUntil:

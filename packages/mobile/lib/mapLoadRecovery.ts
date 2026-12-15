@@ -8,7 +8,7 @@
 // onRenderProcessGone / onContentProcessDidTerminate. Both routes land here: the
 // first failure remounts once, and only a second failure shows "The map didn't load".
 
-/** Automatic remounts allowed before the banner and "Retry map" button show. */
+/** Automatic remounts allowed before the banner and "Try again" button show. */
 const MAX_AUTO_REMOUNTS = 1;
 /** Load window for the first WebView of a cold app (WebView and renderer start are slow). */
 export const COLD_LOAD_TIMEOUT_MS = 15000;
