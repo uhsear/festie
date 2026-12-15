@@ -4,6 +4,8 @@ import type { NotificationBoolKey } from '@festie/shared/utils';
 const CHANNEL_PREF_KEYS: Record<string, NotificationBoolKey[]> = {
   'set-reminders': ['setReminders'],
   crew: ['crewUpdates', 'crewReformed', 'crewMeetingPoints', 'crewPolls', 'crewMoney', 'crewRides', 'crewNudges'],
+  schedule: ['scheduleChanges'],
+  news: ['lineupDrops', 'wrapReady'],
   updates: ['scheduleChanges', 'lineupDrops', 'wrapReady'],
 };
 

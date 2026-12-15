@@ -1357,6 +1357,7 @@ describe('routes/crew-members.js -- feed rows and pushes', () => {
     const push = (crewNotify.toUsers.mock.calls as any[])[0].arguments[0];
     assert.deepEqual(push.userIds, ['user-2']);
     assert.equal(push.text, 'You were removed from Test Crew.');
+    assert.equal(push.gone, true);
   });
 
   test('transfer writes owner-changed with the new owner name', async () => {

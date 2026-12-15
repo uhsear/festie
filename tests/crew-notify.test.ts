@@ -49,7 +49,7 @@ describe('crew notifier', () => {
     assert.equal(s[0].title, 'Desert Rats');
     assert.equal(s[0].type, 'crew_update');
     assert.equal(s[0].threadId, 'crew-crew1');
-    assert.deepEqual(s[0].data, { crewId: 'crew1', deepLink: 'rave://crew/crew1' });
+    assert.deepEqual(s[0].data, { crewId: 'crew1', deepLink: 'https://festie.us/crew' });
   });
 
   test('actor gets nothing for own item but still gets the others', async () => {
@@ -173,6 +173,20 @@ describe('crew notifier', () => {
     });
     assert.equal(sent()[0].title, 'Gone');
     assert.equal(sent()[0].userId, 'b');
+  });
+
+  test('toUsers() with gone names no crew and links to the crew list', async () => {
+    const { notifier, sent } = make();
+    await notifier.toUsers({
+      crewId: 'crew1',
+      crewName: 'Gone',
+      userIds: ['b'],
+      kind: 'member',
+      gone: true,
+      text: 'You were removed from Gone.',
+    });
+    assert.equal(sent()[0].title, 'Crew update');
+    assert.deepEqual(sent()[0].data, { deepLink: 'https://festie.us/crew' });
   });
 
   test('flushAll() sends the pending batch and clears timers', async () => {

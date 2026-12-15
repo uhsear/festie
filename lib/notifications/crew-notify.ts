@@ -14,6 +14,8 @@
  * notificationService.send.
  */
 
+import { appLink } from './links.js';
+
 const MAX_BUFFERED = 20;
 const NOW_DEDUPE_MS = 2 * 60 * 1000;
 
@@ -31,7 +33,7 @@ const PREF_KEYS: Record<Kind, string[]> = {
   'meeting-point': ['crewMeetingPoints'],
 };
 
-export function createCrewNotifier({ stores, notificationService, log, windowMs = 180_000, minGapMs = 300_000 }: any) {
+export function createCrewNotifier({ stores, notificationService, log, config, windowMs = 180_000, minGapMs = 300_000 }: any) {
   // shortcut: in-memory buffer, lost on a hard restart; move to a BullMQ delayed job if festie runs more than one instance.
   const pending = new Map<string, { items: QueueItem[]; timer: any }>();
   const lastFlushAt = new Map<string, number>();
@@ -40,7 +42,8 @@ export function createCrewNotifier({ stores, notificationService, log, windowMs 
   // Not gated on isConfigured: send() writes the inbox row even with no push provider.
   const enabled = () => !!notificationService;
   const warn = (msg: string, err: any, extra: object = {}) => log?.warn?.(msg, { error: err?.message, ...extra });
-  const dataFor = (crewId: string) => ({ crewId, deepLink: `rave://crew/${crewId}` });
+  // Web push only opens links on the public origin, so use the same absolute form as every other sender.
+  const dataFor = (crewId: string) => ({ crewId, deepLink: appLink(config, '/crew') });
 
   async function allows(userId: string, kind: Kind) {
     try {
@@ -191,19 +194,23 @@ export function createCrewNotifier({ stores, notificationService, log, windowMs 
     text: string;
     kind: 'member' | 'poll';
     type?: 'crew_update' | 'crew_nudge';
+    /** The recipient can no longer open the crew (removed, crew deleted): link to the crew list and name no crew. */
+    gone?: boolean;
     /** The member who caused the push. Owner removals and crew deletion pass none. */
     actorId?: string | null;
   }) {
     if (!enabled()) return;
     try {
-      const title = item.crewName || (await stores.crews.getById(item.crewId))?.name || 'Festie';
+      const title = item.gone
+        ? 'Crew update'
+        : item.crewName || (await stores.crews.getById(item.crewId))?.name || 'Festie';
       await sendAll(item.userIds, (userId) => ({
         userId,
         actorId: item.actorId ?? null,
         type: item.type ?? 'crew_update',
         title,
         body: item.text,
-        data: dataFor(item.crewId),
+        data: item.gone ? { deepLink: appLink(config, '/crew') } : dataFor(item.crewId),
         threadId: `crew-${item.crewId}`,
       }));
     } catch (err: any) {

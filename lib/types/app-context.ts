@@ -178,6 +178,8 @@ interface CrewNotify {
     kind: 'member' | 'poll';
     type?: 'crew_update' | 'crew_nudge';
     actorId?: string | null;
+    /** The recipient can no longer open the crew: link to the crew list and name no crew. */
+    gone?: boolean;
   }): Promise<void>;
   flushAll(): Promise<void>;
 }

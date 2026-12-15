@@ -116,7 +116,10 @@ Notifications.setNotificationHandler({
  *   - 'sos' (MAX, bypassDnd)    — crew_sos alerts (lib/notifications/send.ts
  *                                 CRITICAL_CHANNEL routes type 'crew_sos' here).
  *
- * The legacy 'updates' channel is kept so existing scheduled local
+ * 'schedule' (HIGH) carries schedule changes; 'news' (DEFAULT) carries lineup,
+ * set-times, wrap and rating nudges (TYPE_CHANNEL_MAP in send.ts).
+ *
+ * The 'updates' fallback channel is kept so existing scheduled local
  * notifications (that still carry channelId='updates') land on a valid
  * channel during the transition — it can be removed once all devices have
  * received a build with the new channels.
@@ -145,10 +148,20 @@ export async function ensureAndroidChannels(): Promise<void> {
     importance: Notifications.AndroidImportance.MAX,
     bypassDnd: true,
   });
-  // Transition channel: keep until all devices have received a build with the
-  // new channels above. Previously bundled set reminders + crew updates.
+  // Schedule changes stay loud; lineup, wrap and rating nudges go to the
+  // quieter 'news' channel so they can be silenced separately.
+  await Notifications.setNotificationChannelAsync('schedule', {
+    name: 'Schedule changes',
+    importance: Notifications.AndroidImportance.HIGH,
+  });
+  await Notifications.setNotificationChannelAsync('news', {
+    name: 'Festival news',
+    importance: Notifications.AndroidImportance.DEFAULT,
+  });
+  // Fallback for pushes without a mapped channel. Kept because older
+  // scheduled notifications may still carry channelId 'updates'.
   await Notifications.setNotificationChannelAsync('updates', {
-    name: 'Set reminders & crew updates (legacy)',
+    name: 'Festival updates',
     importance: Notifications.AndroidImportance.HIGH,
   });
 }

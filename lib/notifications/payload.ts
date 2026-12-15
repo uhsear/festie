@@ -73,11 +73,25 @@ export function postToWebhookRetry(token: any, payload: any, attempt: any) {
 }
 
 /**
+ * Cut text to at most `max` UTF-16 units and end it with an ellipsis. Never splits a
+ * surrogate pair, and backs up to a word boundary when one is in the back half.
+ */
+export function truncate(text: any, max: number): string {
+  const s = String(text ?? '');
+  if (s.length <= max) return s;
+  let cut = s.slice(0, Math.max(0, max - 1));
+  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
+  const space = cut.lastIndexOf(' ');
+  if (space > cut.length / 2) cut = cut.slice(0, space);
+  return `${cut.trimEnd().replace(/[.,;:!?-]+$/, '')}…`;
+}
+
+/**
  * Clamp notification payload fields to their maximum allowed lengths.
  */
 export function enforcePayloadLimits(title: any, body: any, data: any) {
-  const safeTitle = String(title || '').slice(0, MAX_TITLE_LENGTH);
-  const safeBody = String(body || '').slice(0, MAX_BODY_LENGTH);
+  const safeTitle = truncate(title || '', MAX_TITLE_LENGTH);
+  const safeBody = truncate(body || '', MAX_BODY_LENGTH);
   const safeData: Record<string, string> = {};
   let keyCount = 0;
   for (const [k, v] of Object.entries(data || {})) {

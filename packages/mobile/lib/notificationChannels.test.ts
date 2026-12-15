@@ -12,4 +12,8 @@ describe('mutedPrefKeys', () => {
   it('returns nothing for a set-reminders channel at default importance', () => {
     expect(mutedPrefKeys([{ id: 'set-reminders', importance: DEFAULT }], NONE).size).toBe(0);
   });
+  it('maps the news and schedule channels to their prefs', () => {
+    expect([...mutedPrefKeys([{ id: 'news', importance: NONE }], NONE)].sort()).toEqual(['lineupDrops', 'wrapReady']);
+    expect([...mutedPrefKeys([{ id: 'schedule', importance: NONE }], NONE)]).toEqual(['scheduleChanges']);
+  });
 });

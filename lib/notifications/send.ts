@@ -10,6 +10,7 @@ import {
   MAX_TITLE_LENGTH,
   MAX_BODY_LENGTH,
   enforcePayloadLimits,
+  truncate,
   postToWebhookRetry,
 } from './payload.js';
 import { loadConfig as _loadSendConfig } from '../config.js';
@@ -236,7 +237,10 @@ const CRITICAL_CHANNEL: Record<string, { channelId: string; category: string }> 
  * DC7: Non-critical type → Android channel mapping.
  * crew_* types route to the 'crew' channel (DEFAULT importance) so users can
  * silence crew pings without losing their 'set-reminders' (HIGH) channel.
- * Types not listed here fall back to 'updates' (the default in buildFcmMessage).
+ * schedule_change gets its own HIGH 'schedule' channel; marketing-style nudges
+ * (lineup, set times, wrap, rating) share the quieter 'news' channel so they
+ * can be silenced without losing schedule changes. Anything else falls back
+ * to 'updates' (the default in buildFcmMessage).
  */
 const TYPE_CHANNEL_MAP: Record<string, string> = {
   crew_update: 'crew',
@@ -248,6 +252,12 @@ const TYPE_CHANNEL_MAP: Record<string, string> = {
   crew_nudge: 'crew',
   // Exists on every build since DC7 (useMobilePush.ts); 'updates' was the legacy fallback.
   set_reminder: 'set-reminders',
+  schedule_change: 'schedule',
+  lineup_drop: 'news',
+  days_out: 'news',
+  set_times_out: 'news',
+  wrap_ready: 'news',
+  rate_prompt: 'news',
 };
 
 /** Time-sensitive types: a browser should show them soon or not at all. */
@@ -356,8 +366,8 @@ export function createSendService({
         id,
         userId,
         type,
-        title: String(title || '').slice(0, MAX_TITLE_LENGTH),
-        body: String(body || '').slice(0, MAX_BODY_LENGTH),
+        title: truncate(title || '', MAX_TITLE_LENGTH),
+        body: truncate(body || '', MAX_BODY_LENGTH),
         dataJson: data ? JSON.stringify(loggedData) : null,
         status: status || 'sent',
         platform: platform || null,

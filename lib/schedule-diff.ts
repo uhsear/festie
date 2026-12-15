@@ -10,7 +10,7 @@
  */
 
 import { festivalStartMinutes, formatClock12 } from './time-zone.js';
-import { MAX_BODY_LENGTH } from './notifications/payload.js';
+import { MAX_BODY_LENGTH, truncate } from './notifications/payload.js';
 
 // dayKey and stageId are the identity; dayLabel and stageName are display text that an admin can rename.
 type SetSlot = {
@@ -108,7 +108,7 @@ export function isTbaToTime(change: ScheduleChange): boolean {
 }
 
 function formatSlot(slot: SetSlot, withEnd: boolean): string {
-  let text = `${slot.dayLabel} ${slot.startTime ? formatClock12(slot.startTime) : 'time to be announced'}`;
+  let text = slot.startTime ? `${slot.dayLabel} ${formatClock12(slot.startTime)}` : `${slot.dayLabel}, time to be announced`;
   if (withEnd && slot.endTime) text += ` to ${formatClock12(slot.endTime)}`;
   return slot.stageName ? `${text} at ${slot.stageName}` : text;
 }
@@ -195,7 +195,7 @@ export function buildSchedulePushes(
       pushes.push({
         userId,
         title,
-        body: body.slice(0, MAX_BODY_LENGTH),
+        body: truncate(body, MAX_BODY_LENGTH),
         ...(first.kind === 'moved' ? { setId: first.setId } : {}),
       });
       continue;
@@ -209,7 +209,7 @@ export function buildSchedulePushes(
       title: shift
         ? `${shift.stageName}: ${userChanges.length} of your picks moved ${formatShiftDelta(shift.delta)}`
         : `${userChanges.length} of your picks changed`,
-      body: `${festivalName}: ${names}. Tap to see the new times.`.slice(0, MAX_BODY_LENGTH),
+      body: truncate(`${festivalName}: tap to see the new times. ${names}.`, MAX_BODY_LENGTH),
     });
   }
   return [...pushes, ...buildCancelPushes(festivalName, changes, interestedByEntry, changesByUser)];
@@ -234,13 +234,13 @@ function buildCancelPushes(
   }
   return [...artistsByUser].map(([userId, [first, second, ...rest]]) => {
     if (!second) {
-      return { userId, title: `${first} is off the lineup`, body: `${festivalName} cancelled this act.`.slice(0, MAX_BODY_LENGTH) };
+      return { userId, title: `${first} is off the lineup`, body: truncate(`${festivalName} cancelled this act.`, MAX_BODY_LENGTH) };
     }
     const names = rest.length > 0 ? `${first}, ${second} and ${rest.length} more` : `${first} and ${second}`;
     return {
       userId,
       title: `${2 + rest.length} acts you marked are off the lineup`,
-      body: `${festivalName}: ${names}.`.slice(0, MAX_BODY_LENGTH),
+      body: truncate(`${festivalName}: ${names}.`, MAX_BODY_LENGTH),
     };
   });
 }

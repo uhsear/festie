@@ -155,7 +155,7 @@ describe('buildSchedulePushes', () => {
     );
     assert.equal(pushes.length, 1);
     assert.equal(pushes[0]!.title, '2 of your picks changed');
-    assert.equal(pushes[0]!.body, 'Coachella: A and B. Tap to see the new times.');
+    assert.equal(pushes[0]!.body, 'Coachella: tap to see the new times. A and B.');
     assert.equal(pushes[0]!.setId, undefined);
   });
 
@@ -167,7 +167,7 @@ describe('buildSchedulePushes', () => {
       new Map(ids.map((id) => [id, ['u1']])),
     );
     assert.equal(pushes[0]!.title, '5 of your picks changed');
-    assert.equal(pushes[0]!.body, 'Coachella: A, B and 3 more. Tap to see the new times.');
+    assert.equal(pushes[0]!.body, 'Coachella: tap to see the new times. A, B and 3 more.');
   });
 
   it('sends one message per picker and skips sets nobody picked', () => {
@@ -182,7 +182,7 @@ describe('buildSchedulePushes', () => {
   it('reads a missing time as time to be announced', () => {
     const change = { kind: 'moved' as const, setId: 'a', artist: 'A', before: slot('22:00'), after: slot(null, null) };
     const [push] = buildSchedulePushes('Coachella', [change], new Map([['a', ['u1']]]));
-    assert.equal(push!.body, 'Now Sat time to be announced. Was Sat 10:00 PM at Sahara.');
+    assert.equal(push!.body, 'Now Sat, time to be announced. Was Sat 10:00 PM at Sahara.');
   });
 
   it('shows the end time when only the end moved', () => {
@@ -264,7 +264,7 @@ describe('buildSchedulePushes shift form', () => {
     ];
     const [push] = buildSchedulePushes('Coachella', changes, allTo('u1', changes));
     assert.equal(push!.title, 'Sahara: 3 of your picks moved +30 min');
-    assert.equal(push!.body, 'Coachella: A, B and 1 more. Tap to see the new times.');
+    assert.equal(push!.body, 'Coachella: tap to see the new times. A, B and 1 more.');
     assert.equal(push!.setId, undefined);
   });
 

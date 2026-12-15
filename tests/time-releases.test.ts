@@ -243,7 +243,7 @@ describe('time-release routes', { skip, concurrency: 1 }, () => {
     assert.equal(data.emailOff, 'no_postal_address');
     assert.equal(data.emailRecipients, 1);
     assert.equal(data.emailCut, 2);
-    assert.equal(data.defaultBody, 'See who plays when and build your plan.');
+    assert.equal(data.defaultBody, 'See who plays when and pick your sets.');
     assert.deepEqual(data.dates.map((d: any) => [d.date, d.timed, d.total, d.sentAt]), [
       [FRI, 2, 2, null],
       [SAT, 1, 2, null],

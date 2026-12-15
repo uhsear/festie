@@ -749,6 +749,7 @@ export default function createCrewRoutes(deps: RouteDeps) {
           crewName: crew.name,
           userIds: members.map((m: any) => m.userId).filter((id: string) => id !== req.user.userId),
           kind: 'member',
+          gone: true,
           text: `${crew.name} was deleted by its owner.`,
         });
 

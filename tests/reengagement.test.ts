@@ -628,6 +628,12 @@ describe('createReengagementTriggers.sendRatePrompt', () => {
     return { triggers, sends, queries };
   }
 
+  it('says "the set" when exactly one pick is unrated', async () => {
+    const { triggers, sends } = build({ rows: [{ userId: 'u1', unrated: 1 }] });
+    await triggers.sendRatePrompt('fest-1', AT_1030_AFTER_DAY0);
+    assert.equal(sends[0].body, 'Rate the set you picked while you still remember it.');
+  });
+
   it('at 10:30 the morning after day 0, pushes users with unrated day-0 picks', async () => {
     const { triggers, sends, queries } = build({ rows: [{ userId: 'u1', unrated: 3 }] });
     const r = await triggers.sendRatePrompt('fest-1', AT_1030_AFTER_DAY0);
@@ -636,6 +642,7 @@ describe('createReengagementTriggers.sendRatePrompt', () => {
     assert.deepEqual(sends[0], {
       userId: 'u1',
       type: 'rate_prompt',
+      threadId: 'rate_prompt-fest-1',
       title: 'How was Friday at Coachella?',
       body: 'Rate the 3 sets you picked while you still remember them.',
       data: { festivalId: 'fest-1', eventKey: 'rate:fest-1:0', deepLink: 'https://festie.test/rate?festival=fest-1' },
@@ -760,7 +767,7 @@ describe('timeReleaseCopy', () => {
   it('names the claimed days in the title and uses the fixed body without a note', () => {
     assert.deepEqual(timeReleaseCopy('Wasteland', ['Friday']), {
       title: 'Wasteland: Friday set times are out',
-      body: 'See who plays when and build your plan.',
+      body: 'See who plays when and pick your sets.',
     });
     assert.equal(timeReleaseCopy('Wasteland', ['Fri', 'Sat', 'Sun']).title, 'Wasteland: Fri, Sat and Sun set times are out');
     assert.equal(timeReleaseCopy('Wasteland', ['Friday', 'Saturday']).title, 'Wasteland: Friday and Saturday set times are out');
@@ -781,7 +788,7 @@ describe('timeReleaseCopy', () => {
     const copy = timeReleaseCopy(name, labels);
     assert.equal(copy.title, `${name} set times are out`);
     assert.ok(copy.title.length <= 100);
-    assert.equal(copy.body, 'Friday the thirteenth and Saturday the fourteenth. See who plays when and build your plan.');
+    assert.equal(copy.body, 'Friday the thirteenth and Saturday the fourteenth. See who plays when and pick your sets.');
   });
 });
 
@@ -872,8 +879,9 @@ describe('createReengagementTriggers.sendTimeRelease', () => {
     assert.deepEqual(sends[0], {
       userId: sends[0].userId,
       type: 'set_times_out',
+      threadId: 'set_times_out-fest-1',
       title: 'EDC: Friday set times are out',
-      body: 'See who plays when and build your plan.',
+      body: 'See who plays when and pick your sets.',
       data: { festivalId: 'fest-1', eventKey: KEY, deepLink: 'https://festie.test/?festival=fest-1' },
     });
     assert.deepEqual(state.stamped, ['fest-1', KEY, 4], 'recipients is the people reached');
@@ -1131,6 +1139,7 @@ describe('createReengagementTriggers days_out', () => {
     assert.deepEqual(sends[0], {
       userId: sends[0].userId,
       type: 'days_out',
+      threadId: 'days_out-fest-1',
       title: 'Wasteland days are out',
       body: 'See who plays which day. Set times come later.',
       data: { festivalId: 'fest-1', eventKey: 'days:fest-1', deepLink: 'https://festie.test/?festival=fest-1' },

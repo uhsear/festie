@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { Resend } from 'resend';
 import { emailColors } from './design-css';
 import { escapeHtml } from './helpers';
+import { truncate } from './notifications/payload';
 import { isSafeOrganizationName } from './schemas/organization';
 
 let _resend: any = null;
@@ -81,6 +82,8 @@ async function _recordSend(to: any, subject: any, log: any, redis: any, config: 
  * repeating the request. Opting out skips recording as well as checking, so an
  * exempt message neither suppresses nor is suppressed by anything else.
  */
+const SUPPORT_EMAIL = 'support@festie.us';
+
 export async function sendEmail({ to, subject, html, text, headers, idempotencyKey, config, log, _client, dedupe = true, type, redis }: any) {
   // Hard gate for non-transactional mail: no postal address or no one-click unsubscribe header, no send.
   if (MARKETING_EMAIL_TYPES.has(type) && (!_postalAddress(config) || !headers?.['List-Unsubscribe-Post'])) {
@@ -102,7 +105,16 @@ export async function sendEmail({ to, subject, html, text, headers, idempotencyK
 
   try {
     // The key goes to Resend as the Idempotency-Key request header (SDK options), not as a mail header.
-    const message = { from, to: [to], subject, html, text, ...(headers ? { headers } : {}) };
+    // A reply to a no-reply@ address goes nowhere, so point replies on non-marketing mail at support.
+    const message = {
+      from,
+      to: [to],
+      subject,
+      html,
+      text,
+      ...(MARKETING_EMAIL_TYPES.has(type) ? {} : { replyTo: SUPPORT_EMAIL }),
+      ...(headers ? { headers } : {}),
+    };
     const result = await client.emails.send(message, ...(idempotencyKey ? [{ idempotencyKey }] : []));
     if (result.error) {
       log.error('email:send-error', { error: result.error.message });
@@ -126,20 +138,22 @@ const EMAIL_HEADER_URL = 'https://festie.us/icons/email-header.png';
 // safely ignore this email" directly under "change your password immediately".
 function _wrapTemplate(title: any, bodyHtml: any, footer = "If you didn't request this, you can safely ignore this email.") {
   const c = emailColors;
+  const preheader = _preheader(bodyHtml);
   return `<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>Festie: ${title}</title></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>Festie: ${title}</title><style>.fb a{color:${c.accent}}</style></head>
 <body bgcolor="${c.ground}" style="margin:0;padding:0;background:${c.ground};font-family:'Space Grotesk','Segoe UI',Roboto,sans-serif">
-<table width="100%" cellpadding="0" cellspacing="0" bgcolor="${c.ground}" style="background:${c.ground};padding:40px 20px">
+<span style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;opacity:0">${preheader}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${c.ground}" style="background:${c.ground};padding:40px 20px">
 <tr><td align="center">
-<table width="100%" cellpadding="0" cellspacing="0" bgcolor="${c.card}" style="max-width:480px;background:${c.card};border-radius:16px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${c.card}" style="max-width:480px;background:${c.card};border-radius:16px;overflow:hidden">
   <tr><td bgcolor="${c.ground}" style="background:${c.ground};padding:0;line-height:0">
     <img src="${EMAIL_HEADER_URL}" width="400" height="59" alt="Festie" style="display:block;border:0;width:100%;max-width:480px;height:auto">
   </td></tr>
   <tr><td style="padding:24px 32px 8px;text-align:left">
     <h1 style="margin:0;color:${c.text};font-size:22px;font-weight:700;line-height:1.2">${title}</h1>
   </td></tr>
-  <tr><td style="padding:16px 32px 24px;text-align:left">${bodyHtml}</td></tr>
+  <tr><td class="fb" style="padding:16px 32px 24px;text-align:left;color:${c.textSecondary};font-size:15px;line-height:1.6">${bodyHtml}</td></tr>
   <tr><td style="padding:20px 32px;border-top:1px solid ${c.ground}">
     <p style="color:${c.textMuted};font-size:12px;line-height:1.5;margin:0">${footer}</p>
   </td></tr>
@@ -150,8 +164,17 @@ function _wrapTemplate(title: any, bodyHtml: any, footer = "If you didn't reques
 </html>`;
 }
 
+/** Inbox preview text: the first paragraph that is not a greeting, as plain text. The body is already escaped HTML. */
+function _preheader(bodyHtml: string): string {
+  for (const m of String(bodyHtml).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)) {
+    const plain = m[1]!.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+    if (plain && !/^Hey\b/.test(plain)) return truncate(plain, 110);
+  }
+  return '';
+}
+
 function _buttonHtml(url: any, label: any) {
-  return `<table cellpadding="0" cellspacing="0"><tr><td bgcolor="${emailColors.accent}" style="border-radius:999px;background:${emailColors.accent}">
+  return `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${emailColors.accent}" style="border-radius:999px;background:${emailColors.accent}">
       <a href="${escapeHtml(url)}" style="display:inline-block;color:${emailColors.accentInk};text-decoration:none;font-size:15px;font-weight:600;padding:14px 32px;border-radius:999px">${label}</a>
     </td></tr></table>`;
 }
@@ -162,6 +185,11 @@ function _urlFallback(url: any) {
 }
 
 // The verify link lifetime is configurable, so the mail must not hard-code it.
+function _minutesText(config: any) {
+  const m = Math.max(1, Math.round((Number(config?.RESET_TOKEN_TTL) || 60 * 60 * 1000) / 60_000));
+  return `${m} minute${m === 1 ? '' : 's'}`;
+}
+
 function _hoursText(config: any) {
   const h = Number(config?.EMAIL_VERIFY_TOKEN_TTL_HOURS) || 24;
   return `${h} hour${h === 1 ? '' : 's'}`;
@@ -171,14 +199,15 @@ function _hoursText(config: any) {
  * Send password reset email.
  */
 export async function sendPasswordResetEmail({ to, username, resetUrl, config, log, _client, redis }: any) {
+  const minutes = _minutesText(config);
   const bodyHtml = `
     <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Your username is <strong style="color:${emailColors.text}">${escapeHtml(username)}</strong>.</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">We received a request to reset your password. Click the button below to choose a new one. This link expires in 60 minutes.</p>
+    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">We received a request to reset your password. Click the button below to choose a new one. This link expires in ${minutes}.</p>
     ${_buttonHtml(resetUrl, 'Reset password')}
     ${_urlFallback(resetUrl)}`;
 
   const html = _wrapTemplate('Reset your password', bodyHtml);
-  const text = `Your username is ${username}.\n\nWe received a request to reset your Festie password.\n\nReset your password: ${resetUrl}\n\nThis link expires in 60 minutes.\n\nIf you didn't request this, you can safely ignore this email.`;
+  const text = `Your username is ${username}.\n\nWe received a request to reset your Festie password.\n\nReset your password: ${resetUrl}\n\nThis link expires in ${minutes}.\n\nIf you didn't request this, you can safely ignore this email.`;
 
   return sendEmail({ to, subject: 'Reset your Festie password', html, text, config, log, _client, type: 'password_reset', redis, dedupe: false });
 }
@@ -195,19 +224,19 @@ export async function sendVerificationEmail({ to, username, verifyUrl, config, l
   const hours = _hoursText(config);
   const bodyHtml = `
     <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username)}</strong>,</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">Thanks for signing up! Please verify your email address by clicking the button below. This link expires in ${hours}.</p>
+    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">Thanks for creating your Festie account. Please verify your email address by clicking the button below. This link expires in ${hours}.</p>
     ${_buttonHtml(verifyUrl, 'Verify email')}
     ${_urlFallback(verifyUrl)}`;
 
-  const html = _wrapTemplate('Verify your email', bodyHtml);
-  const text = `Hey ${username},\n\nThanks for signing up for Festie!\n\nVerify your email: ${verifyUrl}\n\nThis link expires in ${hours}.\n\nIf you didn't create this account, you can safely ignore this email.`;
+  const html = _wrapTemplate('Verify your email', bodyHtml, "If you didn't create this account, you can safely ignore this email.");
+  const text = `Hey ${username},\n\nThanks for creating your Festie account.\n\nVerify your email: ${verifyUrl}\n\nThis link expires in ${hours}.\n\nIf you didn't create this account, you can safely ignore this email.`;
 
   return sendEmail({ to, subject: 'Verify your Festie email', html, text, config, log, _client, type: 'verify_email', redis, dedupe: false });
 }
 
 /**
  * Confirmation link sent to the proposed new address of an email change. A
- * signup verification mail ("Thanks for signing up!") reads wrong here.
+ * signup verification mail ("Thanks for creating your account") reads wrong here.
  */
 export async function sendEmailChangeConfirmEmail({ to, username, verifyUrl, config, log, _client }: any) {
   const hours = _hoursText(config);
@@ -243,8 +272,8 @@ export async function sendEmailChangeNoticeEmail({ to, resetUrl, config, log, _c
     'Someone requested a change to the email address on your Festie account.',
     'The change does not take effect until the new address is confirmed, so your account is still reachable at this address for now.',
     resetUrl
-      ? 'If this was not you, tap the button below to set a new password. That cancels the change and signs out every device.'
-      : 'If this was not you, change your password immediately - your session may be compromised. Changing it cancels the pending change and signs every device out.',
+      ? `If this was not you, tap the button below to set a new password. That cancels the change and signs out every device. This link expires in ${_hoursText(config)}.`
+      : 'If this was not you, change your password immediately. Your session may be compromised. Changing it cancels the pending change and signs every device out.',
   ];
   let bodyHtml = lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ');
   let text = lines.join('\n\n');
@@ -455,23 +484,24 @@ ${prep.address}`,
 }
 
 /**
- * "Your wrap-up is ready" — deep-links to /wrap for the finished festival.
+ * "Your Festival Wrap is ready" — deep-links to /wrap for the finished festival.
  */
 export async function sendWrapReadyEmail({ to, userId, username, festivalName, festivalId, config, log, _client, redis }: any) {
   const prep = _marketingPrep('wrap_ready', userId, config, log);
   if (!prep) return false;
   const origin = _origin(config);
   const wrapUrl = `${origin}/wrap${festivalId ? `?festival=${encodeURIComponent(festivalId)}` : ''}`;
-  const name = festivalName || 'your festival';
+  // With no festival name the sentence cannot start with it, so the name lines are left out.
+  const lead = festivalName ? `${festivalName} wrapped up. ` : '';
   const bodyHtml = `
     <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>
-    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">${escapeHtml(name)} wrapped up. Your recap is ready: top sets, crew superlatives, and your numbers.</p>
-    ${_buttonHtml(wrapUrl, 'See your wrap-up')}
+    <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 24px">${escapeHtml(lead)}Your Wrap is ready: top sets, crew superlatives and your numbers.</p>
+    ${_buttonHtml(wrapUrl, 'Open your Wrap')}
     ${_urlFallback(wrapUrl)}`;
   const footer = _reengagementFooter('Wrap and rating nudges', config, prep);
-  const html = _wrapTemplate('Your festival wrap-up', bodyHtml, footer.html);
-  const text = `Hey ${username || 'there'},\n\n${name} wrapped up. Your recap is ready.\n\nSee your wrap-up: ${wrapUrl}\n\n${footer.text}`;
-  return sendEmail({ to, subject: `Your ${name} wrap-up is ready`, html, text, headers: prep.headers, config, log, _client, type: 'wrap_ready', redis });
+  const html = _wrapTemplate('Your Festival Wrap', bodyHtml, footer.html);
+  const text = `Hey ${username || 'there'},\n\n${lead}Your Wrap is ready.\n\nOpen your Wrap: ${wrapUrl}\n\n${footer.text}`;
+  return sendEmail({ to, subject: festivalName ? `${festivalName}: your Festival Wrap is ready` : 'Your Festival Wrap is ready', html, text, headers: prep.headers, config, log, _client, type: 'wrap_ready', redis });
 }
 
 /**
@@ -485,7 +515,7 @@ export async function sendLineupDropEmail({ to, userId, username, festivalName, 
   const name = festivalName || 'a festival you love';
   // With no timed set there is nothing to pick yet, so the mail only promises a later alert.
   const sentence = hasTimes
-    ? 'is out. Start picking your sets before tickets move.'
+    ? 'is out. Start picking your sets.'
     : "is out. See who is playing. We'll tell you when set times are out.";
   const bodyHtml = `
     <p style="color:${emailColors.textSecondary};font-size:15px;line-height:1.6;margin:0 0 16px">Hey <strong style="color:${emailColors.text}">${escapeHtml(username || 'there')}</strong>,</p>

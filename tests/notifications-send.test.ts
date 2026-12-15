@@ -33,6 +33,19 @@ describe('notifications/payload: enforcePayloadLimits', () => {
     assert.equal(safeBody.length, MAX_BODY_LENGTH);
   });
 
+  it('ends a cut title with an ellipsis at a word boundary', () => {
+    const { safeTitle } = enforcePayloadLimits('word '.repeat(40), '', {});
+    assert.ok(safeTitle.length <= MAX_TITLE_LENGTH);
+    assert.ok(safeTitle.endsWith('word…'));
+  });
+
+  it('never leaves a lone surrogate at the cut', () => {
+    const { safeBody } = enforcePayloadLimits('', `${'a'.repeat(MAX_BODY_LENGTH - 2)}😀😀`, {});
+    assert.ok(!/[\uD800-\uDBFF]…$/.test(safeBody));
+    assert.ok(safeBody.endsWith('…'));
+    assert.ok(safeBody.length <= MAX_BODY_LENGTH);
+  });
+
   it('limits data keys to MAX_DATA_KEYS', () => {
     const data: Record<string, string> = {};
     for (let i = 0; i < 20; i++) data[`key${i}`] = `val${i}`;
