@@ -14,8 +14,9 @@ describe('design r5 mobile misc (source-level guards)', () => {
     expect(src).not.toContain('is starting now');
   });
 
-  it('TBA pick buttons keep a 12 dp gap so 44 dp hit areas do not overlap', () => {
+  it('TBA pick buttons are 44 dp targets with a text label beside the icon', () => {
     const src = read('components/TBASection.tsx');
-    expect(src).toMatch(/pickRow: \{[^}]*gap: t\.spacing\[3\]/);
+    expect(src).toMatch(/pickButton: \{[^}]*minWidth: 44,\s*minHeight: 44/);
+    expect(src).toContain('{option.short}');
   });
 });

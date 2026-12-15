@@ -703,7 +703,7 @@ export default function TimelineScreen() {
   );
   const searchCopy = searchEmptyCopy(
     searchQuery,
-    selectedDayLabel ?? 'this day',
+    selectedDayLabel ?? COPY.schedule.thisDay,
     otherDayGroups.length > 0,
     searchHidden,
   );
@@ -743,7 +743,7 @@ export default function TimelineScreen() {
     viewAsName: viewAs.target?.name,
   });
   const filterEmptyState = (reason: 'viewAs' | 'picks' | 'stages' | 'genres') => {
-    const copy = scheduleEmptyCopy(reason, selectedDayLabel ?? 'this day', viewAs.target?.name);
+    const copy = scheduleEmptyCopy(reason, selectedDayLabel ?? COPY.schedule.thisDay, viewAs.target?.name);
     const undo =
       reason === 'viewAs'
         ? viewAs.clear

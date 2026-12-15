@@ -116,12 +116,27 @@ export const COPY = {
     upNextIn: 'Up next in',
     stagesLabel: 'Stages',
     tbaOrphanTitle: 'Stage not set yet',
+    lineupNotOutTitle: "The lineup isn't out yet", lineupNotOutBody: 'Check back once the festival publishes it.',
+    imageFailedFallback: "Couldn't make the image. Sharing text instead.",
+  },
+  /** Controls on the schedule screens (Cards, Timeline, Grid), shared by web and mobile. */
+  schedule: {
+    searchShow: 'Search the lineup', searchHide: 'Hide search',
+    filtersShow: 'Show filters', filtersHide: 'Hide filters',
+    searchPlaceholder: 'Search artists or stages',
+    myPicks: 'My picks', pickFirst: 'Pick a set first',
+    allStages: 'All stages', daysGoing: "Days I'm going",
+    groupBy: 'Group by', groupBySets: 'Group sets by',
+    clearAll: 'Clear all', clearAllFilters: 'Clear all filters',
+    liveNow: 'live now', thisDay: 'this day',
+    setCount: (n: number) => `${n} ${n === 1 ? 'set' : 'sets'}`,
   },
   /** Builders for schedule labels, kept out of `grid` so its strings stay plain text. */
   scheduleLabels: {
     earlierToday: (n: number) => `Earlier today (${n})`,
     earlierTodayA11y: (n: number, open: boolean) => `Earlier today (${n}), ${open ? 'hide' : 'show'} sets that ended earlier`,
     upNextA11y: (eta: string, name: string) => `Up next in ${eta}: ${name}`,
+    stageCount: (n: number) => `${n} ${n === 1 ? 'stage' : 'stages'}`,
     stagePosition: (i: number, n: number) => `Stage ${i} of ${n}`,
     cellA11y: (title: string, stage: string, start: string, end?: string) => `${title} at ${stage}, ${start}${end ? ` to ${end}` : ''}`,
   },

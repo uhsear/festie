@@ -99,7 +99,7 @@ export default function ScheduleViewSwitcher({
       activeOpacity={0.7}
       accessibilityRole="button"
       accessibilityState={{ expanded: searchOpen }}
-      accessibilityLabel={searchOpen ? 'Hide search' : 'Search the lineup'}
+      accessibilityLabel={searchOpen ? COPY.schedule.searchHide : COPY.schedule.searchShow}
     >
       {/* When the search bar is open a search icon inside the field already
           serves as the affordance — switch the header trigger to a close icon
@@ -119,7 +119,7 @@ export default function ScheduleViewSwitcher({
       activeOpacity={0.7}
       accessibilityRole="button"
       accessibilityState={{ expanded: filtersOpen }}
-      accessibilityLabel={filtersOpen ? 'Hide filters' : 'Show filters'}
+      accessibilityLabel={filtersOpen ? COPY.schedule.filtersHide : COPY.schedule.filtersShow}
     >
       <Ionicons
         name="options-outline"

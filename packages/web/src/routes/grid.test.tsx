@@ -294,7 +294,8 @@ describe('GridView', () => {
     expect(screen.queryByRole('heading', { name: "Set times aren't out yet" })).not.toBeInTheDocument();
   });
 
-  it('shows "No sets scheduled" when allDaySets is empty and no timeless sets', () => {
+  it('shows "No sets scheduled" when the day is empty but the festival has sets', () => {
+    storeState.sets = [{ id: 'other', artist: 'Elsewhere', stageId: 'st1', dayIndex: 1 }];
     setFilters({
       allDaySets: [],
       timedSets: [],
@@ -304,6 +305,23 @@ describe('GridView', () => {
     render(<GridView />);
     expect(screen.getByTestId('empty-state')).toBeInTheDocument();
     expect(screen.getByText('No sets scheduled for this day')).toBeInTheDocument();
+  });
+
+  it('says the lineup is not out when the festival has no sets at all', () => {
+    storeState.sets = [];
+    setFilters({ allDaySets: [], timedSets: [], timelessSets: [], timeBounds: null });
+    render(<GridView />);
+    expect(screen.getByText("The lineup isn't out yet")).toBeInTheDocument();
+    expect(screen.queryByText('No sets scheduled for this day')).toBeNull();
+  });
+
+  it('shows the skeleton, not an empty state, while the sets are still loading', () => {
+    storeState.sets = [];
+    storeState.isLoading = true;
+    setFilters({ allDaySets: [], timedSets: [], timelessSets: [], timeBounds: null });
+    render(<GridView />);
+    expect(screen.getByRole('status', { name: 'Loading timeline' })).toBeInTheDocument();
+    expect(screen.queryByText("The lineup isn't out yet")).toBeNull();
   });
 
   it('blames My picks when it empties the day', () => {
@@ -334,6 +352,7 @@ describe('GridView', () => {
   });
 
   it('shows "No sets scheduled" when timeBounds is null', () => {
+    storeState.sets = [{ id: 's1', artist: 'Test', stageId: 'st1', dayIndex: 0 }];
     setFilters({
       allDaySets: [{ id: 's1', artist: 'Test', stageId: 'st1', dayIndex: 0 }],
       timedSets: [],
