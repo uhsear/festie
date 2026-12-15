@@ -362,6 +362,17 @@ describe('PlanSnapshotPage', () => {
       await waitFor(() => expect(restorePicks).toHaveBeenCalledWith({ a: undefined, c: undefined }));
     });
 
+    it('after Add, focuses a status line and links to My picks', async () => {
+      apiGet.mockResolvedValue(festival);
+      loadedPlan({ b: 'must' });
+      setHash(threePicks());
+      render(<PlanSnapshotPage />);
+      await userEvent.click(screen.getByRole('button', { name: 'Add 2 to my plan' }));
+      const status = await screen.findByText('Added 2 picks to your plan.');
+      expect(status).toHaveFocus();
+      expect(screen.getByRole('link', { name: 'View my picks' })).toBeInTheDocument();
+    });
+
     it('says so when the viewer already has every pick', async () => {
       apiGet.mockResolvedValue(festival);
       loadedPlan({ a: 'must', b: 'must', c: 'must' });

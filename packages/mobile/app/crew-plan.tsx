@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewHub, useFestival, usePicks } from '@festie/shared/hooks';
-import { artistDisplayName, crewPickAddedMessage, crewPlanTitle, formatTime, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, whereaboutLine } from '@festie/shared/utils';
+import { artistDisplayName, crewPickAddedMessage, crewPlanTitle, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, slotHeading, whereaboutLine } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { COPY, GUEST_PROMPT_COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
 import type { FestivalSet, Priority } from '@festie/shared/types';
@@ -19,6 +19,7 @@ import FreshnessChip from '../components/FreshnessChip';
 import EmptyState from '../components/EmptyState';
 import LoadErrorState from '../components/LoadErrorState';
 import LoadingState from '../components/LoadingState';
+import AppPressable from '../components/AppPressable';
 import Button from '../components/Button';
 import CrewFacesRow from '../components/crew/CrewFacesRow';
 import { ArtistNameRuns, artistOpenActions } from '../components/ArtistName';
@@ -141,7 +142,7 @@ export default function CrewPlanScreen() {
     });
   };
   const mixRow = (set: FestivalSet, text: string) => (
-    <TouchableOpacity
+    <AppPressable
       key={set.id}
       style={styles.mixRow}
       onPress={() => openSet(set)}
@@ -153,7 +154,7 @@ export default function CrewPlanScreen() {
         <ArtistNameRuns set={set} />
       </Text>
       <Text style={styles.secondaryLine}>{text}</Text>
-    </TouchableOpacity>
+    </AppPressable>
   );
 
   return (
@@ -251,14 +252,14 @@ export default function CrewPlanScreen() {
               <View style={styles.slotList}>
                 {hub.upNext.map((slot) => (
                   <View key={slot.startMs} style={styles.slot}>
-                    <Text style={styles.slotTime} accessibilityRole="header">{slot.startTime ? formatTime(slot.startTime) : 'Soon'}</Text>
+                    <Text style={styles.slotTime} accessibilityRole="header">{slotHeading(slot, days ?? [])}</Text>
                     {slot.groups.map((g) => {
                       const artist = artistDisplayName(g.set);
                       const names = memberSummary(g.names);
                       const stage = getStageName(g.set.stageId);
                       return (
                         <View key={g.set.id} style={styles.pickRow}>
-                          <TouchableOpacity
+                          <AppPressable
                             style={styles.pickLink}
                             onPress={() => openSet(g.set)}
                             accessibilityRole="button"
@@ -279,7 +280,7 @@ export default function CrewPlanScreen() {
                               {stage ? ` · ${stage}` : ''}
                               {` · ${names}`}
                             </Text>
-                          </TouchableOpacity>
+                          </AppPressable>
                           {hub.myPicks[g.set.id] ? (
                             <View style={styles.addedChip} accessible accessibilityLiveRegion="polite" accessibilityLabel={`${artist} added to my picks`}>
                               <Ionicons name="checkmark" size={iconSize.xs} color={t.colors.accent.aqua} />
@@ -326,7 +327,7 @@ export default function CrewPlanScreen() {
                 {whereaboutLine(w)}
               </Text>
             ))}
-            <Button label="Open crew" variant="secondary" size="sm" onPress={() => openCrewTab('find')} />
+            <Button label={`Open ${COPY.find.name}`} variant="secondary" size="sm" onPress={() => openCrewTab('find')} />
           </View>
         ) : null}
 

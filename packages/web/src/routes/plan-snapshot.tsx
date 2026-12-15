@@ -52,6 +52,8 @@ function readHash(): string {
 const BUTTON =
   'inline-flex items-center justify-center min-h-11 px-6 rounded-xl text-[length:var(--font-size-14)] font-semibold no-underline';
 const PRIMARY = `${BUTTON} bg-accent-aqua text-[var(--text-on-light-accent)]`;
+// Same classes as ui/Button secondary: aqua/70 border, so a link and a button look alike.
+const SECONDARY = `${BUTTON} border border-accent-aqua/70 text-text-secondary hover:border-accent-aqua hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua`;
 
 /** Add-to-my-plan for a signed-in viewer, or a sign-in prompt that returns to this same link. Nothing is written until Add. */
 function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
@@ -66,6 +68,12 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
   const currentProfile = storeProfile?.festivalId === snapshot.festivalId ? storeProfile : null;
   const [busy, setBusy] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [added, setAdded] = useState(0);
+  // The Add button unmounts after a successful add, so focus moves to this status line.
+  const addedRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (added > 0) addedRef.current?.focus();
+  }, [added]);
 
   const preview = useMemo(
     () =>
@@ -81,12 +89,16 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
     if (busy || preview.toAdd.length === 0) return;
     setBusy(true);
     try {
-      const added = await applyPlanImport(preview, (ids, priority) => useFestivalStore.getState().bulkSavePicks(ids, priority));
-      toastUndo(`Added ${added} ${added === 1 ? 'pick' : 'picks'} to your plan.`, () => {
+      const count = await applyPlanImport(preview, (ids, priority) => useFestivalStore.getState().bulkSavePicks(ids, priority));
+      setAdded(count);
+      toastUndo(`Added ${count} ${count === 1 ? 'pick' : 'picks'} to your plan.`, () => {
         void useFestivalStore
           .getState()
           .restorePicks(preview.previous)
-          .then(() => toast('Undone. Your plan is back to how it was.', 'success'))
+          .then(() => {
+            setAdded(0);
+            toast('Undone. Your plan is back to how it was.', 'success');
+          })
           .catch((err: unknown) => toastError(err, "Couldn't undo. Try again."));
       });
     } catch (err) {
@@ -105,7 +117,7 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
           <Link to="/login" search={{ next: '/p' }} className={PRIMARY}>
             {COPY.auth.signIn}
           </Link>
-          <Link to="/register" search={{ next: '/p' }} className={`${BUTTON} border border-border-subtle text-text-primary`}>
+          <Link to="/register" search={{ next: '/p' }} className={SECONDARY}>
             {COPY.auth.createAccount}
           </Link>
         </div>
@@ -159,6 +171,17 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
         </p>
         <Link to="/cards" className={PRIMARY}>
           Open {snapshot.festivalName}
+        </Link>
+      </>
+    );
+  } else if (added > 0) {
+    body = (
+      <>
+        <p ref={addedRef} tabIndex={-1} role="status" className="text-[length:var(--font-size-14)] text-text-primary outline-none">
+          {`Added ${added} ${added === 1 ? 'pick' : 'picks'} to your plan.`}
+        </p>
+        <Link to="/picks" className={PRIMARY}>
+          View my picks
         </Link>
       </>
     );
@@ -327,7 +350,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
     );
   }
 
-  // Long plans collapse past the first two days; the Add button stays near the top of the page.
+  // Long plans collapse past the first two days; the Add button sits above the day lists.
   const visibleGroups = showAllDays ? groups : groups.slice(0, COLLAPSE_AFTER_DAYS);
   const hiddenGroups = showAllDays ? [] : groups.slice(COLLAPSE_AFTER_DAYS);
   const hiddenSetCount = hiddenGroups.reduce((n, g) => n + g.rows.length, 0);
@@ -354,7 +377,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
             href={`https://www.google.com/maps/search/?api=1&query=${mp.lat},${mp.lng}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center underline"
+            className="inline-flex min-h-11 min-w-0 items-center break-words underline"
           >
             Meet at {mp.label}
             <span className="sr-only">, opens in a new tab</span>
@@ -363,6 +386,8 @@ function PlanSnapshotView({ hash }: { hash: string }) {
       )}
 
       {planB && <p className="text-[length:var(--font-size-14)] text-text-primary break-words">{planBLine(planB)}</p>}
+
+      {state !== 'gone' && <ImportPlan snapshot={snapshot} />}
 
       {state === 'loading' && (
         <div ref={statusRef} tabIndex={-1} role="status" className="flex flex-col gap-3 outline-none" data-testid="plan-snapshot-loading">
@@ -383,7 +408,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
           </p>
           <button
             type="button"
-            className={`${BUTTON} border border-border-subtle text-text-primary`}
+            className={SECONDARY}
             onClick={() => {
               setState('loading');
               setAttempt((n) => n + 1);
@@ -413,7 +438,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
         <button
           type="button"
           aria-expanded={showAllDays}
-          className={`${BUTTON} border border-border-subtle text-text-primary self-start`}
+          className={`${SECONDARY} self-start`}
           onClick={() => setShowAllDays((v) => !v)}
         >
           {showAllDays
@@ -427,8 +452,6 @@ function PlanSnapshotView({ hash }: { hash: string }) {
           {missing} {missing === 1 ? 'pick is' : 'picks are'} no longer in the lineup.
         </p>
       )}
-
-      {state !== 'gone' && <ImportPlan snapshot={snapshot} />}
 
       <div className="flex flex-col gap-2 pt-2">
         {state !== 'gone' && (

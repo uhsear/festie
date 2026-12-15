@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, AppState, Linking, AccessibilityInfo } from 'react-native';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { selectMyPicks, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
 import {
   decodePlanSnapshot,
@@ -276,7 +277,7 @@ export default function PlanQRScan() {
         <EmptyState
           icon="alert-circle-outline"
           title="Different festival"
-          message={`This plan is for ${snapshot.festivalName}. Switch to it to add its picks.`}
+          message={`This plan is for ${snapshot.festivalName}. Switch to it to add its picks.${notice ? ` ${notice}` : ''}`}
           action={{ label: `Switch to ${snapshot.festivalName}`, onPress: () => void onSwitchFestival() }}
           secondaryAction={{ label: 'Not now', onPress: reset }}
         />
@@ -287,7 +288,11 @@ export default function PlanQRScan() {
     return (
       <ScrollView contentContainerStyle={[styles.doneContent, { paddingBottom: bottomPad }]}>
         <Text accessibilityRole="header" style={styles.doneTitle}>{`A friend's plan for ${snapshot.festivalName}`}</Text>
-        <Text style={styles.doneSub}>{`${preview.total} sets · ${n} you haven't picked`}</Text>
+        <Text style={styles.doneSub}>
+          {preview.total === 0
+            ? 'No picks in this plan'
+            : `${preview.total} ${preview.total === 1 ? 'set' : 'sets'} · ${n} you haven't picked`}
+        </Text>
         {notice ? <Text style={styles.errorLine}>{notice}</Text> : null}
 
         {/* Actions sit above the list: a plan can hold 50 rows. */}
@@ -297,9 +302,9 @@ export default function PlanQRScan() {
             onPress={() => void onAdd()}
             accessibilityLabel={`Add ${n} picks to my plan`}
           />
-        ) : (
+        ) : preview.total > 0 ? (
           <Text style={styles.honest}>You already have all of these.</Text>
-        )}
+        ) : null}
         {meetingTarget && !meetingAdded ? (
           <Button
             label={`Add meeting point to ${meetingTarget.name}`}
@@ -351,6 +356,7 @@ export default function PlanQRScan() {
           <Button label="Undo" icon="arrow-undo-outline" variant="secondary" onPress={() => void onUndo()} />
         )}
         {meetingAdded ? <SummaryRow icon="location" label="Meeting point added to your crew" /> : null}
+        <Button label="View my picks" variant="secondary" onPress={() => router.navigate('/(tabs)/picks')} />
 
         <Text style={styles.honest}>
           Imported as a snapshot from your friend's phone. Queued changes sync when signal returns.
@@ -388,7 +394,7 @@ export default function PlanQRScan() {
         <View style={styles.reticle} />
         <Text style={styles.hint}>Point at your friend's plan QR</Text>
       </View>
-      <View style={styles.torchWrap}>
+      <View style={[styles.torchWrap, { bottom: bottomPad }]}>
         <Button
           label={torch ? 'Light off' : 'Light on'}
           icon={torch ? 'flashlight' : 'flashlight-outline'}
