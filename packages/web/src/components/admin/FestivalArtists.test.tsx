@@ -70,6 +70,17 @@ describe('FestivalArtists', () => {
     expect(screen.getByText(/Spotify · Also on 2 festivals/)).toBeTruthy();
   });
 
+  it('shows 50 artists first and the rest after Show more', async () => {
+    listFestivalArtists.mockResolvedValue(Array.from({ length: 120 }, (_, i) => artist({ id: `a-${i}`, name: `Act ${i}` })));
+    render(<FestivalArtists festivalId="f1" festivalName="Fest" onClose={() => {}} />);
+    await screen.findByText('Act 0');
+    expect(screen.queryByText('Act 50')).toBeNull();
+    expect(screen.getByText(/Showing 50 of 120/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getByText('Act 99')).toBeTruthy();
+    expect(screen.queryByText('Act 100')).toBeNull();
+  });
+
   it('says the festival has no artist records, without pointing at the retired backfill, and groups filters apart from actions', async () => {
     listFestivalArtists.mockResolvedValue([]);
     render(<FestivalArtists festivalId="f1" festivalName="Fest" onClose={() => {}} />);

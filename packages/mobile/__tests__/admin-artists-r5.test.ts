@@ -1,0 +1,36 @@
+import { describe, it, expect } from 'vitest';
+import { read } from './read-source';
+
+describe('admin artists round 5', () => {
+  it('row saves keep the scroll position; errors still scroll up', () => {
+    const hook = read('components/admin/useNoticeScroll.ts');
+    expect(hook).toContain('opts?.keepPosition && !notice.error');
+    for (const name of ['festival-links', 'artists']) {
+      expect(read(`app/admin/${name}.tsx`)).toContain('{ keepPosition: true }');
+    }
+  });
+
+  it('festival-links and artists hold Back while a draft has changes', () => {
+    for (const name of ['festival-links', 'artists']) {
+      const src = read(`app/admin/${name}.tsx`);
+      expect(src).toContain('useUnsavedGuard(');
+      expect(src).toContain('{leaveDialog}');
+    }
+    expect(read('components/admin/useUnsavedGuard.tsx')).toContain("'beforeRemove'");
+  });
+
+  it('artist review pages to the top, validates typed links and explains the empty queue', () => {
+    const src = read('app/admin/artist-review.tsx');
+    expect(src).toContain('scrollToOffset({ offset: 0, animated: false })');
+    expect(src).toContain('isHttpsUrl(typedUrl)');
+    expect(src).toContain('<EmptyState');
+    expect(src).toContain('import a research batch');
+  });
+
+  it('artist suggestions ask for the reject note in a dialog, not on every card', () => {
+    const src = read('app/admin/artist-suggestions.tsx');
+    expect(src).toContain('<PromptDialog');
+    expect(src).not.toContain('Write why to reject');
+    expect(src).not.toContain('LabeledTextInput');
+  });
+});

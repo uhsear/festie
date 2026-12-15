@@ -33,6 +33,13 @@ describe('LineupImportResult', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Added 1 set, updated 1, created 1 stage and 1 day.');
   });
 
+  it('Done starts a fresh import when no onDone is passed', async () => {
+    const onReset = vi.fn();
+    render(<LineupImportResult result={result} festivalName="Fest" onReset={onReset} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
   it('runs reset and done', async () => {
     const onReset = vi.fn();
     const onDone = vi.fn();

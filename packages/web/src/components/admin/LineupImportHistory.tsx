@@ -17,6 +17,7 @@ import { useToast } from '../../lib/toastContext';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 
 interface Props {
   festivalId: string;
@@ -42,6 +43,9 @@ export default function LineupImportHistory({ festivalId, festivalName, refreshK
   const [daysCount, setDaysCount] = useState<DaysAnnouncementCount | null>(null);
   const [daysOpen, setDaysOpen] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
+  // The history loaded but the announcement counts or the days did not: those sections degrade on their own.
+  const [partialError, setPartialError] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [undoTarget, setUndoTarget] = useState<LineupImportHistoryItem | null>(null);
   const [announceOpen, setAnnounceOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,29 +53,21 @@ export default function LineupImportHistory({ festivalId, festivalName, refreshK
   const { toast, toastError } = useToast();
 
   const reload = useCallback(async () => {
-    try {
-      setLoadError(null);
-      if (organizer) {
-        const [history, announcement] = await Promise.all([
-          lineupImportApi.history(festivalId, scope),
-          canAnnounce ? lineupImportApi.announcement(festivalId, scope) : Promise.resolve(null),
-        ]);
-        setImports(history.imports);
-        setLineupCount(announcement);
-        return;
-      }
-      const [history, announcement, days] = await Promise.all([
-        lineupImportApi.history(festivalId),
-        lineupImportApi.announcement(festivalId),
-        lineupImportApi.daysAnnouncement(festivalId),
-      ]);
-      setImports(history.imports);
-      setLineupCount(announcement);
-      setDaysCount(days);
-    } catch (err: unknown) {
-      setLoadError(err);
-      toastError(err, "Couldn't load import history. Try again.");
-    }
+    setLoadError(null);
+    setPartialError(false);
+    const [history, announcement, days] = await Promise.allSettled([
+      lineupImportApi.history(festivalId, scope),
+      organizer && !canAnnounce ? Promise.resolve(null) : lineupImportApi.announcement(festivalId, scope),
+      organizer ? Promise.resolve(null) : lineupImportApi.daysAnnouncement(festivalId),
+    ]);
+    if (history.status === 'fulfilled') setImports(history.value.imports);
+    else setLoadError(history.reason);
+    if (announcement.status === 'fulfilled') setLineupCount(announcement.value);
+    if (days.status === 'fulfilled') setDaysCount(days.value);
+    // A failed section keeps what it showed before, and the banner offers a retry.
+    setPartialError(history.status === 'fulfilled' && (announcement.status === 'rejected' || days.status === 'rejected'));
+    if (history.status === 'rejected') toastError(history.reason, "Couldn't load import history. Try again.");
+    setLoading(false);
   }, [festivalId, organizer, scope, canAnnounce, toastError]);
 
   useEffect(() => {
@@ -142,7 +138,17 @@ export default function LineupImportHistory({ festivalId, festivalName, refreshK
     <div className="space-y-8">
       <section>
         <h3 className="type-heading text-text-primary mb-3">Import history</h3>
-        {loadError && imports.length === 0 ? (
+        {(partialError || (!!loadError && imports.length > 0)) && (
+          <p role="alert" className="mb-3 text-sm text-accent-amber">
+            Some of this did not load.{' '}
+            <button type="button" className="underline focus-visible:outline-2 focus-visible:outline-accent-aqua" onClick={() => void reload()}>
+              Retry
+            </button>
+          </p>
+        )}
+        {loading ? (
+          <LoadingState label="Loading import history" className="py-6" />
+        ) : loadError && imports.length === 0 ? (
           <EmptyState
             title="Couldn't load import history"
             description={mapErrorToUserMessage(loadError, 'Check your connection, then try again.')}
@@ -155,9 +161,9 @@ export default function LineupImportHistory({ festivalId, festivalName, refreshK
             {imports.map((item) => (
               <li
                 key={item.id}
-                className="bg-bg-card/60 border border-glass-border rounded-xl p-3 flex items-center justify-between gap-3"
+                className="bg-bg-card/60 border border-glass-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-3"
               >
-                <div className="text-sm">
+                <div className="text-sm min-w-0 break-words">
                   <p className="text-text-primary">
                     {new Date(item.createdAt).toLocaleString()}
                     {item.createdBy ? ` by ${item.createdBy}` : ''}
@@ -174,7 +180,12 @@ export default function LineupImportHistory({ festivalId, festivalName, refreshK
                   )}
                 </div>
                 {item.canUndo && (
-                  <button type="button" className={buttonClass} onClick={() => setUndoTarget(item)}>
+                  <button
+                    type="button"
+                    className={buttonClass}
+                    aria-label={`Undo import from ${new Date(item.createdAt).toLocaleString()}`}
+                    onClick={() => setUndoTarget(item)}
+                  >
                     Undo import
                   </button>
                 )}
@@ -217,7 +228,7 @@ export default function LineupImportHistory({ festivalId, festivalName, refreshK
           disabled={!canAnnounceLineup || busy}
           onClick={() => setAnnounceOpen(true)}
         >
-          {organizer ? 'Announce the lineup' : `Announce to ${recipients ?? 0} people`}
+          {organizer ? 'Announce the lineup' : lineupCount ? `Announce to ${recipients ?? 0} people` : 'Announce'}
         </button>
         {lineupCount && !organizer && !canAnnounceLineup && (
           <p className="text-sm text-text-muted mt-2">No one to notify right now.</p>

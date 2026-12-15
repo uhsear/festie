@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { SearchX } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import {
   decideArtistSuggestion,
@@ -10,6 +10,7 @@ import {
 import { artistTitle } from '@festie/shared/services/adminArtists';
 import { useToast } from '../../lib/toastContext';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
 import Button from '../ui/Button';
@@ -73,16 +74,12 @@ export default function AdminArtistSuggestions() {
   };
 
   if (suggestions.isPending) {
-    return (
-      <div role="status" className="py-12 text-center text-text-muted">
-        Loading the suggestions…
-      </div>
-    );
+    return <LoadingState label="Loading the suggestions…" />;
   }
   if (suggestions.isError) {
     return (
       <EmptyState
-        icon={<SearchX className="h-9 w-9" aria-hidden="true" />}
+        illustration="loadError"
         title="Couldn't load the suggestions"
         description={mapErrorToUserMessage(suggestions.error, 'Check your connection, then try again.')}
         cta={{ label: 'Retry', onClick: () => void suggestions.refetch() }}
@@ -104,7 +101,7 @@ export default function AdminArtistSuggestions() {
           Open the Artists tab
         </Button>
         {list.length === 0 ? (
-          <EmptyState icon={<SearchX className="h-9 w-9" aria-hidden="true" />} title="No artist suggestions are waiting." />
+          <EmptyState icon={<CheckCircle2 className="h-9 w-9" aria-hidden="true" />} title="No artist suggestions are waiting." />
         ) : (
           <ul className="list-none space-y-3 p-0">
             {list.map((s) => {

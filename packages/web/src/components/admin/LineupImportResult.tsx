@@ -49,7 +49,7 @@ export default function LineupImportResult({ result: r, festivalName, onReset, o
       <button type="button" className={secondaryButton} onClick={onReset}>
         Import another file
       </button>
-      <button type="button" className={primaryButton} onClick={() => onDone?.()}>
+      <button type="button" className={primaryButton} onClick={onDone ?? onReset}>
         Done
       </button>
     </div>

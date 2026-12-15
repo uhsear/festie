@@ -97,6 +97,25 @@ describe('LineupImportHistory', () => {
     expect(api.history).toHaveBeenCalledTimes(2);
   });
 
+  it('shows a loading status instead of a false "No imports yet." until the first load settles', async () => {
+    render(<LineupImportHistory festivalId="f1" festivalName="Fest" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Loading import history');
+    expect(screen.queryByText('No imports yet.')).not.toBeInTheDocument();
+    expect(await screen.findByText('No imports yet.')).toBeInTheDocument();
+  });
+
+  it('keeps the history when only the days count fails, and offers a retry', async () => {
+    api.history.mockResolvedValue({
+      imports: [{ id: 'imp-1', createdAt: '2026-10-01T00:00:00.000Z', createdBy: null, canUndo: true, undoneAt: null, counts: { created: 2, updated: 0, newStages: 0, newDays: 0 } }],
+    });
+    api.daysAnnouncement.mockRejectedValueOnce(new Error('down'));
+    render(<LineupImportHistory festivalId="f1" festivalName="Fest" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Some of this did not load.');
+    expect(screen.getByRole('button', { name: /^Undo import from / })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(api.daysAnnouncement).toHaveBeenCalledTimes(2);
+  });
+
   it('Announce days: shows the split with a warning, and sends only after the confirm', async () => {
     api.daysAnnouncement.mockResolvedValue({ ...DAYS });
     api.announceDays.mockResolvedValue({ queued: true, recipients: 12, emailRecipients: 12 });
@@ -187,19 +206,19 @@ describe('LineupImportHistory', () => {
     it('says a sent alert stays sent when the import touched a released date', async () => {
       api.history.mockResolvedValue({ imports: [item(['2027-02-05'])] });
       render(<LineupImportHistory festivalId="f1" festivalName="Fest" releases={releases('2027-01-06T10:00:00.000Z')} />);
-      await userEvent.click(await screen.findByRole('button', { name: 'Undo import' }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Undo import from / }));
       expect(await screen.findByText(/The Friday alert already went out\. Undo will not recall it\./)).toBeInTheDocument();
     });
 
     it('says nothing extra when the touched date was never released, or the release state did not load', async () => {
       api.history.mockResolvedValue({ imports: [item(['2027-02-05'])] });
       const first = render(<LineupImportHistory festivalId="f1" festivalName="Fest" releases={releases(null)} />);
-      await userEvent.click(await screen.findByRole('button', { name: 'Undo import' }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Undo import from / }));
       expect(screen.queryByText(/already went out/)).not.toBeInTheDocument();
       first.unmount();
 
       render(<LineupImportHistory festivalId="f1" festivalName="Fest" releases={null} />);
-      await userEvent.click(await screen.findByRole('button', { name: 'Undo import' }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Undo import from / }));
       expect(screen.getByText(/This removes the sets it added/)).toBeInTheDocument();
       expect(screen.queryByText(/already went out/)).not.toBeInTheDocument();
     });

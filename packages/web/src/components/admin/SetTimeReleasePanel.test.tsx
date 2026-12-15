@@ -47,7 +47,7 @@ describe('SetTimeReleasePanel', () => {
 
   it('the confirm names the ceiling and the exact title, and Send claims one date', async () => {
     render(<SetTimeReleasePanel festivalId="f1" />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Send alert' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Send alert for / }));
     expect(
       screen.getByText('Alert goes to up to 812 people: "Wasteland: Friday set times are out".'),
     ).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe('SetTimeReleasePanel', () => {
   it('a partial date needs Send anyway, and then sends confirmPartial', async () => {
     api.panel.mockResolvedValue(data({ dates: [day({ timed: 1 })] }));
     render(<SetTimeReleasePanel festivalId="f1" />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Send alert' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Send alert for / }));
     expect(screen.getByText(/Only 1 of 44 Friday sets has a time/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
 
@@ -79,7 +79,7 @@ describe('SetTimeReleasePanel', () => {
     );
     render(<SetTimeReleasePanel festivalId="f1" />);
     expect(await screen.findByText('Fri 5 Feb · 44 of 44 timed · Sent 6 Jan to 640 people')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Send alert' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Send alert for / })).not.toBeInTheDocument();
     expect(screen.queryByText(/Alert not sent/)).not.toBeInTheDocument();
   });
 
@@ -87,13 +87,13 @@ describe('SetTimeReleasePanel', () => {
     api.panel.mockResolvedValue(data({ dates: [day({ claimedAt: new Date(Date.now() - 20 * 60_000).toISOString() })] }));
     render(<SetTimeReleasePanel festivalId="f1" />);
     expect(await screen.findByText('Fri 5 Feb · 44 of 44 timed · Not finished')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Retry for / })).toBeInTheDocument();
   });
 
   it('a retry offers no custom line, says it resends the original alert, and sends no note', async () => {
     api.panel.mockResolvedValue(data({ dates: [day({ claimedAt: new Date(Date.now() - 20 * 60_000).toISOString() })] }));
     render(<SetTimeReleasePanel festivalId="f1" />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Retry for / }));
     expect(screen.queryByLabelText(/Custom line/)).not.toBeInTheDocument();
     expect(screen.getByText(/Resends the original alert to up to 812 people/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -104,6 +104,12 @@ describe('SetTimeReleasePanel', () => {
     api.panel.mockResolvedValue(data({ emailRecipients: 90, emailCut: 722 }));
     render(<SetTimeReleasePanel festivalId="f1" />);
     expect(await screen.findByText(/722 people get no email because of the daily email limit/)).toBeInTheDocument();
+  });
+
+  it('shows a loading status while the panel loads, so the layout does not jump', async () => {
+    render(<SetTimeReleasePanel festivalId="f1" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Loading set-time alerts');
+    await screen.findByText('Fri 5 Feb · 44 of 44 timed · Not sent');
   });
 
   it('hands each load to onLoaded, and null when the load fails', async () => {
@@ -121,7 +127,7 @@ describe('SetTimeReleasePanel', () => {
     api.panel.mockResolvedValue(data({ canSend: false }));
     render(<SetTimeReleasePanel festivalId="f1" />);
     expect(await screen.findByText('Fri 5 Feb · 44 of 44 timed · Not sent')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Send alert' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Send alert for / })).not.toBeInTheDocument();
     expect(screen.queryByText(/Alert not sent/)).not.toBeInTheDocument();
     expect(screen.getByText('Alerts send only for a published festival that is not over.')).toBeInTheDocument();
   });
@@ -138,7 +144,7 @@ describe('SetTimeReleasePanel', () => {
   it('a failed send reports it and reloads the panel', async () => {
     api.send.mockRejectedValue(new Error('conflict'));
     render(<SetTimeReleasePanel festivalId="f1" />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Send alert' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Send alert for / }));
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(toast.toastError).toHaveBeenCalled();
     expect(api.panel).toHaveBeenCalledTimes(2);

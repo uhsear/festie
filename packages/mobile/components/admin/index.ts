@@ -37,3 +37,6 @@ export type { ShiftTimesDialogProps } from './ShiftTimesDialog';
 export { default as ArtistMergePanel } from './ArtistMergePanel';
 export type { ArtistMergePanelProps } from './ArtistMergePanel';
 export { useNoticeScroll } from './useNoticeScroll';
+export { useUnsavedGuard } from './useUnsavedGuard';
+export { default as PromptDialog } from './PromptDialog';
+export type { PromptDialogProps } from './PromptDialog';
