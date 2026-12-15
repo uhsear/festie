@@ -6,6 +6,10 @@
  */
 
 import { escapeHtml } from './sanitize';
+import { sanitizeColor } from './public-page';
+import { COPY } from '../../packages/shared/src/constants/copy';
+import { reminderLeadLabel } from '../../packages/shared/src/utils/picksPlan';
+import { contrastRatioRgb, parseHex } from '../../packages/shared/src/utils/contrast';
 import type { Profile } from '../types/contracts';
 import { FESTIVAL_DAY_START_HOUR, festivalStartMinutes } from '../time-zone';
 
@@ -78,6 +82,23 @@ export function getAvatarColor(name: string) {
     hash = name.charCodeAt(index) + ((hash << 5) - hash);
   }
   return colors[Math.abs(hash) % colors.length];
+}
+
+// Dark or white initials, whichever clears the higher contrast on the avatar colour.
+export function getAvatarInk(background: string) {
+  const bg = parseHex(background);
+  if (!bg) return '#fff';
+  return contrastRatioRgb(bg, [10, 10, 10]) >= contrastRatioRgb(bg, [255, 255, 255]) ? '#0a0a0a' : '#fff';
+}
+
+// Neutral chip with a coloured dot: the organiser colour never carries text. No stage, no chip.
+function renderStageChip(stage: { name: string; color?: string } | undefined) {
+  if (!stage) return '';
+  return `<span class="stage"><span class="stage-dot" style="background:${escapeHtml(sanitizeColor(stage.color))}" aria-hidden="true"></span>${escapeHtml(stage.name)}</span>`;
+}
+
+function reminderChipLabel(lead: number) {
+  return `Reminder ${reminderLeadLabel(lead)} before`;
 }
 
 export function getInitials(name: unknown) {
@@ -218,7 +239,7 @@ export function formatSetRangeLabel(set: Pick<ExportSet, 'dayLabel' | 'startTime
 }
 
 export function formatSetLocationLabel(set: Pick<ExportSet, 'dayLabel' | 'startTime' | 'endTime' | 'stageId'>, stageMap: StageMap) {
-  const stage = stageMap.get(set.stageId as string) || { name: 'Unknown' };
+  const stage = stageMap.get(set.stageId as string) || { name: COPY.tba.stage };
   return `${formatSetRangeLabel(set)} · ${stage.name}`;
 }
 
@@ -345,7 +366,7 @@ export function buildExportHtml(
   </div>`;
 
   const nextMoveMarkup = nextMove?.set
-    ? `<div class="snapshot-card"><span class="snapshot-kicker">${escapeHtml(nextMove.mode)}</span><h3>${escapeHtml(nextMove.set.artist)}</h3><p>${escapeHtml(formatSetLocationLabel(nextMove.set, stageMap))}</p><div class="snapshot-chips"><span class="chip ${escapeHtml(getExportPickChipClass(picks[nextMove.set.id]))}">${escapeHtml(getExportPickLabel(picks[nextMove.set.id]))}</span>${reminderMap.has(nextMove.set.id) ? `<span class="chip chip-reminder">${escapeHtml(`${reminderMap.get(nextMove.set.id)}m reminder`)}</span>` : ''}</div></div>`
+    ? `<div class="snapshot-card"><span class="snapshot-kicker">${escapeHtml(nextMove.mode)}</span><h3>${escapeHtml(nextMove.set.artist)}</h3><p>${escapeHtml(formatSetLocationLabel(nextMove.set, stageMap))}</p><div class="snapshot-chips"><span class="chip ${escapeHtml(getExportPickChipClass(picks[nextMove.set.id]))}">${escapeHtml(getExportPickLabel(picks[nextMove.set.id]))}</span>${reminderMap.has(nextMove.set.id) ? `<span class="chip chip-reminder">${escapeHtml(reminderChipLabel(reminderMap.get(nextMove.set.id) as number))}</span>` : ''}</div></div>`
     : '<div class="snapshot-card"><span class="snapshot-kicker">Next move</span><h3>Nothing lined up yet</h3><p>Save a few sets in Festie and your next move will appear here.</p></div>';
 
   const overlapMarkup = crewOverlap?.set
@@ -355,7 +376,7 @@ export function buildExportHtml(
   const liveMarkup = `<section class="section"><h2 class="section-title"><span class="dot" style="background:${escapeHtml('#39ff14')}"></span>Live Snapshot</h2><div class="snapshot-grid">${nextMoveMarkup}${overlapMarkup}</div></section>`;
 
   const remindersMarkup = reminders.length > 0
-    ? `<section class="section"><h2 class="section-title"><span class="dot" style="background:${escapeHtml('#ffb020')}"></span>Upcoming Reminders</h2><div class="reminder-list">${reminders.slice(0, 4).map((entry) => `<div class="reminder-item"><div class="reminder-copy"><strong>${escapeHtml(entry.set.artist)}</strong><span>${escapeHtml(formatSetLocationLabel(entry.set, stageMap))}</span></div><span class="chip chip-reminder">${escapeHtml(`${entry.lead}m alert`)}</span></div>`).join('')}</div></section>`
+    ? `<section class="section"><h2 class="section-title"><span class="dot" style="background:${escapeHtml('#ffb020')}"></span>Upcoming reminders</h2><div class="reminder-list">${reminders.slice(0, 4).map((entry) => `<div class="reminder-item"><div class="reminder-copy"><strong>${escapeHtml(entry.set.artist)}</strong><span>${escapeHtml(formatSetLocationLabel(entry.set, stageMap))}</span></div><span class="chip chip-reminder">${escapeHtml(reminderChipLabel(entry.lead))}</span></div>`).join('')}</div></section>`
     : '';
 
   const categories: [string, string, string][] = [
@@ -374,25 +395,25 @@ export function buildExportHtml(
 
       const rows = items
         .map((set) => {
-          const stage = stageMap.get(set.stageId) || { name: 'Unknown', color: '#666666' };
+          const stage = stageMap.get(set.stageId);
           const others = allProfiles.filter((otherProfile) => otherProfile.id !== profile.id && otherProfile.picks?.[set.id]);
           const friendMarkup = others.length > 0
             ? `<span class="friends">${others
                 .map((otherProfile) => {
                   const colorValue = getAvatarColor(otherProfile.name);
                   const initials = getInitials(otherProfile.name);
-                  return `<span class="mini-avatar" style="background:${escapeHtml(colorValue)}" title="${escapeHtml(otherProfile.name)}" role="img" aria-label="${escapeHtml(otherProfile.name)}">${escapeHtml(initials)}</span>`;
+                  return `<span class="mini-avatar" style="background:${escapeHtml(colorValue)};color:${getAvatarInk(colorValue || '')}" title="${escapeHtml(otherProfile.name)}" role="img" aria-label="${escapeHtml(otherProfile.name)}">${escapeHtml(initials)}</span>`;
                 })
                 .join('')}</span>`
-            : '<span class="solo">Solo</span>';
+            : '<span class="solo">Only you</span>';
           const note = profile.notes?.[set.id]
             ? `<div class="note"><span class="vh">Note: </span>${escapeHtml(profile.notes[set.id])}</div>`
             : '';
           const reminderChip = reminderMap.has(set.id)
-            ? `<span class="chip chip-reminder">${escapeHtml(`${reminderMap.get(set.id)}m alert`)}</span>`
+            ? `<span class="chip chip-reminder">${escapeHtml(reminderChipLabel(reminderMap.get(set.id) as number))}</span>`
             : '';
 
-          return `<div class="set-row"><span class="time">${escapeHtml(formatSetRangeLabel(set))}</span><span class="artist">${escapeHtml(set.artist)}</span><span class="stage" style="background:${escapeHtml(stage.color)}25;color:${escapeHtml(stage.color)}">${escapeHtml(stage.name)}</span>${reminderChip ? `<span class="set-badges">${reminderChip}</span>` : ''}${friendMarkup}</div>${note}`;
+          return `<div class="set-row"><span class="time">${escapeHtml(formatSetRangeLabel(set))}</span><span class="artist">${escapeHtml(set.artist)}</span>${renderStageChip(stage)}${reminderChip ? `<span class="set-badges">${reminderChip}</span>` : ''}${friendMarkup}</div>${note}`;
         })
         .join('');
 
@@ -416,18 +437,18 @@ export function buildExportHtml(
       const initials = getInitials(member.name);
 
       const setRows = memberSets.map((set) => {
-        const stage = stageMap.get(set.stageId) || { name: 'Unknown', color: '#666666' };
+        const stage = stageMap.get(set.stageId);
         const pri = memberPicks[set.id];
         const priClass = pri === 'must' ? 'chip-must' : pri === 'want-to-see' ? 'chip-want' : 'chip-maybe';
         const priLabel = pri === 'must' ? 'Must' : pri === 'want-to-see' ? 'Want' : 'Maybe';
         const overlap = myPicks[set.id] ? ' (shared)' : '';
-        return `<div class="set-row"><span class="time">${escapeHtml(formatSetRangeLabel(set))}</span><span class="artist">${escapeHtml(set.artist)}${overlap}</span><span class="stage" style="background:${escapeHtml(stage.color)}25;color:${escapeHtml(stage.color)}">${escapeHtml(stage.name)}</span><span class="chip ${priClass}">${escapeHtml(priLabel)}</span></div>`;
+        return `<div class="set-row"><span class="time">${escapeHtml(formatSetRangeLabel(set))}</span><span class="artist">${escapeHtml(set.artist)}${overlap}</span>${renderStageChip(stage)}<span class="chip ${priClass}">${escapeHtml(priLabel)}</span></div>`;
       }).join('');
 
-      return `<div class="crew-member-section"><div class="crew-member-header"><span class="mini-avatar" style="background:${escapeHtml(colorValue)}" aria-hidden="true">${escapeHtml(initials)}</span><strong>${escapeHtml(member.name)}</strong><span class="crew-meta">${memberSets.length} picks &middot; ${shared} shared</span></div>${setRows}</div>`;
+      return `<div class="crew-member-section"><div class="crew-member-header"><span class="mini-avatar" style="background:${escapeHtml(colorValue)};color:${getAvatarInk(colorValue || '')}" aria-hidden="true">${escapeHtml(initials)}</span><strong>${escapeHtml(member.name)}</strong><span class="crew-meta">${memberSets.length} ${memberSets.length === 1 ? 'pick' : 'picks'} &middot; ${shared} shared</span></div>${setRows}</div>`;
     }).join('');
 
-    crewMarkup = `<section class="section"><h2 class="section-title"><span class="dot" style="background:#a78bfa"></span>Crew Schedules (${crewMembers.length})</h2>${crewRows}</section>`;
+    crewMarkup = `<section class="section"><h2 class="section-title"><span class="dot" style="background:#a78bfa"></span>Crew schedules (${crewMembers.length})</h2>${crewRows}</section>`;
   }
 
   return template

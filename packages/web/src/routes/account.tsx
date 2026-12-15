@@ -51,7 +51,8 @@ function AccountPageInner() {
   const offlineMode = useUIStore((s) => s.offlineMode);
 
   useEffect(() => {
-    if (!user) navigate({ to: '/login' }).catch(() => {});
+    // Keep the hash so /delete-account's link lands on the danger zone after sign-in.
+    if (!user) navigate({ to: '/login', search: { next: `/account${window.location.hash}` } }).catch(() => {});
   }, [user, navigate]);
   // The public /delete-account page links to /account#danger. useScrollReset leaves a hash target alone, but async
   // sections above the zone still shift the layout after mount, so re-pin every 100 ms for 2 s. Move focus to the zone
