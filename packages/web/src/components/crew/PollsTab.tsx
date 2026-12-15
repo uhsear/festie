@@ -127,11 +127,31 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
   const vote = useMutation({
     mutationFn: ({ pollId, optionIndexes }: { pollId: string; optionIndexes: number[] }) =>
       voteCrewPoll(crewId, pollId, optionIndexes),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['polls', crewId] }),
-    onError: (e) => {
+    // Show the vote at once; restore the snapshot if the request fails.
+    onMutate: async ({ pollId, optionIndexes }) => {
+      await qc.cancelQueries({ queryKey: ['polls', crewId] });
+      const previous = qc.getQueryData<CrewPoll[]>(['polls', crewId]);
+      qc.setQueryData<CrewPoll[]>(['polls', crewId], (old) =>
+        old?.map((p) =>
+          p.id === pollId
+            ? {
+                ...p,
+                votes: [
+                  ...p.votes.filter((v) => v.user_id !== currentUserId),
+                  ...optionIndexes.map((option) => ({ option, user_id: currentUserId })),
+                ],
+              }
+            : p,
+        ),
+      );
+      return { previous };
+    },
+    onError: (e, _vars, ctx) => {
+      if (ctx?.previous) qc.setQueryData(['polls', crewId], ctx.previous);
       warning();
       toastError(e, "Couldn't submit your vote. Try again.");
     },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['polls', crewId] }),
   });
 
   const close = useMutation({
