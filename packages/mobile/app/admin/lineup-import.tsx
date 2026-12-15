@@ -520,7 +520,7 @@ export default function LineupImportScreen() {
     return [
       { label: "Don't import", value: NOT_MAPPED },
       ...Array.from({ length: width }, (_, i) => ({
-        label: `Column ${columnLetter(i)}${headerRow[i] ? `: ${headerRow[i]}` : ''}${sample[i] ? ` (e.g. ${sample[i]})` : ''}`,
+        label: `${headerRow[i] || `Column ${columnLetter(i)}`}${sample[i] ? ` (e.g. ${sample[i]})` : ''}`,
         value: String(i),
       })),
     ];
