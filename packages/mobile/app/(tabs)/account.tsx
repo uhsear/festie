@@ -244,7 +244,8 @@ export default function AccountScreen() {
       <View style={styles.card}>
         <View accessibilityRole="radiogroup" accessibilityLabel={ACCOUNT_COPY.themeTitle}>
         {THEME_MODE_OPTIONS.filter((o) => o.value !== 'system' || canMatchSystem).map((o) => {
-          const checked = themeMode === o.value;
+          // Without "Match system" the stored mode can still be 'system'; check the painted theme.
+          const checked = (!canMatchSystem && themeMode === 'system' ? theme : themeMode) === o.value;
           return (
             <AppPressable
               key={o.value}
