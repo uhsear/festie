@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo, useId } from 'react';
 import type { Crew, Festival } from '@festie/shared/types';
 import { festivalLabel, groupCrewsByFestival } from '@festie/shared/utils';
-import { ChevronDown, Plus, LogIn, Check } from 'lucide-react';
+import { ChevronDown, Loader2, Plus, LogIn, Check } from 'lucide-react';
 import Button from '../ui/Button';
 import { cn } from '@/lib/utils';
 import { useHaptics } from '@/hooks/useHaptics';
@@ -16,6 +16,8 @@ interface CrewSelectorProps {
   currentFestivalId?: string | null;
   /** Printed after the festival so the switcher also says how big the crew is. */
   memberCount?: number;
+  /** A crew switch is in flight: the trigger shows a spinner and aria-busy. */
+  switching?: boolean;
 }
 
 const memberTotal = (crew: Crew) => crew.memberCount ?? crew.members?.length ?? 0;
@@ -29,6 +31,7 @@ export default function CrewSelector({
   festivals = [],
   currentFestivalId,
   memberCount,
+  switching = false,
 }: CrewSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
   const panelId = useId();
@@ -55,15 +58,16 @@ export default function CrewSelector({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
-  // Focus first option when opened; return focus to trigger on close
+  // Focus the selected crew when opened (else the first control); return focus to trigger on close
   useEffect(() => {
     if (isOpen) {
-      // Focus the first focusable element inside the panel
       requestAnimationFrame(() => {
-        const firstFocusable = panelRef.current?.querySelector<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        );
-        firstFocusable?.focus();
+        const start =
+          panelRef.current?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]') ??
+          panelRef.current?.querySelector<HTMLElement>(
+            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+          );
+        start?.focus();
       });
     }
   }, [isOpen]);
@@ -124,6 +128,7 @@ export default function CrewSelector({
           setIsOpen(!isOpen);
         }}
         aria-expanded={isOpen}
+        aria-busy={switching || undefined}
         aria-haspopup="dialog"
         aria-controls={isOpen ? panelId : undefined}
         onKeyDown={(e) => {
@@ -152,7 +157,14 @@ export default function CrewSelector({
             </span>
           )}
         </span>
-        <ChevronDown className={cn('w-4 h-4 transition-transform', isOpen && 'rotate-180')} aria-hidden="true" />
+        {switching ? (
+          <>
+            <span className="sr-only" role="status">Switching crew…</span>
+            <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          </>
+        ) : (
+          <ChevronDown className={cn('w-4 h-4 transition-transform', isOpen && 'rotate-180')} aria-hidden="true" />
+        )}
       </button>
 
       {isOpen && (

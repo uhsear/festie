@@ -14,6 +14,8 @@ interface Props {
   destructive?: boolean;
   onConfirm: () => void | Promise<void>;
   busy?: boolean;
+  /** Why the confirmed action failed, shown inline so it is not lost behind the modal. */
+  error?: string;
 }
 
 /**
@@ -32,6 +34,7 @@ export default function ConfirmDialog({
   destructive = false,
   onConfirm,
   busy = false,
+  error,
 }: Props) {
   // A password prompt raised by the confirmed action replaces this dialog. Once it has,
   // stay hidden until the caller closes this one or the request ends, so it does not flash
@@ -42,6 +45,11 @@ export default function ConfirmDialog({
   if (yielded && !promptOpen && (!open || !busy)) setYielded(false);
   return (
     <Dialog open={open && !yielded} closeDisabled={busy} onOpenChange={(o) => { if (o || !busy) onOpenChange(o); }} title={title} description={description}>
+      {error && (
+        <p role="alert" className="mb-3 text-sm text-[var(--color-text-danger)] field-error-enter">
+          {error}
+        </p>
+      )}
       <div className="flex gap-2">
         <RadixDialog.Close asChild>
           <Button variant="secondary" type="button" disabled={busy} className="flex-1 min-h-11">

@@ -113,6 +113,11 @@ function CrewViewInner() {
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [kickTarget, setKickTarget] = useState<CrewMember | null>(null);
   const [transferTarget, setTransferTarget] = useState<CrewMember | null>(null);
+  const [switching, setSwitching] = useState(false);
+  // Failures of a confirmed action show inside its dialog, where a toast would sit behind the modal.
+  const [confirmError, setConfirmError] = useState<string | undefined>();
+  const [memberActionError, setMemberActionError] = useState<string | undefined>();
+  const [memberActionBusy, setMemberActionBusy] = useState(false);
 
   const { status, retry, error: loadError, stale } = useActiveCrew();
   const readOnly = useFestivalReadOnly();
@@ -186,9 +191,12 @@ function CrewViewInner() {
     );
 
   const handleSelectCrew = (crewId: string) => {
-    selectCrew(crewId).catch((e: unknown) => {
-      toastError(e, crewCopy.selectFailed);
-    });
+    setSwitching(true);
+    selectCrew(crewId)
+      .catch((e: unknown) => {
+        toastError(e, crewCopy.selectFailed);
+      })
+      .finally(() => setSwitching(false));
   };
   const handleCreateCrew = () => setCreateOpen(true);
 
@@ -211,6 +219,7 @@ function CrewViewInner() {
     if (!activeCrew || !confirmKind) return;
     const deleting = confirmKind === 'delete';
     const crewName = activeCrew.name;
+    setConfirmError(undefined);
     setConfirmBusy(true);
     try {
       if (deleting) {
@@ -222,7 +231,7 @@ function CrewViewInner() {
       }
       setConfirmKind(null);
     } catch (e) {
-      toastError(e, deleting ? "Couldn't delete crew. Try again." : "Couldn't leave crew. Try again.");
+      setConfirmError(mapErrorToUserMessage(e, deleting ? "Couldn't delete crew. Try again." : "Couldn't leave crew. Try again."));
     } finally {
       setConfirmBusy(false);
     }
@@ -270,16 +279,28 @@ function CrewViewInner() {
     setTransferTarget(member);
   };
 
+  const runMemberAction = async (action: () => Promise<unknown>, success: string, fallback: string, close: () => void) => {
+    setMemberActionError(undefined);
+    setMemberActionBusy(true);
+    try {
+      await action();
+      toast(success, 'success');
+      close();
+    } catch (e) {
+      setMemberActionError(mapErrorToUserMessage(e, fallback));
+    } finally {
+      setMemberActionBusy(false);
+    }
+  };
+
   const submitTransferOwnership = () => {
     if (!activeCrew || !transferTarget) return;
-    const name = crewMemberLabel(transferTarget);
-    transferOwnership(activeCrew.id, transferTarget.userId)
-      .then(() => selectCrew(activeCrew.id))
-      .then(() => toast(crewCopy.transferred(name), 'success'))
-      .catch((e: unknown) => {
-        toastError(e, "Couldn't transfer ownership. Try again.");
-      })
-      .finally(() => setTransferTarget(null));
+    void runMemberAction(
+      () => transferOwnership(activeCrew.id, transferTarget.userId).then(() => selectCrew(activeCrew.id)),
+      crewCopy.transferred(crewMemberLabel(transferTarget)),
+      "Couldn't transfer ownership. Try again.",
+      () => setTransferTarget(null),
+    );
   };
 
   const handleKick = (member: CrewMember) => {
@@ -289,14 +310,12 @@ function CrewViewInner() {
 
   const submitKick = () => {
     if (!activeCrew || !kickTarget) return;
-    const name = crewMemberLabel(kickTarget);
-    kickMember(activeCrew.id, kickTarget.userId)
-      .then(() => selectCrew(activeCrew.id))
-      .then(() => toast(crewCopy.removed(name), 'success'))
-      .catch((e: unknown) => {
-        toastError(e, "Couldn't remove member. Try again.");
-      })
-      .finally(() => setKickTarget(null));
+    void runMemberAction(
+      () => kickMember(activeCrew.id, kickTarget.userId).then(() => selectCrew(activeCrew.id)),
+      crewCopy.removed(crewMemberLabel(kickTarget)),
+      "Couldn't remove member. Try again.",
+      () => setKickTarget(null),
+    );
   };
 
   const crew = activeCrew as CrewWithHomeBase | null;
@@ -314,6 +333,7 @@ function CrewViewInner() {
         festivals={festivals}
         currentFestivalId={currentFestival?.id}
         memberCount={activeCrew ? members.length : undefined}
+        switching={switching}
       />
     ) : null;
 
@@ -517,7 +537,10 @@ function CrewViewInner() {
       <ConfirmDialog
         open={confirmKind !== null}
         onOpenChange={(open) => {
-          if (!open) setConfirmKind(null);
+          if (!open) {
+            setConfirmKind(null);
+            setConfirmError(undefined);
+          }
         }}
         title={confirmKind === 'delete' ? 'Delete crew' : 'Leave crew'}
         description={
@@ -530,12 +553,16 @@ function CrewViewInner() {
         confirmLabel={confirmKind === 'delete' ? 'Delete crew' : 'Leave crew'}
         destructive
         busy={confirmBusy}
+        error={confirmError}
         onConfirm={submitDestroy}
       />
       <ConfirmDialog
         open={kickTarget !== null}
         onOpenChange={(open) => {
-          if (!open) setKickTarget(null);
+          if (!open) {
+            setKickTarget(null);
+            setMemberActionError(undefined);
+          }
         }}
         title="Remove member"
         description={withNotice(
@@ -547,16 +574,23 @@ function CrewViewInner() {
         )}
         confirmLabel="Remove"
         destructive
+        busy={memberActionBusy}
+        error={memberActionError}
         onConfirm={submitKick}
       />
       <ConfirmDialog
         open={transferTarget !== null}
         onOpenChange={(open) => {
-          if (!open) setTransferTarget(null);
+          if (!open) {
+            setTransferTarget(null);
+            setMemberActionError(undefined);
+          }
         }}
         title="Transfer ownership"
         description={`Make ${crewMemberLabel(transferTarget, 'this member')} the crew owner? You will become a regular member.`}
         confirmLabel="Make owner"
+        busy={memberActionBusy}
+        error={memberActionError}
         onConfirm={submitTransferOwnership}
       />
     </div>
