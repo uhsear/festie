@@ -53,8 +53,13 @@ export default function RouteAnnouncer() {
       firstRun.current = false;
       return;
     }
-    setMessage(routeTitle(pathname).page);
-  }, [pathname]);
+    const { page, festival } = routeTitle(pathname);
+    const text = festival && festivalName ? `${page}, ${festivalName}` : page;
+    // Clear first: an identical string (/cards then /) would not change the DOM, so nothing would be read.
+    setMessage('');
+    const raf = requestAnimationFrame(() => setMessage(text));
+    return () => cancelAnimationFrame(raf);
+  }, [pathname, festivalName]);
 
   return (
     <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">

@@ -26,24 +26,9 @@ export default function UserMenuPanel({ ariaLabel, onClose, children }: UserMenu
   // page content no matter how high its z-index. Rendering at the body level
   // restores true viewport positioning and stacking.
   return createPortal(
-    <div
-      className="fixed inset-0 z-[var(--z-overlay)]"
-      role="button"
-      tabIndex={0}
-      aria-label="Close"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      onKeyDown={(e) => {
-        // Mirror the onClick target check: only fire when the backdrop itself
-        // is focused, not when a keypress bubbles up from a real control
-        // inside the panel (e.g. Enter on a menu item shouldn't also close it).
-        if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
-          e.preventDefault();
-          onClose();
-        }
-      }}
-    >
+    <>
+      {/* Backdrop is a plain sibling: a role=button parent would flatten the dialog's children for screen readers. Escape and the trap cover keyboard dismissal. */}
+      <div className="fixed inset-0 z-[var(--z-overlay)]" aria-hidden="true" onClick={onClose} />
       <div
         // right/padding previously pointed at var(--space-9)/var(--space-7),
         // which have never existed in the scale — the invalid `right` made the
@@ -57,7 +42,7 @@ export default function UserMenuPanel({ ariaLabel, onClose, children }: UserMenu
       >
         {children}
       </div>
-    </div>,
+    </>,
     document.body,
   );
 }

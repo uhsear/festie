@@ -186,7 +186,9 @@ describe('FestivalPicker dialog', () => {
     expect(screen.getByTestId('festival-option-f8')).toBeInTheDocument();
     expect(screen.queryByTestId('festival-option-f0')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Search festivals'), { target: { value: 'zzz' } });
-    expect(screen.getByText('No festival matches "zzz".')).toBeInTheDocument();
+    expect(screen.getByText('No festival matches "zzz".')).toHaveAttribute('role', 'status');
+    fireEvent.change(screen.getByLabelText('Search festivals'), { target: { value: 'haystack' } });
+    expect(screen.getAllByRole('status').some((el) => el.textContent === '1 festival')).toBe(true);
   });
 
   it('calls selectFestival and closes when a row is chosen', async () => {
@@ -210,7 +212,7 @@ describe('FestivalPicker dialog', () => {
   it('says "No festivals yet." for an empty loaded list', () => {
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
-    expect(screen.getByText('No festivals yet.')).toBeInTheDocument();
+    expect(screen.getByText('No festivals yet.')).toHaveAttribute('role', 'status');
   });
 });
 
@@ -359,7 +361,7 @@ describe('FestivalPicker past festivals', () => {
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
     fireEvent.change(screen.getByLabelText('Search festivals'), { target: { value: 'zebra' } });
-    expect(screen.getByRole('status')).toHaveTextContent('No festival matches "zebra".');
+    expect(screen.getByText('No festival matches "zebra".')).toHaveAttribute('role', 'status');
     fireEvent.click(screen.getByRole('button', { name: 'Search Past festivals' }));
     expect(screen.getByTestId('festival-option-arch')).toBeInTheDocument();
   });

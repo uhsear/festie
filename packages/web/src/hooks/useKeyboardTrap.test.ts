@@ -105,6 +105,19 @@ describe('useKeyboardTrap', () => {
     expect(document.activeElement).toBe(btn3);
   });
 
+  it('pulls focus back in when Tab is pressed with focus outside the container', () => {
+    renderHook(() => useKeyboardTrap(makeRef(container), true, vi.fn()));
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    const forward = pressKey('Tab');
+    expect(forward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(btn1);
+
+    (document.activeElement as HTMLElement).blur();
+    pressKey('Tab', { shiftKey: true });
+    expect(document.activeElement).toBe(btn3);
+  });
+
   it('wraps Tab from last element to first', () => {
     const onClose = vi.fn();
     const ref = makeRef(container);

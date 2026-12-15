@@ -94,7 +94,7 @@ describe('FestivalModeView (Now surface)', () => {
   it('asks for a festival when none is selected', () => {
     setup({ festival: null });
     render(<FestivalModeView />);
-    expect(screen.getByText('No festival selected')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'No festival selected' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Choose a festival' }));
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/cards' });
   });
@@ -117,6 +117,7 @@ describe('FestivalModeView (Now surface)', () => {
   it('shows the load error and a retry when the festival list failed', () => {
     setup({ festival: null, error: 'Network down' });
     render(<FestivalModeView />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Now & Next' })).toBeInTheDocument();
     expect(screen.getByText("Couldn't load festivals")).toBeInTheDocument();
     expect(screen.getByText('Network down')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
