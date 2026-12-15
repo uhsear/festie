@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import {
   View,
   Text,
@@ -41,11 +41,52 @@ const SERVICE_URL = 'https://festie.us';
 const DELETE_ACCOUNT_PATH = '/delete-account';
 const ACCOUNT_PATH = '/account';
 
-const openEmail = () => {
-  Linking.openURL(`mailto:${CONTACT_EMAIL}`).catch(() =>
-    Alert.alert(ACCOUNT_COPY.contactSupport, ACCOUNT_COPY.contactSupportNoMail(CONTACT_EMAIL)),
+const openEmail = (address: string = CONTACT_EMAIL) => {
+  Linking.openURL(`mailto:${address}`).catch(() =>
+    Alert.alert(ACCOUNT_COPY.contactSupport, ACCOUNT_COPY.contactSupportNoMail(address)),
   );
 };
+
+const openExternal = (url: string) => {
+  const own = /^https:\/\/festie\.us(\/.*)?$/.exec(url);
+  if (own) {
+    void openPage(own[1] ?? '/');
+    return;
+  }
+  Linking.openURL(url).catch((err) => {
+    console.warn('privacy: open link failed', err);
+    alertLinkFailed(url);
+  });
+};
+
+// https URLs and festie.us addresses; trailing sentence punctuation is not part of the link.
+const LINK_RUN = /https:\/\/[^\s)]*[^\s).,;]|[\w.+-]+@festie\.us/g;
+
+/** Renders text with every https URL and festie.us email as a tappable link run. */
+function LinkedText({ text }: { text: string }) {
+  const styles = useStyles();
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(LINK_RUN)) {
+    const start = m.index ?? 0;
+    if (start > last) parts.push(text.slice(last, start));
+    const label = m[0];
+    const isEmail = !label.startsWith('https://');
+    parts.push(
+      <Text
+        key={start}
+        style={styles.inlineLink}
+        accessibilityRole="link"
+        onPress={() => (isEmail ? openEmail(label) : openExternal(label))}
+      >
+        {label}
+      </Text>,
+    );
+    last = start + label.length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return <>{parts}</>;
+}
 
 const openService = () => {
   Linking.openURL(SERVICE_URL).catch((err) => {
@@ -555,7 +596,7 @@ function Bullet({ text }: { text: string }) {
       <View style={styles.bulletDot} />
       <Text style={styles.bulletText} selectable>
         {match ? <Text style={styles.bulletLead}>{match[1]}</Text> : null}
-        {match ? match[2] : text}
+        <LinkedText text={match ? (match[2] ?? '') : text} />
       </Text>
     </View>
   );
@@ -572,7 +613,7 @@ function ContactCard() {
       </View>
       <AppPressable
         style={styles.contactRow}
-        onPress={openEmail}
+        onPress={() => openEmail()}
         activeOpacity={0.7}
         accessibilityRole="link"
         accessibilityLabel={`Email ${CONTACT_EMAIL}`}
@@ -690,7 +731,7 @@ export default function PrivacyScreen() {
 
             {section.body?.map((paragraph, i) => (
               <Text key={i} style={styles.paragraph} selectable>
-                {paragraph}
+                <LinkedText text={paragraph} />
               </Text>
             ))}
 
@@ -706,7 +747,7 @@ export default function PrivacyScreen() {
                 <Text style={styles.subHeading} accessibilityRole="header">{sub.heading}</Text>
                 {sub.paragraphs?.map((paragraph, i) => (
                   <Text key={i} style={styles.paragraph} selectable>
-                    {paragraph}
+                    <LinkedText text={paragraph} />
                   </Text>
                 ))}
                 {sub.bullets?.map((bullet, i) => (
@@ -822,6 +863,10 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('body'),
     color: t.colors.text.secondary,
     flex: 1,
+  },
+  inlineLink: {
+    color: t.colors.accent.aqua,
+    textDecorationLine: 'underline',
   },
   bulletLead: {
     ...typeStyle('label'),
