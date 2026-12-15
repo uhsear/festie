@@ -37,7 +37,7 @@ type Notice = { text: string; error?: boolean };
 
 const HEADER_TITLE = 'Artists';
 /** Mobile has no Spotify picker: the candidates and "None of these" are on the web Artists screen. */
-const PICK_ON_WEB = 'Pick the artist on the web. Open Artists there and choose Find Spotify links.';
+const PICK_ON_WEB = 'Find Spotify links is on the web.';
 const MERGE_HINT = 'To merge or verify an artist, open Artists from the admin home.';
 
 export default function FestivalArtistsScreen() {
@@ -53,6 +53,7 @@ export default function FestivalArtistsScreen() {
   const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [noLinksOnly, setNoLinksOnly] = useState(false);
+  const [nameFilter, setNameFilter] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, ArtistDraft>>({});
   const [asked, setAsked] = useState<Set<string>>(new Set());
@@ -94,7 +95,10 @@ export default function FestivalArtistsScreen() {
     setRefreshing(false);
   };
 
-  const shown = useMemo(() => (artists ?? []).filter((a) => !noLinksOnly || a.linkCount === 0), [artists, noLinksOnly]);
+  const shown = useMemo(() => {
+    const needle = nameFilter.trim().toLowerCase();
+    return (artists ?? []).filter((a) => (!noLinksOnly || a.linkCount === 0) && (!needle || artistTitle(a).toLowerCase().includes(needle)));
+  }, [artists, noLinksOnly, nameFilter]);
   const linked = (artists ?? []).filter((a) => a.linkCount > 0).length;
   const confirming = (artists ?? []).find((a) => a.id === confirmId) ?? null;
 
@@ -208,18 +212,20 @@ export default function FestivalArtistsScreen() {
           {`${linked} of ${artists.length} ${artists.length === 1 ? 'artist has' : 'artists have'} a link.`}
         </Text>
 
-        <View style={styles.toolbar}>
+        <LabeledTextInput label="Find an artist" value={nameFilter} onChangeText={setNameFilter} placeholder="Artist name" autoCapitalize="none" />
+
+        <View style={styles.toolbar} accessibilityRole="radiogroup" accessibilityLabel="Show artists">
           {([false, true] as const).map((only) => (
             <TouchableOpacity
               key={String(only)}
               onPress={() => setNoLinksOnly(only)}
               style={[styles.chip, noLinksOnly === only ? styles.chipActive : null]}
               activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityState={{ selected: noLinksOnly === only }}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: noLinksOnly === only }}
             >
               <Text style={[styles.chipText, noLinksOnly === only ? styles.chipTextActive : null]}>
-                {only ? 'No links' : 'On this festival'}
+                {only ? 'No links' : 'All artists'}
               </Text>
             </TouchableOpacity>
           ))}
@@ -244,7 +250,7 @@ export default function FestivalArtistsScreen() {
         ) : null}
 
         {shown.length === 0 ? (
-          <Text style={styles.emptyHint}>{noLinksOnly ? 'Every artist has a link.' : 'No artists yet.'}</Text>
+          <Text style={styles.emptyHint}>{nameFilter.trim() ? `No artists match "${nameFilter.trim()}".` : noLinksOnly ? 'Every artist has a link.' : 'No artists yet.'}</Text>
         ) : (
           shown.map((artist) => {
             const open = openId === artist.id;

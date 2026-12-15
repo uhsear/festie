@@ -64,7 +64,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
     <div className="space-y-6">
       {back}
       <div>
-        <h1 className="text-xl font-semibold text-text-primary">Preview: {preview.name}</h1>
+        <h2 className="text-xl font-semibold text-text-primary">Preview: {preview.name}</h2>
         <p className="text-sm text-text-muted">What attendees see. Read-only. Your own festival does not change.</p>
         <p className="text-sm text-text-secondary mt-1">
           {[preview.dateRange, preview.location].filter(Boolean).join(' · ')}
@@ -124,8 +124,8 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
           <h2 className="type-label text-text-primary mb-2">Announced acts ({preview.lineup.length})</h2>
           <ul className="divide-y divide-glass-border rounded-xl border border-glass-border bg-bg-card/60">
             {preview.lineup.map((entry) => (
-              <li key={entry.id} className="flex items-center gap-3 px-4 py-2 text-sm">
-                <span className="flex-1 text-text-primary">{entry.name}</span>
+              <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm">
+                <span className="min-w-0 basis-full break-words text-text-primary sm:flex-1 sm:basis-0">{entry.name}</span>
                 {entry.tier !== null && <span className="text-text-muted">Tier {entry.tier}</span>}
                 <span className="text-text-muted">{entry.dayLabel || 'Day TBA'}</span>
                 <span className="text-text-muted">
@@ -139,7 +139,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
 
       <div>
         <h2 className="type-label text-text-primary mb-2">Stages</h2>
-        {preview.stages.length === 0 && <p className="text-sm text-text-muted">No stages</p>}
+        {preview.stages.length === 0 && <p className="text-sm text-text-muted">No stages.</p>}
         <ul className="space-y-1">
           {preview.stages.map((s) => (
             <li key={s.id} className="flex items-center gap-3 text-sm">

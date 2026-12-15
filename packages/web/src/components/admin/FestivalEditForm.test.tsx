@@ -129,6 +129,13 @@ describe('FestivalEditForm lineup tools', () => {
     expect(within(row).getByLabelText(/^Start time for /).getAttribute('aria-invalid')).toBeNull();
   });
 
+  it('hints at adding stages and days when there are none', () => {
+    render(<FestivalEditForm {...baseProps} formData={{ name: 'Fest', stages: [], days: [] }} setFormData={vi.fn()} />);
+    expect(screen.getByText('No stages yet. Add one before you add artists.')).toBeInTheDocument();
+    expect(screen.getByText('No days yet. Add one to start the schedule.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add stage' })).toBeInTheDocument();
+  });
+
   it('labels the save button by change count and disables it at zero', () => {
     const { rerender } = render(
       <FestivalEditForm
@@ -157,7 +164,7 @@ describe('FestivalEditForm lineup tools', () => {
 
   it('puts a new artist row first', () => {
     const setFormData = renderForm();
-    fireEvent.click(screen.getByText('+ Add Artist'));
+    fireEvent.click(screen.getByText('Add artist'));
     const sets = setFormData.mock.calls.at(-1)![0].days[0].sets;
     expect(sets).toHaveLength(4);
     expect(sets[0].artist).toBe('');
@@ -284,7 +291,7 @@ describe('FestivalEditForm removals', () => {
       );
     }
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: '+ Add Artist' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add artist' }));
     expect(screen.getAllByLabelText('Artist')[0]).toHaveFocus();
   });
 });

@@ -58,6 +58,7 @@ export default function AdminArtistsScreen() {
   const [scope, setScope] = useState<Scope>('all');
   const [query, setQuery] = useState(typeof initialQuery === 'string' ? initialQuery : '');
   const [noLinksOnly, setNoLinksOnly] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [unverifiedOnly, setUnverifiedOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, ArtistDraft>>({});
@@ -74,11 +75,14 @@ export default function AdminArtistsScreen() {
   const load = useCallback(async () => {
     const mine = ++latestLoad.current;
     setLoadError(false);
+    setSearching(true);
     try {
       const list = scope === 'duplicates' ? await listDuplicateArtists() : await searchArtists(query.trim());
       if (mine === latestLoad.current) setArtists(list);
     } catch {
       if (mine === latestLoad.current) setLoadError(true);
+    } finally {
+      if (mine === latestLoad.current) setSearching(false);
     }
   }, [scope, query]);
 
@@ -222,6 +226,9 @@ export default function AdminArtistsScreen() {
           autoCorrect={false}
           accessibilityLabel="Search artists"
         />
+      ) : null}
+      {scope === 'all' && searching && !loading ? (
+        <Text style={styles.emptyHint} accessibilityLiveRegion="polite">Searching…</Text>
       ) : null}
       <View style={styles.toolbar}>
         <TouchableOpacity

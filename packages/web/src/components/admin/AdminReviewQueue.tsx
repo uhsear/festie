@@ -132,7 +132,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
             <ul className="list-none space-y-3 p-0">
               {requests.map((r) => (
                 <li key={r.festivalId} className="space-y-2 rounded-xl border border-glass-border bg-bg-card/60 p-4">
-                  <p className="text-base font-semibold text-text-primary">{r.name}</p>
+                  <p className="min-w-0 break-words text-base font-semibold text-text-primary">{r.name}</p>
                   <p className="text-xs text-text-muted">
                     {r.organizationName ?? 'No organization'}
                     {r.verified ? ' (verified)' : ''}. Sent {day(r.requestedAt)}.
@@ -164,8 +164,8 @@ export default function AdminReviewQueue({ section, queue }: Props) {
             <ul className="list-none space-y-2 p-0">
               {recentEdits.map((edit) => (
                 <li key={edit.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-glass-border p-3">
-                  <div className="min-w-0">
-                    <p className="text-sm text-text-primary">
+                  <div className="min-w-0 flex-1 basis-48">
+                    <p className="min-w-0 break-words text-sm text-text-primary">
                       {edit.name}: {auditActionLabel(edit.action)}
                     </p>
                     <p className="text-xs text-text-muted">
@@ -194,7 +194,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
             <ul className="list-none space-y-3 p-0">
               {held.map((h) => (
                 <li key={h.festivalId} className="space-y-2 rounded-xl border border-glass-border bg-bg-card/60 p-4">
-                  <p className="text-base font-semibold text-text-primary">{h.name}</p>
+                  <p className="min-w-0 break-words text-base font-semibold text-text-primary">{h.name}</p>
                   <p className="text-xs text-text-muted">
                     {h.organizationName ?? 'No organization'}. {plural(h.changes, 'held change')}, {people(h.people)} would be told.
                   </p>

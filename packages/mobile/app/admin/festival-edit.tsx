@@ -235,6 +235,7 @@ export default function FestivalEditScreen() {
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
   const [announcedLine, setAnnouncedLine] = useState<string | null>(null);
   const [issues, setIssues] = useState<FestivalIssue[]>(NO_ISSUES);
+  const [showRequired, setShowRequired] = useState(false);
   // A fresh object per notice, so saving twice in a row still scrolls and announces.
   // Errors share the banner slot so a failed Publish or save is scrolled into view too.
   const [banner, setBanner] = useState<{ text: string; error?: boolean } | null>(null);
@@ -550,9 +551,17 @@ export default function FestivalEditScreen() {
     value: tz,
   }));
 
+  // Inline messages follow the form, so each clears once its field is filled.
+  const requiredErrors = {
+    name: showRequired && !form.name.trim() ? 'Festival name is required.' : null,
+    location: showRequired && !form.location.trim() ? 'Location is required.' : null,
+    timeZone: showRequired && !form.timeZone ? "Choose the festival's time zone." : null,
+  };
+
   // ── Save ──────────────────────────────────────────────────────────────────
   const handleSave = async () => {
     setFormError(null);
+    setShowRequired(true);
     if (!form.name.trim()) {
       setFormError('Festival name is required.');
       return;
@@ -841,6 +850,7 @@ export default function FestivalEditScreen() {
           <FestivalFieldsSection
             fieldIssues={fieldIssues}
             form={form}
+            requiredErrors={requiredErrors}
             timeZoneOptions={timeZoneOptions}
             updateForm={updateForm}
           />
@@ -896,6 +906,7 @@ export default function FestivalEditScreen() {
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityLabel={issue.message}
+                  style={styles.issueRow}
                 >
                   <Text style={styles.fieldError}>{issue.message}</Text>
                 </TouchableOpacity>

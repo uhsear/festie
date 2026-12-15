@@ -5,8 +5,8 @@ import { read } from './read-source';
 describe('mobile Artists screen has no Spotify picker', () => {
   const src = read('app/admin/festival-links.tsx');
 
-  it('tells the editor to pick the artist on the web', () => {
-    expect(src).toContain('Pick the artist on the web');
+  it('tells the editor that Find Spotify links is on the web', () => {
+    expect(src).toContain('Find Spotify links is on the web.');
   });
 
   it('points to the Artists screen for merges and has no merge call of its own', () => {

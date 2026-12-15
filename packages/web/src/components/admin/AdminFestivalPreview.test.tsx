@@ -84,7 +84,7 @@ describe('AdminFestivalPreview', () => {
     });
     const { unmount } = render(<AdminFestivalPreview festivalId="f1" />);
     expect(await screen.findByText('No sets on this day.')).toBeInTheDocument();
-    expect(screen.getByText('No stages')).toBeInTheDocument();
+    expect(screen.getByText('No stages.')).toBeInTheDocument();
     unmount();
     mockPreview.mockResolvedValue({ name: 'Bare', dateRange: '', location: '', days: [], lineup: [], stages: [], warnings: [] });
     render(<AdminFestivalPreview festivalId="f1" />);
