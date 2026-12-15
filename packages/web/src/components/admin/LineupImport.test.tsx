@@ -108,6 +108,14 @@ describe('LineupImport', () => {
     expect(releaseApi.panel).toHaveBeenCalledTimes(1);
   });
 
+  it('names each step and moves focus to its heading on a step change', async () => {
+    api.preview.mockResolvedValue(plan([planRow()], { new: 3 }));
+    await pasteSampleAndCheck();
+    const heading = await screen.findByRole('heading', { name: 'Step 3 of 4: preview' });
+    expect(heading).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Approve' }).parentElement).toHaveClass('sticky');
+  });
+
   it('keeps the preview and asks for a re-check when the commit comes back uncommitted', async () => {
     const p = plan([planRow()], { new: 3 });
     api.preview.mockResolvedValue(p);
@@ -263,7 +271,7 @@ describe('LineupImport', () => {
     });
     api.undo.mockResolvedValue({ removed: 3, restored: 0, removedStages: 0, removedDays: 0, kept: [] });
     render(<LineupImport festivalId="f1" festivalName="Fest" />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Undo import' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Undo import from / }));
     const buttons = await screen.findAllByRole('button', { name: 'Undo import' });
     await userEvent.click(buttons[buttons.length - 1]!);
     expect(api.undo).toHaveBeenCalledWith('f1', 'imp-9', 'admin');

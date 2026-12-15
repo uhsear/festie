@@ -12,6 +12,7 @@ import {
   listFestivalArtists,
   mapErrorToUserMessage,
   updateArtist,
+  verifyArtist,
 } from '@festie/shared/services';
 import type { AdminArtistRow, ArtistDraft } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
@@ -19,7 +20,7 @@ import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
-import { ConfirmDialog, LabeledTextInput, useNoticeScroll } from '../../components/admin';
+import { ArtistMergePanel, ConfirmDialog, LabeledTextInput, useNoticeScroll, useUnsavedGuard } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -27,7 +28,7 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  * rows with no links first. Tap a row to add or remove a link or change the note. An edit changes
  * every festival that lists the artist, past ones too, so the first save of an artist on other
  * festivals asks "Change it everywhere?". Each row saves on its own. It is a separate screen from
- * the festival editor. Merge and verify are on the Artists screen.
+ * the festival editor. Verify and merge work here as on the Artists screen.
  * Spotify candidates are picked on the web: mobile has no picker.
  *
  *   ?id=<festivalId>  (required)
@@ -38,7 +39,13 @@ type Notice = { text: string; error?: boolean };
 const HEADER_TITLE = 'Artists';
 /** Mobile has no Spotify picker: the candidates and "None of these" are on the web Artists screen. */
 const PICK_ON_WEB = 'Find Spotify links is on the web.';
-const MERGE_HINT = 'To merge or verify an artist, open Artists from the admin home.';
+
+type Show = 'all' | 'nolinks' | 'unverified';
+const SHOW_OPTIONS: { key: Show; label: string }[] = [
+  { key: 'all', label: 'All artists' },
+  { key: 'nolinks', label: 'No links' },
+  { key: 'unverified', label: 'Unverified' },
+];
 
 export default function FestivalArtistsScreen() {
   const t = useTokens();
@@ -52,16 +59,17 @@ export default function FestivalArtistsScreen() {
   const [loading, setLoading] = useState(!!festivalId);
   const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [noLinksOnly, setNoLinksOnly] = useState(false);
+  const [show, setShow] = useState<Show>('all');
   const [nameFilter, setNameFilter] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, ArtistDraft>>({});
   const [asked, setAsked] = useState<Set<string>>(new Set());
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  // Key of the running request: 'save:<artistId>'.
+  const [mergeId, setMergeId] = useState<string | null>(null);
+  // Key of the running request: 'save:<artistId>' or 'verify:<artistId>'.
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const scrollRef = useNoticeScroll<ScrollViewInstance>(notice);
+  const scrollRef = useNoticeScroll<ScrollViewInstance>(notice, { keepPosition: true });
 
   const load = useCallback(async () => {
     if (!festivalId) return;
@@ -97,10 +105,11 @@ export default function FestivalArtistsScreen() {
 
   const shown = useMemo(() => {
     const needle = nameFilter.trim().toLowerCase();
-    return (artists ?? []).filter((a) => (!noLinksOnly || a.linkCount === 0) && (!needle || artistTitle(a).toLowerCase().includes(needle)));
-  }, [artists, noLinksOnly, nameFilter]);
+    return (artists ?? []).filter((a) => (show === 'all' || (show === 'nolinks' ? a.linkCount === 0 : a.verified === false)) && (!needle || artistTitle(a).toLowerCase().includes(needle)));
+  }, [artists, show, nameFilter]);
   const linked = (artists ?? []).filter((a) => a.linkCount > 0).length;
   const confirming = (artists ?? []).find((a) => a.id === confirmId) ?? null;
+  const { leaveDialog } = useUnsavedGuard((artists ?? []).some((a) => (drafts[a.id] ? artistDraftHasChanges(a, drafts[a.id]!) : false)));
 
   const draftOf = (artist: AdminArtistRow) => drafts[artist.id] ?? emptyArtistDraft(artist);
   const patchDraft = (artist: AdminArtistRow, patch: Partial<ArtistDraft>) =>
@@ -131,6 +140,20 @@ export default function FestivalArtistsScreen() {
       } else {
         setNotice({ text: mapErrorToUserMessage(err, "Couldn't save. Try again."), error: true });
       }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const verify = async (artist: AdminArtistRow) => {
+    setBusy(`verify:${artist.id}`);
+    setNotice(null);
+    try {
+      const done = await verifyArtist(artist.id);
+      replaceArtist(artist.id, { ...artist, ...done });
+      setNotice({ text: `Verified ${artist.name}.` });
+    } catch (err) {
+      setNotice({ text: mapErrorToUserMessage(err, "Couldn't verify. Try again."), error: true });
     } finally {
       setBusy(null);
     }
@@ -215,24 +238,21 @@ export default function FestivalArtistsScreen() {
         <LabeledTextInput label="Find an artist" value={nameFilter} onChangeText={setNameFilter} placeholder="Artist name" autoCapitalize="none" />
 
         <View style={styles.toolbar} accessibilityRole="radiogroup" accessibilityLabel="Show artists">
-          {([false, true] as const).map((only) => (
+          {SHOW_OPTIONS.map(({ key, label }) => (
             <TouchableOpacity
-              key={String(only)}
-              onPress={() => setNoLinksOnly(only)}
-              style={[styles.chip, noLinksOnly === only ? styles.chipActive : null]}
+              key={key}
+              onPress={() => setShow(key)}
+              style={[styles.chip, show === key ? styles.chipActive : null]}
               activeOpacity={0.7}
               accessibilityRole="radio"
-              accessibilityState={{ checked: noLinksOnly === only }}
+              accessibilityState={{ checked: show === key }}
             >
-              <Text style={[styles.chipText, noLinksOnly === only ? styles.chipTextActive : null]}>
-                {only ? 'No links' : 'All artists'}
-              </Text>
+              <Text style={[styles.chipText, show === key ? styles.chipTextActive : null]}>{label}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
         <Text style={styles.emptyHint}>{PICK_ON_WEB}</Text>
-        <Text style={styles.emptyHint}>{MERGE_HINT}</Text>
 
         {loadError ? (
           <View style={styles.card} accessibilityRole="alert">
@@ -250,7 +270,7 @@ export default function FestivalArtistsScreen() {
         ) : null}
 
         {shown.length === 0 ? (
-          <Text style={styles.emptyHint}>{nameFilter.trim() ? `No artists match "${nameFilter.trim()}".` : noLinksOnly ? 'Every artist has a link.' : 'No artists yet.'}</Text>
+          <Text style={styles.emptyHint}>{nameFilter.trim() ? `No artists match "${nameFilter.trim()}".` : show === 'nolinks' ? 'Every artist has a link.' : show === 'unverified' ? 'Every artist is verified.' : 'No artists yet.'}</Text>
         ) : (
           shown.map((artist) => {
             const open = openId === artist.id;
@@ -260,13 +280,17 @@ export default function FestivalArtistsScreen() {
             return (
               <View key={artist.id} style={styles.card}>
                 <TouchableOpacity
-                  onPress={() => setOpenId(open ? null : artist.id)}
+                  onPress={() => {
+                    setOpenId(open ? null : artist.id);
+                    if (open) setMergeId(null);
+                  }}
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: open }}
-                  accessibilityLabel={`${artistTitle(artist)}, ${open ? 'collapse' : 'edit'}`}
+                  accessibilityLabel={`${artistTitle(artist)}${artist.verified === false ? ', unverified' : ''}, ${open ? 'collapse' : 'edit'}`}
                 >
                   <Text style={styles.setName}>{artistTitle(artist)}</Text>
+                  {artist.verified === false ? <Text style={styles.stageName}>Unverified</Text> : null}
                   <Text style={styles.stageName}>
                     {links.length === 0 ? 'No links' : links.map(([platform]) => platformLabel(platform)).join(', ')}
                     {artist.alsoOn > 0 ? ` · Also on ${artist.alsoOn} ${artist.alsoOn === 1 ? 'festival' : 'festivals'}` : ''}
@@ -333,17 +357,55 @@ export default function FestivalArtistsScreen() {
                         editable={busy === null}
                       />
                     ) : null}
-                    <TouchableOpacity
-                      onPress={() => requestSave(artist)}
-                      disabled={busy !== null || !artistDraftHasChanges(artist, draft)}
-                      style={[styles.secondaryBtn, busy !== null || !artistDraftHasChanges(artist, draft) ? styles.btnDisabled : null]}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Save ${artist.name}`}
-                      accessibilityState={{ busy: saving, disabled: busy !== null || !artistDraftHasChanges(artist, draft) }}
-                    >
-                      <Text style={styles.secondaryBtnText}>{saving ? 'Saving…' : 'Save'}</Text>
-                    </TouchableOpacity>
+                    {mergeId === artist.id ? (
+                      <ArtistMergePanel
+                        artist={artist}
+                        onMerged={() => {
+                          setOpenId(null);
+                          setMergeId(null);
+                          setNotice({ text: 'Merged.' });
+                          void load();
+                        }}
+                        onStale={() => void load()}
+                        onClose={() => setMergeId(null)}
+                      />
+                    ) : null}
+                    <View style={styles.toolbar}>
+                      <TouchableOpacity
+                        onPress={() => requestSave(artist)}
+                        disabled={busy !== null || !artistDraftHasChanges(artist, draft)}
+                        style={[styles.secondaryBtn, busy !== null || !artistDraftHasChanges(artist, draft) ? styles.btnDisabled : null]}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Save ${artist.name}`}
+                        accessibilityState={{ busy: saving, disabled: busy !== null || !artistDraftHasChanges(artist, draft) }}
+                      >
+                        <Text style={styles.secondaryBtnText}>{saving ? 'Saving…' : 'Save'}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => setMergeId(artist.id)}
+                        disabled={busy !== null || mergeId === artist.id}
+                        style={[styles.secondaryBtn, busy !== null || mergeId === artist.id ? styles.btnDisabled : null]}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Merge ${artist.name} into another artist`}
+                      >
+                        <Text style={styles.secondaryBtnText}>Merge into…</Text>
+                      </TouchableOpacity>
+                      {artist.verified === false ? (
+                        <TouchableOpacity
+                          onPress={() => void verify(artist)}
+                          disabled={busy !== null}
+                          style={[styles.secondaryBtn, busy !== null ? styles.btnDisabled : null]}
+                          activeOpacity={0.7}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Verify ${artist.name}`}
+                          accessibilityState={{ busy: busy === `verify:${artist.id}`, disabled: busy !== null }}
+                        >
+                          <Text style={styles.secondaryBtnText}>{busy === `verify:${artist.id}` ? 'Verifying…' : 'Verify'}</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
                   </View>
                 ) : null}
               </View>
@@ -352,6 +414,7 @@ export default function FestivalArtistsScreen() {
         )}
       </ScrollView>
 
+      {leaveDialog}
       <ConfirmDialog
         visible={confirming !== null}
         title="Change everywhere?"
@@ -387,6 +450,7 @@ const useStyles = makeStyles((t) => ({
   },
   toolbar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: t.spacing[2],
   },
   chip: {

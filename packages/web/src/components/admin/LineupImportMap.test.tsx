@@ -31,6 +31,7 @@ describe('LineupImportMap', () => {
 
   it('blocks the check while mapping problems remain', () => {
     setup();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check rows' })).toBeDisabled();
   });
 

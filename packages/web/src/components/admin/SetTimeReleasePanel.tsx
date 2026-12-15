@@ -21,6 +21,7 @@ import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 
 interface Props {
   festivalId: string;
@@ -101,7 +102,7 @@ export default function SetTimeReleasePanel({ festivalId, refreshKey = 0, onLoad
       />
     );
   }
-  if (!panel) return null;
+  if (!panel) return <LoadingState label="Loading set-time alerts" className="py-6" />;
 
   const nowMs = Date.now();
   const prompts = timeReleasePrompts(panel);
@@ -132,11 +133,17 @@ export default function SetTimeReleasePanel({ festivalId, refreshKey = 0, onLoad
             return (
               <li
                 key={row.date}
-                className="bg-bg-card/60 border border-glass-border rounded-xl p-3 flex items-center justify-between gap-3"
+                className="bg-bg-card/60 border border-glass-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-3"
               >
-                <span className="text-sm text-text-primary">{timeReleaseRowText(row, nowMs)}</span>
+                <span className="min-w-0 text-sm text-text-primary">{timeReleaseRowText(row, nowMs)}</span>
                 {canPress && (
-                  <button type="button" className={releaseButton} disabled={busy} onClick={() => open(row, state === 'stuck')}>
+                  <button
+                    type="button"
+                    className={releaseButton}
+                    disabled={busy}
+                    aria-label={`${state === 'stuck' ? 'Retry' : 'Send alert'} for ${row.date}`}
+                    onClick={() => open(row, state === 'stuck')}
+                  >
                     {state === 'stuck' ? 'Retry' : 'Send alert'}
                   </button>
                 )}

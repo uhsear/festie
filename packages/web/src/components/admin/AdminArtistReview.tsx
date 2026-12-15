@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { SearchX } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { ApiClientError, mapErrorToUserMessage } from '@festie/shared/services/api';
+import { isHttpsUrl } from '@festie/shared/utils';
 import { withReauth } from '@festie/shared/services/admin';
 import {
   ARTIST_REVIEW_KIND_LABEL,
@@ -17,6 +18,7 @@ import {
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import { useToast } from '../../lib/toastContext';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
 import { INPUT_CLASS } from './adminStyles';
@@ -76,6 +78,7 @@ function ReviewRow({ item, busy, onApprove, onReject }: RowProps) {
   const [typed, setTyped] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState('');
+  const [linkError, setLinkError] = useState<string | undefined>();
   const link = linkFor(item, selected, typed);
   const needsLink = item.kind === 'link';
   const canApprove = !busy && (!needsLink || !!link);
@@ -184,7 +187,12 @@ function ReviewRow({ item, busy, onApprove, onReject }: RowProps) {
         />
         <PromptDialog
           open={editing}
-          onOpenChange={setEditing}
+          onOpenChange={(open) => {
+            setEditing(open);
+            if (!open) setLinkError(undefined);
+          }}
+          error={linkError}
+          onInputChange={() => setLinkError(undefined)}
           title={`Edit the link for ${item.artistName}`}
           description="Type an https link. It replaces the candidate when you approve."
           placeholder="https://open.spotify.com/artist/..."
@@ -192,7 +200,9 @@ function ReviewRow({ item, busy, onApprove, onReject }: RowProps) {
           confirmLabel="Use this link"
           maxLength={500}
           onConfirm={(value) => {
-            setTyped(value);
+            const trimmed = value.trim();
+            if (!isHttpsUrl(trimmed)) return setLinkError('Type a link that starts with https://.');
+            setTyped(trimmed);
             setEditing(false);
           }}
         />
@@ -223,6 +233,14 @@ export default function AdminArtistReview() {
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [merge, setMerge] = useState<{ item: ArtistReviewItem; url?: string } | null>(null);
+  const [rejecting, setRejecting] = useState<{ item: ArtistReviewItem; note: string } | null>(null);
+  const queueHeading = useRef<HTMLHeadingElement>(null);
+
+  // The pager sits under the rows: bring the new page's first row into view, not the old page's bottom.
+  const goToPage = (next: number) => {
+    setOffset(next);
+    queueHeading.current?.scrollIntoView?.({ block: 'start' });
+  };
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: adminKeys.artistReview });
 
@@ -285,6 +303,7 @@ export default function AdminArtistReview() {
       await refresh();
     } finally {
       setBusy(false);
+      setRejecting(null);
     }
   };
 
@@ -329,22 +348,18 @@ export default function AdminArtistReview() {
 
   let body;
   if (queue.isPending) {
-    body = (
-      <div role="status" className="py-12 text-center text-text-muted">
-        Loading the review queue…
-      </div>
-    );
+    body = <LoadingState label="Loading the review queue…" />;
   } else if (queue.isError) {
     body = (
       <EmptyState
-        icon={<SearchX className="h-9 w-9" aria-hidden="true" />}
+        illustration="loadError"
         title="Couldn't load the review queue"
         description={mapErrorToUserMessage(queue.error, 'Check your connection, then try again.')}
         cta={{ label: 'Retry', onClick: () => void queue.refetch() }}
       />
     );
   } else if (queue.data.items.length === 0) {
-    body = <EmptyState icon={<SearchX className="h-9 w-9" aria-hidden="true" />} title="Nothing is waiting for review." />;
+    body = <EmptyState icon={<CheckCircle2 className="h-9 w-9" aria-hidden="true" />} title="Nothing is waiting for review." />;
   } else {
     const { items, total } = queue.data;
     body = (
@@ -367,19 +382,19 @@ export default function AdminArtistReview() {
                 item={item}
                 busy={busy}
                 onApprove={(row, pick) => (row.kind === 'merge' ? setMerge({ item: row, url: pick.url }) : void approve(row, pick))}
-                onReject={(row, note) => void reject(row, note)}
+                onReject={(row, note) => setRejecting({ item: row, note })}
               />
             ))}
           </tbody>
         </table>
         <nav aria-label="Review pages" className="flex items-center justify-between gap-2">
-          <button type="button" className={smallButton} disabled={offset === 0 || busy} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
+          <button type="button" className={smallButton} disabled={offset === 0 || busy} onClick={() => goToPage(Math.max(0, offset - PAGE_SIZE))}>
             Previous
           </button>
-          <span className="text-sm text-text-muted">
-            {offset + 1} to {offset + items.length} of {total}
+          <span role={queue.isFetching ? 'status' : undefined} className="text-sm text-text-muted">
+            {queue.isFetching ? 'Loading…' : `${offset + 1} to ${offset + items.length} of ${total}`}
           </span>
-          <button type="button" className={smallButton} disabled={offset + items.length >= total || busy} onClick={() => setOffset(offset + PAGE_SIZE)}>
+          <button type="button" className={smallButton} disabled={offset + items.length >= total || busy} onClick={() => goToPage(offset + PAGE_SIZE)}>
             Next
           </button>
         </nav>
@@ -391,12 +406,22 @@ export default function AdminArtistReview() {
     <div className="space-y-4">
       {importSection}
       <section aria-label="Review queue" className="space-y-3">
-        <h2 className="type-heading text-text-primary">Artist review{queue.data ? ` (${queue.data.total})` : ''}</h2>
+        <h2 ref={queueHeading} className="type-heading text-text-primary">Artist review{queue.data ? ` (${queue.data.total})` : ''}</h2>
         <Button size="sm" variant="secondary" onClick={() => setAdminSearch({ tab: 'artists' })}>
           Open the Artists tab
         </Button>
         {body}
       </section>
+      <ConfirmDialog
+        open={rejecting !== null}
+        onOpenChange={(open) => !open && setRejecting(null)}
+        title={rejecting ? `Reject ${rejecting.item.artistName}?` : ''}
+        description="The proposal leaves the queue. Nothing changes on the artist."
+        confirmLabel="Reject"
+        destructive
+        busy={busy}
+        onConfirm={() => (rejecting ? reject(rejecting.item, rejecting.note) : undefined)}
+      />
       <ConfirmDialog
         open={merge !== null}
         onOpenChange={(open) => !open && setMerge(null)}

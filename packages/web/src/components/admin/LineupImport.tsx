@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { lineupImportApi } from '@festie/shared/services/lineupImport';
 import { matchArtists } from '@festie/shared/services';
 import {
@@ -49,6 +49,13 @@ type Step = 'source' | 'map' | 'preview' | 'result';
 // Below md each row stacks as a card: the data-label shows the column name the hidden header would give.
 const cell = 'block md:table-cell px-3 py-1 md:py-2 before:content-[attr(data-label)":_"] before:text-text-muted md:before:content-none';
 
+const STEP_TITLE: Record<Step, string> = {
+  source: 'Step 1 of 4: add your lineup',
+  map: 'Step 2 of 4: match columns',
+  preview: 'Step 3 of 4: preview',
+  result: 'Step 4 of 4: done',
+};
+
 const TOO_BIG = 'This is larger than 200 KB. Split it and import it in parts.';
 
 /**
@@ -81,6 +88,17 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
   // Whether the last checked mapping had a set_id column. Update turns on by default only when that changes.
   const checkedWithSetId = useRef<boolean | null>(null);
   const { toast, toastError } = useToast();
+  // Each step change moves focus to the step heading, so a screen reader hears it and the page shows it.
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    stepHeading.current?.focus();
+    stepHeading.current?.scrollIntoView?.({ block: 'start' });
+  }, [step]);
 
   const checkSize = (value: string) => {
     if (new Blob([value]).size > LINEUP_IMPORT_LIMITS.maxBytes) {
@@ -429,11 +447,6 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
             <option key={s} value={s} />
           ))}
         </datalist>
-        {loading && (
-          <p role="status" className="text-sm text-text-muted">
-            Checking the rows…
-          </p>
-        )}
         <div className="bg-bg-card/60 border border-glass-border rounded-xl overflow-x-auto">
           <table className="block md:table w-full text-sm">
             <caption className="sr-only">Lineup import preview</caption>
@@ -505,13 +518,18 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
             </ul>
           </details>
         )}
-        <div className="flex items-center gap-3">
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-glass-border bg-bg-primary px-2 pb-2 pt-3">
           <button type="button" className={secondaryButton} onClick={() => setStep(listMode ? 'source' : 'map')}>
             Back
           </button>
           <button type="button" className={primaryButton} disabled={loading || blocked} onClick={() => setConfirmOpen(true)}>
             Approve
           </button>
+          {loading && (
+            <span role="status" className="text-sm text-text-muted">
+              Checking the rows…
+            </span>
+          )}
           {blocked && p.counts.error > 0 && (
             <span className="text-sm text-text-danger">
               Fix or remove the {p.counts.error} {p.counts.error === 1 ? 'row' : 'rows'} with errors to continue.
@@ -527,6 +545,9 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
     <div className="space-y-8">
       <div className="space-y-4">
         <h2 className="type-heading text-text-primary">Import lineup into {festivalName}</h2>
+        <h3 ref={stepHeading} tabIndex={-1} className="text-sm font-medium text-text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent-aqua">
+          {STEP_TITLE[step]}
+        </h3>
         {step === 'source' && (
           <LineupImportSource
             text={text}

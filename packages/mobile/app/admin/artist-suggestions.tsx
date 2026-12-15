@@ -14,7 +14,7 @@ import { useAuthStore } from '@festie/shared/stores';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
-import { ConfirmDialog, LabeledTextInput, useNoticeScroll } from '../../components/admin';
+import { ConfirmDialog, PromptDialog, useNoticeScroll } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -45,7 +45,6 @@ export default function AdminArtistSuggestionsScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [notes, setNotes] = useState<Record<string, string>>({});
   const [action, setAction] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
@@ -82,14 +81,14 @@ export default function AdminArtistSuggestionsScreen() {
     setRefreshing(false);
   };
 
-  const decide = async () => {
+  const decide = async (note?: string) => {
     if (!action) return;
     const { kind, suggestion } = action;
     setAction(null);
     setBusy(true);
     setNotice(null);
     try {
-      const result = await decideArtistSuggestion(suggestion.id, kind, kind === 'reject' ? notes[suggestion.id]?.trim() : undefined);
+      const result = await decideArtistSuggestion(suggestion.id, kind, kind === 'reject' ? note : undefined);
       setNotice({
         text:
           kind === 'accept'
@@ -149,7 +148,7 @@ export default function AdminArtistSuggestionsScreen() {
         ref={listRef}
         data={list}
         keyExtractor={(s) => s.id}
-        extraData={[notes, busy]}
+        extraData={[busy]}
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[6]) }]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
@@ -193,10 +192,11 @@ export default function AdminArtistSuggestionsScreen() {
             ) : null}
           </View>
         }
-        ListEmptyComponent={<Text style={styles.emptyHint}>No artist suggestions are waiting.</Text>}
+        ListEmptyComponent={
+          <EmptyState icon="checkmark-circle-outline" title="No artist suggestions are waiting" message="Organizer changes to shared artists appear here." />
+        }
         renderItem={({ item: s }) => {
           const merged = !!s.artist.mergedInto;
-          const noteMissing = !notes[s.id]?.trim();
           return (
             <View style={styles.card}>
               <Text style={styles.setName}>{artistTitle(s.artist)}</Text>
@@ -207,15 +207,6 @@ export default function AdminArtistSuggestionsScreen() {
                 <Text key={line} style={styles.changeLine}>{`• ${line}`}</Text>
               ))}
               {merged ? <Text style={styles.noticeError}>This artist was merged into another one. Reject the suggestion.</Text> : null}
-              <LabeledTextInput
-                label={`Reject note for ${artistTitle(s.artist)}`}
-                hint="Write why. The organization reads this note."
-                value={notes[s.id] ?? ''}
-                onChangeText={(text) => setNotes((n) => ({ ...n, [s.id]: text }))}
-                placeholder="Why is it rejected?"
-                maxLength={500}
-                editable={!busy}
-              />
               <View style={styles.toolbar}>
                 <TouchableOpacity
                   onPress={() => setAction({ kind: 'accept', suggestion: s })}
@@ -230,37 +221,44 @@ export default function AdminArtistSuggestionsScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setAction({ kind: 'reject', suggestion: s })}
-                  disabled={busy || noteMissing}
-                  style={[styles.secondaryBtn, styles.dangerBtn, busy || noteMissing ? styles.btnDisabled : null]}
+                  disabled={busy}
+                  style={[styles.secondaryBtn, styles.dangerBtn, busy ? styles.btnDisabled : null]}
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityLabel={`Reject the change to ${artistTitle(s.artist)}`}
-                  accessibilityHint={noteMissing ? 'Write why in the reject note to enable Reject' : undefined}
-                  accessibilityState={{ disabled: busy || noteMissing }}
+                  accessibilityState={{ disabled: busy }}
                 >
                   <Text style={[styles.secondaryBtnText, styles.dangerBtnText]}>Reject</Text>
                 </TouchableOpacity>
               </View>
-              {noteMissing ? <Text style={styles.emptyHint}>Write why to reject</Text> : null}
             </View>
           );
         }}
       />
 
       <ConfirmDialog
-        visible={action !== null}
-        title={target ? `${action?.kind === 'accept' ? 'Change' : 'Reject the change to'} ${artistTitle(target.artist)}?` : ''}
+        visible={action?.kind === 'accept'}
+        title={target ? `Change ${artistTitle(target.artist)}?` : ''}
         message={
           target
-            ? action?.kind === 'accept'
-              ? `${describeSuggestedChanges(target.changes).join('. ')}. It changes the artist on ${plural(target.festivalCount, 'festival')}, past ones too.`
-              : 'The organization sees your note.'
+            ? `${describeSuggestedChanges(target.changes).join('. ')}. It changes the artist on ${plural(target.festivalCount, 'festival')}, past ones too.`
             : ''
         }
-        confirmLabel={action?.kind === 'accept' ? 'Accept' : 'Reject'}
-        destructive={action?.kind === 'reject'}
+        confirmLabel="Accept"
         onCancel={() => setAction(null)}
         onConfirm={() => void decide()}
+      />
+      <PromptDialog
+        visible={action?.kind === 'reject'}
+        title={target ? `Reject the change to ${artistTitle(target.artist)}?` : ''}
+        message="The organization reads your note, so write why."
+        label="Reject note"
+        placeholder="Why is it rejected?"
+        confirmLabel="Reject"
+        required
+        destructive
+        onCancel={() => setAction(null)}
+        onConfirm={(note) => void decide(note)}
       />
     </View>
   );

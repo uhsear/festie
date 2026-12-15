@@ -47,6 +47,8 @@ const hasChanges = (artist: AdminArtistRow, draft: Draft) =>
   (draft.name.trim() !== '' && draft.name.trim() !== artist.name);
 /** Typing in the search box waits this long, so a name is one request, not one per key. */
 const SEARCH_DELAY_MS = 300;
+/** The list shows this many artists at a time. */
+const ARTIST_PAGE = 50;
 
 /**
  * Admin: one screen for every artist task. An edit changes every festival that lists the artist,
@@ -56,6 +58,8 @@ const SEARCH_DELAY_MS = 300;
 export default function FestivalArtists({ festivalId, festivalName = '', onClose, initialQuery = '' }: FestivalArtistsProps) {
   const [artists, setArtists] = useState<AdminArtistRow[]>([]);
   const [loading, setLoading] = useState(true);
+  // A one-letter search can return hundreds of rows: show a page of them and let the admin ask for more.
+  const [limit, setLimit] = useState(ARTIST_PAGE);
   const [reloading, setReloading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [scope, setScope] = useState<Scope>(festivalId ? 'festival' : 'all');
@@ -276,7 +280,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
           </Button>
         </div>
       )}
-      {reloading && !loadError && <p className="text-sm text-text-muted">Loading artists…</p>}
+      {reloading && !loadError && <p role="status" className="text-sm text-text-muted">Loading artists…</p>}
       {!loadError && !reloading && shown.length === 0 && (
         <p className="text-sm text-text-muted">
           No artists to show.
@@ -284,7 +288,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
         </p>
       )}
       <ul className="space-y-2">
-        {shown.map((artist) => {
+        {shown.slice(0, limit).map((artist) => {
           const open = openId === artist.id;
           const draft = draftOf(artist);
           const rowStatus = status[artist.id];
@@ -383,7 +387,7 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
                       onClose={() => setMergeId(null)}
                     />
                   )}
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <Button
                       size="sm"
                       disabled={rowStatus?.kind === 'saving' || !hasChanges(artist, draft)}
@@ -430,6 +434,14 @@ export default function FestivalArtists({ festivalId, festivalName = '', onClose
           );
         })}
       </ul>
+      {shown.length > limit && (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-text-muted">
+          <span>{`Showing ${limit} of ${shown.length}. Narrow the search to find an artist faster.`}</span>
+          <Button size="sm" variant="secondary" onClick={() => setLimit((n) => n + ARTIST_PAGE)}>
+            Show more
+          </Button>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirming !== null}

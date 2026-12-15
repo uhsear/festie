@@ -22,7 +22,7 @@ import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
-import { ArtistMergePanel, ConfirmDialog, LabeledTextInput, useNoticeScroll } from '../../components/admin';
+import { ArtistMergePanel, ConfirmDialog, LabeledTextInput, useNoticeScroll, useUnsavedGuard } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -68,7 +68,7 @@ export default function AdminArtistsScreen() {
   // Key of the running request: 'save:<id>', 'verify:<id>' or 'stale'.
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const listRef = useNoticeScroll<FlatList<AdminArtistRow>>(notice);
+  const listRef = useNoticeScroll<FlatList<AdminArtistRow>>(notice, { keepPosition: true });
 
   // Each load takes a number. A reply that arrives after a newer load started is dropped.
   const latestLoad = useRef(0);
@@ -119,6 +119,7 @@ export default function AdminArtistsScreen() {
   );
   const linked = artists.filter((a) => a.linkCount > 0).length;
   const confirming = artists.find((a) => a.id === confirmId) ?? null;
+  const { leaveDialog } = useUnsavedGuard(artists.some((a) => (drafts[a.id] ? artistDraftHasChanges(a, drafts[a.id]!) : false)));
 
   const draftOf = (artist: AdminArtistRow) => drafts[artist.id] ?? emptyArtistDraft(artist);
   const patchDraft = (artist: AdminArtistRow, patch: Partial<ArtistDraft>) =>
@@ -215,18 +216,6 @@ export default function AdminArtistsScreen() {
           </TouchableOpacity>
         ))}
       </View>
-      {scope === 'all' ? (
-        <TextInput
-          style={styles.search}
-          value={query}
-          onChangeText={(text) => { setQuery(text); setMergeId(null); }}
-          placeholder="Search by name"
-          placeholderTextColor={t.colors.text.placeholder}
-          autoCapitalize="none"
-          autoCorrect={false}
-          accessibilityLabel="Search artists"
-        />
-      ) : null}
       {scope === 'all' && searching && !loading ? (
         <Text style={styles.emptyHint} accessibilityLiveRegion="polite">Searching…</Text>
       ) : null}
@@ -304,6 +293,21 @@ export default function AdminArtistsScreen() {
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: 'Artists', headerShown: true }} />
+      {/* Outside the list so the search box stays in reach on a long list. */}
+      {scope === 'all' ? (
+        <View style={styles.searchRow}>
+        <TextInput
+          style={styles.search}
+          value={query}
+          onChangeText={(text) => { setQuery(text); setMergeId(null); }}
+          placeholder="Search by name"
+          placeholderTextColor={t.colors.text.placeholder}
+          autoCapitalize="none"
+          autoCorrect={false}
+          accessibilityLabel="Search artists"
+        />
+        </View>
+      ) : null}
       <FlatList
         ref={listRef}
         data={shown}
@@ -331,7 +335,9 @@ export default function AdminArtistsScreen() {
               action={{ label: 'Try again', onPress: () => void load() }}
             />
           ) : (
-            <Text style={styles.emptyHint}>No artists to show.</Text>
+            <Text style={styles.emptyHint}>
+              {query.trim() && scope === 'all' ? `No artists match "${query.trim()}".` : unverifiedOnly ? 'No unverified artists to show.' : noLinksOnly ? 'Every artist has a link.' : scope === 'duplicates' ? 'No possible duplicates.' : 'No artists to show.'}
+            </Text>
           )
         }
         renderItem={({ item: artist }) => {
@@ -476,6 +482,7 @@ export default function AdminArtistsScreen() {
         }}
       />
 
+      {leaveDialog}
       <ConfirmDialog
         visible={confirming !== null}
         title="Change everywhere?"
@@ -517,7 +524,15 @@ const useStyles = makeStyles((t) => ({
   chipActive: { backgroundColor: t.colors.accent.aqua, borderColor: t.colors.accent.aqua },
   chipText: { ...typeStyle('caption', 600), color: t.colors.text.secondary },
   chipTextActive: { color: t.colors.text.onLightAccent },
+  searchRow: {
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
+    paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[3],
+  },
   search: {
+    ...typeStyle('body'),
     minHeight: 44,
     borderWidth: 1,
     borderColor: t.colors.border.input,

@@ -14,7 +14,7 @@ import {
 import { ApiClientError } from '@festie/shared/services/api';
 import type { ArtistReviewItem } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
-import { isSafeExternalUrl } from '@festie/shared/utils';
+import { isHttpsUrl, isSafeExternalUrl } from '@festie/shared/utils';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -179,6 +179,12 @@ export default function AdminArtistReviewScreen() {
     );
   }
 
+  const goToPage = (next: number) => {
+    setOffset(next);
+    // The pager is under the rows: show the top of the new page, not the bottom of the old one.
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  };
+
   const pendingItem = pending?.item;
   const merging = pendingItem?.kind === 'merge';
 
@@ -223,7 +229,6 @@ export default function AdminArtistReviewScreen() {
                 </TouchableOpacity>
               </View>
             ) : null}
-            {paging ? <Text style={styles.emptyHint} accessibilityRole="progressbar" accessibilityLabel="Loading the page">Loading…</Text> : null}
             {notice ? (
               <Text
                 style={[styles.noticeText, notice.error ? styles.noticeError : null]}
@@ -235,12 +240,18 @@ export default function AdminArtistReviewScreen() {
             ) : null}
           </View>
         }
-        ListEmptyComponent={<Text style={styles.emptyHint}>Nothing is waiting for review.</Text>}
+        ListEmptyComponent={
+          <EmptyState
+            icon="checkmark-circle-outline"
+            title="Nothing is waiting for review"
+            message="To import a research batch, open Artist review on the web."
+          />
+        }
         ListFooterComponent={
           total > PAGE_SIZE ? (
             <View style={styles.toolbar}>
               <TouchableOpacity
-                onPress={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                onPress={() => goToPage(Math.max(0, offset - PAGE_SIZE))}
                 disabled={offset === 0 || busy || paging}
                 style={[styles.secondaryBtn, offset === 0 || busy || paging ? styles.btnDisabled : null]}
                 accessibilityRole="button"
@@ -248,9 +259,13 @@ export default function AdminArtistReviewScreen() {
               >
                 <Text style={styles.secondaryBtnText}>Previous</Text>
               </TouchableOpacity>
-              <Text style={styles.emptyHint}>{`${offset + 1} to ${offset + items.length} of ${total}`}</Text>
+              {paging ? (
+                <Text style={styles.emptyHint} accessibilityRole="progressbar" accessibilityLabel="Loading the page">Loading…</Text>
+              ) : (
+                <Text style={styles.emptyHint}>{`${offset + 1} to ${offset + items.length} of ${total}`}</Text>
+              )}
               <TouchableOpacity
-                onPress={() => setOffset(offset + PAGE_SIZE)}
+                onPress={() => goToPage(offset + PAGE_SIZE)}
                 disabled={offset + items.length >= total || busy || paging}
                 style={[styles.secondaryBtn, offset + items.length >= total || busy || paging ? styles.btnDisabled : null]}
                 accessibilityRole="button"
@@ -266,7 +281,8 @@ export default function AdminArtistReviewScreen() {
           const typedUrl = typed[item.id]?.trim() ?? '';
           const needsLink = item.kind === 'link';
           const link = typedUrl || item.candidates[index]?.spotifyUrl || '';
-          const canApprove = !busy && (!needsLink || !!link);
+          const badTyped = typedUrl !== '' && !isHttpsUrl(typedUrl);
+          const canApprove = !busy && !badTyped && (!needsLink || !!link);
           return (
             <View style={styles.card}>
               <Text style={styles.setName}>{item.artistName}</Text>
@@ -318,6 +334,7 @@ export default function AdminArtistReviewScreen() {
                   autoCapitalize="none"
                   maxLength={500}
                   editable={!busy}
+                  error={badTyped ? 'Type a link that starts with https://.' : null}
                 />
               ) : null}
               <LabeledTextInput

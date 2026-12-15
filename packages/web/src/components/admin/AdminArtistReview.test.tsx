@@ -146,15 +146,30 @@ describe('AdminArtistReview', () => {
     expect(screen.getByRole('button', { name: 'Approve Galactic Effect' })).toBeDisabled();
   });
 
-  it('rejects with the optional note, and without one', async () => {
+  it('asks before it rejects, then rejects with the optional note, and without one', async () => {
     render();
     const noteField = await screen.findByRole('textbox', { name: 'Reject note for Galactic Effect (optional)' });
     await userEvent.type(noteField, ' wrong act ');
     await userEvent.click(screen.getByRole('button', { name: 'Reject Galactic Effect' }));
+    expect(svc.rejectArtistReview).not.toHaveBeenCalled();
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reject' }));
     await waitFor(() => expect(svc.rejectArtistReview).toHaveBeenCalledWith('rev-1', 'wrong act'));
     await userEvent.clear(noteField);
     await userEvent.click(screen.getByRole('button', { name: 'Reject Galactic Effect' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reject' }));
     await waitFor(() => expect(svc.rejectArtistReview).toHaveBeenLastCalledWith('rev-1', undefined));
+  });
+
+  it('refuses a typed link that is not https and keeps the dialog open', async () => {
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit link for Galactic Effect' }));
+    const dialog = screen.getByRole('dialog');
+    const field = within(dialog).getByRole('textbox');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'not a link');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this link' }));
+    expect(await within(dialog).findByText('Type a link that starts with https://.')).toBeInTheDocument();
+    expect(screen.queryByText(/Your link:/)).toBeNull();
   });
 
   it('asks before a merge and sends the festival count the admin saw', async () => {
