@@ -139,7 +139,7 @@ export default function createShareRoutes(deps: RouteDeps) {
       return await renderProfileShare(req, res, found.profileId, `u/${username}`);
     } catch (error) {
       log.error('vanity share lookup failed', { error: (error as NodeJS.ErrnoException).message, username: req.params.username });
-      return sendError(res, 500, 'Failed to load schedule', ErrorCodes.INTERNAL_ERROR);
+      return sendShareError(res, 500, 'We cannot load this schedule', 'Try again in a moment.');
     }
   });
 
@@ -165,10 +165,13 @@ export default function createShareRoutes(deps: RouteDeps) {
     }).filter((day: any) => day.sets.length > 0);
   }
 
-  function buildPickStats(picks: any) {
-    const values = Object.values(picks);
+  // Only picks whose set still exists count: the page lists those sets, so a removed set must not inflate the totals.
+  function buildPickStats(festival: any, picks: any) {
+    const setIds = new Set<string>((festival.days || []).flatMap((day: any) => (day.sets || []).map((set: any) => set.id)));
+    const kept = Object.entries(picks).filter(([setId]) => setIds.has(setId));
+    const values = kept.map(([, priority]) => priority);
     return {
-      totalPicks: Object.keys(picks).length,
+      totalPicks: kept.length,
       mustCount: values.filter((v) => v === 'must').length,
       wantCount: values.filter((v) => v === 'want-to-see').length,
       maybeCount: values.filter((v) => v === 'maybe').length,
@@ -208,7 +211,7 @@ export default function createShareRoutes(deps: RouteDeps) {
     const shareUrl = `${origin}/s/${shareRef.split('/').map(encodeURIComponent).join('/')}`;
     const ogUrl = `${shareUrl}/og.png`;
     const username = user?.username || profile.name || 'Anonymous';
-    const stats = buildPickStats(picks);
+    const stats = buildPickStats(festival, picks);
     const compareUrl = `${origin}/friend-picks?from=${encodeURIComponent(shareRef)}`;
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -244,7 +247,7 @@ export default function createShareRoutes(deps: RouteDeps) {
 
     const user = await getUserById(profile.userId);
     const picks = profile.picks || {};
-    const { totalPicks, mustCount } = buildPickStats(picks);
+    const { totalPicks, mustCount } = buildPickStats(festival, picks);
     const svg = buildShareOgSvg({
       username: user?.username || profile.name || 'Anonymous',
       festivalName: festival.name,
@@ -303,7 +306,7 @@ export default function createShareRoutes(deps: RouteDeps) {
       return await renderProfileShare(req, res, profileId, shareId);
     } catch (error) {
       log.error('share page error', { error: (error as NodeJS.ErrnoException).message, profileId: req.params.profileId });
-      return sendError(res, 500, 'Failed to load schedule', ErrorCodes.INTERNAL_ERROR);
+      return sendShareError(res, 500, 'We cannot load this schedule', 'Try again in a moment.');
     }
   });
 
@@ -352,7 +355,7 @@ const priorityVars = (p: Record<'must' | 'want' | 'maybe', string>) => `--pr-mus
 export const sharePriorityCss = `:root { ${priorityVars(colors.priority)} }
 @media (prefers-color-scheme: light) { :root { ${priorityVars(colorsDaylight.priority)} } }`;
 
-const SHARE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https:; font-src 'self'; frame-ancestors 'none'";
+const SHARE_CSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' https:; font-src 'self'; frame-ancestors 'none'";
 
 const HEAD_SNIPPET = headSnippet.split('\n').join('\n  ');
 
@@ -396,6 +399,7 @@ export function renderShareErrorPage(title: string, message: string, origin: str
   <title>${escapeHtml(title)}</title>
   <meta name="robots" content="noindex">
   ${HEAD_SNIPPET}
+  <script src="/page-theme.js"></script>
   <style>${designCss}
 ${brandCss}
 ${SHARE_STYLE}
@@ -443,6 +447,7 @@ export function renderSharePage({ username, avatarUrl, festivalName, festivalLoc
   <meta property="og:url" content="${shareUrl}">
   <meta property="og:type" content="website">
   ${HEAD_SNIPPET}
+  <script src="/page-theme.js"></script>
   <meta property="og:site_name" content="Festie">
   <meta property="og:image" content="${ogUrl}">
   <meta property="og:image:width" content="1200">
@@ -466,9 +471,9 @@ ${SHARE_STYLE}
       <div class="share-festival">${festivalName}</div>
       ${festivalLocation ? `<div class="share-location">${festivalLocation}</div>` : ''}
       <div class="share-stats">
-        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('must')}"></span> ${mustCount} must</span>
-        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('want-to-see')}"></span> ${wantCount} want</span>
-        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('maybe')}"></span> ${maybeCount} maybe</span>
+        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('must')}"></span> ${mustCount} Must</span>
+        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('want-to-see')}"></span> ${wantCount} Want</span>
+        <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('maybe')}"></span> ${maybeCount} Maybe</span>
       </div>
     </header>
 

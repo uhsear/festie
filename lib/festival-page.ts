@@ -41,6 +41,16 @@ export function festivalDateRange(festival: any): string | null {
   return dates.length > 0 ? formatInviteDateRange(dates[0]!, dates[dates.length - 1]!) : null;
 }
 
+/**
+ * True once the festival is archived or past its last day. Archived festivals keep their public
+ * page as a read-only record (owner decision 2026-12-14); a festival past its last day is treated
+ * the same during the archive grace period.
+ */
+export function festivalEnded(festival: any, now = Date.now()): boolean {
+  const endMs = festivalEndMs(festivalDates(festival).at(-1), festival.timeZone);
+  return Boolean(festival.archivedAt) || (endMs !== null && now >= endMs);
+}
+
 /** "Fri, Jul 18" for a stored calendar date, or '' when it is not `YYYY-MM-DD`. */
 export function dayHeadingDate(date: unknown): string {
   const value = String(date || '');
@@ -146,7 +156,7 @@ const PAGE_STYLE = `
     h2 { font-size: 1.125rem; line-height: 1.3; margin-bottom: 0.75rem; }
     .fp-date { font-weight: 500; color: var(--ds-text-secondary); font-size: 0.875rem; margin-left: 0.5rem; }
     .fp-stages { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    .fp-stages li { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.75rem; border: 1px solid var(--ds-border); border-radius: 999px; background: var(--ds-card); font-size: 0.875rem; }
+    .fp-stages li { display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; min-width: 0; overflow-wrap: anywhere; padding: 0.375rem 0.75rem; border: 1px solid var(--ds-border); border-radius: 999px; background: var(--ds-card); font-size: 0.875rem; }
     .fp-dot { width: 0.625rem; height: 0.625rem; border-radius: 50%; flex: none; }
     .fp-full > summary { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; padding: 0 1rem; margin-bottom: 1rem; border: 1px solid var(--ds-border); border-radius: 0.75rem; background: var(--ds-card); font-weight: 600; cursor: pointer; list-style: none; }
     .fp-full > summary::-webkit-details-marker { display: none; }
@@ -173,6 +183,14 @@ const PAGE_STYLE = `
       .fp-container { padding: 2rem 2rem 3rem; }
       .fp-days { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); align-items: start; }
       .fp-days .fp-section { margin-bottom: 0; }
+    }
+    /* Paper is white: drop the theme colours, and print the lineup open where the browser supports it. */
+    @media print {
+      :root, :root[data-theme] { --ds-bg: #fff; --ds-card: #fff; --ds-text: #000; --ds-text-secondary: #222; --ds-text-muted: #333; --ds-accent: #000; --ds-accent-ink: #fff; --ds-border: #999; }
+      @supports selector(::details-content) {
+        .fp-full > summary { display: none; }
+        .fp-full::details-content { content-visibility: visible; display: block; }
+      }
     }
     /* Phones fold the lineup under "Full lineup". Wide screens show it open where the browser supports this; others keep the toggle. */
     @media (min-width: 900px) {
@@ -244,11 +262,7 @@ export function renderFestivalPage({
   const ogAlt = [name, dateRange, setCount > 0 && plural(setCount, 'set'), stageCount > 0 && plural(stageCount, 'stage')]
     .filter(Boolean)
     .join(', ');
-  // Archived festivals keep their public page as a read-only record (owner decision 2026-12-14).
-  // A festival past its last day is treated the same during the archive grace period.
-  const lastDate = festivalDates(festival).at(-1);
-  const endMs = festivalEndMs(lastDate, festival.timeZone);
-  const archived = Boolean(festival.archivedAt) || (endMs !== null && now >= endMs);
+  const archived = festivalEnded(festival, now);
   const description = archived
     ? `The lineup for ${name}${dateRange ? ` · ${dateRange}` : ''}${location ? ` · ${location}` : ''}, kept as a record.`
     : `${hasSets ? 'Lineup and set times' : 'Lineup'} for ${name}${dateRange ? ` · ${dateRange}` : ''}${location ? ` · ${location}` : ''}. Plan your days with Festie.`;
@@ -259,7 +273,7 @@ export function renderFestivalPage({
     ? `<section class="fp-section">
       <h2>Stages</h2>
       <ul class="fp-stages">
-        ${stages.map((stage) => `<li><span class="fp-dot" style="background: ${sanitizeColor(stage?.color)}" aria-hidden="true"></span>${escapeHtml(stage?.name || 'TBD')}</li>`).join('\n        ')}
+        ${stages.map((stage) => `<li><span class="fp-dot" style="background: ${sanitizeColor(stage?.color)}" aria-hidden="true"></span><span>${escapeHtml(stage?.name || 'Stage TBA')}</span></li>`).join('\n        ')}
       </ul>
     </section>`
     : '';
@@ -294,6 +308,7 @@ export function renderFestivalPage({
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="noindex">
   ${headSnippet}
+  <script src="/page-theme.js"></script>
   <meta property="og:site_name" content="Festie">
   <meta property="og:title" content="${escapeHtml(`${name} lineup and set times`)}">
   <meta property="og:description" content="${escapeHtml(description)}">
@@ -313,9 +328,9 @@ ${PAGE_STYLE}
   </style>
 </head>
 <body>
-  <main class="fp-container">
+  <div class="fp-container">
     <header class="fp-header">
-      ${brandLinkHtml('horizontal', '/')}
+      <nav aria-label="Festie home">${brandLinkHtml('horizontal', '/')}</nav>
       <h1>${escapeHtml(name)}</h1>
 ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
   archived
@@ -327,24 +342,26 @@ ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
       <p class="fp-hint"><a class="fp-link" href="${escapeHtml(followUrl)}">Get alerts (free account)</a></p>
 `}      <p class="fp-hint">${escapeHtml(festivalTimeZoneLine(festival))}</p>
     </header>
+    <main>
     ${stagesHtml}
     ${daysHtml}
+    </main>
     <footer class="fp-footer">${escapeHtml(`Unofficial guide. Festie is a planning app. It isn't run by or connected to ${name}.${archived ? '' : ' Times can change, so check the official schedule too.'}`)}</footer>
-  </main>
+  </div>
 </body>
 </html>`;
 }
 
-/** The one 404 page for drafts, deleted festivals and unknown slugs, so a 404 reveals nothing. */
-export function renderFestivalNotFoundPage(_origin: string) {
+function renderFestivalMessagePage(title: string, message: string, linkHref: string, linkLabel: string) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Festival not found · Festie</title>
+  <title>${escapeHtml(title)} · Festie</title>
   <meta name="robots" content="noindex">
   ${headSnippet}
+  <script src="/page-theme.js"></script>
   <style>${designCss}
 ${brandCss}
 ${PAGE_STYLE}
@@ -353,10 +370,20 @@ ${PAGE_STYLE}
 <body>
   <main class="fp-container fp-error">
     ${brandLinkHtml('horizontal', '/')}
-    <h1>Festival not found</h1>
-    <p>We couldn't find this festival. It may not be published yet, or the link may be wrong.</p>
-    <a class="fp-link" href="${escapeHtml('/')}">Open Festie</a>
+    <h1>${escapeHtml(title)}</h1>
+    <p>${escapeHtml(message)}</p>
+    <a class="fp-link" href="${escapeHtml(linkHref)}">${escapeHtml(linkLabel)}</a>
   </main>
 </body>
 </html>`;
+}
+
+/** The one 404 page for drafts, deleted festivals and unknown slugs, so a 404 reveals nothing. */
+export function renderFestivalNotFoundPage(_origin: string) {
+  return renderFestivalMessagePage('Festival not found', "We couldn't find this festival. It may not be published yet, or the link may be wrong.", '/', 'Open Festie');
+}
+
+/** The 500 page: the link may be fine, so it says to try again and offers a retry link to the same page. */
+export function renderFestivalErrorPage(slug: string) {
+  return renderFestivalMessagePage("We couldn't load this festival", 'Try again in a moment.', `/f/${encodeURIComponent(slug)}`, 'Try again');
 }

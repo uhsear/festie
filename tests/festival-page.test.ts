@@ -106,7 +106,7 @@ async function getOg(deps: any, slug: string, handler = handlerFor(deps, '/f/:sl
   return res;
 }
 
-const CSP = "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'";
+const CSP = "default-src 'none'; script-src 'self'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'";
 
 describe('festival page: routes', () => {
   it('registers /f/:slug and the og image before the SPA catch-all, with their rate limits', () => {
@@ -254,13 +254,15 @@ describe('festival page: GET /f/:slug', () => {
     assert.equal(findPublicIdBySlug.mock.callCount(), 1);
   });
 
-  it('sends the not-found body with 500 and no-store when the store throws', async () => {
+  it('sends a try-again page with 500 and no-store when the store throws', async () => {
     const { deps, log } = buildDeps({ throws: true });
     const res = await getPage(deps, 'edc-orlando-2026');
     assert.equal(res._status, 500);
     assert.equal(res._headers['Cache-Control'], 'no-store');
     assert.equal(res._headers['X-Robots-Tag'], 'noindex');
-    assert.ok(res._sent.includes('Festival not found'));
+    assert.ok(!res._sent.includes('Festival not found'));
+    assert.ok(res._sent.includes('load this festival'));
+    assert.ok(res._sent.includes('href="/f/edc-orlando-2026"'));
     assert.equal(log.error.mock.calls[0]!.arguments[0], 'festival page failed');
     assert.deepEqual(log.error.mock.calls[0]!.arguments[1], { error: 'db down', slug: 'edc-orlando-2026' });
   });
@@ -271,7 +273,7 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(!html.includes('<b>x') && !html.includes('<i>y'));
     assert.ok(html.includes('<h1>&lt;/script&gt;&lt;b&gt;x</h1>'));
     assert.ok(html.includes('\\u003c/script\\u003e\\u003cb\\u003ex'));
-    assert.equal(html.split('</script>').length, 2, 'only the JSON-LD block closes a script');
+    assert.equal(html.split('</script>').length, 3, 'only the JSON-LD block and the theme script close a script');
     assert.ok(!html.includes('red;background'), 'a bad stage colour falls back');
   });
 
@@ -560,5 +562,51 @@ describe('festival page: announced lineup', () => {
   it("keeps the empty-lineup line only when there are no days and no entries", () => {
     assert.ok(render(base([], [])).includes("The lineup isn't out yet."));
     assert.ok(!render(base([entry('lu-1', ['Solo'])], [])).includes("The lineup isn't out yet."));
+  });
+});
+
+describe('festival page: round 4 server-page fixes', () => {
+  it('allows same-origin scripts so /page-theme.js loads', async () => {
+    const { deps } = buildDeps();
+    const res = await getPage(deps, 'edc-orlando-2026');
+    assert.match(res._headers['Content-Security-Policy'], /script-src 'self'/);
+  });
+
+  it('puts banner and contentinfo outside main and labels the lockup nav', () => {
+    const html = renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'x' });
+    assert.match(html, /<nav aria-label="Festie home">/);
+    assert.ok(html.indexOf('</header>') < html.indexOf('<main>'));
+    assert.ok(html.indexOf('</main>') < html.indexOf('<footer'));
+  });
+
+  it('keeps long stage names inside the pill and names an unnamed stage "Stage TBA"', () => {
+    const html = renderFestivalPage({ festival: { ...FESTIVAL, stages: [{ id: 's1', name: '', color: '#fff' }] }, origin: 'https://festie.us', slug: 'x' });
+    assert.ok(html.includes('<span>Stage TBA</span>'));
+    assert.ok(!html.includes('TBD'));
+    assert.match(html, /\.fp-stages li \{[^}]*min-width: 0; overflow-wrap: anywhere/);
+  });
+
+  it('prints with white-paper tokens and an open lineup', () => {
+    const html = renderFestivalPage({ festival: FESTIVAL, origin: 'https://festie.us', slug: 'x' });
+    assert.match(html, /@media print \{\s*:root, :root\[data-theme\] \{ --ds-bg: #fff/);
+  });
+
+  it('draws the ended state on the OG card and never "Lineup to come" for it', () => {
+    const base = { festivalName: 'Wasteland', dateRange: 'Jul 18 – Jul 20, 2026', location: '', setCount: 0, stageCount: 2 };
+    const live = buildFestivalOgSvg(base);
+    const ended = buildFestivalOgSvg({ ...base, ended: true });
+    assert.ok(live.includes('>Lineup to come · 2 stages<'));
+    assert.ok(ended.includes('>Ended · No lineup recorded · 2 stages<'));
+    assert.ok(!ended.includes('Lineup to come'));
+    assert.notEqual(live, ended);
+    assert.ok(buildFestivalOgSvg({ ...base, setCount: 5, ended: true }).includes('>Ended · 5 sets · 2 stages<'));
+  });
+
+  it('squeezes a wide name to the usable width and truncates a long date line', () => {
+    const svg = buildFestivalOgSvg({ festivalName: 'W'.repeat(32), dateRange: 'D'.repeat(60), location: '', setCount: 1, stageCount: 1 });
+    assert.ok(svg.includes('textLength="1072"'));
+    assert.ok(svg.includes(`>${'D'.repeat(30)}…<`));
+    const short = buildFestivalOgSvg({ festivalName: 'Wasteland', dateRange: null, location: '', setCount: 1, stageCount: 1 });
+    assert.ok(!short.includes('textLength'));
   });
 });

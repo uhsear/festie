@@ -8,7 +8,7 @@
 
 import { fontFamily, letterSpacing, wordSpacing } from '../packages/shared/src/tokens/typography';
 import { brandCss, brandLinkHtml } from './brand-html.js';
-import { baseCss, ctaCss, daylightCss, designCss, fontFaceCss, headSnippet, stageRootCss } from './design-css.js';
+import { baseCss, chosenThemeCss, ctaCss, daylightCss, designCss, fontFaceCss, headSnippet, stageRootCss } from './design-css.js';
 import { addDaysCompact, buildVCalendar } from './helpers/ics-builder.js';
 import { escapeHtml } from './helpers/sanitize.js';
 import { formatInviteDateRange, inviteCountdown, type InvitePreview } from './invite-preview.js';
@@ -30,7 +30,7 @@ const THEME_COLOR_META = headSnippet
   .filter((line) => line.startsWith('<meta name="theme-color"'))
   .join('\n  ');
 
-const SHARED_CSS = [stageRootCss, daylightCss, ...CLASH_FACE, baseCss, ctaCss, brandCss].join('\n');
+const SHARED_CSS = [stageRootCss, daylightCss, chosenThemeCss, ...CLASH_FACE, baseCss, ctaCss, brandCss].join('\n');
 
 // The 32px and 24px display text tracks at zero (at -0.02em its glyphs touch), and the face's narrow space gets the
 // display word spacing, so "Moonlit Orchard Fest" reads as three words. Same tokens as the web app.
@@ -47,7 +47,7 @@ h1 { margin: 0 0 0.5rem; font-size: 2rem; line-height: 1.1; overflow-wrap: anywh
 .iv p { margin: 0 0 0.25rem; color: var(--ds-text-secondary); }
 .iv p.iv-when { color: var(--ds-text); }
 .iv .ds-cta { width: 100%; margin-top: 1.5rem; text-align: center; padding-block: 0.5rem; border-radius: 1.5rem; }
-.iv-link { display: flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; }
+.iv-link { display: flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
 .iv .iv-small { margin-top: 0.5rem; font-size: 0.8125rem; }`;
 
 /** "Crew of 6 · 2 spots left", or "Crew of 30 · full". */
@@ -113,6 +113,7 @@ export function renderInviteJoinPage({
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="noindex">
   ${THEME_COLOR_META}
+  <script src="/page-theme.js"></script>
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${pageUrl}">
@@ -176,6 +177,7 @@ export function renderInviteErrorPage(message: string) {
   <title>This invite doesn't work · Festie</title>
   <meta name="robots" content="noindex">
   ${headSnippet}
+  <script src="/page-theme.js"></script>
   <style>${designCss}${brandCss}${PAGE_STYLE}
   </style>
 </head>

@@ -59,8 +59,8 @@ describe('static page design', () => {
     const html = read('offline.html');
     assert.match(html, /<svg[^>]*aria-label="Festie"/);
     assert.doesNotMatch(html, /(?:src|href)="https?:/);
-    assert.match(html, /<a class="ds-cta" href="\?retry=1#still-offline">Retry<\/a>/);
-    assert.match(html, /<p id="still-offline" role="status">Still offline\./);
+    assert.match(html, /<a class="ds-cta" href="\/\?retry=1">Retry<\/a>/);
+    assert.match(html, /<script src="\/page-theme\.js"><\/script>/);
   });
 
   it('export template has a main landmark and no sub-12px text', () => {

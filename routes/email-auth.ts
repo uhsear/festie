@@ -239,7 +239,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
     if (!/^[a-f0-9]{64}$/.test(token)) {
       if (wantsJson) return sendError(res, 400, 'Invalid verification link', ErrorCodes.INVALID_INPUT);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(400).send(_verifyEmailPage(400, 'Link not valid', 'Invalid verification link.', OPEN_FESTIE));
+      return res.status(400).send(_verifyEmailPage(400, 'Link not valid', 'This verification link is not valid. Sign in to Festie and send a new one.', OPEN_FESTIE));
     }
     if (!wantsJson) {
       res.setHeader('Cache-Control', 'no-store');
@@ -280,7 +280,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
       );
     } catch (error: any) {
       log.error('unsubscribe failed', { error: error.message });
-      return sendUnsubscribePage(res, 500, 'Something went wrong', 'Something went wrong. Please try again.');
+      return sendUnsubscribePage(res, 500, 'Something went wrong', 'We could not open this page. Reload it to try again.');
     }
   });
 
@@ -306,7 +306,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
     } catch (error: any) {
       log.error('unsubscribe failed', { error: error.message });
       return fromPage
-        ? sendUnsubscribePage(res, 500, 'Something went wrong', 'Something went wrong. Please try again.')
+        ? sendUnsubscribePage(res, 500, 'Something went wrong', 'We could not turn these off. Reload this page to try again.')
         : sendError(res, 500, 'Something went wrong', ErrorCodes.INTERNAL_ERROR);
     }
   });
@@ -472,6 +472,7 @@ function _verifyEmailPage(
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${pageTitle} - Festie</title>
 ${headSnippet}
+<script src="/page-theme.js"></script>
 <style>
 ${designCss}
 ${brandCss}
@@ -485,6 +486,7 @@ ${brandCss}
   .ds-cta { margin-top: 24px; }
   button.ds-cta { border: 0; cursor: pointer; }
   .hint { margin-top: 16px; font-size: 13px; }
+  .keep { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border: 1px solid var(--ds-border); border-radius: 999px; color: var(--ds-text); font-weight: 600; text-decoration: none; }
 </style></head>
 <body>
 <main class="card">
@@ -494,7 +496,7 @@ ${brandCss}
   <p>${escapeHtml(message)}</p>
   ${
     form
-      ? `<form method="post" action="${escapeHtml(form.action)}"><button class="ds-cta" type="submit">${form.label}</button></form>${form.keepHref ? `<p class="hint"><a href="${escapeHtml(form.keepHref)}">Keep them</a></p>` : ''}`
+      ? `<form method="post" action="${escapeHtml(form.action)}"><button class="ds-cta" type="submit">${form.label}</button></form>${form.keepHref ? `<p class="hint"><a class="keep" href="${escapeHtml(form.keepHref)}">Keep them</a></p>` : ''}`
       : `<a class="ds-cta" href="${action.href}">${action.label}</a>`
   }
   ${retryHint}
