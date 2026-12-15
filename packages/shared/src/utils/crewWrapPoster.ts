@@ -5,12 +5,15 @@
  */
 import type { CrewWrapData, CrewWrapSeenTogether } from '../types/crewWrap';
 import { formatAmount } from './money';
+import { artistOf } from './wrap';
 
 interface CrewPosterContent {
   dominant: { value: string; label: string };
-  spotlight: { label: string; value: string; sub?: string };
+  /** Null when there is no result: the poster leaves the block out rather than print a prompt. */
+  spotlight: { label: string; value: string; sub?: string } | null;
   stats: { label: string; value: string }[];
-  seenTogether: CrewWrapSeenTogether[];
+  /** Named rows: a set with no artist name reads "Unknown artist", never its id. */
+  seenTogether: (Omit<CrewWrapSeenTogether, 'artist'> & { artist: string })[];
 }
 
 /**
@@ -19,9 +22,14 @@ interface CrewPosterContent {
  */
 const SEEN_TOGETHER_ROWS = 3;
 
+/** Poster line for a crew with no set that two members both rated 4 or higher. */
+export const CREW_POSTER_NO_SEEN = 'No sets two of you both rated 4 or higher yet.';
+
 /** The top-rated count, worded once for the poster rows, the spotlight and the on-screen list. */
 export const lovedByLabel = (count: number): string =>
   count === 1 ? 'One of you rated it highly' : `${count} of you rated it highly`;
+
+const namedRows = (rows: CrewWrapSeenTogether[]) => rows.map((r) => ({ ...r, artist: artistOf(r) }));
 
 export function crewPosterContent(wrap: CrewWrapData, { showMoney }: { showMoney: boolean }): CrewPosterContent {
   const stats = [
@@ -35,13 +43,11 @@ export function crewPosterContent(wrap: CrewWrapData, { showMoney }: { showMoney
     const spender = wrap.biggestSpender;
     return {
       dominant,
-      spotlight: {
-        label: 'Biggest spender',
-        value: spender ? spender.name : 'No expenses yet',
-        ...(spender ? { sub: `fronted ${formatAmount(spender.amount, currency)}` } : {}),
-      },
+      spotlight: spender
+        ? { label: 'Biggest spender', value: spender.name, sub: `fronted ${formatAmount(spender.amount, currency)}` }
+        : null,
       stats: [...stats, { label: 'Split', value: formatAmount(wrap.totalSplit, currency) }],
-      seenTogether: wrap.setsSeenTogether.slice(0, SEEN_TOGETHER_ROWS),
+      seenTogether: namedRows(wrap.setsSeenTogether.slice(0, SEEN_TOGETHER_ROWS)),
     };
   }
   const favorite = wrap.setsSeenTogether[0];
@@ -53,8 +59,8 @@ export function crewPosterContent(wrap: CrewWrapData, { showMoney }: { showMoney
           value: favorite.artist ?? 'A set you all loved',
           sub: lovedByLabel(favorite.count),
         }
-      : { label: 'Crew top set', value: 'Rate sets together to find yours' },
+      : null,
     stats,
-    seenTogether: wrap.setsSeenTogether.slice(1, 1 + SEEN_TOGETHER_ROWS),
+    seenTogether: namedRows(wrap.setsSeenTogether.slice(1, 1 + SEEN_TOGETHER_ROWS)),
   };
 }

@@ -107,9 +107,14 @@ export function summarizePlan(
 /** Tab labels for the personal and crew wrap views, one pair for web and mobile. */
 export const WRAP_TAB_LABELS = { me: 'My wrap', crew: 'Crew Wrap' } as const;
 
+/** One decimal, dropped for a whole number, so the headline and the poster number agree. */
+function hoursValue(hours: number): string {
+  return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
+}
+
 /** "1 hour of music", "4.5 hours of music": whole numbers drop the decimal and 1 is singular. */
 function hoursLabel(hours: number): string {
-  return `${Number.isInteger(hours) ? hours : hours.toFixed(1)} ${hours === 1 ? 'hour' : 'hours'} of music`;
+  return `${hoursValue(hours)} ${hours === 1 ? 'hour' : 'hours'} of music`;
 }
 
 /** Hero number, label and detail line of the personal wrap, so web and mobile show the same figures. */
@@ -251,7 +256,7 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
     // With no timed sets, 0.0 hours is not worth sharing, so the poster leads with the set count instead.
     dominant:
       hours > 0
-        ? { value: hours >= 100 ? String(Math.round(hours)) : hours.toFixed(1), label: hours === 1 ? 'hour of music' : 'hours of music' }
+        ? { value: hours >= 100 ? String(Math.round(hours)) : hoursValue(hours), label: hours === 1 ? 'hour of music' : 'hours of music' }
         : countDominant,
     stats: [
       { label: 'Planned', value: String(plan.planned) },

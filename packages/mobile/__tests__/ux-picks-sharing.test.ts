@@ -15,7 +15,7 @@ describe('picks and sharing UX source guards', () => {
     const src = read('app/wrap.tsx');
     expect(src).toContain('useFocusEffect(');
     expect(src).toContain("if (!festivalId || !user) return;");
-    expect(src).toContain("signInTo('see your wrap')");
+    expect(src).toContain("signInTo(`see your ${COPY.wrap.name}`)");
     expect(src).toContain('Couldn\'t load your ${COPY.wrap.name}');
     expect(src).toContain('{COPY.wrap.crewName}');
     expect(src).toContain('sortRatingsForWrap(');

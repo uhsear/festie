@@ -58,7 +58,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   const [index, setIndex] = useState(0);
   // Per set, so Back to a set already marked shows its saved state and rating buttons.
   const [seen, setSeen] = useState<Record<string, boolean>>({});
-  const [anyRated, setAnyRated] = useState(false);
+  const [ratedIds, setRatedIds] = useState<Record<string, true>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const artistRef = useRef<HostInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -67,6 +67,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   const festivals = useFestivalDataStore((s) => s.festivals);
   const festivalsLoading = useFestivalDataStore((s) => s.isLoading);
   const festivalsError = useFestivalDataStore((s) => s.error);
+  const festivalsLoaded = useFestivalDataStore((s) => s.festivalsLoaded);
   const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
 
   useEffect(() => {
@@ -125,9 +126,11 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
 
   // The artist heading unmounts when the queue ends, so say the outcome instead of dropping screen-reader focus.
   const finished = !!data && index >= data.sets.length && data.sets.length > 0;
+  const ratedCount = data ? data.sets.filter((q) => ratedIds[q.setId]).length : 0;
+  const doneTitle = ratedCount === 0 ? "That's everything for now" : ratedCount === data?.sets.length ? 'All rated' : `Nice work, ${ratedCount} rated`;
   useEffect(() => {
-    if (finished) AccessibilityInfo.announceForAccessibility(anyRated ? 'All rated' : "That's everything for now");
-  }, [finished, anyRated]);
+    if (finished) AccessibilityInfo.announceForAccessibility(doneTitle);
+  }, [finished, doneTitle]);
 
   const mark = useCallback(
     (setId: string, caught: boolean) => {
@@ -141,6 +144,22 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   );
 
   const header = <Stack.Screen options={{ title: 'Rate your night', headerShown: true }} />;
+
+  const loadingView = (
+    <View style={styles.screen}>
+      {header}
+      <View
+        style={[styles.content, styles.column]}
+        accessible accessibilityState={{ busy: true }} accessibilityRole="progressbar"
+        accessibilityLabel="Loading your sets"
+      >
+        <Skeleton height={16} width="40%" />
+        <Skeleton height={36} />
+        <Skeleton height={16} width="60%" />
+        <Skeleton height={56} />
+      </View>
+    </View>
+  );
 
   // Under the empty states the link is the last item, so it clears the gesture bar; atop the rating card it must not.
   const fullListLink = (clearBottomInset: boolean) =>
@@ -172,7 +191,9 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   }
 
   if (!festivalId) {
-    if (festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError }) === 'error') {
+    const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError, festivalsLoaded });
+    if (loadState === 'loading') return loadingView;
+    if (loadState === 'error') {
       return (
         <View style={styles.screen}>
           {header}
@@ -229,23 +250,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
     );
   }
 
-  if (!data) {
-    return (
-      <View style={styles.screen}>
-        {header}
-        <View
-          style={[styles.content, styles.column]}
-          accessible accessibilityState={{ busy: true }} accessibilityRole="progressbar"
-          accessibilityLabel="Loading your sets"
-        >
-          <Skeleton height={16} width="40%" />
-          <Skeleton height={36} />
-          <Skeleton height={16} width="60%" />
-          <Skeleton height={56} />
-        </View>
-      </View>
-    );
-  }
+  if (!data) return loadingView;
 
   if (isWrapUpcoming(data.festival)) {
     return (
@@ -281,10 +286,10 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
         {header}
         <EmptyState
           icon="checkmark-circle-outline"
-          title={anyRated ? 'All rated' : "That's everything for now"}
-          message={anyRated ? 'Thanks. Your ratings go into your wrap.' : 'Rate any set from the full list whenever you like.'}
+          title={doneTitle}
+          message={ratedCount > 0 ? `Thanks. Your ratings go into your ${COPY.wrap.name}.` : 'Rate any set from the full list whenever you like.'}
           action={{
-            label: unlocked ? 'See your wrap' : 'Back to picks',
+            label: unlocked ? COPY.wrap.open : 'Back to picks',
             onPress: () =>
               unlocked
                 ? router.replace({ pathname: '/wrap', params: { festival: festivalId } })
@@ -366,7 +371,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
             festivalId={festivalId}
             showMemory={false}
             onRated={() => {
-              setAnyRated(true);
+              setRatedIds((prev) => ({ ...prev, [set.setId]: true }));
               AccessibilityInfo.announceForAccessibility('Saved, next set');
               mark(set.setId, true);
               next();

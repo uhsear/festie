@@ -1,6 +1,6 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { POSTER } from '@festie/shared/tokens';
-import { crewPosterContent, lovedByLabel } from '@festie/shared/utils';
+import { CREW_POSTER_NO_SEEN, crewPosterContent, lovedByLabel } from '@festie/shared/utils';
 import { posterFont } from '../hooks/useTokens';
 import type {
   CrewWrapOverlapPair,
@@ -39,26 +39,28 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
   return (
     <PosterFrame festivalName={festivalName} kicker="CREW WRAP" byline={byline}>
       <PosterDominant value={dominant.value} label={dominant.label} sub={crewName} />
-      <View style={s.superlative}>
-        <Text allowFontScaling={false} style={s.superLabel}>MOST-OVERLAPPING TASTE</Text>
-        <Text allowFontScaling={false} style={s.superValue} numberOfLines={1}>
-          {topOverlap ? `${topOverlap.aName} + ${topOverlap.bName}` : 'Rate more sets together'}
-        </Text>
-        {topOverlap ? (
+      {topOverlap ? (
+        <View style={s.superlative}>
+          <Text allowFontScaling={false} style={s.superLabel}>MOST-OVERLAPPING TASTE</Text>
+          <Text allowFontScaling={false} style={s.superValue} numberOfLines={1}>
+            {`${topOverlap.aName} + ${topOverlap.bName}`}
+          </Text>
           <Text allowFontScaling={false} style={s.superSub} numberOfLines={1}>
             {`${topOverlap.shared} shared pick${topOverlap.shared === 1 ? '' : 's'}` +
               (topOverlap.sharedSets.length ? ` · ${topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')}
           </Text>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
 
-      <View style={s.superlative}>
-        <Text allowFontScaling={false} style={s.superLabel}>{spotlight.label.toUpperCase()}</Text>
-        <Text allowFontScaling={false} style={s.superValue} numberOfLines={1}>
-          {spotlight.value}
-        </Text>
-        {spotlight.sub ? <Text allowFontScaling={false} style={s.superSub}>{spotlight.sub}</Text> : null}
-      </View>
+      {spotlight ? (
+        <View style={s.superlative}>
+          <Text allowFontScaling={false} style={s.superLabel}>{spotlight.label.toUpperCase()}</Text>
+          <Text allowFontScaling={false} style={s.superValue} numberOfLines={1}>
+            {spotlight.value}
+          </Text>
+          {spotlight.sub ? <Text allowFontScaling={false} style={s.superSub}>{spotlight.sub}</Text> : null}
+        </View>
+      ) : null}
 
       <View>
         <Text allowFontScaling={false} style={s.superLabel}>SETS YOU SAW TOGETHER</Text>
@@ -66,13 +68,13 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
           seenTogether.map((set) => (
             <View key={set.setId} style={[s.seenRow, { borderBottomColor: C.rule }]}>
               <Text allowFontScaling={false} style={s.seenArtist} numberOfLines={1}>
-                {set.artist || set.setId}
+                {set.artist}
               </Text>
               <Text allowFontScaling={false} style={s.seenCount}>{lovedByLabel(set.count)}</Text>
             </View>
           ))
         ) : (
-          <Text allowFontScaling={false} style={s.empty}>No sets two of you both rated 4 or higher — yet.</Text>
+          <Text allowFontScaling={false} style={s.empty}>{CREW_POSTER_NO_SEEN}</Text>
         )}
       </View>
 

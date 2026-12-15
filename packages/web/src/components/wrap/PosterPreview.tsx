@@ -7,8 +7,11 @@ const DEFAULT_WIDTH = 270;
  * unscaled poster node, so html-to-image captures the real artwork, not the preview.
  * The poster keeps its own dark palette in both themes.
  */
-const PosterPreview = forwardRef<HTMLDivElement, { children: ReactNode; width?: number; label?: string }>(function PosterPreviewInner(
-  { children, width = DEFAULT_WIDTH, label },
+export const POSTER_CAPTION = 'This is the image you will share';
+
+/** `caption` adds the caption under the poster; a poster with no label is aria-hidden, so its caption is too. */
+const PosterPreview = forwardRef<HTMLDivElement, { children: ReactNode; width?: number; label?: string; caption?: boolean }>(function PosterPreviewInner(
+  { children, width = DEFAULT_WIDTH, label, caption = false },
   ref,
 ) {
   const scale = width / 1080;
@@ -23,7 +26,11 @@ const PosterPreview = forwardRef<HTMLDivElement, { children: ReactNode; width?: 
           <div ref={ref}>{children}</div>
         </div>
       </div>
-      <figcaption className="mt-2 text-center text-xs text-text-muted">This is the image you will share</figcaption>
+      {caption && (
+        <figcaption aria-hidden={!label || undefined} className="mt-2 text-center text-xs text-text-muted">
+          {POSTER_CAPTION}
+        </figcaption>
+      )}
     </figure>
   );
 });
