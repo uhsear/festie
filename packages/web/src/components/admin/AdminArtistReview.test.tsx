@@ -252,6 +252,17 @@ describe('AdminArtistReview', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 
+  it('keeps the loaded queue and shows a retry banner when a refetch fails', async () => {
+    svc.fetchArtistReview.mockResolvedValueOnce({ items: [item()], total: 1 });
+    svc.fetchArtistReview.mockRejectedValue(new Error('offline'));
+    svc.approveArtistReview.mockRejectedValue(new Error('409'));
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve Galactic Effect' }));
+    expect(await screen.findByText(/Couldn't refresh the queue/)).toBeInTheDocument();
+    expect(screen.getByText('Galactic Effect')).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load the review queue")).not.toBeInTheDocument();
+  });
+
   it('reports a failed decision and reloads the queue', async () => {
     svc.approveArtistReview.mockRejectedValue(new Error('409'));
     render();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, findNodeHandle, View, Text, ScrollView, TouchableOpacity, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, View, Text, ScrollView, type HostInstance, type ScrollViewInstance } from 'react-native';
+import AppPressable from '../../components/AppPressable';
 import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -274,6 +275,7 @@ export default function FestivalEditScreen() {
   // ── Load (edit only) ──────────────────────────────────────────────────────
   // True once a load has filled the form: a later failed reload keeps the form instead of replacing it.
   const hasLoaded = useRef(false);
+  const resetExpandedDays = useRef(true);
   const load = useCallback(async (): Promise<boolean> => {
     if (!editingId) return true;
     setLoadError(false);
@@ -331,7 +333,11 @@ export default function FestivalEditScreen() {
       setArtistDrafts({});
       artistOrigins.current = {};
       // Long lineups scroll forever: open only a single day, the admin opens the rest.
-      setExpandedDays(new Set(days.length === 1 ? [days[0]!.id] : []));
+      // Later reloads (a return from Preview, Import or Artists) keep the days the admin opened.
+      if (resetExpandedDays.current) {
+        setExpandedDays(new Set(days.length === 1 ? [days[0]!.id] : []));
+        resetExpandedDays.current = false;
+      }
       hasLoaded.current = true;
     } catch {
       if (!hasLoaded.current) setLoadError(true);
@@ -391,7 +397,11 @@ export default function FestivalEditScreen() {
         seenFirstFocus.current = true;
         return;
       }
-      if (isAdmin && editingId && !touchedRef.current) void load();
+      if (isAdmin && editingId && !touchedRef.current) {
+        void load().then((ok) => {
+          if (!ok) setBanner({ text: "Couldn't refresh. What you see may be out of date.", error: true });
+        });
+      }
     }, [isAdmin, editingId, load]),
   );
 
@@ -510,7 +520,7 @@ export default function FestivalEditScreen() {
               <Text style={styles.pickOnWeb}>Pick the artist on the web.</Text>
             ) : null}
             {i > 0 ? (
-              <TouchableOpacity
+              <AppPressable
                 onPress={() =>
                   editArtistNames(
                     dayId,
@@ -526,12 +536,12 @@ export default function FestivalEditScreen() {
               >
                 <Ionicons name="close" size={t.iconSize.sm} color={t.colors.accent.coral} />
                 <Text style={styles.removeBtnText}>Remove</Text>
-              </TouchableOpacity>
+              </AppPressable>
             ) : null}
           </View>
         ))}
         {names.length < MAX_ARTISTS_PER_SET ? (
-          <TouchableOpacity
+          <AppPressable
             onPress={() => editArtistNames(dayId, s, [...names, ''])}
             style={styles.addBtn}
             activeOpacity={0.7}
@@ -540,7 +550,7 @@ export default function FestivalEditScreen() {
           >
             <Ionicons name="add" size={t.iconSize.md} color={t.colors.accent.aqua} />
             <Text style={styles.addBtnText}>Add B2B artist</Text>
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
       </>
     );
@@ -651,6 +661,7 @@ export default function FestivalEditScreen() {
   // the removal summary, and that path needs a recent password check.
   const send = async (payload: Record<string, unknown>, confirmRemovals: boolean) => {
     const savedChanges = changes.total;
+    let scheduleText = '';
     setSaving(true);
     setIssues(NO_ISSUES);
     try {
@@ -660,8 +671,8 @@ export default function FestivalEditScreen() {
           api.put<{ scheduleNotice?: ScheduleNotice } | undefined>(`/admin/festivals/${editingId}`, body);
         const res = confirmRemovals ? await withReauth(run, askReauthPassword) : await run();
         if (confirmRemovals && res === null) return; // password prompt cancelled
-        // Saved changes confirm in the banner (scrolled into view and announced); a schedule notice also gets an alert.
-        if (res?.scheduleNotice) Alert.alert(describeScheduleNotice(res.scheduleNotice));
+        // Saved changes confirm in the banner (scrolled into view and announced); a schedule notice joins that text.
+        if (res?.scheduleNotice) scheduleText = describeScheduleNotice(res.scheduleNotice);
       } else {
         const createdFestival = await api.post<{ id: string }>('/admin/festivals', payload);
         setTouched(false);
@@ -670,11 +681,13 @@ export default function FestivalEditScreen() {
         return;
       }
       setTouched(false);
+      resetExpandedDays.current = true;
       const refreshed = await load();
+      const savedText = `Saved ${plural(savedChanges)}.${scheduleText ? ` ${scheduleText}` : ''}`;
       setBanner(
         refreshed
-          ? { text: `Saved ${plural(savedChanges)}.` }
-          : { text: `Saved ${plural(savedChanges)}. Couldn't refresh the form. Close and reopen it before you edit again.`, error: true },
+          ? { text: savedText }
+          : { text: `${savedText} Couldn't refresh the form. Close and reopen it before you edit again.`, error: true },
       );
     } catch (err: unknown) {
       const summary = removalFromError(err);
@@ -956,7 +969,7 @@ export default function FestivalEditScreen() {
                 Fix these before saving
               </Text>
               {issues.map((issue, i) => (
-                <TouchableOpacity
+                <AppPressable
                   key={`${issue.code}-${i}`}
                   onPress={() => openIssue(issue)}
                   activeOpacity={0.7}
@@ -965,7 +978,7 @@ export default function FestivalEditScreen() {
                   style={styles.issueRow}
                 >
                   <Text style={styles.fieldError}>{issue.message}</Text>
-                </TouchableOpacity>
+                </AppPressable>
               ))}
             </View>
           ) : null}
@@ -990,7 +1003,7 @@ export default function FestivalEditScreen() {
 
           {/* Destructive: delete (edit only) */}
           {editingId ? (
-            <TouchableOpacity
+            <AppPressable
               onPress={openDelete}
               style={styles.deleteBtn}
               activeOpacity={0.7}
@@ -1000,7 +1013,7 @@ export default function FestivalEditScreen() {
             >
               <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
               <Text style={styles.deleteBtnText}>Delete festival</Text>
-            </TouchableOpacity>
+            </AppPressable>
           ) : null}
         </ScrollView>
       </View>
@@ -1019,7 +1032,7 @@ export default function FestivalEditScreen() {
           },
         ]}
       >
-        <TouchableOpacity
+        <AppPressable
           onPress={() => (touched ? setShowCancelConfirm(true) : goBack())}
           style={[styles.actionBtn, styles.cancelBtn]}
           activeOpacity={0.7}
@@ -1028,19 +1041,19 @@ export default function FestivalEditScreen() {
           accessibilityLabel="Cancel"
         >
           <Text style={styles.cancelBtnText}>Cancel</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+        </AppPressable>
+        <AppPressable
           onPress={() => void handleSave()}
           style={[styles.actionBtn, styles.saveBtn, (saving || (!!editingId && changes.total === 0)) && styles.btnDisabled]}
           activeOpacity={0.7}
           disabled={saving || (!!editingId && changes.total === 0)}
           accessibilityRole="button"
-          accessibilityLabel={saveLabel}
+          accessibilityLabel={saving ? 'Saving…' : saveLabel}
         >
           <Text style={styles.saveBtnText} maxFontSizeMultiplier={1.4}>
             {saving ? 'Saving…' : saveLabel}
           </Text>
-        </TouchableOpacity>
+        </AppPressable>
       </View>
 
       <ConfirmDialog

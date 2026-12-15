@@ -349,7 +349,7 @@ export default function AdminArtistReview() {
   let body;
   if (queue.isPending) {
     body = <LoadingState label="Loading the review queue…" />;
-  } else if (queue.isError) {
+  } else if (queue.isError && !queue.data) {
     body = (
       <EmptyState
         illustration="loadError"
@@ -406,6 +406,14 @@ export default function AdminArtistReview() {
     <div className="space-y-4">
       {importSection}
       <section aria-label="Review queue" className="space-y-3">
+        {queue.isError && queue.data ? (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-text-danger">
+            <span>Couldn't refresh the queue. What you see may be out of date.</span>
+            <Button size="sm" variant="secondary" onClick={() => void queue.refetch()}>
+              Retry
+            </Button>
+          </div>
+        ) : null}
         <h2 ref={queueHeading} className="type-heading text-text-primary">Artist review{queue.data ? ` (${queue.data.total})` : ''}</h2>
         <Button size="sm" variant="secondary" onClick={() => setAdminSearch({ tab: 'artists' })}>
           Open the Artists tab

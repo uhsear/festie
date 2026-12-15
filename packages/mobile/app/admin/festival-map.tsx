@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Keyboard,
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  type ScrollViewInstance,
-} from 'react-native';
+import { Keyboard, View, Text, ScrollView, type ScrollViewInstance } from 'react-native';
+import AppPressable from '../../components/AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,7 +41,12 @@ import type { AuthoringMode } from '../../lib/webviewBridge';
 import { colors } from '@festie/shared/tokens';
 import { useTokens } from '../../hooks/useTokens';
 import MapAuthoringPane from '../../components/admin/festival-map/MapAuthoringPane';
-import { UNFINISHED_ZONE_MESSAGE } from '../../components/admin/festival-map/zoneDrawing';
+import {
+  MAP_SAVED_REFRESH_FAILED_MESSAGE,
+  PENDING_COORDINATES_MESSAGE,
+  UNFINISHED_SITEPLAN_MESSAGE,
+  UNFINISHED_ZONE_MESSAGE,
+} from '../../components/admin/festival-map/zoneDrawing';
 import VenueSection from '../../components/admin/festival-map/VenueSection';
 import StageLocationsSection from '../../components/admin/festival-map/StageLocationsSection';
 import ZonesSection from '../../components/admin/festival-map/ZonesSection';
@@ -234,8 +233,10 @@ export default function FestivalMapEditorScreen() {
       const existingSp = extractSiteplan(full.mapConfig ?? null);
       setSiteplanUrl(existingSp?.imageUrl ?? '');
       setSiteplanOpacity(existingSp?.opacity ?? SITEPLAN_DEFAULT_OPACITY);
+      return true;
     } catch {
       setLoadError(true);
+      return false;
     }
   }, [editingId, routeStageId]);
 
@@ -555,6 +556,15 @@ export default function FestivalMapEditorScreen() {
       setFormError(UNFINISHED_ZONE_MESSAGE);
       return;
     }
+    if (draftCorners.length > 0 && draftCorners.length < SITEPLAN_CORNER_COUNT) {
+      setFormError(UNFINISHED_SITEPLAN_MESSAGE);
+      return;
+    }
+    const pendingCoords = venueText.trim() !== '' || Object.values(stageText).some((v) => v.trim() !== '');
+    if (pendingCoords) {
+      setFormError(PENDING_COORDINATES_MESSAGE);
+      return;
+    }
     const payload: Record<string, unknown> = {
       name: detail.name?.trim() || name.trim(),
       location: detail.location?.trim() || '',
@@ -576,10 +586,11 @@ export default function FestivalMapEditorScreen() {
     try {
       await api.put<void>(`/admin/festivals/${editingId}`, payload);
       // Stay on the map: reload so the next save carries the new updatedAt, and let Done be the exit.
-      await load();
+      const reloaded = await load();
       setTouched(false);
       setVenueDirty(false);
-      setFormNotice({ text: 'Map saved.', ok: true });
+      if (reloaded) setFormNotice({ text: 'Map saved.', ok: true });
+      else setFormError(MAP_SAVED_REFRESH_FAILED_MESSAGE);
     } catch (err: unknown) {
       setFormError(mapErrorToUserMessage(err, "Couldn't save the map. Try again."));
     } finally {
@@ -593,7 +604,7 @@ export default function FestivalMapEditorScreen() {
     router.dismissTo({ pathname: '/admin/festival-edit', params: { id: editingId } });
   };
 
-  const headerTitle = 'Edit festival map';
+  const headerTitle = name ? `Map: ${name}` : 'Edit festival map';
 
   // Non-admins never reach the editor (AuthGate also blocks the route).
   if (!isAdmin) {
@@ -631,7 +642,7 @@ export default function FestivalMapEditorScreen() {
     );
   }
 
-  if (loadError) {
+  if (loadError && !detail) {
     return (
       <View style={styles.screen}>
         <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
@@ -650,7 +661,7 @@ export default function FestivalMapEditorScreen() {
 
       {/* The map — half the screen; the toolbar scrolls beneath it. Authoring
           mode follows the armed target; a tap applies to that target. */}
-      <TouchableOpacity
+      <AppPressable
         onPress={() => setMapHidden((v) => !v)}
         style={styles.mapToggle}
         activeOpacity={0.7}
@@ -660,7 +671,7 @@ export default function FestivalMapEditorScreen() {
       >
         <Ionicons name={mapHidden ? 'chevron-down' : 'chevron-up'} size={t.iconSize.sm} color={t.colors.text.secondary} />
         <Text style={styles.mapToggleText}>{mapHidden ? 'Show map' : 'Hide map'}</Text>
-      </TouchableOpacity>
+      </AppPressable>
       {mapHidden ? null : (
       <MapAuthoringPane
         amenityFeatures={amenityFeatures}
@@ -792,7 +803,7 @@ export default function FestivalMapEditorScreen() {
           },
         ]}
       >
-        <TouchableOpacity
+        <AppPressable
           onPress={() => (dirty ? setShowCancelConfirm(true) : goBack())}
           style={[styles.actionBtn, styles.cancelBtn]}
           activeOpacity={0.7}
@@ -801,8 +812,8 @@ export default function FestivalMapEditorScreen() {
           accessibilityLabel={dirty ? 'Cancel' : 'Done'}
         >
           <Text style={styles.cancelBtnText}>{dirty ? 'Cancel' : 'Done'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+        </AppPressable>
+        <AppPressable
           onPress={() => void handleSave()}
           style={[styles.actionBtn, styles.saveBtn, saving && styles.btnDisabled]}
           activeOpacity={0.7}
@@ -813,7 +824,7 @@ export default function FestivalMapEditorScreen() {
           <Text style={styles.saveBtnText} maxFontSizeMultiplier={1.4}>
             {saving ? 'Saving…' : 'Save map'}
           </Text>
-        </TouchableOpacity>
+        </AppPressable>
       </View>
 
       <ConfirmDialog

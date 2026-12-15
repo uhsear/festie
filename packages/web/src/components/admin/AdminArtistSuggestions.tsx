@@ -76,7 +76,7 @@ export default function AdminArtistSuggestions() {
   if (suggestions.isPending) {
     return <LoadingState label="Loading the suggestions…" />;
   }
-  if (suggestions.isError) {
+  if (suggestions.isError && !suggestions.data) {
     return (
       <EmptyState
         illustration="loadError"
@@ -93,6 +93,14 @@ export default function AdminArtistSuggestions() {
   return (
     <div className="space-y-4">
       <section aria-label="Artist suggestions" className="space-y-3">
+        {suggestions.isError && suggestions.data ? (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-text-danger">
+            <span>Couldn't refresh the list. What you see may be out of date.</span>
+            <Button size="sm" variant="secondary" onClick={() => void suggestions.refetch()}>
+              Retry
+            </Button>
+          </div>
+        ) : null}
         <h2 className="type-heading text-text-primary">Artist suggestions ({list.length})</h2>
         <p className="text-sm text-text-muted">
           Until you decide, every festival keeps the artist&apos;s current details. Accepting changes the artist everywhere it plays.

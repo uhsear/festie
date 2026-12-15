@@ -15,6 +15,7 @@ import {
 import { useToast } from '../../lib/toastContext';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
+import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import PromptDialog from '../ui/PromptDialog';
 import { adminKeys } from './adminQueries';
@@ -107,7 +108,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
       <LoadingState label="Loading the queue…" />
     );
   }
-  if (queue.isError) {
+  if (queue.isError && !queue.data) {
     return (
       <EmptyState
         illustration="loadError"
@@ -122,6 +123,14 @@ export default function AdminReviewQueue({ section, queue }: Props) {
 
   return (
     <div className="space-y-4">
+      {queue.isError && queue.data ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-text-danger">
+          <span>Couldn't refresh the queue. What you see may be out of date.</span>
+          <Button size="sm" variant="secondary" onClick={() => void queue.refetch()}>
+            Retry
+          </Button>
+        </div>
+      ) : null}
       {section === 'review' && (
         <section aria-label="Review queue" className="space-y-3">
           <h2 className="type-heading text-text-primary">Review queue ({requests.length})</h2>

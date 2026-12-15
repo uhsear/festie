@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from '../../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { zoneCount, ZONE_PALETTE, type MapZone } from '@festie/shared/utils';
 import type { FestivalMapConfig } from '@festie/shared/types';
@@ -74,7 +75,7 @@ export default function ZonesSection({
           {ZONE_PALETTE.map((preset) => {
             const selected = zoneColor === preset.color;
             return (
-              <TouchableOpacity
+              <AppPressable
                 key={preset.color}
                 onPress={() => {
                   setZoneColor(preset.color);
@@ -90,7 +91,7 @@ export default function ZonesSection({
                 <Text style={styles.paletteLabel} numberOfLines={1}>
                   {preset.label}
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
             );
           })}
         </View>
@@ -100,7 +101,7 @@ export default function ZonesSection({
             <Text style={styles.zonePointCount}>
               {draftVertices.length} {draftVertices.length === 1 ? 'point' : 'points'}
             </Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={undoVertex}
               disabled={draftVertices.length === 0}
               style={[styles.zoneBtn, draftVertices.length === 0 ? styles.btnDisabled : null]}
@@ -109,8 +110,8 @@ export default function ZonesSection({
               accessibilityLabel="Undo last zone point"
             >
               <Text style={styles.zoneBtnText}>Undo</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+            </AppPressable>
+            <AppPressable
               onPress={finishZone}
               disabled={draftVertices.length < 3}
               style={[styles.zoneBtnPrimary, draftVertices.length < 3 ? styles.btnDisabled : null]}
@@ -119,8 +120,8 @@ export default function ZonesSection({
               accessibilityLabel="Finish zone"
             >
               <Text style={styles.zoneBtnPrimaryText}>Finish</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+            </AppPressable>
+            <AppPressable
               onPress={cancelZone}
               style={styles.zoneBtnDanger}
               activeOpacity={0.7}
@@ -128,10 +129,10 @@ export default function ZonesSection({
               accessibilityLabel="Cancel drawing this zone"
             >
               <Text style={styles.zoneBtnDangerText}>Cancel</Text>
-            </TouchableOpacity>
+            </AppPressable>
           </View>
         ) : (
-          <TouchableOpacity
+          <AppPressable
             onPress={startZone}
             style={[styles.armBtn, styles.zoneStartBtn]}
             activeOpacity={0.7}
@@ -139,7 +140,7 @@ export default function ZonesSection({
             accessibilityLabel="Draw a zone"
           >
             <Text style={styles.armBtnText}>Draw a zone</Text>
-          </TouchableOpacity>
+          </AppPressable>
         )}
         {isDrawingZone ? <CoordinateField label="Add point by coordinates" onApply={applyCoordinate} /> : null}
 
@@ -152,7 +153,7 @@ export default function ZonesSection({
               <View style={styles.placedRow}>
                 <View style={[styles.zoneSwatch, { backgroundColor: z.color }]} />
                 <NameInput label={zoneName(z)} value={z.label} onCommit={(v) => renameZoneById(z.id, v)} />
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => armMoveZone(z.id)}
                   style={styles.moveBtn}
                   activeOpacity={0.7}
@@ -161,8 +162,8 @@ export default function ZonesSection({
                   accessibilityLabel={`${moving ? 'Cancel moving' : 'Move'} ${zoneName(z)}`}
                 >
                   <Text style={styles.armBtnText}>{moving ? 'Cancel' : 'Move'}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                </AppPressable>
+                <AppPressable
                   onPress={() => removeZoneById(z.id)}
                   style={styles.miniBtn}
                   activeOpacity={0.7}
@@ -170,7 +171,7 @@ export default function ZonesSection({
                   accessibilityLabel={`Remove ${zoneName(z)}`}
                 >
                   <Ionicons name="close" size={t.iconSize.sm} color={t.colors.accent.coral} />
-                </TouchableOpacity>
+                </AppPressable>
               </View>
               {moving ? <CoordinateField label={`Move ${zoneName(z)} by coordinates`} onApply={applyCoordinate} /> : null}
               </View>

@@ -64,6 +64,7 @@ export interface LabeledTextInputProps {
   multiline?: boolean;
   secureTextEntry?: boolean;
   accessibilityLabel?: string;
+  onSubmitEditing?: () => void;
 }
 
 export function LabeledTextInput({
@@ -80,6 +81,7 @@ export function LabeledTextInput({
   multiline = false,
   secureTextEntry,
   accessibilityLabel,
+  onSubmitEditing,
 }: LabeledTextInputProps) {
   const t = useTokens();
   const styles = useStyles();
@@ -89,7 +91,7 @@ export function LabeledTextInput({
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        style={[styles.input, multiline && styles.inputMultiline, focused && styles.inputFocused]}
+        style={[styles.input, multiline && styles.inputMultiline, focused && styles.inputFocused, error ? styles.inputError : null]}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -101,6 +103,7 @@ export function LabeledTextInput({
         editable={editable}
         multiline={multiline}
         secureTextEntry={secureTextEntry}
+        {...(onSubmitEditing ? { returnKeyType: 'done' as const, onSubmitEditing } : {})}
         {...(secureTextEntry ? { textContentType: 'password' as const, autoComplete: 'current-password' as const } : {})}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -214,7 +217,7 @@ export function ModalSelect({
                 accessibilityLabel={opt.label}
                 accessibilityState={{ selected: isActive }}
               >
-                <Text style={[styles.optionLabel, isActive && styles.optionLabelActive]} numberOfLines={1}>
+                <Text style={[styles.optionLabel, isActive && styles.optionLabelActive]} numberOfLines={2}>
                   {opt.label}
                 </Text>
                 {isActive ? (
