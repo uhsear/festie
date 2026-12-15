@@ -248,6 +248,13 @@ describe('email: sendEmail', () => {
 // ---------------------------------------------------------------------------
 
 describe('email: sendPasswordResetEmail', () => {
+  it('preheader names the action, not the username', async () => {
+    const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
+    await sendPasswordResetEmail({ to: 'p@example.com', username: 'alice', resetUrl: 'https://festie.test/r', config: createMockConfig(), log: createMockLog(), _client: createMockClient(send) });
+    const html = (send.mock.calls as any[])[0].arguments[0].html;
+    assert.ok(/opacity:0">Choose a new password\. This link expires in \d+ minutes?\.<\/span>/.test(html));
+  });
+
   it('returns false when API key is missing (graceful degradation)', async () => {
     const log = createMockLog();
     const result = await sendPasswordResetEmail({
@@ -496,7 +503,7 @@ describe('email: re-engagement senders', () => {
       assert.ok(msg.html.includes(`href="${url}"`));
       assert.ok(msg.html.includes('href="https://festie.test/account"'));
       assert.ok(msg.html.includes('PO Box 1 &amp; Co, Orlando, FL 32801'), 'html escaped');
-      assert.ok(msg.text.includes(`Unsubscribe in one click: ${url}`));
+      assert.ok(msg.text.includes(`Unsubscribe from lineup, crew and Wrap emails in one click: ${url}`));
       assert.ok(msg.text.endsWith('\nPO Box 1 & Co, Orlando, FL 32801'), 'text plain');
     });
 
@@ -639,7 +646,9 @@ describe('email: sendEmailChangeNoticeEmail', () => {
     assert.ok(msg.html.includes(NOT_ME));
     assert.ok(msg.html.includes(resetUrl));
     assert.ok(msg.html.includes('That cancels the change and signs out every device.'));
-    assert.ok(msg.text.includes(`${NOT_ME}: ${resetUrl}`));
+    assert.ok(msg.text.includes(`open this link to set a new password: ${resetUrl}`));
+    assert.ok(!msg.text.includes('button'));
+    assert.ok(msg.html.includes('>Someone asked to change the email on your Festie account.</span>'));
     assert.ok(!msg.html.includes('change your password immediately'));
   });
 
@@ -909,9 +918,12 @@ describe('email: copy, accessibility and reply path', () => {
     await sendWrapReadyEmail({ ...base, userId: 'u2', festivalName: '' });
     const [named, unnamed] = sent();
     assert.equal(sent().length, 2);
-    assert.equal(named.subject, 'EDC: your Festival Wrap is ready');
+    assert.equal(named.subject, 'EDC: your Wrap is ready');
     assert.ok(named.html.includes('Open your Wrap'));
+    assert.ok(named.html.includes('<strong style="color:#') && named.html.includes('>EDC</strong> wrapped up.'));
+    assert.ok(named.text.includes('Your Wrap is ready: top sets, crew superlatives and your numbers.'));
+    assert.ok(!/Festival Wrap/.test(named.html + named.text));
     assert.ok(!/wrap-up|recap/i.test(named.html + named.text));
-    assert.equal(unnamed.subject, 'Your Festival Wrap is ready');
+    assert.equal(unnamed.subject, 'Your Wrap is ready');
   });
 });
