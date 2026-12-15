@@ -38,7 +38,6 @@
     "components/DiscoverRow.tsx",
     "components/FestivalList.tsx",
     "components/FirstRunIntro.tsx",
-    "components/GuestLegalFooter.tsx",
     "components/OfflineReadinessCard.tsx",
     "components/OfflineStatusChip.tsx",
     "components/OtherDayMatches.tsx",
