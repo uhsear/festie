@@ -133,12 +133,24 @@ describe('RouteErrorBoundary', () => {
     expect(console.error).toHaveBeenCalledWith('[route error]', error);
   });
 
+  it('says offline for a network failure while the device is offline', () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    render(<RouteErrorBoundary error={makeApiError('Network request failed', 0, { isNetworkError: true })} reset={vi.fn()} />);
+    expect(screen.getByText("You're offline")).toBeInTheDocument();
+    onLine.mockRestore();
+  });
+
+  it('describes the Retry button in the generic description', () => {
+    render(<RouteErrorBoundary error={new Error('Crash')} reset={vi.fn()} />);
+    expect(screen.getByText('Try again. If it keeps happening, reload the page.')).toBeInTheDocument();
+  });
+
   // ── Network errors ───────────────────────────────────────────────────
 
   it('shows offline message for ApiClientError with isNetworkError', () => {
     const error = makeApiError('Network request failed', 0, { isNetworkError: true });
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    expect(screen.getByText("You're offline")).toBeInTheDocument();
+    expect(screen.getByText("Can't reach Festie")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
     // No "Back to the schedule" button for network errors
     expect(screen.queryByRole('button', { name: /back to the schedule/i })).not.toBeInTheDocument();
@@ -147,13 +159,13 @@ describe('RouteErrorBoundary', () => {
   it('shows offline message for TypeError with "Failed to fetch"', () => {
     const error = new TypeError('Failed to fetch');
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    expect(screen.getByText("You're offline")).toBeInTheDocument();
+    expect(screen.getByText("Can't reach Festie")).toBeInTheDocument();
   });
 
   it('shows offline message for ApiClientError with status 0', () => {
     const error = makeApiError('Network request failed', 0);
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    expect(screen.getByText("You're offline")).toBeInTheDocument();
+    expect(screen.getByText("Can't reach Festie")).toBeInTheDocument();
   });
 
   // ── 404 errors ───────────────────────────────────────────────────────

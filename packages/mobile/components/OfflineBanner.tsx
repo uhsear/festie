@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, Alert, AccessibilityInfo, AppState, Platform, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Alert, AccessibilityInfo, AppState, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -10,7 +10,7 @@ import * as offlineQueue from '@festie/shared/services/offlineQueue';
 import { useSocketDownCue, SOCKET_DOWN_COPY } from '@festie/shared/hooks/useSocketDownCue';
 import { failedBarText, offlineBarText, timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
-import { ModalToastHost } from './Toaster';
+import SheetShell from './SheetShell';
 
 // Sheet rows only (not a top bar): room for the failure reason and its next step.
 const FAILED_META_LINES = 4;
@@ -205,8 +205,10 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
         >
           <Ionicons name="warning" size={t.iconSize.compact} color={t.colors.bg.primary} />
           <Text style={styles.text}>
-            {failedText}. Review
+            {failedText}.
           </Text>
+          {/* Its own element, so large text truncates the count and never the tap cue. */}
+          <Text style={styles.reviewCue}>Review</Text>
           <Ionicons name="chevron-forward" size={t.iconSize.compact} color={t.colors.bg.primary} />
         </TouchableOpacity>
       );
@@ -263,93 +265,70 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
     <>
       {renderBar()}
 
-      <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={() => setSheetOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <TouchableOpacity
-            style={styles.modalDismissArea}
-            activeOpacity={1}
-            onPress={() => setSheetOpen(false)}
-            // The header X is the named Close; the scrim stays out of the screen-reader order.
-            accessible={false}
-            importantForAccessibility="no"
-          />
-          <View
-            style={[styles.sheet, { paddingBottom: insets.bottom + t.spacing[3] }]}
-            accessibilityViewIsModal
-          >
-            <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle} accessibilityRole="header">
-                {failedCount} change{failedCount === 1 ? '' : 's'} couldn&apos;t sync
-              </Text>
-              <TouchableOpacity
-                onPress={() => setSheetOpen(false)}
-                accessibilityRole="button"
-                accessibilityLabel="Close"
-                style={styles.dismiss}
-              >
-                <Ionicons name="close" size={t.iconSize.md} color={t.colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.sheetList}>
-              {failedSync.map((item) => (
-                <View key={item.clientId} style={[styles.failedRow, stackActions && styles.failedRowStacked]}>
-                  <View style={styles.failedInfo}>
-                    <Text style={styles.failedLabel} numberOfLines={FAILED_LABEL_LINES}>
-                      {item.label}
-                    </Text>
-                    <Text style={styles.failedMeta} numberOfLines={FAILED_META_LINES}>
-                      <Text style={styles.failedError}>{item.error}</Text> · {timeAgo(item.at)}
-                    </Text>
-                  </View>
-                  <View style={styles.rowActions}>
-                    <TouchableOpacity
-                      onPress={() => void retry([item])}
-                      disabled={retrying}
-                      style={[styles.retryBtn, retrying && styles.disabledBtn]}
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: retrying }}
-                      accessibilityLabel={`Retry ${item.label}`}
-                    >
-                      <Text style={styles.retryText}>{retrying ? 'Retrying…' : 'Retry'}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => confirmDismissOne(item)}
-                      style={styles.dismissBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Dismiss ${item.label}`}
-                    >
-                      <Text style={styles.dismissText}>Dismiss</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              ))}
-            </ScrollView>
-
-            <View style={styles.sheetFooter}>
-              <TouchableOpacity
-                onPress={confirmDismissAll}
-                style={styles.dismissBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Dismiss all"
-              >
-                <Text style={styles.dismissText}>Dismiss all</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => void retry([...failedSync])}
-                disabled={retrying}
-                style={[styles.retryBtn, retrying && styles.disabledBtn]}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: retrying }}
-                accessibilityLabel="Retry all"
-              >
-                <Text style={styles.retryText}>{retrying ? 'Retrying…' : 'Retry all'}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+      {/* SheetShell owns the scrim, the one named Close (grabber), safe-area padding and the toast host. */}
+      <SheetShell visible={sheetOpen} onClose={() => setSheetOpen(false)} backdropLabel="Close" maxHeight="70%">
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle} accessibilityRole="header">
+            {failedCount} change{failedCount === 1 ? '' : 's'} couldn&apos;t sync
+          </Text>
         </View>
-        {sheetOpen ? <ModalToastHost /> : null}
-      </Modal>
+
+        <ScrollView style={styles.sheetList}>
+          {failedSync.map((item) => (
+            <View key={item.clientId} style={[styles.failedRow, stackActions && styles.failedRowStacked]}>
+              <View style={styles.failedInfo}>
+                <Text style={styles.failedLabel} numberOfLines={FAILED_LABEL_LINES}>
+                  {item.label}
+                </Text>
+                <Text style={styles.failedMeta} numberOfLines={FAILED_META_LINES}>
+                  <Text style={styles.failedError}>{item.error}</Text> · {timeAgo(item.at)}
+                </Text>
+              </View>
+              <View style={styles.rowActions}>
+                <TouchableOpacity
+                  onPress={() => void retry([item])}
+                  disabled={retrying}
+                  style={[styles.retryBtn, retrying && styles.disabledBtn]}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: retrying }}
+                  accessibilityLabel={`Retry ${item.label}`}
+                >
+                  <Text style={styles.retryText}>{retrying ? 'Retrying…' : 'Retry'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => confirmDismissOne(item)}
+                  style={styles.dismissBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Dismiss ${item.label}`}
+                >
+                  <Text style={styles.dismissText}>Dismiss</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+
+        <View style={styles.sheetFooter}>
+          <TouchableOpacity
+            onPress={confirmDismissAll}
+            style={styles.dismissBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss all"
+          >
+            <Text style={styles.dismissText}>Dismiss all</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => void retry([...failedSync])}
+            disabled={retrying}
+            style={[styles.retryBtn, retrying && styles.disabledBtn]}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: retrying }}
+            accessibilityLabel="Retry all"
+          >
+            <Text style={styles.retryText}>{retrying ? 'Retrying…' : 'Retry all'}</Text>
+          </TouchableOpacity>
+        </View>
+      </SheetShell>
     </>
   );
 }
@@ -393,6 +372,11 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.bg.primary,
     flex: 1,
   },
+  reviewCue: {
+    ...typeStyle('caption', 700),
+    color: t.colors.bg.primary,
+    flexShrink: 0,
+  },
   syncNow: {
     minHeight: 44,
     paddingHorizontal: t.spacing[2],
@@ -402,33 +386,8 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 700),
     color: t.colors.bg.primary,
   },
-  dismiss: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // ── Failed-items modal ──────────────────────────────────────────
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: t.colors.shade[9], // modal scrim (rgba(0,0,0,0.45))
-  },
-  modalDismissArea: {
-    flex: 1,
-  },
-  sheet: {
-    backgroundColor: t.colors.bg.secondary,
-    borderTopLeftRadius: t.radii.lg,
-    borderTopRightRadius: t.radii.lg,
-    paddingHorizontal: t.spacing[4],
-    paddingTop: t.spacing[3],
-    maxHeight: '70%',
-  },
+  // ── Failed-items sheet (chrome comes from SheetShell) ───────────────
   sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingBottom: t.spacing[2],
     borderBottomWidth: 1,
     borderBottomColor: t.colors.border.default,
@@ -439,7 +398,8 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
   },
   sheetList: {
-    marginVertical: t.spacing[2],
+    flexGrow: 0,
+    flexShrink: 1,
   },
   failedRow: {
     flexDirection: 'row',

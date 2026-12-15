@@ -28,7 +28,7 @@ describe('empty and error states', () => {
   });
   it('uses the web generic-error heading and reassures', () => {
     const src = read('components/ErrorBoundary.tsx');
-    expect(src).toContain('Something broke');
+    expect(src).toContain('describeError(error, { offline })');
     expect(src).not.toContain('unexpected error occurred');
     expect(src).not.toContain('Your picks are saved on this device.');
   });
@@ -47,5 +47,29 @@ describe('offline bars and boot overlay', () => {
     const boot = read('components/BootOverlay.tsx');
     expect(boot).toContain("'Festie, loading'");
     expect(boot).toContain('accessibilityRole="progressbar"');
+  });
+});
+
+describe('design sweep R4 shell errors and overlays', () => {
+  it('classifies boundary errors through the shared describeError, offline-aware', () => {
+    const src = read('components/ErrorBoundary.tsx');
+    expect(src).toContain("from '@festie/shared/utils'");
+    expect(src).toContain('s.offlineMode');
+  });
+  it('builds the failed-sync sheet on SheetShell with one Close', () => {
+    const bar = read('components/OfflineBanner.tsx');
+    expect(bar).toContain('<SheetShell');
+    expect(bar).not.toContain('<Modal');
+    expect(bar).not.toContain('ModalToastHost');
+    expect(bar.match(/accessibilityLabel="Close"/g)).toBeNull();
+    expect(bar.match(/backdropLabel="Close"/g)).toHaveLength(1);
+  });
+  it('keeps the Review cue out of the truncated failed-bar text', () => {
+    expect(read('components/OfflineBanner.tsx')).toContain('<Text style={styles.reviewCue}>Review</Text>');
+  });
+  it('caps toast width and drops the tab-bar clearance off the tabs', () => {
+    const src = read('components/Toaster.tsx');
+    expect(src).toContain('maxWidth: TOAST_MAX_WIDTH');
+    expect(src).toContain("useSegments()[0] === '(tabs)'");
   });
 });
