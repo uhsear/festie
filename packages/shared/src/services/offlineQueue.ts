@@ -523,8 +523,10 @@ export async function drainQueue(): Promise<DrainResult> {
         if (outcome === 'rate-limited') {
           // Transient: wait out Retry-After, no retry consumed (7-day age-out still bounds it).
           const waitMs = parseRetryAfterMs((err as { retryAfter?: number | string | null }).retryAfter) ?? DEFAULT_RATE_LIMIT_WAIT_MS;
-          await patchQueued(m.clientId, { notBefore: Date.now() + waitMs });
-          defer(Date.now() + waitMs);
+          // One clock read: the reported deadline must equal the stored notBefore that later passes report.
+          const notBefore = Date.now() + waitMs;
+          await patchQueued(m.clientId, { notBefore });
+          defer(notBefore);
           unsent.add(m.clientId);
         } else if (outcome === 'hold-network' || outcome === 'hold-edge') {
           // Weak signal, not a server verdict (an edge 5xx means the origin is down): keep the

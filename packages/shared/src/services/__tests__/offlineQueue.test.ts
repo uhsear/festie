@@ -389,6 +389,9 @@ describe('offlineQueue', () => {
     it('reports a rate-limited entry as deferred and a concurrent call as busy', async () => {
       seed([makeMutation({ clientId: 'a' })]);
       vi.mocked(api.put).mockRejectedValue(Object.assign(new ApiClientError('Slow down', 429), { retryAfter: '60' }));
+      // Every clock read moves 1 ms, so a deadline recomputed from Date.now() cannot match the stored one.
+      let tick = Date.now();
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => ++tick);
       const first = drainQueue();
       const concurrent = await drainQueue();
       expect(concurrent).toEqual({ busy: true, deferredUntil: null });
@@ -396,10 +399,12 @@ describe('offlineQueue', () => {
       expect(result.busy).toBe(false);
       expect(result.deferredUntil).toBeGreaterThan(Date.now() + 50_000);
       // Entry still waits out its window: the next pass defers it again without sending.
+      expect(readPersisted()[0]!.notBefore).toBe(result.deferredUntil);
       expect((await drainQueue()).deferredUntil).toBe(result.deferredUntil);
       expect(syncNowCopy(concurrent)).toBe('Already syncing. Hang on.');
       expect(syncNowCopy({ busy: false, deferredUntil: Date.now() + 30_000 })).toMatch(/Retrying in 30 seconds\. Your changes are safe\./);
       expect(syncNowCopy({ busy: false, deferredUntil: null })).toMatch(/Still can't reach the server/);
+      clock.mockRestore();
     });
 
     it('holds a child of a create that failed transiently, then replays it against the real id', async () => {
