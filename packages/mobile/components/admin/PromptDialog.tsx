@@ -16,6 +16,8 @@ export interface PromptDialogProps {
   required?: boolean;
   destructive?: boolean;
   maxLength?: number;
+  /** Shown under the field. The typed value stays: it resets only when `visible` flips on. */
+  error?: string | null;
   onConfirm: (value: string) => void;
   onCancel: () => void;
 }
@@ -34,6 +36,7 @@ export default function PromptDialog({
   required = false,
   destructive = false,
   maxLength = 500,
+  error,
   onConfirm,
   onCancel,
 }: PromptDialogProps) {
@@ -52,7 +55,7 @@ export default function PromptDialog({
           {title}
         </Text>
         {message ? <Text style={styles.message}>{message}</Text> : null}
-        <LabeledTextInput label={label} value={value} onChangeText={setValue} placeholder={placeholder} maxLength={maxLength} multiline />
+        <LabeledTextInput label={label} value={value} onChangeText={setValue} placeholder={placeholder} maxLength={maxLength} error={error} multiline />
         <View style={styles.actions}>
           <AppPressable style={[styles.button, styles.cancelButton]} onPress={onCancel} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Cancel">
             <Text style={styles.cancelLabel}>Cancel</Text>

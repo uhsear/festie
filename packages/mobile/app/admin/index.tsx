@@ -473,7 +473,7 @@ export default function AdminScreen() {
           }
         >
           {envLabel ? (
-            <View style={styles.envBand} accessibilityRole="text">
+            <View style={styles.envBand} accessible accessibilityRole="text">
               <Text style={styles.envBandText}>
                 {envLabel} environment. Changes here do not reach festie.us.
               </Text>
@@ -740,7 +740,6 @@ export default function AdminScreen() {
                   <View
                     key={f.id}
                     style={[styles.row, i < archived.length - 1 && styles.rowDivider]}
-                    accessibilityLabel={`Archived festival: ${f.name}`}
                   >
                     <View style={styles.rowBody}>
                       <Text style={styles.rowTitle} numberOfLines={1}>
@@ -776,6 +775,7 @@ export default function AdminScreen() {
                 <View
                   key={a.id ?? i}
                   style={[styles.row, styles.rowDivider]}
+                  accessible
                   accessibilityRole="text"
                   accessibilityLabel={`${auditActionLabel(a.action)}${a.status !== 'success' ? ' (failed)' : ''} by ${a.actorUsername ?? 'System'}, ${timeAgoFromIso(a.createdAt)}`}
                 >
@@ -871,6 +871,7 @@ export default function AdminScreen() {
           <View style={styles.card}>
             <View
               style={[styles.row, healthRows.length > 0 && styles.rowDivider]}
+              accessible
               accessibilityRole="text"
               accessibilityLabel={healthSummary.text}
             >
@@ -911,6 +912,7 @@ export default function AdminScreen() {
                   <View
                     key={row.label}
                     style={[styles.row, stacked && styles.rowStacked, i < healthRows.length - 1 && styles.rowDivider]}
+                    accessible
                     accessibilityRole="text"
                     accessibilityLabel={`${row.label}: ${row.value}`}
                   >

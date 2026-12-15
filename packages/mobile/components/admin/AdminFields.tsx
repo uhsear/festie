@@ -303,7 +303,7 @@ export function HexColorField({ label, accessibilityLabel, value, onChangeText, 
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.hexRow}>
-        <View style={[styles.swatchPreview, { backgroundColor: previewColor }]} accessibilityLabel="Selected color preview" />
+        <View style={[styles.swatchPreview, { backgroundColor: previewColor }]} accessible accessibilityLabel="Selected color preview" />
         <TextField
           style={[styles.fieldInput, styles.hexInput]}
           invalid={!!shownError}
@@ -366,6 +366,8 @@ export interface DateTimeFieldProps {
   onChangeText: (text: string) => void;
   hint?: string;
   editable?: boolean;
+  /** Lets a screen scroll to this field and move focus to it. Android has no focusable input, so it takes the field View; iOS takes the text input. */
+  fieldRef?: Ref<HostInstance>;
 }
 
 type PickerKind = 'date' | 'time';
@@ -379,6 +381,7 @@ function AndroidPickerField({
   hint,
   editable,
   error,
+  fieldRef,
 }: DateTimeFieldProps & { kind: PickerKind; error: string | null }) {
   const styles = useStyles();
   const isBlank = value.trim() === '';
@@ -398,7 +401,7 @@ function AndroidPickerField({
   };
 
   return (
-    <View style={styles.field}>
+    <View ref={fieldRef} style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.pickerRow}>
         <AppPressable
@@ -440,6 +443,7 @@ function IosPickerField({
   hint,
   editable,
   error,
+  fieldRef,
 }: DateTimeFieldProps & { kind: PickerKind; error: string | null }) {
   const t = useTokens();
   const styles = useStyles();
@@ -453,6 +457,7 @@ function IosPickerField({
       <Text style={styles.label}>{label}</Text>
       <View style={styles.pickerRow}>
         <TextField
+          inputRef={fieldRef as Ref<ComponentRef<typeof TextInput>>}
           style={[styles.fieldInput, styles.pickerBox]}
           invalid={!!error}
           value={value}
@@ -496,7 +501,7 @@ function IosPickerField({
   );
 }
 
-export function DateField({ label, accessibilityLabel, value, onChangeText, hint, editable = true }: DateTimeFieldProps) {
+export function DateField({ label, accessibilityLabel, value, onChangeText, hint, editable = true, fieldRef }: DateTimeFieldProps) {
   const showError = !isTbaFallback(value) && !isValidDate(value);
   const Field = Platform.OS === 'android' ? AndroidPickerField : IosPickerField;
   return (
@@ -508,6 +513,7 @@ export function DateField({ label, accessibilityLabel, value, onChangeText, hint
       onChangeText={onChangeText}
       hint={hint}
       editable={editable}
+      fieldRef={fieldRef}
       error={showError ? DATE_ERROR : null}
     />
   );
@@ -526,6 +532,7 @@ export function TimeField({
   onChangeText,
   hint,
   editable = true,
+  fieldRef,
   required = false,
   errorText = 'Use HH:MM (24h), or leave blank / “TBA”.',
 }: TimeFieldProps) {
@@ -540,6 +547,7 @@ export function TimeField({
       onChangeText={onChangeText}
       hint={hint}
       editable={editable}
+      fieldRef={fieldRef}
       error={showError ? errorText : null}
     />
   );

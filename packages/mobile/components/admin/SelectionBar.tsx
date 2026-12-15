@@ -31,7 +31,6 @@ export default function SelectionBar({ count, actionLabel, onAction, onClear, bu
     <View
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}
       accessibilityRole="toolbar"
-      accessibilityLabel="Selection"
     >
       <View style={styles.row}>
         <Text style={styles.count} accessibilityLiveRegion="polite">

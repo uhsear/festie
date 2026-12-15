@@ -255,7 +255,7 @@ export default function FestivalArtistsScreen() {
 
         <LabeledTextInput label="Find an artist" value={nameFilter} onChangeText={setNameFilter} placeholder="Artist name" autoCapitalize="none" />
 
-        <View style={styles.toolbar} accessibilityRole="radiogroup" accessibilityLabel="Show artists">
+        <View style={styles.toolbar} accessibilityRole="radiogroup">
           {SHOW_OPTIONS.map(({ key, label }) => (
             <AppPressable
               key={key}
@@ -264,6 +264,7 @@ export default function FestivalArtistsScreen() {
               activeOpacity={0.7}
               accessibilityRole="radio"
               accessibilityState={{ checked: show === key }}
+              accessibilityLabel={`Show artists: ${label}`}
             >
               <Text style={[styles.chipText, show === key ? styles.chipTextActive : null]}>{label}</Text>
             </AppPressable>
