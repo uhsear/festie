@@ -11,6 +11,7 @@ export default function StatChip({
   icon,
   active,
   danger,
+  unit = 'picks',
   onPress,
 }: {
   label: string;
@@ -19,6 +20,8 @@ export default function StatChip({
   icon?: keyof typeof Ionicons.glyphMap;
   active: boolean;
   danger?: boolean;
+  /** Noun the screen reader says after the count. */
+  unit?: string;
   onPress: () => void;
 }) {
   const t = useTokens();
@@ -31,7 +34,7 @@ export default function StatChip({
       activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      accessibilityLabel={`${label}, ${count}`}
+      accessibilityLabel={`Filter: ${label}, ${count} ${unit}`}
     >
       {icon ? (
         <Ionicons name={icon} size={t.iconSize.xs} color={color ?? t.colors.text.muted} />

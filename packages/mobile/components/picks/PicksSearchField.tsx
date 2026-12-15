@@ -7,11 +7,13 @@ import { useStyles } from './styles';
 interface PicksSearchFieldProps {
   search: string;
   setSearch: (q: string) => void;
+  planList?: 'reminders' | 'notes' | null;
 }
 
 export default function PicksSearchField({
   search,
   setSearch,
+  planList,
 }: PicksSearchFieldProps) {
   const styles = useStyles();
   const t = useTokens();
@@ -25,13 +27,13 @@ export default function PicksSearchField({
     style={styles.searchInput}
     value={search}
     onChangeText={setSearch}
-    placeholder="Filter picks by artist or stage"
+    placeholder="Search artist or stage"
     placeholderTextColor={t.colors.text.placeholder}
     autoCapitalize="none"
     autoCorrect={false}
     autoFocus={search.length === 0}
     returnKeyType="search"
-    accessibilityLabel="Filter my picks"
+    accessibilityLabel={planList === 'reminders' ? 'Search reminders' : planList === 'notes' ? 'Search notes' : 'Filter my picks'}
   />
   {search.length > 0 ? (
     <TouchableOpacity

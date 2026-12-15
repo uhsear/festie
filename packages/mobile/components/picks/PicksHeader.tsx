@@ -7,7 +7,6 @@ import GuestPicksBanner from '../GuestPicksBanner';
 import CrewSuggestionStrip from '../CrewSuggestionStrip';
 import RateNightBanner from '../RateNightBanner';
 import LockscreenStaleBanner from '../LockscreenStaleBanner';
-import OfflineReadinessCard from '../OfflineReadinessCard';
 import ClashCards from '../ClashCards';
 import MarkedNoSet from '../MarkedNoSet';
 import type { Dispatch, ReactElement, SetStateAction } from 'react';
@@ -16,14 +15,12 @@ import type { Festival, User } from '@festie/shared/types';
 import type { ConflictGroup } from '@festie/shared/utils';
 
 interface PicksHeaderProps {
-  bulkPanel: ReactElement | null;
   calendarButton: ReactElement;
   conflictGroups: ConflictGroup[];
   controlsRow: ReactElement | null;
   currentFestival: Festival | null;
   days: { index: number; date: string; label?: string; }[];
   handleSharePicks: () => void;
-  listenSection: ReactElement | null;
   noPicks: boolean;
   orderRow: ReactElement | null;
   pickCount: number;
@@ -35,14 +32,12 @@ interface PicksHeaderProps {
 }
 
 export default function PicksHeader({
-  bulkPanel,
   calendarButton,
   conflictGroups,
   controlsRow,
   currentFestival,
   days,
   handleSharePicks,
-  listenSection,
   noPicks,
   orderRow,
   pickCount,
@@ -82,6 +77,8 @@ export default function PicksHeader({
       disabled={!currentFestival}
       activeOpacity={0.8}
       accessibilityRole="button"
+      accessibilityLabel={COPY.picks.share}
+      accessibilityHint={user ? undefined : 'Sign in required'}
       accessibilityState={{ disabled: !currentFestival }}
     >
       <Ionicons name="share-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
@@ -90,11 +87,6 @@ export default function PicksHeader({
       </Text>
     </TouchableOpacity>
   </View>
-  {currentFestival && (
-    <View style={styles.offlineCard}>
-      <OfflineReadinessCard festivalId={currentFestival.id} />
-    </View>
-  )}
   {summaryRow}
   {controlsRow}
   {orderRow}
@@ -106,8 +98,6 @@ export default function PicksHeader({
   <View onLayout={(e) => setClashY(e.nativeEvent.layout.y)}>
     <ClashCards groups={conflictGroups} days={days} />
   </View>
-  {bulkPanel}
-  {listenSection}
 </View>
   );
 }

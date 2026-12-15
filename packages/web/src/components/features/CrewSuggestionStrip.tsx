@@ -107,7 +107,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
           const set = nudge.set;
           const dn = artistDisplayName(set, b2bSeparator);
           const stageColor = getStageColor(set.stageId);
-          const stageName = getStageName(set.stageId) || set.stageName || 'Stage';
+          const stageName = getStageName(set.stageId) || set.stageName || '';
           // Going-count phrasing, e.g. "3 going — 2 must, 1 want".
           const breakdown = buildOverlapBreakdown(nudge.backers);
           // Feed the avatar cluster the same priority-grouped shape SetCard uses.
@@ -123,9 +123,11 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
                 <div className="break-words text-sm font-bold text-text-primary">
                   <ArtistName set={set} separator={b2bSeparator} />
                 </div>
-                <div className="mt-1">
-                  <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} />
-                </div>
+                {stageName && (
+                  <div className="mt-1">
+                    <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} />
+                  </div>
+                )}
                 <div className="mt-1 flex items-center gap-2">
                   <CrewOverlapAvatars friends={friends} artistName={dn} />
                   <span className="text-xs text-text-muted">{goingLabel(nudge.count, breakdown)}</span>

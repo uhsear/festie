@@ -7,6 +7,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import type { Dispatch, SetStateAction } from 'react';
+import { useUIStore } from '@festie/shared/stores';
 import { useStyles } from './styles';
 import type { ListenDay } from '@festie/shared/utils';
 
@@ -55,7 +56,9 @@ export default function PicksListenSection({
               {row.spotifyUrl ? (
                 <TouchableOpacity
                   style={styles.listenLinkHit}
-                  onPress={() => Linking.openURL(row.spotifyUrl as string).catch(() => {})}
+                  onPress={() => Linking.openURL(row.spotifyUrl as string).catch(() =>
+                    useUIStore.getState().showToast('Couldn’t open Spotify.', { kind: 'error' }),
+                  )}
                   accessibilityRole="link"
                   accessibilityLabel={`Open ${row.name} in Spotify`}
                 >

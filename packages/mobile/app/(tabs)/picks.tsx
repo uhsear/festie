@@ -75,6 +75,7 @@ import PicksNoFestivalState from '../../components/picks/PicksNoFestivalState';
 import Separator from '../../components/picks/Separator';
 import PicksSkeleton from '../../components/picks/PicksSkeleton';
 import { useStyles } from '../../components/picks/styles';
+import OfflineReadinessCard from '../../components/OfflineReadinessCard';
 
 /**
  * A flattened list row: a collapsible group header, a sub-group header, or a
@@ -188,34 +189,6 @@ export default function PicksScreen() {
   const [myDayMode, setMyDayMode] = useState(false);
   const [planList, setPlanList] = useState<PlanListKind | null>(null);
 
-  // Android Back closes transient inline modes before it leaves the tab, like the
-  // Lineup tab. useFocusEffect matters because native tabs keep screens mounted.
-  useFocusEffect(
-    useCallback(() => {
-      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (searchOpen) {
-          setSearch('');
-          setSearchOpen(false);
-          return true;
-        }
-        if (bulkOpen) {
-          setBulkOpen(false);
-          return true;
-        }
-        if (planList) {
-          setPlanList(null);
-          return true;
-        }
-        if (myDayMode) {
-          setMyDayMode(false);
-          return true;
-        }
-        return false;
-      });
-      return () => subscription.remove();
-    }, [searchOpen, bulkOpen, planList, myDayMode, setSearch]),
-  );
-
   const clashBadges = useMemo(
     () => clashBadgeBySetId(conflictGroups.flatMap((g) => g.pairs), separator),
     [conflictGroups, separator],
@@ -236,6 +209,34 @@ export default function PicksScreen() {
       : planList === 'notes' && noteItems.length > 0
         ? 'notes'
         : null;
+
+  // Android Back closes transient inline modes before it leaves the tab, like the
+  // Lineup tab. useFocusEffect matters because native tabs keep screens mounted.
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (searchOpen) {
+          setSearch('');
+          setSearchOpen(false);
+          return true;
+        }
+        if (bulkOpen) {
+          setBulkOpen(false);
+          return true;
+        }
+        if (activePlanList) {
+          setPlanList(null);
+          return true;
+        }
+        if (myDayMode) {
+          setMyDayMode(false);
+          return true;
+        }
+        return false;
+      });
+      return () => subscription.remove();
+    }, [searchOpen, bulkOpen, activePlanList, myDayMode, setSearch]),
+  );
 
   const listRows = useMemo<Row[]>(() => {
     if (activePlanList) {
@@ -507,7 +508,7 @@ export default function PicksScreen() {
           <PlanListRow
             item={item.item}
             listKind={item.listKind}
-            stageName={getStageName(item.item.set.stageId) || 'Stage'}
+            stageName={getStageName(item.item.set.stageId) || ''}
             b2bSeparator={separator}
             onPress={() => router.push(`/set/${item.item.set.id}`)}
           />
@@ -519,7 +520,7 @@ export default function PicksScreen() {
       return (
         <SetCardMobile
           set={item.set}
-          stageName={getStageName(item.set.stageId) || 'Stage'}
+          stageName={getStageName(item.set.stageId) || ''}
           stageColor={safeStageColor(getStageColor(item.set.stageId), t.colors.text.muted)}
           myPick={getMyPick(item.set.id)}
           onPickChange={(priority) => handlePickChange(item.set, priority)}
@@ -642,7 +643,7 @@ export default function PicksScreen() {
     ) : null;
 
   const controlsRow =
-    hasPlan ? (
+    stats.total > 0 ? (
       <PicksControlsRow
         activePlanList={activePlanList}
         groupMode={groupMode}
@@ -668,6 +669,7 @@ export default function PicksScreen() {
       <PicksSearchField
         search={search}
         setSearch={setSearch}
+        planList={activePlanList}
       />
     ) : null;
 
@@ -728,14 +730,12 @@ export default function PicksScreen() {
   }, [refreshErrorText]);
 
   const picksHeader = <PicksHeader
-    bulkPanel={bulkPanel}
     calendarButton={calendarButton}
     conflictGroups={conflictGroups}
     controlsRow={controlsRow}
     currentFestival={currentFestival}
     days={days}
     handleSharePicks={handleSharePicks}
-    listenSection={listenSection}
     noPicks={noPicks}
     orderRow={orderRow}
     pickCount={stats.total}
@@ -745,6 +745,19 @@ export default function PicksScreen() {
     summaryRow={summaryRow}
     user={user}
   />;
+
+  // Below the rows, as on web: the first pick stays on screen.
+  const picksFooter = (
+    <View>
+      {currentFestival && (
+        <View style={styles.offlineCard}>
+          <OfflineReadinessCard festivalId={currentFestival.id} />
+        </View>
+      )}
+      {bulkPanel}
+      {listenSection}
+    </View>
+  );
 
   const refreshControl = (
     <RefreshControl
@@ -813,6 +826,7 @@ export default function PicksScreen() {
         contentContainerStyle={listContentStyle}
         contentInsetAdjustmentBehavior="automatic"
         ListHeaderComponent={picksHeader}
+        ListFooterComponent={picksFooter}
         ListEmptyComponent={emptyComponent}
         ItemSeparatorComponent={Separator}
         refreshControl={refreshControl}
