@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   amenityGlyph,
@@ -7,6 +7,7 @@ import {
   humanizeAmenityType,
 } from '@festie/shared/utils';
 import type { AmenityType, FestivalMapConfig } from '@festie/shared/types';
+import AppPressable from '../../AppPressable';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
 import { useTokens } from '../../../hooks/useTokens';
@@ -63,7 +64,7 @@ export default function AmenitiesSection({
             const { glyph, color } = amenityGlyph(type);
             const isArmed = armed?.kind === 'amenity' && armed.amenityType === type;
             return (
-              <TouchableOpacity
+              <AppPressable
                 key={type}
                 onPress={() => armAmenity(type)}
                 style={[styles.paletteItem, isArmed ? { borderColor: color, borderWidth: 2 } : null]}
@@ -78,7 +79,7 @@ export default function AmenitiesSection({
                 <Text style={styles.paletteLabel} numberOfLines={1}>
                   {humanizeAmenityType(type)}
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
             );
           })}
         </View>
@@ -106,7 +107,7 @@ export default function AmenitiesSection({
                     value={f.properties.label}
                     onCommit={(v) => renameAmenityById(f.properties.id, v)}
                   />
-                  <TouchableOpacity
+                  <AppPressable
                     onPress={() => armMoveAmenity(f.properties.id)}
                     style={styles.moveBtn}
                     activeOpacity={0.7}
@@ -115,8 +116,8 @@ export default function AmenitiesSection({
                     accessibilityLabel={`${moving ? 'Cancel moving' : 'Move'} ${name}`}
                   >
                     <Text style={styles.armBtnText}>{moving ? 'Cancel' : 'Move'}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
+                  </AppPressable>
+                  <AppPressable
                     onPress={() => removeAmenityById(f.properties.id)}
                     style={styles.miniBtn}
                     activeOpacity={0.7}
@@ -124,7 +125,7 @@ export default function AmenitiesSection({
                     accessibilityLabel={`Remove ${name}`}
                   >
                     <Ionicons name="close" size={t.iconSize.sm} color={t.colors.accent.coral} />
-                  </TouchableOpacity>
+                  </AppPressable>
                 </View>
                 {moving ? <CoordinateField label={`Move ${name} by coordinates`} onApply={applyCoordinate} /> : null}
                 </View>

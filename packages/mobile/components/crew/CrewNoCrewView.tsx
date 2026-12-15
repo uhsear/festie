@@ -8,10 +8,11 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { MAX_FONT_SCALE } from '../../hooks/useTokens';
 import ScreenHeader from '../ScreenHeader';
 import CreateCrewForm from '../CreateCrewForm';
 import Button from '../Button';
+import TextField from '../TextField';
 import EmptyState from '../EmptyState';
 import { useRef, type RefObject } from 'react';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
@@ -45,7 +46,6 @@ export default function CrewNoCrewView({
   tabBodyStyle,
 }: CrewNoCrewViewProps) {
   const styles = useStyles();
-  const t = useTokens();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const keyboardInset = useKeyboardInset(() => {
     if (TextInput.State.currentlyFocusedInput()) scrollRef.current?.scrollToEnd();
@@ -94,11 +94,10 @@ export default function CrewNoCrewView({
         <Text style={styles.formHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           6-character code, or paste the invite link
         </Text>
-        <TextInput
-          ref={inviteInputRef}
+        <TextField
+          inputRef={inviteInputRef}
           style={styles.input}
           placeholder="K7XQ2M"
-          placeholderTextColor={t.colors.text.placeholder}
           value={inviteCode}
           onChangeText={setInviteCode}
           autoCapitalize="characters"

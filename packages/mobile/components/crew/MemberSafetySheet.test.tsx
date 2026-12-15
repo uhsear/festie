@@ -27,6 +27,7 @@ vi.mock('../../hooks/useTokens', () => ({
 }));
 vi.mock('../AppPressable', () => ({ default: 'AppPressable' }));
 vi.mock('../Button', () => ({ default: 'Button' }));
+vi.mock('../TextField', () => ({ default: 'TextField' }));
 vi.mock('../SheetShell', () => ({ default: 'SheetShell' }));
 vi.mock('@festie/shared/services/moderation', () => ({
   reportUser: mocks.reportUser,
