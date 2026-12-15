@@ -143,12 +143,12 @@ function _wrapTemplate(title: any, bodyHtml: any, footer = "If you didn't reques
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>Festie: ${title}</title><style>.fb a{color:${c.accent}}</style></head>
 <body bgcolor="${c.ground}" style="margin:0;padding:0;background:${c.ground};font-family:'Space Grotesk','Segoe UI',Roboto,sans-serif">
-<span style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;opacity:0">${preheader}</span>
+<span style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;opacity:0">${preheader}${'&zwnj;&nbsp;'.repeat(60)}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${c.ground}" style="background:${c.ground};padding:40px 20px">
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${c.card}" style="max-width:480px;background:${c.card};border-radius:16px;overflow:hidden">
-  <tr><td bgcolor="${c.ground}" style="background:${c.ground};padding:0;line-height:0">
-    <img src="${EMAIL_HEADER_URL}" width="400" height="59" alt="Festie" style="display:block;border:0;width:100%;max-width:480px;height:auto">
+  <tr><td bgcolor="${c.ground}" style="background:${c.ground};padding:0;line-height:0;color:${c.text};font-size:20px;font-weight:700">
+    <img src="${EMAIL_HEADER_URL}" width="400" height="59" alt="Festie" style="display:block;border:0;color:${c.text};font-size:20px;font-weight:700;width:100%;max-width:480px;height:auto">
   </td></tr>
   <tr><td style="padding:24px 32px 8px;text-align:left">
     <h1 style="margin:0;color:${c.text};font-size:22px;font-weight:700;line-height:1.2">${title}</h1>
@@ -328,7 +328,7 @@ export async function sendEmailChangedEmail({ to, config, log, _client }: any) {
  * The decision on an organizer's publish request, sent to the organization's owners. The text is fixed: only
  * the organization name, the festival name and the admin's note are filled in, and each is escaped.
  */
-export async function sendPublishDecisionEmail({ to, organizationName, festivalName, decision, note, config, log, _client }: any) {
+export async function sendPublishDecisionEmail({ to, organizationName, festivalName, decision, note, recipientRole = 'owner', config, log, _client }: any) {
   const approved = decision === 'approved';
   const noteText = String(note ?? '').trim().replace(/\.+$/, '');
   const lines = approved
@@ -343,13 +343,14 @@ export async function sendPublishDecisionEmail({ to, organizationName, festivalN
       ];
   const bodyHtml = `${lines.map((line) => `<p style="${ALERT_P}">${escapeHtml(line)}</p>`).join('\n    ')}
     ${_buttonHtml(`${_origin(config)}/manage`, 'Open your festivals')}`;
-  const footer = `You get this email because you are an owner of ${escapeHtml(organizationName)} on Festie.`;
+  const reason = recipientRole === 'requester' ? `you asked Festie to review ${festivalName}` : `you are an owner of ${organizationName}`;
+  const footer = `You get this email because ${escapeHtml(reason)} on Festie.`;
   const subjectName = String(festivalName).replace(/[\r\n]+/g, ' ');
   return sendEmail({
     to,
     subject: approved ? `${subjectName} is live on Festie` : `Festie asked for changes to ${subjectName}`,
     html: _wrapTemplate(approved ? 'Festival live' : 'Changes requested', bodyHtml, footer),
-    text: `${lines.join('\n\n')}\n\nOpen your festivals: ${_origin(config)}/manage\n\nYou get this email because you are an owner of ${organizationName} on Festie.`,
+    text: `${lines.join('\n\n')}\n\nOpen your festivals: ${_origin(config)}/manage\n\nYou get this email because ${reason} on Festie.`,
     config,
     log,
     _client,
@@ -479,8 +480,8 @@ function _marketingPrep(type: string, userId: any, config: any, log: any) {
 function _reengagementFooter(label: string, config: any, prep: { url: string; address: string }) {
   const settings = `${_origin(config)}/account`;
   return {
-    html: `You get this email because "${label}" is on in your Festie notification settings. <a href="${prep.url}" style="color:${emailColors.textMuted}">Unsubscribe from lineup, crew and Wrap emails</a> in one click, or change your <a href="${settings}" style="color:${emailColors.textMuted}">notification settings</a>.<br>${escapeHtml(prep.address)}`,
-    text: `You get this email because "${label}" is on in your Festie notification settings. Unsubscribe from lineup, crew and Wrap emails in one click: ${prep.url}
+    html: `You get this email because "${label}" is on in your Festie notification settings. <a href="${prep.url}" style="color:${emailColors.textMuted}">Turn off lineup, crew and Wrap emails and alerts</a> in one click, or change your <a href="${settings}" style="color:${emailColors.textMuted}">notification settings</a>.<br>${escapeHtml(prep.address)}`,
+    text: `You get this email because "${label}" is on in your Festie notification settings. Turn off lineup, crew and Wrap emails and alerts in one click: ${prep.url}
 Notification settings: ${settings}
 ${prep.address}`,
   };
