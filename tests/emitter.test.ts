@@ -564,7 +564,7 @@ describe('emitter: scheduleChanged', () => {
     assert.equal(call.userId, 'u1');
     assert.equal(call.type, 'schedule_change');
     assert.equal(call.title, 'Peggy Gou moved');
-    assert.equal(call.threadId, 'schedule-fest-1');
+    assert.equal(call.threadId, 'schedule-set-1');
     assert.deepEqual(call.data, {
       festivalId: 'fest-1',
       setId: 'set-1',

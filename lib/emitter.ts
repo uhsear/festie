@@ -328,7 +328,8 @@ export function createSocketEmitter({ io, log, notificationService, buildAvatarU
                 ...(setId ? { setId } : {}),
                 deepLink: appLink(config, setId ? `/set/${setId}` : '/picks'),
               },
-              threadId: `schedule-${festival.id}`,
+              // One thread per set: APNs collapses pushes that share a thread, so one festival-wide thread dropped all but the last change.
+              threadId: setId ? `schedule-${setId}` : `schedule-${festival.id}`,
             }),
           ),
         );
