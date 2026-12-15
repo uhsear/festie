@@ -4,6 +4,7 @@ import {
   View,
   Text,
   FlatList,
+  BackHandler,
   RefreshControl,
   TouchableOpacity,
   Share,
@@ -12,7 +13,7 @@ import {
 } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useAuthStore,
@@ -182,6 +183,34 @@ export default function PicksScreen() {
   // My day replaces the day/priority grouping; a plan list replaces the whole plan.
   const [myDayMode, setMyDayMode] = useState(false);
   const [planList, setPlanList] = useState<PlanListKind | null>(null);
+
+  // Android Back closes transient inline modes before it leaves the tab, like the
+  // Lineup tab. useFocusEffect matters because native tabs keep screens mounted.
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (searchOpen) {
+          setSearch('');
+          setSearchOpen(false);
+          return true;
+        }
+        if (bulkOpen) {
+          setBulkOpen(false);
+          return true;
+        }
+        if (planList) {
+          setPlanList(null);
+          return true;
+        }
+        if (myDayMode) {
+          setMyDayMode(false);
+          return true;
+        }
+        return false;
+      });
+      return () => subscription.remove();
+    }, [searchOpen, bulkOpen, planList, myDayMode, setSearch]),
+  );
 
   const clashBadges = useMemo(
     () => clashBadgeBySetId(conflictGroups.flatMap((g) => g.pairs), separator),
