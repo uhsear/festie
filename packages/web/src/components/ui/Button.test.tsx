@@ -97,6 +97,13 @@ describe('Button', () => {
       expect(btn).not.toBeDisabled();
     });
 
+    it('swaps the label for loadingLabel while loading', () => {
+      const { rerender } = render(<Button loadingLabel="Saving">Save</Button>);
+      expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+      rerender(<Button isLoading loadingLabel="Saving">Save</Button>);
+      expect(screen.getByRole('button', { name: 'Saving' })).toBeInTheDocument();
+    });
+
     it('stays focusable when loading', async () => {
       const user = userEvent.setup();
       render(<Button isLoading>Save</Button>);

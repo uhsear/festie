@@ -76,12 +76,12 @@ export default function Sheet({
           <div aria-hidden="true" className="mx-auto -mt-2 mb-2 h-1.5 w-12 rounded-full bg-text-muted/30 flex-shrink-0 lg:hidden" />
 
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               {icon}
-              <div>
-                <Drawer.Title className="text-base font-bold text-text-primary">{title}</Drawer.Title>
+              <div className="min-w-0">
+                <Drawer.Title className="break-words text-base font-bold text-text-primary">{title}</Drawer.Title>
                 {description && (
-                  <Drawer.Description className="text-xs text-text-secondary mt-0.5">{description}</Drawer.Description>
+                  <Drawer.Description className="break-words text-xs text-text-secondary mt-0.5">{description}</Drawer.Description>
                 )}
               </div>
             </div>

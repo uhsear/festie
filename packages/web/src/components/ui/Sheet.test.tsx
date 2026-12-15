@@ -21,6 +21,19 @@ describe('Sheet', () => {
     expect(screen.getByText('Body')).toBeInTheDocument();
   });
 
+  it('lets a long unbroken title wrap inside a shrinkable column so Close stays in the panel', () => {
+    const title = 'A'.repeat(60);
+    render(
+      <Sheet open onOpenChange={vi.fn()} title={title}>
+        <p>Body</p>
+      </Sheet>,
+    );
+    const heading = screen.getByText(title);
+    expect(heading).toHaveClass('break-words');
+    expect(heading.parentElement).toHaveClass('min-w-0');
+    expect(heading.parentElement?.parentElement).toHaveClass('min-w-0');
+  });
+
   it('calls onOpenChange(false) when Close is pressed', async () => {
     const onOpenChange = vi.fn();
     render(

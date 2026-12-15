@@ -41,7 +41,7 @@ export default function ConfirmDialog({
   if (open && promptOpen && !yielded) setYielded(true);
   if (yielded && !promptOpen && (!open || !busy)) setYielded(false);
   return (
-    <Dialog open={open && !yielded} onOpenChange={(o) => { if (o || !busy) onOpenChange(o); }} title={title} description={description}>
+    <Dialog open={open && !yielded} closeDisabled={busy} onOpenChange={(o) => { if (o || !busy) onOpenChange(o); }} title={title} description={description}>
       <div className="flex gap-2">
         <RadixDialog.Close asChild>
           <Button variant="secondary" type="button" disabled={busy} className="flex-1 min-h-11">

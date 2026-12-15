@@ -10,6 +10,8 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
+  /** Label shown while loading, so the accessible name changes (aria-busy alone is rarely announced). */
+  loadingLabel?: string;
   fullWidth?: boolean;
   icon?: React.ReactNode;
 }
@@ -18,6 +20,7 @@ export default function Button({
   variant = 'primary',
   size = 'md',
   isLoading = false,
+  loadingLabel,
   fullWidth = false,
   disabled = false,
   icon,
@@ -27,7 +30,7 @@ export default function Button({
   ...props
 }: ButtonProps) {
   const baseStyles =
-    'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[color,background-color,border-color,box-shadow,scale,outline-color] duration-(--duration-med) ease-out cursor-pointer press-scale active:brightness-95 disabled:opacity-50 disabled:cursor-not-allowed aria-busy:opacity-50 aria-busy:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2';
+    'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[color,background-color,border-color,box-shadow,scale,outline-color] duration-(--duration-med) ease-out cursor-pointer press-scale active:brightness-95 disabled:opacity-50 disabled:cursor-not-allowed aria-busy:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2';
 
   const variantStyles: Record<ButtonVariant, string> = {
     primary:
@@ -86,7 +89,7 @@ export default function Button({
     >
       {isLoading && <Loader className="w-4 h-4 animate-spin" aria-hidden="true" />}
       {!isLoading && icon}
-      {children}
+      {isLoading && loadingLabel ? loadingLabel : children}
     </button>
   );
 }
