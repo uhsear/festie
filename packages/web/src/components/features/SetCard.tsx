@@ -245,7 +245,7 @@ function SetCard({
           'absolute inset-0 z-[1] cursor-pointer border-0 bg-transparent p-0 m-0',
           'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-[-2px] focus-visible:rounded-[inherit]',
         )}
-        aria-label={`${artistName}${stageName ? ` — ${stageName}` : ''}, ${
+        aria-label={`${artistName}${subtitle ? `, with ${subtitle}` : ''}${stageName ? ` — ${stageName}` : ''}, ${
           set.startTime && set.endTime
             ? `${formatTime(set.startTime)} to ${formatTime(set.endTime)}`
             : set.startTime
@@ -358,7 +358,7 @@ function SetCard({
         <div className={cn('card-indicators', 'relative z-[2] pointer-events-none', 'flex items-center gap-2 flex-wrap', 'type-caption text-text-secondary mt-1')}>
           {statusChip && <LiveBadge status={statusChip.status} label={statusChip.label} />}
           {myNote && (
-            <span className="card-note-indicator inline-flex opacity-50" role="img" aria-label="Has note">
+            <span className="card-note-indicator inline-flex text-text-muted" role="img" aria-label="Has note">
               <StickyNote className="w-4 h-4" aria-hidden="true" />
             </span>
           )}
