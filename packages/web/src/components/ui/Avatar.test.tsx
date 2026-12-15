@@ -130,3 +130,28 @@ describe('Avatar image outline and presence dot', () => {
     expect(dot).not.toHaveClass('relative');
   });
 });
+
+describe('Avatar accessibility', () => {
+  it('labels the initials fallback as an image named after the person', () => {
+    render(<Avatar name="Jane Doe" />);
+    expect(screen.getByRole('img', { name: 'Jane Doe' })).toBeInTheDocument();
+  });
+
+  it('hides a decorative avatar from assistive tech', () => {
+    render(<Avatar name="Jane Doe" decorative />);
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByText('JD')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('gives a decorative photo empty alt text', () => {
+    const { container } = render(<Avatar name="Jane Doe" image="/a.png" decorative />);
+    expect(container.querySelector('img')).toHaveAttribute('alt', '');
+  });
+
+  it('announces presence as text, not colour only', () => {
+    const { rerender } = render(<Avatar name="Jane" showOnline isOnline />);
+    expect(screen.getByText('Online')).toBeInTheDocument();
+    rerender(<Avatar name="Jane" showOnline isOnline={false} />);
+    expect(screen.getByText('Offline')).toBeInTheDocument();
+  });
+});

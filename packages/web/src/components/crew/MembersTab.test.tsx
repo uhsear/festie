@@ -194,8 +194,9 @@ describe('MembersTab', () => {
       { userId: 'u1', name: 'Alice', username: 'alice', avatarKey: 'u1', avatarVersion: '3' },
       { userId: 'u2', name: 'Bob', username: 'bob' },
     ];
-    render(<MembersTab {...makeProps({ members })} />);
-    const imgs = screen.getAllByRole('img');
+    const { container } = render(<MembersTab {...makeProps({ members })} />);
+    // The name sits beside the avatar, so the photo is decorative (empty alt).
+    const imgs = container.querySelectorAll('img[alt=""]');
     expect(imgs).toHaveLength(1);
     expect(imgs[0]).toHaveAttribute('src', '/uploads/avatars/u1.webp?v=3');
   });

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View, Text, Image } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { durationCelebration } from '@festie/shared/tokens';
-import { getAvatarColor, getInitials, normalizeIdentityName } from '@festie/shared/utils';
+import { avatarInk, getAvatarColor, getInitials, normalizeIdentityName } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 
@@ -34,7 +34,15 @@ interface AvatarProps {
    * Flipping false to true triggers a one-shot Reanimated ring pulse.
    */
   isOnline?: boolean;
+  /**
+   * Hide the avatar from screen readers. Set when the person's name is
+   * already shown beside it, so the name is not read twice.
+   */
+  decorative?: boolean;
 }
+
+/** Smallest initials size that stays legible; below xs the initials are dropped. */
+const MIN_INITIALS_PX = 10;
 
 /**
  * A circular avatar that mirrors the web Avatar: an image when available,
@@ -53,6 +61,7 @@ export default function Avatar({
   borderColor,
   showStatus = false,
   isOnline = false,
+  decorative = false,
 }: AvatarProps) {
   const t = useTokens();
   const styles = useStyles();
@@ -62,7 +71,7 @@ export default function Avatar({
 
   const normalizedName = normalizeIdentityName(name ?? undefined);
   const initials = getInitials(normalizedName);
-  const fallbackColor = getAvatarColor(normalizedName);
+  const { background: fallbackColor, color: initialsColor } = avatarInk(getAvatarColor(normalizedName));
   // Keyed by URL so a new image gets a fresh try; a dead URL falls back to initials.
   const [failedImage, setFailedImage] = useState<string | undefined>();
   const showImage = !!image && failedImage !== image;
@@ -101,13 +110,19 @@ export default function Avatar({
           backgroundColor: showImage ? t.colors.bg.secondary : fallbackColor,
         },
       ]}
+      accessible={!decorative}
+      accessibilityElementsHidden={decorative}
+      importantForAccessibility={decorative ? 'no-hide-descendants' : 'auto'}
       accessibilityRole="image"
-      accessibilityLabel={normalizedName}
+      accessibilityLabel={showStatus ? `${normalizedName}, ${isOnline ? 'online' : 'offline'}` : normalizedName}
     >
       {showImage ? (
         <Image source={{ uri: image }} style={styles.image} resizeMode="cover" onError={() => setFailedImage(image)} />
-      ) : (
-        <Text style={[styles.initials, { fontSize: Math.round(sz / 3) }]} numberOfLines={1}>
+      ) : size === 'xxs' ? null : (
+        <Text
+          style={[styles.initials, { color: initialsColor, fontSize: Math.max(MIN_INITIALS_PX, Math.round(sz / 3)) }]}
+          numberOfLines={1}
+        >
           {initials}
         </Text>
       )}
@@ -173,7 +188,6 @@ const useStyles = makeStyles((t) => ({
     // fontSize is set inline per avatar size; lineHeight is cleared so React
     // Native auto-sizes the line to the actual rendered fontSize.
     fontFamily: typeStyle('caption', 700).fontFamily,
-    color: t.colors.text.onAccent,
   },
   dotWrapper: {
     position: 'absolute',
