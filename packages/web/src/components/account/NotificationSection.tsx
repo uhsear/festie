@@ -222,7 +222,7 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
               setSaved(false);
             }}
             onBlur={() => save(from, to)}
-            className="min-h-11 px-2 rounded border border-border bg-bg-card text-text-primary"
+            className="min-h-11 px-2 rounded border border-border-input bg-bg-card text-text-primary"
           />
         </label>
         <label className="flex items-center gap-2">
@@ -238,7 +238,7 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
               setSaved(false);
             }}
             onBlur={() => save(from, to)}
-            className="min-h-11 px-2 rounded border border-border bg-bg-card text-text-primary"
+            className="min-h-11 px-2 rounded border border-border-input bg-bg-card text-text-primary"
           />
         </label>
       </div>
@@ -475,7 +475,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
                         mustSeeReminderMinutes: e.target.value === '' ? null : (Number(e.target.value) as MustSeeMinutes),
                       })
                     }
-                    className="min-h-11 px-2 rounded border border-border bg-bg-card text-sm text-text-primary"
+                    className="min-h-11 px-2 rounded border border-border-input focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua bg-bg-card text-sm text-text-primary"
                   >
                     {MUST_SEE_REMINDER_OPTIONS.map((v) => (
                       <option key={v ?? 'off'} value={v ?? ''}>

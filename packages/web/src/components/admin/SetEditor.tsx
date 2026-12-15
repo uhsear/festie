@@ -1,4 +1,5 @@
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import Checkbox from '../ui/Checkbox';
 import { useRef, useState } from 'react';
 import { createArtist, matchArtists } from '@festie/shared/services';
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
@@ -147,14 +148,12 @@ export default function SetEditor({
       } ${issues.length > 0 ? 'ring-1 ring-accent-coral md:p-1' : ''}`}
     >
       <div className="col-span-2 flex items-center gap-2 md:col-span-1 md:flex-col md:gap-1">
-        <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
-          <input
-            type="checkbox"
-            aria-label={`Select ${s.artist || 'set'}`}
-            checked={selected}
-            onChange={() => onToggleSelect?.()}
-          />
-        </label>
+        <Checkbox
+          label={<span className="sr-only">{`Select ${s.artist || 'set'}`}</span>}
+          className="min-w-11 justify-center"
+          checked={selected}
+          onChange={() => onToggleSelect?.()}
+        />
         {status && <span className="text-xs text-accent-aqua">{status === 'new' ? 'New' : 'Changed'}</span>}
       </div>
       <div className={`${FIELD_LABEL} col-span-2 md:col-span-1`}>

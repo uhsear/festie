@@ -78,7 +78,7 @@ export default function MapZonesPanel({
             style={selected ? { borderColor: preset.color } : undefined}
           >
             <span
-              className="w-5 h-5 rounded-full border border-white"
+              className="w-5 h-5 rounded-full border border-border-input"
               style={{ backgroundColor: preset.color }}
               aria-hidden="true"
             />
@@ -134,7 +134,7 @@ export default function MapZonesPanel({
         {placedZones.map((z) => (
           <div key={z.id} className="flex flex-wrap items-center gap-2">
             <span
-              className="w-5 h-5 rounded-full border border-white shrink-0"
+              className="w-5 h-5 rounded-full border border-border-input shrink-0"
               style={{ backgroundColor: z.color }}
               aria-hidden="true"
             />

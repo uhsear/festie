@@ -59,7 +59,7 @@ export default function MapAmenitiesPanel({
             style={isArmed ? { borderColor: color } : undefined}
           >
             <span
-              className="w-6 h-6 rounded-full flex-center text-[length:var(--font-size-14)] leading-none border border-white"
+              className="w-6 h-6 rounded-full flex-center text-[length:var(--font-size-14)] leading-none border border-border-input"
               style={{ backgroundColor: color }}
               aria-hidden="true"
             >
@@ -78,7 +78,7 @@ export default function MapAmenitiesPanel({
           return (
             <div key={f.properties.id} className="flex flex-wrap items-center gap-2">
               <span
-                className="w-6 h-6 rounded-full flex-center text-[length:var(--font-size-14)] leading-none border border-white shrink-0"
+                className="w-6 h-6 rounded-full flex-center text-[length:var(--font-size-14)] leading-none border border-border-input shrink-0"
                 style={{ backgroundColor: color }}
                 aria-hidden="true"
               >
@@ -99,7 +99,7 @@ export default function MapAmenitiesPanel({
               </Button>
               <button
                 onClick={() => onRemove(f.properties.id)}
-                className="px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-xs"
+                className="px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors text-xs"
                 aria-label={`Remove ${f.properties.label}`}
               >
                 Remove

@@ -9,6 +9,7 @@ import {
   useUIStore,
 } from '@festie/shared';
 import type { ThemePreference } from '@festie/shared';
+import { colors } from '@festie/shared/tokens';
 import { cn } from '../../lib/utils';
 
 // Re-export so existing web imports (SetCard.tsx / SetCard.test.tsx import
@@ -168,11 +169,14 @@ export function stageTextColor(stageColor: string, theme: ThemePreference = curr
 }
 
 export function getStageBadgeStyle(
-  stageColor: string,
+  rawStageColor: string,
   variant: StageBadgeVariant = 'default',
   active = true,
   theme: ThemePreference = currentTheme(),
 ): React.CSSProperties {
+  // Callers pass var(--color-...) when a stage has no colour. That is not a hex, so
+  // ensureWhiteContrast cannot darken it and the '20' tint suffix would be invalid.
+  const stageColor = parseHex(rawStageColor) ? rawStageColor : colors.stage.fallback;
   const isFadedChip = variant === 'chip' && !active;
   if (isFadedChip) {
     return {

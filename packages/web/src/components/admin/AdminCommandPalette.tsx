@@ -141,7 +141,7 @@ export default function AdminCommandPalette() {
               setActive(0);
             }}
             onKeyDown={onInputKey}
-            className="w-full min-h-11 rounded-md border border-glass-border bg-bg-primary px-3 text-sm text-text-primary"
+            className="w-full min-h-11 rounded-md border border-border-input bg-bg-primary px-3 text-sm text-text-primary"
           />
           <p className="text-xs text-text-muted">
             Type f, a, o, r, u or c and a space to search only festivals, artists, organizations, reports, users or crews.

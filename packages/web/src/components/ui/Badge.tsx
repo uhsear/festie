@@ -16,12 +16,12 @@ export default function Badge({ variant = 'count', children, className, style }:
   // slightly roomier padding than the tighter count/outline pills.
   const statusType = 'uppercase tracking-[0.08em] font-semibold px-2.5 py-1.5';
   const variantStyles = {
-    must: cn('bg-accent-coral/20 text-accent-coral', statusType),
+    must: cn('bg-accent-coral/20 text-[var(--color-coral-tint-text)]', statusType),
     want: cn('bg-accent-aqua/20 text-accent-aqua', statusType),
     maybe: cn('bg-accent-amber/20 text-accent-amber', statusType),
     online: cn('bg-accent-green/20 text-accent-green', statusType),
-    offline: cn('bg-text-muted/20 text-text-muted', statusType),
-    count: 'bg-accent-coral/20 text-accent-coral px-2 py-1',
+    offline: cn('bg-text-muted/20 text-text-secondary', statusType),
+    count: 'bg-accent-coral/20 text-[var(--color-coral-tint-text)] px-2 py-1',
     outline: 'bg-transparent text-text-secondary border border-border px-2 py-1',
   };
 

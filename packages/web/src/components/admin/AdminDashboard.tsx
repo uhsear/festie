@@ -176,7 +176,7 @@ export default function AdminDashboard() {
                   <div className="text-sm font-medium text-text-primary">
                     {auditActionLabel(activity.action)}
                     {activity.status === 'failure' && (
-                      <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-coral/20 text-accent-coral text-xs">
+                      <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-coral/20 text-[var(--color-coral-tint-text)] text-xs">
                         Failed
                       </span>
                     )}

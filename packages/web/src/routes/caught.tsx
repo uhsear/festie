@@ -374,7 +374,7 @@ function AddSet({
             value={query}
             placeholder="Search the lineup"
             onChange={(e) => setQuery(e.target.value)}
-            className="min-h-11 w-full rounded-xl border border-border bg-bg-card px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+            className="min-h-11 w-full rounded-xl border border-border-input bg-bg-card px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           />
           <p className="mt-1 text-xs text-text-secondary">Your picks are already in the list.</p>
           {!query.trim() && source && (

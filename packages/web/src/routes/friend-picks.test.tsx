@@ -87,14 +87,16 @@ describe('FriendPicksView', () => {
     expect(await screen.findByText('1 in common · 2 only alice · 0 only you')).toBeTruthy();
   });
 
-  it('draws a stage with no colour in the defined fallback token', async () => {
+  it('draws a stage with no colour in a resolved fallback colour', async () => {
     fetchSharedPicks.mockResolvedValue({
       ...payload,
       festival: { ...payload.festival, stages: [{ id: 'st', name: 'Main', color: null }] },
     });
     const { container } = renderView();
     await screen.findByText('1 in common · 2 only alice · 0 only you');
-    expect(container.innerHTML).toContain('var(--color-stage-fallback)');
+    // A CSS variable cannot be darkened for white text, so the badge resolves it to a hex.
+    const badge = screen.getAllByText('Main').find((el) => el.style.background)!;
+    expect(badge.style.background).not.toContain('var(');
     expect(container.innerHTML).not.toContain('var(--text-muted)');
   });
 

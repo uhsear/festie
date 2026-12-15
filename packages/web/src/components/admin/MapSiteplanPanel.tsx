@@ -101,7 +101,7 @@ export default function MapSiteplanPanel({
         <button
           type="button"
           onClick={onCancelCorners}
-          className="px-3 py-1.5 min-h-11 rounded-md text-xs font-medium bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30"
+          className="px-3 py-1.5 min-h-11 rounded-md text-xs font-medium bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30"
         >
           Cancel
         </button>
@@ -143,7 +143,7 @@ export default function MapSiteplanPanel({
         </span>
         <button
           onClick={onRemoveOverlay}
-          className="px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors text-xs"
+          className="px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors text-xs"
           aria-label="Remove site-plan overlay"
         >
           Remove

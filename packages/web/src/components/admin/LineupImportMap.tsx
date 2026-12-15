@@ -1,10 +1,11 @@
 import type { Dispatch, SetStateAction } from 'react';
+import Checkbox from '../ui/Checkbox';
 import {
   LINEUP_IMPORT_FIELDS,
   mappingProblems,
   type LineupColumnMapping,
 } from '@festie/shared/utils/lineupImport';
-import { checkboxLabel, inputClass, primaryButton, secondaryButton } from './lineupImportShared';
+import { inputClass, primaryButton, secondaryButton } from './lineupImportShared';
 
 interface LineupImportMapProps {
   table: string[][];
@@ -43,10 +44,7 @@ export default function LineupImportMap({
   const problems = mappingProblems(mapping);
   return (
     <div className="space-y-4">
-      <label className={checkboxLabel}>
-        <input type="checkbox" checked={hasHeader} onChange={(e) => onHeaderChange(e.target.checked)} />
-        First row is a header
-      </label>
+      <Checkbox label="First row is a header" checked={hasHeader} onChange={(e) => onHeaderChange(e.target.checked)} />
       <div className="grid gap-3 sm:grid-cols-2">
         {LINEUP_IMPORT_FIELDS.map(({ field, label, required }) => (
           <label key={field} className="block text-sm text-text-primary">
