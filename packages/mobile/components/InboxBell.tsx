@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useInboxStore, selectInboxUnread } from '@festie/shared/stores';
 import { INBOX_COPY, inboxBadgeLabel } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { inkOnFill } from '../lib/inkOnFill';
 import AppPressable from './AppPressable';
 
 /** Header bell: opens the inbox and shows the unread count. Renders nothing for guests. */
@@ -64,6 +65,6 @@ const useStyles = makeStyles((t) => ({
   },
   countBadgeText: {
     ...typeStyle('caption', 700),
-    color: t.colors.text.onAccent,
+    color: inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent),
   },
 }));

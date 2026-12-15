@@ -20,6 +20,7 @@ import { File, Paths } from 'expo-file-system';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
+import { inkOnFill } from '../lib/inkOnFill';
 import { COPY, PRIORITY_LABEL } from '@festie/shared/constants';
 import { fetchPrintableSchedule, mapErrorToUserMessage } from '@festie/shared/services';
 import { useCrewOverlapStatus } from '@festie/shared/hooks';
@@ -745,7 +746,7 @@ export default function PicksImageScreen() {
               accessibilityState={{ disabled: saving || crewWaiting }}
               accessibilityLabel={saveLabel}
             >
-              {saving || crewWaiting ? <ActivityIndicator size="small" color={t.colors.text.onAccent} /> : null}
+              {saving || crewWaiting ? <ActivityIndicator size="small" color={inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent)} /> : null}
               <Text style={styles.primaryButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
                 {saving ? 'Making image…' : crewWaiting ? "Loading your crew's picks…" : saveLabel}
               </Text>
@@ -1046,7 +1047,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.default,
     backgroundColor: t.colors.accent.aqua,
   },
-  primaryButtonText: { ...typeStyle('label'), color: t.colors.text.onAccent },
+  primaryButtonText: { ...typeStyle('label'), color: inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent) },
   secondaryButton: {
     minHeight: 48,
     flexDirection: 'row',

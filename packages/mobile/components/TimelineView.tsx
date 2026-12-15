@@ -28,6 +28,7 @@ import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '
 import { COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { safeStageColor } from '../lib/stageColor';
+import { ensureStageTextContrast } from '../lib/stageTextContrast';
 import { useNowIndicator, type TimeBounds } from '../hooks/useNowIndicator';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useQuickPick } from '../hooks/useQuickPick';
@@ -161,7 +162,7 @@ function StageColumn({
       <View style={[styles.stageHeader, { borderBottomColor: stageColor }]}>
         <View style={[styles.stageDot, { backgroundColor: stageColor }]} />
         <Text
-          style={[styles.stageHeaderText, { color: stageColor }]}
+          style={[styles.stageHeaderText, { color: ensureStageTextContrast(stageColor, t.colors.bg.primary) }]}
           numberOfLines={1}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
         >
