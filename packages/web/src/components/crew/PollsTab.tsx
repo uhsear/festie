@@ -40,6 +40,7 @@ import PollEndPicker from './PollEndPicker';
 import { CalendarClock, MapPin, Plus, X } from 'lucide-react';
 import { meetingPointsQuery } from '../../lib/queryPersist';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 // A plain poll has no set to anchor a set-start close to.
 const PLAIN_POLL_END_CHOICES = POLL_END_CHOICES.filter((c) => c.id !== 'setStart');
@@ -266,7 +267,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
           illustration="offline"
           title="You're offline"
           description="Polls load once you're back online."
-          cta={{ label: 'Retry', onClick: () => refetch() }}
+          cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
         />
       </div>
     );
@@ -284,7 +285,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = fa
           illustration="loadError"
           title="Couldn't load polls"
           description={loadErrorMessage(error, 'Something went wrong loading polls.')}
-          cta={{ label: 'Retry', onClick: () => refetch() }}
+          cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
         />
       </div>
     );

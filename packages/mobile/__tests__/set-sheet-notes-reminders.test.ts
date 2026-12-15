@@ -13,7 +13,7 @@ describe('R4 set sheet note inputs', () => {
   });
   it('announces save state on iOS and names the note in Retry', () => {
     expect(noteStatus).toContain('announceForAccessibility');
-    expect(noteStatus).toContain('Retry saving ${noteLabel} note');
+    expect(noteStatus).toContain('${RETRY_LABEL} saving ${noteLabel} note');
     expect(src).toContain('noteLabel="crew"');
     expect(src).toContain('noteLabel="personal"');
   });

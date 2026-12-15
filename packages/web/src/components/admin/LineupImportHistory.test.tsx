@@ -92,7 +92,7 @@ describe('LineupImportHistory', () => {
     render(<LineupImportHistory festivalId="f1" festivalName="Fest" />);
     expect(await screen.findByText("Couldn't load import history")).toBeInTheDocument();
     expect(screen.queryByText('No imports yet.')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('No imports yet.')).toBeInTheDocument();
     expect(api.history).toHaveBeenCalledTimes(2);
   });
@@ -112,7 +112,7 @@ describe('LineupImportHistory', () => {
     render(<LineupImportHistory festivalId="f1" festivalName="Fest" />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Some of this did not load.');
     expect(screen.getByRole('button', { name: /^Undo import from / })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(api.daysAnnouncement).toHaveBeenCalledTimes(2);
   });
 

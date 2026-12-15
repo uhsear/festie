@@ -6,6 +6,7 @@ import { dismissAllFailed, dismissFailed, forgetFailed, retryIdempotencyKey } fr
 import type { FailedSyncRecord, OfflineQueueBridge } from '@festie/shared/services';
 import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
 import { useToast } from '../../lib/toastContext';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Sheet from '../ui/Sheet';
 
@@ -142,10 +143,10 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
                 onClick={() => handleRetry([item])}
                 aria-disabled={retrying > 0}
                 aria-busy={retryingIds.has(item.clientId) || undefined}
-                aria-label={`${retryingIds.has(item.clientId) ? 'Retrying' : 'Retry'} ${item.label}`}
+                aria-label={`${retryingIds.has(item.clientId) ? 'Retrying' : RETRY_LABEL} ${item.label}`}
                 className="text-xs font-bold px-3 rounded bg-accent-aqua/15 text-accent-aqua hover:bg-accent-aqua/25 min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua aria-disabled:opacity-50"
               >
-                {retryingIds.has(item.clientId) ? 'Retrying…' : 'Retry'}
+                {retryingIds.has(item.clientId) ? 'Retrying…' : RETRY_LABEL}
               </button>
               <button
                 onClick={() => {

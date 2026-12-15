@@ -40,7 +40,7 @@ describe('summarizeOffline', () => {
   it('error plus ready is partial with Retry', () => {
     const s = summarizeOffline(steps({ ...all('idle'), schedule: r('ready'), art: r('error') }), 'live');
     expect(s.overall).toBe('partial');
-    expect(offlineActionLabel(s)).toBe('Retry');
+    expect(offlineActionLabel(s)).toBe('Try again');
   });
   it('partial without an error is neutral: counts saved steps and names the pending ones', () => {
     const s = summarizeOffline(steps({ ...all('idle'), schedule: r('ready'), picks: r('ready') }), 'live');

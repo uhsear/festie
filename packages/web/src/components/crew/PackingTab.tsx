@@ -24,6 +24,7 @@ import { useUndoableRemove } from './useUndoableRemove';
 import { useRevealForm } from '../../hooks/useRevealForm';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const PACKING_LOAD_FAILED = 'Something went wrong loading the packing list.';
 
@@ -221,7 +222,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
           title={offlineMode ? "You're offline" : "Couldn't load packing list"}
           description={offlineMode ? 'Packing list loads once you\'re back online.' : loadError}
           cta={{
-            label: 'Retry',
+            label: RETRY_LABEL,
             onClick: () => setReloadKey((k) => k + 1),
           }}
         />

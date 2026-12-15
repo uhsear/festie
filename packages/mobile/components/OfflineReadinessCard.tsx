@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { SectionReadiness } from '@festie/shared/stores';
 import { timeAgo, offlineStatusLabel, offlineActionLabel } from '@festie/shared/utils';
 import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -121,9 +122,9 @@ function StepRow({
           style={styles.retryButton}
           onPress={onRetry}
           accessibilityRole="button"
-          accessibilityLabel={`Retry ${label}`}
+          accessibilityLabel={`${RETRY_LABEL} ${label}`}
         >
-          <Text style={styles.retryText}>Retry</Text>
+          <Text style={styles.retryText}>{RETRY_LABEL}</Text>
         </AppPressable>
       ) : timeLabel ? (
         <Text style={[styles.timeLabel, isError && styles.timeLabelError]} numberOfLines={1}>

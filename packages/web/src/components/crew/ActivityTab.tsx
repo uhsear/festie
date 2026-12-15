@@ -13,6 +13,7 @@ import { loadErrorMessage } from './loadErrorMessage';
 import Button from '../ui/Button';
 import { Activity } from 'lucide-react';
 import { useNow } from '@/hooks/useSetStatus';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   crewId: string;
@@ -72,7 +73,7 @@ export default function ActivityTab({ crewId }: Props) {
           icon={<Activity className="w-12 h-12" aria-hidden="true" />}
           title="Couldn't load activity"
           description={loadErrorMessage(error, 'Something went wrong loading crew activity.')}
-          cta={{ label: 'Retry', onClick: () => refetch() }}
+          cta={{ label: RETRY_LABEL, onClick: () => refetch() }}
         />
       </div>
     );

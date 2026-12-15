@@ -95,7 +95,7 @@ describe('RidesTab', () => {
     expect(await screen.findByText("Couldn't load rides")).toBeTruthy();
     expect(screen.getByText(OFFLINE_COPY)).toBeTruthy();
     expect(screen.queryByText('No rides yet')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('No rides yet')).toBeTruthy();
     expect(loadRides).toHaveBeenCalledTimes(2);
   });
@@ -129,7 +129,7 @@ describe('RidesTab', () => {
       .mockImplementationOnce(() => new Promise((_, reject) => (rejectRetry = reject)))
       .mockResolvedValue(undefined);
     const view = setup([], false, 'fest-1', loadRides);
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     view.rerender(<RidesTab crewId="crew-2" currentUserId="me" isOwner={false} />);
     rejectRetry(serverError());
     expect(await screen.findByText('No rides yet')).toBeTruthy();

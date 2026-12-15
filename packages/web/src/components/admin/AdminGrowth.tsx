@@ -6,6 +6,7 @@ import { summarizeGrowth, type GrowthTotal } from '@festie/shared/utils';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import { ADMIN_QUERY_OPTIONS, adminKeys } from './adminQueries';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 function TotalsList({ title, rows, empty }: { title: string; rows: GrowthTotal[]; empty: string }) {
   return (
@@ -41,7 +42,7 @@ export default function AdminGrowth() {
       <EmptyState
         title="Couldn't load growth"
         description={mapErrorToUserMessage(error, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void refetch() }}
+        cta={{ label: RETRY_LABEL, onClick: () => void refetch() }}
       />
     );
   }

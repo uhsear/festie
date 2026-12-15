@@ -21,6 +21,7 @@ import LoadingState from '../ui/LoadingState';
 import { INPUT_CLASS } from '../admin/adminStyles';
 import { adminKeys, useManageOrganization } from '../admin/adminQueries';
 import ManageOrgProfile from './ManageOrgProfile';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   organization: ManageOrganization;
@@ -94,7 +95,7 @@ export default function ManageTeam({ organization, onDirtyChange }: Props) {
         illustration="loadError"
         title="Couldn't load your team"
         description={mapErrorToUserMessage(detail.error, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void detail.refetch() }}
+        cta={{ label: RETRY_LABEL, onClick: () => void detail.refetch() }}
       />
     );
   }

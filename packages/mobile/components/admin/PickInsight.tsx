@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import AppPressable from '../AppPressable';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -91,10 +92,10 @@ export default function PickInsight({ festivalId, refreshToken }: { festivalId: 
               onPress={() => setRetry((n) => n + 1)}
               style={styles.retryBtn}
               accessibilityRole="button"
-              accessibilityLabel="Retry"
+              accessibilityLabel={RETRY_LABEL}
             >
               <Text style={styles.retryText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                Retry
+                {RETRY_LABEL}
               </Text>
             </AppPressable>
           </View>

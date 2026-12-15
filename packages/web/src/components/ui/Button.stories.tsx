@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { RefreshCw, Trash2, Download, Heart } from 'lucide-react';
 import Button from './Button';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const meta = {
   title: 'UI/Button',
@@ -135,7 +136,7 @@ export const FullWidth: Story = {
 
 export const WithIcon: Story = {
   args: {
-    children: 'Retry',
+    children: RETRY_LABEL,
     variant: 'primary',
     size: 'sm',
     icon: <RefreshCw className="w-4 h-4" />,

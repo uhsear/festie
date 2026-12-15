@@ -17,6 +17,7 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import UserPickerDialog from './UserPickerDialog';
 import { useAdminSearch } from './useAdminSearch';
 import { SearchX } from 'lucide-react';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 const SEARCH_URL_DELAY_MS = 300;
 
@@ -235,7 +236,7 @@ export default function AdminCrews() {
       <EmptyState
         title="Couldn't load crews"
         description={mapErrorToUserMessage(loadError, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void loadCrews() }}
+        cta={{ label: RETRY_LABEL, onClick: () => void loadCrews() }}
       />
     );
   }
@@ -345,7 +346,7 @@ export default function AdminCrews() {
                             onClick={() => void loadCrewMembers(crew.id, true)}
                             className="inline-flex items-center min-h-11 px-3 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors"
                           >
-                            Retry
+                            {RETRY_LABEL}
                           </button>
                         </div>
                       ) : !members || members.length === 0 ? (

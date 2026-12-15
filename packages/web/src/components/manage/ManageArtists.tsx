@@ -17,6 +17,7 @@ import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import { INPUT_CLASS } from '../admin/adminStyles';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
   organization: ManageOrganization;
@@ -272,7 +273,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
           <Button size="sm" type="submit" variant="secondary" isLoading={found.isFetching}>Search</Button>
         </form>
         {found.isError ? (
-          <EmptyState headingLevel={3} illustration="loadError" compact title="Couldn't load artists" description={mapErrorToUserMessage(found.error, 'Check your connection, then try again.')} cta={{ label: 'Retry', onClick: () => void found.refetch() }} />
+          <EmptyState headingLevel={3} illustration="loadError" compact title="Couldn't load artists" description={mapErrorToUserMessage(found.error, 'Check your connection, then try again.')} cta={{ label: RETRY_LABEL, onClick: () => void found.refetch() }} />
         ) : found.isPending ? (
           <p role="status" className="text-sm text-text-muted">Searching…</p>
         ) : found.data?.length === 0 ? (
@@ -374,7 +375,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
       <section aria-labelledby="manage-artists-suggestions" className="space-y-3">
         <h3 id="manage-artists-suggestions" className="type-subheading text-text-primary">Changes you sent to Festie</h3>
         {suggestions.isError ? (
-          <EmptyState headingLevel={3} illustration="loadError" compact title="Couldn't load your suggestions" description={mapErrorToUserMessage(suggestions.error, 'Check your connection, then try again.')} cta={{ label: 'Retry', onClick: () => void suggestions.refetch() }} />
+          <EmptyState headingLevel={3} illustration="loadError" compact title="Couldn't load your suggestions" description={mapErrorToUserMessage(suggestions.error, 'Check your connection, then try again.')} cta={{ label: RETRY_LABEL, onClick: () => void suggestions.refetch() }} />
         ) : suggestions.isPending ? (
           <p role="status" className="text-sm text-text-muted">Loading your suggestions…</p>
         ) : suggestions.data?.length === 0 ? (

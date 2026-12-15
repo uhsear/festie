@@ -161,7 +161,7 @@ describe('AdminReports', () => {
   it('offers Retry when loading fails', async () => {
     svc.fetchAdminReports.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ items: [], nextCursor: null });
     render();
-    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('No open reports.')).toBeInTheDocument();
   });
 });

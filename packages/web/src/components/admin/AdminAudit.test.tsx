@@ -190,7 +190,7 @@ describe('AdminAudit', () => {
     mockFetchPage.mockRejectedValue(new Error('boom'));
     renderAudit();
     expect(await screen.findByText("Couldn't load the audit log")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByText('No audit entries found')).not.toBeInTheDocument();
   });
 
