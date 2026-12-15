@@ -3,9 +3,8 @@
 import { read } from './read-source';
 
 const FIELD_STYLES: Record<string, string[]> = {
-  'app/(auth)/login.tsx': ['input', 'passwordRow'],
-  'app/(auth)/register.tsx': ['input', 'passwordRow', 'dobPressable'],
-  'app/(auth)/forgot-password.tsx': ['input'],
+  'components/AuthField.tsx': ['input', 'row'],
+  'app/(auth)/register.tsx': ['dobPressable'],
   'app/(auth)/complete-signup.tsx': ['input', 'dobPressable'],
   'components/admin/AdminFields.tsx': ['input'],
   'components/CreateCrewForm.tsx': ['input'],
@@ -17,7 +16,6 @@ const FIELD_STYLES: Record<string, string[]> = {
   'components/AccountPaymentHandlesSection.tsx': ['inputWrap'],
   'components/AccountDangerSection.tsx': ['input'],
   'components/AccountEmailSection.tsx': ['input'],
-  'app/reset-password.tsx': ['input', 'passwordRow'],
   'app/caught.tsx': ['input'],
   'app/admin/artists.tsx': ['search'],
   'app/admin/audit.tsx': ['input'],

@@ -1,14 +1,12 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   Keyboard,
-  AccessibilityInfo,
   Linking,
   Alert,
   type TextInputInstance,
@@ -19,11 +17,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '@festie/shared/stores';
 import { ACCOUNT_COPY, AUTH_COPY } from '@festie/shared/constants';
 import { isValidEmail } from '@festie/shared/utils';
+import AuthField from '../../components/AuthField';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
 import GuestLegalFooter from '../../components/GuestLegalFooter';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useAnnounceIos } from '../../hooks/useAnnounce';
 
 /**
  * Forgot-password screen — mobile mirror of the web /forgot-password page.
@@ -59,26 +59,6 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.danger,
     textAlign: 'center',
     marginBottom: t.spacing[3],
-  },
-  label: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.primary,
-    marginBottom: t.spacing[1],
-  },
-  input: {
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-    marginBottom: t.spacing[2],
-  },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
   },
   helper: {
     ...typeStyle('label'),
@@ -143,25 +123,18 @@ export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  // iOS has no input ripple, so mark the focused field as login does.
-  const [emailFocused, setEmailFocused] = useState(false);
 
   const forgotPassword = useAuthStore((s) => s.forgotPassword);
   const isLoading = useAuthStore((s) => s.isLoading);
   const error = useAuthStore((s) => s.error);
   const setError = useAuthStore((s) => s.setError);
   const emailRef = useRef<TextInputInstance>(null);
+  // The address the link went to; later edits to the field must not re-announce.
+  const [sentTo, setSentTo] = useState('');
 
   // accessibilityLiveRegion is Android-only, so tell VoiceOver about errors and the sent state directly.
-  useEffect(() => {
-    const message = emailError || error;
-    if (message) AccessibilityInfo.announceForAccessibility(message);
-  }, [emailError, error]);
-  useEffect(() => {
-    if (submitted) AccessibilityInfo.announceForAccessibility(`${AUTH_COPY.checkYourEmail}. ${AUTH_COPY.forgotSent(email.trim())}`);
-    // Announce once when the state flips; later edits to the address must not re-announce.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [submitted]);
+  useAnnounceIos(emailError || error);
+  useAnnounceIos(submitted ? `${AUTH_COPY.checkYourEmail}. ${AUTH_COPY.forgotSent(sentTo)}` : null);
 
   // Drop an error left over from another auth screen (the store is shared).
   useFocusEffect(
@@ -171,6 +144,8 @@ export default function ForgotPasswordScreen() {
   );
 
   const handleSubmit = async () => {
+    // The Go key calls this directly, so a second press must not send a second request.
+    if (isLoading) return;
     const trimmed = email.trim();
     if (!trimmed || !isValidEmail(trimmed)) {
       setEmailError(trimmed ? AUTH_COPY.forgotEmailInvalid : AUTH_COPY.forgotEmailRequired);
@@ -182,6 +157,7 @@ export default function ForgotPasswordScreen() {
     setError(null);
     try {
       await forgotPassword({ email: trimmed });
+      setSentTo(trimmed);
       setSubmitted(true);
     } catch {
       // Error is set in the store and surfaced below.
@@ -213,18 +189,12 @@ export default function ForgotPasswordScreen() {
               </Text>
             ) : null}
 
-            {/* The visible label is for sighted users; the input carries its own accessibilityLabel. */}
-            <Text style={styles.label} accessible={false} importantForAccessibility="no">
-              {AUTH_COPY.emailLabel}
-            </Text>
-            <TextInput
-              ref={emailRef}
-              style={[styles.input, emailFocused && styles.inputFocused]}
-              onFocus={() => setEmailFocused(true)}
-              onBlur={() => setEmailFocused(false)}
+            <AuthField
+              inputRef={emailRef}
+              label={AUTH_COPY.emailLabel}
               placeholder="you@example.com"
-              placeholderTextColor={t.colors.text.placeholder}
               accessibilityLabel="Email address"
+              error={emailError || undefined}
               value={email}
               onChangeText={(v) => {
                 setEmail(v);
@@ -238,11 +208,6 @@ export default function ForgotPasswordScreen() {
               returnKeyType="go"
               onSubmitEditing={handleSubmit}
             />
-            {emailError ? (
-              <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-                {emailError}
-              </Text>
-            ) : null}
             <Text style={styles.helper}>{AUTH_COPY.forgotUsernameHint}</Text>
 
             <Button
@@ -256,7 +221,7 @@ export default function ForgotPasswordScreen() {
           <View style={styles.successBox} accessibilityLiveRegion="polite">
             <Ionicons name="checkmark-circle" size={t.iconSize.xl} color={t.colors.accent.aqua} />
             <Text style={styles.successTitle}>{AUTH_COPY.checkYourEmail}</Text>
-            <Text style={styles.successBody}>{AUTH_COPY.forgotSent(email.trim())}</Text>
+            <Text style={styles.successBody}>{AUTH_COPY.forgotSent(sentTo)}</Text>
             <Text style={styles.successHint}>{AUTH_COPY.forgotSentHint}</Text>
             <Button
               variant="secondary"

@@ -1,8 +1,7 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
@@ -30,6 +29,7 @@ import {
   type RegisterField,
 } from '@festie/shared/utils';
 import { AUTH_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
+import AuthField from '../../components/AuthField';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
@@ -40,12 +40,10 @@ import PasswordStrengthMeter from '../../components/PasswordStrengthMeter';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useAnnounceIos } from '../../hooks/useAnnounce';
 
 // Screen order; the first invalid field in this order takes focus.
 const FIELD_ORDER: RegisterField[] = ['username', 'email', 'password', 'dateOfBirth', 'tosAccepted'];
-
-// Inline links have a ~20pt line box; 12pt above and below reaches the 44pt target.
-const TOS_LINK_HIT_SLOP = { top: 12, bottom: 12, left: 4, right: 4 };
 
 const useStyles = makeStyles((t) => ({
   container: {
@@ -86,48 +84,6 @@ const useStyles = makeStyles((t) => ({
     marginTop: -t.spacing[2],
     marginBottom: t.spacing[2],
   },
-  input: {
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-    marginBottom: t.spacing[3],
-  },
-  inputError: {
-    borderColor: t.colors.text.danger,
-  },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
-  passwordRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    marginBottom: t.spacing[3],
-    paddingRight: t.spacing[2],
-  },
-  passwordInput: {
-    flex: 1,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  eyeButton: {
-    padding: t.spacing[2],
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
   hint: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
@@ -149,13 +105,8 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
-  tosTextWrap: {
-    flex: 1,
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    alignItems: 'center' as const,
-  },
   tosText: {
+    flex: 1,
     ...typeStyle('label'),
     color: t.colors.text.secondary,
   },
@@ -202,7 +153,7 @@ const useStyles = makeStyles((t) => ({
   dobPressableError: {
     borderColor: t.colors.text.danger,
   },
-  dobPressableFocused: {
+  dobPressablePressed: {
     borderColor: t.colors.accent.aqua,
     backgroundColor: t.colors.ring.aqua,
   },
@@ -258,7 +209,6 @@ export default function RegisterScreen() {
   // null = not yet chosen; Date = the user's selection
   const [dob, setDob] = useState<Date | null>(null);
   const [showIosPicker, setShowIosPicker] = useState(false);
-  const [showPw, setShowPw] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const register = useAuthStore((s) => s.register);
@@ -274,21 +224,13 @@ export default function RegisterScreen() {
   );
 
   // accessibilityLiveRegion is Android-only, so tell VoiceOver about an error directly.
-  useEffect(() => {
-    if (error) AccessibilityInfo.announceForAccessibility(error);
-  }, [error]);
+  useAnnounceIos(error);
 
   const usernameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
   const dobRef = useRef<HostInstance>(null);
   const tosRef = useRef<HostInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
-
-  // iOS lacks Android's input ripple, so give TextInputs an explicit focus
-  // affordance: accent border + subtle aqua ring (paired per token note).
-  const [focusedField, setFocusedField] = useState<'username' | 'email' | 'password' | null>(null);
-  const onFocusOf = (field: NonNullable<typeof focusedField>) => () => setFocusedField(field);
-  const onBlurOf = (field: NonNullable<typeof focusedField>) => () => setFocusedField((f) => (f === field ? null : f));
 
   /** Format a Date to the 'YYYY-MM-DD' string the backend expects. */
   const toIso = (d: Date): string => {
@@ -304,7 +246,8 @@ export default function RegisterScreen() {
     : null;
 
   const today = new Date();
-  const defaultDob = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate());
+  // Where the picker opens. Never saved unless the user moves it, so it cannot pass the 18+ check by itself.
+  const pickerStart = new Date(today.getFullYear() - 25, today.getMonth(), today.getDate());
 
   // Clears one field's error as soon as the user edits it.
   const clearError = (field: RegisterField) => setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -327,11 +270,12 @@ export default function RegisterScreen() {
 
   const openAndroidPicker = () => {
     DateTimePickerAndroid.open({
-      value: dob ?? defaultDob,
+      value: dob ?? pickerStart,
       mode: 'date',
       maximumDate: today,
-      onChange: (_evt, selected) => {
-        if (selected) {
+      // A dismissed dialog also reports a date; only a confirmed one counts.
+      onChange: (evt, selected) => {
+        if (evt.type === 'set' && selected) {
           setDob(selected);
           clearError('dateOfBirth');
         }
@@ -346,16 +290,12 @@ export default function RegisterScreen() {
     else setShowIosPicker(true);
   };
 
-  const closeIosPicker = () => {
-    // Commit the date the spinner shows, so what is displayed is what is saved.
-    if (!dob) {
-      setDob(defaultDob);
-      clearError('dateOfBirth');
-    }
-    setShowIosPicker(false);
-  };
+  // Closing (Done, the backdrop or back) saves nothing itself: the spinner's onChange saves a date
+  // the user chose, so a tap that only dismisses the sheet cannot fill in a passing birth date.
+  const closeIosPicker = () => setShowIosPicker(false);
 
   const handleRegister = async () => {
+    if (isLoading) return;
     Keyboard.dismiss();
     const found = validateRegister({
       username,
@@ -422,27 +362,16 @@ export default function RegisterScreen() {
           {AUTH_COPY.tagline}
         </Text>
         <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
-          Create your account
+          {AUTH_COPY.createYourAccount}
         </Text>
 
         <InviteCard code={getPendingInvite()} />
 
-        {/* Field labels are visible only: each control carries its own accessibilityLabel. */}
-        <Text style={styles.label} accessible={false} importantForAccessibility="no">
-          Username
-        </Text>
-        <TextInput
-          ref={usernameRef}
-          style={[
-            styles.input,
-            focusedField === 'username' && styles.inputFocused,
-            errors.username ? styles.inputError : undefined,
-          ]}
-          placeholder="Username"
-          placeholderTextColor={t.colors.text.placeholder}
+        <AuthField
+          inputRef={usernameRef}
+          label={AUTH_COPY.usernameLabel}
+          error={errors.username}
           maxLength={30}
-          accessibilityLabel="Username"
-          accessibilityHint={errors.username}
           value={username}
           onChangeText={(v) => {
             setUsername(v);
@@ -453,9 +382,7 @@ export default function RegisterScreen() {
           autoComplete="username-new"
           textContentType="username"
           returnKeyType="next"
-          onFocus={onFocusOf('username')}
           onBlur={() => {
-            onBlurOf('username')();
             if (username.trim()) {
               const rule = usernameError(username);
               if (rule) setErrors((prev) => ({ ...prev, username: rule }));
@@ -464,28 +391,14 @@ export default function RegisterScreen() {
           onSubmitEditing={() => emailRef.current?.focus()}
           blurOnSubmit={false}
         />
-        {errors.username ? (
-          <Text style={styles.fieldError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            {errors.username}
-          </Text>
-        ) : null}
         <Text style={styles.hint}>{AUTH_COPY.usernameHint}</Text>
 
-        <Text style={styles.label} accessible={false} importantForAccessibility="no">
-          {AUTH_COPY.emailLabel}
-        </Text>
-        <TextInput
-          ref={emailRef}
-          style={[
-            styles.input,
-            focusedField === 'email' && styles.inputFocused,
-            errors.email ? styles.inputError : undefined,
-          ]}
-          placeholder={AUTH_COPY.emailLabel}
-          placeholderTextColor={t.colors.text.placeholder}
-          maxLength={254}
+        <AuthField
+          inputRef={emailRef}
+          label={AUTH_COPY.emailLabel}
           accessibilityLabel="Email address, required for password reset"
-          accessibilityHint={errors.email}
+          error={errors.email}
+          maxLength={254}
           value={email}
           onChangeText={(v) => {
             setEmail(v);
@@ -497,63 +410,27 @@ export default function RegisterScreen() {
           autoComplete="email"
           textContentType="emailAddress"
           returnKeyType="next"
-          onFocus={onFocusOf('email')}
-          onBlur={onBlurOf('email')}
           onSubmitEditing={() => passwordRef.current?.focus()}
           blurOnSubmit={false}
         />
-        {errors.email ? (
-          <Text style={styles.fieldError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            {errors.email}
-          </Text>
-        ) : null}
         <Text style={styles.hint}>{AUTH_COPY.emailHint}</Text>
 
-        <Text style={styles.label} accessible={false} importantForAccessibility="no">
-          Password
-        </Text>
-        <View
-          style={[
-            styles.passwordRow,
-            focusedField === 'password' && styles.inputFocused,
-            errors.password ? styles.inputError : undefined,
-          ]}
-        >
-          <TextInput
-            ref={passwordRef}
-            style={styles.passwordInput}
-            placeholder="Password"
-            placeholderTextColor={t.colors.text.placeholder}
-            accessibilityLabel="Password"
-            accessibilityHint={errors.password}
-            value={password}
-            onChangeText={(v) => {
-              setPassword(v);
-              clearError('password');
-            }}
-            secureTextEntry={!showPw}
-            autoComplete="password-new"
-            textContentType="newPassword"
-            returnKeyType="next"
-            onFocus={onFocusOf('password')}
-            onBlur={onBlurOf('password')}
-            onSubmitEditing={openDobPicker}
-            blurOnSubmit={false}
-          />
-          <TouchableOpacity
-            onPress={() => setShowPw((v) => !v)}
-            style={styles.eyeButton}
-            accessibilityRole="button"
-            accessibilityLabel={showPw ? 'Hide password' : 'Show password'}
-          >
-            <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.md} color={t.colors.text.secondary} />
-          </TouchableOpacity>
-        </View>
-        {errors.password ? (
-          <Text style={styles.fieldError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            {errors.password}
-          </Text>
-        ) : null}
+        <AuthField
+          inputRef={passwordRef}
+          label={AUTH_COPY.passwordLabel}
+          reveal
+          error={errors.password}
+          value={password}
+          onChangeText={(v) => {
+            setPassword(v);
+            clearError('password');
+          }}
+          autoComplete="password-new"
+          textContentType="newPassword"
+          returnKeyType="next"
+          onSubmitEditing={openDobPicker}
+          blurOnSubmit={false}
+        />
         <PasswordStrengthMeter password={password} username={username} email={email} />
         <Text style={styles.hint}>{AUTH_COPY.passwordHint}</Text>
 
@@ -561,13 +438,15 @@ export default function RegisterScreen() {
             a spinner inside a bottom-sheet modal to avoid the inline-picker
             height collapse issue on Expo SDK 56. */}
         <Text style={styles.label} accessible={false} importantForAccessibility="no">
-          Date of birth
+          {AUTH_COPY.dobLabel}
         </Text>
         <Pressable
           ref={dobRef}
           onPress={openDobPicker}
-          style={[
+          android_ripple={{ color: t.colors.overlay[4] }}
+          style={({ pressed }) => [
             styles.dobPressable,
+            pressed && styles.dobPressablePressed,
             errors.dateOfBirth ? styles.dobPressableError : undefined,
           ]}
           accessibilityRole="button"
@@ -577,7 +456,7 @@ export default function RegisterScreen() {
           }
         >
           <Text style={dobLabel ? styles.dobText : styles.dobPlaceholder}>
-            {dobLabel ?? 'Date of birth'}
+            {dobLabel ?? AUTH_COPY.dobLabel}
           </Text>
           <Ionicons name="calendar-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </Pressable>
@@ -608,31 +487,26 @@ export default function RegisterScreen() {
               color={tosAccepted ? t.colors.accent.aqua : t.colors.text.secondary}
             />
           </TouchableOpacity>
-          <View style={styles.tosTextWrap}>
-            <Text style={styles.tosText} onPress={toggleTos} accessible={false} importantForAccessibility="no">
-              I agree to the{' '}
-            </Text>
-            <TouchableOpacity
+          <Text style={styles.tosText} onPress={toggleTos}>
+            I agree to the{' '}
+            <Text
+              style={styles.linkTextAccent}
               onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
               accessibilityRole="link"
               accessibilityLabel="Read the Terms of Service, opens in browser"
-              hitSlop={TOS_LINK_HIT_SLOP}
             >
-              <Text style={[styles.tosText, styles.linkTextAccent]}>Terms of Service</Text>
-            </TouchableOpacity>
-            <Text style={styles.tosText} onPress={toggleTos} accessible={false} importantForAccessibility="no">
-              {' '}
-              &amp;{' '}
-            </Text>
-            <TouchableOpacity
+              Terms of Service
+            </Text>{' '}
+            &amp;{' '}
+            <Text
+              style={styles.linkTextAccent}
               onPress={() => router.push('/privacy')}
               accessibilityRole="link"
-              accessibilityLabel="Read the Privacy Policy"
-              hitSlop={TOS_LINK_HIT_SLOP}
+              accessibilityLabel="Read the Privacy Policy, opens in the app"
             >
-              <Text style={[styles.tosText, styles.linkTextAccent]}>Privacy Policy</Text>
-            </TouchableOpacity>
-          </View>
+              Privacy Policy
+            </Text>
+          </Text>
         </View>
 
         {errors.tosAccepted ? (
@@ -664,7 +538,7 @@ export default function RegisterScreen() {
             accessibilityLabel="Sign in to an existing account"
           >
             <Text style={styles.linkText}>
-              Already have an account? <Text style={styles.linkTextAccent}>Sign in</Text>
+              {AUTH_COPY.haveAccountPrompt} <Text style={styles.linkTextAccent}>{AUTH_COPY.signIn}</Text>
             </Text>
           </TouchableOpacity>
         </Link>
@@ -698,7 +572,7 @@ export default function RegisterScreen() {
               onPress={(e) => e.stopPropagation()}
             >
               <View style={styles.iosPickerHeader}>
-                <Text style={styles.iosPickerLabel} accessibilityRole="header">Date of birth</Text>
+                <Text style={styles.iosPickerLabel} accessibilityRole="header">{AUTH_COPY.dobLabel}</Text>
                 <TouchableOpacity
                   style={styles.iosPickerDoneButton}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -710,7 +584,7 @@ export default function RegisterScreen() {
                 </TouchableOpacity>
               </View>
               <DateTimePicker
-                value={dob ?? defaultDob}
+                value={dob ?? pickerStart}
                 mode="date"
                 display="spinner"
                 maximumDate={today}

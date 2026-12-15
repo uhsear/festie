@@ -1,22 +1,19 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import {
-  View,
   Text,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   Keyboard,
-  AccessibilityInfo,
   type ScrollViewInstance,
   type TextInputInstance,
 } from 'react-native';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useUIStore, ACCOUNT_REACTIVATED_MESSAGE } from '@festie/shared/stores';
 import { AUTH_COPY, COPY } from '@festie/shared/constants';
+import AuthField from '../../components/AuthField';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
@@ -27,6 +24,7 @@ import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { useAnnounceIos } from '../../hooks/useAnnounce';
 
 const useStyles = makeStyles((t) => ({
   container: {
@@ -55,54 +53,6 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.danger,
     textAlign: 'center',
     marginBottom: t.spacing[4],
-  },
-  label: {
-    ...typeStyle('label', 600),
-    color: t.colors.text.primary,
-    marginBottom: t.spacing[1],
-  },
-  input: {
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-    marginBottom: t.spacing[3],
-  },
-  inputError: {
-    borderColor: t.colors.text.danger,
-  },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
-  passwordRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    marginBottom: t.spacing[3],
-    paddingRight: t.spacing[2],
-  },
-  passwordInput: {
-    flex: 1,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  eyeButton: {
-    paddingVertical: t.spacing[2],
-    paddingHorizontal: t.spacing[3],
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
   },
   guestButton: {
     marginTop: t.spacing[5],
@@ -145,7 +95,6 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [showPw, setShowPw] = useState(false);
   const login = useAuthStore((s) => s.login);
   const isLoading = useAuthStore((s) => s.isLoading);
   const error = useAuthStore((s) => s.error);
@@ -159,9 +108,7 @@ export default function LoginScreen() {
   );
 
   // accessibilityLiveRegion is Android-only, so tell VoiceOver about an error directly.
-  useEffect(() => {
-    if (error) AccessibilityInfo.announceForAccessibility(error);
-  }, [error]);
+  useAnnounceIos(error);
 
   const usernameRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
@@ -177,13 +124,12 @@ export default function LoginScreen() {
     return () => sub.remove();
   }, [reduceMotion]);
 
-  // iOS lacks Android's input ripple, so give TextInputs an explicit focus
-  // affordance: accent border + subtle aqua ring (paired per token note).
-  const [focusedField, setFocusedField] = useState<'username' | 'password' | null>(null);
   // The empty field the error names, so it gets a danger border and an invalid state.
   const [invalidField, setInvalidField] = useState<'username' | 'password' | null>(null);
 
   const handleLogin = async () => {
+    // The Go key calls this directly, so a second press must not send a second request.
+    if (isLoading) return;
     Keyboard.dismiss();
     if (!username.trim() || !password.trim()) {
       // Name the first empty field and focus it, as the web form does.
@@ -242,22 +188,12 @@ export default function LoginScreen() {
           </Text>
         ) : null}
 
-        {/* Visible only: the input carries the same accessibilityLabel, so VoiceOver sees one "Username or email" (Maestro targets the testID). */}
-        <Text style={styles.label} accessible={false} importantForAccessibility="no">
-          {AUTH_COPY.loginIdentifierLabel}
-        </Text>
-        <TextInput
+        <AuthField
           testID="login-username-input"
-          ref={usernameRef}
-          style={[
-            styles.input,
-            invalidField === 'username' && styles.inputError,
-            focusedField === 'username' && styles.inputFocused,
-          ]}
+          inputRef={usernameRef}
+          label={AUTH_COPY.loginIdentifierLabel}
+          invalid={invalidField === 'username'}
           accessibilityHint={invalidField === 'username' ? (error ?? undefined) : undefined}
-          placeholder={AUTH_COPY.loginIdentifierLabel}
-          placeholderTextColor={t.colors.text.placeholder}
-          accessibilityLabel={AUTH_COPY.loginIdentifierLabel}
           value={username}
           onChangeText={(v) => {
             setUsername(v);
@@ -268,54 +204,31 @@ export default function LoginScreen() {
           autoComplete="username"
           textContentType="username"
           returnKeyType="next"
-          onFocus={() => setFocusedField('username')}
-          onBlur={() => setFocusedField((f) => (f === 'username' ? null : f))}
           onSubmitEditing={() => passwordRef.current?.focus()}
           blurOnSubmit={false}
         />
 
-        <Text style={styles.label} accessible={false} importantForAccessibility="no">
-          {AUTH_COPY.passwordLabel}
-        </Text>
-        <View style={[
-            styles.passwordRow,
-            invalidField === 'password' && styles.inputError,
-            focusedField === 'password' && styles.inputFocused,
-          ]}>
-          <TextInput
-            testID="login-password-input"
-            ref={passwordRef}
-            style={styles.passwordInput}
-            placeholder={AUTH_COPY.passwordLabel}
-            placeholderTextColor={t.colors.text.placeholder}
-            accessibilityLabel={AUTH_COPY.passwordLabel}
-            accessibilityHint={invalidField === 'password' ? (error ?? undefined) : undefined}
-            value={password}
-            onChangeText={(v) => {
-              setPassword(v);
-              if (invalidField === 'password') setInvalidField(null);
-            }}
-            secureTextEntry={!showPw}
-            autoComplete="current-password"
-            textContentType="password"
-            returnKeyType="go"
-            onFocus={() => setFocusedField('password')}
-            onBlur={() => setFocusedField((f) => (f === 'password' ? null : f))}
-            onSubmitEditing={handleLogin}
-          />
-          <TouchableOpacity
-            testID="login-toggle-password"
-            onPress={() => setShowPw((v) => !v)}
-            style={styles.eyeButton}
-            accessibilityRole="button"
-            accessibilityLabel={showPw ? 'Hide password' : 'Show password'}
-          >
-            <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.md} color={t.colors.text.secondary} />
-          </TouchableOpacity>
-        </View>
+        <AuthField
+          testID="login-password-input"
+          toggleTestID="login-toggle-password"
+          inputRef={passwordRef}
+          label={AUTH_COPY.passwordLabel}
+          reveal
+          invalid={invalidField === 'password'}
+          accessibilityHint={invalidField === 'password' ? (error ?? undefined) : undefined}
+          value={password}
+          onChangeText={(v) => {
+            setPassword(v);
+            if (invalidField === 'password') setInvalidField(null);
+          }}
+          autoComplete="current-password"
+          textContentType="password"
+          returnKeyType="go"
+          onSubmitEditing={handleLogin}
+        />
 
         <Button
-          label="Sign in"
+          label={AUTH_COPY.signIn}
           onPress={handleLogin}
           loading={isLoading}
           accessibilityState={{ disabled: isLoading, busy: isLoading }}
@@ -334,10 +247,10 @@ export default function LoginScreen() {
           <TouchableOpacity
             style={styles.linkButton}
             accessibilityRole="link"
-            accessibilityLabel={`Don't have an account? ${COPY.auth.createAccount}`}
+            accessibilityLabel={`${AUTH_COPY.noAccountPrompt} ${COPY.auth.createAccount}`}
           >
             <Text style={styles.linkText}>
-              Don't have an account? <Text style={styles.linkTextAccent}>{COPY.auth.createAccount}</Text>
+              {AUTH_COPY.noAccountPrompt} <Text style={styles.linkTextAccent}>{COPY.auth.createAccount}</Text>
             </Text>
           </TouchableOpacity>
         </Link>
