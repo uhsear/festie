@@ -114,7 +114,7 @@ function CrewViewInner() {
   const [kickTarget, setKickTarget] = useState<CrewMember | null>(null);
   const [transferTarget, setTransferTarget] = useState<CrewMember | null>(null);
 
-  const { status, retry, stale } = useActiveCrew();
+  const { status, retry, error: loadError, stale } = useActiveCrew();
   const readOnly = useFestivalReadOnly();
   const userId = user?.id;
 
@@ -355,7 +355,7 @@ function CrewViewInner() {
             <EmptyState
               illustration={offlineMode ? 'offline' : 'loadError'}
               title="Couldn't load your crew"
-              description={crewError ?? 'Check your connection, then try again.'}
+              description={loadError ?? crewError ?? 'Check your connection, then try again.'}
               cta={{ label: 'Try again', onClick: retry }}
             />
           </Card>
