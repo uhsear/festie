@@ -14,6 +14,8 @@ const VIEW_OPTIONS: readonly { value: ScheduleView; label: string }[] = SCHEDULE
   (v) => v.key !== 'grid',
 ).map((v) => ({ value: v.key, label: v.label }));
 
+const GRID_LABEL = SCHEDULE_VIEWS.find((v) => v.key === 'grid')?.label ?? 'Grid';
+
 // With no set times the timeline has nothing to lay out, so Timeline is inert and Cards shows.
 const UNTIMED_OPTIONS = VIEW_OPTIONS.map((o) => ({ ...o, disabled: o.value === 'timeline' }));
 
@@ -70,10 +72,10 @@ export default function ScheduleViewSwitcher({
         onPress={() => router.push('/grid')}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel="Grid"
+        accessibilityLabel={GRID_LABEL}
       >
         <Text style={styles.fullGridText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          Grid
+          {GRID_LABEL}
         </Text>
         <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
       </TouchableOpacity>

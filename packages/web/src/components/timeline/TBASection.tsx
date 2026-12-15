@@ -121,7 +121,7 @@ export default function TBASection({
               <button
                 type="button"
                 className="absolute inset-0 z-[1] cursor-pointer border-0 bg-transparent p-0 m-0"
-                aria-label={`${dn}${stage ? ' at ' + stage.name : ''}, time TBA${myPick ? ', ' + PRIORITY_SYMBOLS[myPick].label : ''}`}
+                aria-label={`${dn}${stage ? ' at ' + stage.name : ''}, ${COPY.tba.time}${myPick ? ', ' + PRIORITY_SYMBOLS[myPick].label : ''}`}
                 onClick={() => onOpenDetail(s)}
               />
               <div className="relative z-[2] pointer-events-none font-semibold text-sm mb-1">
@@ -178,7 +178,7 @@ export default function TBASection({
                 <div
                   className="relative z-[2] mt-1 flex items-center gap-0.5"
                   role="list"
-                  aria-label={`${others.length} crew member${others.length === 1 ? '' : 's'} also picked this`}
+                  aria-label={COPY.tba.crewAlsoPicked(others.length)}
                 >
                   {others.slice(0, 3).map((o) => {
                     const name = o.name || 'Crew member';

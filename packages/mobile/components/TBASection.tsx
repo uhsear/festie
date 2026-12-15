@@ -77,7 +77,7 @@ function TBACard({
         onPress={() => onOpenDetail(set)}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel={`${name}${stageName ? ' at ' + stageName : ''}, time TBA`}
+        accessibilityLabel={`${name}${stageName ? ' at ' + stageName : ''}, ${COPY.tba.time}`}
         {...artistOpenActions(set, b2bSeparator)}
       >
         <ArtistName set={set} separator={b2bSeparator} textStyle={styles.cardArtist} numberOfLines={2} />
@@ -100,7 +100,7 @@ function TBACard({
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                accessibilityLabel={option.label}
+                accessibilityLabel={`${option.label}: ${name}`}
               >
                 <Ionicons
                   name={option.icon}
@@ -172,23 +172,26 @@ export default function TBASection({
   const toggle = useCallback(() => setExpanded((v) => !v), []);
 
   if (sets.length === 0) return null;
+  const countLabel = `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`;
 
   return (
     <View style={styles.section}>
-      <Pressable
-        style={styles.header}
-        onPress={toggle}
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        accessibilityLabel={`TBA — Times Not Yet Announced, ${sets.length} sets`}
-      >
-        <Text style={styles.headerText} numberOfLines={2}>
-          TBA — Times Not Yet Announced ({sets.length} {sets.length === 1 ? 'set' : 'sets'})
-        </Text>
-        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={t.iconSize.action} color={t.colors.text.muted} />
-      </Pressable>
+      {allTba ? null : (
+        <Pressable
+          style={styles.header}
+          onPress={toggle}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityLabel={`${COPY.grid.tbaSectionTitle}, ${countLabel}`}
+        >
+          <Text style={styles.headerText} numberOfLines={2}>
+            {COPY.grid.tbaSectionTitle} ({countLabel})
+          </Text>
+          <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={t.iconSize.action} color={t.colors.text.muted} />
+        </Pressable>
+      )}
 
-      {expanded ? (
+      {expanded || allTba ? (
         <>
           {allTba ? (
             <>

@@ -59,7 +59,7 @@ export default function ScheduleHeaderActions({
     {/* "Live" is reserved for location (P1-2); flash = Now & Next. */}
     <Ionicons name="flash" size={t.iconSize.md} color={t.colors.accent.aqua} />
     <Text style={styles.headerNowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-      Now
+      {COPY.nowNext.name}
     </Text>
   </TouchableOpacity>
 </View>

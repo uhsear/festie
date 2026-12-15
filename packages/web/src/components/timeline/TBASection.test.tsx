@@ -107,9 +107,9 @@ describe('TBASection', () => {
         onOpenDetail={vi.fn()}
       />,
     );
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('TBA — Times Not Yet Announced');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Times not announced yet');
     expect(container.querySelector('h3[data-stage-header]')).not.toBeNull();
-    const open = container.querySelector('button[aria-label*="time TBA"]')!;
+    const open = container.querySelector('button[aria-label*="Time TBA"]')!;
     expect(open.getAttribute('aria-label')).not.toContain('want-to-see');
   });
 });
