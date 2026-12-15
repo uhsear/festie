@@ -691,8 +691,8 @@ function AuthGate() {
           <OfflineBanner onActiveChange={setBannerActive} />
           <SosBanner padTop={!bannerActive} onActiveChange={setSosActive} />
           <AnnouncementBanner padTop={!bannerActive && !sosActive} onActiveChange={setAnnouncementActive} />
-          {/* One non-urgent bar at a time: the announcement wins, the verify nudge waits. */}
-          {!announcementActive && (
+          {/* One non-urgent bar at a time: the announcement wins, and an active SOS hides the nudge as on web. */}
+          {!announcementActive && !sosActive && (
             <VerifyEmailBanner padTop={!bannerActive && !sosActive} onActiveChange={setVerifyActive} />
           )}
           <ArchivedBanner padTop={!bannerActive && !sosActive && !announcementActive && !verifyActive} />

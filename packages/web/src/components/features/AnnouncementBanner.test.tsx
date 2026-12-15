@@ -62,7 +62,18 @@ describe('AnnouncementBanner', () => {
     unmount();
     state.items = [fa()];
     render(<AnnouncementBanner />);
-    expect(screen.getByTestId('announcement-banner')).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('announcement-banner').parentElement).toHaveAttribute('role', 'status');
+  });
+
+  it('keeps the status region mounted while empty so the first notice is announced', () => {
+    state.items = [];
+    const { container, rerender } = render(<AnnouncementBanner />);
+    const region = container.querySelector('[role="status"]');
+    expect(region).toBeEmptyDOMElement();
+    state.items = [fa()];
+    rerender(<AnnouncementBanner />);
+    expect(container.querySelector('[role="status"]')).toBe(region);
+    expect(region).toContainElement(screen.getByTestId('announcement-banner'));
   });
 
   it('has no Open link for home', () => {
@@ -87,8 +98,8 @@ describe('AnnouncementBanner', () => {
 
   it('renders nothing when dismissed', () => {
     state.dismissed = ['a1'];
-    const { container } = render(<AnnouncementBanner />);
-    expect(container.firstChild).toBeNull();
+    render(<AnnouncementBanner />);
+    expect(screen.queryByTestId('announcement-banner')).toBeNull();
   });
   describe('long body', () => {
     const setOverflow = (overflowing: boolean) => {

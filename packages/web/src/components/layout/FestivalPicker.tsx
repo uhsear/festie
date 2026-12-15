@@ -33,10 +33,12 @@ export default function FestivalPicker() {
   const loadFestivals = useFestivalStore((s) => s.loadFestivals);
   const archivedFestivals = useFestivalStore((s) => s.archivedFestivals);
   const archivedLoaded = useFestivalStore((s) => s.archivedLoaded);
+  const archivedLoading = useFestivalStore((s) => s.archivedLoading);
   const archivedError = useFestivalStore((s) => s.archivedError);
   const loadArchivedFestivals = useFestivalStore((s) => s.loadArchivedFestivals);
   const { toast, toastError } = useToast();
   const [open, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [query, setQuery] = useState('');
   // 'past' is the archive: past festivals kept for good, opened read-only.
   const [view, setView] = useState<'active' | 'past'>('active');
@@ -97,10 +99,14 @@ export default function FestivalPicker() {
 
   const handleChoose = async (id: string) => {
     handleOpenChange(false);
+    // The dialog closes at once, so the trigger carries the busy state until the new festival is in.
+    setSwitching(true);
     try {
       await selectFestival(id);
     } catch (err) {
       toastError(err, "Couldn't switch festival. Try again.");
+    } finally {
+      setSwitching(false);
     }
   };
 
@@ -184,6 +190,15 @@ export default function FestivalPicker() {
   };
 
   const name = currentFestival?.name;
+  // A failed refresh over a cached list keeps the list and says so, like the Past view.
+  const retryLoad = (
+    <div role="alert" className="space-y-2 text-sm text-text-muted">
+      <p>{loadError}</p>
+      <Button variant="secondary" size="sm" isLoading={isLoading} loadingLabel="Retrying…" onClick={() => void loadFestivals().catch(() => {})}>
+        Retry
+      </Button>
+    </div>
+  );
   return (
     <>
       <button
@@ -193,6 +208,7 @@ export default function FestivalPicker() {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={name ? `Festival: ${name}. Change festival` : 'Choose a festival'}
+        aria-busy={switching || undefined}
         onClick={() => setOpen(true)}
         className={cn(
           'festival-select inline-flex items-center gap-2',
@@ -203,7 +219,9 @@ export default function FestivalPicker() {
           'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
         )}
       >
-        {name ? (
+        {switching ? (
+          <span className="truncate">Switching…</span>
+        ) : name ? (
           <span className="truncate">{name}</span>
         ) : isLoading ? (
           <span className="inline-flex" aria-hidden="true">
@@ -251,7 +269,7 @@ export default function FestivalPicker() {
             {archivedError && (
               <div role="alert" className="space-y-2 px-3 text-sm text-text-muted">
                 <p>{archivedError}</p>
-                <Button variant="secondary" size="sm" onClick={() => void loadArchivedFestivals().catch(() => {})}>
+                <Button variant="secondary" size="sm" isLoading={archivedLoading} loadingLabel="Retrying…" onClick={() => void loadArchivedFestivals().catch(() => {})}>
                   Retry
                 </Button>
               </div>
@@ -287,6 +305,7 @@ export default function FestivalPicker() {
                 onChange={(e) => setQuery(e.target.value)}
               />
             )}
+            {festivals.length > 0 && loadError && retryLoad}
             {festivals.length === 0 ? (
               isLoading ? (
                 <>
@@ -298,12 +317,7 @@ export default function FestivalPicker() {
                   </div>
                 </>
               ) : loadError ? (
-                <div role="alert" className="space-y-2 text-sm text-text-muted">
-                  <p>{loadError}</p>
-                  <Button variant="secondary" size="sm" onClick={() => void loadFestivals().catch(() => {})}>
-                    Retry
-                  </Button>
-                </div>
+                retryLoad
               ) : (
                 <p className="text-sm text-text-muted">No festivals yet.</p>
               )

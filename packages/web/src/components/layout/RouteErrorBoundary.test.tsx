@@ -2,9 +2,12 @@ import type React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import * as Sentry from '@sentry/react';
 import RouteErrorBoundary, { RenderErrorBoundary, withContextMessage } from './RouteErrorBoundary';
 
 // --- Mocks ---
+
+vi.mock('@sentry/react', () => ({ captureException: vi.fn() }));
 
 const mockNavigate = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
@@ -274,16 +277,25 @@ describe('RenderErrorBoundary', () => {
       </RenderErrorBoundary>,
     );
     expect(screen.getByRole('alert')).toBeInTheDocument();
-    expect(screen.getByText('This view failed to load')).toBeInTheDocument();
+    expect(screen.getByText('Something broke')).toBeInTheDocument();
   });
 
-  it('includes the boundary name in the aria-label', () => {
+  it('labels the alert with the user-facing heading, not the internal name', () => {
     render(
       <RenderErrorBoundary name="timeline">
         <ThrowingChild />
       </RenderErrorBoundary>,
     );
-    expect(screen.getByLabelText('timeline view error')).toBeInTheDocument();
+    expect(screen.getByRole('alert', { name: 'Something broke' })).toBeInTheDocument();
+  });
+
+  it('reports the render crash to Sentry', () => {
+    render(
+      <RenderErrorBoundary name="timeline">
+        <ThrowingChild />
+      </RenderErrorBoundary>,
+    );
+    expect(Sentry.captureException).toHaveBeenCalledWith(expect.objectContaining({ message: 'Render crash' }), expect.anything());
   });
 
   it('recovers when Try again is clicked', async () => {
@@ -299,7 +311,7 @@ describe('RenderErrorBoundary', () => {
         <MaybeThrow />
       </RenderErrorBoundary>,
     );
-    expect(screen.getByText('This view failed to load')).toBeInTheDocument();
+    expect(screen.getByText('Something broke')).toBeInTheDocument();
 
     shouldThrow = false;
     await user.click(screen.getByRole('button', { name: 'Try again' }));

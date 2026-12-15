@@ -37,13 +37,24 @@ describe('UpdatePrompt', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it('publishes the bar height so toasts stack above it, and clears it on dismiss', () => {
+    const sw = stubServiceWorker({});
+    render(<UpdatePrompt />);
+    act(() => {
+      sw.dispatchEvent(new Event('controllerchange'));
+    });
+    expect(document.documentElement.style.getPropertyValue('--update-bar-h')).toBe('8px');
+    fireEvent.click(screen.getByText('Later'));
+    expect(document.documentElement.style.getPropertyValue('--update-bar-h')).toBe('');
+  });
+
   it('ignores controllerchange when there was no initial controller', () => {
     const sw = stubServiceWorker(null);
     render(<UpdatePrompt />);
     act(() => {
       sw.dispatchEvent(new Event('controllerchange'));
     });
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('Reload reloads and Later hides the bar', () => {
@@ -55,7 +66,7 @@ describe('UpdatePrompt', () => {
     fireEvent.click(screen.getByText('Reload'));
     expect(reload).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText('Later'));
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('reloads on vite:preloadError only after an update', () => {

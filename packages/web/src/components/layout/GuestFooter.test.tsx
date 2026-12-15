@@ -13,4 +13,11 @@ describe('GuestFooter', () => {
     expect(screen.getByRole('link', { name: /^Security/ })).toHaveAttribute('href', '/security-whitepaper.html');
     expect(screen.getByRole('contentinfo', { name: 'Legal and help' })).toBeInTheDocument();
   });
+
+  it('puts one separator between links, never two in a row', () => {
+    const { container } = render(<GuestFooter />);
+    const seps = container.querySelectorAll('footer > span > span[aria-hidden="true"]');
+    expect(seps).toHaveLength(4);
+    expect(container.querySelector('footer')?.firstElementChild?.querySelector('[aria-hidden="true"]')).toBeNull();
+  });
 });

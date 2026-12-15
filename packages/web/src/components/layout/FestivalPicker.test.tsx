@@ -28,6 +28,7 @@ const state = {
   archivedFestivals: [] as TestFestival[],
   archivedLoaded: false,
   archivedError: null as string | null,
+  archivedLoading: false,
   loadArchivedFestivals: vi.fn(async () => {}),
 };
 
@@ -65,6 +66,7 @@ afterEach(() => {
   state.archivedFestivals = [];
   state.archivedLoaded = false;
   state.archivedError = null;
+  state.archivedLoading = false;
   vi.clearAllMocks();
 });
 
@@ -207,6 +209,40 @@ describe('FestivalPicker dialog', () => {
     expect(screen.queryByText('No festivals yet.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(state.loadFestivals).toHaveBeenCalled();
+  });
+
+  it('keeps a cached list and shows the error with Retry when a refresh fails', () => {
+    state.festivals = [fest('a', 'Alpha', 5, 6)];
+    state.error = 'Failed to load festivals';
+    render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load festivals');
+    expect(screen.getByTestId('festival-option-a')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(state.loadFestivals).toHaveBeenCalled();
+  });
+
+  it('shows progress on the Retry buttons while a load is in flight', () => {
+    state.festivals = [fest('a', 'Alpha', 5, 6)];
+    state.error = 'Failed to load festivals';
+    state.isLoading = true;
+    render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    expect(screen.getByRole('button', { name: 'Retrying…' })).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('says Switching on the trigger until the chosen festival is in', async () => {
+    let finish: () => void = () => {};
+    state.selectFestival.mockImplementationOnce(() => new Promise<void>((r) => { finish = r; }));
+    state.festivals = [fest('a', 'Alpha', 5, 6), fest('b', 'Beta', 8, 9)];
+    state.currentFestival = { id: 'a', name: 'Alpha' };
+    render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    fireEvent.click(screen.getByTestId('festival-option-b'));
+    await waitFor(() => expect(screen.getByTestId('festival-select')).toHaveTextContent('Switching…'));
+    expect(screen.getByTestId('festival-select')).toHaveAttribute('aria-busy', 'true');
+    finish();
+    await waitFor(() => expect(screen.getByTestId('festival-select')).toHaveTextContent('Alpha'));
   });
 
   it('says "No festivals yet." for an empty loaded list', () => {

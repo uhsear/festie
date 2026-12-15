@@ -83,7 +83,8 @@ describe('FestivalDayBanner', () => {
   it('does not render if already dismissed in session', () => {
     sessionStorage.setItem('festie-fm-day-banner-dismissed', 'true');
     const { container } = render(<FestivalDayBanner />);
-    expect(container.firstChild).toBeNull();
+    expect(screen.queryByTestId('festival-day-banner')).toBeNull();
+    expect(container.firstChild).toBeEmptyDOMElement();
   });
 
   it('hides the banner after the link is clicked', async () => {

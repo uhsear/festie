@@ -35,7 +35,7 @@ export default function Toast() {
   // Portalled to body, beside the Radix portals, so a modal's aria-hidden on #root does not hide it.
   if (toasts.length === 0) return null;
   return createPortal(
-    <div role="region" aria-label="Notifications" className="fixed bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--sos-dock-h,0px)+16px+env(safe-area-inset-bottom,0px))] right-4 left-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm">
+    <div role="region" aria-label="Notifications" className="fixed bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--sos-dock-h,0px)+var(--update-bar-h,0px)+16px+env(safe-area-inset-bottom,0px))] right-4 left-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm">
       {toasts.map((t) => {
         return (
           <div

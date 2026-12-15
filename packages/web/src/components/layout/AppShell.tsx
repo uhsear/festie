@@ -64,7 +64,6 @@ export function RouteFallback() {
       className="flex flex-1 flex-col items-center justify-center gap-3 w-full min-h-[40vh] py-10 px-6 text-center"
       role="status"
       aria-live="polite"
-      aria-busy="true"
     >
       <Loader className="w-8 h-8 animate-spin text-accent-aqua motion-reduce:animate-none" aria-hidden="true" />
       {offline ? (
@@ -198,6 +197,9 @@ export default function AppShell() {
         )}
       >
         <RouteAnnouncer />
+        {/* Sign-in pages show the offline and update state too, before a submit fails with a generic error. */}
+        <OfflineBanner />
+        <UpdatePrompt />
         <Suspense fallback={<RouteFallback />}>
           <Outlet />
         </Suspense>

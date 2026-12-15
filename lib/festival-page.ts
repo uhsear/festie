@@ -177,8 +177,9 @@ const PAGE_STYLE = `
     .fp-set-stage { display: flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--ds-text-secondary); }
     .fp-empty { color: var(--ds-text-secondary); font-size: 0.875rem; }
     .fp-note { color: var(--ds-text-secondary); font-size: 0.875rem; margin: 0.5rem 0 0.25rem; }
-    .fp-acts { list-style: none; display: flex; flex-direction: column; gap: 0.25rem; font-size: 1rem; font-weight: 600; }
-    .fp-acts li { overflow-wrap: anywhere; }
+    .fp-acts { list-style: none; font-size: 1rem; font-weight: 600; }
+    .fp-acts li { overflow-wrap: anywhere; padding-block: 0.125rem; break-inside: avoid; }
+    .fp-acts-many { column-width: 14rem; column-gap: 1.5rem; }
     .fp-cancelled li { color: var(--ds-text-secondary); font-weight: 400; text-decoration: line-through; }
     .fp-footer { max-width: 40rem; font-size: 0.8125rem; color: var(--ds-text-secondary); padding-block: 1.5rem; border-top: 1px solid var(--ds-border); }
 ${LEGAL_NAV_CSS}
@@ -188,6 +189,7 @@ ${LEGAL_NAV_CSS}
       .fp-container { padding: 2rem 2rem 3rem; }
       .fp-days { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); align-items: start; }
       .fp-days .fp-section { margin-bottom: 0; }
+      .fp-days .fp-wide { grid-column: 1 / -1; }
     }
     /* Paper is white: drop the theme colours, and print the lineup open where the browser supports it. */
     @media print {
@@ -205,17 +207,22 @@ ${LEGAL_NAV_CSS}
       }
     }`;
 
+// A long list reads in columns, so a festival with a hundred announced acts is not one tall strip.
+const MANY_ACTS = 12;
+
 function renderActs(names: string[], className = 'fp-acts') {
-  return `<ul class="${className}">
+  return `<ul class="${className}${names.length > MANY_ACTS ? ' fp-acts-many' : ''}">
         ${names.map((name) => `<li>${name}</li>`).join('\n        ')}
       </ul>`;
 }
 
-function renderDay(day: ReturnType<typeof buildFestivalPageDays>[number], acts: string[]) {
+function renderDay(day: ReturnType<typeof buildFestivalPageDays>[number], acts: string[], archived: boolean) {
   const heading = `<h2>${day.label}${day.date ? ` <span class="fp-date">${day.date}</span>` : ''}</h2>`;
-  const actsHtml = acts.length > 0 ? `<p class="fp-note">Stages and times to come.</p>\n      ${renderActs(acts)}` : '';
+  // An ended festival gets no promise of times that will never arrive.
+  const actsHtml = acts.length > 0 ? `<p class="fp-note">${archived ? 'Stages and times were not recorded.' : 'Stages and times to come.'}</p>\n      ${renderActs(acts)}` : '';
   if (day.sets.length === 0) {
-    return `<section class="fp-section fp-day">${heading}${actsHtml || '<p class="fp-empty">Set times to come.</p>'}</section>`;
+    const empty = `<p class="fp-empty">${archived ? 'No set times were recorded.' : 'Set times to come.'}</p>`;
+    return `<section class="fp-section fp-day${acts.length > MANY_ACTS ? ' fp-wide' : ''}">${heading}${actsHtml || empty}</section>`;
   }
   const rows = day.sets
     .map(
@@ -285,9 +292,9 @@ export function renderFestivalPage({
     : '';
   const lineup = buildFestivalPageLineup(festival);
   const announcedHtml = lineup.undated.length
-    ? `<section class="fp-section fp-day">
+    ? `<section class="fp-section fp-day${lineup.undated.length > MANY_ACTS ? ' fp-wide' : ''}">
       <h2>Announced lineup</h2>
-      <p class="fp-note">Days and times to come.</p>
+      <p class="fp-note">${archived ? 'Days and times were not recorded.' : 'Days and times to come.'}</p>
       ${renderActs(lineup.undated)}
     </section>`
     : '';
@@ -297,7 +304,7 @@ export function renderFestivalPage({
       ${renderActs(lineup.cancelled, 'fp-acts fp-cancelled')}
     </section>`
     : '';
-  const dayCards = [...days.map((day: any, index: number) => renderDay(day, lineup.perDay[index] ?? [])), announcedHtml, cancelledHtml].filter(Boolean);
+  const dayCards = [...days.map((day: any, index: number) => renderDay(day, lineup.perDay[index] ?? [], archived)), announcedHtml, cancelledHtml].filter(Boolean);
   // Always open: the lineup is the page's content, and closed details hide it from phones and crawlers.
   const daysHtml = dayCards.length
     ? `<details class="fp-full" open><summary>Full lineup</summary><div class="fp-days">

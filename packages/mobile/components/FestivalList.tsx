@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, FlatList, BackHandler, TextInput, TouchableOpacity, ScrollView, RefreshControl, Share, Platform, AccessibilityInfo } from 'react-native';
+import { View, Text, FlatList, BackHandler, TextInput, TouchableOpacity, ActivityIndicator, ScrollView, RefreshControl, Share, Platform, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
@@ -138,6 +138,9 @@ const useStyles = makeStyles((t) => ({
   // a recessed background + lighter border (mirroring filterChipOff in
   // app/(tabs)/index.tsx) gives the same "recessed" cue while the existing "Past"
   // badge carries the explicit status.
+  cardSelecting: {
+    opacity: 0.6,
+  },
   cardPast: {
     backgroundColor: t.colors.bg.primary,
     borderColor: t.colors.border.light,
@@ -176,6 +179,8 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
   },
   skeletonCard: {
+    // The centered parent shrink-wraps its children; stretch so the percent-width skeletons resolve.
+    alignSelf: 'stretch' as const,
     backgroundColor: t.colors.bg.card,
     borderRadius: t.radii.default,
     borderWidth: 1,
@@ -276,13 +281,13 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, hideS
     <View>
     <TouchableOpacity
       testID={`festival-card-${festival.id}`}
-      style={[styles.card, isPast && styles.cardPast, largeText && { padding: t.spacing[3] }]}
+      style={[styles.card, isPast && styles.cardPast, largeText && { padding: t.spacing[3] }, isSelecting && styles.cardSelecting]}
       onPress={() => onPress(festival.id)}
       activeOpacity={0.7}
       disabled={isSelecting}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
-      accessibilityState={{ disabled: isSelecting, selected: isCurrent }}
+      accessibilityState={{ disabled: isSelecting, busy: isSelecting, selected: isCurrent }}
     >
       <View style={styles.cardContent}>
         <View style={styles.titleRow}>
@@ -339,13 +344,17 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, hideS
           </View>
         ) : null}
       </View>
-      <Ionicons
-        name={isCurrent ? 'checkmark-circle' : 'chevron-forward'}
-        size={t.iconSize.md}
-        color={isCurrent ? t.colors.accent.aqua : t.colors.text.muted}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      />
+      {isSelecting ? (
+        <ActivityIndicator size="small" color={t.colors.accent.aqua} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+      ) : (
+        <Ionicons
+          name={isCurrent ? 'checkmark-circle' : 'chevron-forward'}
+          size={t.iconSize.md}
+          color={isCurrent ? t.colors.accent.aqua : t.colors.text.muted}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
+      )}
     </TouchableOpacity>
     {followable || festival.slug ? (
       <View style={styles.actionRow}>
@@ -464,11 +473,13 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
     if (query.trim() && matches.length === 0) {
       return [{ kind: 'note', key: 'no-match', label: `No festival matches "${query.trim()}".`, searchPast: true }];
     }
-    return festivalPickerSections(matches).flatMap((section): ListRow[] => [
+    // A failed refresh over a cached list stays visible as a note above it, as in the Past view.
+    const staleError: ListRow[] = error && festivals.length > 0 ? [{ kind: 'note', key: 'active-error', label: error, retry: true }] : [];
+    return [...staleError, ...festivalPickerSections(matches).flatMap((section): ListRow[] => [
       { kind: 'heading', key: `heading-${section.key}`, label: section.heading },
       ...section.items.map((festival): ListRow => ({ kind: 'festival', key: festival.id, festival })),
-    ]);
-  }, [festivals, showPast, archivedFestivals, archivedError, archivedLoaded, query, searchable]);
+    ])];
+  }, [festivals, error, showPast, archivedFestivals, archivedError, archivedLoaded, query, searchable]);
 
   // A search that matched nothing carries its query into the archive; the plain row starts clean.
   const openPast = useCallback((keepQuery = false) => {
@@ -599,7 +610,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
               {item.label}
             </Text>
             {item.retry ? (
-              <Button label={COPY.festivalLoad.retry} variant="secondary" size="sm" loading={archivedLoading} onPress={() => loadArchivedFestivals().catch(() => {})} />
+              <Button label={COPY.festivalLoad.retry} variant="secondary" size="sm" loading={showPast ? archivedLoading : isLoading} onPress={() => (showPast ? loadArchivedFestivals() : loadFestivals()).catch(() => {})} />
             ) : null}
             {item.searchPast ? (
               <Button label={ARCHIVE_COPY.searchPast} variant="secondary" size="sm" onPress={() => openPast(true)} testID="festival-search-past" />
@@ -617,7 +628,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
       }
       return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={selectingId === item.festival.id} isCurrent={item.festival.id === currentFestivalId} hideStatus={showPast} />;
     },
-    [handleSelect, selectingId, styles, loadArchivedFestivals, archivedLoading, closePast, openPast, currentFestivalId, showPast, t, searchBox],
+    [handleSelect, selectingId, styles, loadArchivedFestivals, archivedLoading, loadFestivals, isLoading, closePast, openPast, currentFestivalId, showPast, t, searchBox],
   );
 
   const keyExtractor = useCallback((item: ListRow) => item.key, []);

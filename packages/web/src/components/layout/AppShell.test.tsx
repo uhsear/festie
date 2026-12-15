@@ -60,8 +60,8 @@ vi.mock('./PageTransition', () => ({
   default: ({ children }: { children: React.ReactNode }) => <div data-testid="page-transition">{children}</div>,
 }));
 vi.mock('../features/DetailPanel', () => ({ default: () => <div data-testid="detail-panel" /> }));
-vi.mock('../features/OfflineBanner', () => ({ default: () => null }));
-vi.mock('../features/UpdatePrompt', () => ({ default: () => null }));
+vi.mock('../features/OfflineBanner', () => ({ default: () => <div data-testid="offline-banner" /> }));
+vi.mock('../features/UpdatePrompt', () => ({ default: () => <div data-testid="update-prompt" /> }));
 vi.mock('../features/IOSInstallDrawer', () => ({ default: () => null }));
 vi.mock('../../hooks/useIOSInstall', () => ({ useIOSInstall: () => ({ shouldShow: false, dismiss: vi.fn() }) }));
 vi.mock('../features/FestivalDayBanner', () => ({ default: () => null }));
@@ -185,7 +185,7 @@ describe('AppShell', () => {
 
   it('renders a polite route announcer region', () => {
     render(<AppShell />);
-    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getAllByRole('status').some((el) => el.getAttribute('aria-live') === 'polite')).toBe(true);
   });
 
   it('renders the main content area with correct id', () => {
@@ -259,6 +259,13 @@ describe('AppShell', () => {
     expect(screen.queryByTestId('bottom-nav')).not.toBeInTheDocument();
   });
 
+  it('shows the offline and update chrome on auth routes', () => {
+    mockPathname = '/login';
+    render(<AppShell />);
+    expect(screen.getByTestId('offline-banner')).toBeInTheDocument();
+    expect(screen.getByTestId('update-prompt')).toBeInTheDocument();
+  });
+
   it('renders auth screen layout for /register route', () => {
     mockPathname = '/register';
     render(<AppShell />);
@@ -287,6 +294,12 @@ describe('AppShell', () => {
 });
 
 describe('RouteFallback', () => {
+  it('is not aria-busy, so its loading and slow messages are announced', async () => {
+    const { RouteFallback } = await import('./AppShell');
+    render(<RouteFallback />);
+    expect(screen.getByRole('status')).not.toHaveAttribute('aria-busy');
+  });
+
   it('says the load is slow with a Reload button after 8 seconds', async () => {
     vi.useFakeTimers();
     try {
