@@ -8,6 +8,10 @@ const h = vi.hoisted(() => ({
   days: [] as { date: string }[],
   hook: { summary: { overall: 'none', hasDownloaded: false, lastSyncedAt: null as number | null, hidden: false }, isDownloading: false, hasMap: false },
   download: vi.fn(),
+  offlineMode: false,
+}));
+vi.mock('@festie/shared/stores/uiStore', () => ({
+  useUIStore: (sel: (s: unknown) => unknown) => sel({ offlineMode: h.offlineMode }),
 }));
 
 vi.mock('@festie/shared/stores/authStore', () => ({
@@ -35,6 +39,7 @@ describe('OfflineStatusChip', () => {
     h.user = { id: 'u1' };
     h.festivalId = 'f1';
     h.days = [];
+    h.offlineMode = false;
     setHook('none');
   });
 
@@ -142,10 +147,18 @@ describe('OfflineStatusChip', () => {
     expect(btn).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('shows a non-interactive status when ready', () => {
+  it('shows a non-interactive pill when ready, outside any live region', () => {
     setHook('ready');
     render(<OfflineStatusChip />);
-    expect(screen.getByRole('status')).toHaveTextContent(/Available offline · synced/);
+    expect(screen.getByText(/Available offline · synced/)).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('offline: the retry button says Connect to download and is disabled', () => {
+    setHook('partial', { hasError: true });
+    h.offlineMode = true;
+    render(<OfflineStatusChip />);
+    expect(screen.getByRole('button', { name: 'Connect to download' })).toBeDisabled();
   });
 });

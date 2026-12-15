@@ -48,6 +48,15 @@ describe('FreshnessChip', () => {
     expect(live).not.toHaveTextContent(/Updated/);
   });
 
+  it('adds a screen-reader cue for stale data and a 10px dot, and no aria-label on the queued badge', () => {
+    setUI({ pendingSync: 1 });
+    setCrewCachedAt(Date.now() - 3 * 24 * 3_600_000);
+    const { container } = render(<FreshnessChip surface="crew" />);
+    expect(screen.getByText(', may be out of date')).toHaveClass('sr-only');
+    expect(container.querySelector('[data-signal]')).toHaveClass('w-2.5', 'h-2.5');
+    expect(screen.getByText('1 queued')).not.toHaveAttribute('aria-label');
+  });
+
   it('renders nothing when the surface has never been cached', () => {
     setCrewCachedAt(null);
     const { container } = render(<FreshnessChip surface="crew" />);
