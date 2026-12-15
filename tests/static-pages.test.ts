@@ -61,7 +61,8 @@ describe('static page design', () => {
     const html = read('offline.html');
     assert.match(html, /<svg[^>]*aria-label="Festie"/);
     assert.doesNotMatch(html, /(?:src|href)="https?:/);
-    assert.match(html, /<a class="ds-cta" href="\/\?retry=1">Retry<\/a>/);
+    assert.match(html, /<a class="ds-cta" href="">Retry<\/a>/);
+    assert.match(html, /<meta name="robots" content="noindex">/);
     assert.match(html, /<script src="\/page-theme\.js"><\/script>/);
   });
 

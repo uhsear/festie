@@ -93,7 +93,7 @@ export default defineConfig({
       injectRegister: 'script-defer',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Festie — Festival Planner',
+        name: 'Festival Planner · Festie',
         short_name: 'Festie',
         description: 'Plan your festival schedule with your crew',
         id: '/',
