@@ -23,7 +23,7 @@ describe('account settings a11y and offline states', () => {
 
   it('privacy links fail soft, keep label-in-name and use 44pt rows', () => {
     const src = read('app/privacy.tsx');
-    expect(src).toContain('ACCOUNT_COPY.contactSupportNoMail(CONTACT_EMAIL)');
+    expect(src).toContain('ACCOUNT_COPY.contactSupportNoMail(address)');
     expect(src).not.toMatch(/void Linking\.openURL/);
     expect(src).toContain('accessibilityLabel="Delete your account"');
     expect(src).toContain('openPage(DELETE_ACCOUNT_PATH)');
