@@ -46,6 +46,7 @@ import PaymentsList from './PaymentsList';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { DollarSign, Plus } from 'lucide-react';
 import SegmentedTablist from '@/components/ui/SegmentedTablist';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { invalidateCrewMoney } from '../../lib/queryPersist';
 import { useRevealForm } from '../../hooks/useRevealForm';
 import Select from '../ui/Select';
@@ -62,6 +63,8 @@ interface Props {
   crewId: string;
   members: CrewMemberLite[];
   currentUserId: string;
+  /** Archived festival: no add, edit, remove or settle controls. */
+  readOnly?: boolean;
 }
 
 const EXPENSE_VIEWS = (['actual', 'planned', 'all'] as const).map((v) => ({ value: v, label: v }));
@@ -76,7 +79,7 @@ function balanceColor(value: number): string {
   return 'text-text-primary';
 }
 
-export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
+export default function ExpensesTab({ crewId, members, currentUserId, readOnly = false }: Props) {
   const { toast, toastError } = useToast();
   const qc = useQueryClient();
   const settleExpense = useCrewStore((s) => s.settleExpense);
@@ -367,7 +370,9 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
         }}
       />
       {/* The primary action leads the tab. The currency is a caption beside it, never a field-looking box. */}
-      {editTarget ? null : !showForm ? (
+      {readOnly ? (
+        <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>
+      ) : editTarget ? null : !showForm ? (
         <div className="flex items-center gap-3">
           <Button id="add-expense-new" variant="primary" onClick={() => setShowForm(true)} className="flex-1 min-h-11">
             <Plus className="w-4 h-4" aria-hidden="true" /> Add expense
@@ -389,7 +394,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
       )}
 
       {/* Currency label. A label only: changing it never converts amounts. */}
-      {ownerPicksCurrency && (
+      {ownerPicksCurrency && !readOnly && (
         <div className="p-3 rounded-xl bg-bg-card border border-border space-y-1">
           <label htmlFor="expense-currency" className="block text-xs text-text-muted uppercase tracking-wide">
             Currency
@@ -453,7 +458,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
       )}
 
       {/* Payments the current user was paid, waiting on "Got it" / "Not received". */}
-      {toConfirm.length > 0 && (
+      {!readOnly && toConfirm.length > 0 && (
         <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
           <h3 className="text-xs text-text-muted uppercase tracking-wide">Payments to confirm</h3>
           {toConfirm.map((p) => {
@@ -507,12 +512,13 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
           remindPending={remind.isPending}
           remindedUserIds={remindedUserIds}
           onPay={setPaidTarget}
+          readOnly={readOnly}
           onRemind={(userId, name) => remind.mutate({ userId, name })}
         />
       )}
 
       {/* Edit form. The add form and button lead the tab. */}
-      {editTarget && (
+      {editTarget && !readOnly && (
         <div ref={editFormRef}>
         <ExpenseForm
           key={editTarget.id}
@@ -572,9 +578,9 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
                   expenseShareLine(e, currentUserId, memberIds, currency)
                 }
                 trailLine={expenseTrailLine(e, members)}
-                canEdit={!e._optimistic}
+                canEdit={!readOnly && !e._optimistic}
                 onEdit={() => setEditTarget(e)}
-                canRemove={!e._optimistic && mayRemove}
+                canRemove={!readOnly && !e._optimistic && mayRemove}
                 onRemove={() => setRemoveTarget(e)}
                 isRemoving={removeExpense.isPending}
               />
@@ -593,6 +599,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
           nameOf={nameOf}
           undoPending={removeExpense.isPending}
           onUndo={setUndoTarget}
+          readOnly={readOnly}
         />
       )}
 

@@ -50,7 +50,7 @@ describe('ExpenseForm by days attending', () => {
   it('fills shares by days, drops a zero-day member and says so', async () => {
     const { user, onSubmit } = setup();
     await user.type(screen.getByLabelText('Description'), 'Gas');
-    await user.type(screen.getByLabelText('Amount'), '40');
+    await user.type(screen.getByLabelText(/^Amount/), '40');
     await user.click(screen.getByRole('button', { name: 'Split unevenly' }));
     expect(screen.getByRole('group', { name: 'Uneven split' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'By days attending' }));
@@ -73,7 +73,7 @@ describe('ExpenseForm by days attending', () => {
   it('hides the button when nobody in the split has answered', async () => {
     useCrewStore.setState({ crewDays: [] });
     const { user } = setup();
-    await user.type(screen.getByLabelText('Amount'), '40');
+    await user.type(screen.getByLabelText(/^Amount/), '40');
     await user.click(screen.getByRole('button', { name: 'Split unevenly' }));
     expect(screen.queryByRole('button', { name: 'By days attending' })).not.toBeInTheDocument();
   });
@@ -83,7 +83,7 @@ describe('ExpenseForm', () => {
   it('blocks an uneven split that does not add up and shows why', async () => {
     const { user } = setup();
     await user.type(screen.getByLabelText('Description'), 'Gas');
-    await user.type(screen.getByLabelText('Amount'), '60');
+    await user.type(screen.getByLabelText(/^Amount/), '60');
     await user.click(screen.getByRole('button', { name: 'Split unevenly' }));
     const me = screen.getByLabelText('Amount for Me');
     await user.clear(me);
@@ -101,7 +101,7 @@ describe('ExpenseForm', () => {
   it('submits paidBy, splitWith and shares in cents', async () => {
     const { user, onSubmit } = setup();
     await user.type(screen.getByLabelText('Description'), 'Gas');
-    await user.type(screen.getByLabelText('Amount'), '60');
+    await user.type(screen.getByLabelText(/^Amount/), '60');
     await user.selectOptions(screen.getByLabelText('Paid by'), 'sam');
     await user.click(screen.getByRole('button', { name: 'Split unevenly' }));
     for (const [label, value] of [
@@ -131,7 +131,7 @@ describe('ExpenseForm', () => {
     const { user, onSubmit } = setup();
     expect(screen.getByLabelText('Paid by')).toHaveValue('me');
     await user.type(screen.getByLabelText('Description'), 'Tent');
-    await user.type(screen.getByLabelText('Amount'), '30');
+    await user.type(screen.getByLabelText(/^Amount/), '30');
     await user.click(screen.getByRole('button', { name: 'Add expense' }));
     expect(onSubmit.mock.calls[0]?.[0]).not.toHaveProperty('shares');
   });
@@ -201,18 +201,18 @@ describe('ExpenseForm amount validation', () => {
   it('explains an amount under one cent and flags the field', async () => {
     const { user } = setup();
     await user.type(screen.getByLabelText('Description'), 'Gas');
-    await user.type(screen.getByLabelText('Amount'), '0.001');
+    await user.type(screen.getByLabelText(/^Amount/), '0.001');
     expect(screen.queryByText('Enter an amount of at least $0.01')).not.toBeInTheDocument();
     await user.tab();
     expect(screen.getByText('Enter an amount of at least $0.01')).toBeInTheDocument();
-    expect(screen.getByLabelText('Amount')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText(/^Amount/)).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('button', { name: 'Add expense' })).toBeDisabled();
   });
 
   it('explains an amount over the maximum and blocks submit', async () => {
     const { user, onSubmit } = setup();
     await user.type(screen.getByLabelText('Description'), 'Gas');
-    await user.type(screen.getByLabelText('Amount'), '99999999999');
+    await user.type(screen.getByLabelText(/^Amount/), '99999999999');
     await user.tab();
     expect(screen.getByText("Amount can't be more than $99,999,999.99")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add expense' })).toBeDisabled();
@@ -226,7 +226,7 @@ describe('ExpenseForm double submit', () => {
     render(<ExpenseForm {...props} />);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Description'), 'dbl');
-    await user.type(screen.getByLabelText('Amount'), '3');
+    await user.type(screen.getByLabelText(/^Amount/), '3');
     return user;
   }
 

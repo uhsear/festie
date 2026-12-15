@@ -21,7 +21,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   Modal,
   Alert,
   ActivityIndicator,
@@ -37,6 +36,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
 import { sosSeenLabel, sosWhen } from '@festie/shared/utils';
 import { FIND_FRIEND_COPY } from '@festie/shared/constants';
+import AppPressable from './AppPressable';
 import MeetingPointCompass, { type MeetingPointTarget } from './MeetingPointCompass';
 
 interface CrewSosProps {
@@ -146,7 +146,6 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
           { text: 'Cancel', style: 'cancel' },
           {
             text: mine ? "I'm safe" : 'Mark resolved',
-            style: 'destructive',
             onPress: () => void doClear(sos.userId),
           },
         ],
@@ -180,7 +179,7 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
         <Text style={styles.bannerSeen}>{sosSeenLabel(sos)}</Text>
         <View style={styles.bannerActions}>
           {target ? (
-            <TouchableOpacity
+            <AppPressable
               style={[styles.bannerButton, styles.bannerButtonPrimary]}
               onPress={() => setNavUserId(sos.userId)}
               activeOpacity={0.85}
@@ -189,9 +188,9 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
             >
               <Ionicons name="navigate" size={t.iconSize.sm} color={t.colors.text.onAccent} />
               <Text style={styles.bannerButtonPrimaryText}>Get directions </Text>
-            </TouchableOpacity>
+            </AppPressable>
           ) : null}
-          <TouchableOpacity
+          <AppPressable
             style={[styles.bannerButton, styles.bannerButtonOutline]}
             onPress={() => confirmClear(sos)}
             disabled={clearing}
@@ -203,7 +202,7 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
             {clearing ? <ActivityIndicator size="small" color={t.colors.accent.aqua} /> : null}
             {/* Trailing space: Android clips the last glyph of a content-sized label. */}
             <Text style={styles.bannerButtonOutlineText}>{isMine ? "I'm safe " : 'Mark resolved '}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       </View>
     );
@@ -236,15 +235,16 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
             <Text style={styles.modalTitle} numberOfLines={1}>
               Walk toward {navEntry?.username}
             </Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={() => setNavUserId(null)}
               style={styles.modalClose}
+              borderless
               activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel="Close directions"
             >
               <Ionicons name="close" size={t.iconSize.lg} color={t.colors.text.primary} />
-            </TouchableOpacity>
+            </AppPressable>
           </View>
           <ScrollView contentContainerStyle={styles.modalBody}>
             {navTarget && navEntry ? (

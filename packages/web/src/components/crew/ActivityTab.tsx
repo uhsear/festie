@@ -27,8 +27,12 @@ interface ActivityPage {
 // crew:activity (lib/emitter.ts) pushes new events and useCrewQuerySink invalidates
 // ['crew-activity', crewId] on it (the 'pages' key below shares that prefix). The 30s
 // poll stays as the safety net.
+// Web cards are tall, so the feed shows a short list and keeps the rest behind Show more.
+const COLLAPSED_LIMIT = 5;
+
 export default function ActivityTab({ crewId }: Props) {
   const navigate = useNavigate();
+  const [expanded, setExpanded] = React.useState(false);
   useNow(); // re-render each minute so the relative times keep ticking between refetches
   const members = useCrewStore((s) => s.activeCrew?.members);
   const timeZone = useFestivalStore((s) => resolveFestivalTimeZone(s.currentFestival));
@@ -75,13 +79,19 @@ export default function ActivityTab({ crewId }: Props) {
   }
   if (items.length === 0) {
     return (
-      <div>
+      <div className="space-y-2">
         <EmptyState
           icon={<Activity className="w-12 h-12" aria-hidden="true" />}
           compact
           title={crewCopy.activityEmptyTitle}
           description={crewCopy.activityEmptyBody}
         />
+        {/* A page can filter to nothing while older pages still hold entries. */}
+        {hasNextPage && (
+          <Button variant="secondary" fullWidth isLoading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+            Show older
+          </Button>
+        )}
       </div>
     );
   }
@@ -90,7 +100,7 @@ export default function ActivityTab({ crewId }: Props) {
     <div className="space-y-2">
       <StaleNote show={isError} onRetry={() => void refetch()} />
       <ul aria-label="Crew activity" className="space-y-2">
-      {items.map((it, idx) => {
+      {(expanded ? items : items.slice(0, COLLAPSED_LIMIT)).map((it, idx) => {
         const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds });
         return (
           <li
@@ -120,7 +130,12 @@ export default function ActivityTab({ crewId }: Props) {
         );
       })}
       </ul>
-      {hasNextPage && (
+      {!expanded && items.length > COLLAPSED_LIMIT && (
+        <Button variant="secondary" fullWidth onClick={() => setExpanded(true)}>
+          Show {items.length - COLLAPSED_LIMIT} more
+        </Button>
+      )}
+      {(expanded || items.length <= COLLAPSED_LIMIT) && hasNextPage && (
         <Button variant="secondary" fullWidth isLoading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
           Show older
         </Button>

@@ -149,7 +149,7 @@ describe('PollsTab composer limits', () => {
     renderTab();
     fireEvent.click(await screen.findByRole('button', { name: /Create poll/ }));
     expect(screen.getByLabelText('Question')).toHaveAttribute('maxLength', '500');
-    expect(screen.getByLabelText('Poll option 1')).toHaveAttribute('maxLength', '200');
-    expect(screen.getByLabelText('Poll option 2')).toHaveAttribute('maxLength', '200');
+    expect(screen.getByLabelText('Option 1')).toHaveAttribute('maxLength', '200');
+    expect(screen.getByLabelText('Option 2')).toHaveAttribute('maxLength', '200');
   });
 });

@@ -35,6 +35,7 @@ function setup(
   items: unknown[],
   isOwner = false,
   loadPacking: () => Promise<void> = vi.fn().mockResolvedValue(undefined),
+  readOnly = false,
 ) {
   Object.assign(state, {
     packingItems: items,
@@ -46,7 +47,7 @@ function setup(
     crewMembers: members,
     activeCrew: { id: 'crew-1', members },
   });
-  return render(<PackingTab crewId="crew-1" currentUserId="me" isOwner={isOwner} />);
+  return render(<PackingTab crewId="crew-1" currentUserId="me" isOwner={isOwner} readOnly={readOnly} />);
 }
 
 const item = (over: Record<string, unknown>) => ({
@@ -63,6 +64,23 @@ describe('PackingTab', () => {
     vi.clearAllMocks();
     addPackingItems.mockResolvedValue('sent');
     updatePackingItem.mockResolvedValue(undefined);
+  });
+
+  it('shows the items without add, rename, claim or remove controls when read-only', () => {
+    setup([item({})], true, undefined, true);
+    expect(screen.getByText('Tent')).toBeInTheDocument();
+    expect(screen.getByText('This festival has ended. This list is read-only.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add packing item' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /I'll bring it/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
+  });
+
+  it('explains why Add is disabled until an item name is typed', () => {
+    setup([item({})]);
+    fireEvent.click(screen.getByRole('button', { name: 'Add packing item' }));
+    const add = screen.getByRole('button', { name: 'Add' });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAccessibleDescription('Type an item name to add it.');
   });
 
   it('shows one loading status while the list loads', () => {

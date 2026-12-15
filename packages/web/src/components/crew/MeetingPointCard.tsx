@@ -2,7 +2,7 @@ import { meetingTimeDisplay, isPending, type resolveFestivalTimeZone } from '@fe
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { meetingPointEditLine } from '@festie/shared/utils';
 import { meetingPointKind } from '@festie/shared/constants';
-import { Clock, Navigation, Pencil, Repeat, Trash2 } from 'lucide-react';
+import { Check, Clock, Navigation, Pencil, Repeat, Trash2 } from 'lucide-react';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import IconButton from '../ui/IconButton';
 import SyncMarker from './SyncMarker';
@@ -18,6 +18,10 @@ interface MeetingPointCardProps {
   onDirections: (point: CrewMeetingPoint) => void;
   onEdit: (point: CrewMeetingPoint) => void;
   onRemove: (id: string, name: string) => void;
+  /** Archived festival: no RSVP, edit or remove. Directions stay. */
+  readOnly?: boolean;
+  /** An RSVP for this point is in flight; the button dims and ignores taps. */
+  comingPending?: boolean;
 }
 
 export default function MeetingPointCard({
@@ -31,11 +35,13 @@ export default function MeetingPointCard({
   onDirections,
   onEdit,
   onRemove,
+  readOnly = false,
+  comingPending = false,
 }: MeetingPointCardProps) {
   const meta = meetingPointKind(p.type);
   const KindIcon = CONCEPT_ICON[meta.icon];
   // A queued create has no server id yet, so it cannot be edited or removed.
-  const canEdit = !isPending(p) && (p.created_by === currentUserId || isOwner);
+  const canEdit = !readOnly && !isPending(p) && (p.created_by === currentUserId || isOwner);
   const isEmergency = p.type === 'emergency';
   return (
   <div
@@ -76,17 +82,21 @@ export default function MeetingPointCard({
         })()}
         {!isPending(p) && (
           <div className="mt-2 flex items-center gap-2">
+            {!readOnly && (
             <button
               type="button"
               aria-pressed={(p.coming ?? []).includes(currentUserId)}
-              aria-label={
-                (p.coming ?? []).includes(currentUserId) ? `Coming: ${p.label}` : `I'll be there: ${p.label}`
-              }
-              onClick={() => onToggleComing(p)}
-              className="min-h-11 px-3 rounded-full border border-accent-aqua text-sm font-semibold text-text-primary aria-pressed:bg-accent-aqua/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+              aria-label={`I'll be there: ${p.label}`}
+              aria-busy={comingPending ? 'true' : undefined}
+              onClick={() => {
+                if (!comingPending) onToggleComing(p);
+              }}
+              className={`min-h-11 px-3 rounded-full border border-accent-aqua text-sm font-semibold text-text-primary aria-pressed:bg-accent-aqua/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua ${comingPending ? 'opacity-60' : ''}`}
             >
-              {(p.coming ?? []).includes(currentUserId) ? 'Coming' : "I'll be there"}
+              {(p.coming ?? []).includes(currentUserId) && <Check className="inline w-4 h-4 mr-1" aria-hidden="true" />}
+              I'll be there
             </button>
+            )}
             {(p.coming?.length ?? 0) > 0 && (
               <span className="text-xs text-text-secondary">{p.coming!.length} coming</span>
             )}

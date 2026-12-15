@@ -71,6 +71,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
   const pressType = useRef('');
   const describedBy = useId();
   const messageCountId = useId();
+  const messageId = useId();
 
   useEffect(() => () => clearTimeout(holdTimer.current), []);
   useEffect(() => {
@@ -191,13 +192,16 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
         description="Everyone in this crew gets an alert with your last location so they can find you. Use this for emergencies. It alerts your crew only. It does not contact 911 or festival staff."
         closeDisabled={busy}
       >
+        <label htmlFor={messageId} className="block text-sm font-medium text-text-primary">
+          Message (optional)
+        </label>
         <Textarea
+          id={messageId}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Optional: what's happening? (e.g. 'Lost near Main Stage')"
           maxLength={SOS_MESSAGE_MAX}
           rows={3}
-          aria-label="Optional SOS message"
           disabled={busy}
           aria-describedby={messageCountId}
           className="resize-none"
