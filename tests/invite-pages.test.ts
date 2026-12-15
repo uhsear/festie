@@ -90,7 +90,7 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(html.includes('<span class="iv-face">D</span><span class="iv-face">A</span><span class="iv-face">&lt;</span>'));
     assert.ok(html.includes('<h1>EDC Orlando</h1>'));
     assert.ok(html.includes('<p class="iv-when">Fri in 9 days</p>'));
-    assert.ok(html.includes('<p>Test Crew</p>'), 'the crew name stays on the page');
+    assert.ok(html.includes('<p>Crew: Test Crew</p>'), 'the crew name stays on the page');
   });
 
   it('shows no faces row content without initials', () => {
@@ -302,7 +302,7 @@ describe('invite-pages: renderInviteErrorPage', () => {
 
   it('contains the error title', () => {
     const html = renderInviteErrorPage(INVITE_ERROR_MESSAGES.invalid);
-    assert.ok(html.includes("<title>This invite doesn't work</title>"));
+    assert.ok(html.includes("<title>This invite doesn't work · Festie</title>"));
   });
 
   it('has the locked message', () => {
