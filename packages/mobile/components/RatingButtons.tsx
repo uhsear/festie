@@ -37,6 +37,8 @@ interface RatingButtonsProps {
   festivalId: string;
   /** Called after a rating is saved (not after a clear). */
   onRated?: (rating: number) => void;
+  /** Called after a saved rating is cleared. */
+  onCleared?: () => void;
   /** Show the one-line memory field once a rating exists. Default true. */
   showMemory?: boolean;
   /** Seed the existing rating and note, and skip the per-instance GET. For lists that already hold them. */
@@ -61,7 +63,7 @@ const MEMORY_MAX = 140;
  * optimistic and rolls back on error. Pass `initial` to skip the GET and
  * `compact` to hide the crowd/crew summary when rendering many rows.
  */
-export default function RatingButtons({ setId, festivalId, onRated, showMemory = true, initial, compact = false, showCaption = true, name }: RatingButtonsProps) {
+export default function RatingButtons({ setId, festivalId, onRated, onCleared, showMemory = true, initial, compact = false, showCaption = true, name }: RatingButtonsProps) {
   const styles = useStyles();
   const t = useTokens();
   // Aqua is dark on Daylight, so the ink on the selected step flips to white there.
@@ -142,6 +144,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
       try {
         if (removing) {
           await clearSetRating(setId);
+          onCleared?.();
         } else {
           await rateSet(setId, n);
           // Success notification only when COMMITTING a rating (not clearing) —
@@ -160,7 +163,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
         setBusy(false);
       }
     },
-    [busy, current, note, setId, haptics, onRated],
+    [busy, current, note, setId, haptics, onRated, onCleared],
   );
 
   const saveMemory = useCallback(async () => {
