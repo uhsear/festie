@@ -1,0 +1,25 @@
+// Words of the mobile festival editor for an organizer (scope 'manage'). They match the web FestivalStatusPanel and AdminFestivals.
+export const MANAGE_EDIT_COPY = {
+  noAccessTitle: 'No access to this festival',
+  noAccessMessage: 'Only members of the organization that owns this festival can open it.',
+  viewerNote: 'You can look at this festival but not change it.',
+  suspendedNote: "Your organization's access is paused. Your live festivals stay visible to attendees. Contact Festie.",
+  pendingNote: 'Festie is checking your organization. Submit unlocks when we approve you.',
+  role: (orgName: string, role: string) => `${orgName}. You are ${role === 'owner' ? 'an owner' : `${role === 'editor' ? 'an' : 'a'} ${role}`}.`,
+  createdBanner: 'Festival created as a draft. Only your team and Festie can see it.',
+  checklistTitle: 'Before you submit',
+  reviewWait: 'Festie usually reviews within 2 working days. We will email you.',
+  submit: 'Submit for review',
+  submitAgain: 'Submit again',
+  withdraw: 'Withdraw request',
+  submitConfirmTitle: (name: string) => `Submit ${name} for review?`,
+  submitConfirmMessage: 'Festie checks it before it goes live. You can withdraw the request until then.',
+  submitConfirmLabel: 'Submit',
+  submitted: 'Sent. Festie usually reviews within 2 working days. We will email you.',
+  withdrawn: 'Request withdrawn. The draft stays as it is.',
+  submitFailed: "Couldn't submit for review. Try again.",
+  withdrawFailed: "Couldn't withdraw the request. Try again.",
+  chooseOrg: 'Choose the organization this festival belongs to.',
+  ownerMustConfirm: (orgName: string) =>
+    `Attendees already picked these sets. An owner of ${orgName} must confirm the removal.`,
+} as const;
