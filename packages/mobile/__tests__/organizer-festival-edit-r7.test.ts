@@ -55,8 +55,9 @@ describe('festival editor, organizer scope', () => {
     expect(screen).toContain('describeStaleSave(err.details)');
   });
 
-  it('keeps the admin-only tools off the organizer card', () => {
+  it('keeps the admin-only tools off the organizer card, which has its own scoped tools', () => {
     expect(card).toContain('editingId && !organizer');
+    expect(card).toContain('editingId && organizer');
   });
 
   it('copy is plain and matches the web panel', () => {
