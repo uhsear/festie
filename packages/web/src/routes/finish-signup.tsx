@@ -123,6 +123,8 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
         document.getElementById(FIELD_IDS.username)?.focus();
       } else {
         setFormError(msg);
+        // The inputs are disabled while busy, so focus fell to body; refocus once the form re-enables.
+        requestAnimationFrame(() => document.getElementById(FIELD_IDS.username)?.focus());
       }
     } finally {
       setIsLoading(false);
@@ -148,7 +150,7 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
             label={AUTH_COPY.emailLabel}
             value={payload.email ?? PROVIDER_COPY.privateRelay}
             readOnly
-            disabled
+            className="bg-bg-secondary text-text-muted"
           />
         </div>
 

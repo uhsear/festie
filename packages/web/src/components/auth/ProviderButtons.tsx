@@ -61,7 +61,7 @@ export default function ProviderButtons({ mode, onCredential, only, next }: Prov
   const { toast } = useToast();
   const dark = useUIStore((s) => s.theme) !== 'daylight';
   const [error, setError] = useState('');
-  const { data: cfg } = useQuery({ queryKey: ['auth', 'providers'], queryFn: getProviders, staleTime: 5 * 60_000 });
+  const { data: cfg, isPending } = useQuery({ queryKey: ['auth', 'providers'], queryFn: getProviders, staleTime: 5 * 60_000 });
   const providers = availableProviders(cfg, 'web').filter((p) => !only || only.includes(p));
 
   const submit: Submit = async (provider, body) => {
@@ -87,6 +87,8 @@ export default function ProviderButtons({ mode, onCredential, only, next }: Prov
   submitRef.current = submit;
   const onError = useCallback((message: string) => setError(message), []);
 
+  // Reserve the divider and one button row while providers load, so the links below do not jump.
+  if (isPending) return <div aria-hidden="true" data-testid="provider-buttons-loading" className="mt-4 h-[76px] w-full max-w-[360px]" />;
   if (!cfg || providers.length === 0) return null;
 
   return (

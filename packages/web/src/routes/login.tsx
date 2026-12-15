@@ -114,7 +114,7 @@ function LoginPageInner() {
         <div className="mb-3">
           <Input
             id="login-password"
-            label="Password"
+            label={AUTH_COPY.passwordLabel}
             isPassword
             autoComplete="current-password"
             value={password}
@@ -132,7 +132,7 @@ function LoginPageInner() {
 
         <div className="mt-3 flex flex-col items-center">
           <Link to="/forgot-password" className={authLinkClass}>
-            Forgot password?
+            {AUTH_COPY.forgotPasswordLink}
           </Link>
           <Link to="/cards" className={authLinkClass}>
             {AUTH_COPY.browseAsGuest}

@@ -72,6 +72,9 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     marginBottom: t.spacing[3],
   },
+  inputError: {
+    borderColor: t.colors.text.danger,
+  },
   inputFocused: {
     borderColor: t.colors.accent.aqua,
     backgroundColor: t.colors.ring.aqua,
@@ -177,17 +180,21 @@ export default function LoginScreen() {
   // iOS lacks Android's input ripple, so give TextInputs an explicit focus
   // affordance: accent border + subtle aqua ring (paired per token note).
   const [focusedField, setFocusedField] = useState<'username' | 'password' | null>(null);
+  // The empty field the error names, so it gets a danger border and an invalid state.
+  const [invalidField, setInvalidField] = useState<'username' | 'password' | null>(null);
 
   const handleLogin = async () => {
     Keyboard.dismiss();
     if (!username.trim() || !password.trim()) {
       // Name the first empty field and focus it, as the web form does.
       const identifierMissing = !username.trim();
+      setInvalidField(identifierMissing ? 'username' : 'password');
       setError(identifierMissing ? AUTH_COPY.loginIdentifierRequired : AUTH_COPY.loginPasswordRequired);
       (identifierMissing ? usernameRef : passwordRef).current?.focus();
       return;
     }
     setError(null);
+    setInvalidField(null);
     try {
       const result = await login({ username: username.trim(), password });
       if (result.reactivated) useUIStore.getState().showToast(ACCOUNT_REACTIVATED_MESSAGE, { kind: 'success' });
@@ -223,8 +230,8 @@ export default function LoginScreen() {
         <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {AUTH_COPY.tagline}
         </Text>
-        <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          Sign in to your account
+        <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
+          {AUTH_COPY.signInTitle}
         </Text>
 
         <InviteCard code={getPendingInvite()} />
@@ -242,12 +249,20 @@ export default function LoginScreen() {
         <TextInput
           testID="login-username-input"
           ref={usernameRef}
-          style={[styles.input, focusedField === 'username' && styles.inputFocused]}
+          style={[
+            styles.input,
+            invalidField === 'username' && styles.inputError,
+            focusedField === 'username' && styles.inputFocused,
+          ]}
+          accessibilityHint={invalidField === 'username' ? (error ?? undefined) : undefined}
           placeholder={AUTH_COPY.loginIdentifierLabel}
           placeholderTextColor={t.colors.text.placeholder}
           accessibilityLabel={AUTH_COPY.loginIdentifierLabel}
           value={username}
-          onChangeText={setUsername}
+          onChangeText={(v) => {
+            setUsername(v);
+            if (invalidField === 'username') setInvalidField(null);
+          }}
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="username"
@@ -260,18 +275,26 @@ export default function LoginScreen() {
         />
 
         <Text style={styles.label} accessible={false} importantForAccessibility="no">
-          Password
+          {AUTH_COPY.passwordLabel}
         </Text>
-        <View style={[styles.passwordRow, focusedField === 'password' && styles.inputFocused]}>
+        <View style={[
+            styles.passwordRow,
+            invalidField === 'password' && styles.inputError,
+            focusedField === 'password' && styles.inputFocused,
+          ]}>
           <TextInput
             testID="login-password-input"
             ref={passwordRef}
             style={styles.passwordInput}
-            placeholder="Password"
+            placeholder={AUTH_COPY.passwordLabel}
             placeholderTextColor={t.colors.text.placeholder}
-            accessibilityLabel="Password"
+            accessibilityLabel={AUTH_COPY.passwordLabel}
+            accessibilityHint={invalidField === 'password' ? (error ?? undefined) : undefined}
             value={password}
-            onChangeText={setPassword}
+            onChangeText={(v) => {
+              setPassword(v);
+              if (invalidField === 'password') setInvalidField(null);
+            }}
             secureTextEntry={!showPw}
             autoComplete="current-password"
             textContentType="password"
@@ -302,8 +325,8 @@ export default function LoginScreen() {
         <ProviderButtons mode="signin" />
 
         <Link href="/(auth)/forgot-password" asChild>
-          <TouchableOpacity style={styles.forgotButton} accessibilityRole="link" accessibilityLabel="Forgot password?">
-            <Text style={styles.linkText}>Forgot password?</Text>
+          <TouchableOpacity style={styles.forgotButton} accessibilityRole="link" accessibilityLabel={AUTH_COPY.forgotPasswordLink}>
+            <Text style={styles.linkText}>{AUTH_COPY.forgotPasswordLink}</Text>
           </TouchableOpacity>
         </Link>
 
@@ -311,7 +334,7 @@ export default function LoginScreen() {
           <TouchableOpacity
             style={styles.linkButton}
             accessibilityRole="link"
-            accessibilityLabel="Create an account"
+            accessibilityLabel={`Don't have an account? ${COPY.auth.createAccount}`}
           >
             <Text style={styles.linkText}>
               Don't have an account? <Text style={styles.linkTextAccent}>{COPY.auth.createAccount}</Text>

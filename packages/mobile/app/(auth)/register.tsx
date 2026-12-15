@@ -421,7 +421,7 @@ export default function RegisterScreen() {
         <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {AUTH_COPY.tagline}
         </Text>
-        <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
           Create your account
         </Text>
 
@@ -492,6 +492,7 @@ export default function RegisterScreen() {
             clearError('email');
           }}
           autoCapitalize="none"
+          autoCorrect={false}
           keyboardType="email-address"
           autoComplete="email"
           textContentType="emailAddress"

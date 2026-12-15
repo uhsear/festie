@@ -64,6 +64,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     marginBottom: t.spacing[3],
   },
+  inputError: { borderColor: t.colors.text.danger },
   inputFocused: {
     borderColor: t.colors.accent.aqua,
     backgroundColor: t.colors.ring.aqua,
@@ -94,6 +95,7 @@ const useStyles = makeStyles((t) => ({
   // CTA layout only — fill/ink/disabled live in components/Button (F8).
   button: { marginTop: t.spacing[2] },
   linkButton: { marginTop: t.spacing[5], alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: 44 },
+  backLink: { alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: 44 },
   linkText: {
     ...typeStyle('label', 600),
     color: t.colors.accent.aqua,
@@ -126,6 +128,8 @@ export default function ResetPasswordScreen() {
   }, [done]);
   // iOS has no input ripple, so mark the focused field as login does.
   const [focusedField, setFocusedField] = useState<'new' | 'confirm' | null>(null);
+  // The field the validation error names, so it gets a danger border.
+  const [invalidField, setInvalidField] = useState<'new' | 'confirm' | null>(null);
 
   const handleSubmit = async () => {
     if (!token) {
@@ -137,11 +141,13 @@ export default function ResetPasswordScreen() {
     const first = invalid.password ?? invalid.confirmPassword;
     if (first) {
       setError(first);
+      setInvalidField(invalid.password ? 'new' : 'confirm');
       (invalid.password ? newRef : confirmRef).current?.focus();
       return;
     }
     Keyboard.dismiss();
     setError(null);
+    setInvalidField(null);
     setBusy(true);
     try {
       await resetPassword({ token, newPassword, confirmPassword });
@@ -157,7 +163,7 @@ export default function ResetPasswordScreen() {
   if (expired || !token) {
     return (
       <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <View style={styles.inner}>
+        <ScrollView contentContainerStyle={styles.inner} showsVerticalScrollIndicator={false}>
           <Ionicons name="time-outline" size={t.iconSize.hero} color={t.colors.text.muted} style={styles.icon} />
           <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
             {AUTH_COPY.expiredTitle}
@@ -176,7 +182,7 @@ export default function ResetPasswordScreen() {
           >
             <Text style={styles.linkText}>{AUTH_COPY.backToSignIn}</Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
       </View>
     );
   }
@@ -184,19 +190,19 @@ export default function ResetPasswordScreen() {
   if (done) {
     return (
       <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <View style={styles.inner}>
+        <ScrollView contentContainerStyle={styles.inner} showsVerticalScrollIndicator={false}>
           <Ionicons name="checkmark-circle" size={t.iconSize.hero} color={t.colors.accent.aqua} style={styles.icon} />
           <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
-            Password reset
+            {AUTH_COPY.passwordResetTitle}
           </Text>
-          <Text style={styles.subtitle}>Sign in with your new password.</Text>
+          <Text style={styles.subtitle}>{AUTH_COPY.passwordResetBody}</Text>
           <Button
             label="Sign in"
             onPress={() => router.replace('/(auth)/login')}
             accessibilityLabel="Go to sign in"
             style={styles.button}
           />
-        </View>
+        </ScrollView>
       </View>
     );
   }
@@ -214,7 +220,7 @@ export default function ResetPasswordScreen() {
         <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
           {AUTH_COPY.newPasswordTitle}
         </Text>
-        <Text style={styles.subtitle}>Choose a new password for your account.</Text>
+        <Text style={styles.subtitle}>{AUTH_COPY.newPasswordIntro}</Text>
 
         {error ? (
           <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
@@ -225,7 +231,11 @@ export default function ResetPasswordScreen() {
         <Text style={styles.label} accessible={false} importantForAccessibility="no">
           {AUTH_COPY.newPasswordLabel}
         </Text>
-        <View style={[styles.passwordRow, focusedField === 'new' && styles.inputFocused]}>
+        <View style={[
+            styles.passwordRow,
+            invalidField === 'new' && styles.inputError,
+            focusedField === 'new' && styles.inputFocused,
+          ]}>
           <TextInput
             ref={newRef}
             style={styles.passwordInput}
@@ -233,7 +243,10 @@ export default function ResetPasswordScreen() {
             placeholderTextColor={t.colors.text.placeholder}
             accessibilityLabel={AUTH_COPY.newPasswordLabel}
             value={newPassword}
-            onChangeText={setNewPassword}
+            onChangeText={(v) => {
+              setNewPassword(v);
+              if (invalidField === 'new') setInvalidField(null);
+            }}
             secureTextEntry={!showPw}
             autoComplete="password-new"
             textContentType="newPassword"
@@ -260,14 +273,21 @@ export default function ResetPasswordScreen() {
         </Text>
         <TextInput
           ref={confirmRef}
-          style={[styles.input, focusedField === 'confirm' && styles.inputFocused]}
+          style={[
+            styles.input,
+            invalidField === 'confirm' && styles.inputError,
+            focusedField === 'confirm' && styles.inputFocused,
+          ]}
           onFocus={() => setFocusedField('confirm')}
           onBlur={() => setFocusedField((f) => (f === 'confirm' ? null : f))}
           placeholder={AUTH_COPY.confirmNewPasswordLabel}
           placeholderTextColor={t.colors.text.placeholder}
           accessibilityLabel={AUTH_COPY.confirmNewPasswordLabel}
           value={confirmPassword}
-          onChangeText={setConfirmPassword}
+          onChangeText={(v) => {
+            setConfirmPassword(v);
+            if (invalidField === 'confirm') setInvalidField(null);
+          }}
           secureTextEntry={!showPw}
           autoComplete="password-new"
           textContentType="newPassword"
@@ -284,9 +304,18 @@ export default function ResetPasswordScreen() {
           style={styles.linkButton}
           onPress={() => router.replace('/(auth)/forgot-password')}
           accessibilityRole="link"
-          accessibilityLabel="Request a new reset link"
+          accessibilityLabel={`${AUTH_COPY.needNewLink} Request a new reset link`}
         >
-          <Text style={styles.linkText}>Need a new link?</Text>
+          <Text style={styles.linkText}>{AUTH_COPY.needNewLink}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.backLink}
+          onPress={() => router.replace('/(auth)/login')}
+          accessibilityRole="link"
+          accessibilityLabel={AUTH_COPY.backToSignIn}
+        >
+          <Text style={styles.linkText}>{AUTH_COPY.backToSignIn}</Text>
         </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>

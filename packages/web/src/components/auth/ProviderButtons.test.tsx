@@ -69,8 +69,14 @@ describe('ProviderButtons', () => {
   it('renders nothing when no provider is configured', async () => {
     mockGetProviders.mockResolvedValue({ google: null, apple: null });
     const { container } = renderButtons();
-    await waitFor(() => expect(mockGetProviders).toHaveBeenCalled());
-    expect(container).toBeEmptyDOMElement();
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it('reserves height while the providers load, then collapses when none are configured', async () => {
+    mockGetProviders.mockResolvedValue({ google: null, apple: null });
+    renderButtons();
+    expect(screen.getByTestId('provider-buttons-loading')).toHaveAttribute('aria-hidden', 'true');
+    await waitFor(() => expect(screen.queryByTestId('provider-buttons-loading')).not.toBeInTheDocument());
   });
 
   it('sets color-scheme on the Google slot', async () => {

@@ -120,6 +120,16 @@ function RegisterPageInner() {
         noValidate
         {...(isLoading ? { 'aria-busy': true } : {})}
       >
+        {formError && (
+          <div
+            className="text-[var(--color-text-danger)] text-[length:var(--font-size-14)] mb-3"
+            role="alert"
+            aria-live="assertive"
+          >
+            {formError}
+          </div>
+        )}
+
         <div className="mb-3">
           <Input
             id={FIELD_IDS.username}
@@ -223,16 +233,6 @@ function RegisterPageInner() {
           <p id="authTos-error" role="alert" className="text-sm text-[var(--color-text-danger)] mb-3">
             {errors.tosAccepted}
           </p>
-        )}
-
-        {formError && (
-          <div
-            className="text-[var(--color-text-danger)] text-[length:var(--font-size-14)] mb-3"
-            role="alert"
-            aria-live="assertive"
-          >
-            {formError}
-          </div>
         )}
 
         <Button variant="primary" fullWidth type="submit" disabled={isLoading} isLoading={isLoading}>

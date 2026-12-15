@@ -81,7 +81,6 @@ function VerifyEmailPageInner() {
   } else {
     card = (
       <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4">
-        <h2 className="text-lg font-semibold text-text-primary">{AUTH_COPY.verifyEmailTitle}</h2>
         <p className="text-text-muted text-sm">{AUTH_COPY.verifyEmailBody}</p>
         {error && (
           <p role="alert" className="text-sm text-[var(--color-text-danger)]">
