@@ -15,6 +15,7 @@ import Dialog from '../ui/Dialog';
 import FollowButton from '../features/FollowButton';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
+import Skeleton from '../ui/Skeleton';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 
@@ -63,6 +64,17 @@ export default function FestivalPicker() {
   const archivedMatches = useMemo(() => filterFestivals(archivedFestivals, query), [archivedFestivals, query]);
 
   const matchCount = groups.reduce((n, g) => n + g.items.length, 0);
+
+  // One always-mounted region: a live region inserted with its text is often missed (see toastContext).
+  const q = query.trim();
+  const countText = (n: number) => `${n} ${n === 1 ? 'festival' : 'festivals'}`;
+  let liveMessage: string;
+  if (view === 'past') {
+    if (archivedFestivals.length > 0) liveMessage = q ? (archivedMatches.length > 0 ? `${ARCHIVE_COPY.pickerSection}: ${countText(archivedMatches.length)}` : `No past festival matches "${q}".`) : ARCHIVE_COPY.pickerSection;
+    else liveMessage = archivedError ? '' : archivedLoaded ? ARCHIVE_COPY.pickerEmpty : ARCHIVE_COPY.pickerLoading;
+  } else if (festivals.length === 0) liveMessage = isLoading ? 'Loading festivals' : loadError ? '' : 'No festivals yet.';
+  else if (groups.length === 0) liveMessage = `No festival matches "${q}".`;
+  else liveMessage = q ? countText(matchCount) : '';
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
@@ -192,7 +204,9 @@ export default function FestivalPicker() {
         {name ? (
           <span className="truncate">{name}</span>
         ) : isLoading ? (
-          <span className="skeleton-shimmer h-5 w-32 rounded" aria-hidden="true" />
+          <span className="inline-flex" aria-hidden="true">
+            <Skeleton className="h-5 w-32 rounded" />
+          </span>
         ) : (
           <span className="truncate">Choose a festival</span>
         )}
@@ -200,6 +214,7 @@ export default function FestivalPicker() {
       </button>
 
       <Dialog open={open} onOpenChange={handleOpenChange} title="Choose a festival">
+        <p role="status" className="sr-only" data-testid="festival-picker-live">{liveMessage}</p>
         {view === 'past' ? (
           <section data-testid="festival-past-view">
             <button
@@ -242,14 +257,14 @@ export default function FestivalPicker() {
               archivedMatches.length > 0 ? (
                 archivedMatches.map((f) => renderRow(f, false))
               ) : (
-                <p role="status" className="px-3 text-sm text-text-muted">{`No past festival matches "${query.trim()}".`}</p>
+                <p className="px-3 text-sm text-text-muted">{`No past festival matches "${query.trim()}".`}</p>
               )
             ) : archivedError ? null : archivedLoaded ? (
-              <p role="status" className="px-3 text-sm text-text-muted">{ARCHIVE_COPY.pickerEmpty}</p>
+              <p className="px-3 text-sm text-text-muted">{ARCHIVE_COPY.pickerEmpty}</p>
             ) : (
-              <div role="status" className="space-y-2" aria-label={ARCHIVE_COPY.pickerLoading}>
+              <div className="space-y-2" aria-hidden="true">
                 {[0, 1].map((i) => (
-                  <div key={i} className="skeleton-shimmer h-[52px] rounded-lg" aria-hidden="true" />
+                  <Skeleton key={i} className="h-[52px] rounded-lg" />
                 ))}
               </div>
             )}
@@ -265,16 +280,11 @@ export default function FestivalPicker() {
                 onChange={(e) => setQuery(e.target.value)}
               />
             )}
-            {showSearch && (
-              <p role="status" className="sr-only">
-                {query.trim() && matchCount > 0 ? `${matchCount} ${matchCount === 1 ? 'festival' : 'festivals'}` : ''}
-              </p>
-            )}
             {festivals.length === 0 ? (
               isLoading ? (
-                <div role="status" className="space-y-2" aria-label="Loading festivals">
+                <div className="space-y-2" aria-hidden="true">
                   {[0, 1, 2].map((i) => (
-                    <div key={i} className="skeleton-shimmer h-[52px] rounded-lg" aria-hidden="true" />
+                    <Skeleton key={i} className="h-[52px] rounded-lg" />
                   ))}
                 </div>
               ) : loadError ? (
@@ -285,11 +295,11 @@ export default function FestivalPicker() {
                   </Button>
                 </div>
               ) : (
-                <p role="status" className="text-sm text-text-muted">No festivals yet.</p>
+                <p className="text-sm text-text-muted">No festivals yet.</p>
               )
             ) : groups.length === 0 ? (
               <div className="space-y-2">
-                <p role="status" className="text-sm text-text-muted">{`No festival matches "${query.trim()}".`}</p>
+                <p className="text-sm text-text-muted">{`No festival matches "${query.trim()}".`}</p>
                 <Button variant="secondary" size="sm" onClick={() => openPast(true)}>
                   {`Search ${ARCHIVE_COPY.pickerSection}`}
                 </Button>

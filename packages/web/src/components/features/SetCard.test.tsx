@@ -736,8 +736,10 @@ describe('SetCard', () => {
       pickSyncMock.sync = { state: 'failed', priority: 'must' };
       render(<SetCard {...defaultProps} />);
       expect(screen.getByText('Pick not saved.')).toBeInTheDocument();
-      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(screen.getAllByRole('status').some((el) => /^Pick not saved for .+\.$/.test(el.textContent ?? ''))).toBe(true);
+      await userEvent.click(screen.getByRole('button', { name: /^Retry saving your pick for / }));
       expect(pickSyncMock.retry).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByRole('status').some((el) => /^Still not saved for /.test(el.textContent ?? ''))).toBe(true);
     });
   });
 });

@@ -15,6 +15,7 @@ import SetPickControl from './SetPickControl';
 import ArtistName from './ArtistName';
 import CrewOverlapAvatars from './CrewOverlapAvatars';
 import ClashHatch from '../ui/ClashHatch';
+import Skeleton from '../ui/Skeleton';
 
 interface SetCardProps {
   set: FestivalSet;
@@ -73,6 +74,13 @@ function SetCard({
   const myNote = useMyNote(set.id);
   const { savePick } = usePickActions();
   const { sync: pickSync, retry: retryPick } = usePickSync(set.id);
+  const [retrying, setRetrying] = useState(false);
+  const [stillFailed, setStillFailed] = useState(false);
+  const pickFailed = pickSync?.state === 'failed';
+  // A later, unrelated failure is a fresh "not saved", not "still".
+  useEffect(() => {
+    if (!pickFailed && !retrying) setStillFailed(false);
+  }, [pickFailed, retrying]);
   const currentFestival = useFestivalStore((state) => state.currentFestival);
   // Read-only joins for the crew-overlap cluster: profiles supply the
   // profileId -> userId link, crew members supply the avatar image. Both are
@@ -413,7 +421,7 @@ function SetCard({
         {!showPicks && picksLoading && (
           <div className="flex gap-3" aria-hidden="true">
             {[0, 1, 2].map((i) => (
-              <span key={i} className="skeleton-shimmer w-11 h-11 rounded-full" />
+              <Skeleton key={i} variant="circle" />
             ))}
           </div>
         )}
@@ -422,17 +430,39 @@ function SetCard({
         {groupedFriends.length > 0 && <CrewOverlapAvatars friends={groupedFriends} artistName={artistName} onClick={onTap} />}
       </div>
 
-      {showPicks && pickSync?.state === 'failed' && (
+      {/* Always mounted so a screen reader announces the text when it fills in. */}
+      <div role="status" className="sr-only">
+        {!showPicks
+          ? ''
+          : retrying
+            ? 'Saving…'
+            : pickSync?.state === 'failed'
+              ? stillFailed
+                ? `Still not saved for ${artistName}.`
+                : `Pick not saved for ${artistName}.`
+              : ''}
+      </div>
+      {showPicks && (pickSync?.state === 'failed' || retrying) && (
         <div className="relative z-[2] mt-2 inline-flex items-center gap-2 text-xs font-medium text-accent-amber">
           <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-          <span>Pick not saved.</span>
+          <span aria-hidden="true">{retrying ? 'Saving…' : 'Pick not saved.'}</span>
           <button
             type="button"
-            className="min-h-[44px] min-w-[44px] px-2 underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
+            disabled={retrying}
+            aria-label={`Retry saving your pick for ${artistName}`}
+            className="min-h-[44px] min-w-[44px] px-2 underline cursor-pointer disabled:opacity-60 disabled:cursor-default focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              retryPick().catch(() => warning());
+              setRetrying(true);
+              setStillFailed(false);
+              // retryPick never rejects: a second failure shows as the entry being `failed` again.
+              retryPick()
+                .catch(() => warning())
+                .finally(() => {
+                  setRetrying(false);
+                  setStillFailed(true);
+                });
             }}
           >
             Retry

@@ -5,6 +5,7 @@ import { useUIStore } from '@festie/shared/stores/uiStore';
 import { offlineActionLabel, offlineStatusLabel, timeAgo } from '@festie/shared/utils';
 import { useOfflineDownload } from '../../hooks/useOfflineDownload';
 import { cn } from '../../lib/utils';
+import Skeleton from '../ui/Skeleton';
 
 interface Props {
   festivalId: string;
@@ -79,11 +80,7 @@ function StepRow({
         )}
         {isActive && (
           /* Shimmer placeholder while downloading */
-          <span
-            className="skeleton-shimmer inline-block"
-            aria-label="Downloading"
-            style={{ width: 80, height: 10, borderRadius: 4 }}
-          />
+          <Skeleton className="h-2.5 w-20 rounded" />
         )}
         {isError && onRetry && (
           <button
