@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -24,6 +24,7 @@ import {
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import AppPressable from './AppPressable';
 import Button from './Button';
 import CrewSyncMarker from './CrewSyncMarker';
 
@@ -159,44 +160,58 @@ export default function CrewPollCard({
         const tail = voterLine ? `, ${voterLine}` : '';
         // R22: stagger poll options on initial reveal; shared stagger step and cap.
         const optionEntering = reduceMotion ? undefined : FadeInDown.delay(staggerDelay(i)).duration(motionDuration.med);
+        const optionStyle = [styles.optionButton, isWinning && styles.optionButtonWinning, isMine && styles.optionButtonMine];
+        const optionLabel = `${isClosed ? '' : 'Vote for '}${text}, ${pct} percent${tail}${isMine ? ', your vote' : ''}${isWinning ? ', leading' : ''}${isClosed ? ' (poll ended)' : ''}`;
+        const optionBody = (
+          <>
+            {/* R26: animated width bar */}
+            <PollBarFill
+              pct={pct}
+              isMine={isMine}
+              isWinning={isWinning}
+              reduceMotion={reduceMotion}
+              barStyle={styles.optionFill}
+              winningStyle={styles.optionFillWinning}
+            />
+            <View style={styles.optionContent}>
+              <View style={styles.optionLabelCol}>
+                <View style={styles.optionTextRow}>
+                  {/* DC25: 15 is off-grid; snap to iconSize.sm (16). */}
+                  {isMine ? <Ionicons name="checkmark-circle" size={t.iconSize.sm} color={t.colors.accent.aqua} /> : null}
+                  <Text style={styles.optionText} numberOfLines={2}>
+                    {text}
+                  </Text>
+                </View>
+                {voterLine ? (
+                  <Text style={styles.voterLine} numberOfLines={2}>
+                    {voterLine}
+                  </Text>
+                ) : null}
+              </View>
+              <Text style={styles.optionPct}>{pct}%</Text>
+            </View>
+          </>
+        );
         return (
           <Animated.View key={`${poll.id}-${i}`} entering={optionEntering}>
-            <TouchableOpacity
-              style={[styles.optionButton, isWinning && styles.optionButtonWinning, isMine && styles.optionButtonMine]}
-              onPress={() => onVote(i)}
-              disabled={voting || isClosed}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isClosed, selected: isMine }}
-              accessibilityLabel={`${isClosed ? '' : 'Vote for '}${text}, ${pct} percent${tail}${isMine ? ', your vote' : ''}${isWinning ? ', leading' : ''}${isClosed ? ' (poll ended)' : ''}`}
-            >
-              {/* R26: animated width bar */}
-              <PollBarFill
-                pct={pct}
-                isMine={isMine}
-                isWinning={isWinning}
-                reduceMotion={reduceMotion}
-                barStyle={styles.optionFill}
-                winningStyle={styles.optionFillWinning}
-              />
-              <View style={styles.optionContent}>
-                <View style={styles.optionLabelCol}>
-                  <View style={styles.optionTextRow}>
-                    {/* DC25: 15 is off-grid; snap to iconSize.sm (16). */}
-                    {isMine ? <Ionicons name="checkmark-circle" size={t.iconSize.sm} color={t.colors.accent.aqua} /> : null}
-                    <Text style={styles.optionText} numberOfLines={2}>
-                      {text}
-                    </Text>
-                  </View>
-                  {voterLine ? (
-                    <Text style={styles.voterLine} numberOfLines={2}>
-                      {voterLine}
-                    </Text>
-                  ) : null}
-                </View>
-                <Text style={styles.optionPct}>{pct}%</Text>
+            {/* Ended polls show results as plain text: a disabled button is not focusable or readable in order. */}
+            {isClosed ? (
+              <View style={optionStyle} accessible accessibilityLabel={optionLabel}>
+                {optionBody}
               </View>
-            </TouchableOpacity>
+            ) : (
+              <AppPressable
+                style={optionStyle}
+                onPress={() => onVote(i)}
+                disabled={voting}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isMine }}
+                accessibilityLabel={optionLabel}
+              >
+                {optionBody}
+              </AppPressable>
+            )}
           </Animated.View>
         );
       })}
@@ -213,7 +228,7 @@ export default function CrewPollCard({
         )
       ) : null}
       {canRemind ? (
-        <TouchableOpacity
+        <AppPressable
           onPress={onNudge}
           style={styles.actionRow}
           activeOpacity={0.7}
@@ -224,11 +239,11 @@ export default function CrewPollCard({
           <Text style={styles.actionText}>
             Remind {waitingOn} {waitingOn === 1 ? 'person' : 'people'}{' '}
           </Text>
-        </TouchableOpacity>
+        </AppPressable>
       ) : null}
       {reminded ? <Text style={styles.pollMeta}>Reminder sent</Text> : null}
       {canEnd && !isClosed && !poll._optimistic ? (
-        <TouchableOpacity
+        <AppPressable
           onPress={onEnd}
           style={styles.actionRow}
           activeOpacity={0.7}
@@ -237,7 +252,7 @@ export default function CrewPollCard({
         >
           <Ionicons name="lock-closed-outline" size={t.iconSize.compact} color={t.colors.text.secondary} />
           <Text style={styles.actionText}>End poll </Text>
-        </TouchableOpacity>
+        </AppPressable>
       ) : null}
     </PollContainer>
   );

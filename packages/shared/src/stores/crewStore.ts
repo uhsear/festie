@@ -122,6 +122,9 @@ interface CrewState {
   // `${crewId}:${userId}` -> UTC day (YYYY-MM-DD) of the last settle-up reminder sent or refused as
   // already sent. Not persisted; the server stays the authority. Read it with remindedUserIdsToday.
   remindedOn: Record<string, string>;
+  // Per-section load status so a tab can tell "still loading" and "failed" from "empty".
+  // Not persisted; reset when a different crew is selected.
+  sectionStatus: Record<CrewSectionKey, CrewSectionStatus>;
   crewLoading: boolean;
   error: string | null;
   // ── Offline read-cache bookkeeping (persisted) ──────────────────
@@ -270,6 +273,27 @@ type CrewStore = CrewState & CrewActions;
 
 type CrewSet = Parameters<StateCreator<CrewStore>>[0];
 
+export type CrewSectionKey = 'polls' | 'meetingPoints' | 'packing' | 'rides' | 'expenses';
+export type CrewSectionStatus = 'idle' | 'loading' | 'loaded' | 'error';
+
+const idleSections = (): Record<CrewSectionKey, CrewSectionStatus> => ({
+  polls: 'idle',
+  meetingPoints: 'idle',
+  packing: 'idle',
+  rides: 'idle',
+  expenses: 'idle',
+});
+
+// A refresh never drops a section back to loading or error once it has loaded:
+// the data on screen is still the last good copy.
+function markSection(set: CrewSet, key: CrewSectionKey, status: CrewSectionStatus): void {
+  set((state) => {
+    const current = state.sectionStatus[key];
+    if (current === 'loaded' && status !== 'loaded') return state;
+    return { sectionStatus: { ...state.sectionStatus, [key]: status } };
+  });
+}
+
 // GET /crews/:crewId/expenses/settlement-plan -> { balances, settlements }.
 // The settlement-plan endpoint returns BOTH the raw balances and the netted
 // who-pays-whom plan (with payee handles), so one call populates both. Shared
@@ -346,6 +370,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   activity: [],
   activityNextCursor: null,
   remindedOn: {},
+  sectionStatus: idleSections(),
   crewLoading: false,
   error: null,
   _cachedAt: null,
@@ -392,6 +417,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         expenseCurrency: sameCrew ? state.expenseCurrency : 'USD',
         activity: sameCrew ? state.activity : [],
         activityNextCursor: sameCrew ? state.activityNextCursor : null,
+        sectionStatus: sameCrew ? state.sectionStatus : idleSections(),
       };
     });
     try {
@@ -436,6 +462,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
         ...base,
         activeCrew: null,
         crewMembers: [],
+        sectionStatus: idleSections(),
         polls: [],
         meetingPoints: [],
         packingItems: [],
@@ -722,6 +749,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // Normalize votes the way the web PollsTab does so counts stay consistent.
   loadPolls: async (crewId: string) => {
     set({ error: null });
+    markSection(set, 'polls', 'loading');
     try {
       const res = await api.get<{ polls: CrewPoll[] } | CrewPoll[]>(`/crews/${crewId}/polls`);
       const list = Array.isArray(res) ? res : (res?.polls ?? []);
@@ -732,8 +760,10 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // Authoritative server list — drop any lingering optimistic placeholders
       // so a refetch can't duplicate an offline-created poll (reload-dedup).
       set({ polls: dropOptimistic(polls) });
+      markSection(set, 'polls', 'loaded');
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load polls');
+      markSection(set, 'polls', 'error');
       set({ error: message });
       throw err;
     }
@@ -900,6 +930,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // GET /crews/:crewId/meeting-points -> { meetingPoints }.
   loadMeetingPoints: async (crewId: string) => {
     set({ error: null });
+    markSection(set, 'meetingPoints', 'loading');
     try {
       const res = await api.get<{ meetingPoints: CrewMeetingPoint[] } | CrewMeetingPoint[]>(
         `/crews/${crewId}/meeting-points`,
@@ -907,8 +938,10 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       const meetingPoints = Array.isArray(res) ? res : (res?.meetingPoints ?? []);
       // Reload-dedup: discard lingering optimistic placeholders.
       set({ meetingPoints: dropOptimistic(meetingPoints) });
+      markSection(set, 'meetingPoints', 'loaded');
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load meeting points');
+      markSection(set, 'meetingPoints', 'error');
       set({ error: message });
       throw err;
     }
@@ -1070,12 +1103,15 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // placeholders so a refetch can't duplicate an offline-created item.
   loadPacking: async (crewId: string) => {
     set({ error: null });
+    markSection(set, 'packing', 'loading');
     try {
       const res = await api.get<{ items: CrewPackingItem[] } | CrewPackingItem[]>(`/crews/${crewId}/packing`);
       const items = Array.isArray(res) ? res : (res?.items ?? []);
       set({ packingItems: dropOptimistic(items) });
+      markSection(set, 'packing', 'loaded');
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load packing list');
+      markSection(set, 'packing', 'error');
       set({ error: message });
       throw err;
     }
@@ -1241,12 +1277,15 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // placeholders so a refetch can't duplicate an offline-created offer.
   loadRides: async (crewId: string) => {
     set({ error: null });
+    markSection(set, 'rides', 'loading');
     try {
       const res = await api.get<{ offers: CrewRideOffer[] } | CrewRideOffer[]>(`/crews/${crewId}/rides`);
       const offers = Array.isArray(res) ? res : (res?.offers ?? []);
       set({ rideOffers: dropOptimistic(offers) });
+      markSection(set, 'rides', 'loaded');
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load ride board');
+      markSection(set, 'rides', 'error');
       set({ error: message });
       throw err;
     }
@@ -1630,6 +1669,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   // populates the whole tab; the mutations below re-call this to refresh.
   loadExpenses: async (crewId: string) => {
     set({ error: null });
+    markSection(set, 'expenses', 'loading');
     try {
       const res = await api.get<CrewExpense[] | { expenses: CrewExpense[] }>(`/crews/${crewId}/expenses`);
       const expenses = Array.isArray(res) ? res : (res?.expenses ?? []);
@@ -1637,8 +1677,10 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // offline-created expense isn't duplicated once the server list arrives.
       set({ expenses: dropOptimistic(expenses) });
       await loadBalances(set, crewId);
+      markSection(set, 'expenses', 'loaded');
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load expenses');
+      markSection(set, 'expenses', 'error');
       set({ error: message });
       throw err;
     }

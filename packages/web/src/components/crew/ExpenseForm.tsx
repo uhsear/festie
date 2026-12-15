@@ -15,6 +15,7 @@ import {
   hasDayAnswers,
   memberSummary,
 } from '@festie/shared/utils';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { useCrewDaysIndex } from '@festie/shared/hooks';
 import { useFestivalStore } from '@festie/shared/stores';
 import { ExpenseIcon } from '../../lib/expenseIcon';
@@ -256,6 +257,11 @@ export default function ExpenseForm({
             );
           })}
         </div>
+        {splitWith.length === 0 && (
+          <div id="expense-split-empty" role="alert" className="text-xs text-[var(--color-text-danger)] mt-1">
+            {crewFormCopy.expense.splitEmpty}
+          </div>
+        )}
         {!uneven && evenHint && <div className="text-xs text-text-muted mt-1 tabular-nums">{evenHint}</div>}
         {uneven ? (
           <div role="group" aria-label="Uneven split" className="mt-2 space-y-2">
@@ -323,14 +329,21 @@ export default function ExpenseForm({
       <Checkbox
         label={
           <>
-            Planned expense <span className="text-text-muted">(budget only — won't affect who owes what)</span>
+            Planned expense <span className="text-text-muted">{crewFormCopy.expense.plannedHint}</span>
           </>
         }
         checked={planned}
         onChange={(e) => setPlanned(e.target.checked)}
         className="select-none"
       />
-      <Button type="submit" variant="primary" isLoading={busy} className="w-full min-h-11" disabled={!canSubmit}>
+      <Button
+        type="submit"
+        variant="primary"
+        isLoading={busy}
+        className="w-full min-h-11"
+        disabled={!canSubmit}
+        aria-describedby={splitWith.length === 0 ? 'expense-split-empty' : undefined}
+      >
         {editing ? 'Save changes' : 'Add expense'}
       </Button>
     </form>

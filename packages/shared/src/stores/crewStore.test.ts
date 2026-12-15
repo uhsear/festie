@@ -43,6 +43,7 @@ function resetStore() {
     packingItems: [],
     rideOffers: [],
     activity: [],
+    sectionStatus: { polls: 'idle', meetingPoints: 'idle', packing: 'idle', rides: 'idle', expenses: 'idle' },
     crewLoading: false,
     error: null,
     _cachedAt: null,
@@ -1203,6 +1204,44 @@ describe('crewStore', () => {
       expect(statuses.find((s) => s.user_id === 'user-2')?.status).toBe('on-my-way');
       // My row rolled back to my PRIOR status ('here'), not dropped.
       expect(statuses.find((s) => s.user_id === 'user-1')?.status).toBe('here');
+    });
+  });
+
+  describe('section load status', () => {
+    it('is loading, then loaded, once a section loader settles', async () => {
+      let resolve!: (v: unknown) => void;
+      vi.mocked(api.get).mockReturnValueOnce(new Promise((r) => (resolve = r)));
+      const pending = useCrewStore.getState().loadPacking('crew-1');
+      expect(useCrewStore.getState().sectionStatus.packing).toBe('loading');
+      resolve({ items: [] });
+      await pending;
+      expect(useCrewStore.getState().sectionStatus.packing).toBe('loaded');
+    });
+
+    it('is error when the loader fails, and loaded after a successful retry', async () => {
+      vi.mocked(api.get).mockRejectedValueOnce(new Error('offline'));
+      await expect(useCrewStore.getState().loadRides('crew-1')).rejects.toThrow();
+      expect(useCrewStore.getState().sectionStatus.rides).toBe('error');
+      vi.mocked(api.get).mockResolvedValueOnce({ offers: [] });
+      await useCrewStore.getState().loadRides('crew-1');
+      expect(useCrewStore.getState().sectionStatus.rides).toBe('loaded');
+    });
+
+    it('stays loaded when a later refresh fails', async () => {
+      vi.mocked(api.get).mockResolvedValueOnce({ polls: [] });
+      await useCrewStore.getState().loadPolls('crew-1');
+      vi.mocked(api.get).mockRejectedValueOnce(new Error('offline'));
+      await expect(useCrewStore.getState().loadPolls('crew-1')).rejects.toThrow();
+      expect(useCrewStore.getState().sectionStatus.polls).toBe('loaded');
+    });
+
+    it('resets when a different crew is selected', async () => {
+      vi.mocked(api.get).mockResolvedValueOnce([]);
+      await useCrewStore.getState().loadExpenses('crew-1').catch(() => {});
+      vi.mocked(api.get).mockRejectedValue(new Error('offline'));
+      await useCrewStore.getState().selectCrew('crew-2').catch(() => {});
+      expect(useCrewStore.getState().sectionStatus.expenses).toBe('idle');
+      vi.mocked(api.get).mockReset();
     });
   });
 });

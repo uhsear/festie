@@ -11,7 +11,13 @@ describe('PastMeetingPointCard', () => {
     const onDirections = vi.fn();
     render(<PastMeetingPointCard point={point} onDirections={onDirections} />);
     expect(screen.getByText('Gate')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Directions to Gate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Directions to Gate (opens in a new tab)' }));
     expect(onDirections).toHaveBeenCalledWith(point);
+  });
+
+  it('shows when the point was, so two points with one name can be told apart', () => {
+    const timed = { ...point, meet_at: '2026-07-04T19:00:00.000Z' } as CrewMeetingPoint;
+    render(<PastMeetingPointCard point={timed} festivalTimeZone="America/New_York" onDirections={vi.fn()} />);
+    expect(screen.getByText(/^Was Sat 3:00 PM$/)).toBeInTheDocument();
   });
 });

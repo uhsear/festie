@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import RidesTab from './RidesTab';
 
 const { state } = vi.hoisted(() => ({ state: {} as Record<string, unknown> }));
@@ -185,5 +185,25 @@ describe('RidesTab', () => {
     const request = (state.updateRideOffer as ReturnType<typeof vi.fn>).mock.calls[0]![2];
     expect(request).not.toHaveProperty('departAt');
     expect(request).not.toHaveProperty('departTime');
+  });
+
+  it('clearing the day and time on an edit sends a null departure time', async () => {
+    setup([offer({ created_by: 'me' })]);
+    fireEvent.click(await screen.findByRole('button', { name: /^Edit ride/ }));
+    const day = within(screen.getByRole('group', { name: 'Day' }));
+    fireEvent.click(day.getByRole('button', { pressed: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save ride' }));
+    const request = (state.updateRideOffer as ReturnType<typeof vi.fn>).mock.calls[0]![2];
+    expect(request.departTime).toBeNull();
+  });
+
+  it('explains why Post ride is disabled', async () => {
+    setup([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Post a ride' }));
+    // The driver name is prefilled with the poster's own.
+    fireEvent.change(screen.getByLabelText('Driver'), { target: { value: '' } });
+    const post = screen.getByRole('button', { name: 'Post ride' });
+    expect(post).toBeDisabled();
+    expect(post).toHaveAccessibleDescription('Fill in at least one field to post this ride.');
   });
 });

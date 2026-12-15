@@ -46,9 +46,13 @@ describe('PollOptionButton', () => {
     expect(button).toHaveFocus();
   });
 
-  it('is really disabled for a closed poll', () => {
-    render(<PollOptionButton {...defaultProps} disabled />);
-    expect(screen.getByRole('button')).toBeDisabled();
+  it('renders a closed poll as plain text, not a button', () => {
+    render(<PollOptionButton {...defaultProps} voterLine="Ana, Ben" isMine isWinning disabled />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('Option A')).toBeInTheDocument();
+    expect(screen.getByText('60%')).toBeInTheDocument();
+    expect(screen.getByText('Ana, Ben')).toBeInTheDocument();
+    expect(screen.getByText('your vote, leading')).toBeInTheDocument();
   });
 
   it('names the leading option', () => {
@@ -106,10 +110,5 @@ describe('PollOptionButton', () => {
     render(<PollOptionButton {...defaultProps} voterLine="Ana, Ben" />);
     expect(screen.getByText('Ana, Ben')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Option A, 60 percent, Ana, Ben' })).toBeInTheDocument();
-  });
-
-  it('is disabled when disabled is true', () => {
-    render(<PollOptionButton {...defaultProps} disabled />);
-    expect(screen.getByRole('button')).toBeDisabled();
   });
 });

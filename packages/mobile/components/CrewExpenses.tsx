@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Pressable, Alert, Linking, AccessibilityInfo } from 'react-native';
+import { View, Text, TextInput, type TextInputInstance, Pressable, Alert, Linking, AccessibilityInfo } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
@@ -47,13 +47,16 @@ import {
   myReceipts as selectMyReceipts,
 } from '@festie/shared/utils';
 import { remindedUserIdsToday } from '@festie/shared/utils/crewManage';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { EXPENSE_CATEGORIES, CREW_CURRENCIES, expenseCategoryFor } from '@festie/shared/constants';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { EXPENSE_IONICON } from '../lib/expenseIcon';
+import AppPressable from './AppPressable';
 import Button from './Button';
 import EmptyState from './EmptyState';
+import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
 
 interface CrewExpensesProps {
@@ -77,6 +80,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   const reduceMotion = useReduceMotion();
 
   const expenses = useCrewStore((s) => s.expenses);
+  const status = useCrewStore((s) => s.sectionStatus.expenses);
+  const loadExpenses = useCrewStore((s) => s.loadExpenses);
   const balances = useCrewStore((s) => s.expenseBalances);
   const settlements = useCrewStore((s) => s.settlements);
   const addExpense = useCrewStore((s) => s.addExpense);
@@ -108,6 +113,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   const dayCount = useFestivalStore((s) => s.days.length);
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const amountRef = useRef<TextInputInstance>(null);
+  // At large text the amount and buttons drop to their own line so the description keeps its width.
+  const largeText = useLargeText();
   const [settling, setSettling] = useState(false);
   const settlingRef = useRef(false);
   const remindingRef = useRef(false);
@@ -367,7 +375,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
     <View style={styles.container}>
       {isOwner && currency !== 'USD' ? (
         <View style={styles.ledger}>
-          <TouchableOpacity
+          <AppPressable
             style={styles.currencyRow}
             onPress={() => setCurrencyOpen((o) => !o)}
             activeOpacity={0.8}
@@ -382,14 +390,14 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
               size={t.iconSize.xs}
               color={t.colors.text.secondary}
             />
-          </TouchableOpacity>
+          </AppPressable>
           {currencyOpen ? (
             <>
               <View style={styles.chipGrid}>
                 {CREW_CURRENCIES.map((c) => {
                   const active = currency === c;
                   return (
-                    <TouchableOpacity
+                    <AppPressable
                       key={c}
                       style={[styles.chip, active && styles.chipActive]}
                       onPress={() => {
@@ -402,7 +410,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                       accessibilityLabel={`Use ${c}`}
                     >
                       <Text style={[styles.chipText, active && styles.chipTextActive]}>{c}</Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                   );
                 })}
               </View>
@@ -462,7 +470,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           {(['actual', 'planned', 'all'] as const).map((v) => {
             const active = view === v;
             return (
-              <TouchableOpacity
+              <AppPressable
                 key={v}
                 style={[styles.filterTab, active && styles.filterTabActive]}
                 onPress={() => {
@@ -482,7 +490,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                 >
                   {v.charAt(0).toUpperCase() + v.slice(1)}
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
             );
           })}
         </View>
@@ -498,7 +506,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                 {nameOf(p.paid_by) ?? p.paid_by_name ?? 'A crewmate'} marked {formatAmount(p.amount, currency)} paid to you.
               </Text>
               <View style={styles.payLinkRow}>
-                <TouchableOpacity
+                <AppPressable
                   style={styles.settleButton}
                   onPress={() => handleConfirmReceived(p, true)}
                   activeOpacity={0.8}
@@ -506,8 +514,8 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   accessibilityLabel={`Got it. Confirm ${nameOf(p.paid_by) ?? p.paid_by_name} paid you`}
                 >
                   <Text style={styles.settleButtonText}>Got it </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                </AppPressable>
+                <AppPressable
                   style={styles.payLink}
                   onPress={() => handleConfirmReceived(p, false)}
                   activeOpacity={0.8}
@@ -515,7 +523,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   accessibilityLabel={`Not received from ${nameOf(p.paid_by) ?? p.paid_by_name}`}
                 >
                   <Text style={styles.payLinkText}>Not received</Text>
-                </TouchableOpacity>
+                </AppPressable>
               </View>
             </View>
           ))}
@@ -534,7 +542,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
               {(['fewest', 'everyone'] as const).map((v) => {
                 const active = settleView === v;
                 return (
-                  <TouchableOpacity
+                  <AppPressable
                     key={v}
                     style={[styles.settleToggleTab, active && styles.settleToggleTabActive]}
                     onPress={() => {
@@ -549,7 +557,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     <Text style={[styles.settleToggleText, active && styles.settleToggleTextActive]}>
                       {v === 'fewest' ? 'Fewest payments' : "Everyone's balance"}
                     </Text>
-                  </TouchableOpacity>
+                  </AppPressable>
                 );
               })}
             </View>
@@ -571,7 +579,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                       {options.length > 0 ? (
                         <View style={styles.payLinkRow}>
                           {options.map((o) => (
-                            <TouchableOpacity
+                            <AppPressable
                               key={o.label}
                               style={styles.payLink}
                               onPress={() => void openPayLink(o.link)}
@@ -580,7 +588,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                               accessibilityLabel={`Pay ${s.toName} with ${o.label}`}
                             >
                               <Text style={styles.payLinkText}>{o.label}</Text>
-                            </TouchableOpacity>
+                            </AppPressable>
                           ))}
                         </View>
                       ) : (
@@ -590,7 +598,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                             : `${s.toName} hasn't added a payment handle. Pay them directly, then confirm here.`}
                         </Text>
                       )}
-                      <TouchableOpacity
+                      <AppPressable
                         style={[styles.settleButton, settling && { opacity: 0.5 }]}
                         onPress={() => handleConfirmPaid(s)}
                         disabled={settling}
@@ -601,7 +609,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                       >
                         <Ionicons name="cash-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
                         <Text style={styles.settleButtonText}>I've paid {s.toName} </Text>
-                      </TouchableOpacity>
+                      </AppPressable>
                     </View>
                   );
                 })}
@@ -611,7 +619,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     <Text style={[styles.ledgerName, styles.balancePositive, styles.tabularNums]}>
                       {settlementSentence(s, currentUserId, currency)}
                     </Text>
-                    <TouchableOpacity
+                    <AppPressable
                       style={[styles.settleButton, (reminding || remindedUserIds.has(s.fromUserId)) && { opacity: 0.5 }]}
                       onPress={() => handleRemind(s)}
                       disabled={reminding || remindedUserIds.has(s.fromUserId)}
@@ -628,7 +636,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                       <Text style={styles.settleButtonText}>
                         {remindedUserIds.has(s.fromUserId) ? 'Reminded today' : `Remind ${s.fromName}`}{' '}
                       </Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                   </View>
                 ))}
               </>
@@ -665,7 +673,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
         >
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>{editing ? 'Edit expense' : 'New expense'}</Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={reset}
               style={styles.iconButton}
               activeOpacity={0.7}
@@ -673,7 +681,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
               accessibilityLabel={editing ? 'Cancel editing expense' : 'Cancel new expense'}
             >
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-            </TouchableOpacity>
+            </AppPressable>
           </View>
           <Text style={styles.splitLabel}>Description</Text>
           <TextInput
@@ -683,16 +691,21 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             value={description}
             onChangeText={setDescription}
             maxLength={200}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => amountRef.current?.focus()}
             accessibilityLabel="Expense description"
           />
           <Text style={styles.splitLabel}>Amount</Text>
           <TextInput
+            ref={amountRef}
             style={styles.input}
             placeholder="e.g. 0.00"
             placeholderTextColor={t.colors.text.placeholder}
             value={amount}
             onChangeText={handleAmountChange}
             keyboardType="decimal-pad"
+            returnKeyType="done"
             accessibilityLabel="Expense amount"
           />
           {amountError ? (
@@ -704,7 +717,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             {EXPENSE_CATEGORIES.map((c) => {
               const active = category === c.id;
               return (
-                <TouchableOpacity
+                <AppPressable
                   key={c.id}
                   style={[styles.chip, active && styles.chipActive]}
                   onPress={() => setCategory(c.id)}
@@ -719,7 +732,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     color={active ? t.colors.accent.aqua : t.colors.text.secondary}
                   />
                   <Text style={[styles.chipText, active && styles.chipTextActive]}>{c.label} </Text>
-                </TouchableOpacity>
+                </AppPressable>
               );
             })}
           </View>
@@ -731,7 +744,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             ].map((m) => {
               const active = paidBy === m.userId;
               return (
-                <TouchableOpacity
+                <AppPressable
                   key={m.userId}
                   style={[styles.chip, active && styles.chipActive]}
                   onPress={() => setPaidBy(m.userId)}
@@ -744,7 +757,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   <Text style={[styles.chipText, active && styles.chipTextActive]}>
                     {m.userId === currentUserId ? 'You' : (nameOf(m.userId) ?? 'Crewmate')}
                   </Text>
-                </TouchableOpacity>
+                </AppPressable>
               );
             })}
           </View>
@@ -758,7 +771,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             {members.map((m) => {
               const active = splitWith.includes(m.userId);
               return (
-                <TouchableOpacity
+                <AppPressable
                   key={m.userId}
                   style={[styles.chip, active && styles.chipActive]}
                   onPress={() => toggleMember(m.userId)}
@@ -768,10 +781,15 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   accessibilityLabel={`Split with ${nameOf(m.userId) ?? 'crewmate'}`}
                 >
                   <Text style={[styles.chipText, active && styles.chipTextActive]}>{nameOf(m.userId) ?? 'Crewmate'}</Text>
-                </TouchableOpacity>
+                </AppPressable>
               );
             })}
           </View>
+          {splitWith.length === 0 ? (
+            <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              {crewFormCopy.expense.splitEmpty}
+            </Text>
+          ) : null}
           {!uneven && splitWith.length > 0 && amt > 0 ? (
             <Text style={[styles.splitHint, styles.tabularNums]}>
               {formatCents(evenShares(toCents(amt), splitWith)[0]?.cents ?? 0, currency)} each × {splitWith.length}
@@ -812,14 +830,14 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                 </Text>
               ) : null}
               {uneven && amt > 0 && dayCount > 0 && hasDayAnswers(daysIndex, splitWith) ? (
-                <TouchableOpacity
+                <AppPressable
                   style={styles.textButton}
                   onPress={splitByDays}
                   activeOpacity={0.8}
                   accessibilityRole="button"
                 >
                   <Text style={styles.textButtonText}>By days attending</Text>
-                </TouchableOpacity>
+                </AppPressable>
               ) : null}
               {removedNames.length > 0 ? (
                 <Text style={styles.splitHint} accessibilityLiveRegion="polite">
@@ -828,7 +846,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
               ) : null}
             </>
           ) : null}
-          <TouchableOpacity
+          <AppPressable
             style={styles.textButton}
             onPress={() => {
               if (uneven) {
@@ -840,9 +858,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             accessibilityRole="button"
           >
             <Text style={styles.textButtonText}>{uneven ? 'Split evenly' : 'Split unevenly'}</Text>
-          </TouchableOpacity>
+          </AppPressable>
           {/* Planned = budget/forecast row. Excluded from balances + settle-up. */}
-          <TouchableOpacity
+          <AppPressable
             style={styles.plannedToggle}
             onPress={() => setPlanned((p) => !p)}
             activeOpacity={0.8}
@@ -856,9 +874,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
               color={planned ? t.colors.accent.aqua : t.colors.text.secondary}
             />
             <Text style={styles.plannedToggleText}>
-              Planned expense <Text style={styles.splitHint}>(budget only — won't affect balances)</Text>
+              Planned expense <Text style={styles.splitHint}>{crewFormCopy.expense.plannedHint}</Text>
             </Text>
-          </TouchableOpacity>
+          </AppPressable>
           <Button
             label={editing ? 'Save changes' : 'Add'}
             loading={busy}
@@ -869,7 +887,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           />
         </View>
       ) : (
-        <TouchableOpacity
+        <AppPressable
           style={styles.toggle}
           onPress={() => {
             reset();
@@ -883,10 +901,16 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           <Ionicons name="cash-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.toggleText}>Add expense</Text>
           <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        </TouchableOpacity>
+        </AppPressable>
       )}
 
-      {expenses.length === 0 ? (
+      {expenses.length === 0 && status !== 'loaded' ? (
+        <CrewSectionPlaceholder
+          status={status}
+          noun="expenses"
+          onRetry={() => void loadExpenses(crewId).catch(() => {})}
+        />
+      ) : expenses.length === 0 ? (
         <EmptyState
           illustration="emptyList"
           title="No expenses yet"
@@ -924,9 +948,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                 onLongPress: () => handleRemove(e),
                 delayLongPress: 350,
                 accessibilityHint: 'Long press to remove this expense',
-                style: ({ pressed }: { pressed: boolean }) => [styles.expenseRow, pressed && styles.expenseRowPressed],
+                style: ({ pressed }: { pressed: boolean }) => [styles.expenseRow, largeText && styles.expenseRowWrapped, pressed && styles.expenseRowPressed],
               }
-            : { style: styles.expenseRow };
+            : { style: [styles.expenseRow, largeText && styles.expenseRowWrapped] };
           // R22: staggered entrance — shared stagger step and cap, reduce-motion safe.
           const rowEntering = reduceMotion ? undefined : FadeInDown.delay(staggerDelay(idx)).duration(motionDuration.med);
           return (
@@ -953,9 +977,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   {statusLine ? <Text style={styles.expenseMeta}>{statusLine}</Text> : null}
                   <CrewSyncMarker item={e} />
                 </View>
+                <View style={[styles.expenseTail, largeText && styles.expenseTailWrapped]}>
                 <Text style={[styles.expenseAmount, styles.tabularNums]}>{formatAmount(e.amount, currency)}</Text>
                 {canEdit ? (
-                  <TouchableOpacity
+                  <AppPressable
                     onPress={() => startEdit(e)}
                     style={styles.iconButton}
                     activeOpacity={0.7}
@@ -963,10 +988,10 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     accessibilityLabel={`Edit expense ${e.description}`}
                   >
                     <Ionicons name="pencil-outline" size={t.iconSize.action} color={t.colors.text.secondary} />
-                  </TouchableOpacity>
+                  </AppPressable>
                 ) : null}
                 {canRemove ? (
-                  <TouchableOpacity
+                  <AppPressable
                     onPress={() => handleRemove(e)}
                     style={styles.iconButton}
                     activeOpacity={0.7}
@@ -974,8 +999,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     accessibilityLabel={`Remove expense ${e.description}`}
                   >
                     <Ionicons name="trash-outline" size={t.iconSize.action} color={t.colors.text.danger} />
-                  </TouchableOpacity>
+                  </AppPressable>
                 ) : null}
+                </View>
               </RowContainer>
             </Animated.View>
           );
@@ -997,7 +1023,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                 ) : null}
               </View>
               {p.paid_by === currentUserId && !isPending(p) ? (
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => handleUndoPayment(p)}
                   style={styles.undoButton}
                   activeOpacity={0.7}
@@ -1005,7 +1031,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   accessibilityLabel={`Undo payment: ${describePayment(p, currentUserId, nameOf, currency)}`}
                 >
                   <Text style={styles.undoText}>Undo payment</Text>
-                </TouchableOpacity>
+                </AppPressable>
               ) : null}
             </View>
           ))}
@@ -1376,6 +1402,18 @@ const useStyles = makeStyles((t) => ({
   expenseRowPressed: {
     backgroundColor: t.colors.ring.coral,
     borderColor: t.colors.accent.coral,
+  },
+  expenseRowWrapped: {
+    flexWrap: 'wrap',
+  },
+  expenseTail: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
+  },
+  expenseTailWrapped: {
+    flexBasis: '100%',
+    justifyContent: 'flex-end',
   },
   expenseInfo: {
     flex: 1,

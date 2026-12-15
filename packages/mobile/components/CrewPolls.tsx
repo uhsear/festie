@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert, AccessibilityInfo } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { View, Text, TextInput, type TextInputInstance, Alert, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import type { CrewPoll, FestivalDay, FestivalSet, PollSetRef, Stage } from '@festie/shared/types';
@@ -29,8 +29,10 @@ import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useFormShown } from '../hooks/useFormShown';
 import AppSwitch from './AppSwitch';
+import AppPressable from './AppPressable';
 import Button from './Button';
 import EmptyState from './EmptyState';
+import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewPollCard from './CrewPollCard';
 import { festivalForCrew } from '../lib/crewFestival';
 
@@ -60,6 +62,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
   const haptics = useHaptics();
 
   const polls = useCrewStore((s) => s.polls);
+  const status = useCrewStore((s) => s.sectionStatus.polls);
+  const loadPolls = useCrewStore((s) => s.loadPolls);
+  const optionRefs = useRef<(TextInputInstance | null)[]>([]);
   const createPoll = useCrewStore((s) => s.createPoll);
   const votePoll = useCrewStore((s) => s.votePoll);
   const closePoll = useCrewStore((s) => s.closePoll);
@@ -110,6 +115,8 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
   // Group the lineup into start-time slots that have a clash (≥2 sets) so the
   // crew can vote "which set at 9pm?". Sorted by day then time.
   const slots = useMemo(() => buildPollSlots(sets), [sets]);
+
+  const slotDays = useMemo(() => [...new Set(slots.map((slot) => slot.dayIndex))], [slots]);
 
   const selectedSlot = useMemo(
     () => slots.find((s) => `${s.dayIndex}|${s.startTime}` === slotKey) ?? null,
@@ -334,7 +341,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
         {choices.map((c) => {
           const checked = endChoice === c.id;
           return (
-            <TouchableOpacity
+            <AppPressable
               key={c.id}
               style={[styles.chip, checked && styles.chipOn]}
               onPress={() => {
@@ -347,7 +354,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
               accessibilityLabel={c.label}
             >
               <Text style={[styles.chipText, checked && styles.chipTextOn]}>{c.label}</Text>
-            </TouchableOpacity>
+            </AppPressable>
           );
         })}
       </View>
@@ -373,7 +380,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
         <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>Schedule poll</Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={reset}
               style={styles.iconButton}
               activeOpacity={0.7}
@@ -381,7 +388,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
               accessibilityLabel="Cancel schedule poll"
             >
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-            </TouchableOpacity>
+            </AppPressable>
           </View>
           {slots.length === 0 ? (
             <>
@@ -397,31 +404,38 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
           ) : !selectedSlot ? (
             <>
               <Text style={styles.optionsLabel}>Pick a timeslot</Text>
-              {slots.map((slot) => {
-                const key = `${slot.dayIndex}|${slot.startTime}`;
-                return (
-                  <TouchableOpacity
-                    key={key}
-                    style={styles.slotRow}
-                    onPress={() => selectSlot(slot)}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Timeslot ${dayLabel(slot.dayIndex)} ${formatTime(slot.startTime)}, ${slot.sets.length} sets`}
-                  >
-                    <Ionicons name="time-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                    <Text style={styles.slotText}>
-                      {dayLabel(slot.dayIndex)} · {formatTime(slot.startTime)}
-                    </Text>
-                    <Text style={styles.slotMeta}>{slot.sets.length} sets</Text>
-                  </TouchableOpacity>
-                );
-              })}
+              {slotDays.map((dayIndex) => (
+                <View key={dayIndex} style={styles.slotGroup}>
+                  <Text style={styles.slotDayHeader} accessibilityRole="header">
+                    {dayLabel(dayIndex)}
+                  </Text>
+                  {slots
+                    .filter((slot) => slot.dayIndex === dayIndex)
+                    .map((slot) => {
+                      const key = `${slot.dayIndex}|${slot.startTime}`;
+                      return (
+                        <AppPressable
+                          key={key}
+                          style={styles.slotRow}
+                          onPress={() => selectSlot(slot)}
+                          activeOpacity={0.8}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Timeslot ${dayLabel(slot.dayIndex)} ${formatTime(slot.startTime)}, ${slot.sets.length} sets`}
+                        >
+                          <Ionicons name="time-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+                          <Text style={styles.slotText}>{formatTime(slot.startTime)}</Text>
+                          <Text style={styles.slotMeta}>{slot.sets.length} sets</Text>
+                        </AppPressable>
+                      );
+                    })}
+                </View>
+              ))}
             </>
           ) : (
             <>
               {/* P3: change just the timeslot (clears slotKey) without discarding
                   the whole form — the header X resets everything. */}
-              <TouchableOpacity
+              <AppPressable
                 onPress={() => {
                   setSlotKey(null);
                   setPicked({});
@@ -436,7 +450,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                 <Text style={styles.changeSlotText}>
                   {dayLabel(selectedSlot.dayIndex)} · {formatTime(selectedSlot.startTime)} — change
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
               <Text style={styles.optionsLabel}>Question</Text>
               <TextInput
                 style={styles.input}
@@ -445,6 +459,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                 value={question}
                 onChangeText={setQuestion}
                 maxLength={500}
+                returnKeyType="done"
                 accessibilityLabel="Schedule poll question"
               />
               <Text style={styles.optionsLabel}>Options (pick 2–{MAX_OPTIONS})</Text>
@@ -454,7 +469,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                 const blocked = !checked && atMaxOptions;
                 const stage = stageName(set.stageId) ?? set.stageName;
                 return (
-                  <TouchableOpacity
+                  <AppPressable
                     key={set.id}
                     style={[
                       styles.optionPickRow,
@@ -481,7 +496,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                       {artistDisplayName(set)}
                     </Text>
                     {stage ? <Text style={styles.slotMeta}>{stage}</Text> : null}
-                  </TouchableOpacity>
+                  </AppPressable>
                 );
               })}
               {endChips(POLL_END_CHOICES)}
@@ -502,7 +517,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
         <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>New poll</Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={reset}
               style={styles.iconButton}
               activeOpacity={0.7}
@@ -510,7 +525,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
               accessibilityLabel="Cancel new poll"
             >
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-            </TouchableOpacity>
+            </AppPressable>
           </View>
           <Text style={styles.optionsLabel}>Question</Text>
           <TextInput
@@ -520,6 +535,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             value={question}
             onChangeText={setQuestion}
             maxLength={500}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => optionRefs.current[0]?.focus()}
             accessibilityLabel="Poll question"
           />
           <Text style={styles.optionsLabel}>Options (2–4)</Text>
@@ -528,16 +546,22 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             <Text style={styles.optionsLabel}>{`Option ${i + 1}`}</Text>
             <View style={styles.optionInputRow}>
               <TextInput
+                ref={(el) => {
+                  optionRefs.current[i] = el;
+                }}
                 style={[styles.input, styles.optionInput]}
                 placeholder={`Option ${i + 1}`}
                 placeholderTextColor={t.colors.text.placeholder}
                 value={o}
                 onChangeText={(v) => updateOption(i, v)}
                 maxLength={200}
+                returnKeyType={i < options.length - 1 ? 'next' : 'done'}
+                blurOnSubmit={i >= options.length - 1}
+                onSubmitEditing={() => optionRefs.current[i + 1]?.focus()}
                 accessibilityLabel={`Poll option ${i + 1}`}
               />
               {options.length > 2 ? (
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => removeOption(i)}
                   style={styles.iconButton}
                   activeOpacity={0.7}
@@ -545,13 +569,13 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                   accessibilityLabel={`Remove option ${i + 1}`}
                 >
                   <Ionicons name="close-circle-outline" size={t.iconSize.md} color={t.colors.text.danger} />
-                </TouchableOpacity>
+                </AppPressable>
               ) : null}
             </View>
             </View>
           ))}
           {options.length < 4 ? (
-            <TouchableOpacity
+            <AppPressable
               onPress={addOption}
               style={styles.addOptionRow}
               activeOpacity={0.7}
@@ -561,7 +585,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             >
               <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
               <Text style={styles.addOptionText}>Add option</Text>
-            </TouchableOpacity>
+            </AppPressable>
           ) : null}
           {meetHint ? <Text style={styles.helperText}>Add a meeting point or Home Base to fill this in.</Text> : null}
           {endChips(POLL_END_CHOICES.filter((c) => c.id !== 'setStart'))}
@@ -575,7 +599,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
         </View>
       ) : (
         <>
-          <TouchableOpacity
+          <AppPressable
             style={[styles.toggle, pollState.atCap && styles.toggleDisabled]}
             onPress={() => setShowForm(true)}
             disabled={pollState.atCap}
@@ -587,8 +611,8 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             <Ionicons name="bar-chart-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
             <Text style={styles.toggleText}>Create poll</Text>
             <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          </TouchableOpacity>
-          <TouchableOpacity
+          </AppPressable>
+          <AppPressable
             style={[styles.toggle, pollState.atCap && styles.toggleDisabled]}
             onPress={() => setShowSchedule(true)}
             disabled={pollState.atCap}
@@ -600,8 +624,8 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             <Ionicons name="calendar-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
             <Text style={styles.toggleText}>Which set? (from the lineup)</Text>
             <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          </TouchableOpacity>
-          <TouchableOpacity
+          </AppPressable>
+          <AppPressable
             style={[styles.toggle, pollState.atCap && styles.toggleDisabled]}
             onPress={startMeetWhere}
             disabled={pollState.atCap}
@@ -613,7 +637,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             <Ionicons name="location-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
             <Text style={styles.toggleText}>Meet where?</Text>
             <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          </TouchableOpacity>
+          </AppPressable>
           {pollState.text ? (
             <Text style={styles.capText} accessibilityRole="alert" accessibilityLiveRegion="polite">
               {pollState.text}
@@ -622,7 +646,13 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
         </>
       )}
 
-      {polls.length === 0 ? (
+      {polls.length === 0 && status !== 'loaded' ? (
+        <CrewSectionPlaceholder
+          status={status}
+          noun="polls"
+          onRetry={() => void loadPolls(crewId).catch(() => {})}
+        />
+      ) : polls.length === 0 ? (
         // The create toggles above already lead the tab, so the empty state needs no second button.
         <EmptyState illustration="emptyList" title="No polls yet" message="Ask the crew something." />
       ) : (
@@ -631,7 +661,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
           {open.map(renderCard)}
           {decided.length > 0 ? (
             <>
-              <TouchableOpacity
+              <AppPressable
                 style={styles.decidedHeader}
                 onPress={() => setDecidedOpen((v) => !v)}
                 activeOpacity={0.8}
@@ -645,7 +675,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                   size={t.iconSize.compact}
                   color={t.colors.text.secondary}
                 />
-              </TouchableOpacity>
+              </AppPressable>
               {decidedOpen ? decided.map(renderCard) : null}
             </>
           ) : null}
@@ -740,6 +770,14 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.input,
+  },
+  slotGroup: {
+    gap: t.spacing[2],
+  },
+  slotDayHeader: {
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
+    paddingTop: t.spacing[1],
   },
   slotText: {
     ...typeStyle('body'),
