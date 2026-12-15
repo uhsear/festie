@@ -23,6 +23,7 @@ import {
   type PollEndChoice,
 } from '@festie/shared';
 import { useToast } from '../../lib/toastContext';
+import { useRevealForm } from '../../hooks/useRevealForm';
 import { useHaptics } from '../../hooks/useHaptics';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
@@ -59,6 +60,9 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [showSchedule, setShowSchedule] = useState(false);
+  // Each form opens into view with focus inside and hands focus back to the button that opened it (ids create-poll-new, schedule-poll-new).
+  const pollFormRef = useRevealForm<HTMLFormElement>(showForm ? 'new' : null, 'create-poll-');
+  const scheduleFormRef = useRevealForm<HTMLDivElement>(showSchedule ? 'new' : null, 'schedule-poll-');
   const [confirmClosePollId, setConfirmClosePollId] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState<string[]>(['', '']);
@@ -245,20 +249,23 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
     <div className="space-y-3">
       <StaleNote show={isError} onRetry={() => void refetch()} />
       {showSchedule ? (
-        <SchedulePollComposer
-          crewId={crewId}
-          festivalIsCurrent={crewFestivalIsCurrent}
-          onCreated={() => {
-            // The composer writes to crewStore (carrying the set linkage); mirror
-            // it into the query-driven list so it renders immediately.
-            qc.invalidateQueries({ queryKey: ['polls', crewId] });
-            setShowSchedule(false);
-          }}
-          onCancel={() => setShowSchedule(false)}
-        />
+        <div ref={scheduleFormRef}>
+          <SchedulePollComposer
+            crewId={crewId}
+            festivalIsCurrent={crewFestivalIsCurrent}
+            onCreated={() => {
+              // The composer writes to crewStore (carrying the set linkage); mirror
+              // it into the query-driven list so it renders immediately.
+              qc.invalidateQueries({ queryKey: ['polls', crewId] });
+              setShowSchedule(false);
+            }}
+            onCancel={() => setShowSchedule(false)}
+          />
+        </div>
       ) : !showForm ? (
         <div className="space-y-2">
           <Button
+            id="create-poll-new"
             variant="primary"
             onClick={() => setShowForm(true)}
             disabled={pollState.atCap}
@@ -268,6 +275,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
             <Plus className="w-4 h-4" aria-hidden="true" /> Create poll
           </Button>
           <Button
+            id="schedule-poll-new"
             variant="secondary"
             onClick={() => setShowSchedule(true)}
             disabled={pollState.atCap}
@@ -292,7 +300,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
           )}
         </div>
       ) : (
-        <form onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
+        <form ref={pollFormRef} onSubmit={submit} className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-text-primary">New poll</h3>
             <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={reset} />
@@ -367,10 +375,10 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
           description="Ask the crew something."
         />
       ) : (
-        <div className="space-y-3">
+        <ul className="space-y-3">
           {openPolls.map((p, idx) => (
+            <li key={p.id}>
             <PollItem
-              key={p.id}
               poll={p}
               index={idx}
               currentUserId={currentUserId}
@@ -385,8 +393,10 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
               onNudge={nudge.mutate}
               onAddToPicks={crewFestivalIsCurrent ? addToPicks : undefined}
             />
+            </li>
           ))}
           {decided.length > 0 && (
+            <li>
             <button
               type="button"
               aria-expanded={showDecided}
@@ -395,11 +405,12 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
             >
               Decided ({decided.length})
             </button>
+            </li>
           )}
           {showDecided &&
             decided.map((p, idx) => (
+              <li key={p.id}>
               <PollItem
-                key={p.id}
                 poll={p}
                 index={idx}
                 currentUserId={currentUserId}
@@ -414,8 +425,9 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
                 onNudge={nudge.mutate}
                 onAddToPicks={crewFestivalIsCurrent ? addToPicks : undefined}
               />
+              </li>
             ))}
-        </div>
+        </ul>
       )}
       <ConfirmDialog
         open={confirmClosePollId !== null}

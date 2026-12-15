@@ -118,7 +118,7 @@ describe('rides', () => {
 
   it('names a full ride and explains a day with no time', () => {
     expect(src).toContain('`Full: ${title}`');
-    expect(src).toContain('Add a time to save the day.');
+    expect(src).toContain('Add a time to save the day');
   });
 });
 

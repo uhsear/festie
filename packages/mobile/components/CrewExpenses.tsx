@@ -505,7 +505,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   accessibilityRole="button"
                   accessibilityLabel={`Got it. Confirm ${nameOf(p.paid_by) ?? p.paid_by_name} paid you`}
                 >
-                  <Text style={styles.settleButtonText}>Got it</Text>
+                  <Text style={styles.settleButtonText}>Got it </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.payLink}
@@ -718,7 +718,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     size={t.iconSize.xs}
                     color={active ? t.colors.accent.aqua : t.colors.text.secondary}
                   />
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{c.label}</Text>
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{c.label} </Text>
                 </TouchableOpacity>
               );
             })}
@@ -1108,7 +1108,7 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 0,
   },
   plannedBadgeText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.accent.aqua,
     textTransform: 'uppercase',
   },
@@ -1298,7 +1298,7 @@ const useStyles = makeStyles((t) => ({
   input: {
     backgroundColor: t.colors.bg.input,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.input,
     borderRadius: t.radii.default,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],

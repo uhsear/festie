@@ -59,7 +59,7 @@ export default function ExpenseItem({
   isRemoving,
 }: ExpenseItemProps) {
   return (
-    <div
+    <li
       className="stagger-item p-3 rounded-xl bg-bg-card border border-glass-border flex items-start gap-3 motion-reduce:!animate-none"
       style={{ '--i': index } as React.CSSProperties}
     >
@@ -68,7 +68,7 @@ export default function ExpenseItem({
       </span>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <div className="font-semibold text-text-primary line-clamp-2 break-words">{description}</div>
+          <div className="font-semibold text-text-primary break-words">{description}</div>
           {planned && (
             <span className="shrink-0 px-1.5 py-0.5 rounded-full type-micro bg-accent-aqua/15 text-accent-aqua border border-accent-aqua/40">
               Planned
@@ -77,7 +77,7 @@ export default function ExpenseItem({
         </div>
         <div className="text-xs text-text-secondary">
           <span className="tabular-nums">{formatAmount(amount, currency)}</span> {'·'}{' '}
-          {planned ? 'planned' : `${paidByMe ? 'You' : paidByName} paid`}
+          {planned ? 'planned' : `${paidByMe ? 'You' : paidByName || 'Someone'} paid`}
           {splitCount > 0 && ` · split ${splitCount} ${splitCount === 1 ? 'way' : 'ways'}`}
         </div>
         {[shareLine, trailLine, statusLine].map(
@@ -107,6 +107,6 @@ export default function ExpenseItem({
           disabled={isRemoving}
         />
       )}
-    </div>
+    </li>
   );
 }

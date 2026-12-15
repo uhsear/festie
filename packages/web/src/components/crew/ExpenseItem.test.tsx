@@ -54,6 +54,16 @@ describe('ExpenseItem', () => {
     expect(screen.getByText(/Bob paid/)).toBeInTheDocument();
   });
 
+  it('names "Someone" when a queued row has no payer name', () => {
+    render(<ExpenseItem {...makeProps({ paidByMe: false, paidByName: '' })} />);
+    expect(screen.getByText(/Someone paid/)).toBeInTheDocument();
+  });
+
+  it('renders as a list item', () => {
+    render(<ul><ExpenseItem {...makeProps()} /></ul>);
+    expect(screen.getByRole('listitem')).toBeInTheDocument();
+  });
+
   it('shows "You" when the current user paid', () => {
     render(<ExpenseItem {...makeProps({ paidByMe: true })} />);
     expect(screen.getByText(/You paid/)).toBeInTheDocument();

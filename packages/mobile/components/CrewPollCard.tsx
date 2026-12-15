@@ -135,11 +135,21 @@ export default function CrewPollCard({
   return (
     <PollContainer style={styles.pollCard} {...motionProps}>
       <View style={styles.pollHeader}>
-        <Text style={styles.pollQuestion}>{poll.question}</Text>
+        <Text style={styles.pollQuestion} accessibilityRole="header">
+          {poll.question}
+        </Text>
         <Text style={styles.pollVotes}>{tally.voterCount} voted</Text>
       </View>
       {subLine ? <Text style={styles.pollMeta}>{subLine}</Text> : null}
       <CrewSyncMarker item={poll} />
+      {/* The outcome of a closed poll comes before the options, so the answer is read first. */}
+      {isClosed && decision.kind !== 'none' ? (
+        <View style={styles.decisionRow}>
+          <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.accent.aqua} />
+          <Text style={styles.decisionText}>{decision.text}</Text>
+        </View>
+      ) : null}
+      {isClosed && decision.kind === 'none' ? <Text style={styles.pollMeta}>{decision.text}</Text> : null}
       {poll.options.map((text, i) => {
         const votes = tally.counts[i] ?? 0;
         const pct = pollPercent(votes, tally.voterCount);
@@ -190,13 +200,6 @@ export default function CrewPollCard({
           </Animated.View>
         );
       })}
-      {isClosed && decision.kind !== 'none' ? (
-        <View style={styles.decisionRow}>
-          <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.accent.aqua} />
-          <Text style={styles.decisionText}>{decision.text}</Text>
-        </View>
-      ) : null}
-      {isClosed && decision.kind === 'none' ? <Text style={styles.pollMeta}>{decision.text}</Text> : null}
       {winningSetId && onAddToPicks ? (
         picks?.[winningSetId] ? (
           <Text style={styles.pollMeta}>In your picks</Text>
@@ -219,7 +222,7 @@ export default function CrewPollCard({
         >
           <Ionicons name="notifications-outline" size={t.iconSize.compact} color={t.colors.text.secondary} />
           <Text style={styles.actionText}>
-            Remind {waitingOn} {waitingOn === 1 ? 'person' : 'people'}
+            Remind {waitingOn} {waitingOn === 1 ? 'person' : 'people'}{' '}
           </Text>
         </TouchableOpacity>
       ) : null}
@@ -233,7 +236,7 @@ export default function CrewPollCard({
           accessibilityLabel="End poll"
         >
           <Ionicons name="lock-closed-outline" size={t.iconSize.compact} color={t.colors.text.secondary} />
-          <Text style={styles.actionText}>End poll</Text>
+          <Text style={styles.actionText}>End poll </Text>
         </TouchableOpacity>
       ) : null}
     </PollContainer>

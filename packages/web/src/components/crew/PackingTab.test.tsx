@@ -132,4 +132,22 @@ describe('PackingTab', () => {
     expect(labels).toHaveLength(12);
     expect(labels[0]).toBe('Tent');
   });
+
+  it('a second click on a template while it adds does not add the list twice', async () => {
+    addPackingItems.mockReturnValue(new Promise(() => {}));
+    setup([]);
+    const button = await screen.findByRole('button', { name: 'Camping list' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(addPackingItems).toHaveBeenCalledTimes(1);
+  });
+
+  it('rename moves focus into the field, and Cancel returns it to the Rename button', async () => {
+    setup([item({})]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename Tent' }));
+    const input = await screen.findByLabelText('Item name');
+    await vi.waitFor(() => expect(document.activeElement).toBe(input));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename Tent' })));
+  });
 });

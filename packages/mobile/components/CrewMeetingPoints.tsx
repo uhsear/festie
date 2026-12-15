@@ -133,18 +133,24 @@ export default function CrewMeetingPoints({
   const nowMs = useNow(60_000);
   // A one-shot point moves to Past 30 minutes after its time; the server lists the last 12 hours.
   const [pastPoints, setPastPoints] = useState<CrewMeetingPoint[]>([]);
+  const [pastFailed, setPastFailed] = useState(false);
+  const [pastAttempt, setPastAttempt] = useState(0);
   useEffect(() => {
     if (formOnly || !crewId) return;
     let cancelled = false;
     fetchPastMeetingPoints(crewId)
       .then((rows) => {
-        if (!cancelled) setPastPoints(rows);
+        if (cancelled) return;
+        setPastPoints(rows);
+        setPastFailed(false);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setPastFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [crewId, meetingPoints.length, formOnly]);
+  }, [crewId, meetingPoints.length, formOnly, pastAttempt]);
 
   const reset = () => {
     setLabel('');
@@ -270,10 +276,14 @@ export default function CrewMeetingPoints({
       ? meetAtForFestivalDay(days[dayIndex], time.hours, time.minutes, timeZone)
       : null;
 
+  // A picked day with no time would save an untimed point, so wait for the time.
+  // An edit that leaves the time alone may keep a time that has since passed.
+  const pastTime = (!editingId || timeTouched) && meetAtIsPast(meetAt, recursDaily, nowMs);
+  const canCreate = !!label.trim() && !!location.trim() && (dayIndex === null || !!time) && !pastTime;
+
+  // The keyboard path and the Add button share the canCreate gate.
   const handleCreate = async () => {
-    const l = label.trim();
-    const loc = location.trim();
-    if (!l || !loc || createBusy) return;
+    if (!canCreate || createBusy) return;
     setCreateBusy(true);
     try {
       const stageReference = stageRef.trim() || null;
@@ -284,8 +294,8 @@ export default function CrewMeetingPoints({
       let saved: CrewMeetingPoint;
       if (editingId) {
         saved = await updateMeetingPoint(crewId, editingId, {
-          label: l,
-          location: loc,
+          label: label.trim(),
+          location: location.trim(),
           type,
           stageReference,
           latitude,
@@ -294,8 +304,8 @@ export default function CrewMeetingPoints({
         });
       } else {
         saved = await createMeetingPoint(crewId, {
-          label: l,
-          location: loc,
+          label: label.trim(),
+          location: location.trim(),
           type,
           stageReference,
           latitude,
@@ -332,11 +342,6 @@ export default function CrewMeetingPoints({
 
   const visiblePoints = meetingPoints.filter((p) => !hiddenIds.has(p.id));
   const { current, past } = splitMeetingPoints(visiblePoints, pastPoints, nowMs);
-  // A picked day with no time would save an untimed point, so wait for the time.
-  // An edit that leaves the time alone may keep a time that has since passed.
-  const pastTime = (!editingId || timeTouched) && meetAtIsPast(meetAt, recursDaily, nowMs);
-  const canCreate = !!label.trim() && !!location.trim() && (dayIndex === null || !!time) && !pastTime;
-
   const renderRow = (point: CrewMeetingPoint, isPast: boolean) => {
     // A queued create has no server id yet, so it cannot be edited or removed.
     const canRemove = !isPast && !isPending(point) && (point.created_by === currentUserId || isOwner);
@@ -491,7 +496,7 @@ export default function CrewMeetingPoints({
                     size={t.iconSize.xs}
                     color={active ? t.colors.accent.aqua : t.colors.text.secondary}
                   />
-                  <Text style={[styles.typeChipText, active && styles.typeChipTextActive]}>{entry.label}</Text>
+                  <Text style={[styles.typeChipText, active && styles.typeChipTextActive]}>{entry.label} </Text>
                 </TouchableOpacity>
               );
             })}
@@ -552,7 +557,7 @@ export default function CrewMeetingPoints({
                   activeOpacity={0.8}
                   accessibilityRole="button"
                   accessibilityState={{ selected: dayIndex === null }}
-                  accessibilityLabel="No meeting time"
+                  accessibilityLabel="No time"
                 >
                   <Text style={[styles.typeChipText, dayIndex === null && styles.typeChipTextActive]}>No time</Text>
                 </TouchableOpacity>
@@ -583,7 +588,7 @@ export default function CrewMeetingPoints({
                   onPress={pickTime}
                   activeOpacity={0.8}
                   accessibilityRole="button"
-                  accessibilityLabel="Meeting time"
+                  accessibilityLabel={`Meeting time, ${timeLabel ?? 'not set'}, change`}
                 >
                   <Text style={styles.timeFieldText}>{timeLabel ?? 'Pick a time (or choose No time)'}</Text>
                 </TouchableOpacity>
@@ -695,11 +700,24 @@ export default function CrewMeetingPoints({
           illustration="emptyList"
           title="No meeting points yet"
           message="Drop a pin so your crew knows where to meet."
-          action={{ label: 'Add meeting point', onPress: () => setShowForm(true) }}
         />
       ) : (
         current.map((point) => renderRow(point, false))
       )}
+      {!formOnly && pastFailed ? (
+        <View style={styles.pastErrorRow}>
+          <Text style={styles.toggleHint}>Couldn&apos;t load past points.</Text>
+          <TouchableOpacity
+            onPress={() => setPastAttempt((n) => n + 1)}
+            style={styles.iconButton}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading past meeting points"
+          >
+            <Text style={styles.toggleTitle}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
       {!formOnly && past.length > 0 ? (
         <>
           <Text style={styles.pastHeading}>Past</Text>
@@ -784,7 +802,7 @@ const useStyles = makeStyles((t) => ({
   input: {
     backgroundColor: t.colors.bg.input,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.input,
     borderRadius: t.radii.default,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
@@ -811,7 +829,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.ring.aqua,
   },
   coordChipText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.accent.aqua,
   },
   toggleRow: {
@@ -880,6 +898,11 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.danger,
   },
+  pastErrorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+  },
   pastHeading: {
     ...typeStyle('label'),
     color: t.colors.text.muted,
@@ -917,7 +940,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.ring.aqua,
   },
   recurBadgeText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.accent.aqua,
   },
   pointLocation: {

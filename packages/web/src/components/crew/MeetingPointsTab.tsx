@@ -221,10 +221,8 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
 
   function reset() {
     // Hand focus back to the row's Edit button: the form unmounts with it.
-    if (editingId) {
-      const editButtonId = `edit-meeting-point-${editingId}`;
-      requestAnimationFrame(() => document.getElementById(editButtonId)?.focus());
-    }
+    const returnId = editingId ? `edit-meeting-point-${editingId}` : 'add-meeting-point';
+    if (editingId || showForm) requestAnimationFrame(() => document.getElementById(returnId)?.focus());
     setLabel('');
     setLocation('');
     setStageRef('');
@@ -234,6 +232,15 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
     setCoords(null);
     setEditingId(null);
     setShowForm(false);
+  }
+
+  // The Add buttons unmount when the form opens, so bring the form on screen and focus its first field.
+  function openAddForm() {
+    setShowForm(true);
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView?.({ block: 'nearest' });
+      labelInputRef.current?.focus();
+    });
   }
 
   function startCreateAt({ latitude, longitude }: { latitude: number; longitude: number }) {
@@ -512,7 +519,7 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
           <h3 className={sectionHeading}>Meeting points</h3>
           {/* With no points the empty state carries the only Add button. */}
           {!showForm && (current.length > 0 || past.length > 0) && (
-            <Button variant="primary" onClick={() => setShowForm(true)} className="w-full min-h-11">
+            <Button id="add-meeting-point" variant="primary" onClick={openAddForm} className="w-full min-h-11">
               <Plus className="w-4 h-4" aria-hidden="true" /> Add meeting point
             </Button>
           )}
@@ -532,15 +539,15 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
               compact
               title="No meeting points yet"
               description="Drop a pin so your crew knows where to meet."
-              cta={{ label: 'Add meeting point', onClick: () => setShowForm(true) }}
+              cta={{ label: 'Add meeting point', onClick: openAddForm }}
             />
           ) : (
             <>
             {current.length === 0 && <p className="text-sm text-text-muted">No meeting points right now.</p>}
-            <div className="space-y-2">
+            <ul className="space-y-2">
               {current.filter((p) => !hiddenIds.has(p.id)).map((p) => (
+                <li key={p.id}>
                 <MeetingPointCard
-                  key={p.id}
                   point={p}
                   currentUserId={currentUserId}
                   isOwner={isOwner}
@@ -552,14 +559,19 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
                   onEdit={startEdit}
                   onRemove={removePoint}
                 />
+                </li>
               ))}
-            </div>
+            </ul>
             {past.length > 0 && (
               <div className="space-y-2">
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Past</h4>
-                {past.map((p) => (
-                  <PastMeetingPointCard key={p.id} point={p} onDirections={openDirections} />
-                ))}
+                <ul className="space-y-2">
+                  {past.map((p) => (
+                    <li key={p.id}>
+                      <PastMeetingPointCard point={p} onDirections={openDirections} />
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
             </>

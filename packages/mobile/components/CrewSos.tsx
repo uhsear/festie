@@ -201,7 +201,7 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
               accessibilityLabel={`Get directions to ${sos.username}`}
             >
               <Ionicons name="navigate" size={t.iconSize.sm} color={t.colors.text.onAccent} />
-              <Text style={styles.bannerButtonPrimaryText}>Get directions</Text>
+              <Text style={styles.bannerButtonPrimaryText}>Get directions </Text>
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity
@@ -277,7 +277,7 @@ const useStyles = makeStyles((t) => ({
   },
   stackCount: {
     ...typeStyle('label', 700),
-    color: t.colors.accent.coral,
+    color: t.colors.text.danger,
   },
   banner: {
     gap: t.spacing[2],
