@@ -3,7 +3,7 @@ import { useFestivalModeStore } from '@festie/shared/stores/festivalModeStore';
 import { SetStatus } from '@/hooks/useSetStatus';
 import { cn } from '@/lib/utils';
 
-// R6: shared pill geometry — 9999px radius, 3px/10px padding, 11px Space Grotesk
+// R6: shared pill geometry — 9999px radius, 3px/10px padding, 12px Space Grotesk
 // 500, 0.04em uppercase tracking. `rounded-full` = Tailwind's 9999px.
 const PILL_BASE =
   'inline-flex items-center rounded-full py-[3px] px-[10px] text-[length:var(--font-size-12)] font-medium uppercase tracking-[0.04em]';

@@ -85,7 +85,7 @@ export function LowPowerIndicator() {
   if (!lowPowerMode) return null;
 
   return (
-    <View style={styles.chip} accessibilityRole="text" accessibilityLabel="Low power mode on">
+    <View style={styles.chip} accessible accessibilityRole="text" accessibilityLabel="Low power mode on">
       <Ionicons name="battery-half-outline" size={iconSize.xs} color={t.colors.accent.amber} />
       <Text style={styles.chipText} numberOfLines={1}>
         Low power

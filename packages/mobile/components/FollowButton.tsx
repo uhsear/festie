@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
-import { AccessibilityInfo, Alert, Text, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Alert, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore, useFollowStore, useUIStore } from '@festie/shared/stores';
 import { DISCOVER_COPY, GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import AppPressable from './AppPressable';
 
 interface Props {
   festivalId: string;
@@ -49,18 +50,17 @@ export default function FollowButton({ festivalId, festivalName, style }: Props)
   };
 
   return (
-    <TouchableOpacity
+    <AppPressable
       style={[styles.button, following && styles.buttonOn, style]}
       onPress={onPress}
-      activeOpacity={0.7}
-      accessibilityRole="button"
-      accessibilityState={{ selected: following }}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: following }}
       accessibilityLabel={following ? COPY.unfollowA11y(festivalName) : COPY.followA11y(festivalName)}
     >
-      <Text style={[styles.text, following && styles.textOn]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+      <Text style={[styles.text, following && styles.textOn]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {following ? COPY.following : COPY.follow}
       </Text>
-    </TouchableOpacity>
+    </AppPressable>
   );
 }
 

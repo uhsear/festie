@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, type ScrollViewInstance } from 'react-native';
+import { View, Text, ScrollView, type ScrollViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CREW_TABS, crewCopy, type CrewTabKey } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import EndFade, { useScrollMore } from './EndFade';
 import { useHaptics } from '../hooks/useHaptics';
+import AppPressable from './AppPressable';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 
 export type { CrewTabKey };
@@ -78,7 +79,7 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
           const active = tab.key === activeTab;
           const badge = badges?.[tab.key];
           return (
-            <TouchableOpacity
+            <AppPressable
               key={tab.key}
               onLayout={(e) => {
                 xs.current[tab.key] = e.nativeEvent.layout.x;
@@ -86,7 +87,6 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
               testID={`crew-tab-${tab.key}`}
               style={[styles.tab, active && styles.tabActive]}
               onPress={() => handlePress(tab.key)}
-              activeOpacity={0.8}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               accessibilityLabel={
@@ -121,7 +121,7 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
               ) : badge === true ? (
                 <View style={styles.dotBadge} />
               ) : null}
-            </TouchableOpacity>
+            </AppPressable>
           );
         })}
       </ScrollView>
