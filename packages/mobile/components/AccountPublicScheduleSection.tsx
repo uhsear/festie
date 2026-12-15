@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Share, View, Text } from 'react-native';
+import { Alert, Linking, Platform, Share, View, Text } from 'react-native';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import LiveText from './LiveText';
 import DangerOutlineButton from './DangerOutlineButton';
@@ -7,7 +7,7 @@ import AppSwitch from './AppSwitch';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { fetchSharingStatus, resetShareLinks, type SharingStatus } from '@festie/shared/services';
-import { buildPublicScheduleUrl } from '@festie/shared/utils';
+import { buildPublicScheduleUrl, nativeSharePayload } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
@@ -129,7 +129,7 @@ export default function AccountPublicScheduleSection() {
               size="sm"
               variant="secondary"
               onPress={() =>
-                void Share.share({ message: url, url }).catch(() =>
+                void Share.share(nativeSharePayload(ACCOUNT_COPY.shareMessage, url, Platform.OS === 'ios')).catch(() =>
                   useUIStore.getState().showToast(ACCOUNT_COPY.shareLinkFailed, { kind: 'error' }),
                 )
               }

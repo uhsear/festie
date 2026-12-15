@@ -3,7 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, RefreshControl } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuthStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
+import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewCompare, useFestival, usePicks } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { artistDisplayName, compareAloneCopy, formatTime, memberSummary, noFestivalCrewCopy, pluralize } from '@festie/shared/utils';
@@ -38,6 +38,7 @@ export default function CrewCompareScreen() {
 
   const user = useAuthStore((s) => s.user);
   const { status, crew: activeCrew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
+  const crewError = useCrewStore((s) => s.error);
 
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
@@ -86,7 +87,7 @@ export default function CrewCompareScreen() {
   // Built before the early returns so the alone state keeps a way to reach another day.
   const dayChips =
     days.length > 1 ? (
-      <View style={styles.daysWrap}>
+      <View style={styles.daysWrap} accessibilityRole="radiogroup" accessibilityLabel="Day">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysContent}>
           {days.map((day) => {
             const active = day.index === selectedDay;
@@ -96,9 +97,8 @@ export default function CrewCompareScreen() {
                 style={styles.dayChip}
                 onPress={() => setSelectedDay(day.index)}
                 activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={`Day: ${day.label ?? day.date}`}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: active }}
               >
                 <View style={[styles.dayChipBg, active && styles.dayChipBgActive]} pointerEvents="none" />
                 <Text
@@ -138,7 +138,7 @@ export default function CrewCompareScreen() {
       <Wrapper>
         <LoadErrorState
           title="Couldn't load your crew"
-          message="Check your connection, then try again."
+          message={crewError ?? 'Check your connection, then try again.'}
           action={{ label: 'Try again', onPress: retryCrew }}
         />
       </Wrapper>
@@ -239,7 +239,7 @@ export default function CrewCompareScreen() {
           Swipe the grid sideways for more members.
         </Text>
       ) : null}
-      <View style={styles.sortRow}>
+      <View style={styles.sortRow} accessibilityRole="radiogroup" accessibilityLabel="Sort by">
         <Text style={styles.sortLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           Sort by
         </Text>
@@ -256,9 +256,8 @@ export default function CrewCompareScreen() {
               style={styles.dayChip}
               onPress={() => setSort(key)}
               activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={`Sort by ${label}`}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
             >
               <View style={[styles.dayChipBg, active && styles.dayChipBgActive]} pointerEvents="none" />
               <Text

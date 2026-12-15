@@ -25,6 +25,7 @@ const SET = { id: 's1', stageId: 'st', artist: 'Daft Punk', startTime: '14:00', 
 
 vi.mock('@festie/shared/stores', () => ({
   useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: mocks.user }),
+  useCrewStore: (sel: (s: unknown) => unknown) => sel({ error: null }),
   useFestivalStore: (sel: (s: unknown) => unknown) =>
     sel({
       currentFestival: mocks.festival,

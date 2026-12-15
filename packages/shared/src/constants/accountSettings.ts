@@ -98,6 +98,7 @@ export const ACCOUNT_COPY = {
   identitiesLoadFailed: "Couldn't load sign-in methods. Try again.",
   crewsLoadFailed: "Couldn't load your crews. Try again.",
   openLinkFailed: "Couldn't open that link. Try again.",
+  shareMessage: 'My Festie picks',
   shareLinkFailed: "Couldn't share that link. Try again.",
   railJump: 'Jump to',
   deleteButton: 'Delete my account',

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuthStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
+import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewHub, useFestival, usePicks } from '@festie/shared/hooks';
 import { artistDisplayName, crewPickAddedMessage, crewPlanTitle, formatTime, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, whereaboutLine } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
@@ -44,6 +44,7 @@ export default function CrewPlanScreen() {
   const days = useFestivalStore((s) => s.days);
   const nowMs = useNow();
   const { status, crew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
+  const crewError = useCrewStore((s) => s.error);
   const hub = useCrewHub(nowMs);
 
   const gate = (children: ReactNode) => (
@@ -81,7 +82,7 @@ export default function CrewPlanScreen() {
     return gate(
       <LoadErrorState
         title="Couldn't load your crew"
-        message="Check your connection, then try again."
+        message={crewError ?? 'Check your connection, then try again.'}
         action={{ label: 'Try again', onPress: retryCrew }}
       />,
     );

@@ -38,6 +38,7 @@ export default function MeetingPointNewScreen() {
   }>();
   const user = useAuthStore((s) => s.user);
   const { status, crew: activeCrew, retry: retryCrew } = useActiveCrew();
+  const crewError = useCrewStore((s) => s.error);
   const crewMembers = useCrewStore((s) => s.crewMembers);
   const festival = useFestivalDataStore((s) => s.currentFestival);
   const days = useFestivalDataStore((s) => s.days);
@@ -78,7 +79,7 @@ export default function MeetingPointNewScreen() {
     return gate(
       <LoadErrorState
         title="Couldn't load your crew"
-        message="Check your connection, then try again."
+        message={crewError ?? 'Check your connection, then try again.'}
         action={{ label: 'Try again', onPress: retryCrew }}
       />,
     );

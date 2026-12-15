@@ -109,6 +109,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
   const selectedDay = useFestivalStore((s) => s.selectedDay);
   const hasCrew = useCrewStore((s) => s.activeCrew !== null);
   const crewOverlap = useCrewStore((s) => s.crewOverlap);
+  const crewError = useCrewStore((s) => s.error);
   const selfUserId = useAuthStore((s) => s.user?.id);
   const { toast, toastError } = useToast();
   const picks = useFestivalStore(selectMyPicks) ?? undefined;
@@ -341,7 +342,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
       )}
       {mode === 'crew' && crew.status === 'error' && (
         <div className="space-y-2 text-sm text-text-secondary">
-          <p>{"Couldn't load your crew's picks. Check your connection."}</p>
+          <p>{`Couldn't load your crew's picks. ${crewError ?? 'Check your connection.'}`}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" type="button" onClick={crew.retry}>
               Retry
