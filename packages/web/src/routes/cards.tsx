@@ -39,6 +39,9 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { stageColumnCounts, stageRowSpans } from '../lib/stageColumns';
 
+// Time and A-Z groups up to this many cards stay whole in one column; bigger groups flow across columns.
+const KEEP_GROUP_WHOLE_MAX = 6;
+
 export default function CardsView() {
   return (
     <>
@@ -298,7 +301,9 @@ function CardsViewInner() {
                       'md:grid md:items-start md:[grid-template-rows:subgrid]',
                       'md:[grid-row:span_var(--span-md)] lg:[grid-row:span_var(--span-lg)] xl:[grid-row:span_var(--span-xl)]',
                     ]
-                  : 'md:mb-4 md:break-inside-avoid',
+                  : // A small group stays whole in one column; a big one (e.g. a lineup that is all "Stage and time TBA")
+                    // flows across the columns so it is not one long scroll. Cards themselves never split.
+                    cn('md:mb-4', group.sets.length <= KEEP_GROUP_WHOLE_MAX && 'md:break-inside-avoid'),
               )}
               style={
                 stageColumns
@@ -310,7 +315,7 @@ function CardsViewInner() {
                   : undefined
               }
             >
-              <h2 id={`cards-group-${groupIndex}`} className="mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary">
+              <h2 id={`cards-group-${groupIndex}`} className="mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary md:break-after-avoid">
                 {group.label}
               </h2>
               {group.sets.map((set) => {
@@ -339,7 +344,7 @@ function CardsViewInner() {
                     // approximate box so the scrollbar stays stable. Cuts render cost
                     // on long single-day lineups without virtualization machinery.
                     className={cn(
-                      '[content-visibility:auto] [contain-intrinsic-size:auto_240px]',
+                      '[content-visibility:auto] [contain-intrinsic-size:auto_240px] md:break-inside-avoid',
                     )}
                     // Softened stagger entrance on the motion tokens
                     // (duration.med + easing.out). Skipped entirely when the user
