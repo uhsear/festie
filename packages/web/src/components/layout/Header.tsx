@@ -97,9 +97,9 @@ export default function Header() {
                     className="w-2 h-2 rounded-full shrink-0 bg-accent-amber shadow-[0_0_8px_var(--color-accent-amber)]"
                     aria-hidden="true"
                   />
-                  <span className="type-micro text-accent-amber max-[480px]:sr-only">{SOCKET_DOWN_COPY}</span>
+                  <span className="type-caption text-accent-amber max-[480px]:sr-only">{SOCKET_DOWN_COPY}</span>
                   {/* Short visible label at phone widths, so the cue is not colour alone. */}
-                  <span className="type-micro text-accent-amber min-[481px]:hidden" aria-hidden="true">Paused</span>
+                  <span className="type-caption text-accent-amber min-[481px]:hidden" aria-hidden="true">Paused</span>
                 </>
               )}
             </span>
