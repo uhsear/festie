@@ -47,7 +47,7 @@ export default function WrapCardPoster({ card, festivalName, byline }: Props) {
       ))}
       {card.quote ? (
         <View>
-          <Text allowFontScaling={false} style={s.quote}>{`“${card.quote.text}”`}</Text>
+          <Text allowFontScaling={false} style={s.quote} numberOfLines={9}>{`“${card.quote.text}”`}</Text>
           <Text allowFontScaling={false} style={s.quoteBy}>{card.quote.by}</Text>
         </View>
       ) : null}

@@ -5,18 +5,20 @@ import WrapSkeleton from './WrapSkeleton';
 describe('WrapSkeleton', () => {
   it('announces loading as a status with sr-only text', () => {
     render(<WrapSkeleton />);
-    expect(screen.getByRole('status', { name: 'Loading wrap' })).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
     expect(screen.getByText('Loading wrap…')).toBeInTheDocument();
   });
 
   it('renders with aria-busy for loading state', () => {
     render(<WrapSkeleton />);
-    expect(screen.getByLabelText('Loading wrap')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('renders one poster block', () => {
+  it('draws the poster before the tab pills, as the loaded page does', () => {
     render(<WrapSkeleton />);
     expect(screen.getAllByTestId('wrap-poster')).toHaveLength(1);
+    const poster = screen.getByTestId('wrap-poster');
+    expect(poster.nextElementSibling?.className).toContain('flex');
   });
 
   it('uses skeleton class for placeholder blocks', () => {

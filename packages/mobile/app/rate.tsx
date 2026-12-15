@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, findNodeHandle, ScrollView, Text, TouchableOpacity, View, type HostInstance } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, ScrollView, Text, TouchableOpacity, View, type HostInstance } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchWrap, isApiClientError, mapErrorToUserMessage, markCaught } from '@festie/shared/services';
 import { COPY, WRAP_STATE_COPY, signInTo } from '@festie/shared/constants';
 import { useFestival } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
-import { formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
+import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
 import type { WrapFestival, WrapPlannedSet } from '@festie/shared/types';
 import EmptyState from '../components/EmptyState';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import LoadErrorState from '../components/LoadErrorState';
 import Button from '../components/Button';
+import { Skeleton } from '../components/Skeleton';
 import RatingButtons from '../components/RatingButtons';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -60,6 +61,11 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const artistRef = useRef<HostInstance>(null);
   const userId = useAuthStore((s) => s.user?.id);
+  const currentFestival = useFestivalDataStore((s) => s.currentFestival);
+  const festivals = useFestivalDataStore((s) => s.festivals);
+  const festivalsLoading = useFestivalDataStore((s) => s.isLoading);
+  const festivalsError = useFestivalDataStore((s) => s.error);
+  const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
 
   useEffect(() => {
     if (!festivalId || !userId) return;
@@ -93,6 +99,14 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
     if (timer.current) clearTimeout(timer.current);
     setIndex((i) => i + 1);
   }, []);
+  const back = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    setIndex((i) => Math.max(i - 1, 0));
+  }, []);
+  // A tap on the rating buttons may clear the rating, and then the pending advance must not fire; a new rating schedules it again.
+  const cancelPendingAdvance = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
   const next = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(advance, reduceMotion ? 0 : 300);
@@ -104,6 +118,12 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
     const node = findNodeHandle(artistRef.current);
     if (node) AccessibilityInfo.setAccessibilityFocus(node);
   }, [index]);
+
+  // The artist heading unmounts when the queue ends, so say the outcome instead of dropping screen-reader focus.
+  const finished = !!data && index >= data.sets.length && data.sets.length > 0;
+  useEffect(() => {
+    if (finished) AccessibilityInfo.announceForAccessibility(anyRated ? 'All rated' : "That's everything for now");
+  }, [finished, anyRated]);
 
   const mark = useCallback(
     (setId: string, caught: boolean) => {
@@ -148,6 +168,18 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   }
 
   if (!festivalId) {
+    if (festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError }) === 'error') {
+      return (
+        <View style={styles.screen}>
+          {header}
+          <LoadErrorState
+            title={COPY.festivalLoad.errorTitle}
+            message={festivalsError ?? COPY.festivalLoad.errorBody}
+            action={{ label: COPY.festivalLoad.retry, onPress: () => void loadFestivals().catch(() => {}) }}
+          />
+        </View>
+      );
+    }
     return (
       <View style={styles.screen}>
         {header}
@@ -195,9 +227,18 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
 
   if (!data) {
     return (
-      <View style={[styles.screen, styles.centered]}>
+      <View style={styles.screen}>
         {header}
-        <ActivityIndicator color={t.colors.accent.aqua} accessibilityRole="progressbar" accessibilityLabel="Loading your sets" />
+        <View
+          style={[styles.content, styles.column]}
+          accessibilityRole="progressbar"
+          accessibilityLabel="Loading your sets"
+        >
+          <Skeleton height={16} width="40%" />
+          <Skeleton height={36} />
+          <Skeleton height={16} width="60%" />
+          <Skeleton height={56} />
+        </View>
       </View>
     );
   }
@@ -254,7 +295,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   const set = data.sets[index]!;
   const meta = metaLine(set, data.festival);
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + t.spacing[4] }]}
+    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, styles.column, { paddingBottom: insets.bottom + t.spacing[4] }]}
       keyboardShouldPersistTaps="handled">
       {header}
       <Text style={styles.progress} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -311,7 +352,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
         />
       </View>
       {seenId === set.setId ? (
-        <View style={styles.rating}>
+        <View style={styles.rating} onTouchStart={cancelPendingAdvance}>
           <RatingButtons
             key={set.setId}
             setId={set.setId}
@@ -326,6 +367,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
         </View>
       ) : null}
       <Button label="Skip" variant="ghost" onPress={advance} />
+      {index > 0 ? <Button label="Back" variant="ghost" onPress={back} /> : null}
     </ScrollView>
   );
 }
@@ -335,13 +377,15 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     backgroundColor: t.colors.bg.primary,
   },
-  centered: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
     padding: t.spacing[4],
     gap: t.spacing[3],
+  },
+  // Matches web's max-w-[480px] so the card and buttons do not stretch across a tablet.
+  column: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
   },
   progress: {
     ...typeStyle('caption'),

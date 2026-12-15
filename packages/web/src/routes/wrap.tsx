@@ -11,6 +11,7 @@ import {
   festivalLoadState,
   formatAmount,
   isWrapUnlocked,
+  lovedByLabel,
   artistOf,
   selectSetsToRate,
   sortRatingsForWrap,
@@ -383,7 +384,7 @@ function CrewWrapTab({
       );
     } catch (e: unknown) {
       const isAbort = e instanceof DOMException && e.name === 'AbortError';
-      if (!isAbort) toastError(e, "Couldn't share your wrap. Try again.");
+      if (!isAbort) toastError(e, `Couldn't share the ${COPY.wrap.crewName}. Try again.`);
     } finally {
       setSharing(false);
     }
@@ -486,13 +487,13 @@ function CrewWrapTab({
               icon={<Users className="w-12 h-12" aria-hidden="true" />}
               title="Invite a crewmate to see your Crew Wrap"
               description="The Crew Wrap compares your crew: sets you saw together, shared taste and who fronted the money."
-              cta={{ label: 'Invite a crewmate', onClick: () => void navigate({ to: '/crew' }) }}
+              cta={{ label: 'Invite a crewmate', onClick: () => void navigate({ to: '/crew', search: { tab: 'members' } }) }}
             />
           ) : (
             <>
               <EmptyState
                 icon={<Trophy className="w-12 h-12" aria-hidden="true" />}
-                title="Your crew wrap is still empty"
+                title={`Your ${COPY.wrap.crewName} is still empty`}
                 description="It fills with the sets you rated together and the money your crew split."
               />
               <div className="flex flex-wrap justify-center gap-3">
@@ -541,7 +542,7 @@ function CrewWrapTab({
             {(showAllSets ? wrap.setsSeenTogether : wrap.setsSeenTogether.slice(0, RATED_PREVIEW_ROWS)).map((s) => (
               <div key={s.setId} className="flex items-center gap-3">
                 <span className="flex-1 min-w-0 text-sm text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2"><ArtistNameButton name={artistOf(s)} /></span>
-                <span className="text-xs font-semibold text-accent-aqua">{s.count} of you loved it</span>
+                <span className="text-xs font-semibold text-accent-aqua">{lovedByLabel(s.count)}</span>
               </div>
             ))}
           </div>

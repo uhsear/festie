@@ -7,11 +7,11 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { Ionicons } from '@expo/vector-icons';
 import { fetchCrewWrap, fetchWrap } from '@festie/shared/services';
 import { useFestivalDataStore, useCrewStore, useAuthStore, useUIStore } from '@festie/shared/stores';
-import { artistOf, buildWrapCards, crewAwardRows, formatAmount, isWrapUnlocked, personalWrapHero, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
-import type { WrapRatedSet, WrapResponse } from '@festie/shared/types';
+import { artistOf, buildWrapCards, crewAwardRows, formatAmount, isWrapUnlocked, festivalLoadState, personalWrapHero, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
+import type { WrapResponse } from '@festie/shared/types';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
-import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, typeScaleCap, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import AppSwitch from '../components/AppSwitch';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { RATING_IONICON } from '../lib/ratingIcon';
@@ -54,6 +54,10 @@ export default function WrapScreen() {
   const { festival } = useLocalSearchParams<{ festival?: string }>();
 
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
+  const festivals = useFestivalDataStore((s) => s.festivals);
+  const festivalsLoading = useFestivalDataStore((s) => s.isLoading);
+  const festivalsError = useFestivalDataStore((s) => s.error);
+  const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
   const activeCrew = useCrewStore((s) => s.activeCrew);
   const user = useAuthStore((s) => s.user);
   const username = user?.username ?? null;
@@ -119,8 +123,6 @@ export default function WrapScreen() {
     },
     [cards.length, reduceMotion],
   );
-
-  const stageLabel = (s: WrapRatedSet): string => s.stageName || 'Stage';
 
   const shareText = async () => {
     if (!current) return;
@@ -192,6 +194,15 @@ export default function WrapScreen() {
 
   const body = () => {
     if (!festivalId) {
+      if (festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError }) === 'error') {
+        return (
+          <LoadErrorState
+            title={COPY.festivalLoad.errorTitle}
+            message={festivalsError ?? COPY.festivalLoad.errorBody}
+            action={{ label: COPY.festivalLoad.retry, onPress: () => void loadFestivals().catch(() => {}) }}
+          />
+        );
+      }
       return (
         <EmptyState
           icon={CONCEPT_IONICON.wrap}
@@ -249,7 +260,10 @@ export default function WrapScreen() {
       >
         <View style={styles.posterBlock}>
           <FlatList
+            // Remount on a width change (rotation, split view) so the list opens on the current card, not a stale pixel offset.
+            key={pageW}
             ref={cardListRef}
+            initialScrollIndex={Math.min(cardIndex, cards.length - 1)}
             data={cards}
             horizontal
             pagingEnabled
@@ -307,12 +321,19 @@ export default function WrapScreen() {
         </View>
 
         {username ? (
-          <View style={styles.handleRow}>
+          <TouchableOpacity
+            style={styles.handleRow}
+            onPress={() => setShowHandle(!showHandle)}
+            activeOpacity={0.7}
+            accessibilityRole="switch"
+            accessibilityLabel={handleText}
+            accessibilityState={{ checked: showHandle }}
+          >
             <Text style={styles.handleLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {handleText}
             </Text>
-            <AppSwitch value={showHandle} onValueChange={setShowHandle} accessibilityLabel={handleText} />
-          </View>
+            <AppSwitch value={showHandle} onValueChange={setShowHandle} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
+          </TouchableOpacity>
         ) : null}
 
         {toRate > 0 ? (
@@ -349,9 +370,11 @@ export default function WrapScreen() {
                 <View style={styles.allArtistCell}>
                   <ArtistNameButton name={artistOf(s)} textStyle={styles.allArtistText} numberOfLines={2} />
                 </View>
-                <Text style={styles.allStage} numberOfLines={1}>
-                  {stageLabel(s)}
-                </Text>
+                {s.stageName ? (
+                  <Text style={styles.allStage} numberOfLines={1}>
+                    {s.stageName}
+                  </Text>
+                ) : null}
               </View>
             ))}
             {allSorted.length > RATED_PREVIEW_ROWS ? (
@@ -374,7 +397,7 @@ export default function WrapScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: 'Festival Wrap', headerShown: true }} />
+      <Stack.Screen options={{ title: COPY.wrap.name, headerShown: true }} />
       {showTabs ? tabBarEl : null}
 
       {showTabs && tab === 'crew' ? (
@@ -386,6 +409,7 @@ export default function WrapScreen() {
           photoAlbumUrl={
             data?.crew && activeCrew?.id === data.crew.id ? activeCrew.photoAlbumUrl : data?.crew?.photoAlbumUrl
           }
+          byline={data ? wrapByline(data.festival, null, false) : null}
           onSaved={() => setReloadKey((k) => k + 1)}
         />
       ) : (
@@ -509,7 +533,7 @@ function Hero({ value, label, detail }: { value: number; label: string; detail?:
   const animated = useCountUpMobile(String(value), 800);
   return (
     <View style={styles.hero} accessible accessibilityLabel={`${value} ${label}${detail ? `, ${detail}` : ''}`}>
-      <Text style={styles.heroValue} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Text style={styles.heroValue} maxFontSizeMultiplier={typeScaleCap('display-xl')} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {animated}
       </Text>
       <Text style={styles.heroLabel}>{label}</Text>
@@ -529,6 +553,8 @@ function RatingTag({ rating, compact = false }: { rating: number; compact?: bool
     </View>
   );
 }
+
+const MONEY_HINT = "Off by default. When on, the poster shows the crew's total and who fronted the most.";
 
 /** Rows of "Everything you rated" shown before the Show all control. */
 const RATED_PREVIEW_ROWS = 10;
@@ -586,6 +612,7 @@ function CrewWrapTab({
   festivalId,
   festivalName,
   photoAlbumUrl,
+  byline,
   onSaved,
 }: {
   crewId: string | null;
@@ -593,6 +620,7 @@ function CrewWrapTab({
   festivalId: string;
   festivalName: string;
   photoAlbumUrl: string | null | undefined;
+  byline: string | null;
   onSaved: () => void;
 }) {
   const t = useTokens();
@@ -600,7 +628,6 @@ function CrewWrapTab({
   const insets = useSafeAreaInsets();
   const wrapUrl = useWrapUrl(festivalId);
   const [wrap, setWrap] = useState<CrewWrapData | null>(null);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [sharing, setSharing] = useState(false);
   // Bumped by the error-state "Try again" action to re-run the fetch (F40).
@@ -609,26 +636,26 @@ function CrewWrapTab({
   const [showAllSets, setShowAllSets] = useState(false);
   const posterRef = useRef<HostInstance>(null);
 
-  useEffect(() => {
-    if (!crewId) return;
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- genuine data-fetch side effect: flip loading on before the async GET. Not derivable — loading tracks the in-flight request, not render inputs.
-    setLoading(true);
-    setError(false);
-    fetchCrewWrap(crewId, festivalId)
-      .then((res) => {
-        if (!cancelled) setWrap(res.wrap);
-      })
-      .catch(() => {
-        if (!cancelled) setError(true);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [crewId, festivalId, reloadKey]);
+  // Refetch on every focus: rating sets or adding an expense changes the Crew Wrap, and Back returns to this mounted screen.
+  // Stale data stays on screen meanwhile; only the first load shows the skeleton.
+  useFocusEffect(
+    useCallback(() => {
+      if (!crewId) return;
+      let cancelled = false;
+      setError(false);
+      fetchCrewWrap(crewId, festivalId)
+        .then((res) => {
+          if (!cancelled) setWrap(res.wrap);
+        })
+        .catch(() => {
+          if (!cancelled) setError(true);
+        });
+      return () => {
+        cancelled = true;
+      };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloadKey is the retry trigger: bumping it refetches
+    }, [crewId, festivalId, reloadKey]),
+  );
 
   const myUserId = useAuthStore((s) => s.user?.id);
   const awardRows = crewAwardRows(wrap?.awards, myUserId);
@@ -684,11 +711,11 @@ function CrewWrapTab({
       />
     );
   }
-  // Before the fetch effect flips loading on, there is neither data nor an error: show the skeleton, not the error state.
-  if (loading || (!wrap && !error)) {
+  // Until the first fetch answers there is neither data nor an error: show the skeleton, not the error state.
+  if (!wrap && !error) {
     return <WrapSkeleton />;
   }
-  if (error || !wrap) {
+  if (!wrap) {
     return (
       <LoadErrorState
         title="Couldn't load your Crew Wrap"
@@ -755,7 +782,7 @@ function CrewWrapTab({
         ) : (
           <EmptyState
             icon="trophy-outline"
-            title="Your crew wrap is still empty"
+            title={`Your ${COPY.wrap.crewName} is still empty`}
             message="It fills with the sets you rated together and the money your crew split."
             action={{ label: 'Rate your sets', onPress: () => router.push({ pathname: '/rate', params: { festival: festivalId } }) }}
             secondaryAction={{ label: 'Add an expense', onPress: () => router.push({ pathname: '/(tabs)/crew', params: { tab: 'money' } }) }}
@@ -823,22 +850,23 @@ function CrewWrapTab({
 
         {hasData ? (
           <View style={styles.shareBlock}>
-            <View style={styles.moneySwitchRow}>
+            <TouchableOpacity
+              style={styles.moneySwitchRow}
+              onPress={() => setShowMoney((v) => !v)}
+              activeOpacity={0.7}
+              accessibilityRole="switch"
+              accessibilityLabel="Show money on poster"
+              accessibilityHint={MONEY_HINT}
+              accessibilityState={{ checked: showMoney }}
+            >
               <View style={styles.moneySwitchBody}>
                 <Text style={styles.moneySwitchTitle}>Show money on poster</Text>
-                <Text style={styles.moneySwitchHint}>
-                  Off by default. When on, the poster shows the crew&apos;s total and who fronted the most.
-                </Text>
+                <Text style={styles.moneySwitchHint}>{MONEY_HINT}</Text>
               </View>
-              <AppSwitch
-                value={showMoney}
-                onValueChange={setShowMoney}
-                accessibilityLabel="Show money on poster"
-                accessibilityState={{ checked: showMoney }}
-              />
-            </View>
+              <AppSwitch value={showMoney} onValueChange={setShowMoney} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
+            </TouchableOpacity>
             <PosterPreview>
-              <CrewWrapPoster crewName={crewName} festivalName={festivalName} wrap={wrap} showMoney={showMoney} />
+              <CrewWrapPoster crewName={crewName} festivalName={festivalName} wrap={wrap} showMoney={showMoney} byline={byline} />
             </PosterPreview>
             <TouchableOpacity
               style={[styles.shareButton, sharing && styles.shareButtonBusy]}
@@ -870,7 +898,7 @@ function CrewWrapTab({
           style={{ position: 'absolute', left: -99999, top: 0, width: 1080, height: 1920 }}
           pointerEvents="none"
         >
-          <CrewWrapPoster crewName={crewName} festivalName={festivalName} wrap={wrap} showMoney={showMoney} />
+          <CrewWrapPoster crewName={crewName} festivalName={festivalName} wrap={wrap} showMoney={showMoney} byline={byline} />
         </View>
       ) : null}
     </View>
@@ -945,7 +973,6 @@ const useStyles = makeStyles((t) => ({
   },
   heroValue: {
     ...typeStyle('display-xl'),
-    lineHeight: 56,
     color: t.colors.accent.aqua,
     // No negative tracking on iOS: UIKit clips the trailing glyph.
     letterSpacing: 0,
@@ -1007,6 +1034,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[3],
   },
   moneySwitchRow: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[3],
@@ -1099,6 +1127,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.onLightAccent,
   },
   handleRow: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

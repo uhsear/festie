@@ -1,7 +1,7 @@
 /**
  * What the crew wrap poster says. Money is opt-in: with it off, no string in
  * the result holds an amount, and the biggest-spender spotlight is replaced by
- * the crew's favourite set.
+ * the crew's favorite set.
  */
 import type { CrewWrapData, CrewWrapSeenTogether } from '../types/crewWrap';
 import { formatAmount } from './money';
@@ -18,6 +18,9 @@ interface CrewPosterContent {
  * three rows of 80 px fit with about 55 px to spare; five rows ran 100 px into the footer.
  */
 const SEEN_TOGETHER_ROWS = 3;
+
+/** The loved-it count, worded once for the poster rows, the spotlight and the on-screen list. */
+export const lovedByLabel = (count: number): string => `${count} of you loved it`;
 
 export function crewPosterContent(wrap: CrewWrapData, { showMoney }: { showMoney: boolean }): CrewPosterContent {
   const stats = [
@@ -40,16 +43,16 @@ export function crewPosterContent(wrap: CrewWrapData, { showMoney }: { showMoney
       seenTogether: wrap.setsSeenTogether.slice(0, SEEN_TOGETHER_ROWS),
     };
   }
-  const favourite = wrap.setsSeenTogether[0];
+  const favorite = wrap.setsSeenTogether[0];
   return {
     dominant,
-    spotlight: favourite
+    spotlight: favorite
       ? {
-          label: 'Crew favourite',
-          value: favourite.artist ?? 'A set you all loved',
-          sub: `${favourite.count} of you loved it`,
+          label: 'Crew favorite',
+          value: favorite.artist ?? 'A set you all loved',
+          sub: lovedByLabel(favorite.count),
         }
-      : { label: 'Crew favourite', value: 'Rate sets together to find yours' },
+      : { label: 'Crew favorite', value: 'Rate sets together to find yours' },
     stats,
     seenTogether: wrap.setsSeenTogether.slice(1, 1 + SEEN_TOGETHER_ROWS),
   };

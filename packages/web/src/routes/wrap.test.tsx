@@ -186,7 +186,7 @@ describe('WrapPage', () => {
     expect(screen.queryByText('Most-overlapping taste')).toBeNull();
     expect(screen.queryByText('Biggest spender')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Invite a crewmate' }));
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/crew' });
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'members' } });
   });
 
   it('keeps the same tablist element, outside its panel, when switching between You and Crew', async () => {

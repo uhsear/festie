@@ -40,6 +40,8 @@ export const desktopPosterWidth = (viewportHeight: number) =>
     Math.min(DESKTOP_POSTER_WIDTH, Math.round((9 / 16) * (viewportHeight - POSTER_CHROME_HEIGHT))),
   );
 
+const cardTitle = (card: WrapCard) => `${card.kicker.charAt(0)}${card.kicker.slice(1).toLowerCase()}`;
+
 /** Swipeable row of Wrap cards, each a scaled preview of its 1080x1920 poster. */
 export default function WrapCarousel({ cards, festivalName, byline, sharing, onShare }: Props) {
   const reduceMotion = useReducedMotion();
@@ -104,6 +106,11 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
         <div
           ref={listRef}
           onScroll={onScroll}
+          // Without a focusable child the scroller is unreachable by keyboard; the dots and Previous/Next also move it.
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- axe scrollable-region-focusable needs it
+          tabIndex={0}
+          role="region"
+          aria-label="Wrap cards, scroll sideways"
           className="flex overflow-x-auto snap-x snap-mandatory [scrollbar-width:none]"
           style={layout.desktop ? { paddingInline: `calc(50% - ${layout.width / 2 - sideOverlap(layout.width)}px)` } : undefined}
         >
@@ -142,19 +149,24 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
         {reachedEnd && <ConfettiBurst />}
       </div>
 
+      <p className="sr-only" aria-live="polite">
+        {`Card ${index + 1} of ${cards.length}, ${cardTitle(cards[index]!)}`}
+      </p>
+
       <div className="mx-auto flex w-full max-w-lg flex-wrap items-center justify-center gap-2 px-6">
         <IconButton
           label="Previous card"
           icon={<ChevronLeft className="w-5 h-5" />}
           onClick={() => goTo(index - 1)}
-          disabled={index === 0}
+          aria-disabled={index === 0}
+          className={index === 0 ? 'opacity-50 cursor-not-allowed' : undefined}
         />
         <div className="flex flex-wrap items-center justify-center">
           {cards.map((card, i) => (
             <button
               key={card.kind}
               type="button"
-              aria-label={`${card.kicker}, card ${i + 1} of ${cards.length}`}
+              aria-label={`${cardTitle(card)}, card ${i + 1} of ${cards.length}`}
               aria-current={i === index ? 'true' : undefined}
               onClick={() => goTo(i)}
               className="min-h-11 min-w-11 flex items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
@@ -169,7 +181,8 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
           label="Next card"
           icon={<ChevronRight className="w-5 h-5" />}
           onClick={() => goTo(index + 1)}
-          disabled={index === cards.length - 1}
+          aria-disabled={index === cards.length - 1}
+          className={index === cards.length - 1 ? 'opacity-50 cursor-not-allowed' : undefined}
         />
       </div>
 

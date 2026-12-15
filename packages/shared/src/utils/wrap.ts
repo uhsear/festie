@@ -107,6 +107,11 @@ export function summarizePlan(
 /** Tab labels for the personal and crew wrap views, one pair for web and mobile. */
 export const WRAP_TAB_LABELS = { me: 'My wrap', crew: 'Crew Wrap' } as const;
 
+/** "1 hour of music", "4.5 hours of music": whole numbers drop the decimal and 1 is singular. */
+function hoursLabel(hours: number): string {
+  return `${Number.isInteger(hours) ? hours : hours.toFixed(1)} ${hours === 1 ? 'hour' : 'hours'} of music`;
+}
+
 /** Hero number, label and detail line of the personal wrap, so web and mobile show the same figures. */
 export function personalWrapHero(data: WrapResponse): { value: number; label: string; detail: string } {
   const plan = summarizePlan(data.planned, data.caughtExtra ?? []);
@@ -122,7 +127,7 @@ export function personalWrapHero(data: WrapResponse): { value: number; label: st
     detail: [
       pluralize(stages, 'stage'),
       pluralize(days, 'day'),
-      `${Number.isInteger(hours) ? hours : hours.toFixed(1)} ${hours === 1 ? 'hour' : 'hours'} of music`,
+      hoursLabel(hours),
     ].join(' · '),
   };
 }
@@ -233,12 +238,21 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
   const everyone = [...planned, ...extra, ...allRatings];
   const hours = plan.planned > 0 || extra.length > 0 ? plan.hours : stats.totalHours;
   const stages = anyCaughtMark(planned) || extra.length > 0 ? plan.stages : distinctCount(everyone.map((s) => s.stageId));
+  const countValue = plan.planned > 0 ? plan.planned : stats.totalRated;
+  const countDominant = {
+    value: String(countValue),
+    label: `${countValue === 1 ? 'set' : 'sets'} ${plan.planned > 0 ? 'planned' : 'rated'}`,
+  };
   cards.push({
     kind: 'summary',
-    kicker: 'YOUR FESTIVAL WRAP',
-    headline: `${hours.toFixed(1)} hours of music`,
+    kicker: 'FESTIVAL WRAP',
+    headline: hours > 0 ? hoursLabel(hours) : 'Your festival in numbers',
     // 100 hours or more rounds to a whole number so the value stays within the 4 characters the poster box holds.
-    dominant: { value: hours >= 100 ? String(Math.round(hours)) : hours.toFixed(1), label: 'hours of music' },
+    // With no timed sets, 0.0 hours is not worth sharing, so the poster leads with the set count instead.
+    dominant:
+      hours > 0
+        ? { value: hours >= 100 ? String(Math.round(hours)) : hours.toFixed(1), label: hours === 1 ? 'hour of music' : 'hours of music' }
+        : countDominant,
     stats: [
       { label: 'Planned', value: String(plan.planned) },
       { label: 'Rated', value: String(stats.totalRated) },

@@ -1,6 +1,6 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { POSTER } from '@festie/shared/tokens';
-import { crewPosterContent } from '@festie/shared/utils';
+import { crewPosterContent, lovedByLabel } from '@festie/shared/utils';
 import { posterFont } from '../hooks/useTokens';
 import type {
   CrewWrapOverlapPair,
@@ -22,6 +22,7 @@ interface Props {
   festivalName: string;
   wrap: CrewWrapData;
   showMoney: boolean;
+  byline?: string | null;
 }
 
 /**
@@ -30,13 +31,13 @@ interface Props {
  * sizes from POSTER; text ignores the OS font size (documented exception to the
  * typeStyle() rule). Degrades gracefully on empty crews.
  */
-export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney }: Props) {
+export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney, byline }: Props) {
   const topOverlap = wrap.topOverlap;
   const { dominant, spotlight, stats, seenTogether } = crewPosterContent(wrap, { showMoney });
   const statCells = stats.map((cell) => ({ label: cell.label.toUpperCase(), value: cell.value }));
 
   return (
-    <PosterFrame festivalName={festivalName} kicker="CREW WRAP">
+    <PosterFrame festivalName={festivalName} kicker="CREW WRAP" byline={byline}>
       <PosterDominant value={dominant.value} label={dominant.label} sub={crewName} />
       <View style={s.superlative}>
         <Text allowFontScaling={false} style={s.superLabel}>MOST-OVERLAPPING TASTE</Text>
@@ -45,7 +46,8 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
         </Text>
         {topOverlap ? (
           <Text allowFontScaling={false} style={s.superSub} numberOfLines={1}>
-            {topOverlap.shared} shared favourite{topOverlap.shared === 1 ? '' : 's'}
+            {`${topOverlap.shared} shared favorite${topOverlap.shared === 1 ? '' : 's'}` +
+              (topOverlap.sharedSets.length ? ` · ${topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')}
           </Text>
         ) : null}
       </View>
@@ -66,7 +68,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
               <Text allowFontScaling={false} style={s.seenArtist} numberOfLines={1}>
                 {set.artist || set.setId}
               </Text>
-              <Text allowFontScaling={false} style={s.seenCount}>{set.count} loved it</Text>
+              <Text allowFontScaling={false} style={s.seenCount}>{lovedByLabel(set.count)}</Text>
             </View>
           ))
         ) : (

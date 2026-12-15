@@ -12,7 +12,7 @@ import WrapCarousel, { DESKTOP_POSTER_WIDTH, SIDE_SCALE, desktopPosterWidth, sid
 const cards: WrapCard[] = [
   { kind: 'plan', kicker: 'YOUR PLAN', headline: '3 sets planned' },
   { kind: 'top', kicker: 'YOUR TOP SETS', headline: 'Artist One' },
-  { kind: 'summary', kicker: 'YOUR FESTIVAL WRAP', headline: '4.0 hours of music' },
+  { kind: 'summary', kicker: 'FESTIVAL WRAP', headline: '4.0 hours of music' },
 ];
 
 beforeEach(() => {
@@ -41,6 +41,19 @@ describe('WrapCarousel', () => {
     expect(screen.getAllByRole('button', { name: /, card \d of 3$/ })[1]!.getAttribute('aria-current')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Previous card' }));
     expect(screen.getAllByRole('button', { name: /, card \d of 3$/ })[0]!.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('announces the current card and keeps focus on a nav button that reaches its end', () => {
+    render(<WrapCarousel cards={cards} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />);
+    expect(screen.getByText('Card 1 of 3, Your plan')).toHaveAttribute('aria-live', 'polite');
+    const next = screen.getByRole('button', { name: 'Next card' });
+    next.focus();
+    fireEvent.click(next);
+    fireEvent.click(next);
+    expect(screen.getByText('Card 3 of 3, Festival wrap')).toBeInTheDocument();
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(next).not.toBeDisabled();
+    expect(next).toHaveFocus();
   });
 
   it('shares the current card node', () => {
@@ -89,7 +102,7 @@ describe('WrapCarousel', () => {
       <WrapCarousel cards={cards} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />,
     );
     expect(container.querySelector('section')!.getAttribute('aria-roledescription')).toBe('carousel');
-    expect(screen.getByRole('button', { name: 'YOUR TOP SETS, card 2 of 3' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Your top sets, card 2 of 3' })).toBeTruthy();
   });
 
   it('moves to a side poster when it is clicked on desktop', () => {

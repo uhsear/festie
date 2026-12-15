@@ -28,7 +28,11 @@ describe('design sweep: account, wrap, inbox, rate', () => {
     expect(src).toContain('>Push notifications<');
   });
 
-  it.each(['app/inbox.tsx', 'app/rate.tsx'])('%s spinner is named', (rel) => {
-    expect(read(rel)).toMatch(/<ActivityIndicator[^>]*accessibilityRole="progressbar"/s);
+  it('app/inbox.tsx spinner is named', () => {
+    expect(read('app/inbox.tsx')).toMatch(/<ActivityIndicator[^>]*accessibilityRole="progressbar"/s);
+  });
+
+  it('app/rate.tsx loading skeleton is named', () => {
+    expect(read('app/rate.tsx')).toMatch(/accessibilityRole="progressbar"\s+accessibilityLabel="Loading your sets"/);
   });
 });

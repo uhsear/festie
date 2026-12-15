@@ -5,7 +5,7 @@ import type {
   CrewWrapData,
 } from '@festie/shared/types';
 import { POSTER } from '@festie/shared/tokens';
-import { crewPosterContent } from '@festie/shared/utils';
+import { crewPosterContent, lovedByLabel } from '@festie/shared/utils';
 import PosterDominant from '../wrap/PosterDominant';
 import PosterFrame from '../wrap/PosterFrame';
 
@@ -42,7 +42,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
           value={topOverlap ? `${topOverlap.aName} + ${topOverlap.bName}` : 'Rate more sets together'}
           sub={
             topOverlap
-              ? `${topOverlap.shared} shared favourite${topOverlap.shared === 1 ? '' : 's'}` +
+              ? `${topOverlap.shared} shared favorite${topOverlap.shared === 1 ? '' : 's'}` +
                 (topOverlap.sharedSets.length ? ` · ${topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')
               : undefined
           }
@@ -79,7 +79,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
                   {s.artist || s.setId}
                 </div>
                 <div style={{ fontSize: font.secondary, fontWeight: POSTER.weight, color: colors.accent, flexShrink: 0 }}>
-                  {s.count} loved it
+                  {lovedByLabel(s.count)}
                 </div>
               </div>
             ))
