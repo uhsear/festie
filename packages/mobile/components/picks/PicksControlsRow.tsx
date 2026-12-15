@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { type PicksGroupMode } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
@@ -35,11 +36,10 @@ export default function PicksControlsRow({
   const renderMode = (mode: 'day' | 'priority' | 'myday') => {
     const activeMode = activePlanList ? false : mode === 'myday' ? myDayMode : !myDayMode && groupMode === mode;
     return (
-        <TouchableOpacity
+        <AppPressable
           key={mode}
           style={[styles.segmentBtn, largeText && styles.segmentBtnLarge, activeMode && styles.segmentBtnActive]}
           onPress={() => setGroupModeHaptic(mode)}
-          activeOpacity={0.8}
           accessibilityRole={mode === 'myday' ? 'button' : 'radio'}
           accessibilityState={{ selected: activeMode }}
           accessibilityLabel={
@@ -57,7 +57,7 @@ export default function PicksControlsRow({
           >
             {mode === 'day' ? 'By day' : mode === 'priority' ? 'By priority' : COPY.myDay.name}
           </Text>
-        </TouchableOpacity>
+        </AppPressable>
     );
   };
   return (
@@ -73,14 +73,13 @@ export default function PicksControlsRow({
     </View>
     {renderMode('myday')}
   </View>
-  <TouchableOpacity
+  <AppPressable
     style={[styles.iconControl, (searchOpen || search.length > 0) && styles.iconControlActive]}
     onPress={() => {
       haptics.tap();
       if (searchOpen) setSearch('');
       setSearchOpen((v) => !v);
     }}
-    activeOpacity={0.8}
     accessibilityRole="button"
     accessibilityState={{ expanded: searchOpen }}
     accessibilityLabel={searchOpen ? 'Hide search' : 'Search my picks'}
@@ -90,7 +89,7 @@ export default function PicksControlsRow({
       size={t.iconSize.sm}
       color={searchOpen || search.length > 0 ? t.colors.accent.aqua : t.colors.text.muted}
     />
-  </TouchableOpacity>
+  </AppPressable>
 </View>
   );
 }

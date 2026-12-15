@@ -1,9 +1,9 @@
 import {
   View,
   Text,
-  TouchableOpacity,
   Linking,
 } from 'react-native';
+import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import type { Dispatch, SetStateAction } from 'react';
@@ -28,10 +28,9 @@ export default function PicksListenSection({
   const t = useTokens();
   return (
 <View style={styles.listenCard}>
-  <TouchableOpacity
+  <AppPressable
     style={styles.listenToggle}
     onPress={() => setListenOpen((o) => !o)}
-    activeOpacity={0.8}
     accessibilityRole="button"
     accessibilityState={{ expanded: listenOpen }}
   >
@@ -40,7 +39,7 @@ export default function PicksListenSection({
       Listen before you go
     </Text>
     <Ionicons name={listenOpen ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.secondary} />
-  </TouchableOpacity>
+  </AppPressable>
   {listenOpen && (
     <View>
       {listenList.map((day) => (
@@ -54,7 +53,7 @@ export default function PicksListenSection({
                 {row.name}
               </Text>
               {row.spotifyUrl ? (
-                <TouchableOpacity
+                <AppPressable
                   style={styles.listenLinkHit}
                   onPress={() => Linking.openURL(row.spotifyUrl as string).catch(() =>
                     useUIStore.getState().showToast('Couldn’t open Spotify.', { kind: 'error' }),
@@ -65,23 +64,22 @@ export default function PicksListenSection({
                   <Text style={styles.listenLink} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                     Spotify ↗
                   </Text>
-                </TouchableOpacity>
+                </AppPressable>
               ) : null}
             </View>
           ))}
         </View>
       ))}
-      <TouchableOpacity
+      <AppPressable
         style={styles.calendarButton}
         onPress={handleShareListenList}
-        activeOpacity={0.8}
         accessibilityRole="button"
       >
         <Ionicons name="share-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
         <Text style={styles.calendarButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
           Share as text
         </Text>
-      </TouchableOpacity>
+      </AppPressable>
     </View>
   )}
 </View>
