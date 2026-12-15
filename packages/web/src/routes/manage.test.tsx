@@ -98,11 +98,32 @@ describe('/manage', () => {
       ),
     );
     render();
-    await userEvent.click(await screen.findByRole('button', { name: 'Activity' }));
-    expect(screen.getByRole('button', { name: 'Activity' })).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(await screen.findByRole('tab', { name: 'Activity' }));
+    expect(screen.getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
     await userEvent.selectOptions(screen.getByLabelText('Organization'), 'o2');
-    expect(screen.getByRole('button', { name: 'Festivals' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.queryByRole('button', { name: 'Activity' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Festivals' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: 'Activity' })).not.toBeInTheDocument();
+  });
+
+  it('is a tablist with a labelled panel and roving arrow keys', async () => {
+    mockGet.mockImplementation((path: string) =>
+      Promise.resolve(path === '/manage/me' ? { emailConfirmed: true, organizations: [{ id: 'o1', name: 'Venue A', role: 'owner', status: 'active', verified: false }] } : path.includes('/manage/organizations') && !path.includes('/audit') ? { role: 'owner', status: 'active', id: 'o1', name: 'Venue A', displayName: null, contactEmail: null, website: null, kind: 'venue', verified: false, members: [], pending: [], artists: [], items: [], upload: { usedBytes: 0, capBytes: 1048576 } } : []),
+    );
+    render();
+    const festivals = await screen.findByRole('tab', { name: 'Festivals' });
+    expect(screen.getByRole('tablist', { name: 'Manage section' })).toBeInTheDocument();
+    expect(festivals).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('tab', { name: 'Team' })).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', festivals.id);
+    expect(festivals).toHaveAttribute('aria-controls', screen.getByRole('tabpanel').id);
+    festivals.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Team' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Team' })).toHaveFocus();
+    await userEvent.keyboard('{End}');
+    expect(screen.getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{Home}');
+    expect(screen.getByRole('tab', { name: 'Festivals' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('falls back to Festivals when a refetch demotes the member while Activity is open', async () => {
@@ -110,11 +131,11 @@ describe('/manage', () => {
     mockGet.mockImplementation((path: string) => Promise.resolve(path === '/manage/me' ? me('owner') : []));
     const client = createTestQueryClient({ queries: { gcTime: 0, retry: false } });
     renderWithQueryClient(<ManagePage />, client);
-    await userEvent.click(await screen.findByRole('button', { name: 'Activity' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Activity' }));
     mockGet.mockImplementation((path: string) => Promise.resolve(path === '/manage/me' ? me('editor') : []));
     await act(() => client.invalidateQueries({ queryKey: ['manage', 'me'] }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Activity' })).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Festivals' })).toHaveAttribute('aria-current', 'page');
+    await waitFor(() => expect(screen.queryByRole('tab', { name: 'Activity' })).not.toBeInTheDocument());
+    expect(screen.getByRole('tab', { name: 'Festivals' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('offers Retry when the organizations cannot load', async () => {

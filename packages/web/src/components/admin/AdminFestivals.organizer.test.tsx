@@ -264,9 +264,9 @@ describe('AdminFestivals in organizer mode', () => {
     render([org({ role: 'viewer' })]);
     expect(await screen.findByTestId('form-mode')).toHaveTextContent('organizer readOnly=true');
     expect(screen.queryByText(/import scope/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Details' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Map' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Import lineup' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Details' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Map' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Import lineup' })).not.toBeInTheDocument();
     expect(screen.getByText(/You can look at this festival but not change it/)).toBeInTheDocument();
   });
 

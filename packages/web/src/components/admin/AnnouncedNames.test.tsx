@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import type { LineupDraft } from '@festie/shared/utils';
 import AnnouncedNames from './AnnouncedNames';
@@ -411,6 +411,38 @@ describe('AnnouncedNames', () => {
       expect(help.getByText(/export, fill in stages and times in a sheet, then import/)).toBeTruthy();
       expect(help.getByText(/Copy to day…: for small fixes/)).toBeTruthy();
       expect(help.getByText(/Matches set…: for small fixes/)).toBeTruthy();
+    });
+  });
+
+  describe('on a phone', () => {
+    const original = window.matchMedia;
+    beforeEach(() => {
+      window.matchMedia = ((query: string) => ({
+        matches: query === '(max-width: 767px)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+    });
+    afterEach(() => {
+      window.matchMedia = original;
+    });
+
+    it('folds row actions into a "..." sheet and keeps them off the row', () => {
+      render(<Harness initial={[entry('a', ['Mira'])]} />);
+      expect(screen.queryByLabelText('Remove Mira')).toBeNull();
+      expect(screen.queryByLabelText('Matches set for Mira')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Actions for Mira' }));
+      const sheet = within(screen.getByRole('dialog'));
+      expect(sheet.getByRole('button', { name: 'Matches set…' })).toBeTruthy();
+      expect(sheet.getByRole('button', { name: 'Remove' })).toBeTruthy();
+    });
+
+    it('removes the act from the sheet', () => {
+      render(<Harness initial={[entry('a', ['Mira']), entry('b', ['Kai'])]} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Actions for Mira' }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+      expect(state().map((e) => e.artists[0]!.name)).toEqual(['Kai']);
     });
   });
 });

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { useRovingTabs } from '../hooks/useRovingTabs';
 import Button from '../components/ui/Button';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@festie/shared/stores/authStore';
@@ -18,6 +19,33 @@ import LoadingState from '../components/ui/LoadingState';
 import { useToast } from '../lib/toastContext';
 
 const SECTION_LABEL = { festivals: 'Festivals', team: 'Team', artists: 'Artists', activity: 'Activity' } as const;
+type Section = keyof typeof SECTION_LABEL;
+const MANAGE_PANEL_ID = 'manage-tabpanel';
+const manageTabId = (id: Section) => `manage-tab-${id}`;
+
+/** The section switcher as a tablist. It mounts only while the tabs show, so the roving hook binds to a live element. */
+function ManageSectionTabs({ tabs, active, onSelect }: { tabs: readonly Section[]; active: string; onSelect: (id: Section) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useRovingTabs(ref);
+  return (
+    <div ref={ref} role="tablist" aria-label="Manage section" className="flex flex-wrap gap-2">
+      {tabs.map((id) => (
+        <Button
+          key={id}
+          size="sm"
+          variant={active === id ? 'primary' : 'secondary'}
+          role="tab"
+          id={manageTabId(id)}
+          aria-selected={active === id}
+          aria-controls={MANAGE_PANEL_ID}
+          onClick={() => onSelect(id)}
+        >
+          {SECTION_LABEL[id]}
+        </Button>
+      ))}
+    </div>
+  );
+}
 
 export default function ManagePage() {
   return (
@@ -41,7 +69,6 @@ function ManagePageInner() {
   // or an import owns the page, so the tabs step aside until the member goes back to the list.
   const [orgId, setOrgId] = useState('');
   const [section, setSection] = useState<'festivals' | 'team' | 'artists' | 'activity'>('festivals');
-  const sectionHeadingRef = useRef<HTMLHeadingElement>(null);
   // The Team and Artists sections report unsaved drafts, so a tab or organization switch asks before it drops them.
   const [dirty, setDirty] = useState(false);
   const { confirmLeave, guardDialog } = useUnsavedChangesGuard(dirty);
@@ -129,41 +156,31 @@ function ManagePageInner() {
                 {current.name}
               </p>
             )}
-            <nav aria-label="Manage section" className="flex flex-wrap gap-2">
-              {tabs.map((id) => (
-                <Button
-                  key={id}
-                  size="sm"
-                  variant={active === id ? 'primary' : 'secondary'}
-                  aria-current={active === id ? 'page' : undefined}
-                  onClick={() =>
-                    confirmLeave(() => {
-                      setSection(id);
-                      // The heading below names the section; move focus there so a screen reader hears the change.
-                      requestAnimationFrame(() => sectionHeadingRef.current?.focus());
-                    })
-                  }
-                >
-                  {SECTION_LABEL[id]}
-                </Button>
-              ))}
-            </nav>
+            <ManageSectionTabs
+              tabs={tabs}
+              active={active}
+              onSelect={(id) =>
+                confirmLeave(() => {
+                  setSection(id);
+                })
+              }
+            />
           </div>
         )}
-        {!editing && (
-          <h2 ref={sectionHeadingRef} tabIndex={-1} className="type-heading text-text-primary outline-none">
-            {SECTION_LABEL[active as keyof typeof SECTION_LABEL]}
-          </h2>
-        )}
-        {active === 'team' && !editing ? (
-          <ManageTeam key={current.id} organization={current} onDirtyChange={setDirty} />
-        ) : active === 'artists' && !editing ? (
-          <ManageArtists key={current.id} organization={current} onDirtyChange={setDirty} />
-        ) : active === 'activity' && !editing ? (
-          <ManageActivity key={current.id} organizationId={current.id} />
-        ) : (
-          <AdminFestivals mode="organizer" organizations={organizations} defaultOrgId={current.id} />
-        )}
+        <div {...(editing ? {} : { role: 'tabpanel', id: MANAGE_PANEL_ID, 'aria-labelledby': manageTabId(active as Section) })} className="space-y-4">
+          {!editing && (
+            <h2 className="type-heading text-text-primary">{SECTION_LABEL[active as Section]}</h2>
+          )}
+          {active === 'team' && !editing ? (
+            <ManageTeam key={current.id} organization={current} onDirtyChange={setDirty} />
+          ) : active === 'artists' && !editing ? (
+            <ManageArtists key={current.id} organization={current} onDirtyChange={setDirty} />
+          ) : active === 'activity' && !editing ? (
+            <ManageActivity key={current.id} organizationId={current.id} />
+          ) : (
+            <AdminFestivals mode="organizer" organizations={organizations} defaultOrgId={current.id} />
+          )}
+        </div>
       </>
     );
   }
