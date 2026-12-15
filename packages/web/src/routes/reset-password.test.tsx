@@ -95,7 +95,8 @@ describe('ResetPasswordPage', () => {
   it('shows the expired panel at once when there is no token', () => {
     mockSearch = {};
     render(<ResetPasswordPage />);
-    expect(screen.getByText('This reset link has expired')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('This reset link has expired');
+    expect(screen.getByText(/Reset links work once/)).toHaveFocus();
     expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
   });
 

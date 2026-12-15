@@ -116,9 +116,11 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
       if (isApiClientError(err) && err.code === 'SIGNUP_EXPIRED') {
         setExpired(true);
         setFormError(PROVIDER_COPY.signupExpired);
+        // The submit button is disabled from here on, so hand focus to the way out.
+        requestAnimationFrame(() => document.getElementById('finish-expired-link')?.focus());
         return;
       }
-      const msg = mapErrorToUserMessage(err, "Couldn't create your account. Try again.");
+      const msg = mapErrorToUserMessage(err, AUTH_COPY.createFailed);
       if (registerErrorField(msg) === 'username') {
         setErrors((prev) => ({ ...prev, username: msg }));
         document.getElementById(FIELD_IDS.username)?.focus();
@@ -155,8 +157,8 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
             {expired && (
               <>
                 {' '}
-                <Link to="/login" className={linkClass}>
-                  Back to sign in
+                <Link id="finish-expired-link" to="/login" className={linkClass}>
+                  {AUTH_COPY.backToSignIn}
                 </Link>
               </>
             )}
@@ -176,7 +178,7 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
         <div className="mb-3">
           <Input
             id={FIELD_IDS.username}
-            label="Username"
+            label={AUTH_COPY.usernameLabel}
             name="username"
             autoComplete="username"
             autoCapitalize="none"
@@ -201,7 +203,7 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
         <div className="mb-3">
           <Input
             id={FIELD_IDS.dateOfBirth}
-            label="Date of birth"
+            label={AUTH_COPY.dobLabel}
             type="date"
             name="dateOfBirth"
             aria-required="true"
@@ -230,13 +232,13 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
           aria-describedby={errors.tosAccepted ? 'authTos-error' : undefined}
           label={
             <>
-              I agree to the{' '}
+              {AUTH_COPY.tosAgreePrefix}{' '}
               <a href="/terms.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
-                Terms of Service
+                {AUTH_COPY.tosTerms}
               </a>{' '}
-              and{' '}
+              {AUTH_COPY.tosAnd}{' '}
               <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
-                Privacy Policy
+                {AUTH_COPY.tosPrivacy}
               </a>
             </>
           }
@@ -247,13 +249,13 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
           </p>
         )}
 
-        <Button variant="primary" fullWidth type="submit" disabled={isLoading || expired} isLoading={isLoading}>
+        <Button variant="primary" fullWidth type="submit" disabled={expired} isLoading={isLoading}>
           {PROVIDER_COPY.finishButton}
         </Button>
 
         <div className="mt-3 flex flex-col items-center">
           <Link to="/login" className={cn(linkClass, 'inline-flex items-center min-h-11 text-[length:var(--font-size-14)]')}>
-            Cancel
+            {AUTH_COPY.cancel}
           </Link>
         </div>
       </form>

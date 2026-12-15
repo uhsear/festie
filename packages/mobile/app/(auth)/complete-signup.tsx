@@ -31,7 +31,7 @@ import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
 import InviteCard from '../../components/InviteCard';
-import { openPage } from '../../components/GuestLegalFooter';
+import GuestLegalFooter, { openPage } from '../../components/GuestLegalFooter';
 import { takePendingSignup } from '../../components/ProviderButtons';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
@@ -238,7 +238,7 @@ export default function CompleteSignupScreen() {
         backToLogin(PROVIDER_COPY.signupExpired);
         return;
       }
-      const msg = mapErrorToUserMessage(err, 'Could not create your account. Try again.');
+      const msg = mapErrorToUserMessage(err, AUTH_COPY.createFailed);
       if (registerErrorField(msg) === 'username') {
         setErrors((e) => ({ ...e, username: msg }));
         usernameRef.current?.focus();
@@ -353,23 +353,23 @@ export default function CompleteSignupScreen() {
             />
           </TouchableOpacity>
           <Text style={styles.tosText} onPress={toggleTos}>
-            I agree to the{' '}
+            {AUTH_COPY.tosAgreePrefix}{' '}
             <Text
               style={styles.linkTextAccent}
               onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
               accessibilityRole="link"
               accessibilityLabel="Read the Terms of Service, opens in browser"
             >
-              Terms of Service
+              {AUTH_COPY.tosTerms}
             </Text>{' '}
-            &amp;{' '}
+            {AUTH_COPY.tosAnd}{' '}
             <Text
               style={styles.linkTextAccent}
               onPress={() => router.push('/privacy')}
               accessibilityRole="link"
               accessibilityLabel="Read the Privacy Policy, opens in the app"
             >
-              Privacy Policy
+              {AUTH_COPY.tosPrivacy}
             </Text>
           </Text>
         </View>
@@ -401,6 +401,7 @@ export default function CompleteSignupScreen() {
         >
           <Text style={styles.linkTextAccent}>{AUTH_COPY.cancel}</Text>
         </TouchableOpacity>
+        <GuestLegalFooter />
       </ScrollView>
 
       {Platform.OS === 'ios' && (

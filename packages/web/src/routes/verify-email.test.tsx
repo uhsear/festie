@@ -68,6 +68,7 @@ describe('VerifyEmailPage', () => {
   it('shows the expired view when the link has no token', () => {
     mockSearch = {};
     render(<VerifyEmailPage />);
-    expect(screen.getByText('This confirmation link has expired')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('This confirmation link has expired');
+    expect(document.activeElement).toBe(screen.getByText(/Confirmation links work once/));
   });
 });

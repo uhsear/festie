@@ -151,7 +151,9 @@ export default function LoginScreen() {
         router.replace(`/join/${invite}`);
       }
     } catch {
-      // Error is set in the store.
+      // The store holds the message; mark the password field and focus it, as web does.
+      setInvalidField('password');
+      passwordRef.current?.focus();
     }
   };
 

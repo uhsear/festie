@@ -68,8 +68,8 @@ function LoginPageInner() {
     } catch (err) {
       // Read the thrown error, not the hook's `error`: that value comes from the
       // render before the request failed, so it is still null here.
-      setFormError(mapErrorToUserMessage(err, 'Sign-in failed. Check your username or email and your password, then try again.'));
-      // The submit button was disabled while the request ran, so focus fell to the page.
+      setFormError(mapErrorToUserMessage(err, AUTH_COPY.loginFailed));
+      // Return focus to the field so the error is read in context.
       document.getElementById('login-password')?.focus();
     }
   };
@@ -138,7 +138,7 @@ function LoginPageInner() {
           />
         </div>
 
-        <Button variant="primary" fullWidth type="submit" disabled={isLoading} isLoading={isLoading}>
+        <Button variant="primary" fullWidth type="submit" isLoading={isLoading}>
           {isLoading ? COPY.auth.signingIn : AUTH_COPY.signIn}
         </Button>
 

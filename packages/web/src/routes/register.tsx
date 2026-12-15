@@ -94,7 +94,7 @@ function RegisterPageInner() {
     } catch (err) {
       // Read the thrown error, not the hook's `error`: that value comes from the
       // render before the request failed, so it is still null here.
-      const msg = mapErrorToUserMessage(err, "Couldn't create your account. Try again.");
+      const msg = mapErrorToUserMessage(err, AUTH_COPY.createFailed);
       const field = registerErrorField(msg);
       if (field) {
         setErrors((prev) => ({ ...prev, [field]: msg }));
@@ -134,7 +134,7 @@ function RegisterPageInner() {
         <div className="mb-3">
           <Input
             id={FIELD_IDS.username}
-            label="Username"
+            label={AUTH_COPY.usernameLabel}
             name="username"
             autoComplete="username"
             autoCapitalize="none"
@@ -182,7 +182,7 @@ function RegisterPageInner() {
         <div className="mb-3">
           <Input
             id={FIELD_IDS.password}
-            label="Password"
+            label={AUTH_COPY.passwordLabel}
             isPassword
             name="password"
             autoComplete="new-password"
@@ -202,7 +202,7 @@ function RegisterPageInner() {
         <div className="mb-3">
           <Input
             id={FIELD_IDS.dateOfBirth}
-            label="Date of birth"
+            label={AUTH_COPY.dobLabel}
             type="date"
             name="dateOfBirth"
             aria-required="true"
@@ -232,13 +232,13 @@ function RegisterPageInner() {
           aria-describedby={errors.tosAccepted ? 'authTos-error' : undefined}
           label={
             <>
-              I agree to the{' '}
+              {AUTH_COPY.tosAgreePrefix}{' '}
               <a href="/terms.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
-                Terms of Service
+                {AUTH_COPY.tosTerms}
               </a>{' '}
-              and{' '}
+              {AUTH_COPY.tosAnd}{' '}
               <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
-                Privacy Policy
+                {AUTH_COPY.tosPrivacy}
               </a>
             </>
           }
@@ -249,7 +249,7 @@ function RegisterPageInner() {
           </p>
         )}
 
-        <Button variant="primary" fullWidth type="submit" disabled={isLoading} isLoading={isLoading}>
+        <Button variant="primary" fullWidth type="submit" isLoading={isLoading}>
           {isLoading ? COPY.auth.creatingAccount : AUTH_COPY.createAccount}
         </Button>
 

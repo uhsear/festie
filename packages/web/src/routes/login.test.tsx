@@ -142,7 +142,7 @@ describe('LoginPage', () => {
     });
     render(<LoginPage />);
     expect(screen.getByText('Signing in…')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Signing in…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Signing in…' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('calls login with username and password on valid submit', async () => {
