@@ -116,7 +116,7 @@ describe('RidesTab', () => {
   it('retries a failed refresh through the stale note', async () => {
     const loadRides = vi.fn().mockRejectedValueOnce(offlineError()).mockResolvedValue(undefined);
     setup([offer({})], false, 'fest-1', loadRides);
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByText(/Couldn't refresh/)).toBeNull());
     expect(loadRides).toHaveBeenCalledTimes(2);
   });

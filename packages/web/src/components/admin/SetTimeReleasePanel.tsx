@@ -5,18 +5,22 @@ import { timeReleaseApi } from '@festie/shared/services/timeReleases';
 import {
   TIME_RELEASE_HELP,
   TIME_RELEASE_NOTE_MAX,
+  timeReleaseCanPress,
   timeReleaseConfirmText,
   timeReleaseEmailNote,
   timeReleaseOrphanText,
   timeReleasePartialText,
   timeReleasePrompts,
+  timeReleaseQueuedText,
+  timeReleaseRefusalText,
   timeReleaseRetryText,
   timeReleaseRowText,
+  timeReleaseSendBody,
   timeReleaseState,
   type TimeReleaseDate,
   type TimeReleasePanelData,
 } from '@festie/shared/utils/timeReleases';
-import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { isApiClientError, mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
@@ -73,21 +77,17 @@ export default function SetTimeReleasePanel({ festivalId, refreshKey = 0, onLoad
 
   const send = async () => {
     if (!target) return;
-    const partial = target.timed < target.total;
     setBusy(true);
     try {
-      const result = await timeReleaseApi.send(festivalId, {
-        dates: [target.date],
-        // A retry keeps the note of the first send; the server ignores a new one.
-        ...(!isRetry && note.trim() ? { note: note.trim() } : {}),
-        ...(partial ? { confirmPartial: true } : {}),
-      });
-      toast(`Set-times alert queued for up to ${result.recipients} people.`, 'success');
+      const result = await timeReleaseApi.send(festivalId, timeReleaseSendBody(target, isRetry, note));
+      toast(timeReleaseQueuedText(result.recipients), 'success');
       setTarget(null);
       await reload();
     } catch (err: unknown) {
       setTarget(null);
-      toastError(err, "Couldn't send the set-times alert. Try again.");
+      const refusal = isApiClientError(err) ? timeReleaseRefusalText(err.code) : null;
+      if (refusal) toast(refusal, 'error', 5000);
+      else toastError(err, "Couldn't send the set-times alert. Try again.");
       await reload();
     } finally {
       setBusy(false);
@@ -130,7 +130,7 @@ export default function SetTimeReleasePanel({ festivalId, refreshKey = 0, onLoad
         <ul className="space-y-2">
           {panel.dates.map((row) => {
             const state = timeReleaseState(row, nowMs);
-            const canPress = panel.canSend && row.timed > 0 && (state === 'unsent' || state === 'stuck');
+            const canPress = timeReleaseCanPress(panel, row, nowMs);
             return (
               <li
                 key={row.date}

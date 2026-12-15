@@ -325,7 +325,7 @@ describe('CrewView', () => {
     ownerCrew([me]);
     render(<CrewView />);
     expect(screen.getByText(/Showing saved data/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(h.retry).toHaveBeenCalled();
   });
 
@@ -622,6 +622,16 @@ describe('CrewView', () => {
     const faces = screen.getByTestId('crew-faces');
     expect(screen.getByRole('tabpanel').querySelector(':scope > div')!.firstElementChild).toBe(faces);
     expect(screen.queryByTestId('crew-invite-bar')).not.toBeInTheDocument();
+  });
+
+  it('shows the photo album card on the Find tab and not under Members', () => {
+    ownerCrew([me, bob]);
+    const find = render(<CrewView />);
+    expect(within(screen.getByRole('tabpanel')).getByText('Add a shared photo album')).toBeInTheDocument();
+    find.unmount();
+    h.search = { tab: 'members' };
+    render(<CrewView />);
+    expect(screen.queryByText('Add a shared photo album')).not.toBeInTheDocument();
   });
 
   it('puts the setup block and invite bar on the Members tab, inside the tab panel', () => {

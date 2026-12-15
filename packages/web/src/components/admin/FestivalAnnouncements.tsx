@@ -4,7 +4,15 @@ import { announcementsApi } from '@festie/shared/services/announcements';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import type { FestivalScope } from '@festie/shared/services/festivalAdmin';
 import { ANNOUNCEMENT_COPY as COPY } from '@festie/shared/constants/announcementCopy';
-import { ANNOUNCEMENT_SCREENS, announcementStatus } from '@festie/shared/utils/announcements';
+import {
+  ANNOUNCEMENT_BODY_MAX,
+  ANNOUNCEMENT_SCREENS,
+  ANNOUNCEMENT_TITLE_MAX,
+  announcementBlockReason,
+  announcementCanTakeDown,
+  announcementNeedsConfirm,
+  announcementStatus,
+} from '@festie/shared/utils/announcements';
 import type { AdminAnnouncement, AnnouncementScreen, AnnouncementSeverity } from '@festie/shared/types/announcement';
 
 import { useToast } from '../../lib/toastContext';
@@ -24,12 +32,7 @@ interface Props {
   pushAllowed?: boolean;
 }
 
-const TITLE_MAX = 80;
-const BODY_MAX = 200;
 const SEVERITIES: AnnouncementSeverity[] = ['info', 'urgent'];
-const BANNER_MS = 24 * 60 * 60 * 1000;
-// A scheduled time this close to now goes out almost at once, so it asks for the same confirmation as Send now.
-const SOON_MS = 5 * 60_000;
 
 /** The next whole minute of local time, in the value format of a datetime-local input. */
 const localMinValue = () => {
@@ -78,15 +81,13 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
 
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // Why Send is off, said in words: a disabled button explains nothing and cannot take focus.
-  const blockReason = loadError
-    ? 'Reload the list first.'
-    : title.trim() === ''
-      ? 'Add a title.'
-      : message.trim() === ''
-        ? 'Add a message.'
-        : when === 'later' && sendAtLocal === ''
-          ? 'Pick a send time.'
-          : null;
+  const blockReason = announcementBlockReason({
+    loadFailed: !!loadError,
+    title,
+    message,
+    when,
+    sendAtIso: sendAtLocal === '' ? null : sendAtLocal,
+  });
   const canSubmit = !busy && blockReason === null;
 
   const create = async () => {
@@ -136,7 +137,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    if (when === 'now' || new Date(sendAtLocal).getTime() - Date.now() < SOON_MS) setConfirmSend(true);
+    if (announcementNeedsConfirm(when === 'later' ? new Date(sendAtLocal).toISOString() : null, Date.now())) setConfirmSend(true);
     else void create();
   };
 
@@ -158,10 +159,10 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
             id="announce-title"
             className={INPUT_CLASS}
             value={title}
-            maxLength={TITLE_MAX}
+            maxLength={ANNOUNCEMENT_TITLE_MAX}
             onChange={(e) => setTitle(e.target.value)}
           />
-          <p className="text-xs text-text-muted mt-1">{COPY.fields.counter(title.length, TITLE_MAX)}</p>
+          <p className="text-xs text-text-muted mt-1">{COPY.fields.counter(title.length, ANNOUNCEMENT_TITLE_MAX)}</p>
         </div>
         <div>
           <label htmlFor="announce-message" className="block text-sm text-text-primary mb-1">
@@ -172,10 +173,10 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
             className={INPUT_CLASS}
             rows={3}
             value={message}
-            maxLength={BODY_MAX}
+            maxLength={ANNOUNCEMENT_BODY_MAX}
             onChange={(e) => setMessage(e.target.value)}
           />
-          <p className="text-xs text-text-muted mt-1">{COPY.fields.counter(message.length, BODY_MAX)}</p>
+          <p className="text-xs text-text-muted mt-1">{COPY.fields.counter(message.length, ANNOUNCEMENT_BODY_MAX)}</p>
         </div>
         {!organizer && (
         <fieldset>
@@ -291,7 +292,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
                     {COPY.rowCancel}
                   </Button>
                 )}
-                {status === 'sent' && a.sentAt && Date.now() - Date.parse(a.sentAt) < BANNER_MS && (
+                {announcementCanTakeDown(a, Date.now()) && (
                   <Button
                     size="sm"
                     variant="secondary"

@@ -382,7 +382,7 @@ describe('CardsView stale row', () => {
     render(<CardsView />);
     expect(screen.getByText("Couldn't refresh. Showing saved data.")).toBeInTheDocument();
     expect(screen.getAllByTestId('set-card')).toHaveLength(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(festivalState.selectFestival).toHaveBeenCalledWith('f1');
   });
 

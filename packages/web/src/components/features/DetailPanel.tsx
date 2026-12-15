@@ -267,8 +267,8 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
       {...(isLg ? {} : { snapPoints: [0.5, 1], activeSnapPoint: snap, setActiveSnapPoint: setSnap })}
     >
       <Drawer.Portal>
-        {/* R4: scrim is black at 60% (was bg-black/50 = 50%) */}
-        <Drawer.Overlay className="fixed inset-0 z-[var(--z-overlay)] bg-black/60" />
+        {/* R4: scrim is the shared 60% black token (was bg-black/50) */}
+        <Drawer.Overlay className="fixed inset-0 z-[var(--z-overlay)] bg-[var(--color-scrim)]" />
         {/* R4: opaque glass-edged surface: dark fill, blur(20px),
             1px light border and an inset top highlight.
             Radii: 24px top-corners on mobile sheet, 16px left-only on the lg side panel.
