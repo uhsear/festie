@@ -267,7 +267,9 @@ export default function FestivalMapEditorScreen() {
   const navigation = useNavigation() as unknown as LeaveGuardNavigation;
   const allowLeave = useRef(false);
   const blockedAction = useRef<unknown>(null);
-  const dirty = touched || draftVertices.length > 0 || draftCorners.length > 0;
+  // Typed but unapplied coordinates count as an edit: Save refuses them, and leaving would drop them.
+  const pendingCoords = venueText.trim() !== '' || Object.values(stageText).some((v) => v.trim() !== '');
+  const dirty = touched || draftVertices.length > 0 || draftCorners.length > 0 || pendingCoords;
   const dirtyRef = useRef(dirty);
   useEffect(() => {
     dirtyRef.current = dirty;
@@ -560,7 +562,6 @@ export default function FestivalMapEditorScreen() {
       setFormError(UNFINISHED_SITEPLAN_MESSAGE);
       return;
     }
-    const pendingCoords = venueText.trim() !== '' || Object.values(stageText).some((v) => v.trim() !== '');
     if (pendingCoords) {
       setFormError(PENDING_COORDINATES_MESSAGE);
       return;
