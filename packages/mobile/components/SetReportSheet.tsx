@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, Text, TextInput } from 'react-native';
+import { Alert, Linking, ScrollView, Text, TextInput } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, MODERATION_COPY, SUPPORT_EMAIL } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { reportSet } from '@festie/shared/services/moderation';
 import { useUIStore } from '@festie/shared/stores';
 import { REPORT_DETAILS_MAX, SET_REPORT_REASONS, type SetReportReason } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import AppPressable from './AppPressable';
 import Button from './Button';
 import SheetShell from './SheetShell';
 
@@ -58,7 +60,7 @@ export default function SetReportSheet({ visible, festivalId, setId, setName, on
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled">
         <Text style={styles.legend} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.setReasonLegend}</Text>
         {SET_REPORT_REASONS.map((r) => (
-          <Pressable
+          <AppPressable
             key={r}
             style={[styles.row, reason === r && styles.rowSelected]}
             onPress={() => setReason(r)}
@@ -67,7 +69,13 @@ export default function SetReportSheet({ visible, festivalId, setId, setName, on
             accessibilityLabel={MODERATION_COPY.setReasonLabels[r]}
           >
             <Text style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.setReasonLabels[r]}</Text>
-          </Pressable>
+            <Ionicons
+              name={reason === r ? 'radio-button-on' : 'radio-button-off'}
+              size={t.iconSize.md}
+              color={reason === r ? t.colors.accent.aqua : t.colors.text.secondary}
+              importantForAccessibility="no"
+            />
+          </AppPressable>
         ))}
         <Text style={styles.legend} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.detailsLabel}</Text>
         <TextInput
@@ -80,7 +88,7 @@ export default function SetReportSheet({ visible, festivalId, setId, setName, on
           multiline
           accessibilityLabel={MODERATION_COPY.detailsLabel}
         />
-        <Pressable
+        <AppPressable
           onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() =>
             Alert.alert(ACCOUNT_COPY.contactSupport, ACCOUNT_COPY.contactSupportNoMail(SUPPORT_EMAIL)),
           )}
@@ -89,7 +97,7 @@ export default function SetReportSheet({ visible, festivalId, setId, setName, on
           style={styles.linkHit}
         >
           <Text style={styles.link} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.contactLine}</Text>
-        </Pressable>
+        </AppPressable>
       </ScrollView>
       <Button label={MODERATION_COPY.submitReport} onPress={() => void send()} disabled={!reason || busy} loading={busy} />
       <Button label="Cancel" variant="ghost" onPress={onClose} />
@@ -104,7 +112,10 @@ const useStyles = makeStyles((t) => ({
   list: { flexGrow: 0 },
   listContent: { gap: t.spacing[2] },
   row: {
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: t.spacing[3],
     minHeight: 56,
     paddingHorizontal: t.spacing[3],
     borderRadius: t.radii.default,
@@ -113,7 +124,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.input,
   },
   rowSelected: { borderColor: t.colors.accent.aqua },
-  rowText: { ...typeStyle('body'), color: t.colors.text.primary },
+  rowText: { flex: 1, ...typeStyle('body'), color: t.colors.text.primary },
   input: {
     minHeight: 96,
     textAlignVertical: 'top',
@@ -126,6 +137,6 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('body'),
     color: t.colors.text.primary,
   },
-  linkHit: { minHeight: 44, justifyContent: 'center' },
+  linkHit: { minHeight: 48, justifyContent: 'center' },
   link: { ...typeStyle('caption'), color: t.colors.accent.aqua },
 }));

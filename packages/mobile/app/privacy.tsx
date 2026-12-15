@@ -588,9 +588,14 @@ const SECTIONS: PolicySection[] = [
 // Same split as web: a short label before the first colon (no sentence break before it) is emphasised.
 const LEAD_IN = /^([^:.]{1,60}:)(\s[\s\S]*)$/;
 
-function Bullet({ text }: { text: string }) {
+// `plain` skips the lead-in split: summary bullets are whole sentences, not labelled items.
+// A shortcut back to the contents helps only where the reader has scrolled far; 20 identical stops are noise.
+const isLongSection = (s: PolicySection) =>
+  (s.body?.length ?? 0) + (s.bullets?.length ?? 0) + (s.subsections?.length ?? 0) * 3 >= 6;
+
+function Bullet({ text, plain = false }: { text: string; plain?: boolean }) {
   const styles = useStyles();
-  const match = LEAD_IN.exec(text);
+  const match = plain ? null : LEAD_IN.exec(text);
   return (
     <View style={styles.bulletRow}>
       <View style={styles.bulletDot} />
@@ -649,7 +654,15 @@ export default function PrivacyScreen() {
   // Section tops inside the scroll content, filled by onLayout, so the contents list can jump.
   const sectionTops = useRef<Record<number, number>>({});
   const headingRefs = useRef<Record<number, HostInstance | null>>({});
+  const tocTop = useRef(0);
+  const tocHeadingRef = useRef<HostInstance | null>(null);
   const router = useRouter();
+
+  const backToContents = () => {
+    scrollRef.current?.scrollTo({ y: tocTop.current });
+    const handle = tocHeadingRef.current ? findNodeHandle(tocHeadingRef.current) : null;
+    if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
+  };
 
   // Scroll alone leaves the screen reader on the contents row; move it to the heading it jumped to.
   const jumpTo = (index: number) => {
@@ -691,11 +704,22 @@ export default function PrivacyScreen() {
             In short
           </Text>
           {SUMMARY.map((line, i) => (
-            <Bullet key={i} text={line} />
+            <Bullet key={i} text={line} plain />
           ))}
         </View>
-        <View style={styles.contactCard}>
-          <Text style={styles.sectionTitle} accessibilityRole="header">
+        <View
+          style={styles.contactCard}
+          onLayout={(e) => {
+            tocTop.current = e.nativeEvent.layout.y;
+          }}
+        >
+          <Text
+            ref={(node) => {
+              tocHeadingRef.current = node;
+            }}
+            style={styles.sectionTitle}
+            accessibilityRole="header"
+          >
             On this page
           </Text>
           {SECTIONS.map((section, index) => (
@@ -806,16 +830,18 @@ export default function PrivacyScreen() {
             {/* Contact box for the final Contact section. */}
             {section.title === 'Contact' ? <ContactCard /> : null}
 
-            <AppPressable
-              style={styles.linkRow}
-              onPress={() => scrollRef.current?.scrollTo({ y: 0 })}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Back to contents"
-            >
-              <Ionicons name="arrow-up-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-              <Text style={styles.linkText}>Back to contents</Text>
-            </AppPressable>
+            {isLongSection(section) ? (
+              <AppPressable
+                style={styles.linkRow}
+                onPress={backToContents}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Back to contents"
+              >
+                <Ionicons name="arrow-up-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+                <Text style={styles.linkText}>Back to contents</Text>
+              </AppPressable>
+            ) : null}
           </View>
         ))}
       </ScrollView>

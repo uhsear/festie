@@ -106,7 +106,7 @@ export default function CrewNoCrewView({
           maxLength={64}
           returnKeyType="done"
           onSubmitEditing={handleJoin}
-          accessibilityLabel="Join with code"
+          accessibilityLabel="Invite code or link"
         />
         {joinError ? (
           <LiveText style={styles.error} accessibilityLiveRegion="assertive" maxFontSizeMultiplier={MAX_FONT_SCALE}>

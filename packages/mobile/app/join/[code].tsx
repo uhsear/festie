@@ -59,7 +59,6 @@ export default function JoinInviteScreen() {
   const joinByInvite = useJoinCrewByInvite();
   const currentFestivalId = useFestivalStore((s) => s.currentFestival?.id);
   const selectFestival = useFestivalStore((s) => s.selectFestival);
-  const crewLoading = useCrewStore((s) => s.crewLoading);
   const error = useCrewStore((s) => s.error);
   const setError = useCrewStore((s) => s.setError);
 
@@ -72,6 +71,9 @@ export default function JoinInviteScreen() {
   const [inviteStatus, setInviteStatus] = useState<InviteStatus>('loading');
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [lineupBusy, setLineupBusy] = useState(false);
+  const [joining, setJoining] = useState(false);
+  // The ref blocks a second tap that lands before the joining state re-renders.
+  const joinInFlight = useRef(false);
   const handleStatus = useCallback((status: InviteStatus, p: InvitePreview | null) => {
     setInviteStatus(status);
     setPreview(p);
@@ -100,7 +102,9 @@ export default function JoinInviteScreen() {
   );
 
   const handleJoin = async () => {
-    if (!validCode) return;
+    if (!validCode || joinInFlight.current) return;
+    joinInFlight.current = true;
+    setJoining(true);
     setError(null);
     try {
       const outcome = await joinByInvite(validCode);
@@ -122,6 +126,9 @@ export default function JoinInviteScreen() {
       router.replace('/(tabs)/crew');
     } catch {
       // Error is set in the store.
+    } finally {
+      joinInFlight.current = false;
+      setJoining(false);
     }
   };
 
@@ -172,7 +179,7 @@ export default function JoinInviteScreen() {
               maxFontSizeMultiplier={MAX_FONT_SCALE}
               label={full ? 'Crew is full' : 'Join crew'}
               onPress={handleJoin}
-              loading={crewLoading}
+              loading={joining}
               disabled={full || checking}
             />
           </>

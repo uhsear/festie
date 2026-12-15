@@ -79,7 +79,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
   return (
     <SheetShell visible={visible} onClose={onClose} backdropLabel="Close your crews" maxHeight="85%" keyboardAvoiding>
       <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        Your crews
+        {mode === 'create' ? 'Create a crew' : mode === 'join' ? 'Join a crew' : 'Your crews'}
       </Text>
       {mode === 'list' ? (
         <>
@@ -93,13 +93,14 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
                 ) : null}
                 {g.crews.map((c) => {
                   const selected = c.id === activeCrew?.id;
+                  const members = memberCountLabel(c.memberCount ?? c.members?.length ?? 0, c.maxMembers);
                   return (
                     <AppPressable
                       key={c.id}
                       style={[styles.row, selected && styles.rowSelected]}
                       onPress={() => pick(c.id)}
                       accessibilityRole="button"
-                      accessibilityLabel={`Switch to crew ${c.name}${g.label ? `, ${g.label}` : ''}`}
+                      accessibilityLabel={`Switch to crew ${c.name}${g.label ? `, ${g.label}` : ''}${g.status === 'past' ? ', Past' : ''}, ${members}`}
                       accessibilityState={{ selected }}
                     >
                       {c.totem_emoji ? <Text style={styles.emoji}>{c.totem_emoji}</Text> : <Avatar name={c.name} size="md" />}
@@ -108,7 +109,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
                           {c.name}
                         </Text>
                         <Text style={styles.rowMeta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                          {memberCountLabel(c.memberCount ?? c.members?.length ?? 0, c.maxMembers)}
+                          {members}
                         </Text>
                       </View>
                       {selected ? (
@@ -137,6 +138,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
           </Text>
           <TextInput
             style={styles.input}
+            autoFocus
             value={code}
             onChangeText={(v) => {
               setCode(v);
