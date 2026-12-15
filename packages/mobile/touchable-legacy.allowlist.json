@@ -1,10 +1,6 @@
 {
   "comment": "Files that still import TouchableOpacity. Migrate each to components/AppPressable and delete its line; never add one.",
   "files": [
-    "app/(auth)/complete-signup.tsx",
-    "app/(auth)/forgot-password.tsx",
-    "app/(auth)/login.tsx",
-    "app/(auth)/register.tsx",
     "app/(tabs)/index.tsx",
     "app/(tabs)/picks.tsx",
     "app/admin/analytics.tsx",
@@ -25,7 +21,6 @@
     "app/grid.tsx",
     "app/picks-image.tsx",
     "app/rate.tsx",
-    "app/reset-password.tsx",
     "components/AnnouncedLineup.tsx",
     "components/BeaconModal.tsx",
     "components/ClashCards.tsx",
@@ -38,7 +33,6 @@
     "components/DiscoverRow.tsx",
     "components/FestivalList.tsx",
     "components/FirstRunIntro.tsx",
-    "components/GuestLegalFooter.tsx",
     "components/OfflineReadinessCard.tsx",
     "components/OfflineStatusChip.tsx",
     "components/OtherDayMatches.tsx",
