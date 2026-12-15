@@ -28,6 +28,10 @@ import {
   setMinuteRange,
   fmtHour,
   fmtShort,
+  gridShareText,
+  withLink,
+  buildFestivalPageUrl,
+  buildHomeUrl,
   artistDisplayName,
   nextPickFromMenu,
   pickMenuItems,
@@ -313,13 +317,14 @@ export default function GridScreen() {
   const shareGridText = useCallback(async () => {
     if (!currentFestival) return;
     try {
+      const url = currentFestival.slug ? buildFestivalPageUrl(currentFestival.slug) : buildHomeUrl();
       await Share.share({
-        message: `My ${currentFestival.name} schedule 🎪\n${timedSets.length} sets · ${visibleStages.length} stages\nfestie.us`,
+        message: withLink(gridShareText(currentFestival.name, Object.keys(picks ?? {}).length, visibleStages.length), url),
       });
     } catch {
       // User dismissed the share sheet.
     }
-  }, [currentFestival, timedSets.length, visibleStages.length]);
+  }, [currentFestival, picks, visibleStages.length]);
 
   const handleExport = useCallback(async () => {
     if (!currentFestival || sharing || !bounds) return;

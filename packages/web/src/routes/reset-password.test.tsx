@@ -63,7 +63,7 @@ describe('ResetPasswordPage', () => {
     const user = userEvent.setup();
     render(<ResetPasswordPage />);
     await user.type(screen.getByLabelText('New password'), 'abc');
-    expect(screen.getByRole('status', { name: 'Password strength: Too short' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Password strength: Too short');
   });
 
   it('navigates to /login with the reset flag on success', async () => {

@@ -6,7 +6,8 @@ describe('LiveBadge', () => {
   it('renders LIVE status with live token styling', () => {
     render(<LiveBadge status="live" label="LIVE" />);
     expect(screen.getByText('LIVE')).toBeInTheDocument();
-    const wrapper = screen.getByLabelText('Playing now');
+    const wrapper = screen.getByText('LIVE').closest('div') as HTMLElement;
+    expect(wrapper).not.toHaveAttribute('aria-label');
     // OD-3: live reads the live token group, never coral
     expect(wrapper.className).toContain('bg-live-fill');
   });
@@ -14,7 +15,10 @@ describe('LiveBadge', () => {
   it('renders soon status with aqua fill (R6 NOW PLAYING)', () => {
     render(<LiveBadge status="soon" label="In 15m" />);
     expect(screen.getByText('In 15m')).toBeInTheDocument();
-    const wrapper = screen.getByLabelText('Starting soon');
+    const wrapper = screen.getByText('In 15m').closest('div') as HTMLElement;
+    // The visible countdown stays in the name; a hidden prefix adds the meaning.
+    expect(wrapper).not.toHaveAttribute('aria-label');
+    expect(wrapper).toHaveTextContent('Starting soon, In 15m');
     // R6: NOW PLAYING uses aqua fill + dark ink
     expect(wrapper.className).toContain('bg-accent-aqua');
   });
@@ -52,7 +56,7 @@ describe('LiveBadge', () => {
 
   it('applies custom className', () => {
     render(<LiveBadge status="live" label="LIVE" className="my-class" />);
-    const wrapper = screen.getByLabelText('Playing now');
+    const wrapper = screen.getByText('LIVE').closest('div') as HTMLElement;
     expect(wrapper.className).toContain('my-class');
   });
 

@@ -17,7 +17,7 @@ export default function PasswordStrengthMeter({
   const { score, label } = passwordStrength(password, { username, email });
   if (score === 0) return null;
   return (
-    <div className="mt-2 flex items-center gap-2" role="status" aria-label={`Password strength: ${label}`}>
+    <div className="mt-2 flex items-center gap-2" role="status">
       <div className="flex flex-1 gap-1" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => (
           <div
@@ -28,7 +28,10 @@ export default function PasswordStrengthMeter({
           />
         ))}
       </div>
-      <span className={`text-xs font-medium ${LABEL_COLORS[score - 1]}`}>{label}</span>
+      <span className={`text-xs font-medium ${LABEL_COLORS[score - 1]}`}>
+        <span className="sr-only">Password strength: </span>
+        {label}
+      </span>
     </div>
   );
 }

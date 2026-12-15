@@ -60,7 +60,7 @@ describe('WrapCarousel', () => {
     );
     const imgs = container.querySelectorAll('figure > [role="img"]');
     expect(imgs).toHaveLength(3);
-    imgs.forEach((img) => expect(img.getAttribute('aria-label')).toContain('Coachella wrap'));
+    imgs.forEach((img) => expect(img.getAttribute('aria-label')).toContain('Coachella Festival Wrap'));
   });
 
   it('centres a 480 px active poster between two side cards on desktop', () => {

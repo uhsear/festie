@@ -249,8 +249,3 @@ export function buildWrapCards(wrap: WrapResponse, stageList: ReadonlyArray<{ id
   });
   return cards;
 }
-
-export function wrapCardShareText(card: WrapCard, festivalName: string): string {
-  const kicker = card.kicker.charAt(0) + card.kicker.slice(1).toLowerCase();
-  return [`My ${festivalName} wrap`, `${kicker}: ${card.headline}`, card.sub, 'festie.us'].filter(Boolean).join('\n');
-}

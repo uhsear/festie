@@ -1,6 +1,5 @@
 import { View, Text } from 'react-native';
 import type { SetStatus } from '@festie/shared/utils';
-import { COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 
 interface LiveBadgeProps {
@@ -10,7 +9,7 @@ interface LiveBadgeProps {
 
 /**
  * Compact status pill for a set card, mirroring the web LiveBadge. Renders for
- * the time-sensitive states only (live / soon / upcoming); other statuses
+ * live / soon / upcoming and for an ended set (past); other statuses
  * return null since the card already shows the start–end time. The "live" dot
  * is static (no per-card animation) to stay light inside long scrolling lists.
  *
@@ -19,13 +18,14 @@ interface LiveBadgeProps {
  *   live     → live.fill + onLightAccent ink (OD-3: live is green, never coral)
  *   soon     → aqua fill + onLightAccent dark ink (R6 NOW PLAYING, AA)
  *   upcoming → transparent + 1px aqua/40% border + aqua text (R6 UP NEXT)
+ *   past     → bg.secondary + muted text (web neutral pill)
  */
 export default function LiveBadge({ status, label }: LiveBadgeProps) {
   const styles = useStyles();
 
   if (status === 'live') {
     return (
-      <View style={[styles.pill, styles.livePill]} accessibilityRole="text" accessibilityLabel={COPY.status.playingA11y}>
+      <View style={[styles.pill, styles.livePill]} accessibilityRole="text" accessibilityLabel={label}>
         <View style={styles.liveDot} />
         <Text style={styles.liveText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {label}
@@ -36,7 +36,7 @@ export default function LiveBadge({ status, label }: LiveBadgeProps) {
 
   if (status === 'soon') {
     return (
-      <View style={[styles.pill, styles.soonPill]} accessibilityRole="text" accessibilityLabel="Starting soon">
+      <View style={[styles.pill, styles.soonPill]} accessibilityRole="text" accessibilityLabel={`Starting soon, ${label}`}>
         <View style={styles.soonDot} />
         <Text style={styles.soonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {label}
@@ -49,6 +49,16 @@ export default function LiveBadge({ status, label }: LiveBadgeProps) {
     return (
       <View style={[styles.pill, styles.upcomingPill]} accessibilityRole="text" accessibilityLabel={label}>
         <Text style={styles.upcomingText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {label}
+        </Text>
+      </View>
+    );
+  }
+
+  if (status === 'past') {
+    return (
+      <View style={[styles.pill, styles.pastPill]} accessibilityRole="text" accessibilityLabel={label}>
+        <Text style={styles.pastText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {label}
         </Text>
       </View>
@@ -115,5 +125,13 @@ const useStyles = makeStyles((t) => ({
   upcomingText: {
     ...PILL_TEXT_BASE,
     color: t.colors.accent.aqua,
+  },
+  // Past: the neutral pill, same tokens as web (bg-secondary, text-muted).
+  pastPill: {
+    backgroundColor: t.colors.bg.secondary,
+  },
+  pastText: {
+    ...PILL_TEXT_BASE,
+    color: t.colors.text.muted,
   },
 }));

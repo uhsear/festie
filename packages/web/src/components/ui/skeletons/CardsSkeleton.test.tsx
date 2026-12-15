@@ -5,13 +5,14 @@ import CardsSkeleton from './CardsSkeleton';
 describe('CardsSkeleton', () => {
   it('announces loading as a status with sr-only text', () => {
     render(<CardsSkeleton />);
-    expect(screen.getByRole('status', { name: 'Loading sets' })).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
     expect(screen.getByText('Loading sets…')).toBeInTheDocument();
   });
 
   it('renders with aria-busy for loading state', () => {
     render(<CardsSkeleton />);
-    expect(screen.getByLabelText('Loading sets')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('status')).not.toHaveAttribute('aria-label');
   });
 
   it('renders 8 placeholder cards', () => {

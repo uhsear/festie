@@ -74,6 +74,7 @@ export * from './homeActions';
 export * from './scheduleGrid';
 export * from './crewManage';
 export * from './wrap';
+export * from './shareText';
 export * from './festivalTint';
 export * from './admin';
 export * from './adminFestivalTools';
