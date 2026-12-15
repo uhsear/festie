@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Modal, Platform, StatusBar, TouchableOpacity } from 'react-native';
+import { View, Text, Modal, Platform, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule } from 'expo';
 import type * as KeepAwakeModule from 'expo-keep-awake';
@@ -7,6 +7,7 @@ import type * as BrightnessModule from 'expo-brightness';
 import { useAuthStore } from '@festie/shared/stores';
 import { BEACON_COPY } from '@festie/shared/constants';
 import { BEACON_FLASH_MS, beaconColors, displayInitials, identityLabel } from '@festie/shared/utils';
+import AppPressable from './AppPressable';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -87,7 +88,7 @@ function BeaconScreen({ onClose }: { onClose: () => void }) {
       <Text style={[styles.name, { color: fg }]}>{identityLabel(user)}</Text>
       <Text style={[styles.prompt, { color: fg }]}>{BEACON_COPY.prompt}</Text>
       {!screenControl && <Text style={[styles.footer, { color: fg }]}>{BEACON_COPY.footer}</Text>}
-      <TouchableOpacity
+      <AppPressable
         style={[styles.done, { borderColor: fg }]}
         onPress={onClose}
         activeOpacity={0.85}
@@ -97,7 +98,7 @@ function BeaconScreen({ onClose }: { onClose: () => void }) {
         <Text style={[styles.doneText, { color: fg }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {BEACON_COPY.done}
         </Text>
-      </TouchableOpacity>
+      </AppPressable>
     </View>
   );
 }
@@ -110,7 +111,7 @@ export function BeaconRow() {
 
   return (
     <>
-      <TouchableOpacity
+      <AppPressable
         style={styles.row}
         onPress={() => {
           haptics.tap();
@@ -128,7 +129,7 @@ export function BeaconRow() {
           <Text style={styles.rowTitle}>{BEACON_COPY.button}</Text>
           <Text style={styles.rowSub}>{BEACON_COPY.buttonHint}</Text>
         </View>
-      </TouchableOpacity>
+      </AppPressable>
       <Modal
         visible={open}
         presentationStyle="fullScreen"

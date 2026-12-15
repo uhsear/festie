@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useFestivalDataStore, useFestivalStore } from '@festie/shared/stores';
@@ -23,6 +23,7 @@ import { useNow } from '../hooks/useNow';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { ArtistNameButton } from './ArtistName';
 import { InterestToggle } from './ArtistSheetHost';
+import AppPressable from './AppPressable';
 import SegmentedControl from './SegmentedControl';
 
 const INTEREST_COPY = 'Marked acts become want-to-see picks when sets are out. Your crew sees your picks.';
@@ -120,7 +121,7 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
       <View key={entry.id} style={styles.row}>
         {name}
         {first ? (
-          <TouchableOpacity
+          <AppPressable
             style={styles.rowLink}
             onPress={() => router.push(`/set/${first.id}`)}
             activeOpacity={0.7}
@@ -130,7 +131,7 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
             <Text style={styles.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {lineupSetWhen(first, model.days, stages)}
             </Text>
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
         {badges.map((badge) => (
           <View key={badge.kind} style={[styles.pill, badge.kind === 'new' && styles.pillNew]}>
@@ -180,7 +181,7 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
           <SegmentedControl options={viewOptions} value={view} onChange={changeView} accessibilityLabel="Lineup view" />
         </View>
         {summary.scheduled > 0 ? (
-          <TouchableOpacity
+          <AppPressable
             style={[styles.fullToggle, full && styles.fullToggleOn]}
             onPress={() => setFull((on) => !on)}
             activeOpacity={0.7}
@@ -191,7 +192,7 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
             <Text style={[styles.fullToggleText, full && styles.fullToggleTextOn]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               Full lineup
             </Text>
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
       </View>
 
