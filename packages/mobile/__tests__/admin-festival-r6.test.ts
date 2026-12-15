@@ -62,7 +62,7 @@ describe('admin festival screens, design sweep r6', () => {
 describe('festival editor focuses the field an error names', () => {
   it('forwards a field ref through LabeledTextInput and ModalSelect', () => {
     const src = readOne('components/admin/AdminFields.tsx');
-    expect(src).toContain('ref={fieldRef as Ref<ComponentRef<typeof TextInput>>}');
+    expect(src).toContain('inputRef={fieldRef as Ref<ComponentRef<typeof TextInput>>}');
     expect(src).toContain('<View ref={fieldRef} style={styles.field}>');
   });
 
