@@ -231,7 +231,7 @@ export default function createShareRoutes(deps: RouteDeps) {
       shareUrl: escapeHtml(shareUrl),
       ogUrl: escapeHtml(ogUrl),
       ogAlt: escapeHtml(`${username}'s picks for ${festival.name}`),
-      jsonLd: buildEventJsonLd(festival, { shareUrl, ogUrl, description: shareDescription(stats) }),
+      jsonLd: buildEventJsonLd(festival, { shareUrl, ogUrl, description: shareDescription({ ...stats, username, festivalName: festival.name }) }),
       compareUrl: escapeHtml(compareUrl),
       addUrl: escapeHtml(`${compareUrl}#add`),
       appUrl: escapeHtml(`festie://friend-picks?from=${encodeURIComponent(shareRef)}`),
@@ -334,7 +334,8 @@ export default function createShareRoutes(deps: RouteDeps) {
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-function shareDescription({ mustCount, wantCount, maybeCount, totalPicks }: any) {
+function shareDescription({ username, festivalName, mustCount, wantCount, maybeCount, totalPicks }: any) {
+  if (totalPicks === 0) return `${username} has not picked any sets for ${festivalName} yet.`;
   return `${mustCount} Must See, ${wantCount} Want to See, ${maybeCount} Maybe - ${plural(totalPicks, 'total pick')}`;
 }
 
@@ -441,9 +442,9 @@ export function renderSharePage({ username, avatarUrl, festivalName, festivalLoc
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${username}'s ${festivalName} picks</title>
-  <meta name="description" content="${username}'s picks for ${festivalName} - ${plural(totalPicks, 'set')} selected">
+  <meta name="description" content="${totalPicks === 0 ? shareDescription({ username, festivalName, totalPicks }) : `${username}'s picks for ${festivalName} - ${plural(totalPicks, 'set')} selected`}">
   <meta property="og:title" content="${username}'s ${festivalName} picks">
-  <meta property="og:description" content="${shareDescription({ mustCount, wantCount, maybeCount, totalPicks })}">
+  <meta property="og:description" content="${shareDescription({ username, festivalName, mustCount, wantCount, maybeCount, totalPicks })}">
   <meta property="og:url" content="${shareUrl}">
   <meta property="og:type" content="website">
   ${HEAD_SNIPPET}
@@ -483,8 +484,8 @@ ${SHARE_STYLE}
     }
 
     <div class="share-cta">
-      <a class="ds-cta" href="${compareUrl}">Compare with my picks</a>
-      <a class="ds-cta ds-cta-outline" href="${addUrl}">Add their picks to my plan</a>
+      ${totalPicks === 0 ? '' : `<a class="ds-cta" href="${compareUrl}">Compare with my picks</a>
+      <a class="ds-cta ds-cta-outline" href="${addUrl}">Add their picks to my plan</a>`}
       <p>Have the Festie app? <a class="share-link" href="${appUrl}">Open in the app</a></p>
       <p><a class="share-link" href="${origin}/?ref=share-picks">New to Festie? Plan your own schedule</a></p>
       ${reportUrl ? `<p><a class="share-link" href="${reportUrl}">Report this page</a></p>` : ''}

@@ -165,7 +165,7 @@ const PAGE_STYLE = `
     .fp-days { display: grid; gap: 1rem; }
     .fp-day { margin: 0; padding: 1rem; border: 1px solid var(--ds-border); border-radius: 0.75rem; background: var(--ds-card); }
     .fp-sets { list-style: none; }
-    .fp-set { display: grid; grid-template-columns: 8rem 1fr; gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--ds-border); }
+    .fp-set { display: grid; grid-template-columns: minmax(6.5rem, auto) 1fr; gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--ds-border); }
     .fp-set:first-child { border-top: 0; }
     .fp-set-time { font-size: 0.8125rem; color: var(--ds-text-secondary); font-weight: 500; padding-top: 0.125rem; }
     .fp-set-artist { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -293,9 +293,10 @@ export function renderFestivalPage({
     </section>`
     : '';
   const dayCards = [...days.map((day: any, index: number) => renderDay(day, lineup.perDay[index] ?? [])), announcedHtml, cancelledHtml].filter(Boolean);
-  // Phones fold the days under "Full lineup"; from 900 px they sit open in columns (see PAGE_STYLE).
+  // Phones fold longer lineups (4+ cards) under "Full lineup"; short ones start open. From 900 px
+  // all sit open in columns (see PAGE_STYLE).
   const daysHtml = dayCards.length
-    ? `<details class="fp-full"><summary>Full lineup</summary><div class="fp-days">
+    ? `<details class="fp-full"${dayCards.length <= 3 ? ' open' : ''}><summary>Full lineup</summary><div class="fp-days">
     ${dayCards.join('\n    ')}
     </div></details>`
     : `<section class="fp-section"><p class="fp-empty">${archived ? 'No lineup was recorded for this festival.' : "The lineup isn't out yet."}</p></section>`;
