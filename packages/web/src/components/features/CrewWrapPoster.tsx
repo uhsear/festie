@@ -5,7 +5,7 @@ import type {
   CrewWrapData,
 } from '@festie/shared/types';
 import { POSTER } from '@festie/shared/tokens';
-import { crewPosterContent, lovedByLabel } from '@festie/shared/utils';
+import { CREW_POSTER_NO_SEEN, crewPosterContent, lovedByLabel } from '@festie/shared/utils';
 import PosterDominant from '../wrap/PosterDominant';
 import PosterFrame from '../wrap/PosterFrame';
 
@@ -23,6 +23,9 @@ interface Props {
 
 const { font, colors } = POSTER;
 
+/** One line with an ellipsis, as on mobile, so a long pair or name never pushes the rows into the footer. */
+const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
+
 /**
  * Fixed-dimension 1080×1920 crew recap poster, a crew-scoped sibling of WrapCardPoster on
  * the same PosterFrame. Every field degrades gracefully — an empty or single-member crew
@@ -37,17 +40,17 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
       <PosterDominant value={dominant.value} label={dominant.label} sub={crewName} />
 
       <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 24 }}>
-        <Superlative
-          label="Most-overlapping taste"
-          value={topOverlap ? `${topOverlap.aName} + ${topOverlap.bName}` : 'Rate more sets together'}
-          sub={
-            topOverlap
-              ? `${topOverlap.shared} shared pick${topOverlap.shared === 1 ? '' : 's'}` +
-                (topOverlap.sharedSets.length ? ` · ${topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')
-              : undefined
-          }
-        />
-        <Superlative label={spotlight.label} value={spotlight.value} sub={spotlight.sub} />
+        {topOverlap && (
+          <Superlative
+            label="Most-overlapping taste"
+            value={`${topOverlap.aName} + ${topOverlap.bName}`}
+            sub={
+              `${topOverlap.shared} shared pick${topOverlap.shared === 1 ? '' : 's'}` +
+              (topOverlap.sharedSets.length ? ` · ${topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')
+            }
+          />
+        )}
+        {spotlight && <Superlative label={spotlight.label} value={spotlight.value} sub={spotlight.sub} />}
 
         <div>
           <div style={{ fontSize: font.statLabel, letterSpacing: 4, textTransform: 'uppercase', color: colors.secondary, marginBottom: 16 }}>
@@ -76,7 +79,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
                     textOverflow: 'ellipsis',
                   }}
                 >
-                  {s.artist || s.setId}
+                  {s.artist}
                 </div>
                 <div style={{ fontSize: font.secondary, fontWeight: POSTER.weight, color: colors.accent, flexShrink: 0 }}>
                   {lovedByLabel(s.count)}
@@ -85,7 +88,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
             ))
           ) : (
             <div style={{ fontSize: font.secondary, color: colors.secondary }}>
-              No sets two of you both rated 4 or higher — yet.
+              {CREW_POSTER_NO_SEEN}
             </div>
           )}
         </div>
@@ -128,8 +131,8 @@ function Superlative({ label, value, sub }: { label: string; value: string; sub?
       <div style={{ fontSize: font.statLabel, letterSpacing: 4, textTransform: 'uppercase', color: colors.secondary, marginBottom: 8 }}>
         {label}
       </div>
-      <div style={{ fontSize: font.artist, fontWeight: POSTER.weight }}>{value}</div>
-      {sub && <div style={{ fontSize: font.secondary, color: colors.secondary, marginTop: 4 }}>{sub}</div>}
+      <div style={{ fontSize: font.artist, fontWeight: POSTER.weight, ...oneLine }}>{value}</div>
+      {sub && <div style={{ fontSize: font.secondary, color: colors.secondary, marginTop: 4, ...oneLine }}>{sub}</div>}
     </div>
   );
 }

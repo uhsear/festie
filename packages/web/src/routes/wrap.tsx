@@ -111,7 +111,7 @@ function WrapPageInner() {
       } catch (e: unknown) {
         // AbortError = user cancelled share sheet; suppress.
         const isAbort = e instanceof DOMException && e.name === 'AbortError';
-        if (!isAbort) toastError(e, "Couldn't share your wrap. Try again.");
+        if (!isAbort) toastError(e, `Couldn't share your ${COPY.wrap.name}. Try again.`);
       } finally {
         setSharing(false);
       }
@@ -123,13 +123,14 @@ function WrapPageInner() {
 
   if (!festivalId) {
     if (loadState === 'error') return <FestivalLoadError />;
+    if (loadState === 'loading') return <WrapSkeleton />;
     return (
       <div className="max-w-lg mx-auto">
         <Card padding="lg">
           <EmptyState
             icon={<Sparkles className="w-12 h-12" aria-hidden="true" />}
             title="Select a festival first"
-            description="Your wrap appears here once a festival ends."
+            description={`Your ${COPY.wrap.name} appears here once a festival ends.`}
           />
         </Card>
       </div>
@@ -623,7 +624,7 @@ function CrewWrapTab({
             </div>
             <Switch checked={showMoney} onChange={setShowMoney} labelledBy="wrap-money-title" describedBy="wrap-money-hint" />
           </div>
-          <PosterPreview ref={posterRef}>
+          <PosterPreview ref={posterRef} caption>
             <CrewWrapPoster crewName={crewName} festivalName={festivalName} wrap={wrap} showMoney={showMoney} byline={byline} />
           </PosterPreview>
           <Button variant="primary" fullWidth isLoading={sharing} onClick={handleShare} className="min-h-[44px]">

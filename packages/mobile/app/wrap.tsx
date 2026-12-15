@@ -60,6 +60,7 @@ export default function WrapScreen() {
   const festivals = useFestivalDataStore((s) => s.festivals);
   const festivalsLoading = useFestivalDataStore((s) => s.isLoading);
   const festivalsError = useFestivalDataStore((s) => s.error);
+  const festivalsLoaded = useFestivalDataStore((s) => s.festivalsLoaded);
   const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
   const activeCrew = useCrewStore((s) => s.activeCrew);
   const user = useAuthStore((s) => s.user);
@@ -158,7 +159,7 @@ export default function WrapScreen() {
         await Sharing.shareAsync(uri, {
           mimeType: 'image/png',
           UTI: 'public.png',
-          dialogTitle: 'Share your Festie wrap',
+          dialogTitle: `Share your ${COPY.wrap.name}`,
         });
       } else {
         await shareText();
@@ -201,7 +202,9 @@ export default function WrapScreen() {
 
   const body = () => {
     if (!festivalId) {
-      if (festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError }) === 'error') {
+      const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError, festivalsLoaded });
+      if (loadState === 'loading') return <WrapSkeleton />;
+      if (loadState === 'error') {
         return (
           <LoadErrorState
             title={COPY.festivalLoad.errorTitle}
@@ -214,7 +217,7 @@ export default function WrapScreen() {
         <EmptyState
           icon={CONCEPT_IONICON.wrap}
           title="Select a festival first"
-          message="Your wrap appears here once a festival ends."
+          message={`Your ${COPY.wrap.name} appears here once a festival ends.`}
           action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
         />
       );
@@ -224,7 +227,7 @@ export default function WrapScreen() {
         <EmptyState
           icon={CONCEPT_IONICON.wrap}
           title={COPY.auth.signInRequired}
-          message={signInTo('see your wrap')}
+          message={signInTo(`see your ${COPY.wrap.name}`)}
           action={{ label: COPY.auth.signIn, onPress: () => router.push('/(auth)/login') }}
         />
       );
@@ -405,15 +408,15 @@ export default function WrapScreen() {
     );
   };
 
-  // Tab bar: Personal vs Crew wrap. Only shown once the wrap is unlocked.
-  const showTabs = unlocked;
+  // Tab bar: Personal vs Crew wrap. Shown once the wrap is unlocked, and while it loads so it does not pop in.
+  const showTabs = unlocked || (!!festivalId && !!user && !data && !error);
 
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: COPY.wrap.name, headerShown: true }} />
       {showTabs ? tabBarEl : null}
 
-      {showTabs && tab === 'crew' ? (
+      {unlocked && tab === 'crew' ? (
         <CrewWrapTab
           key={`${data?.crew?.id ?? 'none'}|${festivalId}`}
           crewId={data?.crew?.id ?? null}
@@ -470,11 +473,11 @@ function WrapPending({ title, message, action }: { title: string; message: strin
   );
 }
 
-function WrapSkeleton() {
+function WrapSkeleton({ label = `Loading your ${COPY.wrap.name}` }: { label?: string }) {
   const t = useTokens();
   const styles = useStyles();
   return (
-    <View style={styles.skeletonWrap} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading your wrap">
+    <View style={styles.skeletonWrap} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel={label}>
       <View style={styles.skeletonHeader}>
         <Skeleton width={140} height={12} radius={t.radii.xs} />
         <Skeleton width={200} height={24} radius={t.radii.xs} />
@@ -729,7 +732,7 @@ function CrewWrapTab({
   }
   // Until the first fetch answers there is neither data nor an error: show the skeleton, not the error state.
   if (!wrap && error === null) {
-    return <WrapSkeleton />;
+    return <WrapSkeleton label={`Loading your ${COPY.wrap.crewName}`} />;
   }
   if (!wrap) {
     return (
@@ -745,6 +748,9 @@ function CrewWrapTab({
     <View style={{ flex: 1 }}>
       <ScrollView
         ref={scrollRef}
+        // The album-link field sits low on a long page: let a tap on Save land, and lift the field above the keyboard.
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           styles.content,
           { paddingBottom: Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
@@ -853,14 +859,21 @@ function CrewWrapTab({
               <View key={m.userId} style={styles.memberCard}>
                 <Text style={styles.memberName}>{m.name}</Text>
                 {m.topSets.length > 0 ? (
-                  <Text style={styles.memberPicks}>
-                    {m.topSets.map((set, i) => (
-                      <Text key={set.setId}>
-                        {i > 0 ? ' · ' : ''}
-                        <ArtistNameInline name={artistOf(set)}>{artistOf(set)}</ArtistNameInline>
-                      </Text>
+                  <View style={styles.memberPicks}>
+                    {m.topSets.map((set) => (
+                      <View key={set.setId} style={styles.memberPick}>
+                        <Ionicons
+                          name={RATING_IONICON[set.rating] ?? 'trophy'}
+                          size={iconSize.xs}
+                          color={t.colors.text.secondary}
+                          accessibilityLabel={RATING_LABEL[set.rating]}
+                        />
+                        <Text style={styles.memberPickText}>
+                          <ArtistNameInline name={artistOf(set)}>{artistOf(set)}</ArtistNameInline>
+                        </Text>
+                      </View>
                     ))}
-                  </Text>
+                  </View>
                 ) : (
                   <Text style={styles.memberEmpty}>No sets rated 4 or higher yet</Text>
                 )}
@@ -1264,8 +1277,17 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   memberPicks: {
+    gap: t.spacing[1],
+  },
+  memberPick: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[1],
+  },
+  memberPickText: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
+    flexShrink: 1,
   },
   memberEmpty: {
     ...typeStyle('micro'),

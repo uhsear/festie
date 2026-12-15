@@ -52,7 +52,7 @@ vi.mock('@festie/shared/utils', () => ({
   isWrapUnlocked: () => mocks.unlocked,
   isWrapUpcoming: () => mocks.upcoming,
   festivalLoadState: (s: { currentFestival: unknown; error: string | null }) =>
-    s.currentFestival ? 'ready' : s.error ? 'error' : 'none',
+    s.currentFestival ? 'ready' : s.error ? 'error' : mocks.loadState === 'loading' ? 'loading' : 'none',
   formatTime: (t: string) => t,
   resolveStageColor: (c: string | null | undefined, fallback: string) => (!c || c === 'fallback' ? fallback : c),
 }));
@@ -110,6 +110,25 @@ describe('RatePage', () => {
     expect(screen.queryByText('Nothing to rate right now')).toBeNull();
   });
 
+  it('shows a skeleton, not the empty state, while festivals load', () => {
+    mocks.current = null;
+    mocks.search = {};
+    mocks.loadState = 'loading';
+    renderPage();
+    expect(screen.queryByText('Nothing to rate right now')).toBeNull();
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('counts the rated sets when only some were rated', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Saw it' }));
+    fireEvent.click(screen.getByText('rate-five'));
+    expect(await screen.findByText('Artist B')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByRole('heading', { name: 'Nice work, 1 rated' })).toBeInTheDocument();
+    expect(screen.queryByText('All rated')).toBeNull();
+  });
+
   it('shows the first set with progress and meta', async () => {
     renderPage();
     expect(await screen.findByText('Artist A')).toBeInTheDocument();
@@ -125,7 +144,7 @@ describe('RatePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Saw it' }));
     fireEvent.click(screen.getByText('rate-five'));
     expect(await screen.findByText('All rated')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'See your wrap' })).toHaveAttribute('href', '/wrap?festival=f1');
+    expect(screen.getByRole('link', { name: 'See your Festival Wrap' })).toHaveAttribute('href', '/wrap?festival=f1');
   });
 
   it('links the full list from the flow, the All rated state and the empty state', async () => {

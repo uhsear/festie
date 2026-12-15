@@ -137,7 +137,7 @@ describe('buildWrapCards', () => {
     expect(summary.headline).toBe('Your festival in numbers');
     expect(summary.dominant).toEqual({ value: '2', label: 'sets rated' });
     const oneHour = buildWrapCards(wrap({ planned: [planned({ setId: 'a' })] })).find((c) => c.kind === 'summary')!;
-    expect(oneHour.dominant).toEqual({ value: '1.0', label: 'hour of music' });
+    expect(oneHour.dominant).toEqual({ value: '1', label: 'hour of music' });
   });
 
   it('returns [] when nothing is planned or rated', () => {

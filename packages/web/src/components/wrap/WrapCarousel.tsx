@@ -5,7 +5,7 @@ import type { WrapCard } from '@festie/shared/types';
 import { wrapCardShareText } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
-import PosterPreview from './PosterPreview';
+import PosterPreview, { POSTER_CAPTION } from './PosterPreview';
 import WrapCardPoster from './WrapCardPoster';
 import ConfettiBurst from './ConfettiBurst';
 
@@ -57,7 +57,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
     const measure = () => {
       const desktop = window.innerWidth >= DESKTOP_MIN_VIEWPORT;
       const rowWidth = listRef.current?.clientWidth || 270;
-      const width = desktop ? desktopPosterWidth(window.innerHeight) : rowWidth;
+      const width = desktop ? desktopPosterWidth(window.innerHeight) : Math.min(rowWidth, DESKTOP_POSTER_WIDTH);
       setLayout((prev) => (prev.desktop === desktop && prev.width === width ? prev : { desktop, width }));
     };
     measure();
@@ -103,7 +103,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
   };
 
   return (
-    <section className="flex flex-col gap-3" aria-roledescription="carousel" aria-label="Your wrap cards">
+    <section className="flex flex-col gap-3" aria-roledescription="carousel" aria-label="Your Festival Wrap cards">
       <div className="relative">
         <div
           ref={listRef}
@@ -134,7 +134,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
                       transform: i === index ? undefined : `scale(${SIDE_SCALE})`,
                       opacity: i === index ? 1 : 0.6,
                     }
-                  : { width: '100%' }
+                  : { width: '100%', display: 'flex', justifyContent: 'center' }
               }
             >
               <PosterPreview
@@ -151,11 +151,13 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
         {reachedEnd && <ConfettiBurst />}
       </div>
 
+      <p className="text-center text-xs text-text-muted">{POSTER_CAPTION}</p>
+
       <p className="sr-only" aria-live="polite">
         {`Card ${index + 1} of ${cards.length}, ${cardTitle(cards[index]!)}`}
       </p>
 
-      <div className="mx-auto flex w-full max-w-lg flex-wrap items-center justify-center gap-2 px-6">
+      <div className="mx-auto flex w-full max-w-lg items-center justify-center gap-1 px-6">
         <IconButton
           label="Previous card"
           icon={<ChevronLeft className="w-5 h-5" />}
@@ -163,7 +165,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
           aria-disabled={index === 0}
           className={index === 0 ? 'opacity-50 cursor-not-allowed' : undefined}
         />
-        <div className="flex flex-wrap items-center justify-center">
+        <div className="flex items-center justify-center">
           {cards.map((card, i) => (
             <button
               key={card.kind}
@@ -171,7 +173,7 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
               aria-label={`${cardTitle(card)}, card ${i + 1} of ${cards.length}`}
               aria-current={i === index ? 'true' : undefined}
               onClick={() => goTo(i)}
-              className="min-h-11 min-w-11 flex items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
+              className="min-h-11 min-w-8 flex items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
             >
               <span
                 className={`block h-2 w-2 rounded-full ${i === index ? 'bg-accent-aqua' : 'bg-text-muted'}`}
@@ -188,10 +190,12 @@ export default function WrapCarousel({ cards, festivalName, byline, sharing, onS
         />
       </div>
 
-      <Button variant="primary" fullWidth isLoading={sharing} onClick={share} className="min-h-[44px]">
-        <Share2 className="w-4 h-4" aria-hidden="true" />
-        {sharing ? 'Preparing…' : 'Share this card'}
-      </Button>
+      <div className="mx-auto w-full max-w-lg px-6">
+        <Button variant="primary" fullWidth isLoading={sharing} onClick={share} className="min-h-[44px]">
+          <Share2 className="w-4 h-4" aria-hidden="true" />
+          {sharing ? 'Preparing…' : 'Share this card'}
+        </Button>
+      </div>
     </section>
   );
 }

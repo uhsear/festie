@@ -6,7 +6,7 @@ import { fetchWrap, isApiClientError, markCaught } from '@festie/shared/services
 import { useFestival } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { WrapPlannedSet, WrapResponse } from '@festie/shared/types';
-import { WRAP_STATE_COPY } from '@festie/shared/constants';
+import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
 import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, resolveStageColor, selectSetsToRate } from '@festie/shared/utils';
 import { CheckCircle2, Music } from 'lucide-react';
 import Button from '../components/ui/Button';
@@ -41,12 +41,21 @@ export default function RatePage() {
   );
 }
 
+function RateSkeleton() {
+  return (
+    <SkeletonGroup className="max-w-[480px] mx-auto w-full space-y-3">
+      <Skeleton variant="card" />
+    </SkeletonGroup>
+  );
+}
+
 function RatePageInner() {
   const search = useSearch({ from: '/rate' });
   const festivalId = useRouteFestivalId(search.festival);
   const loadState = useFestivalStore((s) => festivalLoadState(s));
   if (!festivalId) {
     if (loadState === 'error') return <FestivalLoadError />;
+    if (loadState === 'loading') return <RateSkeleton />;
     return (
       <EmptyState
         headingLevel={1}
@@ -67,7 +76,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   // Per set, so Back to a set already marked shows its saved state and rating buttons.
   const [seen, setSeen] = useState<Record<string, boolean>>({});
   const [status, setStatus] = useState('');
-  const [anyRated, setAnyRated] = useState(false);
+  const [ratedIds, setRatedIds] = useState<Record<string, true>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const artistRef = useRef<HTMLHeadingElement>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
@@ -158,11 +167,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     );
   }
   if (isLoading || !data || queue === null) {
-    return (
-      <SkeletonGroup className="max-w-[480px] mx-auto w-full space-y-3">
-        <Skeleton variant="card" />
-      </SkeletonGroup>
-    );
+    return <RateSkeleton />;
   }
   if (isWrapUpcoming(data.festival)) {
     return (
@@ -196,19 +201,23 @@ function RateFlow({ festivalId }: { festivalId: string }) {
 
   if (index >= queue.length) {
     const unlocked = isWrapUnlocked(data.festival);
+    // A rating cleared after saving leaves the ratings cache, so count from it when it is there.
+    const saved = qc.getQueryData<{ setId: string }[]>(['ratings', festivalId]);
+    const ratedCount = queue.filter((q) => ratedIds[q.setId] && (!saved || saved.some((r) => r.setId === q.setId))).length;
+    const allRated = ratedCount === queue.length;
     return (
       <div className="max-w-[480px] mx-auto w-full flex flex-col items-center gap-4 py-10 text-center">
         <CheckCircle2 className="w-10 h-10 text-accent-aqua" aria-hidden="true" />
-        <h1 ref={doneRef} tabIndex={-1} className="text-xl font-bold text-text-primary focus:outline-none">{anyRated ? 'All rated' : "That's everything for now"}</h1>
+        <h1 ref={doneRef} tabIndex={-1} className="text-xl font-bold text-text-primary focus:outline-none">{ratedCount === 0 ? "That's everything for now" : allRated ? 'All rated' : `Nice work, ${ratedCount} rated`}</h1>
         <p className="text-sm text-text-secondary">
-          {anyRated ? 'Thanks. Your ratings go into your wrap.' : 'Rate any set from the full list whenever you like.'}
+          {ratedCount > 0 ? `Thanks. Your ratings go into your ${COPY.wrap.name}.` : 'Rate any set from the full list whenever you like.'}
         </p>
         <Link to="/caught" search={{ festival: festivalId }} className={listLinkClass}>
           See the full list
         </Link>
         {unlocked ? (
           <Link to="/wrap" search={{ festival: festivalId }} className={linkClass}>
-            See your wrap
+            {COPY.wrap.open}
           </Link>
         ) : (
           <Link to="/picks" className={linkClass}>
@@ -280,7 +289,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
               festivalId={festivalId}
               showMemory={false}
               onRated={() => {
-                setAnyRated(true);
+                setRatedIds((prev) => ({ ...prev, [set.setId]: true }));
                 setStatus('Saved, next set');
                 mark(set.setId, true);
                 next();

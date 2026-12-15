@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { crewPosterContent, lovedByLabel } from './crewWrapPoster';
+import { CREW_POSTER_NO_SEEN, crewPosterContent, lovedByLabel } from './crewWrapPoster';
 import type { CrewWrapData } from '../types/crewWrap';
 
 const seen = (n: number) =>
@@ -27,9 +27,7 @@ describe('crewPosterContent', () => {
     expect(c.stats.find((s) => s.label === 'Split')?.value).toBe('€123.45');
     expect(c.seenTogether).toHaveLength(3);
     expect(c.dominant).toEqual({ value: '8', label: 'sets loved together' });
-    expect(crewPosterContent(wrap({ biggestSpender: null }), { showMoney: true }).spotlight.value).toBe(
-      'No expenses yet',
-    );
+    expect(crewPosterContent(wrap({ biggestSpender: null }), { showMoney: true }).spotlight).toBeNull();
   });
 
   it('shows no amount anywhere when money is off, and does not list the favorite twice', () => {
@@ -43,11 +41,8 @@ describe('crewPosterContent', () => {
 
   it('handles an unnamed favorite and no seen-together sets', () => {
     const unnamed = wrap({ setsSeenTogether: [{ setId: 'x', artist: null, count: 2 }] });
-    expect(crewPosterContent(unnamed, { showMoney: false }).spotlight.value).toBe('A set you all loved');
-    expect(crewPosterContent(wrap({ setsSeenTogether: [] }), { showMoney: false }).spotlight).toEqual({
-      label: 'Crew top set',
-      value: 'Rate sets together to find yours',
-    });
+    expect(crewPosterContent(unnamed, { showMoney: false }).spotlight?.value).toBe('A set you all loved');
+    expect(crewPosterContent(wrap({ setsSeenTogether: [] }), { showMoney: false }).spotlight).toBeNull();
   });
 
   it('words the top-rated count once, in US spelling', () => {
@@ -55,5 +50,15 @@ describe('crewPosterContent', () => {
     expect(lovedByLabel(1)).toBe('One of you rated it highly');
     const c = crewPosterContent(wrap(), { showMoney: false });
     expect(JSON.stringify(c)).not.toMatch(/favourite/i);
+  });
+
+  it('names a set with no artist instead of printing its id', () => {
+    const c = crewPosterContent(wrap(), { showMoney: true });
+    expect(c.seenTogether.map((r) => r.artist)).toEqual(['Artist 0', 'Unknown artist', 'Artist 2']);
+    expect(JSON.stringify(c.seenTogether)).not.toContain('"artist":null');
+  });
+
+  it('words the empty seen-together line without an em dash', () => {
+    expect(CREW_POSTER_NO_SEEN).not.toContain('\u2014');
   });
 });

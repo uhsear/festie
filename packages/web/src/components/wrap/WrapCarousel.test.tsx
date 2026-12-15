@@ -127,4 +127,28 @@ describe('WrapCarousel', () => {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: original });
     }
   });
+
+  it('insets and caps the Share button like the nav row, and prints the caption once', () => {
+    render(<WrapCarousel cards={cards} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />);
+    const wrapper = screen.getByRole('button', { name: 'Share this card' }).parentElement!;
+    expect(wrapper).toHaveClass('mx-auto', 'w-full', 'max-w-lg', 'px-6');
+    expect(screen.getAllByText('This is the image you will share')).toHaveLength(1);
+  });
+
+  it('keeps the dots and arrows on one line', () => {
+    render(<WrapCarousel cards={cards} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />);
+    const row = screen.getByRole('button', { name: 'Next card' }).parentElement!;
+    expect(row).not.toHaveClass('flex-wrap');
+  });
+
+  it('caps the poster width below desktop at the desktop poster width', () => {
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(768);
+    const innerWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 768 });
+    render(<WrapCarousel cards={cards} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />);
+    const poster = screen.getAllByRole('img')[0]!;
+    expect(poster.style.width).toBe(`${DESKTOP_POSTER_WIDTH}px`);
+    clientWidth.mockRestore();
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: innerWidth });
+  });
 });
