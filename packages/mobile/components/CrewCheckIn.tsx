@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { View, Text, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, Alert } from 'react-native';
+import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useCheckIn } from '@festie/shared/hooks';
@@ -85,7 +86,7 @@ export default function CrewCheckIn({ crewId }: { crewId: string }) {
       {checkin ? (
         <>
           <Text style={styles.body}>{CHECKIN_COPY.activeBody(formatCountdown(Math.max(0, dueMs - now)))}</Text>
-          <TouchableOpacity
+          <AppPressable
             style={styles.okButton}
             onPress={() => void onDone()}
             disabled={busy}
@@ -94,14 +95,14 @@ export default function CrewCheckIn({ crewId }: { crewId: string }) {
             accessibilityLabel={CHECKIN_COPY.okA11y}
           >
             <Text style={styles.okText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{CHECKIN_COPY.ok}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </>
       ) : (
         <>
           <Text style={styles.body}>{CHECKIN_COPY.idleBody}</Text>
           <View style={styles.chips}>
             {CHECKIN_DURATIONS.map(({ minutes, label }) => (
-              <TouchableOpacity
+              <AppPressable
                 key={minutes}
                 onPress={() => void onStart(minutes)}
                 disabled={starting || busy}
@@ -111,7 +112,7 @@ export default function CrewCheckIn({ crewId }: { crewId: string }) {
                 accessibilityLabel={`Check in within ${label}`}
               >
                 <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{label}</Text>
-              </TouchableOpacity>
+              </AppPressable>
             ))}
           </View>
         </>

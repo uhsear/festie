@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert, AccessibilityInfo } from 'react-native';
+import { View, Text, Alert, AccessibilityInfo } from 'react-native';
+import AppPressable from './AppPressable';
 import * as Linking from 'expo-linking';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore } from '@festie/shared/stores';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import Button from './Button';
+import TextField from './TextField';
 
 interface CrewPhotoLinkProps {
   crewId: string;
@@ -27,7 +29,6 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved }: CrewPh
   const [editing, setEditing] = useState(false);
   const [url, setUrl] = useState(photoAlbumUrl ?? '');
   const [saving, setSaving] = useState(false);
-  const [focused, setFocused] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -98,7 +99,7 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved }: CrewPh
         <View style={styles.editHeader}>
           <Ionicons name="images" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.editTitle}>Crew photos</Text>
-          <TouchableOpacity
+          <AppPressable
             onPress={cancel}
             style={styles.iconButton}
             activeOpacity={0.7}
@@ -106,13 +107,12 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved }: CrewPh
             accessibilityLabel="Cancel editing crew photos"
           >
             <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-          </TouchableOpacity>
+          </AppPressable>
         </View>
         <Text style={styles.hint}>Paste a shared album link (Google Photos, Apple shared album, etc.).</Text>
-        <TextInput
-          style={[styles.input, focused && styles.inputFocused]}
+        <TextField
+          style={styles.fieldFlush}
           placeholder="https://photos.app.goo.gl/…"
-          placeholderTextColor={t.colors.text.placeholder}
           value={url}
           onChangeText={setUrl}
           maxLength={2048}
@@ -121,8 +121,6 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved }: CrewPh
           keyboardType="url"
           returnKeyType="done"
           onSubmitEditing={handleSave}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
           accessibilityLabel="Shared album URL"
         />
         {!isValid ? <Text style={styles.errorText}>Link must start with https://</Text> : null}
@@ -156,7 +154,7 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved }: CrewPh
   if (!hasAlbum) {
     return (
       <>
-        <TouchableOpacity
+        <AppPressable
           style={[styles.card, styles.cardEmpty]}
           onPress={() => setEditing(true)}
           activeOpacity={0.8}
@@ -167,7 +165,7 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved }: CrewPh
           <View style={styles.cardInfo}>
             <Text style={styles.cardPlaceholder}>Add a shared photo album</Text>
           </View>
-        </TouchableOpacity>
+        </AppPressable>
         {noticeText}
       </>
     );
@@ -182,7 +180,7 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved }: CrewPh
             Crew photos
           </Text>
         </View>
-        <TouchableOpacity
+        <AppPressable
           onPress={open}
           style={styles.actionButton}
           activeOpacity={0.7}
@@ -191,8 +189,8 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved }: CrewPh
         >
           <Ionicons name="open-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
           <Text style={styles.actionText}>Open</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+        </AppPressable>
+        <AppPressable
           onPress={() => setEditing(true)}
           style={styles.iconButton}
           activeOpacity={0.7}
@@ -200,7 +198,7 @@ export default function CrewPhotoLink({ crewId, photoAlbumUrl, onSaved }: CrewPh
           accessibilityLabel="Edit crew photo album link"
         >
           <Ionicons name="pencil" size={t.iconSize.compact} color={t.colors.text.secondary} />
-        </TouchableOpacity>
+        </AppPressable>
       </View>
       {noticeText}
     </>
@@ -282,20 +280,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  input: {
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
+  fieldFlush: { marginBottom: 0 },
   buttonRow: {
     flexDirection: 'row',
     alignItems: 'center',
