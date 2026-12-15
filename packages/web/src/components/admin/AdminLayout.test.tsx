@@ -64,22 +64,21 @@ describe('AdminLayout section change', () => {
     { id: 'analytics', label: 'Analytics' },
   ];
 
-  it('moves focus to the content section when the tab changes', () => {
+  it('moves focus to the new tab h2 when the tab changes', () => {
     fetchAdminEnv.mockResolvedValue({ label: null });
     const { rerender } = render(
       <AdminLayout title="Admin" onTabChange={vi.fn()} activeTab="dashboard" tabs={tabs}>
         <p>body</p>
       </AdminLayout>,
     );
-    const section = screen.getByLabelText('Admin content');
-    expect(section).not.toHaveFocus();
+    expect(screen.getByRole('heading', { level: 2, name: 'Dashboard' })).not.toHaveFocus();
     rerender(
       <AdminLayout title="Admin" onTabChange={vi.fn()} activeTab="analytics" tabs={tabs}>
         <p>body</p>
       </AdminLayout>,
     );
-    expect(section).toHaveFocus();
-    expect(section).toHaveTextContent('Analytics section');
+    expect(screen.getByRole('heading', { level: 2, name: 'Analytics' })).toHaveFocus();
+    expect(screen.getByLabelText('Admin content')).toHaveTextContent('Analytics section');
   });
 
   it('previews arrow-key moves on the select and applies on Enter', () => {

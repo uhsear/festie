@@ -237,11 +237,12 @@ const loginRoute = new Route({
   getParentRoute: () => rootRoute,
   path: '/login',
   component: LoginPage,
-  validateSearch: (s: Record<string, unknown>): { next?: string; reset?: true } => {
+  validateSearch: (s: Record<string, unknown>): { next?: string; reset?: true; expired?: true } => {
     // `next` is always returned: the router spreads the raw search under the validated one, so omitting it would leave the unchecked value in place.
     return {
       next: safeReturnPath(s.next) ?? undefined,
       ...(s.reset === 1 || s.reset === '1' || s.reset === true ? { reset: true as const } : {}),
+      ...(s.expired === 1 || s.expired === '1' || s.expired === true ? { expired: true as const } : {}),
     };
   },
   beforeLoad: ({ search }) => redirectIfSignedIn(search.next),

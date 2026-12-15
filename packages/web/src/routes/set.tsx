@@ -100,6 +100,7 @@ export default function SetDeepLink() {
 
   return (
     <>
+      <h1 className="sr-only">Shared set</h1>
       <p role="status" className="sr-only">Opening this set…</p>
       <CardsSkeleton />
     </>

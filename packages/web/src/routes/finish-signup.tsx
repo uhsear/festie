@@ -40,7 +40,6 @@ export default function FinishSignupPage() {
 
 function FinishSignupInner() {
   const navigate = useNavigate();
-  const { toast } = useToast();
   const state = useLocation().state as (Partial<ProviderSignupPayload> & { next?: unknown }) | undefined;
   const payload = state?.signupToken ? (state as ProviderSignupPayload) : null;
   // Login's `next` (an invite or join link) rides along in router state; checked again like the search param.
@@ -49,10 +48,9 @@ function FinishSignupInner() {
   useEffect(() => {
     // A reload or back-button visit loses the router state; say why before leaving.
     if (!payload) {
-      toast(PROVIDER_COPY.signupExpired, 'error');
-      void navigate({ to: '/login', replace: true });
+      void navigate({ to: '/login', search: { expired: true }, replace: true });
     }
-  }, [payload, navigate, toast]);
+  }, [payload, navigate]);
 
   if (!payload) return null;
   return <FinishForm payload={payload} next={next} />;
