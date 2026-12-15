@@ -9,7 +9,7 @@ describe('iOS round 2 — schedule and set sheet (source-level guards)', () => {
     const handler = src.slice(src.indexOf('const handlePickChange'), src.indexOf('clearAllFilters'));
     expect(handler).not.toContain('if (!user)');
     expect(handler).not.toContain('router.push');
-    expect(src).toContain("label: 'Show Cards'");
+    expect(src).toContain('label: COPY.grid.openCards');
     expect(src).toContain('ListHeaderComponentStyle');
   });
 

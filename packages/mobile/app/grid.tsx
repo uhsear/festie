@@ -5,6 +5,7 @@ import {
   ScrollView,
   Pressable,
   TouchableOpacity,
+  AccessibilityInfo,
   ActivityIndicator,
   Share,
   useWindowDimensions,
@@ -48,6 +49,7 @@ import {
   searchHiddenByFilters,
   dayTimesNotOut,
   gridTimesOff,
+  splitDaySets,
   searchLineupEntries,
   searchOtherDays,
   type GridBounds,
@@ -193,20 +195,12 @@ export default function GridScreen() {
   }, [stages, activeStages]);
 
   // Timed sets for the selected day, through the same shared filter (stages,
-  // My picks, search) as the Schedule tab.
-  const timedSets = useMemo(
-    () => getFilteredSets().filter((s) => s.startTime && s.endTime),
-    [getFilteredSets],
+  // My picks, search) as the Schedule tab. Timed sets on a stage with no column
+  // join the untimed (TBA) list instead of vanishing.
+  const { timedSets, timelessSets: untimedSets } = useMemo(
+    () => splitDaySets(getFilteredSets(), stages, currentFestival?.b2bSeparator),
+    [getFilteredSets, stages, currentFestival?.b2bSeparator],
   );
-
-  // Same shared filter, but without a start or end time: the TBA list
-  // shown when the day has nothing to place on the grid yet.
-  const untimedSets = useMemo(() => {
-    const sep = currentFestival?.b2bSeparator;
-    return getFilteredSets()
-      .filter((s) => !s.startTime || !s.endTime)
-      .sort((a, b) => artistDisplayName(a, sep).localeCompare(artistDisplayName(b, sep)));
-  }, [getFilteredSets, currentFestival?.b2bSeparator]);
 
   // Pre-compute stageId -> sets once per render instead of filtering inside each
   // column (web grid's setsByStage).
@@ -295,6 +289,9 @@ export default function GridScreen() {
       if (next < 0 || next >= GRID_ZOOM_LEVELS.length || next === zoom) return;
       if (bounds) zoomCentreMinRef.current = bounds.lo + (bodyYRef.current + bodyH / 2) / pxPerMin;
       setZoom(next);
+      AccessibilityInfo.announceForAccessibility(
+        COPY.grid.zoomLevelOf.replace('{step}', String(next + 1)).replace('{total}', String(GRID_ZOOM_LEVELS.length)),
+      );
     },
     [zoom, bounds, bodyH, pxPerMin],
   );
@@ -347,7 +344,7 @@ export default function GridScreen() {
         await Sharing.shareAsync(uri, {
           mimeType: 'image/png',
           UTI: 'public.png',
-          dialogTitle: 'Share your Festie grid',
+          dialogTitle: COPY.grid.shareGridDialogTitle,
         });
       } else {
         // Sharing unavailable (e.g. simulator) — degrade to a text share rather
@@ -438,7 +435,7 @@ export default function GridScreen() {
           <Stack.Screen options={{ title: screenTitle, headerShown: true }} />
           <ScheduleDayChips hPad={t.spacing[4]} />
           {resultsRow}
-          <ScrollView>
+          <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom }}>
             <TBASection
               sets={untimedSets}
               stages={stages}
@@ -463,7 +460,7 @@ export default function GridScreen() {
         <View style={styles.screen}>
           <Stack.Screen options={{ title: screenTitle, headerShown: true }} />
           <ScheduleDayChips hPad={t.spacing[4]} />
-          <ScrollView>
+          <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom }}>
             <AnnouncedLineup model={announced} hPad={t.spacing[4]} />
           </ScrollView>
         </View>
@@ -500,7 +497,7 @@ export default function GridScreen() {
     } else if (reason === 'genres') {
       empty = { ...scheduleEmptyCopy('genres', dayLabel), onAction: () => setActiveGenres([]) };
     } else if (getDays().length === 0) {
-      empty = { title: DISCOVER_COPY.banner.title, message: 'The schedule has not been posted yet. Check back soon.' };
+      empty = { title: DISCOVER_COPY.banner.title, message: COPY.grid.noDaysBody };
     } else {
       empty = {
         title: COPY.grid.noSetsTitle,
@@ -521,7 +518,7 @@ export default function GridScreen() {
         {otherDayMatches}
         {/* A search lists the matching announced acts under the set results, even when no set matches. */}
         {searchQuery.trim() ? (
-          <ScrollView style={styles.tbaWrap}>
+          <ScrollView style={styles.tbaWrap} contentContainerStyle={{ paddingBottom: insets.bottom }}>
             <AnnouncedLineup model={announced} hPad={t.spacing[4]} />
           </ScrollView>
         ) : null}
@@ -766,9 +763,9 @@ export default function GridScreen() {
         >
           <View style={styles.headerRow}>
             {visibleStages.map((st) => (
-              <View key={st.id} style={[styles.headerCell, { width: colW }]}>
+              <View key={st.id} style={[styles.headerCell, { width: colW }]} accessibilityRole="header">
                 <View style={[styles.stageDot, { backgroundColor: resolveStageColor(st.id) }]} />
-                <Text style={styles.headerCellText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                <Text style={styles.headerCellText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {getStageName(st.id) || st.id}
                 </Text>
               </View>
@@ -863,7 +860,7 @@ export default function GridScreen() {
         ) : null}
       </View>
       {untimedSets.length > 0 || lineupHasRows ? (
-        <ScrollView style={styles.tbaWrap}>
+        <ScrollView style={styles.tbaWrap} contentContainerStyle={{ paddingBottom: insets.bottom }}>
           <TBASection
             sets={untimedSets}
             stages={stages}

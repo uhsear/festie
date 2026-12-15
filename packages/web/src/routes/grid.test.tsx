@@ -290,7 +290,7 @@ describe('GridView', () => {
     });
     render(<GridView />);
     expect(screen.getByText('TBA Artist')).toBeInTheDocument();
-    expect(screen.getByText('TBA — Times Not Yet Announced')).toBeInTheDocument();
+    expect(screen.getByText('Times not announced yet')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: "Set times aren't out yet" })).not.toBeInTheDocument();
   });
 
@@ -521,7 +521,7 @@ describe('GridView', () => {
     });
     render(<GridView />);
     expect(screen.getByTestId('timeline-grid')).toBeInTheDocument();
-    expect(screen.getByText('TBA — Times Not Yet Announced')).toBeInTheDocument();
+    expect(screen.getByText('Times not announced yet')).toBeInTheDocument();
     expect(screen.queryByText("Set times aren't out yet")).not.toBeInTheDocument();
   });
 

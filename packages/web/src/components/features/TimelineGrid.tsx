@@ -261,7 +261,7 @@ export default function TimelineGrid({
       {/* Empty top-left corner header cell */}
       <div
         className={cn(
-          'sticky top-0 z-10 text-center',
+          'sticky left-0 top-0 z-[11] text-center',
           'bg-bg-sticky',
           'border-b-2 border-b-[var(--color-border)]',
           'font-bold uppercase tracking-[1.5px]',

@@ -56,6 +56,7 @@ import {
   visibleDayIndexes,
   lineupReplacesEmptyState,
   lineupEntryName,
+  splitDaySets,
 } from '@festie/shared/utils';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -447,20 +448,10 @@ export default function TimelineScreen() {
   // already applies day + active-stage + search), split into timed vs. TBA and
   // bounded by the day's earliest start / latest end — mirroring the web
   // useTimelineFilters logic, adapted to mobile's stores.
-  const timedSets = useMemo(() => filteredSets.filter((s) => s.startTime && s.endTime), [filteredSets]);
-
-  const timelessSets = useMemo(
-    () =>
-      filteredSets
-        .filter((s) => !s.startTime || !s.endTime)
-        .sort((a, b) =>
-          artistDisplayName(a, currentFestival?.b2bSeparator).localeCompare(
-            artistDisplayName(b, currentFestival?.b2bSeparator),
-            undefined,
-            { sensitivity: 'base' },
-          ),
-        ),
-    [filteredSets, currentFestival?.b2bSeparator],
+  // Timed sets on a stage with no column join the TBA list instead of vanishing.
+  const { timedSets, timelessSets } = useMemo(
+    () => splitDaySets(filteredSets, stages, currentFestival?.b2bSeparator),
+    [filteredSets, stages, currentFestival?.b2bSeparator],
   );
 
   const timeBounds = useMemo<TimeBounds | null>(() => {
@@ -776,7 +767,7 @@ export default function TimelineScreen() {
     <EmptyState
       icon="time-outline"
       title={DISCOVER_COPY.banner.title}
-      message="The schedule has not been posted yet. Check back soon."
+      message={COPY.grid.noDaysBody}
     />
   );
 
@@ -806,16 +797,19 @@ export default function TimelineScreen() {
         message={COPY.grid.timesOffBody}
         action={{ label: COPY.grid.openCards, onPress: () => setScheduleView('cards') }}
       />
+    ) : !stages.length && timedSets.length > 0 ? (
+      <EmptyState
+        icon="time-outline"
+        title={COPY.grid.noStagesTitle}
+        message={COPY.grid.noStagesBody}
+        action={{ label: COPY.grid.openCards, onPress: () => setScheduleView('cards') }}
+      />
     ) : (
       <EmptyState
         icon="musical-notes"
-        title={dayTimesPending ? 'Set times not announced yet' : COPY.grid.noSetsTitle}
-        message={
-          dayTimesPending
-            ? 'This day’s set times haven’t been posted. Browse the full lineup in the TBA list below, or switch to Cards.'
-            : COPY.grid.noSetsBody
-        }
-        action={dayTimesPending ? { label: 'Show Cards', onPress: () => setScheduleView('cards') } : showAnotherDayAction}
+        title={dayTimesPending ? COPY.grid.tbaTitle : COPY.grid.noSetsTitle}
+        message={dayTimesPending ? COPY.grid.tbaBody : COPY.grid.noSetsBody}
+        action={dayTimesPending ? { label: COPY.grid.openCards, onPress: () => setScheduleView('cards') } : showAnotherDayAction}
       />
     );
 

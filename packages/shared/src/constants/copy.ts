@@ -97,9 +97,11 @@ export const COPY = {
     holdToPick: 'Hold a set to pick', swipeAndHold: 'Swipe for stages · Hold a set to pick',
     holdHint: 'Hold to change your pick', clearPick: 'Clear pick',
     tbaTitle: "Set times aren't out yet",
-    tbaSectionTitle: 'TBA — Times Not Yet Announced',
+    tbaSectionTitle: 'Times not announced yet',
     tbaBody: "Here's who plays each stage. Pick sets now. They move onto the grid when times are published.",
     stageUnknown: 'Stage not set',
+    noDaysBody: 'The schedule has not been posted yet. Check back soon.',
+    shareGridDialogTitle: 'Share your Festie grid',
     regionLabel: 'Schedule grid',
     legendLabel: 'Timeline legend', legendSummary: 'Legend',
     legendMust: 'Must See (your pick)', legendWant: 'Want to See (your pick)', legendMaybe: 'Maybe (your pick)',
@@ -147,7 +149,10 @@ export const COPY = {
   },
   boot: { offline: 'Opening your saved plan', restoring: 'Restoring your saved data', waiting: 'Getting Festie ready' },
   /** A set card with no stage or time yet, a checklist day with no date, and the group that holds the cards for acts with no set. */
-  tba: { stage: 'Stage TBA', time: 'Time TBA', day: 'Day TBA', group: 'Stage and time TBA' },
+  tba: { stage: 'Stage TBA', time: 'Time TBA', day: 'Day TBA', group: 'Stage and time TBA',
+    /** Screen-reader label for the crew avatars on a set card. */
+    crewAlsoPicked: (n: number) => `${n} crew member${n === 1 ? '' : 's'} also picked this`,
+  },
 } as const;
 
 export const FESTIVAL_STATUS_LABEL: Record<FestivalStatus, string> = {

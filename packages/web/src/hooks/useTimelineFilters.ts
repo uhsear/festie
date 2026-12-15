@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { usePicks, useFestival } from '@festie/shared/hooks';
 import { FestivalSet, Stage } from '@festie/shared/types';
-import { setMinuteRange, artistDisplayName, getConflictingSetIds } from '@festie/shared/utils';
+import { setMinuteRange, splitDaySets, getConflictingSetIds } from '@festie/shared/utils';
 
 const SLOT_MINUTES = 15;
 
@@ -35,20 +35,10 @@ export function useTimelineFilters() {
   // Day, stage chips, My picks and search come from the shared filter.
   const allDaySets = useMemo(() => getFilteredSets(), [getFilteredSets]);
 
-  const timedSets = useMemo(() => allDaySets.filter((s: FestivalSet) => s.startTime && s.endTime), [allDaySets]);
-
-  const timelessSets = useMemo(
-    () =>
-      allDaySets
-        .filter((s: FestivalSet) => !s.startTime || !s.endTime)
-        .sort((a: FestivalSet, b: FestivalSet) =>
-          artistDisplayName(a, currentFestival?.b2bSeparator).localeCompare(
-            artistDisplayName(b, currentFestival?.b2bSeparator),
-            undefined,
-            { sensitivity: 'base' },
-          ),
-        ),
-    [allDaySets, currentFestival?.b2bSeparator],
+  // Timed sets on a stage with no column join the TBA list, so they are not drawn nowhere or counted in the time range.
+  const { timedSets, timelessSets } = useMemo(
+    () => splitDaySets(allDaySets, stages, currentFestival?.b2bSeparator),
+    [allDaySets, stages, currentFestival?.b2bSeparator],
   );
 
   // Conflict detection

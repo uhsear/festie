@@ -27,6 +27,7 @@ import {
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { useDayClashes, usePicks } from '@festie/shared/hooks';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { cellTitleLines } from '../lib/gridCellText';
 import { COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { safeStageColor } from '../lib/stageColor';
@@ -142,6 +143,20 @@ function StageColumn({
   const t = useTokens();
   const styles = useStyles();
   const gutterW = useLargeText() ? GUTTER_W_LARGE : GUTTER_W;
+  const { fontScale } = useWindowDimensions();
+  // DC11: a 28px floor keeps short sets tappable; the block clips at the next set on this stage so it never runs into it.
+  const heightOf = (s: FestivalSet) => {
+    const { start, end } = setMinuteRange(s)!;
+    const rawHeight = Math.max(ROW_HEIGHT, ((end - start) / SLOT_MINUTES) * ROW_HEIGHT);
+    const nextStart = sets.reduce((m, o) => {
+      const os = setMinuteRange(o)!.start;
+      return os > start && os < m ? os : m;
+    }, Infinity);
+    return Math.min(
+      Math.max(MIN_BLOCK_H, rawHeight - 4),
+      Math.max(12, ((nextStart - start) / SLOT_MINUTES) * ROW_HEIGHT - 4),
+    );
+  };
   const totalHeight = timeBounds.totalSlots * ROW_HEIGHT;
   // Read once at mount: a later prop change must not move a column already on screen.
   const [startY] = useState(initialScrollY);
@@ -212,21 +227,22 @@ function StageColumn({
 
         {/* Set blocks */}
         {sets.map((s) => {
-          const { start: startMin, end: endMin } = setMinuteRange(s)!;
+          const { start: startMin } = setMinuteRange(s)!;
           const top = blockTop(s, timeBounds.minMin);
-          // DC11 — enforce a 28px visual floor so block (28) + hitSlop (8+8)
-          // reaches the 44pt WCAG 2.5.5/2.5.8 touch target even for back-to-back
-          // 15-min sets; the px/min time scale still holds for sets ≥19 min.
-          const rawHeight = Math.max(ROW_HEIGHT, ((endMin - startMin) / SLOT_MINUTES) * ROW_HEIGHT);
-          // Clip the 28px floor at the next set on this stage so a short set never runs into it.
-          const nextStart = sets.reduce((m, o) => {
+          const height = heightOf(s);
+          // Grow the touch target by up to 8px a side, but never into the neighbouring block:
+          // an overlap sends the tap to the later sibling and opens the wrong set.
+          const prev = sets.reduce<FestivalSet | null>((p, o) => {
             const os = setMinuteRange(o)!.start;
-            return os > startMin && os < m ? os : m;
-          }, Infinity);
-          const height = Math.min(
-            Math.max(MIN_BLOCK_H, rawHeight - 4),
-            Math.max(12, ((nextStart - startMin) / SLOT_MINUTES) * ROW_HEIGHT - 4),
-          );
+            return os < startMin && (!p || os > setMinuteRange(p)!.start) ? o : p;
+          }, null);
+          const next = sets.reduce<FestivalSet | null>((n, o) => {
+            const os = setMinuteRange(o)!.start;
+            return os > startMin && (!n || os < setMinuteRange(n)!.start) ? o : n;
+          }, null);
+          const gapAbove = prev ? top - (blockTop(prev, timeBounds.minMin) + heightOf(prev)) : Infinity;
+          const gapBelow = next ? blockTop(next, timeBounds.minMin) - (top + height) : Infinity;
+          const slopFor = (gap: number) => Math.max(0, Math.min(8, Math.floor(gap / 2)));
           const myPick = getMyPick(s.id);
           const mark = marks.get(s.id);
           const crew = crewCountBySet.get(s.id) ?? 0;
@@ -240,7 +256,7 @@ function StageColumn({
           const label =
             `${name}, ${stage.name}, ${formatTime(s.startTime)}${s.endTime ? ` to ${formatTime(s.endTime)}` : ''}` +
             (myPick ? `, ${PRIORITY_SYMBOLS[myPick].label}` : '') +
-            (crew > 0 ? `, ${crew} crew going` : '') +
+            (crew > 0 ? `, ${COPY.tba.crewAlsoPicked(crew)}` : '') +
             (mark ? `, ${mark.text}` : '');
           return (
             <AppPressable
@@ -262,9 +278,9 @@ function StageColumn({
               onPress={() => onSetPress(s)}
               {...holdToPick(s.id, myPick)}
               activeOpacity={0.7}
-              // Short slots render at the MIN_BLOCK_H floor (28px); the 8+8
-              // vertical hitSlop lifts the effective target to 44pt (WCAG 2.5.5).
-              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+              // Short slots render at the MIN_BLOCK_H floor (28px); the vertical hitSlop lifts the
+              // target toward 44pt (WCAG 2.5.5) only where no neighbouring block is in the way.
+              hitSlop={{ top: slopFor(gapAbove), bottom: slopFor(gapBelow), left: 4, right: 4 }}
               accessibilityRole="button"
               accessibilityLabel={label}
               accessibilityActions={pickMenuItems(myPick ?? null).map((item) => ({ name: item.key, label: item.label }))}
@@ -279,7 +295,11 @@ function StageColumn({
               {mark ? <ClashHatch segments={mark.segments} height={height} color={t.colors.clash.mark} /> : null}
               {/* The badge sits beside the title, not over it: the title wraps in the space the badge leaves. */}
               <View style={styles.titleRow}>
-                <Text style={[styles.setArtist, styles.setTitle]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                <Text
+                  style={[styles.setArtist, styles.setTitle]}
+                  numberOfLines={cellTitleLines(height, Math.min(fontScale, MAX_FONT_SCALE), height > ROW_HEIGHT * 1.5)}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                >
                   {name}
                 </Text>
                 {mark || myPick ? (
@@ -660,7 +680,7 @@ export default function TimelineView({
           tap to jump); beyond that a compact "i / N" label avoids a dot row
           that would itself need to scroll. */}
       {visibleStages.length > 1 ? (
-        visibleStages.length <= 8 ? (
+        visibleStages.length <= 8 && visibleStages.length * DOT_TARGET_H <= width - t.spacing[4] * 2 ? (
           <View style={styles.dotsRow} accessibilityRole="tablist" accessibilityLabel="Stages">
             {visibleStages.map((st, i) => {
               const active = i === activePage;

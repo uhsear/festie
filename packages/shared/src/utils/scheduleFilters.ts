@@ -223,6 +223,32 @@ export function filterScheduleSets(
   });
 }
 
+/**
+ * Splits a day's sets into the ones a grid or timeline can draw and the TBA list.
+ * A timed set whose stage is not in the festival's stage list has no column, so it goes to the TBA
+ * list (grouped under "Stage not set") instead of vanishing and widening the time range.
+ * With no stages at all nothing is orphaned: the grid screens show their "No stages yet" state.
+ */
+export function splitDaySets(
+  sets: readonly FestivalSet[],
+  stages: readonly Stage[],
+  b2bSeparator?: string,
+): { timedSets: FestivalSet[]; timelessSets: FestivalSet[] } {
+  const known = new Set(stages.map((st) => st.id));
+  const timedSets: FestivalSet[] = [];
+  const timelessSets: FestivalSet[] = [];
+  for (const set of sets) {
+    const drawable = !!set.startTime && !!set.endTime && (known.size === 0 || known.has(set.stageId));
+    (drawable ? timedSets : timelessSets).push(set);
+  }
+  timelessSets.sort((a, b) =>
+    artistDisplayName(a, b2bSeparator).localeCompare(artistDisplayName(b, b2bSeparator), undefined, {
+      sensitivity: 'base',
+    }),
+  );
+  return { timedSets, timelessSets };
+}
+
 type ScheduleEmptyReason = 'search' | 'viewAs' | 'picks' | 'stages' | 'genres' | 'day';
 
 export function scheduleEmptyReason(o: {

@@ -16,6 +16,7 @@ import {
   scheduleResultsSummary,
   searchEmptyCopy,
   searchHiddenByFilters,
+  splitDaySets,
   toggleGenreFilter,
   toggleHiddenDay,
   toggleStageFilter,
@@ -320,5 +321,23 @@ describe('genre filter', () => {
       message: 'Your genre filter hides every set on this day.',
       actionLabel: 'All genres',
     });
+  });
+});
+
+describe('splitDaySets', () => {
+  const timed = (id: string, stageId: string, artist: string) =>
+    set(id, stageId, artist, { startTime: '20:00', endTime: '21:00' });
+  const day = [timed('1', 'A', 'Zed'), timed('2', 'GONE', 'Orphan'), set('3', 'B', 'Alpha'), set('4', 'A', 'Beta', { startTime: '20:00' })];
+
+  it('sends a timed set on an unknown stage to the TBA list, sorted by name', () => {
+    const r = splitDaySets(day, stages);
+    expect(ids(r.timedSets)).toEqual(['1']);
+    expect(ids(r.timelessSets)).toEqual(['3', '4', '2']);
+  });
+
+  it('keeps every timed set when the festival has no stages', () => {
+    const r = splitDaySets(day, []);
+    expect(ids(r.timedSets)).toEqual(['1', '2']);
+    expect(ids(r.timelessSets)).toEqual(['3', '4']);
   });
 });
