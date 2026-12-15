@@ -23,10 +23,6 @@ export default function IOSInstallDrawer({
       icon={<img src="/icons/icon-192.png" width={48} height={48} alt=""
         className="rounded-lg flex-shrink-0" aria-hidden="true" />}
       onCloseClick={() => onClose('close')}
-      className="lg:bottom-auto lg:inset-x-auto lg:top-1/2 lg:left-1/2
-                 lg:-translate-x-1/2 lg:-translate-y-1/2
-                 lg:w-[min(420px,calc(100vw-2rem))]
-                 lg:rounded-2xl lg:border lg:border-border-light lg:border-t-0"
     >
       <ol className="space-y-2 text-sm text-text-primary">
         <li className="flex items-center gap-3">

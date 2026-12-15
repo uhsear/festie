@@ -101,13 +101,22 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={`${failedSync.length} change${failedSync.length === 1 ? '' : 's'} couldn't sync`}
+      title={
+        failedSync.length === 0
+          ? 'Retrying your changes'
+          : `${failedSync.length} change${failedSync.length === 1 ? '' : 's'} couldn't sync`
+      }
     >
+      {failedSync.length === 0 && (
+        <p role="status" className="text-sm text-text-secondary">
+          Retrying…
+        </p>
+      )}
       <ul className="divide-y divide-border-default">
         {failedSync.map((item) => (
-          <li key={item.clientId} className="py-3 flex items-start gap-3">
+          <li key={item.clientId} className="py-3 flex flex-col min-[480px]:flex-row items-start gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-text-primary truncate" title={item.label}>
+              <p className="text-sm font-medium text-text-primary line-clamp-2 break-words" title={item.label}>
                 {item.label}
               </p>
               <p className="text-xs text-text-secondary mt-0.5">
@@ -137,6 +146,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
         ))}
       </ul>
 
+      {failedSync.length > 0 && (
       <div className="flex items-center justify-end gap-2 pt-3 border-t border-border-default">
         <button
           onClick={() => setConfirmingDismissAll(true)}
@@ -152,6 +162,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
           {retrying > 0 ? 'Retrying…' : 'Retry all'}
         </button>
       </div>
+      )}
     </Sheet>
     {/* Same copy as the mobile sheet (components/OfflineBanner.tsx): discarding unsynced edits is not undoable. */}
     <ConfirmDialog
