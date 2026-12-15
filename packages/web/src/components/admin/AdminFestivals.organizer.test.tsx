@@ -290,7 +290,7 @@ describe('AdminFestivals in organizer mode', () => {
     mockGet.mockRejectedValue(new ApiClientError('Not found', 404, 'NOT_FOUND'));
     render([org()]);
     expect(
-      await screen.findByText('This festival is not available to your account. You may have been removed from its team.'),
+      await screen.findByText("You can't open this festival"),
     ).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Back to my festivals' }).length).toBeGreaterThan(0);
   });

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { describeEngagementCount, fetchManageEngagement } from '@festie/shared/services/organizer';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { formatFestivalDate, formatTime } from '@festie/shared/utils';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 
@@ -35,15 +36,25 @@ export default function ManageInterest({ festivalId, days }: Props) {
   const names = new Map<string, { title: string; detail: string }>();
   for (const day of days ?? []) {
     for (const set of day.sets ?? []) {
-      names.set(set.id, { title: set.artist || 'Unnamed set', detail: [day.label || day.date, set.stageName, set.startTime].filter(Boolean).join(' · ') });
+      names.set(set.id, { title: set.artist || 'Unnamed set', detail: [day.label || formatFestivalDate(day.date), set.stageName, formatTime(set.startTime ?? undefined)].filter(Boolean).join(' · ') });
     }
   }
 
   const failed = interest.isError;
   const loaded = interest.data;
   const { available, minJoined, minCount, sets } = loaded ?? { available: false, minJoined: 0, minCount: 0, sets: {} };
-  // Most-picked first; a hidden count (null) sorts last.
-  const rows = Object.entries(sets).sort(([, a], [, b]) => (b.picks ?? -1) - (a.picks ?? -1));
+  // Most-picked first; a hidden count (null) sorts last. Ties go by reminders, then title, so the order holds between loads.
+  // A removed set sorts after every real one.
+  const rows = Object.entries(sets).sort(([idA, a], [idB, b]) => {
+    const known = (id: string) => (names.has(id) ? 0 : 1);
+    return (
+      known(idA) - known(idB) ||
+      (b.picks ?? -1) - (a.picks ?? -1) ||
+      (b.reminders ?? -1) - (a.reminders ?? -1) ||
+      (names.get(idA)?.title ?? '').localeCompare(names.get(idB)?.title ?? '') ||
+      idA.localeCompare(idB)
+    );
+  });
   return (
     <section aria-label="Interest" className="space-y-3 rounded-xl border border-glass-border bg-bg-card/60 p-4">
       <h3 className="type-heading text-text-primary">Interest</h3>
@@ -85,7 +96,7 @@ export default function ManageInterest({ festivalId, days }: Props) {
             <tbody>
               {(showAll ? rows : rows.slice(0, TOP_ROWS)).map(([setId, counts]) => (
                 <tr key={setId} className="border-t border-glass-border text-text-primary">
-                  <td className="py-1 pr-2">
+                  <td className="min-w-0 break-words py-1 pr-2">
                     {names.get(setId)?.title ?? 'Removed set'}
                     {names.get(setId)?.detail && <span className="block text-xs text-text-muted">{names.get(setId)?.detail}</span>}
                   </td>

@@ -12,6 +12,7 @@ import {
 import { LINEUP_SAMPLE_CSV } from '@festie/shared/utils/lineupImport';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
+import { INPUT_CLASS } from '../admin/adminStyles';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import { downloadText } from '../admin/lineupImportShared';
@@ -32,15 +33,32 @@ const CHIP_CLASS = {
   live: 'bg-accent-aqua/20 text-accent-aqua',
 } as const;
 
-const smallButton =
-  'inline-flex items-center justify-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors';
+// Live first, then waiting for review, changes requested and drafts; the newest edit leads within a group.
+const STATE_ORDER = { live: 0, review: 1, changes: 2, draft: 3 } as const;
+const SEARCH_FROM = 8;
+
+const editedOn = (iso: string) => {
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? '' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+};
+
+/** The status sentence that adds to the chip: none for a live festival (the link says it), only the date for a review. */
+const statusLine = (state: keyof typeof STATE_ORDER, text: string) =>
+  state === 'live' ? '' : state === 'review' ? text.replace(/^Waiting for review\.\s*/, '') : text;
 
 /** The festivals of the member's organizations, grouped by organization when there is more than one (plan-v3 5.1 step 6). */
 export default function ManageFestivalList({ query, organizations, onOpen, onNew, onDelete }: Props) {
   const { toast } = useToast();
   const canCreate = organizations.some((o) => o.role === 'owner' && o.status !== 'suspended');
   const canImport = organizations.some((o) => o.role !== 'viewer' && o.status !== 'suspended');
-  const festivals = (query.data ?? []).filter((f) => !f.deleted);
+  const [search, setSearch] = useState('');
+  const all = (query.data ?? []).filter((f) => !f.deleted);
+  const needle = search.trim().toLowerCase();
+  const festivals = all
+    .filter((f) => !needle || `${f.name} ${f.location}`.toLowerCase().includes(needle))
+    .map((f) => ({ f, state: organizerFestivalStatus(f).state }))
+    .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || (Date.parse(b.f.updatedAt) || 0) - (Date.parse(a.f.updatedAt) || 0))
+    .map(({ f }) => f);
   const emptyDescription = canCreate
     ? 'Create a draft to get started. Only your team and Festie can see it.'
     : organizations.some((o) => o.role === 'owner')
@@ -68,32 +86,37 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
           <button
             type="button"
             onClick={() => onOpen(festival.id)}
-            className="min-h-11 text-left type-heading text-text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+            className="min-h-11 min-w-0 break-words text-left type-heading text-text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           >
             {festival.name}
           </button>
           <span className={cn('px-2 py-0.5 rounded-full text-xs font-semibold', CHIP_CLASS[status.state])}>{status.chip}</span>
         </div>
-        {festival.location && <p className="text-sm text-text-muted">{festival.location}</p>}
-        <p className="text-sm text-text-secondary">{status.text}</p>
+        {(festival.location || editedOn(festival.updatedAt)) && (
+          <p className="text-sm text-text-muted">
+            {[festival.location, editedOn(festival.updatedAt) && `Edited ${editedOn(festival.updatedAt)}`].filter(Boolean).join(' · ')}
+          </p>
+        )}
+        {statusLine(status.state, status.text) && <p className="text-sm text-text-secondary">{statusLine(status.state, status.text)}</p>}
         <div className="flex flex-wrap items-center gap-2">
           {link && (
             <>
-              <a href={link} target="_blank" rel="noreferrer" className="text-sm text-accent-aqua underline break-all">
+              <a href={link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm text-accent-aqua underline break-all">
                 {link}
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
-              <button type="button" onClick={() => void copy(link)} className={smallButton} aria-label={`Copy link to ${festival.name}`}>
+              <Button size="sm" variant="secondary" onClick={() => void copy(link)} aria-label={`Copy link to ${festival.name}`}>
                 Copy link
-              </button>
-              <button type="button" onClick={() => setQr({ name: festival.name, link })} className={smallButton} aria-label={`Show QR code for ${festival.name}`}>
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setQr({ name: festival.name, link })} aria-label={`Show QR code for ${festival.name}`}>
                 QR code
-              </button>
+              </Button>
             </>
           )}
           {canDelete && (
-            <button type="button" onClick={() => onDelete(festival.id)} className={smallButton} aria-label={`Delete draft ${festival.name}`}>
+            <Button size="sm" variant="secondary" onClick={() => onDelete(festival.id)} aria-label={`Delete draft ${festival.name}`}>
               Delete draft
-            </button>
+            </Button>
           )}
         </div>
       </li>
@@ -133,6 +156,8 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
         cta={{ label: 'Retry', onClick: () => void query.refetch() }}
       />
     );
+  } else if (festivals.length === 0 && all.length > 0) {
+    body = <p role="status" className="text-sm text-text-muted">No festival matches that search.</p>;
   } else if (festivals.length === 0) {
     body = (
       <EmptyState
@@ -178,6 +203,9 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
             New festival
           </Button>
         </div>
+      )}
+      {all.length > SEARCH_FROM && (
+        <input aria-label="Search festivals" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search festivals" maxLength={100} className={INPUT_CLASS} />
       )}
       {body}
       {canImport && (

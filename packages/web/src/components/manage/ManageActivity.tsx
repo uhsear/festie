@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchManageActivity, type ManageActivityEntry } from '@festie/shared/services/organizer';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { auditActionLabel } from '@festie/shared/utils';
+import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 
@@ -93,16 +94,16 @@ export default function ManageActivity({ organizationId }: Props) {
         </div>
       ))}
       {entries.length > shown && (
-        <button
-          type="button"
+        <Button
+          size="sm"
+          variant="secondary"
           onClick={() => {
             setFocusFrom(shown);
             setShown((n) => n + PAGE_SIZE);
           }}
-          className="inline-flex min-h-11 items-center rounded-xl border border-glass-border px-3 text-sm text-text-primary hover:bg-bg-card"
         >
           Show older ({entries.length - shown})
-        </button>
+        </Button>
       )}
     </section>
   );

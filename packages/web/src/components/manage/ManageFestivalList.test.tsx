@@ -42,6 +42,29 @@ const renderList = (data: ManageFestival[], organizations: ManageOrganization[],
 };
 
 describe('ManageFestivalList', () => {
+  it('lists live first, then review, then drafts, and states each status once', () => {
+    renderList(
+      [
+        festival({ id: 'a', name: 'Draft Fest', updatedAt: '2026-12-01T00:00:00.000Z' }),
+        festival({ id: 'b', name: 'Live Fest', published: true, slug: 'live-fest' }),
+        festival({ id: 'c', name: 'Review Fest', publishRequestedAt: '2026-11-02T12:00:00.000Z' }),
+      ],
+      [org()],
+    );
+    const names = screen.getAllByRole('listitem').map((li) => within(li).getAllByRole('button')[0]?.textContent);
+    expect(names).toEqual(['Live Fest', 'Review Fest', 'Draft Fest']);
+    expect(screen.queryByText(/^Live at /)).toBeNull();
+    expect(screen.queryByText(/Waiting for review\./)).toBeNull();
+    expect(screen.getAllByText(/Edited/)).toHaveLength(3);
+  });
+
+  it('filters by name once the list is long', async () => {
+    const many = Array.from({ length: 9 }, (_, i) => festival({ id: `f${i}`, name: `Fest ${i}` }));
+    renderList(many, [org()]);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search festivals' }), 'Fest 7');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
   it('shows a status chip and the plain status text for each festival', () => {
     renderList(
       [
@@ -57,7 +80,7 @@ describe('ManageFestivalList', () => {
     expect(screen.getByText('Changes requested')).toBeInTheDocument();
     expect(screen.getByText('Festie asked for changes: Add a stage.')).toBeInTheDocument();
     expect(screen.getByText('Live')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /\/f\/live-fest$/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /\/f\/live-fest/ })).toBeInTheDocument();
   });
 
   it('copies the public link of a live festival', async () => {
