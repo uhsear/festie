@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   FlatList,
   AppState,
   useWindowDimensions,
@@ -694,7 +693,7 @@ export default function TimelineView({
               const active = i === activePage;
               const live = liveStageIds.has(st.id);
               return (
-                <TouchableOpacity
+                <AppPressable
                   key={st.id}
                   onPress={() => jumpToStage(i)}
                   style={styles.dotTarget}
@@ -709,7 +708,7 @@ export default function TimelineView({
                       live && { backgroundColor: t.colors.live.fill },
                     ]}
                   />
-                </TouchableOpacity>
+                </AppPressable>
               );
             })}
           </View>
@@ -723,7 +722,7 @@ export default function TimelineView({
       ) : null}
 
       {nowIndicator !== null ? (
-        <TouchableOpacity
+        <AppPressable
           // DC19 — aqua per the accent rule (coral is reserved for danger/SOS);
           // jumping to now is a primary navigation action. Dark ink on the aqua
           // fill keeps AA contrast (text.onLightAccent).
@@ -735,7 +734,7 @@ export default function TimelineView({
         >
           <Ionicons name={CONCEPT_IONICON.jumpToNow} size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
           <Text style={styles.fabText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.jumpToNow.label}</Text>
-        </TouchableOpacity>
+        </AppPressable>
       ) : null}
     </View>
   );

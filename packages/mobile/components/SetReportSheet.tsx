@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Linking, ScrollView, Text, TextInput } from 'react-native';
+import { Alert, Linking, ScrollView, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, MODERATION_COPY, SUPPORT_EMAIL } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -10,6 +10,7 @@ import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTo
 import AppPressable from './AppPressable';
 import Button from './Button';
 import SheetShell from './SheetShell';
+import TextField from './TextField';
 
 interface SetReportSheetProps {
   visible: boolean;
@@ -78,12 +79,10 @@ export default function SetReportSheet({ visible, festivalId, setId, setName, on
           </AppPressable>
         ))}
         <Text style={styles.legend} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.detailsLabel}</Text>
-        <TextInput
-          style={styles.input}
+        <TextField
           value={details}
           onChangeText={setDetails}
           placeholder={MODERATION_COPY.setDetailsPlaceholder}
-          placeholderTextColor={t.colors.text.placeholder}
           maxLength={REPORT_DETAILS_MAX}
           multiline
           accessibilityLabel={MODERATION_COPY.detailsLabel}
@@ -125,18 +124,6 @@ const useStyles = makeStyles((t) => ({
   },
   rowSelected: { borderColor: t.colors.accent.aqua },
   rowText: { flex: 1, ...typeStyle('body'), color: t.colors.text.primary },
-  input: {
-    minHeight: 96,
-    textAlignVertical: 'top',
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    backgroundColor: t.colors.bg.input,
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
   linkHit: { minHeight: 48, justifyContent: 'center' },
   link: { ...typeStyle('caption'), color: t.colors.accent.aqua },
 }));

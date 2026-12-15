@@ -20,7 +20,6 @@ const FIELD_STYLES: Record<string, string[]> = {
   'components/CrewRides.tsx': ['input'],
   'components/CrewMeetingPoints.tsx': ['input'],
   'components/RatingButtons.tsx': ['memoryInput'],
-  'components/SetReportSheet.tsx': ['input'],
   'components/crew/MemberSafetySheet.tsx': ['input'],
 };
 
