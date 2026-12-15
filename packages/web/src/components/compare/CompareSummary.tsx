@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   fmtZonedClock,
@@ -15,6 +15,29 @@ interface CompareSummaryProps {
   split: CrewSplit[];
   together: CrewTogether[];
   timeZone: string | undefined;
+}
+
+const LIMIT = 3;
+
+/** Shows the first few entries of a long list, with a disclosure for the rest. */
+function Limited<T>({ items, label, children }: { items: T[]; label: string; children: (shown: T[]) => React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const capped = items.length > LIMIT;
+  return (
+    <>
+      {children(capped && !open ? items.slice(0, LIMIT) : items)}
+      {capped && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-accent-aqua underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+        >
+          {open ? `Show fewer ${label}` : `Show all ${items.length} ${label}`}
+        </button>
+      )}
+    </>
+  );
 }
 
 /**
@@ -47,17 +70,21 @@ export default function CompareSummary({ columns, freeTogether, split, together,
         <div>
           <h2 className="text-sm font-bold text-text-primary">Free together</h2>
           <p className="text-xs text-text-muted mt-0.5">Nobody in the crew has a pick then.</p>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {freeTogether.map((slot) => (
-              <li
-                key={slot.startMs}
-                className="rounded-full bg-[var(--color-overlay-2)] border border-border-light px-3 py-1 text-xs font-semibold text-text-primary"
-              >
-                {fmtZonedClock(slot.startMs, timeZone)} – {fmtZonedClock(slot.endMs, timeZone)} ·{' '}
-                {formatGapLength(slot.minutes)}
-              </li>
-            ))}
-          </ul>
+          <Limited items={freeTogether} label="free times">
+            {(shown) => (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {shown.map((slot) => (
+                  <li
+                    key={slot.startMs}
+                    className="rounded-full bg-[var(--color-overlay-2)] border border-border-light px-3 py-1 text-xs font-semibold text-text-primary"
+                  >
+                    {fmtZonedClock(slot.startMs, timeZone)} – {fmtZonedClock(slot.endMs, timeZone)} ·{' '}
+                    {formatGapLength(slot.minutes)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Limited>
           <Link
             to="/crew"
             search={{ tab: 'find' }}
@@ -72,22 +99,26 @@ export default function CompareSummary({ columns, freeTogether, split, together,
         <div>
           <h2 className="text-sm font-bold text-text-primary">Split</h2>
           <p className="text-xs text-text-muted mt-0.5">The crew picked different sets at the same time.</p>
-          <ul className="mt-2 space-y-2">
-            {split.map((s) => (
-              <li key={s.startMs} className="text-xs text-text-secondary">
-                <span className="font-semibold text-text-primary">
-                  {fmtZonedClock(s.startMs, timeZone)} – {fmtZonedClock(s.endMs, timeZone)}
-                </span>
-                <ul className="mt-0.5">
-                  {s.sides.map((side) => (
-                    <li key={side.set.id}>
-                      <ArtistName set={side.set} />: {names(side.memberIds)}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
+          <Limited items={split} label="splits">
+            {(shown) => (
+              <ul className="mt-2 space-y-2">
+                {shown.map((s) => (
+                  <li key={s.startMs} className="text-xs text-text-secondary">
+                    <span className="font-semibold text-text-primary">
+                      {fmtZonedClock(s.startMs, timeZone)} – {fmtZonedClock(s.endMs, timeZone)}
+                    </span>
+                    <ul className="mt-0.5">
+                      {s.sides.map((side) => (
+                        <li key={side.set.id}>
+                          <ArtistName set={side.set} />: {names(side.memberIds)}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Limited>
         </div>
       )}
 
@@ -95,16 +126,20 @@ export default function CompareSummary({ columns, freeTogether, split, together,
         <div>
           <h2 className="text-sm font-bold text-text-primary">Together</h2>
           <p className="text-xs text-text-muted mt-0.5">Sets you can see as a group, with no clash.</p>
-          <ul className="mt-2 space-y-1">
-            {together.map((t) => (
-              <li key={t.set.id} className="text-xs text-text-secondary">
-                <span className="font-semibold text-text-primary">
-                  <ArtistName set={t.set} />
-                </span> ·{' '}
-                {fmtZonedClock(t.startMs, timeZone)} · {names(t.memberIds)}
-              </li>
-            ))}
-          </ul>
+          <Limited items={together} label="sets">
+            {(shown) => (
+              <ul className="mt-2 space-y-1">
+                {shown.map((t) => (
+                  <li key={t.set.id} className="text-xs text-text-secondary">
+                    <span className="font-semibold text-text-primary">
+                      <ArtistName set={t.set} />
+                    </span> ·{' '}
+                    {fmtZonedClock(t.startMs, timeZone)} · {names(t.memberIds)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Limited>
         </div>
       )}
     </section>

@@ -141,6 +141,27 @@ describe('FriendPicksView', () => {
     await waitFor(() => expect(restorePicks).toHaveBeenCalledWith({ s1: undefined, s3: undefined }));
   });
 
+  it('explains the pre-ticked picks in the header, before the list', async () => {
+    renderView();
+    const hint = await screen.findByText(/Their Must See picks are ticked/);
+    expect(hint.closest('header')).not.toBeNull();
+  });
+
+  it('names the friend, not "Them", in the row marks, and adds no per-day landmarks', async () => {
+    renderView();
+    await screen.findByText('1 in common · 2 only alice · 0 only you');
+    expect(screen.queryByText(/Them:/)).toBeNull();
+    expect(screen.getAllByText(/alice: /).length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
+  });
+
+  it('moves focus to the add heading after a successful add', async () => {
+    renderView();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 to my plan' }));
+    await waitFor(() => expect(toastUndo).toHaveBeenCalled());
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Add their picks to your plan' }));
+  });
+
   it('keeps a disabled Add button once nothing is ticked, so focus has a target', async () => {
     renderView();
     fireEvent.click(await screen.findByRole('button', { name: 'Add 1 to my plan' }));

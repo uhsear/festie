@@ -43,7 +43,7 @@ describe('crew compare source guards', () => {
     expect(src.slice(src.indexOf('if (alone)'))).toContain('{dayChips}');
   });
   it('pick cells are accessible units', () => {
-    expect(read('app/crew-compare.tsx')).toMatch(/style=\{styles\.cell\}[\s\S]{0,160}accessible=\{!!p\}/);
+    expect(read('app/crew-compare.tsx')).toMatch(/style=\{\[styles\.cell, \{ width: cellW \}\]\}[\s\S]{0,160}accessible=\{!!p\}/);
   });
   it('the crew full notice shows in the members invite bar and the join consent line hides when full', () => {
     expect(read('components/crew/CrewMembersTab.tsx')).toContain('crewCopy.inviteCrewFull(isOwner)');
@@ -93,7 +93,7 @@ describe('crew compare design round 3', () => {
   it('pins the column header row and drives it from the grid scroll', () => {
     const src = read('app/crew-compare.tsx');
     expect(src).toContain('stickyHeaderIndices={[1]}');
-    expect(src).toContain('headerScrollRef.current?.scrollTo');
+    expect(src).toContain('Animated.multiply(scrollX, -1)');
   });
   it('draws Must as an outline, not a coral fill', () => {
     expect(read('app/crew-compare.tsx')).toMatch(/p === 'must'\s+\? 'transparent'/);
@@ -114,5 +114,28 @@ describe('crew compare design sweep round 4', () => {
     const fp = read('app/friend-picks.tsx');
     expect(fp).toContain("flexWrap: 'wrap'");
     expect(fp).toContain('{ borderColor: stageTextColor }');
+  });
+});
+
+describe('crew compare design sweep round 5', () => {
+  const src = read('app/crew-compare.tsx');
+  it('moves the header with a native-driven scroll value, not a JS scrollTo', () => {
+    expect(src).toContain('useNativeDriver: true');
+    expect(src).toContain('<Animated.ScrollView');
+    expect(src).not.toContain('headerScrollRef');
+  });
+  it('hands screen-reader focus to the new pick cell after Add', () => {
+    expect(src).toContain('AccessibilityInfo.setAccessibilityFocus');
+    expect(src).toContain('findNodeHandle(node)');
+    expect(src).toContain('pendingFocus.current = cellKey');
+  });
+  it('scales the cell width with the font scale and keeps pill text on one line', () => {
+    expect(src).toContain('CELL_W * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE)');
+    expect(src).toMatch(/styles\.pillText[\s\S]{0,120}numberOfLines=\{1\}/);
+  });
+  it('caps the summary lists behind an expandable disclosure', () => {
+    const summary = read('components/CrewCompareSummary.tsx');
+    expect(summary).toContain('const LIMIT = 3');
+    expect(summary).toContain('accessibilityState={{ expanded: open }}');
   });
 });

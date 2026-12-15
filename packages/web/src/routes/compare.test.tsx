@@ -89,6 +89,32 @@ beforeEach(() => {
 });
 
 describe('CompareView', () => {
+  it('points an empty day at the day selector and offers Refresh', () => {
+    mocks.compare.mockReturnValue({ ...mocks.compare(), rows: [] });
+    render(<CompareView />);
+    expect(screen.getByText(/Switch days or have your crew add picks/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(mocks.refresh).toHaveBeenCalled();
+  });
+
+  it('hints at sideways scrolling only with more than two columns', () => {
+    const base = mocks.compare();
+    const { unmount } = render(<CompareView />);
+    expect(screen.queryByText('Swipe the grid sideways for more members.')).not.toBeInTheDocument();
+    unmount();
+    mocks.compare.mockReturnValue({
+      ...base,
+      columns: [...base.columns, { profileId: 'p3', userId: 'u3', name: 'Cy', isMe: false, color: 'x' }],
+    });
+    render(<CompareView />);
+    expect(screen.getByText('Swipe the grid sideways for more members.')).toBeInTheDocument();
+  });
+
+  it('makes the picks table its own two-axis scroller so the header pins', () => {
+    render(<CompareView />);
+    expect(screen.getByRole('region', { name: 'Crew picks by set' }).className).toMatch(/\boverflow-auto\b.*\bmax-h-/);
+  });
+
   it('tells a solo crew to wait for crewmates instead of showing an empty grid', () => {
     mocks.compare.mockReturnValue({ ...mocks.compare(), rows: [], alone: true });
     render(<CompareView />);
