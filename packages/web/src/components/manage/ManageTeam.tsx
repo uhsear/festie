@@ -117,7 +117,7 @@ export default function ManageTeam({ organization }: Props) {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h2 className="type-heading text-text-primary">{data.displayName || data.name}</h2>
+        <h3 className="type-heading text-text-primary">{data.displayName || data.name}</h3>
         <p className="text-sm text-text-secondary">
           {data.role === 'owner'
             ? 'You are an owner.'
@@ -138,12 +138,17 @@ export default function ManageTeam({ organization }: Props) {
 
       <section aria-label="Organization" className="space-y-3">
         <h3 className="type-label text-text-primary">Organization</h3>
-        <ManageOrgProfile key={`${data.name}|${data.displayName}|${data.contactEmail}|${data.website}`} organization={data} canEdit={isOwner && !suspended} />
+        <ManageOrgProfile organization={data} canEdit={isOwner && !suspended} />
         <p className="text-xs text-text-muted">{describeUpload(data.upload)}</p>
       </section>
 
       <section aria-label="Members" className="space-y-3">
         <h3 className="type-label text-text-primary">Members ({data.members.length})</h3>
+        <ul id="member-roles" className="list-none space-y-0.5 p-0 text-xs text-text-muted">
+          {(Object.keys(ROLE_TEXT) as OrgRole[]).map((r) => (
+            <li key={r}>{ROLE_TEXT[r]}</li>
+          ))}
+        </ul>
         <ul className="list-none space-y-2 p-0">
           {data.members.map((m) => {
             const label = m.name ?? m.email ?? 'A teammate';
@@ -154,7 +159,7 @@ export default function ManageTeam({ organization }: Props) {
                   <p className="break-all text-sm text-text-primary">{label}</p>
                   {m.name && m.email && <p className="break-all text-xs text-text-muted">{m.email}</p>}
                   <p className="text-xs text-text-muted">
-                    <span title={ROLE_TEXT[m.role]} className="rounded-full border border-glass-border px-2 py-0.5 text-text-secondary">
+                    <span className="rounded-full border border-glass-border px-2 py-0.5 text-text-secondary">
                       {ROLE_LABEL[m.role]}
                     </span>{' '}
                     Added by {m.addedBy}.{m.active ? '' : ' Not active yet.'}
@@ -250,7 +255,7 @@ export default function ManageTeam({ organization }: Props) {
             </label>
             <label className="flex flex-col gap-1 text-xs text-text-muted">
               Role
-              <select value={role} onChange={(e) => setRole(e.target.value as OrgRole)} aria-describedby="add-member-roles" className={`${INPUT_CLASS} min-h-11`}>
+              <select value={role} onChange={(e) => setRole(e.target.value as OrgRole)} aria-describedby="member-roles" className={`${INPUT_CLASS} min-h-11`}>
                 {ROLES.map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.label}
@@ -262,11 +267,6 @@ export default function ManageTeam({ organization }: Props) {
               Add member
             </button>
           </form>
-        )}
-        {canManage && (
-          <p id="add-member-roles" className="text-xs text-text-muted">
-            Editors can change festivals. Viewers can look but not change. Only owners manage the team.
-          </p>
         )}
         {isOwner && data.status === 'pending' && (
           <p className="text-sm text-text-muted">Adding people unlocks when Festie approves your organization.</p>

@@ -8,12 +8,14 @@ import LoadingState from '../ui/LoadingState';
 interface SetLike {
   id: string;
   artist?: string;
+  stageName?: string | null;
+  startTime?: string | null;
 }
 
 interface Props {
   festivalId: string;
   /** The festival's days, only to name the sets by artist. */
-  days?: Array<{ sets?: SetLike[] }>;
+  days?: Array<{ label?: string; date?: string; sets?: SetLike[] }>;
 }
 
 const TOP_ROWS = 20;
@@ -29,27 +31,32 @@ export default function ManageInterest({ festivalId, days }: Props) {
     queryFn: () => fetchManageEngagement(festivalId),
     retry: false,
   });
-  const names = new Map<string, string>();
-  for (const day of days ?? []) for (const set of day.sets ?? []) names.set(set.id, set.artist || 'Unnamed set');
-
-  if (interest.isPending) return <LoadingState label="Loading interest…" />;
-  if (interest.isError) {
-    return (
-      <EmptyState
-        illustration="loadError"
-        title="Couldn't load interest"
-        description={mapErrorToUserMessage(interest.error, 'Check your connection, then try again.')}
-        cta={{ label: 'Retry', onClick: () => void interest.refetch() }}
-      />
-    );
+  // The day, stage and start time tell apart the same artist on two days or stages.
+  const names = new Map<string, { title: string; detail: string }>();
+  for (const day of days ?? []) {
+    for (const set of day.sets ?? []) {
+      names.set(set.id, { title: set.artist || 'Unnamed set', detail: [day.label || day.date, set.stageName, set.startTime].filter(Boolean).join(' · ') });
+    }
   }
-  const { available, minJoined, minCount, sets } = interest.data;
+
+  const failed = interest.isError;
+  const loaded = interest.data;
+  const { available, minJoined, minCount, sets } = loaded ?? { available: false, minJoined: 0, minCount: 0, sets: {} };
   // Most-picked first; a hidden count (null) sorts last.
   const rows = Object.entries(sets).sort(([, a], [, b]) => (b.picks ?? -1) - (a.picks ?? -1));
   return (
     <section aria-label="Interest" className="space-y-3 rounded-xl border border-glass-border bg-bg-card/60 p-4">
       <h3 className="type-heading text-text-primary">Interest</h3>
-      {!available ? (
+      {interest.isPending ? (
+        <LoadingState label="Loading interest…" />
+      ) : failed ? (
+        <EmptyState
+          illustration="loadError"
+          title="Couldn't load interest"
+          description={mapErrorToUserMessage(interest.error, 'Check your connection, then try again.')}
+          cta={{ label: 'Retry', onClick: () => void interest.refetch() }}
+        />
+      ) : !available ? (
         <p className="text-sm text-text-muted">
           Counts show once {minJoined} people have joined this festival. This protects the people who joined.
         </p>
@@ -75,7 +82,10 @@ export default function ManageInterest({ festivalId, days }: Props) {
             <tbody>
               {(showAll ? rows : rows.slice(0, TOP_ROWS)).map(([setId, counts]) => (
                 <tr key={setId} className="border-t border-glass-border text-text-primary">
-                  <td className="py-1 pr-2">{names.get(setId) ?? 'Removed set'}</td>
+                  <td className="py-1 pr-2">
+                    {names.get(setId)?.title ?? 'Removed set'}
+                    {names.get(setId)?.detail && <span className="block text-xs text-text-muted">{names.get(setId)?.detail}</span>}
+                  </td>
                   <td className="py-1 pr-2 text-right tabular-nums">{describeEngagementCount(counts.picks, minCount)}</td>
                   <td className="py-1 text-right tabular-nums">{describeEngagementCount(counts.reminders, minCount)}</td>
                 </tr>

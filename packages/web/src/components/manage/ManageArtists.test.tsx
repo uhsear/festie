@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ManageOrganization } from '@festie/shared/services/organizer';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
+import { ApiClientError } from '@festie/shared/services/api';
 import ManageArtists from './ManageArtists';
 
 const toast = vi.fn();
@@ -36,7 +37,9 @@ beforeEach(() => {
 describe('ManageArtists', () => {
   it('lists artists and the status and note of each suggestion', async () => {
     render(org());
-    expect(await screen.findByText('Avello: Rejected (sent Dec 1)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Changes you sent to Festie' })).toBeInTheDocument();
+    expect(await screen.findByText('Rejected')).toBeInTheDocument();
+    expect(screen.getByText(/\(sent Dec 1\)/)).toBeInTheDocument();
     expect(screen.getByText('Festie says: Wrong page')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Edit Avello' })).toBeEnabled();
   });
@@ -104,5 +107,58 @@ describe('ManageArtists', () => {
     expect(await screen.findByRole('button', { name: 'Edit Avello' })).toBeDisabled();
     expect(within(screen.getByRole('form', { name: 'Create an artist' })).getByLabelText('Name')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled();
+  });
+
+  it('asks before discarding a changed edit form, and closes an untouched one at once', async () => {
+    render(org());
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('Add a link')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Avello' }));
+    await userEvent.type(screen.getByLabelText('Add a link'), 'https://x.example');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText('Discard changes?')).toBeInTheDocument();
+    expect(screen.getByLabelText('Add a link')).toHaveValue('https://x.example');
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(screen.queryByLabelText('Add a link')).not.toBeInTheDocument());
+  });
+
+  it('keeps the draft on the fresh row after a stale-update conflict that carries the current artist', async () => {
+    mockPatch.mockRejectedValue(new ApiClientError('conflict', 409, 'ARTIST_CHANGED', null, false, { artist: { ...artist, updatedAt: '2026-12-05T00:00:00.000Z' } }));
+    render(org());
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
+    await userEvent.type(screen.getByLabelText('Add a link'), 'https://x.example');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('Someone changed this artist'), 'warning'));
+    expect(screen.getByLabelText('Add a link')).toHaveValue('https://x.example');
+    mockPatch.mockResolvedValue({ status: 'saved', festivalsUpdated: 1 });
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mockPatch).toHaveBeenLastCalledWith('/manage/artists/a1', expect.objectContaining({ expectedUpdatedAt: '2026-12-05T00:00:00.000Z' })));
+  });
+
+  it('shows the label on its own line so same-name artists differ', async () => {
+    mockGet.mockImplementation(async (path: string) => (path.startsWith('/manage/artists/suggestions') ? { suggestions: [] } : { artists: [{ ...artist, label: 'NL' }] }));
+    render(org());
+    expect(await screen.findByText('NL')).toBeInTheDocument();
+  });
+
+  it('fills the create name, focuses it, and gives a pick row a search button', async () => {
+    mockPost.mockResolvedValue({
+      results: [
+        { name: 'Fresh', outcome: 'new', candidates: [] },
+        { name: 'Avello', outcome: 'pick', candidates: [artist, { ...artist, id: 'a9', label: 'NL' }] },
+      ],
+    });
+    render(org());
+    await userEvent.type(await screen.findByLabelText('Artist names, one per line'), 'Fresh{enter}Avello');
+    await userEvent.click(screen.getByRole('button', { name: 'Match' }));
+    expect(await screen.findByText('2 matched, 1 new')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Create Fresh' }));
+    const nameInput = within(screen.getByRole('form', { name: 'Create an artist' })).getByLabelText('Name');
+    expect(nameInput).toHaveValue('Fresh');
+    expect(nameInput).toHaveFocus();
+    expect(toast).toHaveBeenCalledWith('Name filled in below.', 'info');
+    await userEvent.click(screen.getByRole('button', { name: 'Search Avello' }));
+    expect(screen.getByLabelText('Search artists')).toHaveValue('Avello');
   });
 });

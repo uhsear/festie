@@ -96,9 +96,9 @@ describe('/manage', () => {
     );
     render();
     await userEvent.click(await screen.findByRole('button', { name: 'Activity' }));
-    expect(screen.getByRole('button', { name: 'Activity' })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.selectOptions(screen.getByLabelText('Team and new festivals for'), 'o2');
-    expect(screen.getByRole('button', { name: 'Festivals' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Activity' })).toHaveAttribute('aria-current', 'page');
+    await userEvent.selectOptions(screen.getByLabelText('Organization'), 'o2');
+    expect(screen.getByRole('button', { name: 'Festivals' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('button', { name: 'Activity' })).not.toBeInTheDocument();
   });
 
@@ -111,7 +111,7 @@ describe('/manage', () => {
     mockGet.mockImplementation((path: string) => Promise.resolve(path === '/manage/me' ? me('editor') : []));
     await act(() => client.invalidateQueries({ queryKey: ['manage', 'me'] }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Activity' })).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Festivals' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Festivals' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('offers Retry when the organizations cannot load', async () => {
