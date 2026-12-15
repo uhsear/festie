@@ -205,6 +205,32 @@ describe('RatePage', () => {
     expect(screen.getByText('Artist A')).toBeInTheDocument();
   });
 
+  it('Back to a set marked Saw it shows its rating buttons again', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Saw it' }));
+    fireEvent.click(screen.getByText('rate-five'));
+    await screen.findByText('Artist B');
+    expect(screen.queryByText('rate-five')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('button', { name: 'Saw it' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('rate-five')).toBeInTheDocument();
+  });
+
+  it('Back to a set marked Missed it keeps it marked', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Missed it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('button', { name: 'Missed it' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('moves focus into the rating group on Saw it, and gives the progress bar a spoken value', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Saw it' }));
+    expect(screen.getByText('rate-five')).toHaveFocus();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '1 of 2');
+    expect(screen.getByText('1 of 2')).not.toHaveAttribute('aria-live');
+  });
+
   it('moves focus to the finished heading when the queue ends', async () => {
     renderPage();
     await screen.findByText('Artist A');

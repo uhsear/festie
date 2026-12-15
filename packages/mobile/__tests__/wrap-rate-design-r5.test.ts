@@ -1,0 +1,42 @@
+import { describe, it, expect } from 'vitest';
+import { read } from './read-source';
+
+describe('wrap and rate design sweep round 5 source guards', () => {
+  const wrap = read('app/wrap.tsx');
+  const rate = read('app/rate.tsx');
+  const crewPoster = read('components/CrewWrapPoster.tsx');
+  const cardPoster = read('components/wrap/WrapCardPoster.tsx');
+
+  it('rate remembers seen and missed per set, scrolls to the top and announces both steps', () => {
+    expect(rate).toContain('Record<string, boolean>');
+    expect(rate).not.toContain('seenId');
+    expect(rate).toContain('scrollTo({ y: 0, animated: false })');
+    expect(rate).toContain("announceForAccessibility('Rate it')");
+    expect(rate).toContain("announceForAccessibility('Saved, next set')");
+    expect(rate).toContain('text: `${index + 1} of ${data.sets.length}`');
+  });
+
+  it('rate puts Back left and Skip right in one row', () => {
+    expect(rate.indexOf('label="Back"')).toBeLessThan(rate.indexOf('label="Skip"'));
+    expect(rate).toContain('styles.navRow');
+  });
+
+  it('wrap names the load failure and keys the crew tab by crew and festival', () => {
+    expect(wrap).toContain('mapErrorToUserMessage');
+    expect(wrap).not.toMatch(/setError\((true|false)\)/);
+    expect(wrap).toContain("key={`${data?.crew?.id ?? 'none'}|${festivalId}`}");
+  });
+
+  it('Show all toggles report expanded and return to the section heading', () => {
+    expect(wrap.match(/accessibilityState=\{\{ expanded: showAll(Rated|Sets) \}\}/g)).toHaveLength(2);
+    expect(wrap.match(/\.scrollTo\(\{ y: (ratedListY\b|seenListY\.current)/g)).toHaveLength(2);
+  });
+
+  it('crew poster says pick, and the card poster keeps both the rating glyph and the badge', () => {
+    expect(crewPoster).toContain('shared pick');
+    expect(crewPoster).not.toMatch(/favorite/i);
+    expect(cardPoster).toContain('{row.rating ? <Ionicons');
+    expect(cardPoster).toContain('{row.badge ? <Text');
+    expect(cardPoster).toContain('borderRadius: 24');
+  });
+});

@@ -46,9 +46,11 @@ const cardTitle = (card: WrapCard) => `${card.kicker.charAt(0)}${card.kicker.sli
 export default function WrapCarousel({ cards, festivalName, byline, sharing, onShare }: Props) {
   const reduceMotion = useReducedMotion();
   const listRef = useRef<HTMLDivElement>(null);
-  const [index, setIndex] = useState(0);
+  const [rawIndex, setIndex] = useState(0);
   const [reachedEnd, setReachedEnd] = useState(false);
   const [layout, setLayout] = useState({ desktop: false, width: 270 });
+  // A refetch can shrink the list under the saved index; clamp so the title and share read a real card.
+  const index = Math.min(rawIndex, cards.length - 1);
   const cardRefs = useMemo(() => cards.map(() => createRef<HTMLDivElement>()), [cards]);
 
   useLayoutEffect(() => {

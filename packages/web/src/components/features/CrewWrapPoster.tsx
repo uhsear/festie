@@ -42,7 +42,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
           value={topOverlap ? `${topOverlap.aName} + ${topOverlap.bName}` : 'Rate more sets together'}
           sub={
             topOverlap
-              ? `${topOverlap.shared} shared favorite${topOverlap.shared === 1 ? '' : 's'}` +
+              ? `${topOverlap.shared} shared pick${topOverlap.shared === 1 ? '' : 's'}` +
                 (topOverlap.sharedSets.length ? ` · ${topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')
               : undefined
           }

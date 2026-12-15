@@ -14,9 +14,9 @@ describe('wrap and rate design sweep round 3 source guards', () => {
     expect(wrap).toContain('wrap.setsSeenTogether.slice(0, RATED_PREVIEW_ROWS)');
   });
 
-  it('copy avoids "favourite" and the bare "loved it" count', () => {
+  it('copy avoids "favourite" and uses the shared top-rated count', () => {
     expect(wrap).not.toMatch(/favourite/i);
-    expect(wrap).toContain('of you loved it');
+    expect(wrap).toContain('lovedByLabel(set.count)');
   });
 
   it('share buttons report busy and main titles are headings', () => {

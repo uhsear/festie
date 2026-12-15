@@ -1,7 +1,7 @@
 /**
  * What the crew wrap poster says. Money is opt-in: with it off, no string in
  * the result holds an amount, and the biggest-spender spotlight is replaced by
- * the crew's favorite set.
+ * the crew's top set.
  */
 import type { CrewWrapData, CrewWrapSeenTogether } from '../types/crewWrap';
 import { formatAmount } from './money';
@@ -19,8 +19,9 @@ interface CrewPosterContent {
  */
 const SEEN_TOGETHER_ROWS = 3;
 
-/** The loved-it count, worded once for the poster rows, the spotlight and the on-screen list. */
-export const lovedByLabel = (count: number): string => `${count} of you loved it`;
+/** The top-rated count, worded once for the poster rows, the spotlight and the on-screen list. */
+export const lovedByLabel = (count: number): string =>
+  count === 1 ? 'One of you rated it highly' : `${count} of you rated it highly`;
 
 export function crewPosterContent(wrap: CrewWrapData, { showMoney }: { showMoney: boolean }): CrewPosterContent {
   const stats = [
@@ -48,11 +49,11 @@ export function crewPosterContent(wrap: CrewWrapData, { showMoney }: { showMoney
     dominant,
     spotlight: favorite
       ? {
-          label: 'Crew favorite',
+          label: 'Crew top set',
           value: favorite.artist ?? 'A set you all loved',
           sub: lovedByLabel(favorite.count),
         }
-      : { label: 'Crew favorite', value: 'Rate sets together to find yours' },
+      : { label: 'Crew top set', value: 'Rate sets together to find yours' },
     stats,
     seenTogether: wrap.setsSeenTogether.slice(1, 1 + SEEN_TOGETHER_ROWS),
   };

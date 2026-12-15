@@ -6,7 +6,7 @@ describe('wrap and rate design sweep round 2 source guards', () => {
   const rate = read('app/rate.tsx');
 
   it('crew wrap shows the skeleton, not the error state, before its first fetch starts', () => {
-    expect(wrap).toContain('if (!wrap && !error)');
+    expect(wrap).toContain('if (!wrap && error === null)');
   });
 
   it('crew wrap leaves out results it does not have and tells an empty crew what to do', () => {
