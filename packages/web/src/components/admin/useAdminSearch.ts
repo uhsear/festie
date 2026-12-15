@@ -5,7 +5,7 @@ export const ADMIN_TABS = ['dashboard', 'festivals', 'users', 'crews', 'audit', 
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
 const ADMIN_VIEWS = ['edit', 'map', 'import'] as const;
-const ADMIN_SECTIONS = ['artists'] as const;
+export const ADMIN_SECTIONS = ['organizations', 'review', 'held', 'artists'] as const;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
 
 export type AdminSearch = {
@@ -13,10 +13,12 @@ export type AdminSearch = {
   festival?: string;
   view?: (typeof ADMIN_VIEWS)[number];
   q?: string;
-  /** Opens the Artist suggestions section of the Organizations tab. */
+  /** Section of the Organizations tab; omitted for the organization list. */
   section?: (typeof ADMIN_SECTIONS)[number];
   /** T35 user detail deep link. */
   user?: string;
+  /** Organization detail deep link on the Organizations tab. */
+  org?: string;
   /** T35 preview deep link. */
   preview?: string;
 };
@@ -30,6 +32,7 @@ export function parseAdminSearch(raw: Record<string, unknown>): AdminSearch {
   const section = ADMIN_SECTIONS.find((v) => v === raw.section);
   const festival = asId(raw.festival);
   const user = asId(raw.user);
+  const org = asId(raw.org);
   const preview = asId(raw.preview);
   const q = typeof raw.q === 'string' ? raw.q.trim() : '';
   return {
@@ -39,6 +42,7 @@ export function parseAdminSearch(raw: Record<string, unknown>): AdminSearch {
     ...(q && q.length <= 200 && { q }),
     ...(section && { section }),
     ...(user && { user }),
+    ...(org && { org }),
     ...(preview && { preview }),
   };
 }

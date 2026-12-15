@@ -609,6 +609,7 @@ const useStyles = makeStyles((t) => ({
     maxWidth: 600,
     alignSelf: 'stretch',
     marginHorizontal: t.spacing[4],
+    marginTop: t.spacing[2],
     marginBottom: t.spacing[2],
   },
   bannerOk: {

@@ -14,16 +14,17 @@ import {
 import { useToast } from '../../lib/toastContext';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import EmptyState from '../ui/EmptyState';
+import SegmentedTablist from '../ui/SegmentedTablist';
 import LoadingState from '../ui/LoadingState';
 import { cn } from '../../lib/utils';
 import { INPUT_CLASS } from './adminStyles';
 import { adminKeys, useOrganizations, useReviewQueue } from './adminQueries';
-import { useAdminSearch } from './useAdminSearch';
+import { useAdminSearch, type AdminSearch } from './useAdminSearch';
 import AdminOrganizationDetail from './AdminOrganizationDetail';
 import AdminReviewQueue from './AdminReviewQueue';
 import AdminArtistSuggestions from './AdminArtistSuggestions';
 
-type Section = 'organizations' | 'review' | 'held' | 'artists';
+type Section = NonNullable<AdminSearch['section']>;
 
 const STATUS_FILTERS = [
   { value: '', label: 'All organizations' },
@@ -58,13 +59,14 @@ export default function AdminOrganizations() {
   const { askPassword, reauthDialog } = useReauthPrompt();
   const orgs = useOrganizations();
   const queue = useReviewQueue();
-  const [{ section: linkedSection }] = useAdminSearch();
-  const [section, setSection] = useState<Section>(linkedSection ?? 'organizations');
-  // The palette changes the link while this tab is already mounted, so follow it.
-  useEffect(() => {
-    if (linkedSection) setSection(linkedSection);
-  }, [linkedSection]);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // Section and open organization live in the URL, so Back closes the detail and a reload or shared link keeps them.
+  const [{ section: linkedSection, org: openId }, setAdminSearch] = useAdminSearch();
+  const section: Section = linkedSection ?? 'organizations';
+  const goTo = (next: { section?: Section; org?: string }, replace = false) =>
+    setAdminSearch(
+      { tab: 'organizations', ...(next.section && next.section !== 'organizations' && { section: next.section }), ...(next.org && { org: next.org }) },
+      { replace },
+    );
   // Back unmounts the detail; focus returns to the row that opened it once the list is back.
   const [returnToId, setReturnToId] = useState<string | null>(null);
   useEffect(() => {
@@ -79,6 +81,7 @@ export default function AdminOrganizations() {
   const [website, setWebsite] = useState('');
   const [creating, setCreating] = useState(false);
 
+  const nameTooShort = name.trim().length < 2;
   const requestCount = queue.data?.requests.length;
   const heldCount = queue.data?.held.length;
 
@@ -91,7 +94,7 @@ export default function AdminOrganizations() {
       setName('');
       setWebsite('');
       await queryClient.invalidateQueries({ queryKey: adminKeys.organizations });
-      setOpenId(created.id);
+      goTo({ section, org: created.id });
     } catch (err) {
       toastError(err, "Couldn't create the organization. Try again.");
     } finally {
@@ -106,7 +109,7 @@ export default function AdminOrganizations() {
           organizationId={openId}
           onBack={() => {
             setReturnToId(openId);
-            setOpenId(null);
+            goTo({ section });
           }}
           reauth={(run) => withReauth(run, askPassword, { retryWrongPassword: true })}
         />
@@ -115,33 +118,28 @@ export default function AdminOrganizations() {
     );
   }
 
-  const tabClass = (active: boolean) =>
-    cn(
-      'px-3 py-1.5 min-h-11 rounded-md text-sm font-medium transition-colors',
-      active ? 'bg-accent-aqua/20 text-accent-aqua' : 'text-text-secondary hover:text-text-primary',
-    );
-
   const visible = (orgs.data ?? []).filter(
     (o: AdminOrganization) => (!status || o.status === status) && (!ownerless || o.ownerCount === 0),
   );
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Organizations sections">
-        <button type="button" aria-pressed={section === 'organizations'} onClick={() => setSection('organizations')} className={tabClass(section === 'organizations')}>
-          Organizations
-        </button>
-        <button type="button" aria-pressed={section === 'review'} onClick={() => setSection('review')} className={tabClass(section === 'review')}>
-          Review queue{requestCount ? ` (${requestCount})` : ''}
-        </button>
-        <button type="button" aria-pressed={section === 'held'} onClick={() => setSection('held')} className={tabClass(section === 'held')}>
-          Held alerts{heldCount ? ` (${heldCount})` : ''}
-        </button>
-        <button type="button" aria-pressed={section === 'artists'} onClick={() => setSection('artists')} className={tabClass(section === 'artists')}>
-          Artist suggestions
-        </button>
-      </div>
+      <SegmentedTablist
+        label="Organizations sections"
+        panelId="org-section-panel"
+        value={section}
+        onChange={(next) => goTo({ section: next }, true)}
+        className="flex flex-wrap gap-1"
+        tabClassName="px-3 py-1.5 text-sm"
+        options={[
+          { value: 'organizations', label: 'Organizations' },
+          { value: 'review', label: `Review queue${requestCount ? ` (${requestCount})` : ''}` },
+          { value: 'held', label: `Held alerts${heldCount ? ` (${heldCount})` : ''}` },
+          { value: 'artists', label: 'Artist suggestions' },
+        ]}
+      />
 
+      <div role="tabpanel" id="org-section-panel" aria-labelledby={`org-section-panel-tab-${section}`} className="space-y-6">
       {(section === 'review' || section === 'held') && <AdminReviewQueue section={section} queue={queue} />}
       {section === 'artists' && <AdminArtistSuggestions />}
 
@@ -169,9 +167,19 @@ export default function AdminOrganizations() {
                 <input type="url" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://" maxLength={2048} className={`${INPUT_CLASS} min-h-11`} />
               </label>
             </div>
-            <button type="submit" disabled={creating || name.trim().length < 2} className={buttonClass}>
+            <button
+              type="submit"
+              disabled={creating || nameTooShort}
+              aria-describedby={nameTooShort ? 'org-name-hint' : undefined}
+              className={buttonClass}
+            >
               {creating ? 'Creating…' : 'Create organization'}
             </button>
+            {nameTooShort && (
+              <p id="org-name-hint" className="text-xs text-text-muted">
+                Enter a name of at least 2 characters.
+              </p>
+            )}
           </form>
 
           <div className="space-y-3">
@@ -216,7 +224,7 @@ export default function AdminOrganizations() {
                       <button
                         type="button"
                         data-org-open={org.id}
-                        onClick={() => setOpenId(org.id)}
+                        onClick={() => goTo({ section, org: org.id })}
                         className="min-h-11 text-left text-base font-semibold text-text-primary break-words underline-offset-2 hover:underline"
                       >
                         {org.name}
@@ -239,6 +247,7 @@ export default function AdminOrganizations() {
           </div>
         </>
       )}
+      </div>
       {reauthDialog}
     </div>
   );

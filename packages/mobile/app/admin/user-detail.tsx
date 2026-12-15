@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiClientError, fetchAdminUserDetail, mapErrorToUserMessage, type AdminUserDetail } from '@festie/shared/services';
@@ -92,7 +92,7 @@ export default function AdminUserDetailScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Text style={styles.title}>@{user.username}</Text>
+          <Text style={styles.title} accessibilityRole="header">@{user.username}</Text>
           {user.displayName ? <Text style={styles.value}>{user.displayName}</Text> : null}
           <Text style={styles.caption}>{PRIVATE_VIEW_NOTICE}</Text>
         </View>
@@ -115,7 +115,7 @@ export default function AdminUserDetailScreen() {
             ) : null}
           </View>
           {rows.map(([label, value]) => (
-            <View key={label} style={styles.detailRow}>
+            <View key={label} style={[styles.detailRow, styles.rowDivider]}>
               <Text style={styles.label}>{label}</Text>
               <Text style={[styles.value, styles.flex]}>{value}</Text>
             </View>
@@ -199,8 +199,10 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[3],
     paddingHorizontal: t.spacing[4],
+    paddingVertical: t.spacing[2],
     minHeight: 44,
   },
+  rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.border.default },
   listRow: {
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],

@@ -7,11 +7,30 @@ import AdminOrganizations from './AdminOrganizations';
 
 const toast = vi.fn();
 const toastError = vi.fn();
-const setAdminSearch = vi.fn();
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError }) }));
 vi.mock('../../hooks/useReauthPrompt', () => ({ useReauthPrompt: () => ({ askPassword: vi.fn(), reauthDialog: null }) }));
-let linkedSearch: { section?: string } = {};
-vi.mock('./useAdminSearch', () => ({ useAdminSearch: () => [linkedSearch, setAdminSearch] }));
+let linkedSearch: { section?: string; org?: string } = {};
+const listeners = new Set<() => void>();
+// The URL is the state: setting it re-renders every hook user, like the router does.
+const setAdminSearch = vi.fn((next: typeof linkedSearch) => {
+  linkedSearch = next;
+  listeners.forEach((l) => l());
+});
+vi.mock('./useAdminSearch', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    useAdminSearch: () => [
+      useSyncExternalStore(
+        (l) => {
+          listeners.add(l);
+          return () => listeners.delete(l);
+        },
+        () => linkedSearch,
+      ),
+      setAdminSearch,
+    ],
+  };
+});
 vi.mock('@festie/shared/services/admin', () => ({ withReauth: (run: () => unknown) => run() }));
 
 const svc = {
@@ -104,15 +123,41 @@ describe('AdminOrganizations', () => {
   it('opens on Artist suggestions when the link names that section', async () => {
     linkedSearch = { section: 'artists' };
     render();
-    expect(await screen.findByRole('button', { name: 'Artist suggestions' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('tab', { name: 'Artist suggestions' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('writes the chosen section and the opened organization to the URL', async () => {
+    render();
+    await userEvent.click(await screen.findByRole('tab', { name: /Held alerts/ }));
+    expect(setAdminSearch).toHaveBeenLastCalledWith({ tab: 'organizations', section: 'held' }, { replace: true });
+    await userEvent.click(await screen.findByRole('tab', { name: 'Organizations' }));
+    expect(setAdminSearch).toHaveBeenLastCalledWith({ tab: 'organizations' }, { replace: true });
+    await userEvent.click(await screen.findByRole('button', { name: 'Venue A' }));
+    expect(setAdminSearch).toHaveBeenLastCalledWith({ tab: 'organizations', org: 'o1' }, { replace: false });
+  });
+
+  it('opens the organization named in the link', async () => {
+    linkedSearch = { org: 'o1' };
+    render();
+    await waitFor(() => expect(svc.fetchOrganization).toHaveBeenCalledWith('o1'));
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+
+  it('explains why Create organization is disabled', async () => {
+    render();
+    const create = await screen.findByRole('button', { name: 'Create organization' });
+    expect(create).toBeDisabled();
+    expect(create).toHaveAccessibleDescription('Enter a name of at least 2 characters.');
+    await userEvent.type(screen.getByLabelText('Organization name'), 'Ab');
+    expect(create).toBeEnabled();
   });
 
   it('follows the linked section when it changes while mounted', async () => {
     const view = render();
-    expect(await screen.findByRole('button', { name: 'Artist suggestions' })).toHaveAttribute('aria-pressed', 'false');
+    expect(await screen.findByRole('tab', { name: 'Artist suggestions' })).toHaveAttribute('aria-selected', 'false');
     linkedSearch = { section: 'artists' };
     view.rerender(<AdminOrganizations />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Artist suggestions' })).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Artist suggestions' })).toHaveAttribute('aria-selected', 'true'));
   });
 
   it('lists organizations with plain status words and filters them', async () => {
@@ -242,7 +287,7 @@ describe('AdminOrganizations', () => {
 
   it('lists the recent organizer edits of live festivals in the review section', async () => {
     render();
-    await userEvent.click(await screen.findByRole('button', { name: 'Review queue (1)' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Review queue (1)' }));
     expect(await screen.findByText('Recent organizer edits on live festivals (1)')).toBeInTheDocument();
     expect(screen.getByText('Live Fest: Festival updated')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Open Live Fest' }));
@@ -252,8 +297,8 @@ describe('AdminOrganizations', () => {
   it('shows the counts on the section buttons and approves a request', async () => {
     publishFestival.mockResolvedValue({ publishedAt: 'x', checklist: [] });
     render();
-    await userEvent.click(await screen.findByRole('button', { name: 'Review queue (1)' }));
-    expect(screen.getByRole('button', { name: 'Held alerts (1)' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Review queue (1)' }));
+    expect(screen.getByRole('tab', { name: 'Held alerts (1)' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Approve Venue Fest' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(publishFestival).toHaveBeenCalledWith('f1'));
@@ -263,7 +308,7 @@ describe('AdminOrganizations', () => {
   it('declines with a note, and keeps Decline disabled until there is one', async () => {
     svc.declinePublishRequest.mockResolvedValue({ declined: true });
     render();
-    await userEvent.click(await screen.findByRole('button', { name: 'Review queue (1)' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Review queue (1)' }));
     await userEvent.click(screen.getByRole('button', { name: 'Decline Venue Fest' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByRole('button', { name: 'Decline' })).toBeDisabled();
@@ -274,7 +319,7 @@ describe('AdminOrganizations', () => {
 
   it('opens the admin preview from the queue', async () => {
     render();
-    await userEvent.click(await screen.findByRole('button', { name: 'Review queue (1)' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Review queue (1)' }));
     await userEvent.click(screen.getByRole('button', { name: 'Preview Venue Fest' }));
     expect(setAdminSearch).toHaveBeenCalledWith({ tab: 'festivals', preview: 'f1' });
   });
@@ -283,7 +328,7 @@ describe('AdminOrganizations', () => {
     svc.releaseHeldAlerts.mockResolvedValue({ released: 3, people: 41 });
     svc.discardHeldAlerts.mockResolvedValue({ discarded: 1 });
     render();
-    await userEvent.click(await screen.findByRole('button', { name: 'Held alerts (1)' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Held alerts (1)' }));
     expect(screen.getByText(/3 held changes, 41 people would be told/)).toBeInTheDocument();
     expect(screen.getByText('Kai Wave: Saturday, 8:00 PM, Main to Saturday, 9:00 PM, Main')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Send the alerts for Live Fest' }));
@@ -299,13 +344,13 @@ describe('AdminOrganizations', () => {
     const { container } = render();
     await screen.findByText('Venue A');
     await expect(container).toBeAccessible();
-    await userEvent.click(screen.getByRole('button', { name: 'Review queue (1)' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Review queue (1)' }));
     await screen.findByRole('button', { name: 'Approve Venue Fest' });
     await expect(container).toBeAccessible();
-    await userEvent.click(screen.getByRole('button', { name: 'Held alerts (1)' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Held alerts (1)' }));
     await screen.findByRole('button', { name: 'Send the alerts for Live Fest' });
     await expect(container).toBeAccessible();
-    await userEvent.click(screen.getByRole('button', { name: 'Organizations' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Organizations' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Venue A' }));
     await screen.findByRole('heading', { name: 'Venue A' });
     await expect(container).toBeAccessible();
@@ -314,9 +359,9 @@ describe('AdminOrganizations', () => {
   it('says so when nothing waits', async () => {
     svc.fetchReviewQueue.mockResolvedValue({ requests: [], held: [] });
     render();
-    await userEvent.click(await screen.findByRole('button', { name: 'Review queue' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Review queue' }));
     expect(screen.getByText('Nothing is waiting for review.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Held alerts' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Held alerts' }));
     expect(screen.getByText('No alerts are held.')).toBeInTheDocument();
   });
 });

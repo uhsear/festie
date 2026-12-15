@@ -396,6 +396,7 @@ const useStyles = makeStyles((t) => ({
   },
   flexBtn: {
     flex: 1,
+    minWidth: 120,
   },
   card: {
     backgroundColor: t.colors.bg.secondary,
@@ -436,6 +437,7 @@ const useStyles = makeStyles((t) => ({
   },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: t.spacing[2],
   },
   banner: {
@@ -448,6 +450,7 @@ const useStyles = makeStyles((t) => ({
     maxWidth: 600,
     alignSelf: 'stretch',
     marginHorizontal: t.spacing[4],
+    marginTop: t.spacing[2],
     marginBottom: t.spacing[2],
   },
   bannerOk: {

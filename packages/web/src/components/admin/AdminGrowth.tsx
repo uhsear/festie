@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchAdminGrowth } from '@festie/shared/services/admin';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { summarizeGrowth, type GrowthTotal } from '@festie/shared/utils';
+import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import { ADMIN_QUERY_OPTIONS, adminKeys } from './adminQueries';
 
 function TotalsList({ title, rows, empty }: { title: string; rows: GrowthTotal[]; empty: string }) {
@@ -27,15 +29,21 @@ function TotalsList({ title, rows, empty }: { title: string; rows: GrowthTotal[]
 
 /** Read-only growth card: sign-ups by source, follows, people reached by news pushes and emails, and held pushes. */
 export default function AdminGrowth() {
-  const { data, error, isError, isPending } = useQuery({
+  const { data, error, isError, isPending, refetch } = useQuery({
     queryKey: adminKeys.growth,
     queryFn: () => fetchAdminGrowth(),
     ...ADMIN_QUERY_OPTIONS,
   });
 
-  if (isPending) return <p className="text-sm text-text-muted">Loading growth…</p>;
+  if (isPending) return <LoadingState label="Loading growth…" />;
   if (isError || !data) {
-    return <p className="text-sm text-text-muted">Couldn&apos;t load growth. {mapErrorToUserMessage(error, 'Try again later.')}</p>;
+    return (
+      <EmptyState
+        title="Couldn't load growth"
+        description={mapErrorToUserMessage(error, 'Check your connection, then try again.')}
+        cta={{ label: 'Retry', onClick: () => void refetch() }}
+      />
+    );
   }
 
   const summary = summarizeGrowth(data);
