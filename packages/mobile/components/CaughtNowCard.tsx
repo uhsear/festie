@@ -24,8 +24,8 @@ const SAVE_ERROR = "Couldn't save that. Try again.";
 /**
  * Now & Next card: up to 3 picks that are playing or ended in the last 2 hours,
  * each with a one-tap "Caught it" toggle. Marks go through markCaught, so they
- * queue offline. Caught state is read from the Wrap data; a failed fetch leaves
- * every row unmarked.
+ * queue offline. Caught state is read from the Wrap data; a failed fetch shows a
+ * retry line; toggles stay usable so marks still queue offline.
  */
 export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageName, b2bSeparator }: Props) {
   const styles = useStyles();
@@ -39,6 +39,7 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
   const [data, setData] = useState<WrapResponse>();
   const [overlay, setOverlay] = useState<ReadonlyMap<string, boolean | null>>(new Map());
   const [error, setError] = useState(false);
+  const [check, setCheck] = useState<'pending' | 'done' | 'failed'>('pending');
 
   const items = useMemo(
     () => (user ? selectCatchable({ sets, days, picks, nowMs, timeZone }) : []),
@@ -47,24 +48,34 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
   const hasItems = items.length > 0;
   const itemIds = items.map((i) => i.set.id).join(',');
 
+  const loadMarks = useCallback(
+    (isCancelled: () => boolean = () => false) => {
+      setCheck('pending');
+      fetchWrap(festivalId)
+        .then((res) => {
+          if (isCancelled()) return;
+          setData(res);
+          setCheck('done');
+        })
+        .catch(() => !isCancelled() && setCheck('failed'));
+    },
+    [festivalId],
+  );
+
   useFocusEffect(
     useCallback(() => {
       if (!itemIds) return;
       let cancelled = false;
-      fetchWrap(festivalId)
-        .then((res) => {
-          if (!cancelled) setData(res);
-        })
-        .catch(() => {});
+      loadMarks(() => cancelled);
       return () => {
         cancelled = true;
       };
-    }, [itemIds, festivalId]),
+    }, [itemIds, loadMarks]),
   );
 
   if (!user || !hasItems) return null;
 
-  const toggle = (setId: string) => {
+  const toggle = (setId: string, artist: string) => {
     const previous = overlay.has(setId) ? overlay.get(setId) : undefined;
     const prevShown = caughtFor(data, overlay, setId);
     const next = prevShown === true ? null : true;
@@ -72,7 +83,7 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
     setError(false);
     setOverlay((m) => new Map(m).set(setId, next));
     setData((w) => w && applyCaughtMark(w, setId, next));
-    AccessibilityInfo.announceForAccessibility(next ? 'Marked as caught' : 'Mark removed');
+    AccessibilityInfo.announceForAccessibility(next ? `Marked ${artist} as caught` : `Removed caught mark for ${artist}`);
     markCaught(setId, next, user.id).catch(() => {
       setOverlay((m) => {
         const copy = new Map(m);
@@ -83,7 +94,7 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
       setData((w) => w && applyCaughtMark(w, setId, prevShown));
       // The error stays until the next toggle so a screen-reader user can reach it.
       setError(true);
-      AccessibilityInfo.announceForAccessibility(`${SAVE_ERROR} ${next ? 'Mark removed' : 'Mark restored'}`);
+      AccessibilityInfo.announceForAccessibility(`Couldn't save ${artist}. ${next ? 'Mark removed' : 'Mark restored'}`);
     });
   };
 
@@ -105,11 +116,12 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
             </View>
             <PressableScale
               accessibilityRole="togglebutton"
-              accessibilityLabel={selected ? `Caught, ${artist}` : `Caught it, ${artist}`}
-              accessibilityState={{ checked: selected }}
+              accessibilityLabel={`Caught it, ${artist}`}
+              accessibilityState={{ checked: selected, disabled: check === 'pending' }}
+              disabled={check === 'pending'}
               hitSlop={8}
-              onPress={() => toggle(item.set.id)}
-              style={[styles.button, selected && styles.buttonOn]}
+              onPress={() => toggle(item.set.id, artist)}
+              style={[styles.button, selected && styles.buttonOn, check === 'pending' && styles.buttonPending]}
             >
               {selected ? <Ionicons name="checkmark" size={t.iconSize.sm} color={t.colors.accent.aqua} /> : null}
               <Text
@@ -122,6 +134,24 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
           </View>
         );
       })}
+      {check === 'failed' ? (
+        <View style={styles.checkFailed} accessibilityLiveRegion="polite">
+          <Text style={styles.checkFailedText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            Couldn't check your marks.
+          </Text>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="Retry checking your marks"
+            hitSlop={8}
+            onPress={() => loadMarks()}
+            style={styles.retry}
+          >
+            <Text style={styles.retryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              Retry
+            </Text>
+          </PressableScale>
+        </View>
+      ) : null}
       {error ? (
         <Text style={styles.error} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {SAVE_ERROR}
@@ -176,6 +206,11 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.default,
   },
+  buttonPending: { opacity: 0.6 },
+  checkFailed: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: t.spacing[3] },
+  checkFailedText: { ...typeStyle('caption'), color: t.colors.text.secondary },
+  retry: { minHeight: 44, justifyContent: 'center' },
+  retryLabel: { ...typeStyle('caption', 600), color: t.colors.accent.aqua },
   buttonOn: {
     borderColor: t.colors.accent.aqua,
   },

@@ -22,11 +22,11 @@ export default function WeatherStrip({ festivalId, nowMs }: WeatherStripProps) {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.nowLine} maxFontSizeMultiplier={cap}>
+      <Text style={styles.nowLine} accessibilityLabel={`Weather, ${nowLine}`} maxFontSizeMultiplier={cap}>
         {nowLine}
       </Text>
       {weather.hours.length > 0 ? (
-        <ScrollView horizontal accessibilityLabel="Hourly forecast" contentContainerStyle={styles.hours}>
+        <ScrollView horizontal accessibilityRole="list" accessibilityLabel="Hourly forecast" contentContainerStyle={styles.hours}>
           {weather.hours.map((hour) => (
             <View key={hour.label + hour.temp} style={styles.hour} accessible accessibilityLabel={hour.a11y}>
               <Text style={styles.hourLabel} maxFontSizeMultiplier={cap}>
@@ -75,7 +75,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[1],
     paddingHorizontal: t.spacing[2],
   },
-  hourLabel: { ...typeStyle('caption'), color: t.colors.text.muted },
+  hourLabel: { ...typeStyle('caption'), color: t.colors.text.secondary },
   hourTemp: { ...typeStyle('label'), color: t.colors.text.primary },
   hourRain: { ...typeStyle('caption'), color: t.colors.text.secondary },
   rain: { ...typeStyle('caption'), color: t.colors.accent.amber },

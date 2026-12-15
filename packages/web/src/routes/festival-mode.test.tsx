@@ -248,7 +248,7 @@ describe('FestivalModeView (Now surface)', () => {
     balances = [{ userId: 'me', username: 'me', balance: -24 }];
     render(<FestivalModeView />);
     await act(async () => {});
-    expect(screen.getByText('Wrap up with Night Owls')).toBeInTheDocument();
+    expect(screen.getByText('Crew Wrap with Night Owls')).toBeInTheDocument();
     expect(screen.getByText('You owe $24.00')).toBeInTheDocument();
     expect(screen.queryByTestId('fm-crew')).not.toBeInTheDocument();
     expect(screen.queryByTestId('fm-meet')).not.toBeInTheDocument();

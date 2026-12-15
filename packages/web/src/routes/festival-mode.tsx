@@ -113,7 +113,7 @@ function FestivalModeViewInner() {
     if (loadState === 'error') {
       return (
         <div className={PAGE}>
-          <h1 className="sr-only">Now &amp; Next</h1>
+          <h1 className="sr-only">{COPY.nowNext.name}</h1>
           <FestivalLoadError />
         </div>
       );
@@ -182,7 +182,7 @@ function FestivalModeViewInner() {
       />
     );
   } else if (!after && crewStatus === 'loading') {
-    crewSlot = <CrewPrompt title="Finding your crew" body="Checking which crews you are in." />;
+    crewSlot = <CrewPrompt title="Finding your crew" body="Checking which crews you are in." live="status" />;
   } else if (!after && crewStatus === 'failed') {
     crewSlot = (
       <CrewPrompt
@@ -190,6 +190,7 @@ function FestivalModeViewInner() {
         body="Check your connection and try again."
         cta="Try again"
         onAction={retryCrews}
+        live="alert"
       />
     );
   } else if (!after) {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AlertCircle, ChevronRight, Compass, Home, MapPin, Users } from 'lucide-react';
-import { wrapUpBalanceLine } from '@festie/shared/constants';
+import { COPY, wrapUpBalanceLine } from '@festie/shared/constants';
 import {
   fmtStartsIn,
   fmtZonedClock,
@@ -34,8 +34,8 @@ function Freshness({ row }: { row: CrewWhereabout }) {
         <span className="w-2 h-2 rounded-full bg-confidence-live" aria-hidden="true" />
         Live
         {batteryLabel && (
-          <span className="type-caption text-text-muted" aria-label={`Battery ${batteryLabel}`}>
-            · {batteryLabel}
+          <span className="type-caption text-text-muted">
+            · <span className="sr-only">Battery </span>{batteryLabel}
           </span>
         )}
       </span>
@@ -90,7 +90,7 @@ export function CrewNowSection({ crewName, rows, onOpenCrew, onInviteCrew }: Cre
                 <Avatar name={row.name} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="type-label text-text-primary font-semibold break-words">{row.name}</p>
-                  <p className="type-caption text-text-secondary truncate tabular-nums">
+                  <p className="type-caption text-text-secondary line-clamp-2 break-words tabular-nums">
                     {row.statusLabel
                       ? `${row.statusLabel}${row.statusAt ? ` · ${timeAgo(row.statusAt)}` : ''}`
                       : 'No status yet'}
@@ -192,6 +192,8 @@ interface PromptProps {
   /** Omit both while the crew is still loading: there is nothing to act on yet. */
   cta?: string;
   onAction?: () => void;
+  /** Announce the prompt when it appears: `status` for loading, `alert` for a failure. */
+  live?: 'status' | 'alert';
 }
 
 interface WrapUpProps {
@@ -212,7 +214,7 @@ export function CrewWrapUpCard({ crewName, balance, balanceFailed = false, onSet
         <Users className="w-6 h-6 shrink-0 text-accent-aqua mt-0.5" aria-hidden="true" />
         <div className="min-w-0">
           <h2 id="fm-crew-wrapup" className="type-title text-text-primary break-words">
-            Wrap up with {crewName}
+            {COPY.wrap.crewName} with {crewName}
           </h2>
           <p className="type-label text-text-secondary mt-1">{wrapUpBalanceLine(balance, balanceFailed)}</p>
         </div>
@@ -226,9 +228,14 @@ export function CrewWrapUpCard({ crewName, balance, balanceFailed = false, onSet
 }
 
 /** Crew slot for a guest, or a user without a crew. */
-export function CrewPrompt({ title, body, cta, onAction }: PromptProps) {
+export function CrewPrompt({ title, body, cta, onAction, live }: PromptProps) {
   return (
-    <section aria-labelledby="fm-crew-prompt" className="rounded-lg border border-border bg-bg-card p-4 flex flex-col gap-3" data-testid="fm-crew-prompt">
+    <section
+      aria-labelledby="fm-crew-prompt"
+      role={live === 'alert' ? 'alert' : live === 'status' ? 'status' : undefined}
+      className="rounded-lg border border-border bg-bg-card p-4 flex flex-col gap-3"
+      data-testid="fm-crew-prompt"
+    >
       <div className="flex items-start gap-3">
         <Users className="w-6 h-6 shrink-0 text-accent-aqua mt-0.5" aria-hidden="true" />
         <div className="min-w-0">

@@ -65,7 +65,7 @@ describe('Now & Next screen', () => {
   it('shows loading and a retryable error before "No festival selected"', () => {
     expect(src).toContain('festivalLoadState(');
     expect(src).toContain('<FestivalModeSkeleton />');
-    expect(src).toContain('accessibilityLabel="Loading Now & Next"');
+    expect(src).toContain('accessibilityLabel={`Loading ${COPY.nowNext.name}`}');
     expect(src).toContain('COPY.festivalLoad.errorTitle');
     expect(src).toContain('COPY.festivalLoad.retry');
   });

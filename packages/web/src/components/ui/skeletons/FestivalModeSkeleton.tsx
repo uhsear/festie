@@ -1,3 +1,5 @@
+import { COPY } from '@festie/shared/constants';
+
 // Same width and column split as the loaded page (routes/festival-mode.tsx), so nothing jumps when it arrives.
 const PAGE = 'w-full min-w-0 max-w-[560px] lg:max-w-5xl mx-auto pb-[calc(20px+env(safe-area-inset-bottom,0px))]';
 
@@ -29,8 +31,8 @@ function SkeletonSection({ label, cards }: { label: string; cards: number }) {
  */
 export default function FestivalModeSkeleton() {
   return (
-    <div className={PAGE} aria-busy="true" aria-label="Loading Now & Next" role="status" aria-live="polite">
-      <h1 className="sr-only">Now &amp; Next</h1>
+    <div className={PAGE} aria-busy="true" aria-label={`Loading ${COPY.nowNext.name}`} role="status" aria-live="polite">
+      <h1 className="sr-only">{COPY.nowNext.name}</h1>
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
         <div className="flex flex-col gap-6">
           <SkeletonSection label="Now" cards={1} />

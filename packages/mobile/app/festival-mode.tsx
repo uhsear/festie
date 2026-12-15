@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, BackHandler } from 'react-native';
+import { View, Text, ScrollView, BackHandler, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, Stack } from 'expo-router';
 import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
@@ -38,7 +38,14 @@ import { CREW_MEET_HREF, CREW_MEMBERS_HREF, SCHEDULE_HREF, meetHref } from '../l
 function FestivalModeSkeleton() {
   const styles = useStyles();
   return (
-    <View style={styles.content} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading Now & Next">
+    <View
+      style={styles.content}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityState={{ busy: true }}
+      accessibilityLabel={`Loading ${COPY.nowNext.name}`}
+      accessibilityLiveRegion="polite"
+    >
       <Skeleton card height={120} />
       <Skeleton card height={168} />
       <Skeleton card height={96} />
@@ -66,6 +73,7 @@ export default function FestivalModeScreen() {
   const festivals = useFestivalDataStore((s) => s.festivals);
   const festivalsLoading = useFestivalDataStore((s) => s.isLoading);
   const festivalsError = useFestivalDataStore((s) => s.error);
+  const festivalsLoaded = useFestivalDataStore((s) => s.festivalsLoaded);
   const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
   // A cold start lands here before any screen has loaded the catalogue; without this the empty state never resolves.
   useEffect(() => {
@@ -74,7 +82,7 @@ export default function FestivalModeScreen() {
       loadFestivals().catch(() => {});
     }
   }, [currentFestival, festivals.length, loadFestivals]);
-  const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError });
+  const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError, festivalsLoaded });
   const sets = useFestivalDataStore((s) => s.sets) as FestivalSet[];
   const days = useFestivalDataStore((s) => s.days);
   const picks = useFestivalDataStore(selectMyPicks) ?? undefined;
@@ -124,6 +132,23 @@ export default function FestivalModeScreen() {
     };
   }, [after, crewId]);
 
+  // Set times and crew positions change during the day, so a pull reloads the festival, then the crew's day-of data.
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useCallback(async () => {
+    if (!currentFestival) return;
+    setRefreshing(true);
+    try {
+      await useFestivalDataStore.getState().selectFestival(currentFestival.id);
+    } catch {
+      // The persisted copy keeps rendering; FreshnessChip shows how old it is.
+    }
+    if (crewId) {
+      const store = useCrewStore.getState();
+      await Promise.allSettled([store.loadStatuses(crewId), store.loadMeetingPoints(crewId)]);
+    } else if (crewStatus === 'failed') retryCrews();
+    setRefreshing(false);
+  }, [currentFestival, crewId, crewStatus, retryCrews]);
+
   // Native tabs can leave this pushed stack screen without an Android history
   // entry. Always return hardware Back to Schedule instead of exiting the app.
   useFocusEffect(
@@ -154,7 +179,7 @@ export default function FestivalModeScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: 'Now & Next', headerShown: true }} />
+      <Stack.Screen options={{ title: COPY.nowNext.name, headerShown: true }} />
       {!currentFestival && loadState === 'error' ? (
         <LoadErrorState
           title={COPY.festivalLoad.errorTitle}
@@ -172,6 +197,15 @@ export default function FestivalModeScreen() {
         />
       ) : (
         <ScrollView
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void refresh()}
+              tintColor={t.colors.accent.aqua}
+              colors={[t.colors.accent.aqua]}
+              progressBackgroundColor={t.colors.bg.secondary}
+            />
+          }
           contentContainerStyle={[
             styles.content,
             { paddingBottom: crewId && !after ? insets.bottom + SOS_CONTROL_CLEARANCE : Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
@@ -243,7 +277,7 @@ export default function FestivalModeScreen() {
               balance={balance}
               balanceFailed={balanceLoad === 'failed'}
               onSettle={() => router.push({ pathname: '/(tabs)/crew', params: { tab: 'money' } })}
-              onReform={() => router.push({ pathname: '/(tabs)/crew', params: { tab: 'members' } })}
+              onReform={() => router.push(CREW_MEMBERS_HREF)}
             />
           ) : crew ? (
             <>
@@ -256,13 +290,14 @@ export default function FestivalModeScreen() {
               />
             </>
           ) : after ? null : crewStatus === 'loading' ? (
-            <CrewPrompt title="Finding your crew" body="Checking which crews you are in." />
+            <CrewPrompt title="Finding your crew" body="Checking which crews you are in." live="polite" />
           ) : crewStatus === 'failed' ? (
             <CrewPrompt
               title="Couldn't load your crews"
               body="Check your connection and try again."
               cta="Try again"
               onPress={retryCrews}
+              live="assertive"
             />
           ) : (
             <CrewPrompt
