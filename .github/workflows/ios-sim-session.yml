@@ -75,6 +75,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           SESSION_PASSWORD: ${{ secrets.IOS_SIM_SESSION_PASSWORD }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_AT: ${{ github.event.comment.created_at }}
           INPUT_REF: ${{ inputs.ref }}
           INPUT_DEVICE: ${{ inputs.device }}
           INPUT_MINUTES: ${{ inputs.minutes }}
@@ -97,6 +98,12 @@ jobs:
             pr="$ISSUE_NUMBER"
             read -r ref head_repo < <(gh api "repos/$REPO/pulls/$pr" --jq '"\(.head.sha) \(.head.repo.full_name)"')
             [ "$head_repo" = "$REPO" ] || fail "PR #$pr comes from '$head_repo'. Sessions build only branches of this repository."
+            # TOCTOU guard: the owner approved by commenting, so refuse a head commit made after the comment.
+            # CodeQL recognises this date comparison (actions/untrusted-checkout-toctou); keep both date -d calls.
+            commit_at=$(gh api "repos/$REPO/commits/$ref" --jq .commit.committer.date)
+            if [[ $(date -d "$commit_at" +%s) -gt $(date -d "$COMMENT_AT" +%s) ]]; then
+              fail "PR #$pr head commit $ref (dated $commit_at) is newer than the /ios-sim comment (at $COMMENT_AT). Review the new commit, then comment /ios-sim again."
+            fi
             device="iPhone 17 Pro"
             minutes=30
           else
