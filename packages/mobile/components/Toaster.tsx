@@ -43,8 +43,8 @@ function ToastCard({ toast, reduceMotion, passive = false }: { toast: Toast; red
     info: t.colors.accent.aqua,
     success: t.colors.accent.green,
     warning: t.colors.accent.amber,
-    // Amber, not coral: coral is for danger and SOS only.
-    error: t.colors.accent.amber,
+    // Coral for a failed action, amber for pending and offline (owner decision 2026-12-15).
+    error: t.colors.accent.coral,
   }[toast.kind];
 
   // Mount-only: announce and buzz once when the toast appears.

@@ -121,7 +121,7 @@ const useStyles = makeStyles((t) => ({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: t.colors.shade[9],
+    backgroundColor: t.colors.scrim,
   },
   sheet: {
     gap: t.spacing[3],

@@ -51,7 +51,7 @@ export default function Sheet({
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible modal={modal}>
       <Drawer.Portal>
-        {modal && <Drawer.Overlay className="fixed inset-0 z-[var(--z-overlay)] bg-black/50 backdrop-blur-sm" />}
+        {modal && <Drawer.Overlay className="fixed inset-0 z-[var(--z-overlay)] bg-[var(--color-scrim)] backdrop-blur-sm" />}
         <Drawer.Content
           {...(description ? {} : { 'aria-describedby': undefined })}
           // Radix leaves focus outside when the sheet opens from a URL, and with no

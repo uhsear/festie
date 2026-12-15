@@ -76,7 +76,7 @@ const useStyles = makeStyles((t) => ({
   tosError: { marginTop: t.spacing[2] },
   formError: { marginTop: t.spacing[4], marginBottom: 0 },
   button: { marginTop: t.spacing[4] },
-  iosModalOverlay: { flex: 1, backgroundColor: t.colors.shade[9], justifyContent: 'flex-end' as const },
+  iosModalOverlay: { flex: 1, backgroundColor: t.colors.scrim, justifyContent: 'flex-end' as const },
   iosPickerCard: {
     backgroundColor: t.colors.bg.input,
     borderTopLeftRadius: t.radii.default,

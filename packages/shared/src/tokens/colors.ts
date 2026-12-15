@@ -219,14 +219,14 @@ export const colors = {
    *
    *   local  — on your phone only        = text.muted      (no claim made yet)
    *   sent   — acknowledged by the crew  = status.verified (the "verified" green)
-   *   failed — waiting for signal        = accent.amber    (the documented
-   *            offline/pending hue — NOT coral: a queued action is not an
-   *            error, it retries. Reserve danger colour for danger.)
+   *   failed — did not send              = accent.coral    (owner decision
+   *            2026-12-15: coral = failed, amber = pending/offline. Queued
+   *            and offline states stay amber via accent.amber.)
    */
   delivery: {
     local: '#8787a8',
     sent: '#22c55e',
-    failed: '#ffb020',
+    failed: '#ff3366',
   },
   spotify: {
     brand: '#1DB954',
@@ -255,6 +255,8 @@ export const colors = {
     5: 'rgba(255, 255, 255, 0.1)',
     hi: 'rgba(255, 255, 255, 0.95)',
   },
+  /** Backdrop behind every sheet and dialog: 60% black in both themes (owner decision 2026-12-15). */
+  scrim: 'rgba(0, 0, 0, 0.6)',
   /** Black shade scale (rgba strings). */
   shade: {
     1: 'rgba(0, 0, 0, 0.04)',

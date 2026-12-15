@@ -23,9 +23,9 @@ describe('t3 toast host source guards', () => {
     expect(src).toContain('getRecommendedTimeoutMillis');
   });
 
-  it('Toaster uses amber for errors, dismisses on tap and offsets with useListBottomInset', () => {
+  it('Toaster uses coral for errors, dismisses on tap and offsets with useListBottomInset', () => {
     const src = read('components/Toaster.tsx');
-    expect(src).toContain('error: t.colors.accent.amber');
+    expect(src).toContain('error: t.colors.accent.coral');
     expect(src).not.toContain('coralStrong');
     expect(src).toContain('onPress={() => dismissToast(toast.id)}');
     expect(src).toContain('useListBottomInset(');

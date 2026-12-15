@@ -170,7 +170,7 @@ const useStyles = makeStyles((t) => ({
   // iOS modal overlay + picker card
   iosModalOverlay: {
     flex: 1,
-    backgroundColor: t.colors.shade[9],
+    backgroundColor: t.colors.scrim,
     justifyContent: 'flex-end' as const,
   },
   iosPickerCard: {

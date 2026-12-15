@@ -49,7 +49,7 @@ export default function Dialog({
   return (
     <RadixDialog.Root open={open} onOpenChange={(o) => { if (o || !closeDisabled) onOpenChange(o); }}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-[var(--z-modal)] bg-black/60 backdrop-blur-sm dialog-overlay" />
+        <RadixDialog.Overlay className="fixed inset-0 z-[var(--z-modal)] bg-[var(--color-scrim)] backdrop-blur-sm dialog-overlay" />
         <RadixDialog.Content
           ref={contentRef}
           {...returnFocus}

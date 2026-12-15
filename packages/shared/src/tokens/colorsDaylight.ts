@@ -136,7 +136,7 @@ export const colorsDaylight = {
   delivery: {
     local: '#45455c',
     sent: '#0e5c25',
-    failed: '#6b4100',
+    failed: '#a8002a',
   },
   spotify: {
     brand: '#1DB954',
@@ -165,6 +165,7 @@ export const colorsDaylight = {
     5: 'rgba(0, 0, 0, 0.1)',
     hi: 'rgba(255, 255, 255, 0.95)',
   },
+  scrim: 'rgba(0, 0, 0, 0.6)',
   shade: {
     1: 'rgba(0, 0, 0, 0.04)',
     2: 'rgba(0, 0, 0, 0.06)',
@@ -198,4 +199,4 @@ export const colorsDaylight = {
     coral: CORAL,
     spotify: '29, 185, 84',
   },
-} as const satisfies { [K in keyof Colors]: { [P in keyof Colors[K]]: string } };
+} as const satisfies { [K in keyof Colors]: Colors[K] extends string ? string : { [P in keyof Colors[K]]: string } };

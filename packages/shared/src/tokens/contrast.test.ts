@@ -128,6 +128,10 @@ const pairs: Array<[string, string, string, number]> = [
   ['delivery.failed on bg.primary', colors.delivery.failed, colors.bg.primary, NORMAL],
   ['delivery.failed on bg.card', colors.delivery.failed, colors.bg.card, NORMAL],
   ['delivery.failed on bg.elevated', colors.delivery.failed, colors.bg.elevated, NORMAL],
+  // The failed bar fills with delivery.failed and draws bg.primary icons and text on it.
+  ['bg.primary on delivery.failed bar', colors.bg.primary, colors.delivery.failed, LARGE],
+  ['Daylight delivery.failed on bg.primary', colorsDaylight.delivery.failed, colorsDaylight.bg.primary, NORMAL],
+  ['Daylight bg.primary on delivery.failed bar', colorsDaylight.bg.primary, colorsDaylight.delivery.failed, NORMAL],
   // Tokens moved out of theme.css (DP-04). Text tokens are NORMAL, marks are LARGE (3:1).
   ['tint.coralText on bg.primary', colors.tint.coralText, colors.bg.primary, NORMAL],
   ['tint.coralTextHover on bg.primary', colors.tint.coralTextHover, colors.bg.primary, NORMAL],
@@ -170,7 +174,8 @@ describe('design token contrast (WCAG AA)', () => {
     expect(colors.confidence.dark).toBe(colors.text.disabled);
     expect(colors.delivery.local).toBe(colors.text.muted);
     expect(colors.delivery.sent).toBe(colors.status.verified);
-    expect(colors.delivery.failed).toBe(colors.accent.amber);
+    expect(colors.delivery.failed).toBe(colors.accent.coral);
+    expect(colorsDaylight.delivery.failed).toBe(colorsDaylight.accent.coral);
   });
 
   // Two screen-level pairs that had regressed to unreadable: the armed banner in

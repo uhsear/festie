@@ -52,6 +52,7 @@ describe('Dialog', () => {
     expect(dialog.className).toContain('[:root[data-theme=daylight]_&]:bg-bg-card');
     const overlay = document.querySelector('[data-state="open"].fixed.inset-0');
     expect(overlay?.className).toContain('z-[var(--z-modal)]');
+    expect(overlay?.className).toContain('bg-[var(--color-scrim)]');
   });
 
   it('calls onOpenChange(false) on Escape', async () => {
