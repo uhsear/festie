@@ -16,6 +16,7 @@ import type { AdminArtistRow, ArtistUse, MergeField, MergeSelection } from '@fes
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
+import Radio from '../ui/Radio';
 import { INPUT_CLASS } from './adminStyles';
 
 interface ArtistMergeProps {
@@ -35,7 +36,7 @@ type Field = MergeField;
 
 const SEARCH_DELAY_MS = 300;
 const appearances = (use: ArtistUse) => use.counts.sets + use.counts.lineupEntries;
-const optionRow = 'flex items-center gap-2 min-h-11 px-2 rounded-xl border border-glass-border text-sm text-text-primary';
+const optionRow = 'items-center px-2 rounded-xl border border-glass-border text-sm text-text-primary';
 
 /**
  * Admin, web only: merge two artists. The editor picks the other artist, which one survives (default:
@@ -174,12 +175,18 @@ export default function ArtistMerge({ artist, suggested = [], onMerged, onStale,
             {(['this', 'other'] as const).map((side) => {
               const row = side === 'this' ? artist : other;
               return (
-                <label key={side} className={optionRow}>
-                  <input type="radio" name="merge-survivor" checked={survivor === side} onChange={() => setSurvivor(side)} />
-                  <span>
-                    {artistTitle(row)} <span className="text-text-muted">({appearances(uses[side])} appearances)</span>
-                  </span>
-                </label>
+                <Radio
+                  key={side}
+                  className={optionRow}
+                  name="merge-survivor"
+                  checked={survivor === side}
+                  onChange={() => setSurvivor(side)}
+                  label={
+                    <>
+                      {artistTitle(row)} <span className="text-text-muted">({appearances(uses[side])} appearances)</span>
+                    </>
+                  }
+                />
               );
             })}
           </fieldset>
@@ -190,16 +197,15 @@ export default function ArtistMerge({ artist, suggested = [], onMerged, onStale,
               <fieldset key={option.field} className="space-y-1">
                 <legend className="text-sm text-text-muted">{option.label}</legend>
                 {(['this', 'other'] as const).map((side) => (
-                  <label key={side} className={`${optionRow} break-all`}>
-                    <input
-                      type="radio"
-                      name={`merge-${option.field}`}
-                      aria-label={`${option.label}: ${option[side]}`}
-                      checked={picked === side}
-                      onChange={() => setChoice((c) => ({ ...c, [option.field]: side }))}
-                    />
-                    <span>{option[side]}</span>
-                  </label>
+                  <Radio
+                    key={side}
+                    className={`${optionRow} break-all`}
+                    name={`merge-${option.field}`}
+                    aria-label={`${option.label}: ${option[side]}`}
+                    checked={picked === side}
+                    onChange={() => setChoice((c) => ({ ...c, [option.field]: side }))}
+                    label={option[side]}
+                  />
                 ))}
               </fieldset>
             );

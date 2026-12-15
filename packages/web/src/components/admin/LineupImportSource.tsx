@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import Textarea from '../ui/Textarea';
 import { LINEUP_SAMPLE_CSV } from '@festie/shared/utils/lineupImport';
 import { downloadText, primaryButton, secondaryButton } from './lineupImportShared';
 
@@ -33,11 +34,11 @@ export default function LineupImportSource({
   <div className="space-y-4">
     <label className="block text-sm text-text-primary">
       {organizer ? 'Upload your spreadsheet, or paste a list of names, one per line.' : 'Paste cells from Google Sheets or Excel, or paste CSV'}
-      <textarea
+      <Textarea
         value={text}
         onChange={(e) => onTextChange(e.target.value)}
         rows={8}
-        className="mt-2 w-full px-4 py-3 rounded-xl bg-bg-primary border border-border-input text-text-primary placeholder-text-muted font-mono text-sm focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+        className="mt-2 font-mono text-sm"
       />
     </label>
     <div className="flex flex-wrap items-center gap-3">

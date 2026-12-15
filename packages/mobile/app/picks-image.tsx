@@ -71,7 +71,7 @@ const MODE_OPTIONS = [
 ] as const;
 
 const THEME_OPTIONS = [
-  { value: 'dark', label: 'Dark' },
+  { value: 'dark', label: 'Stage' },
   { value: 'light', label: 'Daylight' },
 ] as const;
 

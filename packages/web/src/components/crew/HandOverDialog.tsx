@@ -5,6 +5,7 @@ import type { CrewMember } from '@festie/shared/types';
 import Avatar from '../ui/Avatar';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
+import Radio from '../ui/Radio';
 
 interface HandOverDialogProps {
   open: boolean;
@@ -39,21 +40,21 @@ export default function HandOverDialog({
         {candidates.map((m) => {
           const displayName = m.name || m.username || 'User';
           return (
-            <label
+            <Radio
               key={m.userId}
-              className="flex items-center gap-2.5 min-h-11 px-2 rounded-md border border-border bg-bg-card cursor-pointer"
-            >
-              <input
-                type="radio"
-                name="new-owner"
-                value={m.userId}
-                checked={selected === m.userId}
-                onChange={() => setSelected(m.userId)}
-                disabled={busy}
-              />
-              <Avatar name={displayName} image={memberAvatarUrl(m)} size="sm" />
-              <span className="font-semibold text-text-primary truncate">{displayName}</span>
-            </label>
+              className="items-center gap-2.5 px-2 rounded-md border border-border bg-bg-card"
+              name="new-owner"
+              value={m.userId}
+              checked={selected === m.userId}
+              onChange={() => setSelected(m.userId)}
+              disabled={busy}
+              label={
+                <span className="flex items-center gap-2.5">
+                  <Avatar name={displayName} image={memberAvatarUrl(m)} size="sm" />
+                  <span className="font-semibold text-text-primary truncate">{displayName}</span>
+                </span>
+              }
+            />
           );
         })}
       </div>

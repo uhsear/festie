@@ -7,6 +7,7 @@ import { useToast } from '../../lib/toastContext';
 import { inputBase } from '../../lib/styles';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
+import Radio from '../ui/Radio';
 
 interface Props {
   open: boolean;
@@ -52,17 +53,14 @@ export default function ReportSetDialog({ open, onOpenChange, festivalId, setId,
         <fieldset className="space-y-1">
           <legend className="text-sm font-semibold text-text-primary mb-1">{MODERATION_COPY.setReasonLegend}</legend>
           {SET_REPORT_REASONS.map((r) => (
-            <label key={r} className="flex items-center gap-3 min-h-11 text-sm text-text-primary cursor-pointer">
-              <input
-                type="radio"
-                name="report-set-reason"
-                value={r}
-                checked={reason === r}
-                onChange={() => setReason(r)}
-                className="h-5 w-5"
-              />
-              {MODERATION_COPY.setReasonLabels[r]}
-            </label>
+            <Radio
+              key={r}
+              name="report-set-reason"
+              value={r}
+              checked={reason === r}
+              onChange={() => setReason(r)}
+              label={MODERATION_COPY.setReasonLabels[r]}
+            />
           ))}
         </fieldset>
         <div className="space-y-1">

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Button from '../ui/Button';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { CalendarPlus, Plus } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -168,14 +169,14 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
       {banners}
       {canCreate && (
         <div className="flex justify-end">
-          <button
-            type="button"
+          <Button
+            size="sm"
+            className="whitespace-nowrap"
+            icon={<Plus className="w-4 h-4" aria-hidden="true" />}
             onClick={onNew}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-11 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-80 transition-opacity text-sm font-medium whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" aria-hidden="true" />
             New festival
-          </button>
+          </Button>
         </div>
       )}
       {body}

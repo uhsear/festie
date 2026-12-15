@@ -40,6 +40,7 @@ Everything else uses sentence case.
 | Account | Sign in, Create account, Sign out; "Sign in to ..." | Log in, Logout, Sign up, Sign Up Free, Create Account, Sign Out | n/a | `COPY.auth`, `signInTo` |
 | Theme names | Stage and Daylight | Sunlight, Light, Dark | n/a | `ThemePreference`, the picks image Theme chips |
 | Live colour | Green, `live.*` token group, for anything playing now (dot, rail, pill), with a word or numeral | Any other colour for a NOW dot | n/a | `live.*` tokens |
+| Colour theme | Stage, Daylight, Match system (export style: Stage, Daylight) | Dark, Light, Sunlight, Night mode | n/a | `THEME_MODE_OPTIONS` |
 
 Code names do not change: `Conflict`, `FestivalMode`, `festival-mode` and the meeting-point type enum stay as they are.
 

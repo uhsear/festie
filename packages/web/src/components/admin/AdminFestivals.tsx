@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import Button from '../ui/Button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@festie/shared';
 import { ApiClientError, mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -67,6 +68,7 @@ import ManageInterest from '../manage/ManageInterest';
 import { cn } from '../../lib/utils';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
+import Select from '../ui/Select';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { ArrowLeft, Plus, SearchX } from 'lucide-react';
 import { useAdminSearch, type AdminSearch } from './useAdminSearch';
@@ -617,18 +619,17 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           <label htmlFor="new-festival-org" className="block text-sm font-medium text-text-primary mb-2">
             Organization
           </label>
-          <select
+          <Select
             id="new-festival-org"
             value={targetOrgId}
             onChange={(e) => setNewOrgId(e.target.value)}
-            className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
-          >
+            >
             {eligibleOrgs.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
       {banner && (
@@ -636,22 +637,22 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           <p>{banner.text}</p>
           {banner.kind === 'stale' && (
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={reloadAfterNotice} className="px-3 py-1.5 min-h-11 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] text-sm font-medium">
+              <Button size="sm" onClick={reloadAfterNotice}>
                 Reload
-              </button>
-              <button type="button" onClick={() => void showTheirVersion()} className="px-3 py-1.5 min-h-11 rounded-xl border border-glass-border text-sm text-text-primary">
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => void showTheirVersion()}>
                 Show their version
-              </button>
+              </Button>
             </div>
           )}
           {banner.kind === 'restore' && (
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={restoreEdits} className="px-3 py-1.5 min-h-11 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] text-sm font-medium">
+              <Button size="sm" onClick={restoreEdits}>
                 Restore my edits
-              </button>
-              <button type="button" onClick={dropKeptEdits} className="px-3 py-1.5 min-h-11 rounded-xl border border-glass-border text-sm text-text-primary">
+              </Button>
+              <Button size="sm" variant="secondary" onClick={dropKeptEdits}>
                 Discard them
-              </button>
+              </Button>
             </div>
           )}
           {banner.kind === 'owner' && (
@@ -911,14 +912,14 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             onChange={(e) => setSearchQuery(e.target.value)}
             className="flex-1 px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
           />
-          <button
-            type="button"
+          <Button
+            size="sm"
+            className="whitespace-nowrap"
+            icon={<Plus className="w-4 h-4" aria-hidden="true" />}
             onClick={() => setAdminSearch({ tab: 'festivals', view: 'edit' })}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-11 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-80 transition-opacity text-sm font-medium whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" aria-hidden="true" />
             New festival
-          </button>
+          </Button>
         </div>
 
         {listView === 'archived' &&

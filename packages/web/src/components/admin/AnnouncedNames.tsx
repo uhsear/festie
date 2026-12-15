@@ -25,6 +25,7 @@ import Button from '../ui/Button';
 import Checkbox from '../ui/Checkbox';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Dialog from '../ui/Dialog';
+import Radio from '../ui/Radio';
 import ArtistSlotMatch from './ArtistSlotMatch';
 import type { SlotMatch } from './ArtistSlotMatch';
 
@@ -634,14 +635,8 @@ export default function AnnouncedNames<D extends FormDay>({
               />
               <fieldset className="text-xs text-text-primary space-y-1">
                 <legend className="text-text-muted">When names are already listed</legend>
-                <label className="flex min-h-11 items-center gap-2">
-                  <input type="radio" className="h-5 w-5" name="lineup-mode" checked={mode === 'add'} onChange={() => setMode('add')} />
-                  Add and update
-                </label>
-                <label className="flex min-h-11 items-center gap-2">
-                  <input type="radio" className="h-5 w-5" name="lineup-mode" checked={mode === 'replace'} onChange={() => setMode('replace')} />
-                  Replace list
-                </label>
+                <Radio className="items-center text-xs" name="lineup-mode" checked={mode === 'add'} onChange={() => setMode('add')} label="Add and update" />
+                <Radio className="items-center text-xs" name="lineup-mode" checked={mode === 'replace'} onChange={() => setMode('replace')} label="Replace list" />
               </fieldset>
               <label className="flex flex-col gap-1 text-xs text-text-muted">
                 Day
