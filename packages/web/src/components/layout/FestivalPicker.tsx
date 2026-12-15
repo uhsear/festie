@@ -62,6 +62,8 @@ export default function FestivalPicker() {
   );
   const archivedMatches = useMemo(() => filterFestivals(archivedFestivals, query), [archivedFestivals, query]);
 
+  const matchCount = groups.reduce((n, g) => n + g.items.length, 0);
+
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) {
@@ -262,6 +264,11 @@ export default function FestivalPicker() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
+            )}
+            {showSearch && (
+              <p role="status" className="sr-only">
+                {query.trim() ? `${matchCount} ${matchCount === 1 ? 'festival' : 'festivals'}` : ''}
+              </p>
             )}
             {festivals.length === 0 ? (
               isLoading ? (

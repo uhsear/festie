@@ -190,4 +190,14 @@ describe('Onboarding sequencing', () => {
     await user.tab();
     expect(screen.getByRole('button', { name: 'Dismiss onboarding' })).toHaveFocus();
   });
+
+  it('keeps focus on the labelled card after Next, including when Next unmounts on the last step', async () => {
+    const user = userEvent.setup();
+    render(<Onboarding />);
+    await toStep(user, 'Going with friends?');
+    const card = screen.getByRole('dialog').querySelector<HTMLElement>('[data-focus-sink]')!;
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(card);
+    expect(card).toHaveAccessibleName('Going with friends?');
+  });
 });

@@ -64,7 +64,7 @@ const SECTION_ICON: Record<AppSectionKey, React.ReactNode> = {
 export default function BottomNav() {
   const location = useLocation();
   const user = useAuthStore((state) => state.user);
-  const footerRef = useRef<HTMLElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
   const badge = useCrewAttention();
 
   // Drive --bottom-nav-h on :root so floating elements (e.g. the Timeline "Now"
@@ -93,7 +93,7 @@ export default function BottomNav() {
   const lineupHref = useLineupHref();
 
   return (
-    <footer
+    <div
       ref={footerRef}
       className={cn(
         // Shown on mobile AND tablet (<lg). Desktop (lg+) uses the header tabs
@@ -122,7 +122,7 @@ export default function BottomNav() {
               to={isGuestTab ? '/login' : href}
               search={isGuestTab ? { next: location.pathname === '/p' ? '/p' : location.href } : undefined}
               aria-current={active ? 'page' : undefined}
-              aria-label={`View ${badged ? badgeA11yLabel(label, badge) : label}`}
+              aria-label={badged ? badgeA11yLabel(label, badge) : label}
               className={cn(
                 'flex flex-col items-center gap-1 px-3 py-2',
                 'bg-transparent text-text-muted text-[length:var(--font-size-10)] font-semibold no-underline',
@@ -158,6 +158,6 @@ export default function BottomNav() {
           );
         })}
       </nav>
-    </footer>
+    </div>
   );
 }

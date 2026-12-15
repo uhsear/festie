@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 
 let mockPathname = '/';
 vi.mock('@tanstack/react-router', () => ({
@@ -26,7 +26,7 @@ describe('routeTitle', () => {
 });
 
 describe('RouteAnnouncer', () => {
-  it('sets the title, stays silent on first render, then announces navigation', () => {
+  it('sets the title, stays silent on first render, then announces navigation', async () => {
     mockPathname = '/';
     const { rerender } = render(<RouteAnnouncer />);
     expect(document.title).toBe('Schedule · Test Fest · Festie');
@@ -34,7 +34,7 @@ describe('RouteAnnouncer', () => {
 
     mockPathname = '/picks';
     rerender(<RouteAnnouncer />);
-    expect(screen.getByRole('status')).toHaveTextContent(/^My picks$/);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^My picks, Test Fest$/));
     expect(document.title).toBe('My picks · Test Fest · Festie');
 
     mockPathname = '/account';
@@ -43,6 +43,19 @@ describe('RouteAnnouncer', () => {
 
     mockPathname = '/nope';
     rerender(<RouteAnnouncer />);
-    expect(screen.getByRole('status')).toHaveTextContent(/^Page not found$/);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^Page not found$/));
+  });
+
+  it('announces again when the next route has the same page name, and names the festival', async () => {
+    mockPathname = '/cards';
+    const { rerender } = render(<RouteAnnouncer />);
+    mockPathname = '/';
+    rerender(<RouteAnnouncer />);
+    const region = screen.getByRole('status');
+    expect(region).toBeEmptyDOMElement();
+    await act(async () => {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    });
+    expect(region).toHaveTextContent(/^Schedule, Test Fest$/);
   });
 });

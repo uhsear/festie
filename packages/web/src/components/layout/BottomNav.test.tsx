@@ -44,11 +44,11 @@ describe('BottomNav', () => {
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.getAttribute('aria-label'))).toEqual([
-      'View Lineup',
-      'View Picks',
-      'View Crew',
-      'View Map',
-      'View More',
+      'Lineup',
+      'Picks',
+      'Crew',
+      'Map',
+      'More',
     ]);
     expect(links.map((l) => l.getAttribute('href'))).toEqual(['/cards', '/picks', '/crew', '/map', '/account']);
   });
@@ -57,14 +57,14 @@ describe('BottomNav', () => {
     mockUser = { id: 'u1', username: 'alice' };
     mockBadge.value = { count: 2, dot: false, label: '2' };
     render(<BottomNav />);
-    expect(screen.getByLabelText('View Crew, 2 new')).toHaveTextContent('2');
+    expect(screen.getByLabelText('Crew, 2 new')).toHaveTextContent('2');
   });
 
   it('shows a dot on the Crew tab when only the balance changed', () => {
     mockUser = { id: 'u1', username: 'alice' };
     mockBadge.value = { count: 0, dot: true, label: '' };
     render(<BottomNav />);
-    expect(screen.getByLabelText('View Crew, needs attention')).toBeInTheDocument();
+    expect(screen.getByLabelText('Crew, needs attention')).toBeInTheDocument();
   });
 
   it('points Lineup at the remembered view', () => {
@@ -72,65 +72,65 @@ describe('BottomNav', () => {
     // Grid needs a timed set: with none, Lineup goes to Cards.
     mockFestival.sets = [{ id: 's', startTime: '20:00', endTime: '21:00' }] as never;
     render(<BottomNav />);
-    expect(screen.getByLabelText('View Lineup')).toHaveAttribute('href', '/grid');
+    expect(screen.getByLabelText('Lineup')).toHaveAttribute('href', '/grid');
   });
 
   it('shows all five slots for guests, with Sign in in the More slot', () => {
     render(<BottomNav />);
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     expect(within(nav).getAllByRole('link')).toHaveLength(5);
-    expect(screen.getByLabelText('View Sign in')).toHaveTextContent('Sign in');
-    expect(screen.getByLabelText('View Sign in')).toHaveAttribute('href', '/login');
-    expect(screen.queryByLabelText('View More')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Sign in')).toHaveTextContent('Sign in');
+    expect(screen.getByLabelText('Sign in')).toHaveAttribute('href', '/login');
+    expect(screen.queryByLabelText('More')).not.toBeInTheDocument();
   });
 
   it('never renders a Wrap tab, even when the festival is over', () => {
     mockUser = { id: 'u1', username: 'alice' };
     render(<BottomNav />);
-    expect(screen.queryByLabelText('View Wrap')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Wrap')).not.toBeInTheDocument();
   });
 
   it('marks the active item with aria-current=page', () => {
     render(<BottomNav />);
-    expect(screen.getByLabelText('View Lineup')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByLabelText('Lineup')).toHaveAttribute('aria-current', 'page');
   });
 
   it('does not mark inactive items as current', () => {
     mockUser = { id: 'u1', username: 'alice' };
     render(<BottomNav />);
-    expect(screen.getByLabelText('View Crew')).not.toHaveAttribute('aria-current');
+    expect(screen.getByLabelText('Crew')).not.toHaveAttribute('aria-current');
   });
 
   it('treats "/" as equivalent to "/cards" for active state', () => {
     mockLocation.pathname = '/';
     render(<BottomNav />);
-    expect(screen.getByLabelText('View Lineup')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByLabelText('Lineup')).toHaveAttribute('aria-current', 'page');
   });
 
   it('keeps Lineup active across the timeline and grid views', () => {
     mockLocation.pathname = '/timeline';
     const { unmount } = render(<BottomNav />);
-    expect(screen.getByLabelText('View Lineup')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByLabelText('Lineup')).toHaveAttribute('aria-current', 'page');
     unmount();
     mockLocation.pathname = '/grid';
     render(<BottomNav />);
-    expect(screen.getByLabelText('View Lineup')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByLabelText('Lineup')).toHaveAttribute('aria-current', 'page');
   });
 
   it('keeps Crew active on /compare and /crew-plan', () => {
     mockUser = { id: 'u1', username: 'alice' };
     mockLocation.pathname = '/compare';
     const { unmount } = render(<BottomNav />);
-    expect(screen.getByLabelText('View Crew')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByLabelText('Crew')).toHaveAttribute('aria-current', 'page');
     unmount();
     mockLocation.pathname = '/crew-plan';
     render(<BottomNav />);
-    expect(screen.getByLabelText('View Crew')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByLabelText('Crew')).toHaveAttribute('aria-current', 'page');
   });
 
   it('renders tabs as real links with hrefs', () => {
     render(<BottomNav />);
-    expect(screen.getByRole('link', { name: 'View Lineup' })).toHaveAttribute('href', '/cards');
+    expect(screen.getByRole('link', { name: 'Lineup' })).toHaveAttribute('href', '/cards');
   });
 
   it('renders a navigation landmark', () => {
@@ -141,14 +141,14 @@ describe('BottomNav', () => {
   it('keeps every nav item keyboard-reachable (no roving tabindex)', () => {
     mockUser = { id: 'u1', username: 'alice' };
     render(<BottomNav />);
-    expect(screen.getByLabelText('View Lineup')).not.toHaveAttribute('tabindex', '-1');
-    expect(screen.getByLabelText('View Crew')).not.toHaveAttribute('tabindex', '-1');
+    expect(screen.getByLabelText('Lineup')).not.toHaveAttribute('tabindex', '-1');
+    expect(screen.getByLabelText('Crew')).not.toHaveAttribute('tabindex', '-1');
   });
 
   it('gives Picks its own icon, not the star', () => {
     mockUser = { id: 'u1', username: 'alice' };
     render(<BottomNav />);
-    const picks = screen.getByLabelText('View Picks').querySelector('svg')!;
+    const picks = screen.getByLabelText('Picks').querySelector('svg')!;
     expect(picks.getAttribute('class')).toContain('lucide-list-checks');
     expect(picks.getAttribute('class')).not.toContain('lucide-star');
   });

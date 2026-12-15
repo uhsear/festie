@@ -21,4 +21,12 @@ describe('UserMenu sign out', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Sign out' }).find((b) => dialog.contains(b))!);
     expect(logout).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps the menu dialog out of any role=button backdrop', () => {
+    render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
+    fireEvent.click(screen.getByTestId('profile-badge'));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.closest('[role="button"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  });
 });

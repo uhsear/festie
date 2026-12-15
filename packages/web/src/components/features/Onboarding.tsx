@@ -118,7 +118,11 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
       }
     }
     const next = nextIntroStep(steps, stepKey);
-    if (next) setStepKey(next);
+    if (next) {
+      setStepKey(next);
+      // The focused Next button may unmount on the last step; the card keeps focus inside the dialog.
+      cardRef.current?.focus();
+    }
   }, [stepKey, steps, selectedId, currentFestival?.id, selectFestival, toastError]);
 
   const handleCrewChoice = (choice: IntroCrewChoice) => {
@@ -134,6 +138,9 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
   const stepNumber = steps.indexOf(stepKey) + 1;
   const slide = ONBOARDING_SLIDES_SHARED.find((x) => x.key === stepKey);
   const isGoing = stepKey === 'going';
+  // Focus lands on the card after each step change, so the group name is what a screen reader announces.
+  const stepTitle =
+    stepKey === 'festival' ? ONBOARDING_COPY.festival.title : isGoing ? ONBOARDING_COPY.going.title : slide?.title;
 
   return (
     <div
@@ -150,6 +157,8 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
       <div
         ref={cardRef}
         tabIndex={-1}
+        role="group"
+        aria-label={stepTitle}
         data-focus-sink
         className={cn(
           'relative w-full max-w-sm rounded-2xl border border-border-light',

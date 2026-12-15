@@ -47,6 +47,13 @@ export function useKeyboardTrap(
       const first = focusable[0]!;
       const last = focusable[focusable.length - 1]!;
 
+      // Focus can fall outside (the focused control unmounted, so it sits on <body>): pull it back in.
+      if (!containerRef.current.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
+
       // Shift+Tab from the container itself would otherwise leave the trap.
       if (e.shiftKey && (document.activeElement === first || document.activeElement === containerRef.current)) {
         e.preventDefault();
