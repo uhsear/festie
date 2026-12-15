@@ -23,6 +23,7 @@ import type {
   Profile,
 } from '../types/domain';
 import { PRIORITY_WEIGHT } from './crewNudges';
+import { formatTime } from './format';
 import { selectActiveMeet } from './dayOf';
 import { festivalStatus, pickDefaultFestival } from './festivalTime';
 import { festivalStartMinutes, getSetTimeBounds } from './setStatus';
@@ -313,6 +314,20 @@ export function groupSlotPicks(picks: SlotPick[]): SlotGroup[] {
     if (PRIORITY_WEIGHT[p.priority] > PRIORITY_WEIGHT[g.priority]) g.priority = p.priority;
   }
   return [...groups.values()];
+}
+
+/**
+ * Heading for an Up next slot: `Sat · 1:00 PM`. Slots span the whole festival, so the
+ * day comes from the slot's first set. A set with no known day label shows the time alone.
+ */
+export function slotHeading(
+  slot: { startTime: string; groups: Array<{ set: Pick<FestivalSet, 'dayIndex'> }> },
+  days: ReadonlyArray<Pick<FestivalDay, 'label' | 'dayIndex'>>,
+): string {
+  if (!slot.startTime) return 'Soon';
+  const dayIndex = slot.groups[0]?.set.dayIndex;
+  const day = dayIndex == null ? undefined : days.find((d) => d.dayIndex === dayIndex)?.label;
+  return [day, formatTime(slot.startTime)].filter(Boolean).join(' · ');
 }
 
 /** Two names, then `+N`: `Ana, Ben +3`. */

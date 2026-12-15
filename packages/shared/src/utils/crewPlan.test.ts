@@ -20,6 +20,7 @@ import {
   memberSummary,
   crewForFestival,
   mapCrewHintCopy,
+  slotHeading,
 } from './crewPlan';
 import { createDateInLocalFrame, getSetTimeBounds } from './setStatus';
 import type { Crew, CrewMeetingPoint, Festival, FestivalDay, FestivalSet, Profile } from '../types/domain';
@@ -367,5 +368,24 @@ describe('compareAloneCopy', () => {
 describe('crewPlanTitle', () => {
   it('uses the typographic apostrophe', () => {
     expect(crewPlanTitle('Night Owls')).toBe('Night Owls\u2019s plan');
+  });
+});
+
+describe('slotHeading', () => {
+  const days = [
+    { dayIndex: 0, label: 'Fri' },
+    { dayIndex: 1, label: 'Sat' },
+  ];
+  const group = (dayIndex?: number) => ({ set: { dayIndex } });
+
+  it('prefixes the day so slots on different days read differently', () => {
+    expect(slotHeading({ startTime: '13:00', groups: [group(1)] }, days)).toBe('Sat · 1:00 PM');
+    expect(slotHeading({ startTime: '23:30', groups: [group(0)] }, days)).toBe('Fri · 11:30 PM');
+  });
+
+  it('falls back to the time alone, or Soon without a start time', () => {
+    expect(slotHeading({ startTime: '13:00', groups: [group(undefined)] }, days)).toBe('1:00 PM');
+    expect(slotHeading({ startTime: '13:00', groups: [group(5)] }, days)).toBe('1:00 PM');
+    expect(slotHeading({ startTime: '', groups: [group(1)] }, days)).toBe('Soon');
   });
 });

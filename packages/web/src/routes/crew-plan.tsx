@@ -6,7 +6,7 @@ import { useToast } from '../lib/toastContext';
 import { useFestivalCrew, useCrewHub, usePicks } from '@festie/shared/hooks';
 import {
   artistDisplayName,
-  formatTime,
+  slotHeading,
   formatTimeOrRaw,
   formatSetTimeRange,
   memberSummary,
@@ -300,7 +300,7 @@ function CrewPlanContent() {
               upNext.map((slot) => (
                 <div key={slot.startMs} className="space-y-2">
                   <h3 className="type-caption uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary font-semibold">
-                    {slot.startTime ? formatTime(slot.startTime) : 'Soon'}
+                    {slotHeading(slot, festivalDays ?? [])}
                   </h3>
                   <ul className="list-none m-0 p-0 space-y-1.5">
                     {slot.groups.map((g) => {
@@ -419,7 +419,7 @@ function CrewPlanContent() {
               ))}
             </ul>
             <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
-              Open crew
+              {`Open ${COPY.find.name}`}
             </Button>
           </Card.Body>
         </Card>

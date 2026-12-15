@@ -2,12 +2,13 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COPY } from '@festie/shared/constants';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import AppPressable from '../components/AppPressable';
 import PlanLinkPanel from '../components/PlanLinkPanel';
 import PlanQRShare from '../components/PlanQRShare';
 import PlanQRScan from '../components/PlanQRScan';
@@ -54,7 +55,7 @@ export default function PlanShareScreen() {
         {TABS.map((item) => {
           const active = tab === item.key;
           return (
-            <TouchableOpacity
+            <AppPressable
               key={item.key}
               testID={item.testID}
               style={[styles.tab, active && styles.tabActive]}
@@ -76,7 +77,7 @@ export default function PlanShareScreen() {
               >
                 {item.short}
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           );
         })}
       </View>

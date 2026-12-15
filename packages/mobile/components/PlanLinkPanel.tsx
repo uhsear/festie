@@ -103,7 +103,15 @@ export default function PlanLinkPanel() {
           Getting your link…
         </Text>
       ) : null}
-      {view.status === 'error' ? (
+      {view.status === 'error' && view.message === NO_PROFILE ? (
+        <>
+          <Text style={styles.body} accessibilityLiveRegion="polite">
+            {view.message}
+          </Text>
+          <Button label="Browse the lineup" variant="secondary" onPress={() => router.navigate('/(tabs)')} />
+        </>
+      ) : null}
+      {view.status === 'error' && view.message !== NO_PROFILE ? (
         <>
           <Text style={styles.error} accessibilityLiveRegion="polite">
             {view.message}
@@ -135,9 +143,7 @@ export default function PlanLinkPanel() {
           ? 'Public schedule page is on. It shows your newest festival.'
           : 'Public schedule page is off.'}
       </Text>
-      <Button label="Change in More" variant="ghost" onPress={goAccount} />
-      <Text style={styles.muted}>Sent a link by mistake?</Text>
-      <Button label="Reset your links in More" variant="ghost" onPress={goAccount} />
+      <Button label="Change page or reset links in More" variant="ghost" onPress={goAccount} />
     </ScrollView>
   );
 }

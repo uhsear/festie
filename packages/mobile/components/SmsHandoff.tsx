@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
+import { router } from 'expo-router';
 import * as SMS from 'expo-sms';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
@@ -39,7 +40,7 @@ export default function SmsHandoff() {
   const timeZone = resolveFestivalTimeZone(currentFestival);
 
   const [available, setAvailable] = useState<boolean | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ text: string; failed: boolean } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -71,14 +72,15 @@ export default function SmsHandoff() {
       // No recipients — let the user pick from their contacts in the composer.
       const { result } = await SMS.sendSMSAsync([], message);
       if (result === 'sent') {
-        setStatus('Message sent from your Messages app.');
+        setStatus({ text: 'Message sent from your Messages app.', failed: false });
       } else if (result === 'cancelled') {
-        setStatus('Nothing was sent. Tap Open messages to try again.');
+        setStatus({ text: 'Nothing was sent. Tap Open messages to try again.', failed: true });
       } else {
-        setStatus('Nothing was sent. Tap Open messages to try again.');
+        // Android reports 'unknown': it cannot tell sent from cancelled.
+        setStatus({ text: "Messages opened. Festie can't tell if you sent it.", failed: false });
       }
     } catch {
-      setStatus("Couldn't open your messaging app. Tap Open messages to try again.");
+      setStatus({ text: "Couldn't open your messaging app. Tap Open messages to try again.", failed: true });
     }
   };
 
@@ -98,6 +100,7 @@ export default function SmsHandoff() {
         icon="location-outline"
         title="No meeting point to text"
         message="Set an active meeting point for your crew first, then you can text it to anyone."
+        action={{ label: 'Set a meeting point', onPress: () => router.push({ pathname: '/(tabs)/crew', params: { tab: 'find' } }) }}
       />
     );
   }
@@ -125,7 +128,9 @@ export default function SmsHandoff() {
         accessibilityLabel="Open the SMS composer prefilled with the meeting point"
       />
 
-      {status ? <Text style={styles.status} accessibilityLiveRegion="polite">{status}</Text> : null}
+      {status ? (
+        <Text style={[styles.status, status.failed && styles.statusFailed]} accessibilityLiveRegion="polite">{status.text}</Text>
+      ) : null}
 
       <Text style={styles.disclaimer}>
         Opens your phone's Messages app with the meeting point prefilled. You choose who to send it to and hit send.
@@ -173,8 +178,11 @@ const useStyles = makeStyles((t) => ({
   // CTA migrated to components/Button (F8).
   status: {
     ...typeStyle('caption'),
-    color: t.colors.accent.amber,
+    color: t.colors.text.secondary,
     textAlign: 'center',
+  },
+  statusFailed: {
+    color: t.colors.accent.amber,
   },
   disclaimer: {
     ...typeStyle('caption'),
