@@ -73,6 +73,7 @@ export default function MapScreen() {
   const festivals = useFestivalDataStore((s) => s.festivals);
   const festivalsLoading = useFestivalDataStore((s) => s.isLoading);
   const festivalsError = useFestivalDataStore((s) => s.error);
+  const festivalsLoaded = useFestivalDataStore((s) => s.festivalsLoaded);
   const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
   const mapFestival = useMemo(
     () => (currentFestival ? { ...currentFestival, stages: festivalStages } : null),
@@ -141,7 +142,7 @@ export default function MapScreen() {
   ) : undefined;
 
   if (!mapFestival) {
-    const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError });
+    const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError, festivalsLoaded });
     return (
       <View testID="map-screen" style={styles.screen}>
         <ScreenHeader title="Map" subtitle={activeCrew?.name} icon="map-outline" right={compassButton} />

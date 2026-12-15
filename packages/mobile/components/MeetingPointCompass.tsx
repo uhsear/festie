@@ -25,7 +25,7 @@ import * as Location from 'expo-location';
 import { buildPursuit, relativeArrowAngle, formatDistance, COMPASS_COPY, MAP_COPY, NAVIGATE_GLYPH_OFFSET_DEG } from '@festie/shared/utils';
 import type { Coord } from '@festie/shared/utils';
 import { useFestivalModeStore } from '@festie/shared/stores';
-import { LIVE_SHARE_COPY } from '@festie/shared/constants';
+import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
 import { headingFromReading, needsCalibration, smoothHeading } from '../lib/compass';
 import { describeDirection } from '../lib/compassDirection';
 import Button from './Button';
@@ -322,7 +322,7 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
             style={styles.distance}
             maxFontSizeMultiplier={typeScaleCap('display-lg')}
             accessibilityRole="text"
-            accessibilityLabel={`${formatDistance(distanceM)} to ${target.label}, straight-line distance`}
+            accessibilityLabel={FIND_FRIEND_COPY.distanceA11y(formatDistance(distanceM), target.label)}
           >
             <DisplayWords text={formatDistance(distanceM)} fontSize={styles.distance.fontSize} />
           </Text>
@@ -332,7 +332,7 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
             <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COMPASS_COPY.gettingBearings}</Text>
           </View>
         )}
-        {Number.isFinite(distanceM) && p.etaLabel !== '—' ? <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`~${p.etaLabel} walk`}</Text> : null}
+        {Number.isFinite(distanceM) && p.etaLabel !== '—' ? <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{FIND_FRIEND_COPY.walkEta(p.etaLabel)}</Text> : null}
         <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{note ?? COMPASS_COPY.defaultNote}</Text>
         {subNote ? <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{subNote}</Text> : null}
       </ScrollView>
@@ -379,11 +379,11 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
         style={styles.distance}
         maxFontSizeMultiplier={typeScaleCap('display-lg')}
         accessibilityRole="text"
-        accessibilityLabel={`${formatDistance(distanceM)} to ${target.label}, straight-line distance`}
+        accessibilityLabel={FIND_FRIEND_COPY.distanceA11y(formatDistance(distanceM), target.label)}
       >
         <DisplayWords text={formatDistance(distanceM)} fontSize={styles.distance.fontSize} />
       </Text>
-      {p.etaLabel !== '—' ? <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`~${p.etaLabel} walk`}</Text> : null}
+      {p.etaLabel !== '—' ? <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{FIND_FRIEND_COPY.walkEta(p.etaLabel)}</Text> : null}
       {calibrate ? (
         <Text style={styles.calibrate} accessibilityRole="alert" maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {COMPASS_COPY.calibrate}

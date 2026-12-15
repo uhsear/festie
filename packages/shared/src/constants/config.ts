@@ -393,6 +393,8 @@ export const FIND_FRIEND_COPY = {
   nearStage: (stage: string) => `near ${stage}`,
   batteryVerb: (pct: number) => `has ${pct}% battery left`,
   batteryDetail: (clock: string) => `last location update ${clock}`,
+  walkEta: (eta: string) => `~${eta} walk`,
+  distanceA11y: (distance: string, label: string) => `${distance} to ${label}, straight-line distance`,
 } as const;
 
 /** Intro slides, single-sourced for web and mobile (design-system-23). Slide 1 names the three priorities. */
