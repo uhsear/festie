@@ -46,8 +46,7 @@ describe('FinishSignupPage', () => {
   it('redirects to /login when there is no router state', async () => {
     mockState = undefined;
     const { container } = render(<FinishSignupPage />);
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', replace: true }));
-    expect(mockToast).toHaveBeenCalledWith('Sign-up took too long. Start again.', 'error');
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', search: { expired: true }, replace: true }));
     expect(container).toBeEmptyDOMElement();
   });
 

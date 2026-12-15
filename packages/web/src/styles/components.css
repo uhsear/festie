@@ -175,6 +175,11 @@ a:focus-visible,
   outline-offset: var(--focus-ring-offset);
   box-shadow: 0 0 0 4px var(--color-aqua-a2);
 }
+/* Route changes focus <main> when a page has no h1; a ring around the whole page helps nobody. */
+#main-content:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
 .card-priority-btn:focus-visible {
   outline-offset: 0;
 }
