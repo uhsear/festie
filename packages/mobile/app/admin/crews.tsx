@@ -324,6 +324,7 @@ export default function AdminCrewsScreen() {
             onRefresh={() => void onRefresh()}
             tintColor={t.colors.accent.aqua}
             colors={[t.colors.accent.aqua]}
+            progressBackgroundColor={t.colors.bg.secondary}
           />
         }
         ListHeaderComponent={

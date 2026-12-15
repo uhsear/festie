@@ -3,6 +3,19 @@ import { read } from './read-source';
 
 
 describe('crew compare source guards', () => {
+  it('grid rows grow with the font scale instead of a fixed height', () => {
+    const src = read('app/crew-compare.tsx');
+    expect(src).toContain('compareRowHeight(useWindowDimensions().fontScale)');
+    expect(src).not.toMatch(/height: ROW_H,/);
+  });
+  it('every pull-to-refresh spinner has a themed background', () => {
+    const files = ['crew-compare', 'admin/analytics', 'admin/audit', 'admin/crews', 'admin/index',
+      'admin/organization-detail', 'admin/organizations', 'admin/reports', 'admin/users'];
+    for (const f of files) {
+      const src = read(`app/${f}.tsx`);
+      expect((src.match(/<RefreshControl/g) ?? []).length).toBe((src.match(/progressBackgroundColor=/g) ?? []).length);
+    }
+  });
   it('crew-compare reads the shared crew hooks and the profile refresh', () => {
     const src = read('app/crew-compare.tsx');
     for (const needle of [

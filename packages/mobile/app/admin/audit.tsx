@@ -311,6 +311,7 @@ export default function AdminAuditScreen() {
             onRefresh={onRefresh}
             tintColor={t.colors.accent.aqua}
             colors={[t.colors.accent.aqua]}
+            progressBackgroundColor={t.colors.bg.secondary}
           />
         }
       >
