@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { View, Text, TextInput, type TextInputInstance } from 'react-native';
+import { View, Text, type TextInputInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
@@ -147,14 +147,13 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
           {hasPassword ? (
             <>
             <Text style={styles.inputLabel}>{ACCOUNT_COPY.emailCurrentPasswordLabel}</Text>
-            <TextInput
-              ref={passwordRef}
-              style={styles.input}
+            <TextField
+              inputRef={passwordRef}
+              style={styles.emailInput}
               value={password}
               onChangeText={setPassword}
               placeholder={ACCOUNT_COPY.emailCurrentPasswordLabel}
-              placeholderTextColor={t.colors.text.placeholder}
-              secureTextEntry
+              secure
               autoCapitalize="none"
               autoComplete="current-password"
               textContentType="password"
@@ -251,17 +250,6 @@ const useStyles = makeStyles((t) => ({
   inputLabel: {
     ...typeStyle('label'),
     color: t.colors.text.secondary,
-  },
-  input: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-    backgroundColor: t.colors.bg.primary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    minHeight: 48,
   },
   emailInput: {
     marginBottom: 0,

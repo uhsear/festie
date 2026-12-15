@@ -17,8 +17,10 @@ describe('design sweep r6 mobile controls', () => {
     expect(src).toContain('variant="danger" icon="trash" loading={submitting}');
     expect(src).toContain('const submitBlocked');
   });
-  it('DangerOutlineButton cannot be overridden by caller state and names itself while busy', () => {
-    expect(norm('components/DangerOutlineButton.tsx')).toContain('variant="dangerOutline"');
+  it('the danger-outline Button cannot be overridden by caller state and names itself while busy', () => {
+    expect(existsSync(join(__dirname, '..', 'components/DangerOutlineButton.tsx'))).toBe(false);
+    expect(norm('components/AccountPrivacySection.tsx')).toContain('<Button variant="dangerOutline"');
+    expect(norm('components/AccountPublicScheduleSection.tsx')).toContain('<Button variant="dangerOutline"');
     const src = norm('components/Button.tsx');
     expect(src.indexOf('{...rest}')).toBeLessThan(src.indexOf('accessibilityRole="button"'));
     expect(src).toContain('loadingLabel ?? label');

@@ -11,7 +11,6 @@ import { buildPrivacySummary } from '@festie/shared/utils';
 import Button from './Button';
 import AppPressable from './AppPressable';
 import LiveText from './LiveText';
-import DangerOutlineButton from './DangerOutlineButton';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 
@@ -168,7 +167,8 @@ export default function AccountPrivacySection({ refreshSignal = 0 }: { refreshSi
           <Button label={PRIVACY_COPY.checkRetry} variant="secondary" size="sm" onPress={retry} />
         </View>
       ) : null}
-      <DangerOutlineButton
+      <Button
+        variant="dangerOutline"
         label={PRIVACY_COPY.stopButton}
         style={styles.stop}
         onPress={confirmStop}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, TextInput } from 'react-native';
+import { View, Text } from 'react-native';
 import AppPressable from './AppPressable';
 import LiveText from './LiveText';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { displayNameError } from '@festie/shared/utils';
 import Button from './Button';
+import TextField from './TextField';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 
@@ -44,7 +45,6 @@ export default function AccountDisplayNameSection() {
   const [saved, setSaved] = useState(false);
   // iOS lacks Android's input ripple, so give the field an explicit focus
   // affordance: accent border + subtle aqua ring (paired per token note).
-  const [focused, setFocused] = useState(false);
 
   const reset = () => {
     setValue(currentName);
@@ -117,40 +117,37 @@ export default function AccountDisplayNameSection() {
       {open ? (
         <View style={styles.form}>
           <Text style={styles.inputLabel}>{DISPLAY_NAME_LABEL}</Text>
-          <View style={[styles.inputWrap, focused && styles.inputFocused]}>
-            <TextInput
-              style={styles.input}
-              value={value}
-              onChangeText={(v) => {
-                setValue(v);
-                setError(null);
-                setSaved(false);
-              }}
-              placeholder={ACCOUNT_COPY.displayNamePlaceholder}
-              placeholderTextColor={t.colors.text.placeholder}
-              autoCapitalize="words"
-              autoCorrect={false}
-              maxLength={MAX_LEN}
-              editable={!submitting}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              returnKeyType="done"
-              onSubmitEditing={() => !offlineMode && void submit()}
-              accessibilityLabel={DISPLAY_NAME_LABEL}
-            />
-            {value.length > 0 && !submitting ? (
-              <AppPressable
-                onPress={() => setValue('')}
-                borderless
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Clear display name"
-                style={styles.clear}
-              >
-                <Ionicons name="close-circle" size={t.iconSize.action} color={t.colors.text.placeholder} />
-              </AppPressable>
-            ) : null}
-          </View>
+          <TextField
+            rowStyle={styles.fieldRow}
+            value={value}
+            onChangeText={(v) => {
+              setValue(v);
+              setError(null);
+              setSaved(false);
+            }}
+            placeholder={ACCOUNT_COPY.displayNamePlaceholder}
+            autoCapitalize="words"
+            autoCorrect={false}
+            maxLength={MAX_LEN}
+            editable={!submitting}
+            returnKeyType="done"
+            onSubmitEditing={() => !offlineMode && void submit()}
+            accessibilityLabel={DISPLAY_NAME_LABEL}
+            trailing={
+              value.length > 0 && !submitting ? (
+                <AppPressable
+                  onPress={() => setValue('')}
+                  borderless
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear display name"
+                  style={styles.clear}
+                >
+                  <Ionicons name="close-circle" size={t.iconSize.action} color={t.colors.text.placeholder} />
+                </AppPressable>
+              ) : null
+            }
+          />
 
           <View style={styles.metaRow}>
             {username ? (
@@ -235,26 +232,10 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label'),
     color: t.colors.text.secondary,
   },
-  inputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: t.colors.bg.primary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    paddingRight: t.spacing[2],
+  // The form's own gap spaces the field, so drop TextField's bottom margin.
+  fieldRow: {
+    marginBottom: 0,
     minHeight: 48,
-  },
-  input: {
-    ...typeStyle('body'),
-    flex: 1,
-    color: t.colors.text.primary,
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-  },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
   },
   clear: {
     padding: t.spacing[1],

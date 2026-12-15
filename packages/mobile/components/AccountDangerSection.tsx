@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, ActivityIndicator, Alert, AccessibilityInfo, findNodeHandle, type HostInstance } from 'react-native';
+import { View, Text, ActivityIndicator, Alert, AccessibilityInfo, findNodeHandle, type HostInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useAuthStore,
@@ -19,6 +19,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
 import LiveText from './LiveText';
 import Button from './Button';
+import TextField from './TextField';
 import { shareAccountExport } from '../lib/exportData';
 
 interface AccountDangerSectionProps {
@@ -273,11 +274,11 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
           {hasPassword && identitiesStatus !== 'loading' ? (
           <>
           <Text style={styles.inputLabel}>{ACCOUNT_COPY.deletePasswordLabel}</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            style={styles.field}
             value={password}
             onChangeText={setPassword}
-            secureTextEntry={!reveal}
+            secure={!reveal}
             autoCapitalize="none"
             autoComplete="current-password"
             textContentType="password"
@@ -402,15 +403,9 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label'),
     color: t.colors.text.secondary,
   },
-  input: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-    backgroundColor: t.colors.bg.primary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
+  // Drop TextField's bottom margin; the form's own spacing applies.
+  field: {
+    marginBottom: 0,
     minHeight: 48,
   },
   error: {
