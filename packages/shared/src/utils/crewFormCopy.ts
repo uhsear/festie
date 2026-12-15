@@ -2,9 +2,21 @@
 // strings from here so the two forms cannot drift apart again.
 
 export const crewFormCopy = {
+  readOnly: 'This festival has ended. This list is read-only.',
   expense: {
     plannedHint: "(budget only — won't affect who owes what)",
+    needsFields: 'Add a description and an amount to save this expense.',
     splitEmpty: 'Pick at least one person to split with.',
+  },
+  poll: {
+    needsFields: 'Add a question and at least two options.',
+    needsScheduleFields: 'Add a question and pick at least two sets.',
+  },
+  meetingPoint: {
+    needsFields: 'Add a name and a place to save this meeting point.',
+  },
+  packing: {
+    needsFields: 'Type an item name to add it.',
   },
   ride: {
     driverPlaceholder: 'e.g. Sam',
@@ -13,6 +25,7 @@ export const crewFormCopy = {
     departFromPlaceholder: 'e.g. North parking lot',
     whenPlaceholder: 'e.g. Fri 2pm',
     notePlaceholder: 'e.g. Back seat fits two',
+    festivalTime: 'Festival time',
     needsOneField: 'Fill in at least one field to post this ride.',
   },
 } as const;

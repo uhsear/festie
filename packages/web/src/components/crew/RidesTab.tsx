@@ -36,6 +36,8 @@ interface Props {
   crewId: string;
   currentUserId: string;
   isOwner: boolean;
+  /** Archived festival: no post, edit, remove or seat controls. */
+  readOnly?: boolean;
 }
 
 type Direction = 'to_festival' | 'home';
@@ -48,7 +50,7 @@ type Direction = 'to_festival' | 'home';
  * departure time in festival time, seats and who is riding. Members take and
  * leave seats; the poster or the owner can edit the ride.
  */
-export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
+export default function RidesTab({ crewId, currentUserId, isOwner, readOnly = false }: Props) {
   const { toast, toastError } = useToast();
   const { warning } = useHaptics();
 
@@ -223,7 +225,9 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
 
   return (
     <div className="space-y-3">
-      {!showForm ? (
+      {readOnly ? (
+        <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>
+      ) : !showForm ? (
         <Button id="edit-ride-new" variant="primary" onClick={openCreate} className="w-full min-h-11">
           <Plus className="w-4 h-4" aria-hidden="true" /> Post a ride
         </Button>
@@ -280,7 +284,11 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
                 helperText={
-                  day && !time ? 'Add a time to save the day.' : time && !day ? 'Pick a day to save the time.' : undefined
+                  day && !time
+                    ? 'Add a time to save the day.'
+                    : time && !day
+                      ? 'Pick a day to save the time.'
+                      : crewFormCopy.ride.festivalTime
                 }
               />
             </>
@@ -364,9 +372,9 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
           {visibleOffers.map((offer) => {
             // A queued create has no server id yet, so it cannot be removed or edited.
             const queued = isPending(offer);
-            const canManage = !queued && (offer.created_by === currentUserId || isOwner);
+            const canManage = !readOnly && !queued && (offer.created_by === currentUserId || isOwner);
             const title = offer.driver || 'Ride offer';
-            const seatAction = queued ? 'none' : rideSeatAction(offer, currentUserId);
+            const seatAction = queued || readOnly ? 'none' : rideSeatAction(offer, currentUserId);
             const directionLabel = rideDirectionLabel(offer.direction);
             const timeLabel = rideTimeLabel(offer, timeZone);
             const seatsLine = rideSeatsLine(offer);
@@ -392,7 +400,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
                       </span>
                     ) : null}
                     {offer.depart_from ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-text-secondary truncate">
+                      <span className="inline-flex min-w-0 items-center gap-1 text-xs text-text-secondary break-words">
                         <MapPin className="w-4 h-4" aria-hidden="true" />
                         {offer.depart_from}
                       </span>

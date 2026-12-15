@@ -67,18 +67,18 @@ export default function ExpenseItem({
         <ExpenseIcon icon={category.icon} />
       </span>
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <div className="font-semibold text-text-primary break-words">{description}</div>
+        <div className="flex items-baseline gap-2">
+          <div className="min-w-0 flex-1 font-semibold text-text-primary break-words">{description}</div>
+          <span className="shrink-0 font-semibold tabular-nums text-text-primary">{formatAmount(amount, currency)}</span>
+        </div>
+        <div className="text-xs text-text-secondary">
           {planned && (
-            <span className="shrink-0 px-1.5 py-0.5 rounded-full type-micro bg-accent-aqua/15 text-accent-aqua border border-accent-aqua/40">
+            <span className="mr-1 px-1.5 py-0.5 rounded-full type-micro bg-accent-aqua/15 text-accent-aqua border border-accent-aqua/40">
               Planned
             </span>
           )}
-        </div>
-        <div className="text-xs text-text-secondary">
-          <span className="tabular-nums">{formatAmount(amount, currency)}</span> {'·'}{' '}
-          {planned ? 'planned' : `${paidByMe ? 'You' : paidByName || 'Someone'} paid`}
-          {splitCount > 0 && ` · split ${splitCount} ${splitCount === 1 ? 'way' : 'ways'}`}
+          {!planned && `${paidByMe ? 'You' : paidByName || 'Someone'} paid`}
+          {splitCount > 0 && `${planned ? '' : ' · '}split ${splitCount} ${splitCount === 1 ? 'way' : 'ways'}`}
         </div>
         {[shareLine, trailLine, statusLine].map(
           (line) =>

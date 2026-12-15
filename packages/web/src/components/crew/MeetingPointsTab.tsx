@@ -44,6 +44,7 @@ import CrewStatus from './CrewStatus';
 import LiveLocationControls from './LiveLocationControls';
 import SegmentedTablist from '@/components/ui/SegmentedTablist';
 import { sectionHeading } from '../../lib/styles';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 
 // Lazy: CrewMap pulls in maplibre-gl (~200 kB gzip) at runtime. Keeping it behind
 // lazy() puts it in its own chunk so it never lands in the main bundle (mirrors
@@ -61,9 +62,17 @@ interface Props {
   focusSosUserId?: string;
   /** Crew owner may edit and remove any point. */
   isOwner?: boolean;
+  /** Archived festival: no add, edit, remove or RSVP controls. Directions and the map stay. */
+  readOnly?: boolean;
 }
 
-export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId, isOwner = false }: Props) {
+export default function MeetingPointsTab({
+  crewId,
+  currentUserId,
+  focusSosUserId,
+  isOwner = false,
+  readOnly = false,
+}: Props) {
   const { toast, toastError } = useToast();
   const qc = useQueryClient();
   // Festival timezone + days so recurring-point badges render the meet time in
@@ -83,6 +92,8 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
     [currentFestival, festivalFitsCrew, festivalStages],
   );
   const [showForm, setShowForm] = useState(false);
+  // Ids whose RSVP is in flight: the pill dims and a second tap is ignored.
+  const [comingBusy, setComingBusy] = useState<ReadonlySet<string>>(new Set());
   const [placing, setPlacing] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const labelInputRef = useRef<HTMLInputElement>(null);
@@ -317,12 +328,22 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
   }
 
   function toggleComing(p: CrewMeetingPoint) {
+    if (readOnly || comingBusy.has(p.id)) return;
     const on = !(p.coming ?? []).includes(currentUserId);
+    const setBusy = (busy: boolean) =>
+      setComingBusy((prev) => {
+        const next = new Set(prev);
+        if (busy) next.add(p.id);
+        else next.delete(p.id);
+        return next;
+      });
+    setBusy(true);
     useCrewStore
       .getState()
       .setMeetingPointComing(crewId, p.id, currentUserId, on)
       .then(() => qc.invalidateQueries({ queryKey: ['meeting-points', crewId] }))
-      .catch((e) => toastError(e, "Couldn't update your RSVP. Try again."));
+      .catch((e) => toastError(e, "Couldn't update your RSVP. Try again."))
+      .finally(() => setBusy(false));
   }
 
   function openDirections(p: CrewMeetingPoint) {
@@ -467,7 +488,7 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
       </Link>
       </div>
 
-      {showForm && (
+      {showForm && !readOnly && (
         <MeetingPointForm
           formRef={formRef}
           labelInputRef={labelInputRef}
@@ -499,6 +520,7 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
       <div id="meeting-points-panel">
       {view === 'map' && (
         <>
+        {!readOnly && (
         <Button
           variant="secondary"
           onClick={() => setPlacing((v) => !v)}
@@ -512,7 +534,8 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
             </>
           )}
         </Button>
-        {placing && (
+        )}
+        {placing && !readOnly && (
           <p role="status" className="text-xs text-text-secondary">
             Tap or click the map where you want to meet.
           </p>
@@ -525,9 +548,9 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
           }
         >
           <CrewMap hasList meetingPoints={current} peers={peers} activeSosList={sosList} festival={mapFestival} focusSosUserId={focusSosUserId}
-            onMapClick={placing ? startCreateAt : undefined}
+            onMapClick={placing && !readOnly ? startCreateAt : undefined}
             onSetMeetingPoint={handleSetMeetingPoint}
-            authoring={placing}
+            authoring={placing && !readOnly}
             draftPoints={showForm && !editingId && coords ? [{ latitude: coords.lat, longitude: coords.lng }] : undefined}
           />
         </Suspense>
@@ -538,7 +561,8 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
         <>
           <h3 className={sectionHeading}>Meeting points</h3>
           {/* With no points the empty state carries the only Add button. */}
-          {!showForm && (current.length > 0 || past.length > 0) && (
+          {readOnly && <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>}
+          {!readOnly && !showForm && (current.length > 0 || past.length > 0) && (
             <Button id="add-meeting-point" variant="primary" onClick={openAddForm} className="w-full min-h-11">
               <Plus className="w-4 h-4" aria-hidden="true" /> Add meeting point
             </Button>
@@ -554,13 +578,13 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
           )}
 
           {current.length === 0 && past.length === 0 ? (
-            !showForm && <EmptyState
+            !showForm && (readOnly ? null : <EmptyState
               illustration="emptyList"
               compact
               title="No meeting points yet"
               description="Drop a pin so your crew knows where to meet."
               cta={{ label: 'Add meeting point', onClick: openAddForm }}
-            />
+            />)
           ) : (
             <>
             {current.length === 0 && <p className="text-sm text-text-muted">No meeting points right now.</p>}
@@ -578,6 +602,8 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
                   onDirections={openDirections}
                   onEdit={startEdit}
                   onRemove={removePoint}
+                  readOnly={readOnly}
+                  comingPending={comingBusy.has(p.id)}
                 />
                 </li>
               ))}

@@ -4,7 +4,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
-import { useCrewDaysIndex } from '@festie/shared/hooks';
+import { useCrewDaysIndex, useFestivalReadOnly } from '@festie/shared/hooks';
 import type { CrewExpense, CrewMember, CrewSettlement, CreateCrewExpenseRequest } from '@festie/shared/types';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import {
@@ -95,6 +95,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   const currency = useCrewStore((s) => s.expenseCurrency);
   const isOwner = useCrewStore((s) => s.activeCrew?.owner === currentUserId);
 
+  const readOnly = useFestivalReadOnly();
   const [showForm, setShowForm] = useState(false);
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
@@ -326,7 +327,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
   };
 
   const handleConfirmReceived = (p: CrewExpense, received: boolean) => {
-    const payer = nameOf(p.paid_by) ?? p.paid_by_name ?? 'Your crewmate';
+    const payer = nameOf(p.paid_by) || p.paid_by_name || 'Your crewmate';
     confirmPayment(crewId, p.id, received)
       .then((outcome) => {
         const message =
@@ -373,7 +374,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
 
   return (
     <View style={styles.container}>
-      {isOwner && currency !== 'USD' ? (
+      {isOwner && !readOnly && currency !== 'USD' ? (
         <View style={styles.ledger}>
           <AppPressable
             style={styles.currencyRow}
@@ -497,13 +498,13 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
       ) : null}
 
       {/* Payments to confirm — the payee answers "Got it" / "Not received". */}
-      {toConfirm.length > 0 ? (
+      {!readOnly && toConfirm.length > 0 ? (
         <View style={styles.ledger}>
           <Text style={styles.ledgerLabel} accessibilityRole="header">Payments to confirm</Text>
           {toConfirm.map((p) => (
             <View key={p.id} style={styles.settleGroup}>
               <Text style={[styles.ledgerName, styles.tabularNums]}>
-                {nameOf(p.paid_by) ?? p.paid_by_name ?? 'A crewmate'} marked {formatAmount(p.amount, currency)} paid to you.
+                {nameOf(p.paid_by) || p.paid_by_name || 'A crewmate'} marked {formatAmount(p.amount, currency)} paid to you.
               </Text>
               <View style={styles.payLinkRow}>
                 <AppPressable
@@ -511,7 +512,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   onPress={() => handleConfirmReceived(p, true)}
                   activeOpacity={0.8}
                   accessibilityRole="button"
-                  accessibilityLabel={`Got it. Confirm ${nameOf(p.paid_by) ?? p.paid_by_name} paid you`}
+                  accessibilityLabel={`Got it. Confirm ${nameOf(p.paid_by) || p.paid_by_name || 'your crewmate'} paid you`}
                 >
                   <Text style={styles.settleButtonText}>Got it </Text>
                 </AppPressable>
@@ -520,7 +521,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   onPress={() => handleConfirmReceived(p, false)}
                   activeOpacity={0.8}
                   accessibilityRole="button"
-                  accessibilityLabel={`Not received from ${nameOf(p.paid_by) ?? p.paid_by_name}`}
+                  accessibilityLabel={`Not received from ${nameOf(p.paid_by) || p.paid_by_name || 'your crewmate'}`}
                 >
                   <Text style={styles.payLinkText}>Not received</Text>
                 </AppPressable>
@@ -598,6 +599,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                             : `${s.toName} hasn't added a payment handle. Pay them directly, then confirm here.`}
                         </Text>
                       )}
+                      {readOnly ? null : (
                       <AppPressable
                         style={[styles.settleButton, settling && { opacity: 0.5 }]}
                         onPress={() => handleConfirmPaid(s)}
@@ -610,6 +612,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                         <Ionicons name="cash-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
                         <Text style={styles.settleButtonText}>I've paid {s.toName} </Text>
                       </AppPressable>
+                      )}
                     </View>
                   );
                 })}
@@ -619,6 +622,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     <Text style={[styles.ledgerName, styles.balancePositive, styles.tabularNums]}>
                       {settlementSentence(s, currentUserId, currency)}
                     </Text>
+                    {readOnly ? null : (
                     <AppPressable
                       style={[styles.settleButton, (reminding || remindedUserIds.has(s.fromUserId)) && { opacity: 0.5 }]}
                       onPress={() => handleRemind(s)}
@@ -637,6 +641,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                         {remindedUserIds.has(s.fromUserId) ? 'Reminded today' : `Remind ${s.fromName}`}{' '}
                       </Text>
                     </AppPressable>
+                    )}
                   </View>
                 ))}
               </>
@@ -661,7 +666,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
         </View>
       ) : null}
 
-      {showForm ? (
+      {readOnly ? (
+        <Text style={styles.splitHint}>{crewFormCopy.readOnly}</Text>
+      ) : showForm ? (
         <View
           style={styles.formBox}
           onLayout={(e) => {
@@ -696,7 +703,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             onSubmitEditing={() => amountRef.current?.focus()}
             accessibilityLabel="Expense description"
           />
-          <Text style={styles.splitLabel}>Amount</Text>
+          <Text style={styles.splitLabel}>Amount ({currency})</Text>
           <TextInput
             ref={amountRef}
             style={styles.input}
@@ -713,6 +720,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
               {amountError}
             </Text>
           ) : null}
+          <Text style={styles.splitLabel} accessibilityRole="header">Category</Text>
           <View style={styles.chipGrid}>
             {EXPENSE_CATEGORIES.map((c) => {
               const active = category === c.id;
@@ -884,7 +892,11 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
             disabled={!canAdd}
             onPress={handleAdd}
             accessibilityLabel={editing ? 'Save changes to expense' : 'Add expense'}
+            accessibilityHint={canAdd || splitWith.length === 0 ? undefined : crewFormCopy.expense.needsFields}
           />
+          {!canAdd && splitWith.length > 0 && !shareProblem ? (
+            <Text style={styles.splitHint}>{crewFormCopy.expense.needsFields}</Text>
+          ) : null}
         </View>
       ) : (
         <AppPressable
@@ -927,8 +939,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
           const cat = expenseCategoryFor(e.category);
           // A queued create has no server id yet, so it cannot be removed.
           const queued = isPending(e);
-          const canEdit = !isSettlement(e) && !queued;
+          const canEdit = !readOnly && !isSettlement(e) && !queued;
           const canRemove =
+            !readOnly &&
             !queued &&
             (isSettlement(e)
               ? e.paid_by === currentUserId
@@ -969,7 +982,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                     ) : null}
                   </View>
                   <Text style={styles.expenseMeta} numberOfLines={1}>
-                    {e.planned ? 'planned' : `${e.paid_by === currentUserId ? 'You' : e.paid_by_name} paid`} · split{' '}
+                    {e.planned ? 'planned' : `${e.paid_by === currentUserId ? 'You' : nameOf(e.paid_by) || e.paid_by_name || 'Someone'} paid`} · split{' '}
                     {e.split_with.length} {e.split_with.length === 1 ? 'way' : 'ways'}
                   </Text>
                   {shareLine ? <Text style={styles.expenseMeta}>{shareLine}</Text> : null}
@@ -1022,7 +1035,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, onFormSho
                   <Text style={styles.splitHint}>{paymentStatusLine(p, members, currentUserId)}</Text>
                 ) : null}
               </View>
-              {p.paid_by === currentUserId && !isPending(p) ? (
+              {!readOnly && p.paid_by === currentUserId && !isPending(p) ? (
                 <AppPressable
                   onPress={() => handleUndoPayment(p)}
                   style={styles.undoButton}

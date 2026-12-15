@@ -21,7 +21,6 @@
     "components/CrewCheckIn.tsx",
     "components/CrewHomeBase.tsx",
     "components/CrewPhotoLink.tsx",
-    "components/CrewSos.tsx",
     "components/CrewStatus.tsx",
     "components/CrewSuggestionStrip.tsx",
     "components/DiscoverRow.tsx",

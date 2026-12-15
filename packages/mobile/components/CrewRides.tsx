@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import type { CrewRideOffer } from '@festie/shared/types';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import {
   isPending,
@@ -98,6 +99,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
     "Couldn't remove the ride. Try again.",
   );
 
+  const readOnly = useFestivalReadOnly();
   const [showForm, setShowForm] = useState(false);
   const onFormLayout = useFormShown(showForm, onFormShown);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -245,7 +247,9 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
 
   return (
     <View style={styles.container}>
-      {showForm ? (
+      {readOnly ? (
+        <Text style={styles.fieldLabel}>{crewFormCopy.readOnly}</Text>
+      ) : showForm ? (
         <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>{editingId ? 'Edit ride' : 'New ride'}</Text>
@@ -274,6 +278,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
             onSubmitEditing={() => seatsRef.current?.focus()}
             accessibilityLabel="Driver"
           />
+          <Text style={styles.fieldLabel} accessibilityRole="header">Direction</Text>
           <View style={styles.chipRow}>
             {DIRECTIONS.map((d) => (
               <AppPressable
@@ -320,6 +325,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
           />
           {crewFestival && dayOptions.length ? (
             <>
+              <Text style={styles.fieldLabel} accessibilityRole="header">Day</Text>
               <View style={styles.chipRow}>
                 {dayOptions.map((d) => (
                   <AppPressable
@@ -342,6 +348,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
                   </AppPressable>
                 ))}
               </View>
+              <Text style={styles.fieldLabel}>Time ({crewFormCopy.ride.festivalTime.toLowerCase()})</Text>
               <AppPressable
                 style={styles.input}
                 onPress={pickTime}
@@ -439,10 +446,10 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
       ) : (
         visibleOffers.map((offer, idx) => {
           // A queued create has no server id yet, so it cannot be removed.
-          const canRemove = !isPending(offer) && (offer.created_by === currentUserId || isOwner);
+          const canRemove = !readOnly && !isPending(offer) && (offer.created_by === currentUserId || isOwner);
           const title = offer.driver || 'Ride offer';
-          const canEdit = !isPending(offer) && (offer.created_by === currentUserId || isOwner);
-          const seatAction = isPending(offer) ? 'none' : rideSeatAction(offer, currentUserId);
+          const canEdit = !readOnly && !isPending(offer) && (offer.created_by === currentUserId || isOwner);
+          const seatAction = isPending(offer) || readOnly ? 'none' : rideSeatAction(offer, currentUserId);
           const directionLabel = rideDirectionLabel(offer.direction);
           const passengers = ridePassengersLine(offer, members, currentUserId);
           const meta = [rideTimeLabel(offer, timeZone), rideSeatsLine(offer), offer.depart_from]

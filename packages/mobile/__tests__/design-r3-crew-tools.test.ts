@@ -52,7 +52,7 @@ describe('expense form', () => {
 
 describe('visible form labels', () => {
   it.each([
-    ['components/CrewExpenses.tsx', ['Description', 'Amount']],
+    ['components/CrewExpenses.tsx', ['Description', 'Amount ({currency})']],
     ['components/CrewMeetingPoints.tsx', ['Label', 'Location', 'Near stage (optional)']],
     ['components/CrewRides.tsx', ['Driver', 'Open seats', 'Leaving from', 'Note', 'When']],
     ['components/CrewPolls.tsx', ['Question']],

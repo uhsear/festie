@@ -32,8 +32,6 @@ describe('user-typed crew text wraps instead of clipping', () => {
   const lines = (file: string, style: string) =>
     [...read('components', file).matchAll(new RegExp(`styles[.]${style}[}][^>]*numberOfLines=[{]([0-9])[}]`, 'g'))].map((m) => Number(m[1]));
   it.each([
-    ['CrewPollCard.tsx', 'optionText', 2],
-    ['CrewPollCard.tsx', 'voterLine', 2],
     ['CrewPolls.tsx', 'optionPickText', 2],
     ['CrewMeetingPoints.tsx', 'pointLabel', 2],
     ['CrewMeetingPoints.tsx', 'pointLocation', 3],
@@ -44,6 +42,12 @@ describe('user-typed crew text wraps instead of clipping', () => {
     ['CrewExpenses.tsx', 'expenseDesc', 2],
   ] as const)('%s %s allows %i lines', (file, style, n) => {
     expect(lines(file, style)).toContain(n);
+  });
+  it('CrewPollCard shows a whole option and voter line so the voter can read what they pick', () => {
+    const src = read('components', 'CrewPollCard.tsx');
+    expect(lines('CrewPollCard.tsx', 'optionText')).toEqual([]);
+    expect(lines('CrewPollCard.tsx', 'voterLine')).toEqual([]);
+    expect(src).toContain('<Text style={styles.optionText}>');
   });
 });
 

@@ -519,14 +519,22 @@ describe('MeetingPointsTab', () => {
     expect(setComing).toHaveBeenCalledWith('c1', 'mp1', 'u1', true);
   });
 
-  it('reads Coming when tapped and undoes on the next tap', async () => {
+  it('keeps one stable name while pressed carries the RSVP state, and undoes on the next tap', async () => {
     const user = userEvent.setup();
     setQuery({ data: [{ ...POINT, coming: ['u1'] }] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
-    const btn = screen.getByRole('button', { name: 'Coming: Main Entrance' });
-    expect(btn).toHaveTextContent('Coming');
+    const btn = screen.getByRole('button', { name: "I'll be there: Main Entrance" });
     expect(btn).toHaveAttribute('aria-pressed', 'true');
     await user.click(btn);
     expect(setComing).toHaveBeenCalledWith('c1', 'mp1', 'u1', false);
+  });
+
+  it('hides the RSVP and the add control on an archived festival but keeps directions', () => {
+    setQuery({ data: [POINT] });
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" readOnly />);
+    expect(screen.queryByRole('button', { name: /I'll be there/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add meeting point' })).not.toBeInTheDocument();
+    expect(screen.getByText('This festival has ended. This list is read-only.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Directions to/ })).toBeInTheDocument();
   });
 });

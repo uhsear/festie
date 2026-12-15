@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { View, Text, type TextInputInstance, Alert, AccessibilityInfo } from 'react-native';
+import { View, Text, type TextInputInstance, Alert, AccessibilityInfo, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import type { CrewPoll, FestivalDay, FestivalSet, PollSetRef, Stage } from '@festie/shared/types';
@@ -25,6 +25,8 @@ import {
   type PollSlot,
 } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useFormShown } from '../hooks/useFormShown';
@@ -93,6 +95,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
 
   const stageName = (stageId: string): string | null => stages.find((st) => st.id === stageId)?.name ?? null;
 
+  const readOnly = useFestivalReadOnly();
   const [showForm, setShowForm] = useState(false);
   const [question, setQuestion] = useState('');
   // The last question we generated, so a slot change replaces it without clobbering the user's own text.
@@ -323,7 +326,8 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
       key={poll.id}
       poll={poll}
       currentUserId={currentUserId}
-      canEnd={poll.created_by === currentUserId || isOwner}
+      canEnd={!readOnly && (poll.created_by === currentUserId || isOwner)}
+      readOnly={readOnly}
       members={members}
       timeZone={timeZone}
       picks={picks}
@@ -377,7 +381,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
 
   return (
     <View style={styles.container}>
-      {showSchedule ? (
+      {readOnly ? (
+        <Text style={styles.helperText}>{crewFormCopy.readOnly}</Text>
+      ) : showSchedule ? (
         <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>Schedule poll</Text>
@@ -506,7 +512,11 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                 onPress={handleCreateSchedule}
                 disabled={createBusy || !canCreateSchedule}
                 accessibilityLabel="Create schedule poll"
+                accessibilityHint={canCreateSchedule ? undefined : crewFormCopy.poll.needsScheduleFields}
               />
+              {canCreateSchedule ? null : (
+                <Text style={styles.helperText}>{crewFormCopy.poll.needsScheduleFields}</Text>
+              )}
               <Text style={styles.helperText}>
                 The winning set becomes a crew meeting point with a {SCHEDULE_POLL_REMINDER_LEAD}-minute reminder.
               </Text>
@@ -593,7 +603,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             onPress={handleCreate}
             disabled={createBusy || !canCreate}
             accessibilityLabel="Create poll"
+            accessibilityHint={canCreate ? undefined : crewFormCopy.poll.needsFields}
           />
+          {canCreate ? null : <Text style={styles.helperText}>{crewFormCopy.poll.needsFields}</Text>}
         </View>
       ) : (
         <>
@@ -749,6 +761,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[1],
     paddingVertical: t.spacing[1],
+    minHeight: Platform.OS === 'android' ? 48 : 44,
   },
   slotRow: {
     flexDirection: 'row',
@@ -801,6 +814,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[1],
     paddingVertical: t.spacing[1],
+    minHeight: Platform.OS === 'android' ? 48 : 44,
   },
   changeSlotText: {
     ...typeStyle('caption'),

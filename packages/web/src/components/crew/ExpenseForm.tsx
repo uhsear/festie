@@ -160,7 +160,7 @@ export default function ExpenseForm({
         maxLength={200}
       />
       <Input
-        label="Amount"
+        label={`Amount (${currency})`}
         type="number"
         inputMode="decimal"
         step="0.01"
@@ -342,10 +342,17 @@ export default function ExpenseForm({
         isLoading={busy}
         className="w-full min-h-11"
         disabled={!canSubmit}
-        aria-describedby={splitWith.length === 0 ? 'expense-split-empty' : undefined}
+        aria-describedby={
+          splitWith.length === 0 ? 'expense-split-empty' : !canSubmit ? 'expense-submit-hint' : undefined
+        }
       >
         {editing ? 'Save changes' : 'Add expense'}
       </Button>
+      {!canSubmit && splitWith.length > 0 && (
+        <p id="expense-submit-hint" className="text-xs text-text-muted">
+          {crewFormCopy.expense.needsFields}
+        </p>
+      )}
     </form>
   );
 }

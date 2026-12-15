@@ -55,11 +55,11 @@ function mockApi(expenses: unknown[], settlementPlan: unknown = plan) {
     path.endsWith('/settlement-plan') ? settlementPlan : expenses) as never);
 }
 
-function setup() {
+function setup(readOnly = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
     <QueryClientProvider client={client}>
-      <ExpensesTab crewId="crew-1" members={members} currentUserId="me" />
+      <ExpensesTab crewId="crew-1" members={members} currentUserId="me" readOnly={readOnly} />
     </QueryClientProvider>,
   );
   return view;
@@ -89,6 +89,15 @@ describe('ExpensesTab', () => {
     // StaleNote keeps an always-mounted live region first in the tab; the action row leads everything visible.
     const visible = [...add.parentElement!.parentElement!.children].filter((el) => el.getAttribute('role') !== 'status');
     expect(visible[0]).toBe(add.parentElement);
+  });
+
+  it('hides add, edit and remove on an archived festival and says why', async () => {
+    mockApi([expense({})]);
+    setup(true);
+    expect(await screen.findByText('This festival has ended. This list is read-only.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit expense/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove expense/ })).not.toBeInTheDocument();
   });
 
   it('splits the Actual, Planned and All filter into three equal columns', async () => {
@@ -157,7 +166,7 @@ describe('ExpensesTab', () => {
     setup();
     await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
     await userEvent.type(screen.getByLabelText('Description'), 'Gas');
-    await userEvent.type(screen.getByLabelText('Amount'), '60');
+    await userEvent.type(screen.getByLabelText(/^Amount/), '60');
     await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith('/crews/crew-1/expenses', {

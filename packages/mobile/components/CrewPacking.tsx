@@ -7,6 +7,8 @@ import { useCrewStore } from '@festie/shared/stores';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import type { CrewPackingItem } from '@festie/shared/types';
 import { PACKING_TEMPLATES } from '@festie/shared/constants';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import {
   isPending,
   memberDisplayName,
@@ -66,6 +68,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
     "Couldn't remove the item. Try again.",
   );
 
+  const readOnly = useFestivalReadOnly();
   const [showForm, setShowForm] = useState(false);
   const onFormLayout = useFormShown(showForm, onFormShown);
   const [label, setLabel] = useState('');
@@ -167,7 +170,9 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
 
   return (
     <View style={styles.container}>
-      {showForm ? (
+      {readOnly ? (
+        <Text style={styles.templateHint}>{crewFormCopy.readOnly}</Text>
+      ) : showForm ? (
         <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>New item</Text>
@@ -202,7 +207,9 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
             disabled={!canCreate}
             onPress={handleCreate}
             accessibilityLabel="Add packing item"
+            accessibilityHint={canCreate ? undefined : crewFormCopy.packing.needsFields}
           />
+          {!canCreate ? <Text style={styles.templateHint}>{crewFormCopy.packing.needsFields}</Text> : null}
         </View>
       ) : (
         <AppPressable
@@ -231,6 +238,8 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
             title="Nothing on the list yet"
             message="Add what your crew needs to bring, like a tent, a cooler or sunscreen."
           />
+          {readOnly ? null : (
+            <>
           <Text style={styles.templateHint}>Start from a list:</Text>
           <View style={styles.templateRow}>
             {PACKING_TEMPLATES.map((tpl) => (
@@ -247,13 +256,15 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
               </AppPressable>
             ))}
           </View>
+            </>
+          )}
         </>
       ) : (
         visibleItems.map((item) => {
           const claim = packingClaim(item, currentUserId, isOwner);
           const pending = isPending(item);
           // A queued create has no server id yet, so it cannot be removed.
-          const canRemove = !isPending(item) && (item.created_by === currentUserId || isOwner);
+          const canRemove = !readOnly && !isPending(item) && (item.created_by === currentUserId || isOwner);
           // DC8: items fade/reflow in and out as the crew adds/claims/removes
           // them; gated on Reduce Motion (a plain View = instant).
           const motionProps = reduceMotion
@@ -315,6 +326,11 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                       <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
                     </AppPressable>
                   </View>
+                ) : readOnly ? (
+                  <Text style={styles.itemLabel}>
+                    {item.label}
+                    {claim.state !== 'open' && claim.packed ? ' (packed)' : ''}
+                  </Text>
                 ) : (
                   <AppPressable
                     onPress={() => {
@@ -348,7 +364,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                   </View>
                 ) : null}
                 <View style={styles.actionRow}>
-                  {claim.state === 'open' ? (
+                  {readOnly ? null : claim.state === 'open' ? (
                     <AppPressable
                       onPress={() => handleUpdate(item, { claimed: true, broughtBy: currentUserId })}
                       disabled={pending || busyId === item.id}
@@ -360,7 +376,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                       <Text style={styles.actionText}>I'll bring it</Text>
                     </AppPressable>
                   ) : null}
-                  {claim.state === 'mine' ? (
+                  {!readOnly && claim.state === 'mine' ? (
                     <>
                       <AppPressable
                         onPress={() => handleUpdate(item, { packed: !claim.packed })}
@@ -388,7 +404,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                       </AppPressable>
                     </>
                   ) : null}
-                  {claim.state === 'theirs' && claim.canRelease ? (
+                  {!readOnly && claim.state === 'theirs' && claim.canRelease ? (
                     <AppPressable
                       onPress={() => handleUpdate(item, { claimed: false, broughtBy: null })}
                       disabled={pending || busyId === item.id}

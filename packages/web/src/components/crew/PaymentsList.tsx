@@ -10,6 +10,7 @@ interface PaymentsListProps {
   nameOf: (userId: string) => string | undefined;
   undoPending: boolean;
   onUndo: (payment: CrewExpense) => void;
+  readOnly?: boolean;
 }
 
 export default function PaymentsList({
@@ -20,6 +21,7 @@ export default function PaymentsList({
   nameOf,
   undoPending,
   onUndo,
+  readOnly = false,
 }: PaymentsListProps) {
   return (
   <div className="space-y-2">
@@ -27,8 +29,9 @@ export default function PaymentsList({
       <h3 className="text-xs text-text-muted uppercase tracking-wide">Payments</h3>
       <p className="text-xs text-text-secondary">Settle-up payments. Not counted in Total spent.</p>
     </div>
+    <ul className="space-y-2">
     {payments.map((p) => (
-      <div
+      <li
         key={p.id}
         className="p-3 rounded-xl bg-bg-card border border-glass-border flex items-center justify-between gap-3"
       >
@@ -38,7 +41,7 @@ export default function PaymentsList({
             <div className="text-xs text-text-secondary">{paymentStatusLine(p, members, currentUserId)}</div>
           )}
         </div>
-        {p.paid_by === currentUserId && !p._optimistic && (
+        {!readOnly && p.paid_by === currentUserId && !p._optimistic && (
           <Button
             variant="ghost"
             onClick={() => onUndo(p)}
@@ -49,8 +52,9 @@ export default function PaymentsList({
             Undo payment
           </Button>
         )}
-      </div>
+      </li>
     ))}
+    </ul>
   </div>
   );
 }

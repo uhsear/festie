@@ -38,8 +38,8 @@ import PollItem from './PollItem';
 import SchedulePollComposer from './SchedulePollComposer';
 import PollEndPicker from './PollEndPicker';
 import { CalendarClock, MapPin, Plus, X } from 'lucide-react';
-import { inputBase } from '../../lib/styles';
 import { meetingPointsQuery } from '../../lib/queryPersist';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 
 // A plain poll has no set to anchor a set-start close to.
 const PLAIN_POLL_END_CHOICES = POLL_END_CHOICES.filter((c) => c.id !== 'setStart');
@@ -52,9 +52,11 @@ interface Props {
   crewId: string;
   currentUserId: string;
   isOwner: boolean;
+  /** Archived festival: no create, vote or end controls. */
+  readOnly?: boolean;
 }
 
-export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
+export default function PollsTab({ crewId, currentUserId, isOwner, readOnly = false }: Props) {
   const { toast, toastError } = useToast();
   const { select, warning } = useHaptics();
   const qc = useQueryClient();
@@ -267,10 +269,14 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
       </div>
     );
 
+  const canCreate = !!question.trim() && options.filter((o) => o.trim()).length >= 2;
+
   return (
     <div className="space-y-3">
       <StaleNote show={isError} onRetry={() => void refetch()} />
-      {showSchedule ? (
+      {readOnly ? (
+        <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>
+      ) : showSchedule ? (
         <div ref={scheduleFormRef}>
           <SchedulePollComposer
             crewId={crewId}
@@ -341,13 +347,12 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
             </span>
             <div className="space-y-2" role="group" aria-labelledby="poll-options-label">
               {options.map((o, i) => (
-                <div key={`opt-${i}`} className="flex items-center gap-2">
-                  <input
-                    className={`${inputBase} flex-1 min-h-11`}
+                <div key={`opt-${i}`} className="flex items-end gap-2">
+                  <Input
+                    label={`Option ${i + 1}`}
+                    className="min-h-11"
                     value={o}
                     onChange={(e) => updateOpt(i, e.target.value)}
-                    placeholder={`Option ${i + 1}`}
-                    aria-label={`Poll option ${i + 1}`}
                     maxLength={200}
                     required={i < 2}
                   />
@@ -382,15 +387,21 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
             variant="primary"
             isLoading={createPoll.isPending}
             className="w-full min-h-11"
-            disabled={!question.trim() || options.filter((o) => o.trim()).length < 2}
+            disabled={!canCreate}
+            aria-describedby={canCreate ? undefined : 'poll-submit-hint'}
           >
             Create
           </Button>
+          {!canCreate && (
+            <p id="poll-submit-hint" className="text-xs text-text-muted">
+              {crewFormCopy.poll.needsFields}
+            </p>
+          )}
         </form>
       )}
 
       {polls.length === 0 ? (
-        <EmptyState
+        readOnly ? null : <EmptyState
           illustration="emptyList"
           compact
           title="No polls yet"
@@ -405,6 +416,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
               index={idx}
               currentUserId={currentUserId}
               isOwner={isOwner}
+              readOnly={readOnly}
               isVotePending={vote.isPending && vote.variables?.pollId === p.id}
               isClosePending={close.isPending && close.variables === p.id}
               members={members}
@@ -438,6 +450,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
                 index={idx}
                 currentUserId={currentUserId}
                 isOwner={isOwner}
+                readOnly={readOnly}
                 isVotePending={vote.isPending && vote.variables?.pollId === p.id}
                 isClosePending={close.isPending && close.variables === p.id}
                 members={members}

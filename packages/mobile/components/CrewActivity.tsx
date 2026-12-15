@@ -212,11 +212,17 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
               <Ionicons name={visual.icon} size={t.iconSize.compact} color={color} />
             </View>
             <View style={styles.info}>
+              {/* One stop for who, what and when; the Show on map button stays its own element. */}
+              <View
+                accessible
+                accessibilityLabel={`${it.username || crewCopy.activityActor} ${verb}${detail ? `: ${detail}` : ''}, ${timeAgoFromIso(it.created_at)}`}
+              >
               <Text style={styles.line}>
                 <Text style={styles.name}>{it.username || crewCopy.activityActor}</Text> <Text style={styles.verb}>{verb}</Text>
                 {detail ? <Text style={styles.verb}>: {detail}</Text> : null}
               </Text>
               <Text style={styles.time}>{timeAgoFromIso(it.created_at)}</Text>
+              </View>
               {action === 'show-sos' ? (
                 <Button
                   label="Show on map"

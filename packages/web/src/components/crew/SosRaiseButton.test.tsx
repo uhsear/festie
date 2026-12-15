@@ -124,7 +124,7 @@ describe('SosRaiseButton', () => {
     expect(screen.getByText('Send an SOS to your crew?')).toBeInTheDocument();
     expect(raiseSosSpy).not.toHaveBeenCalled();
 
-    await user.type(screen.getByLabelText(/optional sos message/i), 'Lost near Main Stage');
+    await user.type(screen.getByLabelText(/message \(optional\)/i), 'Lost near Main Stage');
     await user.click(screen.getByRole('button', { name: 'Send SOS' }));
 
     expect(raiseSosSpy).toHaveBeenCalledWith('c1', { message: 'Lost near Main Stage' });
@@ -135,7 +135,7 @@ describe('SosRaiseButton', () => {
     const user = userEvent.setup();
     render(<SosRaiseButton crewId="c1" />);
     await openWithKeyboard(user);
-    const box = screen.getByLabelText(/optional sos message/i);
+    const box = screen.getByLabelText(/message \(optional\)/i);
     expect(box).toHaveAccessibleDescription('280 characters left');
     await user.type(box, 'Lost');
     expect(box).toHaveAccessibleDescription('276 characters left');

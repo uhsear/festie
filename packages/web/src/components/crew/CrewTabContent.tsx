@@ -29,7 +29,7 @@ interface CrewTabContentProps {
   maxMembers?: number;
   /** Raiser to aim the Find tab's map at (from an SOS banner or push). */
   focusSosUserId?: string;
-  /** Archived festival: Members hides the owner's manage actions. */
+  /** Archived festival: Members hides manage actions and every crew tool turns read-only. */
   readOnly?: boolean;
   /** Invite and setup rows, rendered inside the Members panel between the list and Membership. */
   membersTail?: React.ReactNode;
@@ -92,7 +92,13 @@ export default function CrewTabContent({
       {tab === 'find' && (
         <div className="space-y-4">
           {findLead}
-          <MeetingPointsTab crewId={crewId} currentUserId={currentUserId} focusSosUserId={focusSosUserId} isOwner={isOwner} />
+          <MeetingPointsTab
+            crewId={crewId}
+            currentUserId={currentUserId}
+            focusSosUserId={focusSosUserId}
+            isOwner={isOwner}
+            readOnly={readOnly}
+          />
           <section aria-labelledby="crew-activity-heading" className="space-y-3 pt-4">
             <h3 id="crew-activity-heading" className={sectionHeading}>
               Activity
@@ -117,23 +123,23 @@ export default function CrewTabContent({
             <h3 id="crew-polls-heading" className={sectionHeading}>
               Polls
             </h3>
-            <PollsTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} />
+            <PollsTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} readOnly={readOnly} />
           </section>
           <section aria-labelledby="crew-packing-heading" className="space-y-3">
             <h3 id="crew-packing-heading" className={sectionHeading}>
               Packing
             </h3>
-            <PackingTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} />
+            <PackingTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} readOnly={readOnly} />
           </section>
           <section aria-labelledby="crew-rides-heading" className="space-y-3">
             <h3 id="crew-rides-heading" className={sectionHeading}>
               Rides
             </h3>
-            <RidesTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} />
+            <RidesTab crewId={crewId} currentUserId={currentUserId} isOwner={isOwner} readOnly={readOnly} />
           </section>
         </div>
       )}
-      {tab === 'money' && <ExpensesTab crewId={crewId} members={members} currentUserId={currentUserId} />}
+      {tab === 'money' && <ExpensesTab crewId={crewId} members={members} currentUserId={currentUserId} readOnly={readOnly} />}
     </div>
   );
 }

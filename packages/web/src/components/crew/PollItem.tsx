@@ -20,6 +20,8 @@ export interface PollItemProps {
   index: number;
   currentUserId: string;
   isOwner: boolean;
+  /** Archived festival: options show as results and the end and remind actions hide. */
+  readOnly?: boolean;
   isVotePending: boolean;
   isClosePending: boolean;
   members: CrewMember[];
@@ -38,6 +40,7 @@ export default function PollItem({
   index,
   currentUserId,
   isOwner,
+  readOnly = false,
   isVotePending,
   isClosePending,
   members,
@@ -55,7 +58,7 @@ export default function PollItem({
   const pending = poll._optimistic === true;
   const endMs = Date.parse((closed ? (poll.closed_at ?? poll.closes_at) : poll.closes_at) ?? '');
   const endLine = Number.isNaN(endMs) ? null : `${closed ? 'Ended' : 'Ends'} ${fmtZonedClock(endMs, timeZone)}`;
-  const canManage = !pending && !closed && (poll.created_by === currentUserId || isOwner);
+  const canManage = !readOnly && !pending && !closed && (poll.created_by === currentUserId || isOwner);
   const nonVoters = pollNonVoterIds(
     poll,
     members.map((m) => m.userId),
@@ -97,7 +100,7 @@ export default function PollItem({
             isWinning={(tally.counts[i] ?? 0) === Math.max(0, ...tally.counts) && (tally.counts[i] ?? 0) > 0}
             isPending={isVotePending || pending}
             voterLine={voterNamesLine(tally.voters[i] ?? [], members)}
-            disabled={closed}
+            disabled={closed || readOnly}
             onVote={onVote}
           />
         ))}

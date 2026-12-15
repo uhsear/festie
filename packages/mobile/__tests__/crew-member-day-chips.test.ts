@@ -55,7 +55,7 @@ describe('t43 mobile wiring', () => {
   it('meeting points show the button, count and store call', () => {
     const src = read('components/CrewMeetingPoints.tsx');
     expect(src).toContain("`I'll be there: ${point.label}`");
-    expect(src).toContain("comingMine ? 'Coming' : \"I'll be there\"");
+    expect(src).toContain("accessibilityLabel={`I'll be there: ${point.label}`}");
     expect(src).toContain('{comingCount} coming');
     expect(src).toContain('setMeetingPointComing(crewId, point.id, currentUserId, coming)');
   });

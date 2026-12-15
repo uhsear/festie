@@ -23,6 +23,7 @@ import StaleNote from './StaleNote';
 import { useUndoableRemove } from './useUndoableRemove';
 import { useRevealForm } from '../../hooks/useRevealForm';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 
 const PACKING_LOAD_FAILED = 'Something went wrong loading the packing list.';
 
@@ -30,6 +31,8 @@ interface Props {
   crewId: string;
   currentUserId: string;
   isOwner: boolean;
+  /** Archived festival: no add, rename, claim or remove controls. */
+  readOnly?: boolean;
 }
 
 /**
@@ -40,7 +43,7 @@ interface Props {
  * to the current user; only that member or the crew owner can release it. The
  * claimer can tick "Packed", and anyone can rename an item.
  */
-export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
+export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = false }: Props) {
   const { toast, toastError } = useToast();
   const { select, warning } = useHaptics();
 
@@ -169,7 +172,9 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
 
   return (
     <div className="space-y-3">
-      {!showForm ? (
+      {readOnly ? (
+        <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>
+      ) : !showForm ? (
         <Button id="add-packing-new" variant="primary" onClick={() => setShowForm(true)} className="w-full min-h-11">
           <Plus className="w-4 h-4" aria-hidden="true" /> Add packing item
         </Button>
@@ -193,9 +198,15 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
             isLoading={createBusy}
             className="w-full min-h-11"
             disabled={!label.trim()}
+            aria-describedby={label.trim() ? undefined : 'packing-submit-hint'}
           >
             Add
           </Button>
+          {!label.trim() && (
+            <p id="packing-submit-hint" className="text-xs text-text-muted">
+              {crewFormCopy.packing.needsFields}
+            </p>
+          )}
         </form>
       )}
 
@@ -222,6 +233,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
             title="Nothing on the list yet"
             description="Add what your crew needs to bring, like a tent, a cooler or sunscreen."
           />
+          {!readOnly && (
           <div className="space-y-2 text-center">
             <p className="text-sm text-text-secondary">Start from a list:</p>
             <div className="flex flex-wrap justify-center gap-2">
@@ -239,6 +251,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
               ))}
             </div>
           </div>
+          )}
         </>
       ) : (
         <>
@@ -248,13 +261,19 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
             const claim = packingClaim(item, currentUserId, isOwner);
             const busy = busyId === item.id;
             // A queued create has no server id yet, so it cannot be removed.
-            const canRemove = !isPending(item) && (item.created_by === currentUserId || isOwner);
+            const canRemove = !readOnly && !isPending(item) && (item.created_by === currentUserId || isOwner);
             const claimerId = claim.state === 'mine' ? currentUserId : claim.state === 'theirs' ? claim.userId : null;
             const packed = claim.state !== 'open' && claim.packed;
             return (
               <li key={item.id} className="flex items-center gap-2 p-2.5 rounded-xl bg-bg-card border border-border">
                 <div className="min-w-0 flex-1 space-y-1">
-                  {editingId === item.id ? (
+                  {readOnly ? (
+                    <p className="flex items-center gap-1.5 text-sm text-text-primary">
+                      {packed ? <Check className="w-4 h-4 flex-shrink-0 text-accent-aqua" aria-hidden="true" /> : null}
+                      <span className="break-words">{item.label}</span>
+                      {packed ? <span className="sr-only">(packed)</span> : null}
+                    </p>
+                  ) : editingId === item.id ? (
                     <form
                       ref={renameFormRef}
                       onSubmit={(e) => {
@@ -301,7 +320,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                     </div>
                   ) : null}
                   <div className="flex flex-wrap gap-2">
-                    {claim.state === 'open' ? (
+                    {readOnly ? null : claim.state === 'open' ? (
                       <Button
                         id={`packing-primary-${item.id}`}
                         variant="secondary"
@@ -313,7 +332,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                         I'll bring it
                       </Button>
                     ) : null}
-                    {claim.state === 'mine' ? (
+                    {!readOnly && claim.state === 'mine' ? (
                       <>
                         <Button
                           id={`packing-primary-${item.id}`}
@@ -337,7 +356,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                         </Button>
                       </>
                     ) : null}
-                    {claim.state === 'theirs' && claim.canRelease ? (
+                    {!readOnly && claim.state === 'theirs' && claim.canRelease ? (
                       <Button
                         id={`packing-primary-${item.id}`}
                         variant="ghost"

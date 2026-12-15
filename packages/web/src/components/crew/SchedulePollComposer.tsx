@@ -22,6 +22,7 @@ import Checkbox from '../ui/Checkbox';
 import IconButton from '../ui/IconButton';
 import PollEndPicker from './PollEndPicker';
 import { CalendarClock, X } from 'lucide-react';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 
 interface Props {
   crewId: string;
@@ -174,14 +175,20 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
           onChange={(e) => selectSlot(e.target.value)}
           >
           <option value="">Pick a timeslot…</option>
-          {slots.map((slot) => {
-            const key = `${slot.dayIndex}|${slot.startTime}`;
-            return (
-              <option key={key} value={key}>
-                {dayLabel(slot.dayIndex)} · {formatTime(slot.startTime)} — {slot.sets.length} sets
-              </option>
-            );
-          })}
+          {[...new Set(slots.map((slot) => slot.dayIndex))].map((dayIndex) => (
+            <optgroup key={dayIndex} label={dayLabel(dayIndex)}>
+              {slots
+                .filter((slot) => slot.dayIndex === dayIndex)
+                .map((slot) => {
+                  const key = `${slot.dayIndex}|${slot.startTime}`;
+                  return (
+                    <option key={key} value={key}>
+                      {formatTime(slot.startTime)} — {slot.sets.length} sets
+                    </option>
+                  );
+                })}
+            </optgroup>
+          ))}
         </Select>
       </div>
 
@@ -228,9 +235,15 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
             checked={multiAnswer}
             onChange={(e) => setMultiAnswer(e.target.checked)}
           />
-          <Button type="submit" variant="primary" isLoading={busy} disabled={!canCreate} className="w-full min-h-11">
+          <Button type="submit" variant="primary" isLoading={busy} disabled={!canCreate}
+            aria-describedby={canCreate ? undefined : 'schedule-poll-submit-hint'} className="w-full min-h-11">
             Create schedule poll
           </Button>
+          {!canCreate && (
+            <p id="schedule-poll-submit-hint" className="text-xs text-text-muted">
+              {crewFormCopy.poll.needsScheduleFields}
+            </p>
+          )}
           <p className="text-xs text-text-muted">
             When the poll closes, the winning set becomes a meeting point for the whole crew. Whoever closes it gets a
             reminder {REMINDER_LEAD_MINUTES} min before.

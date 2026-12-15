@@ -36,6 +36,8 @@ interface CrewPollCardProps {
   timeZone?: string;
   picks?: Record<string, Priority>;
   voting: boolean;
+  /** Archived festival: options show as results and nothing can be voted on. */
+  readOnly?: boolean;
   onVote: (optionIndex: number) => void;
   onEnd: () => void;
   onNudge: () => void;
@@ -99,6 +101,7 @@ export default function CrewPollCard({
   timeZone,
   picks,
   voting,
+  readOnly = false,
   onVote,
   onEnd,
   onNudge,
@@ -178,12 +181,12 @@ export default function CrewPollCard({
                 <View style={styles.optionTextRow}>
                   {/* DC25: 15 is off-grid; snap to iconSize.sm (16). */}
                   {isMine ? <Ionicons name="checkmark-circle" size={t.iconSize.sm} color={t.colors.accent.aqua} /> : null}
-                  <Text style={styles.optionText} numberOfLines={2}>
+                  <Text style={styles.optionText}>
                     {text}
                   </Text>
                 </View>
                 {voterLine ? (
-                  <Text style={styles.voterLine} numberOfLines={2}>
+                  <Text style={styles.voterLine}>
                     {voterLine}
                   </Text>
                 ) : null}
@@ -195,13 +198,13 @@ export default function CrewPollCard({
         return (
           <Animated.View key={`${poll.id}-${i}`} entering={optionEntering}>
             {/* Ended polls show results as plain text: a disabled button is not focusable or readable in order. */}
-            {isClosed ? (
+            {isClosed || readOnly ? (
               <View style={optionStyle} accessible accessibilityLabel={optionLabel}>
                 {optionBody}
               </View>
             ) : (
               <AppPressable
-                style={optionStyle}
+                style={[optionStyle, voting && styles.optionPending]}
                 onPress={() => onVote(i)}
                 disabled={voting}
                 activeOpacity={0.8}
@@ -285,6 +288,9 @@ const useStyles = makeStyles((t) => ({
   pollMeta: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
+  },
+  optionPending: {
+    opacity: 0.6,
   },
   optionButton: {
     position: 'relative',

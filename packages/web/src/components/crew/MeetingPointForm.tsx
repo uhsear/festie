@@ -7,6 +7,7 @@ import Input from '../ui/Input';
 import Button from '../ui/Button';
 import Switch from '../ui/Switch';
 import IconButton from '../ui/IconButton';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 
 interface MeetingPointFormProps {
   formRef: RefObject<HTMLFormElement | null>;
@@ -184,9 +185,15 @@ export default function MeetingPointForm({
       isLoading={submitting}
       className="w-full min-h-11"
       disabled={!label.trim() || !location.trim() || !!meetAtError}
+      aria-describedby={label.trim() && location.trim() ? undefined : 'meeting-point-submit-hint'}
     >
       {editing ? 'Save' : 'Add'}
     </Button>
+    {!(label.trim() && location.trim()) && (
+      <p id="meeting-point-submit-hint" className="text-xs text-text-muted">
+        {crewFormCopy.meetingPoint.needsFields}
+      </p>
+    )}
   </form>
   );
 }

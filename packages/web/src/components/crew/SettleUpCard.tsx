@@ -32,6 +32,8 @@ interface SettleUpCardProps {
   remindedUserIds?: ReadonlySet<string>;
   onPay: (settlement: CrewSettlement) => void;
   onRemind: (userId: string, name: string) => void;
+  /** Archived festival: no I've-paid or remind buttons. */
+  readOnly?: boolean;
 }
 
 /** One card: toggle between the netted "Fewest payments" plan and every member's balance. */
@@ -48,6 +50,7 @@ export default function SettleUpCard({
   remindedUserIds,
   onPay,
   onRemind,
+  readOnly = false,
 }: SettleUpCardProps) {
   return (
   <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
@@ -67,14 +70,14 @@ export default function SettleUpCard({
       myPayments.length === 0 && myReceipts.length === 0 ? (
         <div className="text-sm text-text-secondary">You're all settled up.</div>
       ) : (
-        <div className="space-y-3">
+        <ul className="space-y-3">
           {/* You owe {name} — settle-able net transfers. */}
           {myPayments.map((s) => {
             // Step 1: the payee's payment links. Step 2 ("I've paid")
             // records the settlement after a confirm.
             const options = payOptionsFor(s, currency);
             return (
-              <div key={`pay-${s.toUserId}`} className="space-y-2">
+              <li key={`pay-${s.toUserId}`} className="space-y-2">
                 <div className="text-sm text-text-primary">{settlementSentence(s, currentUserId, currency)}</div>
                 {options.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
@@ -98,6 +101,7 @@ export default function SettleUpCard({
                       : `${s.toName} hasn't added a payment handle. Pay them directly, then confirm here.`}
                   </div>
                 )}
+                {!readOnly && (
                 <Button
                   variant="secondary"
                   onClick={() => onPay(s)}
@@ -106,13 +110,15 @@ export default function SettleUpCard({
                 >
                   <HandCoins className="w-4 h-4" aria-hidden="true" /> I've paid {s.toName}
                 </Button>
-              </div>
+                )}
+              </li>
             );
           })}
           {/* {name} owes you — the other person settles; I can nudge them. */}
           {myReceipts.map((s) => (
-            <div key={`get-${s.fromUserId}`} className="flex items-center justify-between gap-2">
+            <li key={`get-${s.fromUserId}`} className="flex items-center justify-between gap-2">
               <span className="text-sm text-text-primary">{settlementSentence(s, currentUserId, currency)}</span>
+              {!readOnly && (
               <Button
                 variant="secondary"
                 onClick={() => onRemind(s.fromUserId, s.fromName)}
@@ -121,14 +127,15 @@ export default function SettleUpCard({
               >
                 {remindedUserIds?.has(s.fromUserId) ? 'Reminded today' : `Remind ${s.fromName}`}
               </Button>
-            </div>
+              )}
+            </li>
           ))}
-        </div>
+        </ul>
       )
     ) : nonZeroBalances.length > 0 ? (
-      <div className="space-y-2">
+      <ul className="space-y-2">
         {nonZeroBalances.map((b) => (
-          <div key={b.userId} className="flex items-center justify-between gap-2">
+          <li key={b.userId} className="flex items-center justify-between gap-2">
             <span
               className={cn(
                 'text-sm tabular-nums',
@@ -137,9 +144,9 @@ export default function SettleUpCard({
             >
               {balanceSentence(b, currentUserId, currency)}
             </span>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     ) : (
       <div className="text-sm text-text-secondary">Everyone's balance is zero.</div>
     )}

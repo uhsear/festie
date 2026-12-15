@@ -5,6 +5,8 @@ import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useCrewStore, useUIStore } from '@festie/shared/stores';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { COPY, MEETING_POINT_KINDS, meetingPointKind } from '@festie/shared/constants';
 import {
   meetingTimeDisplay,
@@ -118,6 +120,7 @@ export default function CrewMeetingPoints({
     "Couldn't remove the meeting point. Try again.",
   );
 
+  const readOnly = useFestivalReadOnly();
   const [showForm, setShowForm] = useState(formOnly);
   const onFormLayout = useFormShown(showForm, onFormShown);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -353,7 +356,7 @@ export default function CrewMeetingPoints({
   const { current, past } = splitMeetingPoints(visiblePoints, pastPoints, nowMs);
   const renderRow = (point: CrewMeetingPoint, isPast: boolean) => {
     // A queued create has no server id yet, so it cannot be edited or removed.
-    const canRemove = !isPast && !isPending(point) && (point.created_by === currentUserId || isOwner);
+    const canRemove = !readOnly && !isPast && !isPending(point) && (point.created_by === currentUserId || isOwner);
     const isEmergency = point.type === 'emergency';
     const comingMine = point.coming?.includes(currentUserId) ?? false;
     const comingCount = point.coming?.length ?? 0;
@@ -408,18 +411,20 @@ export default function CrewMeetingPoints({
           ) : null}
           {!isPast && !isPending(point) ? (
             <View style={styles.comingRow}>
+              {readOnly ? null : (
               <AppPressable
                 onPress={() => toggleComing(point, !comingMine)}
                 style={[styles.comingButton, comingMine && styles.comingButtonOn]}
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityState={{ selected: comingMine }}
-                accessibilityLabel={comingMine ? `Coming: ${point.label}` : `I'll be there: ${point.label}`}
+                accessibilityLabel={`I'll be there: ${point.label}`}
               >
                 <Text style={[styles.comingText, comingMine && styles.comingTextOn]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  {comingMine ? 'Coming' : "I'll be there"}
+                  {comingMine ? "✓ I'll be there" : "I'll be there"}
                 </Text>
               </AppPressable>
+              )}
               {comingCount > 0 ? (
                 <Text style={styles.comingCount} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {comingCount} coming
@@ -478,7 +483,9 @@ export default function CrewMeetingPoints({
 
   return (
     <View style={styles.container}>
-      {showForm ? (
+      {readOnly ? (
+        <Text style={styles.toggleHint}>{crewFormCopy.readOnly}</Text>
+      ) : showForm ? (
         <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle} accessibilityRole="header">{editingId ? COPY.meetingPoint.edit : COPY.meetingPoint.add}</Text>
@@ -585,7 +592,7 @@ export default function CrewMeetingPoints({
                 </AppPressable>
                 {days.map((day, i) => {
                   const active = dayIndex === i;
-                  const dayText = day.label ?? day.date;
+                  const dayText = day.label || `Day ${i + 1}`;
                   return (
                     <AppPressable
                       key={day.id}
@@ -698,7 +705,11 @@ export default function CrewMeetingPoints({
             disabled={!canCreate}
             onPress={handleCreate}
             accessibilityLabel={editingId ? 'Save meeting point' : 'Add meeting point'}
+            accessibilityHint={label.trim() && location.trim() ? undefined : crewFormCopy.meetingPoint.needsFields}
           />
+          {label.trim() && location.trim() ? null : (
+            <Text style={styles.toggleHint}>{crewFormCopy.meetingPoint.needsFields}</Text>
+          )}
         </View>
       ) : formOnly ? null : (
         <AppPressable
