@@ -3,9 +3,9 @@ import { render, screen } from '@testing-library/react';
 import PasswordStrengthMeter from './PasswordStrengthMeter';
 
 describe('PasswordStrengthMeter', () => {
-  it('renders nothing for an empty password', () => {
-    const { container } = render(<PasswordStrengthMeter password="" />);
-    expect(container).toBeEmptyDOMElement();
+  it('keeps an empty status live region mounted for an empty password', () => {
+    render(<PasswordStrengthMeter password="" />);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('flags a short password', () => {

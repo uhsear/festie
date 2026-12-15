@@ -15,23 +15,27 @@ export default function PasswordStrengthMeter({
   email?: string | null;
 }) {
   const { score, label } = passwordStrength(password, { username, email });
-  if (score === 0) return null;
+  // The status node stays mounted (empty at score 0) so screen readers register it before the first text lands.
   return (
-    <div className="mt-2 flex items-center gap-2" role="status">
-      <div className="flex flex-1 gap-1" aria-hidden="true">
-        {[0, 1, 2, 3].map((i) => (
-          <div
-            key={i}
-            data-testid="strength-segment"
-            data-filled={i < score}
-            className={`h-1.5 flex-1 rounded-full ${i < score ? SEGMENT_COLORS[score - 1] : 'bg-border'}`}
-          />
-        ))}
-      </div>
-      <span className={`text-xs font-medium ${LABEL_COLORS[score - 1]}`}>
-        <span className="sr-only">Password strength: </span>
-        {label}
-      </span>
+    <div role="status">
+      {score > 0 && (
+        <div className="mt-2 flex items-center gap-2">
+          <div className="flex flex-1 gap-1" aria-hidden="true">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                data-testid="strength-segment"
+                data-filled={i < score}
+                className={`h-1.5 flex-1 rounded-full ${i < score ? SEGMENT_COLORS[score - 1] : 'bg-border'}`}
+              />
+            ))}
+          </div>
+          <span className={`text-xs font-medium ${LABEL_COLORS[score - 1]}`}>
+            <span className="sr-only">Password strength: </span>
+            {label}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
