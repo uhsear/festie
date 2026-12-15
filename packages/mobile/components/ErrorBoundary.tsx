@@ -1,7 +1,8 @@
 import { Component, type ReactNode } from 'react';
-import { View, Text } from 'react-native';
+import { ScrollView, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Sentry from '@sentry/react-native';
-import { typeStyle, useTokens, makeStyles } from '../hooks/useTokens';
+import { typeStyle, useTokens, makeStyles, MAX_FONT_SCALE } from '../hooks/useTokens';
 import DisplayWords from './DisplayWords';
 import Button from './Button';
 import BrandMark from './BrandMark';
@@ -13,7 +14,7 @@ import BrandMark from './BrandMark';
  * Sentry.wrap() in app/_layout.tsx reports render throws but leaves a blank
  * native screen behind. This class boundary catches render-time throws from
  * any child screen, reports them to Sentry, and shows an on-brand recovery
- * fallback (mark, heading, one sentence, one Retry button) so the user can keep
+ * fallback (mark, heading, one sentence, one recovery button) so the user can keep
  * using the app instead of staring at a white screen. Retry resets the boundary,
  * or escapes first when the root passes onEscape (reset alone would loop on a
  * deterministic crash).
@@ -38,20 +39,32 @@ interface ErrorBoundaryState {
 function ErrorFallback({ onReset, onEscape }: { onReset: () => void; onEscape?: () => void }) {
   const t = useTokens();
   const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  // A root escape navigates home, so say so; a plain reset re-renders the same screen.
+  const action = onEscape ? 'Back to the schedule' : 'Retry';
   return (
-    <View
-      style={[styles.container, { backgroundColor: t.colors.bg.primary, padding: t.spacing[12] }]}
+    // Scrolls so the recovery button stays reachable at the largest font scale on a small phone.
+    <ScrollView
+      style={{ backgroundColor: t.colors.bg.primary }}
+      contentContainerStyle={[
+        styles.container,
+        { padding: t.spacing[12], paddingTop: t.spacing[12] + insets.top, paddingBottom: t.spacing[12] + insets.bottom },
+      ]}
       accessibilityRole="alert"
     >
       <BrandMark />
-      <Text style={[styles.heading, { color: t.colors.text.primary }]} accessibilityRole="header">
+      <Text
+        style={[styles.heading, { color: t.colors.text.primary }]}
+        accessibilityRole="header"
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+      >
         <DisplayWords text="Something broke" fontSize={styles.heading.fontSize} />
       </Text>
-      <Text style={[styles.description, { color: t.colors.text.secondary }]}>
-        Tap Retry to try again. Your picks are saved on this device.
+      <Text style={[styles.description, { color: t.colors.text.secondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {onEscape ? 'Go back to the schedule to keep using Festie.' : 'Tap Retry to try again.'}
       </Text>
-      <Button label="Retry" onPress={onEscape ?? onReset} style={{ marginTop: t.spacing[5] }} />
-    </View>
+      <Button label={action} onPress={onEscape ?? onReset} style={{ marginTop: t.spacing[5] }} />
+    </ScrollView>
   );
 }
 
@@ -90,7 +103,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
 const useStyles = makeStyles((t) => ({
   container: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },

@@ -6,7 +6,8 @@ describe('AnnouncementBanner body clamp', () => {
 
   it('clamps the body to two lines until expanded', () => {
     expect(src).toContain('const BODY_LINES = 2;');
-    expect(src).toContain('numberOfLines={expanded ? undefined : BODY_LINES}');
+    expect(src).toContain('numberOfLines={BODY_LINES}');
+    expect(src).toContain('{expanded ? (');
   });
 
   it('measures the line count on a hidden unclamped copy, with no character guess', () => {

@@ -1,4 +1,5 @@
-import { View, Text, ScrollView, TouchableOpacity, Linking, Alert } from 'react-native';
+import { useRef } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Linking, Alert, type ScrollViewInstance } from 'react-native';
 import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
@@ -532,7 +533,9 @@ function Bullet({ text }: { text: string }) {
   return (
     <View style={styles.bulletRow}>
       <View style={styles.bulletDot} />
-      <Text style={styles.bulletText}>{text}</Text>
+      <Text style={styles.bulletText} selectable>
+        {text}
+      </Text>
     </View>
   );
 }
@@ -580,12 +583,16 @@ export default function PrivacyScreen() {
   const t = useTokens();
   const styles = useStyles();
   const bottomPad = useListBottomInset({ base: t.spacing[10] });
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  // Section tops inside the scroll content, filled by onLayout, so the contents list can jump.
+  const sectionTops = useRef<Record<number, number>>({});
 
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ title: ACCOUNT_COPY.privacyTitle, headerShown: true }} />
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
       >
@@ -613,14 +620,37 @@ export default function PrivacyScreen() {
             <Bullet key={i} text={line} />
           ))}
         </View>
+        <View style={styles.contactCard}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            On this page
+          </Text>
+          {SECTIONS.map((section, index) => (
+            <TouchableOpacity
+              key={section.title}
+              style={styles.tocRow}
+              onPress={() => scrollRef.current?.scrollTo({ y: sectionTops.current[index] ?? 0 })}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Jump to ${section.title}`}
+            >
+              <Text style={styles.linkText}>{`${index + 1}. ${section.title}`}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
         {SECTIONS.map((section, index) => (
-          <View key={section.title} style={styles.section}>
+          <View
+            key={section.title}
+            style={styles.section}
+            onLayout={(e) => {
+              sectionTops.current[index] = e.nativeEvent.layout.y;
+            }}
+          >
             <Text style={styles.sectionTitle} accessibilityRole="header">
               {`${index + 1}. ${section.title}`}
             </Text>
 
             {section.body?.map((paragraph, i) => (
-              <Text key={i} style={styles.paragraph}>
+              <Text key={i} style={styles.paragraph} selectable>
                 {paragraph}
               </Text>
             ))}
@@ -636,7 +666,7 @@ export default function PrivacyScreen() {
               <View key={sub.heading} style={styles.subsection}>
                 <Text style={styles.subHeading} accessibilityRole="header">{sub.heading}</Text>
                 {sub.paragraphs?.map((paragraph, i) => (
-                  <Text key={i} style={styles.paragraph}>
+                  <Text key={i} style={styles.paragraph} selectable>
                     {paragraph}
                   </Text>
                 ))}
@@ -767,6 +797,10 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('body'),
     color: t.colors.accent.aqua,
     flexShrink: 1,
+  },
+  tocRow: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   linkRow: {
     flexDirection: 'row',

@@ -30,7 +30,7 @@ describe('empty and error states', () => {
     const src = read('components/ErrorBoundary.tsx');
     expect(src).toContain('Something broke');
     expect(src).not.toContain('unexpected error occurred');
-    expect(src).toContain('Your picks are saved on this device.');
+    expect(src).not.toContain('Your picks are saved on this device.');
   });
 });
 
@@ -46,7 +46,7 @@ describe('offline bars and boot overlay', () => {
   });
   it('names the boot overlay for screen readers from the first frame', () => {
     const boot = read('components/BootOverlay.tsx');
-    expect(boot).toContain('accessibilityLabel="Festie, loading"');
+    expect(boot).toContain("'Festie, loading'");
     expect(boot).toContain('accessibilityRole="progressbar"');
   });
 });

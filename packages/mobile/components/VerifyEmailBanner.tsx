@@ -6,7 +6,7 @@ import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { shouldShowVerifyEmailBanner } from '@festie/shared/utils';
-import { makeStyles, typeStyle, useTokens, iconSize } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import AppPressable from './AppPressable';
 
 interface VerifyEmailBannerProps {
@@ -52,8 +52,16 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
 
   return (
     <View style={[s.banner, { paddingTop: (padTop ? insets.top : 0) + t.spacing[2] }]}>
-      <Ionicons name="mail-unread-outline" size={iconSize.md} color={t.colors.accent.amber} />
-      <Text style={s.text} accessibilityLiveRegion="polite">
+      <Ionicons
+        name={error ? 'alert-circle-outline' : 'mail-unread-outline'}
+        size={iconSize.md}
+        color={error ? t.colors.text.danger : t.colors.accent.amber}
+      />
+      <Text
+        style={[s.text, error ? { color: t.colors.text.danger } : null]}
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        accessibilityLiveRegion="polite"
+      >
         {error || (sent ? ACCOUNT_COPY.verifyBannerSent(user.email) : ACCOUNT_COPY.verifyBannerBody(user.email))}
       </Text>
       <AppPressable
@@ -64,7 +72,9 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
         accessibilityLabel={ACCOUNT_COPY.verifySendA11y}
         accessibilityState={{ disabled: busy }}
       >
-        <Text style={s.actionText}>{sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink}</Text>
+        <Text style={s.actionText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {error ? 'Try again' : sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink}
+        </Text>
       </AppPressable>
       <AppPressable
         style={s.action}

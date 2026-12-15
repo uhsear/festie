@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Image, StyleSheet, Text } from 'react-native';
 import Animated, { FadeOut } from 'react-native-reanimated';
 import NetInfo from '@react-native-community/netinfo';
 import * as SplashScreen from 'expo-splash-screen';
@@ -61,6 +61,12 @@ export default function BootOverlay({ hydrated }: { hydrated: boolean }) {
     };
   }, []);
 
+  // The root is one accessibility element, so the status line is folded into its label and announced.
+  const statusLine = offline === null ? null : bootStatusLine({ offline, hydrated });
+  useEffect(() => {
+    if (statusLine) AccessibilityInfo.announceForAccessibility(statusLine);
+  }, [statusLine]);
+
   return (
     <Animated.View
       style={styles.root}
@@ -68,7 +74,7 @@ export default function BootOverlay({ hydrated }: { hydrated: boolean }) {
       // The app tree is hidden while this shows, so name the screen for a screen reader from the first frame.
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel="Festie, loading"
+      accessibilityLabel={statusLine ? `Festie, loading. ${statusLine}` : 'Festie, loading'}
       onLayout={() => setLaidOut(true)}
       exiting={reduceMotion ? undefined : FadeOut.duration(motionDuration.med)}
     >
@@ -80,9 +86,9 @@ export default function BootOverlay({ hydrated }: { hydrated: boolean }) {
         importantForAccessibility="no"
         accessibilityIgnoresInvertColors
       />
-      {offline !== null && (
-        <Text style={styles.status} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityLiveRegion="polite">
-          {bootStatusLine({ offline, hydrated })}
+      {statusLine && (
+        <Text style={styles.status} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {statusLine}
         </Text>
       )}
     </Animated.View>
