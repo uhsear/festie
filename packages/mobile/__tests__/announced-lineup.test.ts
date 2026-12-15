@@ -89,7 +89,7 @@ describe('announced lineup wiring (source guards)', () => {
     expect(home).toContain('<AnnouncedLineup model={announced} hPad={hPad} />');
     expect(home).toContain('const entryCards = useUnscheduledCards(announced);');
     expect(home).toContain("kind: 'entry' as const");
-    expect(home).toContain('stageName={COPY.tba.stage}');
+    expect(home).toContain("stageName={stages.length === 0 ? '' : COPY.tba.stage}");
     expect(home).toContain('setInterestPriority(entry.id, priority)');
     // Clearing an act's pick offers Undo, as a set pick does.
     expect(home).toContain('if (priority === null) clearInterest(entry.id, name);');
