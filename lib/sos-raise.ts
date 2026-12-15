@@ -22,12 +22,14 @@ interface SosRaiseInput {
   userId: string;
   username: string;
   message?: string;
+  /** 'missed-checkin' words the push as a missed timer, not a pressed SOS. */
+  kind?: 'sos' | 'missed-checkin';
   /** Already coarsened by the caller. */
   position?: { lat: number; lng: number; accuracy?: number; capturedAt: string };
 }
 
 export function createSosRaiser({ stores, redis, emitter, notificationService, log, config }: any) {
-  async function raise({ crewId, userId, username, message, position }: SosRaiseInput) {
+  async function raise({ crewId, userId, username, message, kind, position }: SosRaiseInput) {
     // Durable side-effect #1: one crew_activity row. Detail = capped message
     // + optional coarse coords (the single intentional durable location datum).
     const detailParts: string[] = [];
@@ -89,7 +91,7 @@ export function createSosRaiser({ stores, redis, emitter, notificationService, l
     // NOT block or fail the caller — the socket broadcast + activity row are
     // the primary delivery; push is the offline-reach layer.
     if (notificationService?.send) {
-      fanoutSosPush({ crewId, raiserId: userId, username, message, position }).catch((err: any) =>
+      fanoutSosPush({ crewId, raiserId: userId, username, message, kind, position }).catch((err: any) =>
         log.warn('sos push fan-out failed', { error: err?.message, crewId }),
       );
     }
@@ -103,9 +105,10 @@ export function createSosRaiser({ stores, redis, emitter, notificationService, l
    * per-user send is fine and avoids the festival-wide sendToOfflineUsers path.
    * 'crew_sos' is safety-critical (bypasses DND + per-type opt-out in send()).
    */
-  async function fanoutSosPush({ crewId, raiserId, username, message, position }: any) {
+  async function fanoutSosPush({ crewId, raiserId, username, message, kind, position }: any) {
     const members = await stores.crews.getMembers(crewId);
     const recipients = members.filter((m: any) => m.userId && m.userId !== raiserId);
+    const missed = kind === 'missed-checkin';
     const data: Record<string, any> = {
       crewId,
       userId: raiserId,
@@ -121,8 +124,10 @@ export function createSosRaiser({ stores, redis, emitter, notificationService, l
           userId: m.userId,
           actorId: raiserId,
           type: 'crew_sos',
-          title: `${username} raised an SOS`,
-          body: message || (position ? 'Tap to get directions to their last location.' : 'Tap to see their SOS.'),
+          title: missed ? `${username} missed their check-in` : `${username} raised an SOS`,
+          body: missed
+            ? position ? 'Tap to see their last location.' : 'Tap to see where they are.'
+            : message || (position ? 'Tap to get directions to their last location.' : 'Tap to see their SOS.'),
           data,
           threadId: `sos-${crewId}`,
         }),

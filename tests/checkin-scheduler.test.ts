@@ -78,6 +78,7 @@ describe('lib/checkin — scheduler tick', () => {
       userId: 'user-1',
       username: 'maya',
       message: 'Missed a check-in timer.',
+      kind: 'missed-checkin',
       position: POSITION,
     });
     assert.equal(redis.strings.has('checkin:crew-1:user-1'), false);

@@ -163,6 +163,7 @@ export function createCheckinScheduler({
       userId,
       username: stored.username || 'A crew member',
       message: 'Missed a check-in timer.',
+      kind: 'missed-checkin',
       position,
     });
   }

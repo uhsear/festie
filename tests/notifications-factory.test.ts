@@ -242,11 +242,11 @@ describe('isInDndWindow — DND window math', () => {
     assert.equal(isInDndWindow(sameDay), false);
   });
 
-  it('same-day: 17:00 exactly is INSIDE (end boundary inclusive on same-day)', () => {
+  it('same-day: 17:00 exactly is OUTSIDE (end boundary exclusive, like a wrapping window)', () => {
     const d = new _realDate();
     d.setHours(17, 0, 0, 0);
     freezeTime(d.toISOString());
-    assert.equal(isInDndWindow(sameDay), true);
+    assert.equal(isInDndWindow(sameDay), false);
   });
 
   it('same-day: 17:01 is OUTSIDE 09:00-17:00', () => {

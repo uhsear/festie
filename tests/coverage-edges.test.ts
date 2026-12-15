@@ -357,6 +357,15 @@ describe('isInDndWindow', () => {
     assert.equal(isInDndWindow(prefs, new Date(2026, 8, 5, 12, 0)), false);
   });
 
+  test('window end is exclusive in both a same-day and a wrapping window', () => {
+    const day = { dndStart: '08:00', dndEnd: '17:00', dndTimeZone: 'UTC' };
+    assert.equal(isInDndWindow(day, new Date('2026-09-05T16:59:00Z')), true);
+    assert.equal(isInDndWindow(day, new Date('2026-09-05T17:00:00Z')), false);
+    const night = { dndStart: '22:00', dndEnd: '08:00', dndTimeZone: 'UTC' };
+    assert.equal(isInDndWindow(night, new Date('2026-09-05T07:59:00Z')), true);
+    assert.equal(isInDndWindow(night, new Date('2026-09-05T08:00:00Z')), false);
+  });
+
   test('same-day window with start == end documents empty-range behavior', () => {
     assert.equal(isInDndWindow({ dndStart: '12:00', dndEnd: '12:00' }), false);
   });

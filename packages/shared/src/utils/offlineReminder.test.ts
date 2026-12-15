@@ -44,10 +44,10 @@ describe('offlineReminderAt', () => {
     const eve = Date.UTC(2026, 10, 1, 23, 0); // 18:00 New York, the day before
     const quiet = { dndStart: '17:00', dndEnd: '19:00', dndTimeZone: NY };
     const sameDay = offlineReminderAt(day, { timeZone: NY, packReady: false, quietHours: quiet });
-    expect(hourIn(sameDay!, NY)).toBe('19:01');
-    expect(sameDay! - eve).toBe(61 * 60_000);
+    expect(hourIn(sameDay!, NY)).toBe('19:00');
+    expect(sameDay! - eve).toBe(60 * 60_000);
     const late = { dndStart: '17:00', dndEnd: '23:30', dndTimeZone: NY };
-    expect(hourIn(offlineReminderAt(day, { timeZone: NY, packReady: false, quietHours: late })!, NY)).toBe('23:31');
+    expect(hourIn(offlineReminderAt(day, { timeZone: NY, packReady: false, quietHours: late })!, NY)).toBe('23:30');
   });
 
   it('keeps the 18:00 reminder when it is outside quiet hours', () => {

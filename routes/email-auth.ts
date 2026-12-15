@@ -274,9 +274,9 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
       return sendUnsubscribePage(
         res,
         200,
-        'Unsubscribe from Festie emails?',
-        'This turns off Festie lineup, crew re-form and wrap-up emails and alerts for you.',
-        { action: `/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page`, label: 'Unsubscribe' },
+        'Turn off Festie lineup, crew and Wrap messages?',
+        'This turns off the emails and alerts for New lineups, days and set times, Crew re-forms, and Wrap and rating nudges.',
+        { action: `/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page`, label: 'Turn them off', keepHref: '/account' },
       );
     } catch (error: any) {
       log.error('unsubscribe failed', { error: error.message });
@@ -300,7 +300,7 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
             res,
             200,
             'You are unsubscribed',
-            'We turned off Festie lineup, crew re-form and wrap-up emails and alerts for you. You can turn them back on in More, under Notifications.',
+            'We turned off emails and alerts for New lineups, days and set times, Crew re-forms, and Wrap and rating nudges. You can turn them back on in More, under Notifications.',
           )
         : sendSuccess(res, { unsubscribed: true });
     } catch (error: any) {
@@ -445,7 +445,7 @@ type VerifyAction = { label: string; href: string };
 const OPEN_FESTIE: VerifyAction = { label: 'Open Festie', href: '/' };
 const NOTIFICATION_SETTINGS: VerifyAction = { label: 'Open notification settings', href: '/account' };
 // A POST form in place of the link button. `action` is a same-origin path built by the route.
-type UnsubscribeForm = { action: string; label: string };
+type UnsubscribeForm = { action: string; label: string; keepHref?: string };
 
 // Tokens, fonts, base rules and the pill CTA come from lib/design-css.ts. The status icon takes
 // `live` (success) and danger from the shared tokens, one value per scheme.
@@ -494,7 +494,7 @@ ${brandCss}
   <p>${escapeHtml(message)}</p>
   ${
     form
-      ? `<form method="post" action="${escapeHtml(form.action)}"><button class="ds-cta" type="submit">${form.label}</button></form>`
+      ? `<form method="post" action="${escapeHtml(form.action)}"><button class="ds-cta" type="submit">${form.label}</button></form>${form.keepHref ? `<p class="hint"><a href="${escapeHtml(form.keepHref)}">Keep them</a></p>` : ''}`
       : `<a class="ds-cta" href="${action.href}">${action.label}</a>`
   }
   ${retryHint}

@@ -28,6 +28,7 @@ import { validate, validateParams, schemas } from '../lib/schemas.js';
 import { sendSuccess, sendError, ErrorCodes } from '../lib/response.js';
 import { SOS_RAISE_LIMIT, SOS_RAISE_MIN_GAP } from '../lib/rate-limiting.js';
 const passGap = () => (SOS_RAISE_MIN_GAP as any)._reset();
+import { createSosRaiser } from '../lib/sos-raise.js';
 import { sanitizeIdentifier } from '../lib/helpers/sanitize.js';
 import { makeIo } from './_make-io';
 import { ioEmitter } from './_io-emitter';
@@ -290,6 +291,29 @@ describe('routes/crew-sos.ts — POST /:crewId/sos', () => {
     await request(app).post('/crew-1/sos').send({});
     await new Promise((r) => setImmediate(r));
     assert.equal((sendFn.mock.calls as any[])[0].arguments[0].body, 'Tap to see their SOS.');
+  });
+
+  test('a missed check-in push is titled as a missed check-in, not a pressed SOS', async () => {
+    const sendFn = mock.fn(async () => ({ ok: true }));
+    const members = [{ userId: 'user-1' }, { userId: 'user-2' }];
+    const raiser = createSosRaiser({
+      stores: { crews: { getMembers: async () => members }, activity: { log: async () => 'a1' } },
+      redis: null,
+      emitter: { toCrew: () => {}, crewActivityLogged: () => {} },
+      notificationService: { send: sendFn },
+      log: { info() {}, warn() {}, error() {} },
+      config: {},
+    });
+    const base = { crewId: 'crew-1', userId: 'user-1', username: 'maya', message: 'Missed a check-in timer.', kind: 'missed-checkin' as const };
+    await raiser.raise({ ...base, position: { lat: 1, lng: 2, capturedAt: 'now' } });
+    await new Promise((r) => setImmediate(r));
+    let push = (sendFn.mock.calls as any[])[0].arguments[0];
+    assert.equal(push.title, 'maya missed their check-in');
+    assert.equal(push.body, 'Tap to see their last location.');
+    await raiser.raise(base);
+    await new Promise((r) => setImmediate(r));
+    push = (sendFn.mock.calls as any[])[1].arguments[0];
+    assert.equal(push.body, 'Tap to see where they are.');
   });
 
   test('stores the raise payload in the per-crew raiser hash with a 1h expiry', async () => {
