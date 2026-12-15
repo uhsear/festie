@@ -46,10 +46,11 @@ describe('design sweep r3: Now & Next', () => {
     expect(screen).toContain('COPY.festivalLoad.noneBody');
   });
 
-  it('weather card matches the other cards and is one named group', () => {
+  it('weather card matches the other cards and names itself where a screen reader lands', () => {
     const weather = read('components/WeatherStrip.tsx');
-    expect(weather).toContain('accessibilityRole="summary" accessibilityLabel="Weather"');
-    expect(weather).not.toContain('`Weather, ');
+    // A label on a non-accessible View is never announced, so the name rides on the first focusable line.
+    expect(weather).toContain('accessibilityLabel={`Weather, ${nowLine}`}');
+    expect(weather).not.toContain('accessibilityRole="summary" accessibilityLabel="Weather"');
     expect(weather).toContain('borderWidth: 1');
     expect(weather).toContain('t.radii.default');
   });
