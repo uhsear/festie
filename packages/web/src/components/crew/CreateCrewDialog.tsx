@@ -89,6 +89,7 @@ export default function CreateCrewDialog({ open, onOpenChange }: CreateCrewDialo
           </label>
           <input
             id={`${uid}-name`}
+            data-autofocus
             type="text"
             value={name}
             maxLength={60}

@@ -44,10 +44,10 @@ export default function Toast() {
             )}
             // An undo toast must not outlive its pending action's own timer, which
             // hover/focus cannot pause; so only plain toasts pause.
-            onMouseEnter={t.onUndo ? undefined : () => pauseToast(t.id)}
-            onMouseLeave={t.onUndo ? undefined : () => resumeToast(t.id)}
-            onFocus={t.onUndo ? undefined : () => pauseToast(t.id)}
-            onBlur={t.onUndo ? undefined : () => resumeToast(t.id)}
+            onMouseEnter={t.onUndo ? undefined : () => pauseToast(t.id, 'hover')}
+            onMouseLeave={t.onUndo ? undefined : () => resumeToast(t.id, 'hover')}
+            onFocus={t.onUndo ? undefined : () => pauseToast(t.id, 'focus')}
+            onBlur={t.onUndo ? undefined : () => resumeToast(t.id, 'focus')}
           >
             <div className="flex gap-3 items-start flex-1">
               {getIcon(t.type)}

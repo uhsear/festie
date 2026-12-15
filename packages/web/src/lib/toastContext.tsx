@@ -22,8 +22,9 @@ interface ToastContextType {
   /** Show a plain-sentence error toast for a thrown value (5 s: a sentence needs longer than 3 s to read). */
   toastError: (err: unknown, fallback: string) => void;
   removeToast: (id: string) => void;
-  pauseToast: (id: string) => void;
-  resumeToast: (id: string) => void;
+  /** `source` lets hover and focus hold a toast independently; it resumes only when none is left. */
+  pauseToast: (id: string, source?: string) => void;
+  resumeToast: (id: string, source?: string) => void;
 }
 
 /** Spoken after an undo toast's message so a keyboard or screen-reader user knows how to undo it. */
@@ -44,6 +45,7 @@ interface ToastTimer {
   timeoutId: ReturnType<typeof setTimeout>;
   startedAt: number;
   remaining: number;
+  holds: Set<string>;
 }
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
@@ -79,23 +81,27 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const scheduleRemoval = useCallback(
     (id: string, duration: number) => {
       const timeoutId = setTimeout(() => removeToast(id), duration);
-      timers.current.set(id, { timeoutId, startedAt: Date.now(), remaining: duration });
+      timers.current.set(id, { timeoutId, startedAt: Date.now(), remaining: duration, holds: new Set() });
     },
     [removeToast],
   );
 
-  const pauseToast = useCallback((id: string) => {
+  const pauseToast = useCallback((id: string, source = 'hover') => {
     const t = timers.current.get(id);
     if (!t) return;
+    const alreadyPaused = t.holds.size > 0;
+    t.holds.add(source);
+    if (alreadyPaused) return;
     clearTimeout(t.timeoutId);
     const elapsed = Date.now() - t.startedAt;
     t.remaining = Math.max(0, t.remaining - elapsed);
   }, []);
 
   const resumeToast = useCallback(
-    (id: string) => {
+    (id: string, source = 'hover') => {
       const t = timers.current.get(id);
-      if (!t) return;
+      if (!t || !t.holds.delete(source) || t.holds.size > 0) return;
+      clearTimeout(t.timeoutId);
       t.startedAt = Date.now();
       t.timeoutId = setTimeout(() => removeToast(id), t.remaining);
     },
@@ -103,7 +109,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toast = useCallback(
-    (message: string, type: ToastType = 'info', duration = 3000) => {
+    (message: string, type: ToastType = 'info', duration?: number) => {
+      // A sentence about a failure needs longer than 3 s to read; matches the mobile store.
+      duration ??= type === 'error' || type === 'warning' ? 5000 : 3000;
       const id = `${Date.now()}-${Math.random()}`;
       const newToast: Toast = { id, message, type, duration };
 

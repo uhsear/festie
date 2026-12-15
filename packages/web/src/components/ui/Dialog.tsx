@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import IconButton from './IconButton';
@@ -39,32 +39,42 @@ export default function Dialog({
   children,
 }: DialogProps) {
   const returnFocus = useReturnFocus();
+  const contentRef = useRef<HTMLDivElement>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={(o) => { if (o || !closeDisabled) onOpenChange(o); }}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-[var(--z-modal)] bg-black/60 backdrop-blur-sm dialog-overlay" />
         <RadixDialog.Content
+          ref={contentRef}
           {...returnFocus}
+          // Radix focuses the first tabbable (Close); a form field marked data-autofocus wins instead.
+          onOpenAutoFocus={(e) => {
+            returnFocus.onOpenAutoFocus();
+            const field = contentRef.current?.querySelector<HTMLElement>('[data-autofocus]');
+            if (!field) return;
+            e.preventDefault();
+            field.focus();
+          }}
           {...(description ? {} : { 'aria-describedby': undefined })}
           className={`fixed left-1/2 top-1/2 z-[var(--z-modal)] w-[92vw] ${wide ? 'max-w-sm md:max-w-3xl' : 'max-w-sm'} max-h-[90dvh] overflow-y-auto -translate-x-1/2 -translate-y-1/2
                      rounded-2xl bg-bg-secondary [:root[data-theme=daylight]_&]:bg-bg-card border border-border-light shadow-2xl p-5 space-y-4 dialog-content`}
         >
           <div className="flex items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <RadixDialog.Title
-                className={`text-base font-bold text-text-primary${icon ? ' flex items-center gap-2' : ''}`}
+                className={`break-words text-base font-bold text-text-primary${icon ? ' flex items-center gap-2' : ''}`}
               >
                 {icon}
                 {title}
               </RadixDialog.Title>
               {description && (
-                <RadixDialog.Description className={hideDescription ? 'sr-only' : 'mt-1 text-sm text-text-secondary'}>
+                <RadixDialog.Description className={hideDescription ? 'sr-only' : 'mt-1 break-words text-sm text-text-secondary'}>
                   {description}
                 </RadixDialog.Description>
               )}
             </div>
             <RadixDialog.Close asChild>
-              <IconButton label="Close" icon={<X className="w-5 h-5" />} disabled={closeDisabled} />
+              <IconButton label="Close" icon={<X className="w-5 h-5" />} disabled={closeDisabled} className="shrink-0" />
             </RadixDialog.Close>
           </div>
           {children}

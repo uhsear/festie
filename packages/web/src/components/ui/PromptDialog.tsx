@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import Button from './Button';
 import Dialog from './Dialog';
@@ -48,11 +48,6 @@ export default function PromptDialog({
   useEffect(() => { if (open) setValue(defaultValue); }, [open, defaultValue]);
   const uid = useId();
   const errorId = error ? `${uid}-error` : undefined;
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
 
   const canPaste = !!parsePaste && typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
 
@@ -78,7 +73,7 @@ export default function PromptDialog({
       <form onSubmit={submit} className="space-y-3" {...(busy ? { 'aria-busy': true } : {})}>
         <div className="flex gap-2">
           <input
-            ref={inputRef}
+            data-autofocus
             type={inputType}
             value={value}
             maxLength={maxLength}

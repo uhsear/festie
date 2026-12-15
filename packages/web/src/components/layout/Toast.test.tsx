@@ -152,7 +152,7 @@ describe('Toast', () => {
     const user = userEvent.setup();
     render(<Toast />);
     await user.hover(screen.getByText('Saved'));
-    expect(mockUseToast().pauseToast).toHaveBeenCalledWith('p1');
+    expect(mockUseToast().pauseToast).toHaveBeenCalledWith('p1', 'hover');
     await user.hover(screen.getByText('Removed'));
     expect(mockUseToast().pauseToast).not.toHaveBeenCalledWith('u1');
   });

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { CalendarPlus } from 'lucide-react';
 import { useCrewStore } from '@festie/shared/stores';
@@ -34,17 +34,11 @@ export default function ReformCrewButton({ crewId, sourceFestivalId, crewName }:
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [target, setTarget] = useState('');
-  const selectRef = useRef<HTMLSelectElement>(null);
 
   // Load the festival list lazily when the dialog opens.
   useEffect(() => {
     if (open && festivals.length === 0) loadFestivals().catch(() => {});
   }, [open, festivals.length, loadFestivals]);
-
-  // Focus the festival select when the dialog opens (was autoFocus).
-  useEffect(() => {
-    if (open) selectRef.current?.focus();
-  }, [open]);
 
   // Offer every festival except the source crew's own and past ones, in picker order.
   const options = useMemo(
@@ -84,7 +78,7 @@ export default function ReformCrewButton({ crewId, sourceFestivalId, crewName }:
       >
         <form onSubmit={submit} className="space-y-3" {...(busy ? { 'aria-busy': true } : {})}>
           <select
-            ref={selectRef}
+            data-autofocus
             value={target}
             onChange={(e) => setTarget(e.target.value)}
             disabled={busy}
