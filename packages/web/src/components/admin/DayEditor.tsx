@@ -1,5 +1,7 @@
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import Checkbox from '../ui/Checkbox';
+import { cn } from '../../lib/utils';
+import { inputBase } from '../../lib/styles';
 import type { Artist } from '@festie/shared/types';
 import type { SetEngagementMap } from '@festie/shared/services';
 import SetEditor, { SetRow, Stage } from './SetEditor';
@@ -100,7 +102,7 @@ export default function DayEditor({
           aria-label={`Day label for ${day.label || 'this day'}`}
           value={day.label}
           onChange={(e) => onLabelChange(e.target.value)}
-          className="flex-1 min-w-0 px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+          className={cn(inputBase, 'flex-1 min-w-0 min-h-11')}
         />
         <div className="basis-full md:basis-auto flex flex-wrap items-center gap-2">
           <input
@@ -108,7 +110,7 @@ export default function DayEditor({
             aria-label={`Day date for ${day.label || 'this day'}`}
             value={day.date}
             onChange={(e) => onDateChange(e.target.value)}
-            className="px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+            className={cn(inputBase, 'w-auto min-h-11')}
           />
           <span className="text-xs text-text-muted whitespace-nowrap">
             {setCount} {setCount === 1 ? 'artist' : 'artists'}

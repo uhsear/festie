@@ -7,9 +7,6 @@ export const secondaryButton =
 export const inputClass =
   'w-full px-2 py-1 min-h-11 rounded bg-bg-primary border border-border-input text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-accent-aqua';
 
-/** A checkbox row: the label is the 44px target, the native box inside stays small. */
-export const checkboxLabel = 'flex items-center gap-2 min-h-11 text-sm text-text-primary';
-
 export const downloadText = (name: string, text: string) => saveBlob(new Blob([text], { type: 'text/csv' }), name);
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'festival';
