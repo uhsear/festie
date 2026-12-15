@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, ScrollView, type ScrollViewInstance } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COPY } from '@festie/shared/constants';
@@ -38,11 +38,21 @@ export default function PlanShareScreen() {
   const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(TABS.some((x) => x.key === tabParam) ? (tabParam as Tab) : 'show');
 
+  const tabScrollRef = useRef<ScrollViewInstance>(null);
+  const tabX = useRef<Partial<Record<Tab, number>>>({});
+
+  // Keep the active pill in view: a deep link to ?tab=text or a large text size can push it off-screen.
+  const revealTab = (key: Tab) => {
+    const x = tabX.current[key];
+    if (x !== undefined) tabScrollRef.current?.scrollTo({ x: Math.max(0, x - 16), animated: false });
+  };
+
   const selectTab = (key: Tab) => {
     if (key !== tab) {
       haptics.select();
     }
     setTab(key);
+    revealTab(key);
   };
 
   return (
@@ -50,6 +60,7 @@ export default function PlanShareScreen() {
       <Stack.Screen options={{ title: COPY.picks.share, headerShown: true }} />
 
       <ScrollView
+        ref={tabScrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.tabScroll}
@@ -64,6 +75,10 @@ export default function PlanShareScreen() {
               testID={item.testID}
               style={[styles.tab, active && styles.tabActive]}
               activeOpacity={0.7}
+              onLayout={(e) => {
+                tabX.current[item.key] = e.nativeEvent.layout.x;
+                if (item.key === tab) revealTab(item.key);
+              }}
               onPress={() => selectTab(item.key)}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}

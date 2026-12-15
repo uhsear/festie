@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { api, isApiClientError } from '@festie/shared/services';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
@@ -65,6 +65,7 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
   const loadFailed = useFestivalStore((s) => !!s.error);
   const currentProfile = storeProfile?.festivalId === snapshot.festivalId ? storeProfile : null;
   const [busy, setBusy] = useState(false);
+  const [switching, setSwitching] = useState(false);
 
   const preview = useMemo(
     () =>
@@ -114,8 +115,24 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
     body = (
       <>
         <p className="text-[length:var(--font-size-14)] text-text-primary">These picks are for {snapshot.festivalName}.</p>
-        <button type="button" className={PRIMARY} onClick={() => void useFestivalStore.getState().selectFestival(snapshot.festivalId)}>
-          Switch to {snapshot.festivalName}
+        <button
+          type="button"
+          aria-disabled={switching}
+          aria-busy={switching}
+          className={`${PRIMARY} aria-disabled:opacity-50`}
+          onClick={() => {
+            if (switching) return;
+            setSwitching(true);
+            void (async () => {
+              try {
+                await useFestivalStore.getState().selectFestival(snapshot.festivalId);
+              } finally {
+                setSwitching(false);
+              }
+            })();
+          }}
+        >
+          {switching ? 'Switching…' : `Switch to ${snapshot.festivalName}`}
         </button>
       </>
     );
@@ -157,8 +174,8 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
         <p className="text-[length:var(--font-size-13)] text-text-secondary">
           Nothing changes until you tap Add. A pick you already rated higher stays as it is.
         </p>
-        <button type="button" disabled={busy} onClick={add} className={`${PRIMARY} disabled:opacity-50`}>
-          Add {preview.toAdd.length} to my plan
+        <button type="button" aria-disabled={busy} aria-busy={busy} onClick={add} className={`${PRIMARY} aria-disabled:opacity-50`}>
+          {busy ? 'Adding…' : `Add ${preview.toAdd.length} to my plan`}
         </button>
       </>
     );
@@ -199,12 +216,39 @@ export default function PlanSnapshotPage() {
   return <PlanSnapshotView key={hash} hash={hash} />;
 }
 
+const COLLAPSE_AFTER_DAYS = 2;
+
+function DayGroup({ group }: { group: { label: string; rows: Row[] } }) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className="type-subheading text-text-primary">
+        {group.label}
+      </h2>
+      <ul className="flex flex-col gap-2 mt-2 list-none p-0">
+        {group.rows.map((r) => (
+          <li key={r.key} className="flex flex-col">
+            <span className="text-text-primary font-semibold">
+              <ArtistNameButton name={r.artist} />
+            </span>
+            <span className="text-[length:var(--font-size-13)] text-text-secondary">
+              {[r.time, r.stage, r.priority].filter(Boolean).join(' · ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function PlanSnapshotView({ hash }: { hash: string }) {
   const decoded = useMemo(() => decodePlanSnapshot(hash), [hash]);
   const snapshot = decoded.ok ? decoded.data : null;
   const [festival, setFestival] = useState<FestivalDetailResponse | null>(null);
   const [state, setState] = useState<LoadState>('loading');
   const [attempt, setAttempt] = useState(0);
+  const [showAllDays, setShowAllDays] = useState(false);
+  const statusRef = useRef<HTMLDivElement>(null);
 
   const festivalId = snapshot?.festivalId;
   useEffect(() => {
@@ -249,10 +293,16 @@ function PlanSnapshotView({ hash }: { hash: string }) {
     return { groups: dayGroups, missing: snapshot.picks.length - found };
   }, [snapshot, festival]);
 
+  // After Try again the button is replaced by the loading status, so move focus there.
+  useEffect(() => {
+    if (attempt > 0 && state === 'loading') statusRef.current?.focus();
+  }, [attempt, state]);
+
   const festivalName = festival?.name ?? snapshot?.festivalName;
   useEffect(() => {
     if (festivalName) document.title = `${festivalName} plan · Festie`;
-  }, [festivalName]);
+    else if (!snapshot) document.title = "Plan code can't be read · Festie";
+  }, [festivalName, snapshot]);
 
   if (!snapshot) {
     return (
@@ -264,9 +314,19 @@ function PlanSnapshotView({ hash }: { hash: string }) {
           description="Ask your friend to show the QR again."
           className="py-12"
         />
+        <div className="flex justify-center">
+          <Link to="/" className={PRIMARY}>
+            Plan your own picks
+          </Link>
+        </div>
       </div>
     );
   }
+
+  // Long plans collapse past the first two days; the Add button stays near the top of the page.
+  const visibleGroups = showAllDays ? groups : groups.slice(0, COLLAPSE_AFTER_DAYS);
+  const hiddenGroups = showAllDays ? [] : groups.slice(COLLAPSE_AFTER_DAYS);
+  const hiddenSetCount = hiddenGroups.reduce((n, g) => n + g.rows.length, 0);
 
   // Once the lineup loads, count only the sets still in it, so the header matches the rows and the footer line.
   const count = state === 'gone' ? 0 : snapshot.picks.length - (state === 'ready' ? missing : 0);
@@ -301,14 +361,20 @@ function PlanSnapshotView({ hash }: { hash: string }) {
       {planB && <p className="text-[length:var(--font-size-14)] text-text-primary break-words">{planBLine(planB)}</p>}
 
       {state === 'loading' && (
-        <p role="status" className="text-[length:var(--font-size-14)] text-text-secondary">
-          Loading the lineup…
-        </p>
+        <div ref={statusRef} tabIndex={-1} role="status" className="flex flex-col gap-3 outline-none" data-testid="plan-snapshot-loading">
+          <span className="sr-only">Loading the lineup…</span>
+          {[0, 1, 2].map((n) => (
+            <div key={n} aria-hidden="true" className="flex flex-col gap-1.5 animate-pulse">
+              <div className="h-4 w-2/3 rounded bg-bg-secondary" />
+              <div className="h-3 w-1/2 rounded bg-bg-secondary" />
+            </div>
+          ))}
+        </div>
       )}
 
       {state === 'offline' && (
         <div className="flex flex-col gap-2 items-start">
-          <p className="text-[length:var(--font-size-14)] text-text-secondary">
+          <p role="alert" className="text-[length:var(--font-size-14)] text-text-secondary">
             Connect to the internet to see set names and times.
           </p>
           <button
@@ -325,26 +391,30 @@ function PlanSnapshotView({ hash }: { hash: string }) {
       )}
 
       {state === 'gone' && (
-        <p className="text-[length:var(--font-size-14)] text-text-secondary">This festival is no longer available.</p>
+        <div className="flex flex-col gap-2 items-start">
+          <p role="alert" className="text-[length:var(--font-size-14)] text-text-secondary">
+            This festival is no longer available.
+          </p>
+          <Link to="/" className={PRIMARY}>
+            Plan your own picks
+          </Link>
+        </div>
       )}
 
-      {groups.map((g) => (
-        <section key={g.label} aria-label={g.label}>
-          <h2 className="type-subheading text-text-primary">{g.label}</h2>
-          <ul className="flex flex-col gap-2 mt-2 list-none p-0">
-            {g.rows.map((r) => (
-              <li key={r.key} className="flex flex-col">
-                <span className="text-text-primary font-semibold">
-                  <ArtistNameButton name={r.artist} />
-                </span>
-                <span className="text-[length:var(--font-size-13)] text-text-secondary">
-                  {[r.time, r.stage, r.priority].filter(Boolean).join(' · ')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {visibleGroups.map((g) => (
+        <DayGroup key={g.label} group={g} />
       ))}
+
+      {hiddenGroups.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={showAllDays}
+          className={`${BUTTON} border border-border-subtle text-text-primary self-start`}
+          onClick={() => setShowAllDays(true)}
+        >
+          Show {hiddenGroups.length} more {hiddenGroups.length === 1 ? 'day' : 'days'} ({hiddenSetCount} {hiddenSetCount === 1 ? 'set' : 'sets'})
+        </button>
+      )}
 
       {missing > 0 && (
         <p className="text-[length:var(--font-size-13)] text-text-secondary">
@@ -355,12 +425,11 @@ function PlanSnapshotView({ hash }: { hash: string }) {
       {state !== 'gone' && <ImportPlan snapshot={snapshot} />}
 
       <div className="flex flex-col gap-2 pt-2">
-        <Link
-          to="/"
-          className="inline-flex items-center justify-center min-h-11 px-6 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] text-[length:var(--font-size-14)] font-semibold no-underline"
-        >
-          Plan your own picks
-        </Link>
+        {state !== 'gone' && (
+          <Link to="/" className={PRIMARY}>
+            Plan your own picks
+          </Link>
+        )}
         <p className="text-[length:var(--font-size-13)] text-text-secondary">
           Have Festie? Open Share picks › Scan QR and scan the code instead.
         </p>
