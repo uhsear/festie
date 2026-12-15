@@ -611,7 +611,11 @@ button[aria-label='Back to app'] {
   background: color-mix(in srgb, var(--amenity-color, var(--color-text-muted)) 60%, black);
   border-color: var(--color-text-primary);
 }
-:root[data-theme='daylight'] .festie-stage-marker {
+:root[data-theme='daylight'] .festie-stage-marker,
+:root[data-theme='daylight'] .festie-map-marker,
+:root[data-theme='daylight'] .festie-sos-marker,
+:root[data-theme='daylight'] .festie-peer-marker,
+:root[data-theme='daylight'] .festie-self-marker {
   border-color: var(--color-text-primary);
 }
 /* Zone label (Phase 4A): a small chip at the zone centroid, tinted with the
@@ -632,6 +636,9 @@ button[aria-label='Back to app'] {
   border-radius: 8px;
   border: 1px solid var(--zone-color, rgba(255, 255, 255, 0.25));
   pointer-events: none;
+}
+:root[data-theme='daylight'] .festie-zone-label {
+  border-color: var(--zone-color, var(--color-text-primary));
 }
 
 /* Small pulsing "live" dot used in the sharing-indicator banner. */

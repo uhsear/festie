@@ -631,7 +631,7 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
             aria-label="Days I'm going"
             className={cn('flex items-center gap-[var(--space-3)] flex-wrap w-full md:order-6', !filtersOpen && 'md:hidden')}
           >
-            <span className="type-micro text-text-muted">Days I'm going</span>
+            <span className="type-caption text-text-muted">Days I'm going</span>
             {days.map((day, i) => {
               const shown = !hiddenDays.includes(i);
               const onlyVisible = shown && visibleDays.length === 1;
