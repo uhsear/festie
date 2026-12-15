@@ -143,7 +143,7 @@ export function pickOngoingMeetingPoint(meetingPoints: CrewMeetingPoint[] = []):
 /** Compact countdown for the notification body, e.g. "25m" or "1h 5m". */
 function fmtCountdown(ms: number): string {
   const mins = Math.max(0, Math.round(ms / 60_000));
-  if (mins < 1) return 'now';
+  if (mins < 1) return 'under 1m';
   if (mins < 60) return `${mins}m`;
   const h = Math.floor(mins / 60);
   const m = mins % 60;
@@ -189,7 +189,9 @@ export function buildOngoingNotificationModel(input: OngoingNotificationModelInp
   let mpLine: string | null = null;
   if (mp) {
     const where = mp.location ? ` (${mp.location})` : '';
-    mpLine = `Meet: ${mp.label}${where} · last-synced`;
+    const syncedMs = Date.parse(mp.updated_at ?? mp.created_at);
+    const updated = Number.isFinite(syncedMs) ? ` · updated ${fmtZonedClock(syncedMs, timeZone)}` : '';
+    mpLine = `Meet: ${mp.label}${where}${updated}`;
   }
 
   if (!focus) {
@@ -197,8 +199,8 @@ export function buildOngoingNotificationModel(input: OngoingNotificationModelInp
     // notification alive (window still active) but show only the meeting point.
     return {
       active: true,
-      title: 'Festival mode',
-      body: mpLine ?? 'No more picks coming up.',
+      title: 'Now & Next',
+      body: mpLine ? `No more picks today.\n${mpLine}` : 'No more picks today.',
       focusSet: null,
       meetingPointLabel,
     };
@@ -214,8 +216,10 @@ export function buildOngoingNotificationModel(input: OngoingNotificationModelInp
     setContext = `${setLine} · until ${fmtZonedClock(focus.endMs, timeZone)}`;
   } else {
     const inLabel = fmtCountdown(focus.startMs - now);
-    title = `Next: ${focus.name} in ${inLabel}`;
-    setContext = `${setLine} · ${fmtZonedClock(focus.startMs, timeZone)} (in ${inLabel})`;
+    // Sub-minute reads "starting now"; the widget strips this suffix to get the name.
+    title = inLabel === 'under 1m' ? `Next: ${focus.name}, starting now` : `Next: ${focus.name} in ${inLabel}`;
+    // No "(in ...)" here: the title and the native timer already carry the countdown.
+    setContext = `${setLine} · ${fmtZonedClock(focus.startMs, timeZone)}`;
   }
 
   const body = mpLine ? `${setContext}\n${mpLine}` : setContext;

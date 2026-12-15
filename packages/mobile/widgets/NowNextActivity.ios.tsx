@@ -42,9 +42,9 @@ import { createLiveActivity, createWidget, type LiveActivityEnvironment, type Wi
  * uses the bold system face until it does.
  */
 type NowNextProps = {
-  /** e.g. "Now: Artist" or "Next: Artist in 25m". */
+  /** e.g. "Now: Artist", "Next: Artist in 25m" or "Next: Artist, starting now". */
   title: string;
-  /** e.g. "Main Stage · until 9:45" or "in 25m". */
+  /** e.g. "Main Stage · until 9:45" or "Main Stage · 9:45". */
   subtitle: string;
   /** ISO target time rendered by SwiftUI as a native, live-updating timer. */
   endsAt?: string | null;
@@ -57,12 +57,18 @@ const NowNextActivity = (props: NowNextProps, _environment: LiveActivityEnvironm
   // module-scope values. Keep the mirrored token (colors.live.text) inside the function.
   const live = '#39ff14';
   const timer = props.endsAt ? new Date(props.endsAt) : null;
-  // Title is "Now: Name" or "Next: Name in 25m"; the native timer replaces the countdown text.
+  // Title is "Now: Name", "Next: Name in 25m" or "Next: Name, starting now"; the native timer replaces the countdown text.
   const sep = props.title.indexOf(': ');
   const label = sep > 0 ? props.title.slice(0, sep) : '';
   const rest = sep > 0 ? props.title.slice(sep + 2) : props.title;
   const inAt = rest.lastIndexOf(' in ');
-  const name = label === 'Next' && inAt > 0 ? rest.slice(0, inAt) : rest;
+  const startingNow = ', starting now';
+  const name =
+    label === 'Next' && rest.endsWith(startingNow)
+      ? rest.slice(0, -startingNow.length)
+      : label === 'Next' && inAt > 0
+        ? rest.slice(0, inAt)
+        : rest;
   const isNow = label === 'Now';
   const countdownLeads = label === 'Next' && timer !== null;
   const dim = [opacity(0.7)];
@@ -135,7 +141,13 @@ const NowNextWidget = (props: NowNextProps, env: WidgetEnvironment) => {
   const label = sep > 0 ? props.title.slice(0, sep) : '';
   const rest = sep > 0 ? props.title.slice(sep + 2) : props.title;
   const inAt = rest.lastIndexOf(' in ');
-  const name = label === 'Next' && inAt > 0 ? rest.slice(0, inAt) : rest;
+  const startingNow = ', starting now';
+  const name =
+    label === 'Next' && rest.endsWith(startingNow)
+      ? rest.slice(0, -startingNow.length)
+      : label === 'Next' && inAt > 0
+        ? rest.slice(0, inAt)
+        : rest;
   const isNow = label === 'Now';
   const countdownLeads = label === 'Next' && timer !== null;
   const dim = [opacity(0.7)];
