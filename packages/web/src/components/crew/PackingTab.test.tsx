@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { render, screen, fireEvent } from '@testing-library/react';
 import PackingTab from './PackingTab';
 
@@ -73,6 +74,17 @@ describe('PackingTab', () => {
     setup([], false, vi.fn().mockRejectedValue(offlineError()));
     expect(await screen.findByText("Couldn't load packing list")).toBeTruthy();
     expect(screen.getByText(OFFLINE_COPY)).toBeTruthy();
+  });
+
+  it('shows the offline state when the load fails while offlineMode is on', async () => {
+    useUIStore.setState({ offlineMode: true });
+    try {
+      setup([], false, vi.fn().mockRejectedValue(serverError()));
+      expect(await screen.findByText("You're offline")).toBeTruthy();
+      expect(screen.queryByText("Couldn't load packing list")).toBeNull();
+    } finally {
+      useUIStore.setState({ offlineMode: false });
+    }
   });
 
   it('says the server failed when the load fails with a 5xx', async () => {
