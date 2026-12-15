@@ -5,6 +5,7 @@ import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { analyticsQuestions, analyticsScopeLine, formatDate, funnelSteps, timeAgoFromIso } from '@festie/shared/utils';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
+import Select from '../ui/Select';
 import PickDistribution from './PickDistribution';
 import TopSets from './TopSets';
 import FestivalPickInsight from './FestivalPickInsight';
@@ -70,11 +71,11 @@ function AnalyticsDashboard() {
         <label htmlFor="analytics-festival" className="type-label text-text-primary block">
           Festival
         </label>
-        <select
+        <Select
           id="analytics-festival"
           value={festival ?? ''}
           onChange={(e) => selectFestival(e.target.value || undefined)}
-          className="w-full sm:w-auto min-h-11 px-3 py-2 rounded-xl bg-bg-primary border border-border-input text-base md:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+          className="sm:w-auto"
         >
           <option value="">All festivals</option>
           {data.festivalStats.map((f) => (
@@ -82,7 +83,7 @@ function AnalyticsDashboard() {
               {f.name}
             </option>
           ))}
-        </select>
+        </Select>
         {isPlaceholderData ? (
           <p role="status" className="text-sm text-text-muted">
             {`Loading ${data.festivalStats.find((f) => f.id === festival)?.name ?? 'all festivals'}…`}

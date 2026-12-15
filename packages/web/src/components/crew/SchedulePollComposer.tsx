@@ -17,6 +17,7 @@ import {
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
+import Select from '../ui/Select';
 import Checkbox from '../ui/Checkbox';
 import IconButton from '../ui/IconButton';
 import PollEndPicker from './PollEndPicker';
@@ -167,12 +168,11 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
         <label htmlFor="slot-picker" className="block text-sm font-medium text-text-primary mb-2">
           Timeslot
         </label>
-        <select
+        <Select
           id="slot-picker"
           value={slotKey}
           onChange={(e) => selectSlot(e.target.value)}
-          className="w-full min-h-11 rounded-xl bg-bg-input border border-border-input px-3 text-text-primary"
-        >
+          >
           <option value="">Pick a timeslot…</option>
           {slots.map((slot) => {
             const key = `${slot.dayIndex}|${slot.startTime}`;
@@ -182,7 +182,7 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
               </option>
             );
           })}
-        </select>
+        </Select>
       </div>
 
       {selectedSlot && (

@@ -98,14 +98,13 @@ export default function MapSiteplanPanel({
         >
           Undo corner
         </button>
-        <button
-          type="button"
+        <Button
+          size="sm"
           onClick={onApplyCorners}
           disabled={draftCorners.length !== SITEPLAN_CORNER_COUNT || !isHttpsUrl(siteplanUrl)}
-          className="px-3 py-1.5 min-h-11 rounded-md text-xs font-medium bg-accent-aqua text-[var(--text-on-light-accent)] disabled:opacity-50"
         >
           Apply corners
-        </button>
+        </Button>
         <button
           type="button"
           onClick={onCancelCorners}

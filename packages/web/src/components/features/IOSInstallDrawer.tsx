@@ -1,4 +1,5 @@
 import { Share, Plus } from 'lucide-react';
+import Button from '../ui/Button';
 import Sheet from '../ui/Sheet';
 
 type IOSInstallCloseReason = 'close' | 'later' | 'got-it' | 'scrim' | 'escape';
@@ -51,13 +52,9 @@ export default function IOSInstallDrawer({
         >
           Maybe later
         </button>
-        <button
-          type="button"
-          onClick={() => onClose('got-it')}
-          className="flex-1 min-h-11 px-4 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] text-sm font-bold hover:bg-accent-aqua/90"
-        >
+        <Button size="sm" className="flex-1" onClick={() => onClose('got-it')}>
           Got it
-        </button>
+        </Button>
       </div>
     </Sheet>
   );

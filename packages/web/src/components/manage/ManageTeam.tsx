@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Button from '../ui/Button';
 import { useQueryClient } from '@tanstack/react-query';
 import { withReauth } from '@festie/shared/services/admin';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -264,9 +265,9 @@ export default function ManageTeam({ organization }: Props) {
                 ))}
               </select>
             </label>
-            <button type="submit" disabled={busy || !email.trim()} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent-aqua px-4 text-sm font-medium text-[var(--text-on-light-accent)] disabled:opacity-50">
+            <Button size="sm" type="submit" disabled={busy || !email.trim()}>
               Add member
-            </button>
+            </Button>
           </form>
         )}
         {isOwner && data.status === 'pending' && (

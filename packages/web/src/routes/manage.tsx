@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import Button from '../components/ui/Button';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { fetchManageMe } from '@festie/shared/services/organizer';
@@ -163,14 +164,9 @@ function ManagePageInner() {
       {me.data && !me.data.emailConfirmed && (
         <div role="status" className="flex flex-col gap-2 rounded-xl border border-accent-amber p-3 text-sm text-text-primary sm:flex-row sm:items-center sm:justify-between">
           <p>Confirm your email to see and edit your organization&apos;s festivals.</p>
-          <button
-            type="button"
-            disabled={resending}
-            onClick={() => void resend()}
-            className="min-h-11 rounded-xl bg-accent-aqua px-4 py-2 text-sm font-medium text-[var(--text-on-light-accent)] disabled:opacity-50"
-          >
+          <Button size="sm" disabled={resending} onClick={() => void resend()}>
             Resend email
-          </button>
+          </Button>
         </div>
       )}
       {body}

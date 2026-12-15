@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Button from '../ui/Button';
 import { CircleCheck, CircleX, TriangleAlert } from 'lucide-react';
 import { checklistFromError, publishFestival } from '@festie/shared/services/festivalAdmin';
 import {
@@ -243,14 +244,13 @@ export default function FestivalStatusPanel({
           </ul>
           {(!organizer || isOwner) && (
             <div className="flex items-center gap-3">
-              <button
-                type="button"
+              <Button
+                size="sm"
                 disabled={blocked || dirty || (!!organizer && !orgActive)}
                 onClick={() => setConfirming(true)}
-                className="px-4 py-2 min-h-11 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] text-sm font-medium hover:opacity-80 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {actionLabel}
-              </button>
+              </Button>
               {hint && <span className="text-xs text-text-muted">{hint}</span>}
             </div>
           )}

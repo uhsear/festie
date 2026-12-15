@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Button from '../ui/Button';
 import { announcementsApi } from '@festie/shared/services/announcements';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import type { FestivalScope } from '@festie/shared/services/festivalAdmin';
@@ -11,6 +12,7 @@ import { INPUT_CLASS } from './adminStyles';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
+import Radio from '../ui/Radio';
 
 interface Props {
   festivalId: string;
@@ -215,14 +217,8 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
         <fieldset>
           <legend className="text-sm text-text-primary mb-1">{COPY.fields.when}</legend>
           <div className="flex gap-4">
-            <label className="flex items-center gap-2 text-sm text-text-primary min-h-11">
-              <input type="radio" name="announce-when" checked={when === 'now'} onChange={() => setWhen('now')} />
-              {COPY.whenNow}
-            </label>
-            <label className="flex items-center gap-2 text-sm text-text-primary min-h-11">
-              <input type="radio" name="announce-when" checked={when === 'later'} onChange={() => setWhen('later')} />
-              {COPY.whenLater}
-            </label>
+            <Radio className="items-center" name="announce-when" checked={when === 'now'} onChange={() => setWhen('now')} label={COPY.whenNow} />
+            <Radio className="items-center" name="announce-when" checked={when === 'later'} onChange={() => setWhen('later')} label={COPY.whenLater} />
           </div>
         </fieldset>
         {when === 'later' && (
@@ -240,14 +236,14 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
             />
           </div>
         )}
-        <button
+        <Button
+          size="sm"
           type="submit"
-          className="px-4 py-1.5 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-90 disabled:opacity-50 transition-colors text-sm font-medium min-h-11"
           disabled={!canSubmit}
           aria-describedby={blockReason ? 'announce-submit-reason' : undefined}
         >
           {when === 'now' ? (organizer ? COPY.organizer.submitNow : COPY.submitNow(recipients ?? 0)) : COPY.submitLater}
-        </button>
+        </Button>
         {blockReason && (
           <p id="announce-submit-reason" className="text-xs text-text-muted">
             {blockReason}

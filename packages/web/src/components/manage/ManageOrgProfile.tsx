@@ -1,4 +1,5 @@
 import React, { useId, useState } from 'react';
+import Button from '../ui/Button';
 import { useQueryClient } from '@tanstack/react-query';
 import { updateManageOrganization, type ManageOrganizationDetail } from '@festie/shared/services/organizer';
 import { useToast } from '../../lib/toastContext';
@@ -165,9 +166,9 @@ export default function ManageOrgProfile({ organization, canEdit }: Props) {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-        <button type="submit" disabled={busy} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent-aqua px-4 text-sm font-medium text-[var(--text-on-light-accent)] disabled:opacity-50">
+        <Button size="sm" type="submit" disabled={busy}>
           Save organization
-        </button>
+        </Button>
         {dirty && <span className="text-xs text-text-muted">Unsaved changes</span>}
       </div>
     </form>

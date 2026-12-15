@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Button from '../ui/Button';
 import Checkbox from '../ui/Checkbox';
+import Select from '../ui/Select';
 import { Plus } from 'lucide-react';
 import {
   describeShiftResult,
@@ -507,11 +509,11 @@ export default function FestivalEditForm({
         )}
         <label className="flex flex-col gap-1 text-sm font-medium text-text-primary md:col-span-2">
           Time zone
-          <select
+          <Select
             aria-label="Festival time zone"
             value={formData.timeZone || ''}
             onChange={(e) => setFormData({ ...formData, timeZone: e.target.value || null })}
-            className="px-4 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className="w-auto"
           >
             <option value="" disabled>
               Choose a time zone…
@@ -541,7 +543,7 @@ export default function FestivalEditForm({
                 </option>
               ))
             )}
-          </select>
+          </Select>
           <span>Set times, countdowns and reminders use this zone.</span>
         </label>
         {organizer ? (
@@ -556,11 +558,11 @@ export default function FestivalEditForm({
         <div className="flex flex-col gap-1 text-sm font-medium text-text-primary md:col-span-2">
           <label htmlFor="festival-series" className="flex flex-col gap-1">
             Series
-            <select
+            <Select
               id="festival-series"
               value={newSeries ? NEW_SERIES : formData.seriesId || ''}
               onChange={(e) => handleSeriesSelect(e.target.value)}
-              className="px-4 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+              className="w-auto"
             >
               <option value="">No series</option>
               {seriesOptions.map((id) => (
@@ -569,7 +571,7 @@ export default function FestivalEditForm({
                 </option>
               ))}
               <option value={NEW_SERIES}>New series…</option>
-            </select>
+            </Select>
           </label>
           {newSeries && (
             <input
@@ -698,13 +700,9 @@ export default function FestivalEditForm({
             >
               Shift times
             </button>
-            <button
-              type="button"
-              onClick={() => setSelected(new Set())}
-              className="px-3 py-1.5 min-h-11 min-w-11 rounded-xl bg-bg-primary border border-glass-border text-sm"
-            >
+            <Button size="sm" variant="secondary" onClick={() => setSelected(new Set())}>
               Clear
-            </button>
+            </Button>
           </div>
         )}
         {(formData.days || []).length === 0 && (
@@ -828,13 +826,15 @@ export default function FestivalEditForm({
           </button>
         )}
         {!readOnly && (
-        <button
+        <Button
+          size="sm"
+          type="button"
           onClick={onSave}
           disabled={saving || (!!editingId && total === 0)}
-          className="px-4 py-2 min-h-11 rounded-xl bg-accent-aqua text-[var(--text-on-light-accent)] hover:opacity-80 transition-opacity text-sm font-medium whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+          className="whitespace-nowrap"
         >
           {saving ? 'Saving…' : editingId ? (total > 0 ? `Save ${plural(total, 'change')}` : 'Save') : 'Create festival'}
-        </button>
+        </Button>
         )}
       </div>
       <ConfirmDialog

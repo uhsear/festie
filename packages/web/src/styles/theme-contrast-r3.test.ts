@@ -7,9 +7,11 @@ const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8'
 describe('theme contrast guards (design sweep r3)', () => {
   it('UpdatePrompt never pairs bg-accent-aqua with text-text-on-accent (white on aqua in Stage)', () => {
     const src = read('src/components/features/UpdatePrompt.tsx');
-    expect(src).toContain('bg-accent-aqua');
     expect(src).not.toContain('text-text-on-accent');
-    expect(src).toContain('text-[var(--text-on-light-accent)]');
+    // The reload CTA is the shared primary Button, which owns the aqua + dark-label pairing.
+    expect(src).toContain('<Button');
+    const button = read('src/components/ui/Button.tsx');
+    expect(button).toContain("'bg-accent-aqua text-[var(--text-on-light-accent)]");
   });
 
   it('no web tsx pairs bg-accent-aqua with text-text-on-accent', () => {

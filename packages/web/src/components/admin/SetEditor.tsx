@@ -1,5 +1,6 @@
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import Checkbox from '../ui/Checkbox';
+import Select from '../ui/Select';
 import { useRef, useState } from 'react';
 import { createArtist, matchArtists } from '@festie/shared/services';
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
@@ -230,12 +231,12 @@ export default function SetEditor({
       </div>
       <label className={`${FIELD_LABEL} col-span-2 md:col-span-1`}>
         <span className={FIELD_CAPTION}>Stage</span>
-        <select
+        <Select
           value={s.stageId || ''}
           aria-label={`Stage for ${setName}`}
           aria-invalid={invalid('stageId')}
           onChange={(e) => onField('stageId', e.target.value)}
-          className="px-2 py-1.5 min-h-11 rounded bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-aqua"
+          className="w-auto"
         >
           <option value="">— Stage —</option>
           {stages.map((st) => (
@@ -243,7 +244,7 @@ export default function SetEditor({
               {st.name || st.id}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className={`${FIELD_LABEL} col-span-1`}>
         <span className={FIELD_CAPTION}>Start</span>

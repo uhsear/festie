@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Button from '../ui/Button';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetchFestivalRatings, rateSet, clearSetRating } from '@festie/shared/services';
 import { ratingCaption } from '@festie/shared/constants';
@@ -193,14 +194,9 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
                 className="w-full min-h-11 rounded-xl border border-border-input bg-bg-card px-3 text-sm"
               />
               <div className="flex justify-center gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={saveMemory}
-                  className="min-h-11 px-3 rounded-full bg-accent-aqua text-[var(--text-on-light-accent)] text-xs font-semibold cursor-pointer"
-                >
+                <Button size="sm" disabled={busy} onClick={saveMemory}>
                   Save
-                </button>
+                </Button>
                 <button
                   type="button"
                   onClick={() => setEditing(false)}

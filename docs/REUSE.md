@@ -261,8 +261,11 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | Name | Path | What it does | Example caller |
 |---|---|---|---|
 | `Input` | `packages/web/src/components/ui/Input.tsx` | Labelled text input with error/helperText, password toggle, search variant and aria wiring. | `packages/web/src/components/crew/PollsTab.tsx:304` |
-| `inputBase` | `packages/web/src/lib/styles.ts:1` | Shared class string for raw input/select/textarea when ui/Input does not fit (no ui/Select yet). | `packages/web/src/components/crew/CreateCrewDialog.tsx:74` |
+| `inputBase` | `packages/web/src/lib/styles.ts:1` | Shared class string for raw input fields when ui/Input, ui/Select or ui/Textarea does not fit. | `packages/web/src/components/crew/CreateCrewDialog.tsx:74` |
 | `Checkbox` | `packages/web/src/components/ui/Checkbox.tsx` | Labelled checkbox: 24px box, 44px target, optional description and trailing content. | `packages/web/src/components/crew/PollsTab.tsx` |
+| `Radio` | `packages/web/src/components/ui/Radio.tsx` | Labelled radio mirroring Checkbox: 24px control, 44px target, aqua focus ring. | `packages/web/src/components/account/ThemeSection.tsx` |
+| `Select` | `packages/web/src/components/ui/Select.tsx` | Native select with the shared field look (border-input, 44px, outline focus). | `packages/web/src/components/admin/AdminAnalytics.tsx` |
+| `Textarea` | `packages/web/src/components/ui/Textarea.tsx` | Multi-line field with the shared field look. | `packages/web/src/components/admin/LineupImportSource.tsx` |
 | `Switch` | `packages/web/src/components/ui/Switch.tsx` | Accessible on/off toggle with 44px target. | `packages/web/src/components/crew/LiveLocationControls.tsx:211` |
 
 ## Add a web button, dialog or sheet

@@ -71,7 +71,7 @@ export default function ArtistSlotMatch({ name, match, onPick, onNotThisOne, onC
             maxLength={40}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            className="w-full min-w-0 rounded bg-bg-primary border border-border-input px-2 py-1 min-h-11 text-text-primary"
+            className="w-full min-w-0 rounded bg-bg-primary border border-border-input px-2 py-1 min-h-11 text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           />
           <button
             type="button"

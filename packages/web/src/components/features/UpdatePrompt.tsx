@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Button from '../ui/Button';
 
 /**
  * With vite-plugin-pwa configured as `registerType: 'autoUpdate'`, the
@@ -59,24 +60,16 @@ export default function UpdatePrompt() {
   return (
     <div
       role="status"
-      className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--sos-dock-h,0px)+12px+env(safe-area-inset-bottom,0px))] z-[var(--z-toast)] flex items-center justify-between gap-3 rounded-lg border border-border bg-bg-elevated px-4 py-2 text-sm text-text-primary shadow-lg"
+      className="fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--sos-dock-h,0px)+12px+env(safe-area-inset-bottom,0px))] z-[var(--z-toast)] flex items-center justify-between gap-3 rounded-lg border border-border bg-bg-elevated px-4 py-2 text-sm text-text-primary shadow-lg"
     >
       <span>A new version of Festie is ready.</span>
       <div className="flex shrink-0 gap-2">
-        <button
-          type="button"
-          onClick={() => setDismissed(true)}
-          className="min-h-[44px] min-w-[44px] rounded-xl px-3 text-text-secondary"
-        >
+        <Button size="sm" variant="ghost" onClick={() => setDismissed(true)}>
           Later
-        </button>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="min-h-[44px] min-w-[44px] rounded-xl bg-accent-aqua px-3 font-semibold text-[var(--text-on-light-accent)] hover:bg-[var(--color-accent-aqua-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
-        >
+        </Button>
+        <Button size="sm" onClick={() => window.location.reload()}>
           Reload
-        </button>
+        </Button>
       </div>
     </div>
   );

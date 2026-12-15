@@ -14,6 +14,7 @@ import type { FestivalSet } from '@festie/shared/types';
 import type { Priority } from '@festie/shared/types';
 import Button from '../ui/Button';
 import Switch from '../ui/Switch';
+import Select from '../ui/Select';
 import LockscreenPoster from './LockscreenPoster';
 import { captureAndShareImages } from '../../lib/shareImage';
 import { useToast } from '../../lib/toastContext';
@@ -371,13 +372,13 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
 
       <label className="flex items-center gap-2 text-sm text-text-secondary">
         Day
-        <select
+        <Select
           value={dayIndex ?? ''}
           onChange={(e) => {
             setDayChoice(e.target.value === 'all' ? 'all' : Number(e.target.value));
             setPageIndex(0);
           }}
-          className="min-h-11 rounded-xl border border-border-input bg-bg-card px-2 text-sm text-text-primary"
+          className="w-auto"
         >
           {Array.from({ length: dayCount }, (_, i) => (
             <option key={i} value={i} disabled={!dayHasSets.has(i)}>
@@ -387,7 +388,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
           <option value="all" disabled={dayHasSets.size === 0}>
             All days
           </option>
-        </select>
+        </Select>
       </label>
 
       {isPickMode && (
@@ -430,7 +431,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
       <div role="group" aria-label="Style" className="flex flex-wrap gap-2">
         {(['dark', 'light'] as const).map((t) => (
           <button key={t} type="button" aria-pressed={theme === t} className={optionClass(theme === t)} onClick={() => setTheme(t)}>
-            {t === 'dark' ? 'Dark' : 'Daylight'}
+            {t === 'dark' ? 'Stage' : 'Daylight'}
           </button>
         ))}
       </div>

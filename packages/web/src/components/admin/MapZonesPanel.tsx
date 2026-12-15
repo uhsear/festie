@@ -105,14 +105,9 @@ export default function MapZonesPanel({
         >
           Undo point
         </button>
-        <button
-          type="button"
-          onClick={onFinishZone}
-          disabled={draftVertices.length < 3}
-          className="px-3 py-1.5 min-h-11 rounded-md text-xs font-medium bg-accent-aqua text-[var(--text-on-light-accent)] disabled:opacity-50"
-        >
+        <Button size="sm" onClick={onFinishZone} disabled={draftVertices.length < 3}>
           Finish zone
-        </button>
+        </Button>
         <button
           type="button"
           onClick={onCancelZone}
