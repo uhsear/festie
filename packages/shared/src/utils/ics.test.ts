@@ -32,7 +32,7 @@ describe('buildPicksIcsExport', () => {
     expect(r).toMatchObject({ timed: 1, timeTba: 0, skipped: 0 });
     expect(r.ics).toContain('DTSTART:20260601T200000');
     expect(r.ics).toContain('DTEND:20260601T213000');
-    expect(r.ics).toContain('DESCRIPTION:Priority: Must See');
+    expect(r.ics).toContain('DESCRIPTION:Fest · Must See');
     expect(r.ics).not.toContain('VALARM');
   });
 
@@ -84,14 +84,14 @@ describe('buildPicksIcsExport', () => {
       notes: { a: 'meet at bar' },
       origin: 'x.test',
     });
-    expect(r.ics).toContain('DESCRIPTION:Priority: Must See\\nmeet at bar');
+    expect(r.ics).toContain('DESCRIPTION:Fest · Must See\\nmeet at bar');
     expect(r.ics).toContain('UID:a-f1@x.test');
   });
 
   it('buildPicksIcs returns the same text', () => {
     const sets = [mk({ id: 'a', date: '2026-06-01', startTime: '20:00', endTime: '21:00' })];
     const opts = { festival: { id: 'f1' }, sets, stages, picks: { a: 'maybe' as const } };
-    expect(buildPicksIcs(opts)).toContain('Priority: Maybe');
+    expect(buildPicksIcs(opts)).toContain('DESCRIPTION:Maybe');
   });
 });
 

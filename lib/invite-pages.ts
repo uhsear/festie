@@ -20,6 +20,8 @@ export const INVITE_ERROR_MESSAGES = {
   locked: "This crew isn't taking new members.",
 } as const;
 
+export const INVITE_FULL_MESSAGE = 'This crew is full. Ask the owner to make room.';
+
 // Lean on purpose: this page opens from a link on weak signal and may weigh at most 10 percent more
 // than the page it replaced. It takes the tokens, the CTA and the base rules from lib/design-css.ts,
 // loads only the Clash Display face (the body falls back to system-ui) and carries the browser-bar
@@ -85,7 +87,8 @@ export function renderInviteJoinPage({
   // In-page links stay relative so they keep the origin the visitor is on (and its session); only the
   // tags and the calendar file, which other apps read, carry the configured public origin.
   const joinUrl = escapeHtml(`/?joinCrew=${code}&ref=crew-invite`);
-  const saveLink = dates
+  const isFull = spotsLeft <= 0;
+  const saveLink = dates && !isFull
     ? `      <a href="${escapeHtml(`/join/${code}/save.ics`)}" class="iv-link" download>Save for later</a>
       <p class="iv-small">Adds the festival dates and this invite to your calendar.</p>
 `
@@ -94,6 +97,14 @@ export function renderInviteJoinPage({
   const faces = memberInitials.length
     ? `<span class="iv-faces" aria-hidden="true">${memberInitials.map((initial) => `<span class="iv-face">${escapeHtml(initial)}</span>`).join('')}</span>`
     : '';
+  // A full crew cannot take a new member, so the page says so up front instead of failing after the app opens.
+  const action = isFull
+    ? `      <p class="iv-small">${escapeHtml(INVITE_FULL_MESSAGE)}</p>
+      <a href="${escapeHtml('/')}" class="ds-cta">Open Festie</a>
+`
+    : `      <a href="${joinUrl}" class="ds-cta">Join ${escapeHtml(crewName)}</a>
+`;
+  const newHint = isFull ? '' : '      <p class="iv-small">New to Festie? You can create an account after you tap Join.</p>';
   const lines = [
     countdown && `<p class="iv-when">${escapeHtml(countdown)}</p>`,
     dates && `<p>${escapeHtml(dates)}</p>`,
@@ -134,8 +145,7 @@ export function renderInviteJoinPage({
       ${brandLinkHtml('stacked', '/')}
       <div class="iv-crew">${faces}<span class="iv-state">${escapeHtml(stateLine)}</span></div>
       <h1>${escapeHtml(festivalName || crewName)}</h1>
-${lines}      <a href="${joinUrl}" class="ds-cta">Join ${escapeHtml(crewName)}</a>
-${saveLink}      <p class="iv-small">New to Festie? You can create an account after you tap Join.</p>
+${lines}${action}${saveLink}${newHint}
     </div>
   </main>
 </body>

@@ -195,12 +195,12 @@ export function buildPicksIcsExport(opts: BuildPicksIcsOpts & { reminders?: Reco
 
     const stage = stageMap.get(set.stageId);
     const dateStr = set.date.replace(/-/g, '');
-    const description = [`Priority: ${PRIORITY_LABELS[priority] ?? priority}`, notes[set.id] || '', `https://${origin}/set/${set.id}`]
+    const description = [[festival.name, PRIORITY_LABELS[priority] ?? priority].filter(Boolean).join(' · '), notes[set.id] || '', `https://${origin}/set/${set.id}`]
       .filter(Boolean)
       .join('\n');
     const base = {
       uid: `${set.id}-${festival.id}@${origin}`,
-      location: stage ? stage.name + (festival.location ? ' - ' + festival.location : '') : festival.location || undefined,
+      location: stage ? stage.name + (festival.location ? ' - ' + festival.location : '') : festival.location || festival.name || undefined,
       description,
     };
     const artist = setArtistLabel(set);

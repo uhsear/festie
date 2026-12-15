@@ -68,6 +68,15 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(renderInviteErrorPage('x').includes('@media (prefers-color-scheme: light)'));
   });
 
+  it('replaces Join and Save for later with a full-crew message and an Open Festie link when no spots are left', () => {
+    const html = renderInviteJoinPage({ ...defaultArgs, spotsLeft: 0, now: NOW });
+    assert.ok(html.includes('This crew is full. Ask the owner to make room.'));
+    assert.ok(html.includes('>Open Festie</a>'));
+    assert.ok(!html.includes('joinCrew='));
+    assert.ok(!html.includes('save.ics'));
+    assert.ok(!html.includes('after you tap Join'));
+  });
+
   it('follows the visitor scheme with the daylight tokens, since a server page cannot read the app theme', () => {
     const html = renderInviteJoinPage({ ...defaultArgs, now: NOW });
     const light = html.slice(html.indexOf('@media (prefers-color-scheme: light)'));
