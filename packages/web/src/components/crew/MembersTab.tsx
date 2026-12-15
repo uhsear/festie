@@ -82,9 +82,9 @@ export default function MembersTab({
                 className="stagger-item motion-reduce:!animate-none"
                 style={{ '--i': index } as React.CSSProperties}
               >
-                <div className="crew-member-row relative min-h-14 py-2 px-2.5 rounded-md bg-bg-card border border-glass-border flex items-center gap-2.5">
+                <div className="crew-member-row relative min-h-14 py-2 px-2.5 rounded-md bg-bg-card border border-glass-border flex flex-wrap items-center gap-2.5">
                   <Avatar name={displayName} image={memberAvatarUrl(m)} size="sm" decorative />
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-[7rem]">
                     <div className="font-semibold text-text-primary truncate">
                       {m.userId === currentUserId ? `${displayName} (you)` : displayName}
                     </div>
@@ -120,7 +120,7 @@ export default function MembersTab({
                     id={`member-actions-${m.userId}`}
                     role="group"
                     aria-label={`Manage ${displayName}`}
-                    className="flex gap-2 px-2.5 pb-2 pt-1.5"
+                    className="flex flex-wrap gap-2 px-2.5 pb-2 pt-1.5"
                   >
                     <Button variant="secondary" className="min-h-11 text-xs" onClick={() => onTransferOwnership(m)}>
                       Make owner

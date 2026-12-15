@@ -23,7 +23,7 @@ const storeState: Record<string, unknown> = {};
 
 // Last props each PromptDialog received, keyed by title, plus the toast spy.
 const h = vi.hoisted(() => ({
-  prompts: {} as Record<string, { description?: string; placeholder?: string; maxLength?: number; parsePaste?: unknown; onConfirm: (v: string) => void }>,
+  prompts: {} as Record<string, { description?: string; placeholder?: string; maxLength?: number; parsePaste?: unknown; error?: string; onInputChange?: () => void; onConfirm: (v: string) => void }>,
   toast: vi.fn(),
   search: {} as Record<string, unknown>,
   status: undefined as string | undefined,
@@ -331,10 +331,13 @@ describe('CrewView', () => {
     expect(storeState.joinByCode).not.toHaveBeenCalled();
   });
 
-  it('an unparseable code toasts an error and opens no sheet', () => {
+  it('an unparseable code shows an inline field error, clears on edit, and opens no sheet', () => {
     render(<CrewView />);
     act(() => h.prompts['Join crew']!.onConfirm('not a code'));
-    expect(h.toast).toHaveBeenCalledWith("That code doesn't look right. Codes have 6 letters and numbers.", 'error');
+    expect(h.prompts['Join crew']!.error).toBe("That code doesn't look right. Codes have 6 letters and numbers.");
+    expect(h.toast).not.toHaveBeenCalled();
+    act(() => h.prompts['Join crew']!.onInputChange!());
+    expect(h.prompts['Join crew']!.error).toBeUndefined();
     expect(screen.queryByTestId('join-sheet')).not.toBeInTheDocument();
   });
 

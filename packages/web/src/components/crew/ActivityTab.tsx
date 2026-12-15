@@ -98,7 +98,7 @@ export default function ActivityTab({ crewId }: Props) {
             className="crew-activity-rail stagger-item p-3 rounded-xl bg-bg-card border border-border flex items-start gap-3 motion-reduce:!animate-none"
             style={{ '--i': idx } as React.CSSProperties}
           >
-            <Avatar name={it.username || crewCopy.activityActor} size="sm" />
+            <Avatar name={it.username || crewCopy.activityActor} size="sm" decorative />
             <div className="flex-1 min-w-0">
               <div className="text-sm text-text-primary">
                 <span className="font-semibold">{it.username || crewCopy.activityActor}</span> <span className="text-text-secondary">{verb}</span>

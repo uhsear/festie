@@ -92,7 +92,9 @@ export default function CrewNoCrewView({
       <CreateCrewForm autoFocus={pendingStart === 'create'} />
 
       <View style={styles.formGroup}>
-        <Text style={styles.formLabel}>Join with code</Text>
+        <Text style={styles.formLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          Join with code
+        </Text>
         <Text style={styles.formHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           6-character code, or paste the invite link
         </Text>
@@ -108,7 +110,7 @@ export default function CrewNoCrewView({
           maxLength={64}
           returnKeyType="done"
           onSubmitEditing={handleJoin}
-          accessibilityLabel="Invite code"
+          accessibilityLabel="Join with code"
         />
         {joinError ? (
           <Text
