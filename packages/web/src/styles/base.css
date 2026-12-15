@@ -85,17 +85,11 @@ textarea {
    controls provide reliable unchecked, checked, focus, and forced-colors
    states; accent-color keeps the selected state on-brand. */
 input[type='checkbox'],
-input[type='radio'],
-.auth-tos-checkbox {
+input[type='radio'] {
   -webkit-appearance: checkbox;
   appearance: auto;
   accent-color: var(--color-accent-aqua);
   color-scheme: inherit;
-}
-
-.auth-tos-checkbox:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
 }
 
 /* Force the native date/time picker chrome to render in dark mode so the
