@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
+import * as Sentry from '@sentry/react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
@@ -66,6 +67,7 @@ export default function JoinInviteScreen() {
   const validCode = isValidInviteCode(code) ? code : null;
   const [inviteStatus, setInviteStatus] = useState<InviteStatus>('loading');
   const [preview, setPreview] = useState<InvitePreview | null>(null);
+  const [lineupBusy, setLineupBusy] = useState(false);
   const handleStatus = useCallback((status: InviteStatus, p: InvitePreview | null) => {
     setInviteStatus(status);
     setPreview(p);
@@ -177,6 +179,7 @@ export default function JoinInviteScreen() {
           <Button
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             label="Type an invite code"
+            variant={full ? 'secondary' : 'primary'}
             onPress={() => {
               setPendingInvite(null);
               router.replace({ pathname: '/(tabs)/crew', params: { sheet: 'join' } });
@@ -203,12 +206,21 @@ export default function JoinInviteScreen() {
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 label="See the lineup first"
                 variant="ghost"
+                loading={lineupBusy}
                 onPress={() => {
+                  if (lineupBusy) return;
                   // The pending invite stays so sign-up returns to this screen.
                   keepInvite.current = true;
-                  selectFestival(preview.festivalId!)
-                    .catch(() => {})
-                    .finally(() => router.replace('/(tabs)'));
+                  setLineupBusy(true);
+                  selectFestival(preview.festivalId!).then(
+                    () => router.replace('/(tabs)'),
+                    (err: unknown) => {
+                      Sentry.captureException(err);
+                      keepInvite.current = false;
+                      setLineupBusy(false);
+                      useUIStore.getState().showToast("Couldn't open the lineup. Try again.", { kind: 'error' });
+                    },
+                  );
                 }}
                 style={styles.secondary}
               />

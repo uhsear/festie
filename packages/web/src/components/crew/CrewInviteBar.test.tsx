@@ -40,6 +40,7 @@ describe('CrewInviteBar', () => {
     renderBar();
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     expect(await screen.findByText('Copied')).toBeInTheDocument();
+    expect(screen.getByText('Invite link copied').closest('[role="status"]')).not.toBeNull();
   });
 
   it('shows the link in a toast when the clipboard write fails', async () => {

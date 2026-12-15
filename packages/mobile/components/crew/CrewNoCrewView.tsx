@@ -3,6 +3,7 @@ import {
   Text,
   TextInput,
   ScrollView,
+  type ScrollViewInstance,
   type TextInputInstance,
   type StyleProp,
   type ViewStyle,
@@ -12,23 +13,27 @@ import ScreenHeader from '../ScreenHeader';
 import CreateCrewForm from '../CreateCrewForm';
 import Button from '../Button';
 import EmptyState from '../EmptyState';
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import { useRef, type RefObject } from 'react';
+import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { useStyles } from './styles';
 
 interface CrewNoCrewViewProps {
   error: string | null;
+  /** Bad invite code from the Join field; shown under that field, not above the Create form. */
+  joinError: string | null;
   formScrollStyle: StyleProp<ViewStyle>;
   handleJoin: () => void;
   inviteCode: string;
   inviteInputRef: RefObject<TextInputInstance | null>;
   notice: string | null;
   pendingStart: 'create' | 'join' | null;
-  setInviteCode: Dispatch<SetStateAction<string>>;
+  setInviteCode: (value: string) => void;
   tabBodyStyle: StyleProp<ViewStyle>;
 }
 
 export default function CrewNoCrewView({
   error,
+  joinError,
   formScrollStyle,
   handleJoin,
   inviteCode,
@@ -40,15 +45,19 @@ export default function CrewNoCrewView({
 }: CrewNoCrewViewProps) {
   const styles = useStyles();
   const t = useTokens();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const keyboardInset = useKeyboardInset(() => {
+    if (TextInput.State.currentlyFocusedInput()) scrollRef.current?.scrollToEnd();
+  });
   return (
   // KAV is dropped: behavior='padding' is a no-op on Android and
   // behavior='height' doesn't scroll the focused field into view when it's
-  // deep in the list. automaticallyAdjustKeyboardInsets on the scroll
-  // container handles both platforms correctly (same pattern as
-  // account.tsx / app/set/[setId].tsx).
+  // deep in the list. automaticallyAdjustKeyboardInsets handles iOS only; on
+  // Android useKeyboardInset adds the keyboard height below the form and scrolls to it.
   <View style={styles.screen} testID="crew-screen">
     <ScreenHeader title="Crew" subtitle="Coordinate with friends" icon="people" />
     <ScrollView
+      ref={scrollRef}
       style={tabBodyStyle}
       contentContainerStyle={formScrollStyle}
       contentInsetAdjustmentBehavior="automatic"
@@ -101,14 +110,19 @@ export default function CrewNoCrewView({
           onSubmitEditing={handleJoin}
           accessibilityLabel="Invite code"
         />
-        <Button
-          label="Join with code"
-          variant="secondary"
-          onPress={handleJoin}
-          disabled={!inviteCode.trim()}
-          accessibilityLabel="Join crew by code"
-        />
+        {joinError ? (
+          <Text
+            style={styles.error}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          >
+            {joinError}
+          </Text>
+        ) : null}
+        <Button label="Join with code" variant="secondary" onPress={handleJoin} disabled={!inviteCode.trim()} />
       </View>
+      {keyboardInset > 0 ? <View style={{ height: keyboardInset }} /> : null}
     </ScrollView>
   </View>
   );

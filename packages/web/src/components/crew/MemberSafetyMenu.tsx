@@ -50,12 +50,17 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onDown);
     window.addEventListener('resize', close);
-    window.addEventListener('scroll', close, true);
+    // Close only when the trigger moved: a scroll that leaves it in place (screen reader, inner scroll) keeps the menu.
+    const startTop = wrapRef.current?.getBoundingClientRect().top;
+    const onScroll = () => {
+      if (wrapRef.current?.getBoundingClientRect().top !== startTop) close();
+    };
+    window.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDown);
       window.removeEventListener('resize', close);
-      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('scroll', onScroll, true);
     };
   }, [menuOpen]);
 
@@ -106,6 +111,7 @@ export default function MemberSafetyMenu({ crewId, userId, displayName }: Props)
       <IconButton
         label={label}
         icon={<MoreVertical className="w-5 h-5" aria-hidden="true" />}
+        aria-haspopup="menu"
         aria-expanded={menuOpen}
         aria-controls={menuOpen ? panelId : undefined}
         onClick={toggleMenu}

@@ -121,9 +121,9 @@ describe('CrewSelector', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('has aria-haspopup=listbox on the trigger', () => {
+  it('has aria-haspopup=dialog on the trigger', () => {
     render(<CrewSelector {...defaultProps} />);
-    expect(screen.getByRole('button', { name: /^Select crew/ })).toHaveAttribute('aria-haspopup', 'listbox');
+    expect(screen.getByRole('button', { name: /^Select crew/ })).toHaveAttribute('aria-haspopup', 'dialog');
   });
 
   it('moves focus between options with the arrow keys', async () => {
@@ -183,14 +183,16 @@ describe('CrewSelector', () => {
       vi.useRealTimers();
     });
 
-    it('renders labelled groups with the current festival first and past ones dimmed', async () => {
+    it('renders labelled groups with the current festival first and past ones labelled', async () => {
       const user = userEvent.setup();
       render(<CrewSelector {...props} />);
       await user.click(screen.getByRole('button', { name: /^Select crew/ }));
       const groups = screen.getAllByRole('group');
       expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['EDC Orlando', 'Lost Lands 2025']);
-      expect(groups[1]).toHaveClass('opacity-60');
-      expect(groups[0]).not.toHaveClass('opacity-60');
+      expect(groups[1]).toHaveTextContent('Lost Lands 2025 · Past');
+      expect(groups[1]).not.toHaveClass('opacity-60');
+      expect(screen.getAllByRole('listbox')).toHaveLength(1);
+      expect(screen.getByRole('listbox')).not.toContainElement(screen.getByRole('button', { name: /Create crew/ }));
     });
 
     it('adds the year to the trigger label only when two festivals share a name', () => {

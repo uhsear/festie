@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
 import { crewCopy } from '@festie/shared/utils';
 import type { Crew } from '@festie/shared/types';
 import { MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -30,20 +30,14 @@ export default function CrewInviteCard({
         <Button
           label="Share invite link"
           onPress={() => handleShareInvite(crew.inviteCode!, crew.name)}
-          accessibilityLabel="Share invite link"
           style={styles.flexButton}
         />
-        <TouchableOpacity
-          style={[styles.outlineButton, styles.flexButton]}
+        <Button
+          label="Show QR code"
+          variant="secondary"
           onPress={() => setInviteQrOpen(true)}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Show QR code"
-        >
-          <Text style={styles.outlineButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            Show QR code
-          </Text>
-        </TouchableOpacity>
+          style={styles.flexButton}
+        />
       </View>
     </View>
   );

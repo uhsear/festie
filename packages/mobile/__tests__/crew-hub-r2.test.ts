@@ -15,7 +15,7 @@ describe('crew hub design sweep round 2', () => {
   });
 
   it('falls back to the username before a generic member label (R2-46)', () => {
-    expect(read('components/crew/CrewMembersTab.tsx')).toContain("item.name || item.username || 'Member'");
+    expect(read('components/crew/CrewMembersTab.tsx')).toContain('crewMemberLabel(item)');
     const crew = read('app/(tabs)/crew.tsx');
     expect(crew).not.toContain("member.name || 'this member'");
     expect(crew).toContain('memberName(member');
@@ -30,7 +30,7 @@ describe('crew hub design sweep round 2', () => {
   it('reports a failed crew switch instead of swallowing it (R2-51)', () => {
     const sheet = read('components/CrewSwitcherSheet.tsx');
     expect(sheet).not.toContain('selectCrew(id).catch(() => {})');
-    expect(sheet).toContain("Couldn't select crew. Try again.");
+    expect(sheet).toContain('crewCopy.selectFailed');
   });
 
   it('uses a straight apostrophe in the overlap error (R2-55)', () => {

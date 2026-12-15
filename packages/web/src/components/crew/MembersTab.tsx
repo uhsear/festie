@@ -8,7 +8,7 @@ import MemberSafetyMenu from './MemberSafetyMenu';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { Users, UserPlus, Crown, ChevronDown, Trash2, LogOut } from 'lucide-react';
-import { memberAvatarUrl, memberCountLabel, memberIsOwner } from '@festie/shared/utils';
+import { memberAvatarUrl, memberCountLabel, memberIsOwner, crewMemberLabel } from '@festie/shared/utils';
 import type { CrewMember, FestivalDay } from '@festie/shared/types';
 
 export interface MembersTabProps {
@@ -74,7 +74,7 @@ export default function MembersTab({
             const rowIsOwner = memberIsOwner(m, ownerId);
             const canManage = isOwner && !rowIsOwner && m.userId !== currentUserId;
             const canKick = canManage && !!onKick;
-            const displayName = m.name || m.username || 'User';
+            const displayName = crewMemberLabel(m);
             const open = managingId === m.userId;
             return (
               <div

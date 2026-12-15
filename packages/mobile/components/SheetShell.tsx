@@ -16,6 +16,7 @@ import { durationEffects, durationSpatial } from '@festie/shared/tokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { makeStyles, useTokens } from '../hooks/useTokens';
 import { ModalToastHost } from './Toaster';
+import { useKeyboardInset } from '../hooks/useKeyboardInset';
 
 interface SheetShellProps {
   visible: boolean;
@@ -51,6 +52,7 @@ export default function SheetShell({
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
+  const androidKeyboardInset = useKeyboardInset();
   // animationType "none" removes the Modal the moment `visible` flips, which would cut the
   // exit animations. Keep it mounted for the exit, with the content already unmounted.
   const [exiting, setExiting] = useState(false);
@@ -104,9 +106,14 @@ export default function SheetShell({
     >
       {visible ? (
         keyboardAvoiding ? (
-          <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-            {content}
-          </KeyboardAvoidingView>
+          // behavior='height' does not lift the sheet on Android 15+ edge-to-edge, so Android pads by the keyboard height.
+          Platform.OS === 'ios' ? (
+            <KeyboardAvoidingView style={styles.root} behavior="padding">
+              {content}
+            </KeyboardAvoidingView>
+          ) : (
+            <View style={[styles.root, { paddingBottom: androidKeyboardInset }]}>{content}</View>
+          )
         ) : (
           <View style={styles.root}>{content}</View>
         )

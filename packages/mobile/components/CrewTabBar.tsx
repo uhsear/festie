@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, type ScrollViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CREW_TABS, type CrewTabKey } from '@festie/shared/utils';
+import { CREW_TABS, crewCopy, type CrewTabKey } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '../hooks/useTokens';
 import EndFade, { useScrollMore } from './EndFade';
 import { useHaptics } from '../hooks/useHaptics';
@@ -91,9 +91,9 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
               accessibilityState={{ selected: active }}
               accessibilityLabel={
                 typeof badge === 'number' && badge > 0
-                  ? `${tab.label}, ${badge} open`
+                  ? `${tab.label}${crewCopy.tabBadgeOpen(badge)}`
                   : badge === true
-                    ? `${tab.label}, needs attention`
+                    ? `${tab.label}${crewCopy.tabBadgeAttention}`
                     : tab.label
               }
             >

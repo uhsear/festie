@@ -42,6 +42,7 @@ import {
   openPollCount as countOpenPolls,
   openPollIds,
   crewCopy,
+  crewMemberLabel,
   deleteCrewConfirmMessage,
   exitBalanceNotice,
   handOverCandidates,
@@ -179,7 +180,7 @@ function CrewViewInner() {
 
   const handleSelectCrew = (crewId: string) => {
     selectCrew(crewId).catch((e: unknown) => {
-      toastError(e, "Couldn't select crew. Try again.");
+      toastError(e, crewCopy.selectFailed);
     });
   };
   const handleCreateCrew = () => setCreateOpen(true);
@@ -188,7 +189,7 @@ function CrewViewInner() {
   const submitJoinCrew = (input: string) => {
     const code = parseInviteCode(input);
     if (!code) {
-      toast("That code doesn't look right. Codes have 6 letters and numbers.", 'error');
+      toast(crewCopy.badInviteCode, 'error');
       return;
     }
     setJoinOpen(false);
@@ -226,7 +227,7 @@ function CrewViewInner() {
   const submitHandOver = async (newOwnerId: string) => {
     if (!activeCrew) return;
     const heir = members.find((m) => m.userId === newOwnerId);
-    const heirName = heir?.name || heir?.username || 'Your pick';
+    const heirName = crewMemberLabel(heir, 'Your pick');
     setHandOverBusy(true);
     try {
       const outcome = await handOverAndLeave(activeCrew.id, newOwnerId);
@@ -258,7 +259,7 @@ function CrewViewInner() {
 
   const submitTransferOwnership = () => {
     if (!activeCrew || !transferTarget) return;
-    const name = transferTarget.name || transferTarget.username || 'Member';
+    const name = crewMemberLabel(transferTarget);
     transferOwnership(activeCrew.id, transferTarget.userId)
       .then(() => selectCrew(activeCrew.id))
       .then(() => toast(crewCopy.transferred(name), 'success'))
@@ -275,7 +276,7 @@ function CrewViewInner() {
 
   const submitKick = () => {
     if (!activeCrew || !kickTarget) return;
-    const name = kickTarget.name || kickTarget.username || 'Member';
+    const name = crewMemberLabel(kickTarget);
     kickMember(activeCrew.id, kickTarget.userId)
       .then(() => selectCrew(activeCrew.id))
       .then(() => toast(crewCopy.removed(name), 'success'))
@@ -516,10 +517,10 @@ function CrewViewInner() {
         title="Remove member"
         description={withNotice(
           removeMemberConfirmMessage(
-            kickTarget?.name || kickTarget?.username || 'this member',
+            crewMemberLabel(kickTarget, 'this member'),
             activeCrew?.name ?? 'this crew',
           ),
-          exitNotice(kickTarget?.name || kickTarget?.username || 'This member', 'remove'),
+          exitNotice(crewMemberLabel(kickTarget, 'This member'), 'remove'),
         )}
         confirmLabel="Remove"
         destructive
@@ -531,7 +532,7 @@ function CrewViewInner() {
           if (!open) setTransferTarget(null);
         }}
         title="Transfer ownership"
-        description={`Make ${transferTarget?.name || transferTarget?.username || 'this member'} the crew owner? You will become a regular member.`}
+        description={`Make ${crewMemberLabel(transferTarget, 'this member')} the crew owner? You will become a regular member.`}
         confirmLabel="Make owner"
         onConfirm={submitTransferOwnership}
       />

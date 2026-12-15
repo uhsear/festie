@@ -38,6 +38,14 @@ describe('CrewFacesRow', () => {
     expect(ring).toHaveStyle({ borderColor: 'rgb(1, 2, 3)' });
   });
 
+  it('makes the scrolling row keyboard-focusable and gives names a full-text title', () => {
+    faces.push({ userId: 'a', name: 'Alexandrina', stageId: null, caption: 'At Plain', sos: false });
+    render(<CrewFacesRow />);
+    const list = screen.getByRole('list', { name: 'Crew faces' });
+    expect(list).toHaveAttribute('tabindex', '0');
+    expect(screen.getByText('Alexandrina')).toHaveAttribute('title', 'Alexandrina');
+  });
+
   it('falls back to a defined border token when the stage has no colour', () => {
     faces.push({ userId: 'a', name: 'Ari', stageId: 'plain', caption: 'At Plain', sos: false });
     render(<CrewFacesRow />);

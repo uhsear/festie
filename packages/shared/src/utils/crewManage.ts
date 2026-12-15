@@ -42,11 +42,24 @@ export const crewCopy = {
   deleteOwnedTitle: 'Crews you own',
   deleteOwnedBody: 'Choose who takes over each crew. If you skip this, the member who joined first takes over.',
   newOwnerFor: (crew: string) => `New owner for ${crew}`,
+  tabBadgeOpen: (n: number) => `, ${n} open`,
+  tabBadgeAttention: ', needs attention',
+  badInviteCode: "That code doesn't look right. Codes have 6 letters and numbers.",
+  selectFailed: "Couldn't select crew. Try again.",
+  activityEmptyTitle: 'No activity yet',
+  activityEmptyBody: 'Crew events will appear here as they happen.',
+  activityActor: 'Someone',
   deleteSolo: (n: number) =>
     n === 1
       ? "You're the only member of 1 crew. It is deleted with your account after 30 days."
       : `You're the only member of ${n} crews. They are deleted with your account after 30 days.`,
 };
+
+/** One display name for a member on every crew surface. */
+export const crewMemberLabel = (
+  m: { name?: string | null; username?: string | null } | null | undefined,
+  fallback = 'Member',
+): string => m?.name || m?.username || fallback;
 
 type LabelledFestival = Pick<Festival, 'name' | 'startDate'> & { id?: string };
 

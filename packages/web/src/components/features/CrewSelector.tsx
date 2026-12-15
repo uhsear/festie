@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo, useId } from 'react';
 import type { Crew, Festival } from '@festie/shared/types';
 import { festivalLabel, groupCrewsByFestival } from '@festie/shared/utils';
 import { ChevronDown, Plus, LogIn, Users } from 'lucide-react';
@@ -29,6 +29,7 @@ export default function CrewSelector({
   memberCount,
 }: CrewSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const panelId = useId();
   const selectedCrew = crews.find((c) => c.id === selectedCrewId) || crews[0];
   const groups = useMemo(
     () => groupCrewsByFestival(crews, festivals, currentFestivalId),
@@ -121,7 +122,8 @@ export default function CrewSelector({
           setIsOpen(!isOpen);
         }}
         aria-expanded={isOpen}
-        aria-haspopup="listbox"
+        aria-haspopup="dialog"
+        aria-controls={isOpen ? panelId : undefined}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && isOpen) {
             close();
@@ -152,11 +154,12 @@ export default function CrewSelector({
       </button>
 
       {isOpen && (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape, arrows and Tab bubble up from the child buttons
         <div
           ref={panelRef}
-          role="listbox"
-          aria-label="Crew list"
-          tabIndex={0}
+          id={panelId}
+          role="dialog"
+          aria-label="Switch crew"
           onKeyDown={handlePanelKeyDown}
           className={cn(
             'absolute top-full mt-1 left-0 right-0 z-[var(--z-modal)]',
@@ -166,7 +169,7 @@ export default function CrewSelector({
           )}
         >
           {crews.length > 0 && (
-            <div className="max-h-64 overflow-y-auto overscroll-contain">
+            <div role="listbox" aria-label="Crew list" className="max-h-64 overflow-y-auto overscroll-contain">
               {groups.map((group) => {
                 const options = group.crews.map((crew) => (
                   <button
@@ -195,10 +198,9 @@ export default function CrewSelector({
                     key={group.festivalId}
                     role="group"
                     aria-label={group.label}
-                    className={cn(group.status === 'past' && 'opacity-60')}
-                  >
+>
                     <div className="px-4 pt-2 pb-1 type-caption font-semibold uppercase tracking-wide text-text-muted">
-                      {group.label}
+                      {group.status === 'past' ? `${group.label} · Past` : group.label}
                     </div>
                     {options}
                   </div>

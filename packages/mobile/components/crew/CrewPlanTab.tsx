@@ -133,7 +133,8 @@ export default function CrewPlanTab({
         onPress={() => router.push('/crew-plan')}
         activeOpacity={0.8}
         accessibilityRole="button"
-        accessibilityLabel="View your crew's plan"
+        accessibilityLabel="Crew plan"
+        accessibilityHint="Opens your crew's plan"
       >
         <Ionicons name="calendar-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
         <Text style={styles.overlapTogglePrimaryText}>Crew plan</Text>
@@ -148,11 +149,12 @@ export default function CrewPlanTab({
         disabled={overlapBusy}
         activeOpacity={0.8}
         accessibilityRole="button"
-        accessibilityLabel={showOverlap ? 'Hide schedule overlap' : 'Compare crew schedules'}
+        accessibilityLabel={overlapBusy ? 'Loading overlap…' : showOverlap ? 'Hide overlap' : 'Overlap at a glance'}
+        accessibilityHint="Shows which sets your crew has in common"
       >
         <Ionicons name="git-compare-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
         <Text style={styles.overlapToggleText}>
-          {overlapBusy ? 'Loading overlap…' : showOverlap ? 'Hide schedule overlap' : 'Compare schedules'}
+          {overlapBusy ? 'Loading overlap…' : showOverlap ? 'Hide overlap' : 'Overlap at a glance'}
         </Text>
         {overlapBusy ? (
           <ActivityIndicator size="small" color={t.colors.accent.aqua} />
@@ -184,7 +186,12 @@ export default function CrewPlanTab({
               const picks = getCrewScopedOtherPicks(o.setId);
               const mustCount = picks.filter((p) => p.priority === 'must').length;
               return (
-                <View key={o.setId} style={styles.overlapRow}>
+                <View
+                  key={o.setId}
+                  style={styles.overlapRow}
+                  accessible
+                  accessibilityLabel={`${setLabel(setsById.get(o.setId), o.setId)}, ${o.memberCount} ${o.memberCount === 1 ? 'member' : 'members'}${mustCount > 0 ? `, ${mustCount} must-see` : ''}`}
+                >
                   <View style={styles.overlapInfo}>
                     <Text style={styles.overlapSet} numberOfLines={2}>
                       {setLabel(setsById.get(o.setId), o.setId)}
@@ -213,7 +220,8 @@ export default function CrewPlanTab({
         onPress={() => router.push('/crew-compare')}
         activeOpacity={0.8}
         accessibilityRole="button"
-        accessibilityLabel="Open full compare grid"
+        accessibilityLabel="Full compare grid"
+        accessibilityHint="Opens every member side by side"
       >
         <Ionicons name="grid-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
         <Text style={styles.overlapToggleText}>Full compare grid</Text>
@@ -228,7 +236,8 @@ export default function CrewPlanTab({
         onPress={() => router.push('/plan-share')}
         activeOpacity={0.8}
         accessibilityRole="button"
-        accessibilityLabel="Share offline: QR or text, works without signal"
+        accessibilityLabel={COPY.picks.shareOffline}
+        accessibilityHint="QR or text, works without signal"
       >
         <Ionicons name="qr-code-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
         <View style={styles.overlapToggleLabelStack}>

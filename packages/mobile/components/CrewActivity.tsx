@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
+import * as Sentry from '@sentry/react-native';
 import { router } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
@@ -11,11 +12,14 @@ import {
   describeCrewActivity,
   visibleCrewActivity,
   resolveFestivalTimeZone,
+  crewCopy,
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { SOS_MAP_HREF } from '../lib/dayOfRoutes';
 import { festivalForCrew } from '../lib/crewFestival';
+import Button from './Button';
+import { Skeleton } from './Skeleton';
 
 interface CrewActivityProps {
   crewId: string;
@@ -91,16 +95,39 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
   const lowPowerMode = useFestivalModeStore((s) => s.lowPowerMode);
 
   const [expanded, setExpanded] = useState(false);
+  // 'loading' until the first fetch for this crew settles; 'error' when the latest fetch failed.
+  const [loadState, setLoadState] = useState<'loading' | 'ok' | 'error'>('loading');
+  const [olderState, setOlderState] = useState<'idle' | 'busy' | 'error'>('idle');
+
+  const fetchFeed = useCallback(() => {
+    loadActivity(crewId).then(
+      () => setLoadState('ok'),
+      (err: unknown) => {
+        Sentry.captureException(err);
+        setLoadState('error');
+      },
+    );
+  }, [crewId, loadActivity]);
+
+  const fetchOlder = () => {
+    if (olderState === 'busy') return;
+    setOlderState('busy');
+    loadOlderActivity(crewId).then(
+      () => setOlderState('idle'),
+      (err: unknown) => {
+        Sentry.captureException(err);
+        setOlderState('error');
+      },
+    );
+  };
 
   useEffect(() => {
     if (!crewId) return;
-    loadActivity(crewId).catch(() => {});
+    fetchFeed();
     const intervalMs = lowPowerMode ? 120_000 : 30_000;
-    const interval = setInterval(() => {
-      loadActivity(crewId).catch(() => {});
-    }, intervalMs);
+    const interval = setInterval(fetchFeed, intervalMs);
     return () => clearInterval(interval);
-  }, [crewId, loadActivity, lowPowerMode]);
+  }, [crewId, fetchFeed, lowPowerMode]);
 
   // Collapse back to the short view whenever the crew changes, so switching
   // crews never strands the feed in a stale expanded state. Render-time
@@ -109,6 +136,8 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
   if (crewId !== prevCrewId) {
     setPrevCrewId(crewId);
     setExpanded(false);
+    setLoadState('loading');
+    setOlderState('idle');
   }
 
   // Deduplicate by id — the polling interval can produce duplicate entries if the
@@ -116,10 +145,32 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
   const dedupedActivity = visibleCrewActivity(Array.from(new Map(activity.map((a) => [a.id, a])).values()));
 
   if (dedupedActivity.length === 0) {
+    if (loadState === 'loading') {
+      return (
+        <View style={styles.container} accessibilityRole="progressbar" accessibilityLabel="Loading activity">
+          <Skeleton card height={56} />
+          <Skeleton card height={56} />
+          <Skeleton card height={56} />
+        </View>
+      );
+    }
+    if (loadState === 'error') {
+      return (
+        <View style={styles.emptyBox}>
+          <Ionicons name="cloud-offline-outline" size={t.iconSize.md} color={t.colors.text.muted} />
+          <Text style={styles.empty} accessibilityRole="alert">
+            Couldn&apos;t load activity.
+          </Text>
+          <Button label="Retry" variant="secondary" size="sm" onPress={fetchFeed} />
+        </View>
+      );
+    }
     return (
       <View style={styles.emptyBox}>
         <Ionicons name="pulse-outline" size={t.iconSize.md} color={t.colors.text.muted} />
-        <Text style={styles.empty}>No activity yet — crew events will appear here as they happen.</Text>
+        <Text style={styles.empty}>
+          {crewCopy.activityEmptyTitle}. {crewCopy.activityEmptyBody}
+        </Text>
       </View>
     );
   }
@@ -150,18 +201,19 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
             </View>
             <View style={styles.info}>
               <Text style={styles.line}>
-                <Text style={styles.name}>{it.username || 'Someone'}</Text> <Text style={styles.verb}>{verb}</Text>
+                <Text style={styles.name}>{it.username || crewCopy.activityActor}</Text> <Text style={styles.verb}>{verb}</Text>
                 {detail ? <Text style={styles.verb}>: {detail}</Text> : null}
               </Text>
               <Text style={styles.time}>{timeAgoFromIso(it.created_at)}</Text>
               {action === 'show-sos' ? (
-                <TouchableOpacity
+                <Button
+                  label="Show on map"
+                  variant="secondary"
+                  size="sm"
                   onPress={() => router.push(SOS_MAP_HREF)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Show SOS on map"
-                >
-                  <Text style={styles.sosLink}>Show on map</Text>
-                </TouchableOpacity>
+                  accessibilityHint="Shows this SOS on the crew map"
+                  style={styles.sosButton}
+                />
               ) : null}
             </View>
           </Animated.View>
@@ -174,9 +226,8 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
           onPress={() => setExpanded((v) => !v)}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel={
-            expanded ? 'Show fewer activity events' : `Show all ${dedupedActivity.length} activity events`
-          }
+          accessibilityLabel={expanded ? 'Show less' : `Show ${dedupedActivity.length - COLLAPSED_LIMIT} more`}
+          accessibilityHint={expanded ? 'Shows fewer activity events' : 'Shows all activity events'}
         >
           <Text style={styles.moreText}>
             {expanded ? 'Show less' : `Show ${dedupedActivity.length - COLLAPSED_LIMIT} more`}
@@ -186,15 +237,20 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
       ) : null}
 
       {(expanded || !hasMore) && activityNextCursor ? (
-        <TouchableOpacity
-          style={styles.moreButton}
-          onPress={() => loadOlderActivity(crewId).catch(() => {})}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Show older activity events"
-        >
-          <Text style={styles.moreText}>Show older</Text>
-        </TouchableOpacity>
+        <>
+          {olderState === 'error' ? (
+            <Text style={styles.empty} accessibilityRole="alert">
+              Couldn&apos;t load older activity. Try again.
+            </Text>
+          ) : null}
+          <Button
+            label="Show older"
+            variant="secondary"
+            loading={olderState === 'busy'}
+            onPress={fetchOlder}
+            accessibilityHint="Loads older activity events"
+          />
+        </>
       ) : null}
     </View>
   );
@@ -273,9 +329,8 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
   },
-  sosLink: {
-    ...typeStyle('caption', 700),
-    color: t.colors.accent.aqua,
+  sosButton: {
+    alignSelf: 'flex-start',
   },
   moreText: {
     ...typeStyle('caption', 700),

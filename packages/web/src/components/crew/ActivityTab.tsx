@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { api, parseActivityPage, useCrewStore, useFestivalStore, resolveFestivalTimeZone } from '@festie/shared';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import type { CrewActivityEntry } from '@festie/shared/types';
-import { timeAgo, describeCrewActivity, visibleCrewActivity } from '@festie/shared/utils';
+import { timeAgo, describeCrewActivity, visibleCrewActivity, crewCopy } from '@festie/shared/utils';
 import EmptyState from '../ui/EmptyState';
 import StaleNote from './StaleNote';
 import Avatar from '../ui/Avatar';
@@ -12,6 +12,7 @@ import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
 import { loadErrorMessage } from './loadErrorMessage';
 import Button from '../ui/Button';
 import { Activity } from 'lucide-react';
+import { useNow } from '@/hooks/useSetStatus';
 
 interface Props {
   crewId: string;
@@ -28,6 +29,7 @@ interface ActivityPage {
 // poll stays as the safety net.
 export default function ActivityTab({ crewId }: Props) {
   const navigate = useNavigate();
+  useNow(); // re-render each minute so the relative times keep ticking between refetches
   const members = useCrewStore((s) => s.activeCrew?.members);
   const timeZone = useFestivalStore((s) => resolveFestivalTimeZone(s.currentFestival));
   const sosByUser = useLiveLocationStore((s) => s.sosByUser);
@@ -77,8 +79,8 @@ export default function ActivityTab({ crewId }: Props) {
         <EmptyState
           icon={<Activity className="w-12 h-12" aria-hidden="true" />}
           compact
-          title="No activity yet"
-          description="Crew events will appear here as they happen."
+          title={crewCopy.activityEmptyTitle}
+          description={crewCopy.activityEmptyBody}
         />
       </div>
     );
@@ -87,18 +89,19 @@ export default function ActivityTab({ crewId }: Props) {
   return (
     <div className="space-y-2">
       <StaleNote show={isError} onRetry={() => void refetch()} />
+      <ul aria-label="Crew activity" className="space-y-2">
       {items.map((it, idx) => {
         const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds });
         return (
-          <div
+          <li
             key={it.id}
             className="crew-activity-rail stagger-item p-3 rounded-xl bg-bg-card border border-border flex items-start gap-3 motion-reduce:!animate-none"
             style={{ '--i': idx } as React.CSSProperties}
           >
-            <Avatar name={it.username || 'User'} size="sm" />
+            <Avatar name={it.username || crewCopy.activityActor} size="sm" />
             <div className="flex-1 min-w-0">
               <div className="text-sm text-text-primary">
-                <span className="font-semibold">{it.username}</span> <span className="text-text-secondary">{verb}</span>
+                <span className="font-semibold">{it.username || crewCopy.activityActor}</span> <span className="text-text-secondary">{verb}</span>
                 {detail && <span className="text-text-secondary">: {detail}</span>}
               </div>
               <div className="text-xs text-text-muted mt-0.5">{timeAgo(new Date(it.created_at).getTime())}</div>
@@ -113,9 +116,10 @@ export default function ActivityTab({ crewId }: Props) {
                 </Button>
               )}
             </div>
-          </div>
+          </li>
         );
       })}
+      </ul>
       {hasNextPage && (
         <Button variant="secondary" fullWidth isLoading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
           Show older
