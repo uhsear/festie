@@ -3,6 +3,7 @@ import {
   visibleNotificationRows,
   isValidQuietWindow,
   describeScheduleNotice,
+  formatReminderLead,
   mustSeeOptionLabel,
   NOTIFICATION_TYPE_ROWS,
   QUIET_HOURS_PRESETS,
@@ -81,6 +82,13 @@ describe('notificationSettings', () => {
     expect(mustSeeOptionLabel(null)).toBe('Off');
     expect(mustSeeOptionLabel(15)).toBe('15 min before');
     expect(mustSeeOptionLabel(60)).toBe('1 hour before');
+  });
+});
+
+describe('formatReminderLead', () => {
+  it('says 1 hour for 60 minutes and N min otherwise', () => {
+    expect(formatReminderLead(60)).toBe('1 hour');
+    expect(formatReminderLead(15)).toBe('15 min');
   });
 });
 

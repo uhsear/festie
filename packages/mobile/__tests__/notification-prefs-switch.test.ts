@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 describe('per-festival notification switch', () => {
-  it('reflects the global-off state in value and accessibilityState', () => {
+  it('reflects the global-off state in value and disabled', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'components/AccountNotificationPrefsSection.tsx'), 'utf8');
     expect(src).toContain('value={!globalOff && subs[r.key]}');
-    expect(src).toContain('checked: !globalOff && subs[r.key]');
+    expect(src).toContain('disabled={globalOff || offlineMode}');
   });
 });

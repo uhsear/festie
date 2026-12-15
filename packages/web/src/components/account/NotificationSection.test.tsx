@@ -64,6 +64,8 @@ vi.mock('@festie/shared/hooks', () => ({
   useNotificationTopics: () => ({ ...topicsState, setTopic: mockSetTopic }),
 }));
 
+import { NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import NotificationSection from './NotificationSection';
 
 beforeEach(() => {
@@ -72,6 +74,7 @@ beforeEach(() => {
   mockUpdatePrefs.mockResolvedValue(undefined);
   mockSetTopic.mockResolvedValue(undefined);
   topicsState = { festival: null, subs: null, error: false };
+  useUIStore.setState({ offlineMode: false });
   resetStore();
   push = {
     isSupported: true,
@@ -124,7 +127,7 @@ describe('NotificationSection', () => {
   it('tells the user how to unblock a denied permission', () => {
     push.permission = 'denied';
     render(<NotificationSection />);
-    expect(screen.getByText(/Permission blocked/)).toBeInTheDocument();
+    expect(screen.getByText(NOTIFICATION_TOPIC_COPY.pushBlocked)).toBeInTheDocument();
   });
 
   it('requests permission, registers and toasts on grant', async () => {
@@ -502,5 +505,44 @@ describe('NotificationSection preferences', () => {
     resetStore({ prefs: { ...basePrefs, dndStart: '23:00', dndEnd: '08:00' } });
     render(<NotificationSection />);
     expect(screen.getByRole('button', { name: 'Festival nights (4 AM to 11 AM)' })).toBeInTheDocument();
+  });
+
+  it('disables every preference control and explains why while offline', () => {
+    useUIStore.setState({ offlineMode: true });
+    topicsState = { festival: { id: 'f1', name: 'Fest' }, subs: { crew: true, schedule: true }, error: false };
+    resetStore({ prefs: { ...basePrefs, dndStart: '23:00', dndEnd: '08:00' } });
+    const { container } = render(<NotificationSection />);
+    expect(screen.getAllByText(NOTIFICATION_TOPIC_COPY.updateFailedOffline)).toHaveLength(1);
+    for (const sw of screen.getAllByRole('switch')) expect(sw).toBeDisabled();
+    expect(container.querySelector('select')).toBeDisabled();
+    for (const input of Array.from(container.querySelectorAll('input[type="time"]'))) expect(input).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Nights' })).toBeDisabled();
+  });
+
+  it('shows an SOS row that needs push, and always-on once subscribed', () => {
+    const { rerender } = render(<NotificationSection />);
+    expect(screen.getByText('Needs notifications on in this browser')).toBeInTheDocument();
+    push.subscribed = true;
+    push.permission = 'granted';
+    rerender(<NotificationSection />);
+    expect(screen.getByText('Always on')).toBeInTheDocument();
+  });
+
+  it('shows a visible saved cue after a valid time change and saves without a blur', async () => {
+    resetStore({ prefs: { ...basePrefs, dndStart: '23:00', dndEnd: '08:00' } });
+    const { container } = render(<NotificationSection />);
+    const [from] = Array.from(container.querySelectorAll('input[type="time"]')) as HTMLInputElement[];
+    fireEvent.change(from!, { target: { value: '22:00' } });
+    expect(mockUpdatePrefs).toHaveBeenCalledWith({ dndStart: '22:00', dndEnd: '08:00' });
+    expect(await screen.findByText('Quiet hours saved')).toBeVisible();
+  });
+
+  it('keeps the Share word readable and puts the festival heading under Notification types', () => {
+    push.isSupported = false;
+    push.unsupportedReason = 'ios-needs-install';
+    topicsState = { festival: { id: 'f1', name: 'Fest' }, subs: { crew: true, schedule: true }, error: false };
+    render(<NotificationSection />);
+    expect(screen.getByText(/Tap the Share button in Safari/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 4, name: 'Only for Fest' })).toBeInTheDocument();
   });
 });

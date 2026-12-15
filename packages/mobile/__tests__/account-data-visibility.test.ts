@@ -58,7 +58,8 @@ describe('Account audit fixes', () => {
 
   it('push toggle is disabled offline', () => {
     const src = read('components/AccountNotificationsSection.tsx');
-    expect(src).toContain('disabled={busy || offlineMode}');
+    expect(src).toContain('const switchDisabled = busy || offlineMode;');
+    expect(src).toContain('disabled={switchDisabled}');
   });
 
   it('setting a password confirms with a toast', () => {

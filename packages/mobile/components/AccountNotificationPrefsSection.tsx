@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View, Text, AppState, Linking, Platform } from 'react-native';
 import AppSwitch from './AppSwitch';
 import * as Notifications from 'expo-notifications';
@@ -29,7 +29,7 @@ import Button from './Button';
 import { formatQuietHours } from '../lib/accountFormat';
 import { mutedPrefKeys } from '../lib/notificationChannels';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
-import { useAnnounce } from '../hooks/useAnnounce';
+import { useAnnounceIos } from '../hooks/useAnnounce';
 import { useHaptics } from '../hooks/useHaptics';
 import SectionLabel from './SectionLabel';
 
@@ -70,6 +70,49 @@ const TOPIC_ROWS = [
 ] as const;
 
 /**
+ * A settings row whose whole surface toggles its switch, and whose hint is read with the switch.
+ * `children` is the icon and text block; the switch sits at the end.
+ */
+function ToggleRow({
+  label,
+  hint,
+  value,
+  disabled,
+  onValueChange,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  value: boolean;
+  disabled?: boolean;
+  onValueChange: (v: boolean) => void;
+  children: ReactNode;
+}) {
+  const styles = useStyles();
+  return (
+    <AppPressable
+      style={styles.row}
+      disabled={disabled}
+      onPress={() => onValueChange(!value)}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ checked: value, disabled: !!disabled }}
+    >
+      {children}
+      <AppSwitch
+        value={value}
+        disabled={disabled}
+        onValueChange={onValueChange}
+        accessibilityLabel={label}
+        accessibilityHint={hint}
+        accessibilityState={{ checked: value, disabled: !!disabled }}
+      />
+    </AppPressable>
+  );
+}
+
+/**
  * Per-festival mute for the current festival (GET/PUT /notifications/topics/:festivalId).
  * Renders nothing unless the user joined the current festival.
  */
@@ -78,8 +121,9 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
   const t = useTokens();
   const haptics = useHaptics();
   const prefs = useNotificationPrefsStore((s) => s.prefs);
+  const offlineMode = useUIStore((s) => s.offlineMode);
   const { festival, subs, error, setTopic } = useNotificationTopics();
-  useAnnounce(festival && subs === null && error ? "Couldn't load festival settings." : null);
+  useAnnounceIos(festival && subs === null && error ? "Couldn't load festival settings." : null);
 
   if (!festival) return null;
 
@@ -120,7 +164,14 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
           TOPIC_ROWS.map((r) => {
             const globalOff = !prefs[TOPIC_GLOBAL_KEY[r.key]];
             return (
-              <View key={r.key} style={styles.row}>
+              <ToggleRow
+                key={r.key}
+                label={`${r.title} for ${festival.name}`}
+                hint={globalOff ? TOPIC_OFF_HINT : undefined}
+                value={!globalOff && subs[r.key]}
+                disabled={globalOff || offlineMode}
+                onValueChange={(v) => onTopic(r.key, v)}
+              >
                 <View style={styles.rowIcon}>
                   <Ionicons name={r.icon} size={t.iconSize.action} color={t.colors.text.secondary} />
                 </View>
@@ -128,14 +179,7 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
                   <Text style={styles.rowTitle}>{r.title}</Text>
                   {globalOff ? <Text style={styles.rowHint}>{TOPIC_OFF_HINT}</Text> : null}
                 </View>
-                <AppSwitch
-                  value={!globalOff && subs[r.key]}
-                  disabled={globalOff}
-                  onValueChange={(v) => onTopic(r.key, v)}
-                  accessibilityLabel={`${r.title} for ${festival.name}`}
-                  accessibilityState={{ disabled: globalOff, checked: !globalOff && subs[r.key] }}
-                />
-              </View>
+              </ToggleRow>
             );
           })
         )}
@@ -153,6 +197,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
   const loaded = useNotificationPrefsStore((s) => s.loaded);
   const storeError = useNotificationPrefsStore((s) => s.error);
   const loadPrefs = useNotificationPrefsStore((s) => s.loadPrefs);
+  const offlineMode = useUIStore((s) => s.offlineMode);
   const updatePrefs = useNotificationPrefsStore((s) => s.updatePrefs);
   const [topicsAttempt, setTopicsAttempt] = useState(0);
   const [muted, setMuted] = useState<Set<NotificationBoolKey>>(new Set());
@@ -193,8 +238,8 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
     }
   }, [prefs.dndStart, prefs.dndEnd]);
 
-  useAnnounce(!loaded ? storeError : null);
-  useAnnounce(prefs.dndStart && startText !== '' && startText === endText ? "Start and end can't be the same." : null);
+  useAnnounceIos(!loaded ? storeError : null);
+  useAnnounceIos(prefs.dndStart && startText !== '' && startText === endText ? "Start and end can't be the same." : null);
 
   if (!user) return null;
 
@@ -225,7 +270,14 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
   const renderRow = (r: NotificationTypeRow) => {
     const value = prefs[r.key];
     return (
-      <View key={r.key} style={styles.row}>
+      <ToggleRow
+        key={r.key}
+        label={r.label}
+        hint={muted.has(r.key) ? `${r.hint} Muted in Android settings.` : r.hint}
+        value={value}
+        disabled={offlineMode}
+        onValueChange={(v) => set({ [r.key]: v })}
+      >
         <View style={styles.rowIcon}>
           <Ionicons name={ROW_ICONS[r.key]} size={t.iconSize.action} color={value ? t.colors.accent.aqua : t.colors.text.secondary} />
         </View>
@@ -234,13 +286,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
           <Text style={styles.rowHint}>{r.hint}</Text>
           {muted.has(r.key) ? <Text style={styles.mutedHint}>Muted in Android settings</Text> : null}
         </View>
-        <AppSwitch
-          value={value}
-          onValueChange={(v) => set({ [r.key]: v })}
-          accessibilityLabel={r.label}
-          accessibilityState={{ checked: value }}
-        />
-      </View>
+      </ToggleRow>
     );
   };
 
@@ -283,6 +329,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
 
   return (
     <>
+      {offlineMode ? <Text style={styles.groupCaption}>{NOTIFICATION_TOPIC_COPY.updateFailedOffline}</Text> : null}
       <SectionLabel>On this phone</SectionLabel>
       <Text style={styles.groupCaption}>Works offline. Push notifications not needed.</Text>
       <View style={styles.card}>
@@ -296,6 +343,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
               set({ mustSeeReminderMinutes: v === 'off' ? null : (Number(v) as 5 | 10 | 15 | 30 | 60) })
             }
             hint={NOTIFICATION_TOPIC_COPY.mustSeeHint}
+            editable={!offlineMode}
           />
         </View>
       </View>
@@ -312,7 +360,19 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
           <Text style={styles.alwaysOn}>{sosStatus}</Text>
         </View>
 
-        <View style={styles.row}>
+        <ToggleRow
+          label="Quiet hours"
+          hint={quietHint}
+          value={quietOn}
+          disabled={offlineMode}
+          onValueChange={(v) =>
+            set(
+              v
+                ? { dndStart: lastWindow.current.start, dndEnd: lastWindow.current.end }
+                : { dndStart: null, dndEnd: null },
+            )
+          }
+        >
           <View style={styles.rowIcon}>
             <Ionicons name="moon-outline" size={t.iconSize.action} color={quietOn ? t.colors.accent.aqua : t.colors.text.secondary} />
           </View>
@@ -320,19 +380,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
             <Text style={styles.rowTitle}>Quiet hours</Text>
             <Text style={styles.rowHint}>{quietHint}</Text>
           </View>
-          <AppSwitch
-            value={quietOn}
-            onValueChange={(v) =>
-              set(
-                v
-                  ? { dndStart: lastWindow.current.start, dndEnd: lastWindow.current.end }
-                  : { dndStart: null, dndEnd: null },
-              )
-            }
-            accessibilityLabel="Quiet hours"
-            accessibilityState={{ checked: quietOn }}
-          />
-        </View>
+        </ToggleRow>
 
         {quietOn ? (
           <View style={styles.quietEditor}>
@@ -344,9 +392,10 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
                   <AppPressable
                     key={p.id}
                     onPress={() => editWindow(p.start, p.end)}
+                    disabled={offlineMode}
                     style={[styles.chip, selected && styles.chipSelected]}
                     accessibilityRole="button"
-                    accessibilityState={{ selected }}
+                    accessibilityState={{ selected, disabled: offlineMode }}
                     accessibilityLabel={label}
                   >
                     {selected ? <Ionicons name="checkmark" size={t.iconSize.compact} color={t.colors.accent.aqua} /> : null}
@@ -361,6 +410,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
                   label="From"
                   value={startText}
                   options={timeOptions(startText)}
+                  editable={!offlineMode}
                   onSelect={(v) => editWindow(v, endText)}
                 />
               </View>
@@ -369,6 +419,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
                   label="To"
                   value={endText}
                   options={timeOptions(endText)}
+                  editable={!offlineMode}
                   onSelect={(v) => editWindow(startText, v)}
                 />
               </View>

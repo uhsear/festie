@@ -108,6 +108,7 @@ function SkeletonRows({ count }: { count: number }) {
 function FestivalTopicsSubsection({ onRetry }: { onRetry: () => void }) {
   const { toast } = useToast();
   const prefs = useNotificationPrefsStore((s) => s.prefs);
+  const offlineMode = useUIStore((s) => s.offlineMode);
   const { festival, subs, error, setTopic } = useNotificationTopics();
   if (!festival) return null;
 
@@ -118,7 +119,7 @@ function FestivalTopicsSubsection({ onRetry }: { onRetry: () => void }) {
 
   return (
     <div className="mt-3 pt-3 border-t border-border">
-      <h3 className="text-xs font-medium text-text-muted mb-1">Only for {festival.name}</h3>
+      <h4 className="text-xs font-medium text-text-muted mb-1">Only for {festival.name}</h4>
       <p className="text-xs text-text-muted mb-1">
         Turn one off to mute it for this festival only. The switches above apply to every festival.
       </p>
@@ -143,7 +144,7 @@ function FestivalTopicsSubsection({ onRetry }: { onRetry: () => void }) {
               ariaLabel={`${label} for ${festival.name}`}
               hint={globalOff ? 'Off for every festival' : undefined}
               checked={!globalOff && subs[topic]}
-              disabled={globalOff}
+              disabled={globalOff || offlineMode}
               onChange={(v) =>
                 setTopic(topic, v).catch(() => toast(useUIStore.getState().offlineMode ? NOTIFICATION_TOPIC_COPY.updateFailedOffline : NOTIFICATION_TOPIC_COPY.updateFailed, 'error'))
               }
@@ -155,7 +156,7 @@ function FestivalTopicsSubsection({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function QuietHoursEditor({ start, end }: { start: string; end: string }) {
+function QuietHoursEditor({ start, end, disabled }: { start: string; end: string; disabled?: boolean }) {
   const updatePrefs = usePrefsUpdater();
   const [from, setFrom] = useState(start);
   const [to, setTo] = useState(end);
@@ -168,6 +169,13 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
     setTo(end);
     setProblem(null);
   }, [start, end]);
+
+  // The cue stays for a moment, so a sighted user sees the save land.
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), 3000);
+    return () => clearTimeout(timer);
+  }, [saved]);
 
   const commit = (patch: { dndStart: string; dndEnd: string }) => {
     setSaved(false);
@@ -195,12 +203,13 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
               key={p.id}
               type="button"
               aria-pressed={active}
+              disabled={disabled}
               onClick={() => commit({ dndStart: p.start, dndEnd: p.end })}
               className={cn(
-                'min-h-11 px-3 rounded-full border text-xs inline-flex items-center gap-1',
+                'min-h-11 px-3 rounded-full border text-xs inline-flex items-center gap-1 disabled:opacity-60',
                 active
                   ? 'border-accent-aqua bg-[var(--color-aqua-a08)] text-text-primary'
-                  : 'border-border text-text-muted',
+                  : 'border-border-input text-text-muted',
               )}
             >
               {active ? <Check className="w-3.5 h-3.5 text-accent-aqua" aria-hidden="true" /> : null}
@@ -218,9 +227,11 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
             value={from}
             aria-invalid={problem ? true : undefined}
             aria-describedby={problem ? problemId : undefined}
+            disabled={disabled}
             onChange={(e) => {
               setFrom(e.target.value);
               setSaved(false);
+              if (isValidQuietWindow(e.target.value, to)) save(e.target.value, to);
             }}
             onBlur={() => save(from, to)}
             className="min-h-11 px-2 rounded border border-border-input bg-bg-card text-text-primary"
@@ -234,9 +245,11 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
             value={to}
             aria-invalid={problem ? true : undefined}
             aria-describedby={problem ? problemId : undefined}
+            disabled={disabled}
             onChange={(e) => {
               setTo(e.target.value);
               setSaved(false);
+              if (isValidQuietWindow(from, e.target.value)) save(from, e.target.value);
             }}
             onBlur={() => save(from, to)}
             className="min-h-11 px-2 rounded border border-border-input bg-bg-card text-text-primary"
@@ -248,8 +261,13 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
           {problem}
         </p>
       ) : null}
-      <p role="status" className="sr-only">
-        {saved ? 'Quiet hours saved' : ''}
+      <p role="status" className="text-xs text-text-secondary mt-1 min-h-4 inline-flex items-center gap-1">
+        {saved ? (
+          <>
+            <Check className="w-3.5 h-3.5 text-accent-aqua" aria-hidden="true" />
+            Quiet hours saved
+          </>
+        ) : null}
       </p>
     </div>
   );
@@ -281,7 +299,7 @@ function PushSubsection({ push }: { push: PushState }) {
       } else if (res === 'denied') {
         toast(NOTIFICATION_TOPIC_COPY.pushBlocked, 'error');
       } else {
-        toast('Permission prompt dismissed.', 'info');
+        toast(NOTIFICATION_TOPIC_COPY.pushDismissed, 'info');
       }
     } catch (e) {
       toastPushError(e, "Couldn't turn on notifications. Try again.");
@@ -337,8 +355,7 @@ function PushSubsection({ push }: { push: PushState }) {
       ) : !push.isSupported ? (
         push.unsupportedReason === 'ios-needs-install' ? (
           <p className="text-sm text-text-muted">
-            On iOS, notifications work only when Festie is installed to your Home Screen. Tap the{' '}
-            <span aria-hidden="true">Share</span> button in Safari and choose <strong>Add to Home Screen</strong>, then
+            On iOS, notifications work only when Festie is installed to your Home Screen. Tap the Share button in Safari and choose <strong>Add to Home Screen</strong>, then
             open Festie from the new icon to enable notifications.
           </p>
         ) : (
@@ -352,9 +369,6 @@ function PushSubsection({ push }: { push: PushState }) {
             <>
               <p className="text-sm text-text-muted">
                 {NOTIFICATION_TOPIC_COPY.pushPitch}
-              </p>
-              <p className="text-sm text-text-muted">
-                SOS alerts from your crew always come through, even when other alerts are muted.
               </p>
               <Button variant="secondary" fullWidth isLoading={pushBusy} onClick={handleDisablePush} className="min-h-[44px]">
                 Turn off notifications
@@ -373,7 +387,7 @@ function PushSubsection({ push }: { push: PushState }) {
         </>
       ) : push.permission === 'denied' ? (
         <p className="text-sm text-text-muted">
-          Permission blocked. Re-enable in your browser's site settings (lock icon in the address bar) and reload.
+          {NOTIFICATION_TOPIC_COPY.pushBlocked}
         </p>
       ) : (
         <>
@@ -401,7 +415,8 @@ type MustSeeMinutes = 5 | 10 | 15 | 30 | 60;
 function PrefsSubsection({ push }: { push: PushState }) {
   const prefs = useNotificationPrefsStore((s) => s.prefs);
   const loaded = useNotificationPrefsStore((s) => s.loaded);
-    const error = useNotificationPrefsStore((s) => s.error);
+  const error = useNotificationPrefsStore((s) => s.error);
+  const offlineMode = useUIStore((s) => s.offlineMode);
   const loadPrefs = useNotificationPrefsStore((s) => s.loadPrefs);
   const updatePrefs = usePrefsUpdater();
   // Remounting the festival subsection re-runs its topics request.
@@ -453,6 +468,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
         </Button>
       ) : (
         <>
+          {offlineMode ? <p className="text-xs text-text-muted mb-1">{NOTIFICATION_TOPIC_COPY.updateFailedOffline}</p> : null}
           {visibleNotificationRows().map((row) => (
             <div key={row.key}>
               <Toggle
@@ -460,6 +476,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
                 hint={row.hint}
                 warning={row.key === 'setReminders' && reminderNeedsPush ? 'Needs notifications on in this browser.' : undefined}
                 checked={prefs[row.key]}
+                disabled={offlineMode}
                 onChange={(v) => void updatePrefs({ [row.key]: v })}
               />
               {row.key === 'setReminders' ? (
@@ -471,12 +488,13 @@ function PrefsSubsection({ push }: { push: PushState }) {
                   <select
                     id="must-see-reminder"
                     value={prefs.mustSeeReminderMinutes ?? ''}
+                    disabled={offlineMode}
                     onChange={(e) =>
                       void updatePrefs({
                         mustSeeReminderMinutes: e.target.value === '' ? null : (Number(e.target.value) as MustSeeMinutes),
                       })
                     }
-                    className="min-h-11 px-2 rounded border border-border-input focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua bg-bg-card text-sm text-text-primary"
+                    className="min-h-11 px-2 rounded border border-border-input focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua bg-bg-card text-sm text-text-primary disabled:opacity-60"
                   >
                     {MUST_SEE_REMINDER_OPTIONS.map((v) => (
                       <option key={v ?? 'off'} value={v ?? ''}>
@@ -488,15 +506,20 @@ function PrefsSubsection({ push }: { push: PushState }) {
               ) : null}
             </div>
           ))}
+          <div className="flex items-center justify-between gap-3 py-2">
+            <span className="block text-sm text-text-primary">SOS from your crew</span>
+            <span className="text-xs text-text-muted">{push.subscribed ? 'Always on' : 'Needs notifications on in this browser'}</span>
+          </div>
           <Toggle
             label="Quiet hours"
             hint={quietHint}
             checked={quietOn}
+            disabled={offlineMode}
             onChange={(v) =>
               void updatePrefs(v ? { dndStart: win.start, dndEnd: win.end } : { dndStart: null, dndEnd: null })
             }
           />
-          {quietOn ? <QuietHoursEditor start={win.start} end={win.end} /> : null}
+          {quietOn ? <QuietHoursEditor start={win.start} end={win.end} disabled={offlineMode} /> : null}
         </>
       )}
       {/* A failed save is toasted by usePrefsUpdater; the inline line is only for a load that never arrived. */}

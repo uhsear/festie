@@ -79,9 +79,14 @@ export function isValidQuietWindow(start: string, end: string): boolean {
 
 export const MUST_SEE_REMINDER_OPTIONS: readonly (5 | 10 | 15 | 30 | 60 | null)[] = [null, 5, 10, 15, 30, 60];
 
+/** A reminder lead time as people say it: 60 is "1 hour", the rest "N min". */
+export function formatReminderLead(minutes: number): string {
+  return minutes === 60 ? '1 hour' : `${minutes} min`;
+}
+
 export function mustSeeOptionLabel(v: number | null): string {
   if (v === null) return 'Off';
-  return v === 60 ? '1 hour before' : `${v} min before`;
+  return `${formatReminderLead(v)} before`;
 }
 
 /** Which global preference a per-festival topic mute overrides. */

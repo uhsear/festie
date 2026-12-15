@@ -8,6 +8,7 @@ import {
   buildReminderPlan,
   diffReminderPlan,
   effectiveReminders,
+  formatReminderLead,
   MAX_LOCAL_REMINDERS,
   resolveFestivalTimeZone,
   soonestReminders,
@@ -175,7 +176,7 @@ const SNOOZE_MS = 5 * 60_000;
 
 /** One title for the first reminder and its snooze, so the copy cannot drift. */
 export function reminderTitle(name: string, minutes: number, startLabel?: string): string {
-  if (minutes > 0) return `${name} in ${minutes} min`;
+  if (minutes > 0) return `${name} in ${formatReminderLead(minutes)}`;
   return startLabel ? `${name} started at ${startLabel}` : `${name} has started`;
 }
 
