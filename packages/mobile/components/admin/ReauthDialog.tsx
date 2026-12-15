@@ -100,7 +100,7 @@ function ProviderReauthDialog({
   const usable = reauthProvidersFor(linked ?? [], Platform.OS);
   const label = usable.map((p) => PROVIDER_COPY.providerLabel[p]).join(' or ');
   return (
-    <DialogShell visible={linked !== null} onClose={() => onResult(null)} cardStyle={styles.card}>
+    <DialogShell visible={linked !== null} onClose={() => onResult(null)} cardStyle={styles.card} contentStyle={styles.content} scroll>
       <Text style={styles.title} accessibilityRole="header">
         {REAUTH_COPY.title}
       </Text>
@@ -155,7 +155,7 @@ function ReauthDialog({ visible, password, onChangePassword, onConfirm, onCancel
   const canConfirm = password.length > 0;
 
   return (
-    <DialogShell visible={visible} onClose={onCancel} cardStyle={styles.card}>
+    <DialogShell visible={visible} onClose={onCancel} cardStyle={styles.card} contentStyle={styles.content} scroll>
       <Text style={styles.title} accessibilityRole="header">
         {REAUTH_COPY.title}
       </Text>
@@ -203,6 +203,8 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.light,
     padding: t.spacing[5],
+  },
+  content: {
     gap: t.spacing[3],
   },
   title: {
