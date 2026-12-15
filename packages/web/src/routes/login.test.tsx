@@ -228,6 +228,7 @@ describe('LoginPage', () => {
     mockSearch = { reset: true };
     render(<LoginPage />);
     expect(screen.getByRole('status')).toHaveTextContent('Password changed. Sign in with your new password.');
+    expect(mockNavigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/login', replace: true }));
   });
 
   it('hides the password-changed message otherwise', () => {

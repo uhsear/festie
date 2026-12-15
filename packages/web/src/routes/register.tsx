@@ -134,7 +134,12 @@ function RegisterPageInner() {
           <Input
             id={FIELD_IDS.username}
             label="Username"
+            name="username"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-required="true"
             maxLength={30}
             value={username}
             onChange={(e) => {
@@ -156,7 +161,12 @@ function RegisterPageInner() {
             label={AUTH_COPY.emailLabel}
             type="email"
             helperText={AUTH_COPY.emailHint}
+            name="email"
             autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-required="true"
             maxLength={254}
             value={email}
             onChange={(e) => {
@@ -173,7 +183,9 @@ function RegisterPageInner() {
             id={FIELD_IDS.password}
             label="Password"
             isPassword
+            name="password"
             autoComplete="new-password"
+            aria-required="true"
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
@@ -191,6 +203,8 @@ function RegisterPageInner() {
             id={FIELD_IDS.dateOfBirth}
             label="Date of birth"
             type="date"
+            name="dateOfBirth"
+            aria-required="true"
             max={todayIso()}
             helperText={AUTH_COPY.dobHint}
             value={dateOfBirth}

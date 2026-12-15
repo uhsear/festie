@@ -16,11 +16,12 @@ vi.mock('@festie/shared/services/oauth', async () => {
 });
 
 const mockToast = vi.fn();
+const mockLoadScript = vi.fn((_src: string) => Promise.resolve());
 vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: mockToast }) }));
 vi.mock('../../lib/providerScripts', () => ({
   GOOGLE_GSI_SRC: 'g',
   APPLE_JS_SRC: 'a',
-  loadScript: () => Promise.resolve(),
+  loadScript: (src: string) => mockLoadScript(src),
 }));
 
 import ProviderButtons from './ProviderButtons';
@@ -202,6 +203,16 @@ describe('ProviderButtons', () => {
     expect(await screen.findByRole('button', { name: 'Link Apple' })).toBeInTheDocument();
     expect(screen.getByLabelText('Link Google')).toBeInTheDocument();
     expect(screen.queryByText(/Continue with/)).toBeNull();
+  });
+
+  it('hides the Apple button without an error when its script is blocked', async () => {
+    mockGetProviders.mockResolvedValue({ google: null, apple });
+    mockLoadScript.mockImplementation((src: string) => (src === 'a' ? Promise.reject(new Error('blocked')) : Promise.resolve()));
+    renderButtons();
+    await waitFor(() => expect(mockLoadScript).toHaveBeenCalledWith('a'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Continue with Apple' })).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+    mockLoadScript.mockImplementation(() => Promise.resolve());
   });
 
   it('shows nothing when the Apple popup is closed', async () => {
