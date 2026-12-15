@@ -94,7 +94,7 @@ describe('RegisterPage', () => {
   it('shows the strength meter as the password is typed', async () => {
     const user = userEvent.setup();
     render(<RegisterPage />);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
     await user.type(screen.getByLabelText('Password'), 'Abcdefgh1!');
     expect(screen.getByRole('status')).toHaveTextContent('Password strength: Strong');
   });
