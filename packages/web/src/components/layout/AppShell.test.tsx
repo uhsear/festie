@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, act, waitFor } from '@testing-library/react';
+import { render, screen, act, waitFor, fireEvent } from '@testing-library/react';
 import { useFestivalModeStore } from '@festie/shared';
 
 // Mock all external dependencies to keep this a unit test on AppShell's
@@ -176,6 +176,9 @@ describe('AppShell', () => {
     const skipLink = screen.getByText('Skip to main content');
     expect(skipLink).toBeInTheDocument();
     expect(skipLink).toHaveAttribute('href', '#main-content');
+    // Default navigation would add #main-content to the URL and a dead Back step.
+    expect(fireEvent.click(skipLink)).toBe(false);
+    expect(document.getElementById('main-content')).toHaveFocus();
   });
 
   it('renders a polite route announcer region', () => {
