@@ -27,7 +27,7 @@ describe('Map tab SOS FAB and empty states', () => {
 
   it('guards a double raise with a ref and confirms a sent SOS with a toast', () => {
     expect(hook).toContain('inFlight.current');
-    expect(hook).toContain("showToast('SOS sent to your crew', { kind: 'success' })");
+    expect(hook).toContain("showToast('SOS sent. Adding your location…', { kind: 'success' })");
     expect(hook).toContain('SOS sent without your location');
     expect(hook).toContain("'SOS not sent'");
   });
