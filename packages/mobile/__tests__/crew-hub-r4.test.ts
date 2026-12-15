@@ -7,9 +7,9 @@ describe('crew hub design sweep round 4', () => {
     expect(form).toContain('setError(null)');
   });
 
-  it('labels the join field with its visible text (R4-76)', () => {
+  it('names the join field by its visible label, apart from the Join button (R4-76, R6-64)', () => {
     const view = read('components/crew/CrewNoCrewView.tsx');
-    expect(view).toContain('accessibilityLabel="Join with code"');
+    expect(view).toContain('accessibilityLabel="Invite code or link"');
     expect(view).not.toContain('accessibilityLabel="Invite code"');
   });
 

@@ -5,5 +5,5 @@ type Props = ComponentProps<typeof TextField> & { label: string };
 
 /** The field for the five auth screens: a TextField that always carries a visible label. */
 export default function AuthField(props: Props) {
-  return <TextField {...props} />;
+  return <TextField placeholder={undefined} {...props} />;
 }
