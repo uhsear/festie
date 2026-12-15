@@ -1,7 +1,7 @@
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GHOST_ROWS, resolveGhostToken, type GhostRow as GhostRowModel, type GhostRowKind } from '@festie/shared/constants/ghostRows';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { MAX_FONT_SCALE, makeStyles, typeStyle, useLargeText, useTokens } from '../hooks/useTokens';
 
 const GLYPH: Record<GhostRowModel['glyph'], keyof typeof Ionicons.glyphMap> = {
   music: 'musical-notes-outline',
@@ -14,6 +14,7 @@ export default function GhostRow({ kind }: { kind: GhostRowKind }) {
   const row = GHOST_ROWS[kind];
   const styles = useStyles();
   const t = useTokens();
+  const largeText = useLargeText();
   const border = resolveGhostToken(t.colors, row.tokens.border);
   const ink = resolveGhostToken(t.colors, row.tokens.text);
   return (
@@ -25,12 +26,16 @@ export default function GhostRow({ kind }: { kind: GhostRowKind }) {
     >
       <Ionicons name={GLYPH[row.glyph]} size={t.iconSize.md} color={resolveGhostToken(t.colors, row.tokens.glyph)} />
       <View style={styles.text}>
-        <Text style={[styles.title, { color: ink }]} numberOfLines={1}>{row.title}</Text>
-        <Text style={[styles.detail, { color: ink }]} numberOfLines={1}>{row.detail}</Text>
+        <Text style={[styles.title, { color: ink }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>{row.title}</Text>
+        <Text style={[styles.detail, { color: ink }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>{row.detail}</Text>
       </View>
-      {row.pills.map((label) => (
-        <Text key={label} style={[styles.pill, { color: ink, borderColor: border }]}>{label}</Text>
-      ))}
+      {largeText
+        ? null
+        : row.pills.map((label) => (
+            <Text key={label} style={[styles.pill, { color: ink, borderColor: border }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {label}
+            </Text>
+          ))}
     </View>
   );
 }
@@ -40,7 +45,9 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[3],
-    alignSelf: 'stretch',
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 320,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderRadius: t.radii.default,

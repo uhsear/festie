@@ -29,7 +29,7 @@ export default function DialogShell({ visible, onClose, cardStyle, keyboardAvoid
       {/* A sibling backdrop avoids Pressable grouping the entire dialog into
           one screen-reader target. */}
       <Pressable style={styles.backdrop} onPress={onClose} accessible={false} />
-      <View style={[styles.cap, cardStyle]} accessibilityViewIsModal>
+      <View style={[styles.cap, cardStyle]} accessibilityViewIsModal onAccessibilityEscape={onClose}>
         {scroll ? (
           <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={contentStyle}>
             {children}

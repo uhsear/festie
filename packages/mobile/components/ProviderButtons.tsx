@@ -76,6 +76,7 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
 
   // accessibilityLiveRegion is Android-only, so tell VoiceOver about a failure directly.
   useAnnounceIos(error);
+  useAnnounceIos(loadFailed ? PROVIDER_COPY.loadFailed : null);
 
   useEffect(() => {
     let live = true;
