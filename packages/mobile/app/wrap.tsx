@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { View, Text, ScrollView, FlatList, TouchableOpacity, ActivityIndicator, Share, useWindowDimensions, type HostInstance, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
+import { View, Text, ScrollView, FlatList, ActivityIndicator, Share, useWindowDimensions, type HostInstance, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
 import { makeStyles, typeStyle, typeScaleCap, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import AppSwitch from '../components/AppSwitch';
+import AppPressable from '../components/AppPressable';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { RATING_IONICON } from '../lib/ratingIcon';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
@@ -173,7 +174,7 @@ export default function WrapScreen() {
   // One fixed position above both views, so a switch keeps the tab (and screen-reader focus) where it is.
   const tabBarEl = (
     <View style={styles.tabBar} accessibilityRole="tablist">
-      <TouchableOpacity
+      <AppPressable
         style={[styles.tab, tab === 'me' && styles.tabActive]}
         onPress={() => setTab('me')}
         accessibilityRole="tab"
@@ -182,8 +183,8 @@ export default function WrapScreen() {
         <Text style={[styles.tabText, tab === 'me' && styles.tabTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {WRAP_TAB_LABELS.me}
         </Text>
-      </TouchableOpacity>
-      <TouchableOpacity
+      </AppPressable>
+      <AppPressable
         style={[styles.tab, tab === 'crew' && styles.tabActive]}
         onPress={() => setTab('crew')}
         accessibilityRole="tab"
@@ -195,7 +196,7 @@ export default function WrapScreen() {
         >
           {WRAP_TAB_LABELS.crew}
         </Text>
-      </TouchableOpacity>
+      </AppPressable>
     </View>
   );
 
@@ -297,7 +298,7 @@ export default function WrapScreen() {
           />
           <View style={[styles.dots, styles.posterInset]}>
             {cards.map((c, i) => (
-              <TouchableOpacity
+              <AppPressable
                 key={c.kind}
                 onPress={() => goToCard(i)}
                 style={styles.dotTarget}
@@ -306,11 +307,11 @@ export default function WrapScreen() {
                 accessibilityState={{ selected: i === cardIndex }}
               >
                 <View style={[styles.dot, i === cardIndex && styles.dotActive]} />
-              </TouchableOpacity>
+              </AppPressable>
             ))}
           </View>
           {reachedEnd ? <ConfettiBurst /> : null}
-          <TouchableOpacity
+          <AppPressable
             style={[styles.shareButton, styles.posterInset, sharing && styles.shareButtonBusy]}
             onPress={() => void handleShare()}
             disabled={sharing}
@@ -325,11 +326,11 @@ export default function WrapScreen() {
               <Ionicons name="share-social-outline" size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
             )}
             <Text style={styles.shareButtonText}>{sharing ? 'Preparing…' : 'Share this card'}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
 
         {username ? (
-          <TouchableOpacity
+          <AppPressable
             style={styles.handleRow}
             onPress={() => setShowHandle(!showHandle)}
             activeOpacity={0.7}
@@ -341,31 +342,31 @@ export default function WrapScreen() {
               {handleText}
             </Text>
             <AppSwitch value={showHandle} onValueChange={setShowHandle} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
 
         {toRate > 0 ? (
           <View style={styles.momentCard}>
             <Text style={styles.superValue}>{`${toRate} ${toRate === 1 ? 'set' : 'sets'} still to rate`}</Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={() => router.push({ pathname: '/rate', params: { festival: festivalId } })}
               style={styles.momentLink}
               accessibilityRole="button"
               accessibilityLabel="Rate your night"
             >
               <Text style={styles.momentLinkText}>Rate your night</Text>
-            </TouchableOpacity>
+            </AppPressable>
           </View>
         ) : null}
 
-        <TouchableOpacity
+        <AppPressable
           onPress={() => router.push({ pathname: '/caught', params: { festival: festivalId } })}
           style={styles.momentLink}
           accessibilityRole="link"
           accessibilityLabel="What you caught"
         >
           <Text style={styles.momentLinkText}>What you caught</Text>
-        </TouchableOpacity>
+        </AppPressable>
 
         <Hero {...hero} />
 
@@ -871,7 +872,7 @@ function CrewWrapTab({
 
         {hasData ? (
           <View style={styles.shareBlock}>
-            <TouchableOpacity
+            <AppPressable
               style={styles.moneySwitchRow}
               onPress={() => setShowMoney((v) => !v)}
               activeOpacity={0.7}
@@ -885,11 +886,11 @@ function CrewWrapTab({
                 <Text style={styles.moneySwitchHint}>{MONEY_HINT}</Text>
               </View>
               <AppSwitch value={showMoney} onValueChange={setShowMoney} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
-            </TouchableOpacity>
+            </AppPressable>
             <PosterPreview>
               <CrewWrapPoster crewName={crewName} festivalName={festivalName} wrap={wrap} showMoney={showMoney} byline={byline} />
             </PosterPreview>
-            <TouchableOpacity
+            <AppPressable
               style={[styles.shareButton, sharing && styles.shareButtonBusy]}
               onPress={() => void handleShare()}
               disabled={sharing}
@@ -904,7 +905,7 @@ function CrewWrapTab({
                 <Ionicons name="share-social-outline" size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
               )}
               <Text style={styles.shareButtonText}>{sharing ? 'Preparing…' : 'Share Crew Wrap'}</Text>
-            </TouchableOpacity>
+            </AppPressable>
           </View>
         ) : null}
 

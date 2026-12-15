@@ -6,7 +6,7 @@ const norm = (p: string) => read(p).replace(/\r\n/g, '\n');
 const screens = ['app/(auth)/login.tsx', 'app/(auth)/register.tsx', 'app/(auth)/forgot-password.tsx', 'app/(auth)/complete-signup.tsx', 'app/reset-password.tsx'];
 
 describe('AuthField', () => {
-  const field = norm('components/AuthField.tsx');
+  const field = norm('components/TextField.tsx');
   it('uses the 3:1 input border, not border.default', () => {
     expect(field).toContain('border.input');
     expect(field).not.toContain('border.default');

@@ -3,14 +3,13 @@
 import { read } from './read-source';
 
 const FIELD_STYLES: Record<string, string[]> = {
-  'components/AuthField.tsx': ['input', 'row'],
+  'components/TextField.tsx': ['input', 'row'],
   'app/(auth)/register.tsx': ['dobPressable'],
   'app/(auth)/complete-signup.tsx': ['input', 'dobPressable'],
   'components/admin/AdminFields.tsx': ['input'],
   'components/CreateCrewForm.tsx': ['input'],
   'components/AccountDisplayNameSection.tsx': ['inputWrap'],
   'components/picks/styles.ts': ['searchRow'],
-  'components/CrewPolls.tsx': ['input'],
   'components/CrewPacking.tsx': ['input'],
   'components/AccountPasswordSection.tsx': ['input'],
   'components/AccountPaymentHandlesSection.tsx': ['inputWrap'],

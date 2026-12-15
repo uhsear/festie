@@ -6,7 +6,7 @@ const norm = (p: string) => read(p).replace(/\r\n/g, '\n');
 
 describe('r5 auth', () => {
   it('AuthField lists the invalid style after the focused one so red wins', () => {
-    expect(norm('components/AuthField.tsx')).toContain('[focused && styles.focused, isInvalid && styles.invalid]');
+    expect(norm('components/TextField.tsx')).toContain('[focused && styles.focused, isInvalid && styles.invalid]');
   });
   it('register announces field errors on iOS', () => {
     expect(norm('app/(auth)/register.tsx')).toMatch(/useAnnounceIos\(error \?\? errors\.username[^)]*errors\.tosAccepted\)/);

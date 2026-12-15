@@ -1,0 +1,35 @@
+import { describe, it, expect } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { read } from './read-source';
+
+const norm = (file: string) => read(file).replace(/\s+/g, ' ');
+
+describe('design sweep r6 mobile controls', () => {
+  it('TextField carries the field logic and AuthField only wraps it', () => {
+    expect(norm('components/TextField.tsx')).toContain('label?: string');
+    expect(norm('components/TextField.tsx')).toContain('multiline && styles.multiline');
+    expect(read('components/AuthField.tsx')).toContain('<TextField {...props} />');
+    expect(read('components/CrewPolls.tsx')).not.toContain('<TextInput');
+  });
+  it('delete-account button is a shared danger Button that keeps its name while busy', () => {
+    const src = norm('components/AccountDangerSection.tsx');
+    expect(src).toContain('variant="danger" icon="trash" loading={submitting}');
+    expect(src).toContain('const submitBlocked');
+  });
+  it('DangerOutlineButton cannot be overridden by caller state and names itself while busy', () => {
+    const src = norm('components/DangerOutlineButton.tsx');
+    expect(src.indexOf('{...rest}')).toBeLessThan(src.indexOf('disabled={off}'));
+    expect(src).toContain('loadingLabel ?? label');
+  });
+  it('TouchableOpacity is linted, and the legacy list only names files that still import it', () => {
+    expect(read('eslint.config.js')).toContain("importNames: ['TouchableOpacity']");
+    const { files } = JSON.parse(read('touchable-legacy.allowlist.json')) as { files: string[] };
+    const root = join(__dirname, '..');
+    for (const f of files) {
+      expect(existsSync(join(root, f)), f).toBe(true);
+      expect(readFileSync(join(root, f), 'utf8'), f).toContain('TouchableOpacity');
+    }
+    expect(read('app/wrap.tsx')).not.toContain('TouchableOpacity');
+  });
+});

@@ -4,7 +4,7 @@ import { read } from './read-source';
 
 const norm = (p: string) => read(p).replace(/\r\n/g, '\n');
 
-describe.each(['components/AuthField.tsx', 'components/ProviderButtons.tsx', 'components/admin/AdminFields.tsx'])('%s', (name) => {
+describe.each(['components/TextField.tsx', 'components/ProviderButtons.tsx', 'components/admin/AdminFields.tsx'])('%s', (name) => {
   it('uses AppPressable, not TouchableOpacity', () => {
     const src = norm(name);
     expect(src).not.toContain('TouchableOpacity');
@@ -14,7 +14,7 @@ describe.each(['components/AuthField.tsx', 'components/ProviderButtons.tsx', 'co
 
 describe('AuthField error line', () => {
   it('is 14px label type with a positive top margin', () => {
-    const src = norm('components/AuthField.tsx');
+    const src = norm('components/TextField.tsx');
     expect(src).toMatch(/error: \{ \.\.\.typeStyle\('label'\)/);
     expect(src).not.toMatch(/marginTop: -t\.spacing/);
   });

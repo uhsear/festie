@@ -7,7 +7,7 @@ describe('account settings a11y and offline states', () => {
     const src = read('components/AccountDangerSection.tsx');
     expect(src).toContain("const submitBlocked = submitting || offlineMode || identitiesStatus === 'loading' || crewsBlocked;");
     expect(src).toContain('disabled={submitBlocked}');
-    expect(src).toContain('accessibilityState={{ disabled: submitBlocked, busy: submitting }}');
+    expect(src).toMatch(/variant="danger"\s+icon="trash"\s+loading=\{submitting\}/);
   });
 
   it('shows disabled state and labels loading on the devices section', () => {
