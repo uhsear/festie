@@ -14,6 +14,11 @@ describe('ConfirmDialog busy', () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
+  it('disables the header Close button while busy', () => {
+    render(<ConfirmDialog open onOpenChange={vi.fn()} title="Delete" onConfirm={() => {}} busy />);
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+  });
+
   it('closes on Escape when idle', async () => {
     const onOpenChange = vi.fn();
     render(<ConfirmDialog open onOpenChange={onOpenChange} title="Delete" onConfirm={() => {}} />);
