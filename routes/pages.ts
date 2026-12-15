@@ -135,7 +135,7 @@ export default function createPageRoutes(deps: RouteDeps) {
       let png = cached && cached.expires > Date.now() && cached.version === version ? cached.png : undefined;
       if (!png) {
         const days = festival.days || [];
-        const svg = buildFestivalOgSvg({
+        const svg = await buildFestivalOgSvg({
           festivalName: festival.name,
           dateRange: festivalDateRange(festival),
           location: festival.location || '',
