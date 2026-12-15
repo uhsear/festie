@@ -164,12 +164,12 @@ export function buildIcsEventsFromPicks(festival: any, profile: any, origin: str
     const dateStr = set.date.replace(/-/g, '');
     const priority = picks[set.id] || '';
     const note = notes[set.id] || '';
-    const description = [priority && `Priority: ${PRIORITY_LABELS[priority] ?? priority}`, note, `https://${origin}/set/${set.id}`]
+    const description = [[festival.name, priority && (PRIORITY_LABELS[priority] ?? priority)].filter(Boolean).join(' · '), note, `https://${origin}/set/${set.id}`]
       .filter(Boolean)
       .join('\n');
     const base = {
       uid: `${set.id}-${festival.id}@${origin}`,
-      location: stage ? stage.name + (festival.location ? ' - ' + festival.location : '') : festival.location || undefined,
+      location: stage ? stage.name + (festival.location ? ' - ' + festival.location : '') : festival.location || festival.name || undefined,
       description: description || undefined,
     };
 

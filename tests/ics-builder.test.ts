@@ -15,6 +15,7 @@ import { buildIcsEventsFromPicks, buildVCalendar } from '../lib/helpers/ics-buil
 function makeFestival(overrides: any = {}) {
   return {
     id: 'fest-1',
+    name: 'Fest',
     location: 'Testville',
     stages: [{ id: 'main', name: 'Main Stage' }],
     days: [
@@ -51,7 +52,7 @@ describe('buildIcsEventsFromPicks description separator', () => {
     const event = events[0]!;
     assert.equal(
       event.description,
-      'Priority: Must See\nFront row, bring earplugs\nhttps://festie.us/set/set-a',
+      'Fest · Must See\nFront row, bring earplugs\nhttps://festie.us/set/set-a',
       'separator must be a real newline character so escIcs escapes it exactly once',
     );
   });
@@ -67,7 +68,7 @@ describe('buildIcsEventsFromPicks description separator', () => {
     const descLine = ics.split('\r\n').find((l: string) => l.startsWith('DESCRIPTION:'));
     assert.equal(
       descLine,
-      'DESCRIPTION:Priority: Must See\\nFront row\\, bring earplugs\\nhttps://festie.',
+      'DESCRIPTION:Fest · Must See\\nFront row\\, bring earplugs\\nhttps://festie.us',
       'a calendar client must see one \\n line-break escape, not a literal \\\\n backslash-n',
     );
   });
@@ -147,8 +148,8 @@ describe('buildIcsEventsFromPicks event rules', () => {
       [set({}), set({ id: 'set-b', artist: 'Beta' })],
       { picks: { 'set-a': 'want-to-see', 'set-b': 'maybe' } },
     );
-    assert.equal(events[0].description, 'Priority: Want to See\nhttps://festie.us/set/set-a');
-    assert.equal(events[1].description, 'Priority: Maybe\nhttps://festie.us/set/set-b');
+    assert.equal(events[0].description, 'Fest · Want to See\nhttps://festie.us/set/set-a');
+    assert.equal(events[1].description, 'Fest · Maybe\nhttps://festie.us/set/set-b');
   });
 });
 
