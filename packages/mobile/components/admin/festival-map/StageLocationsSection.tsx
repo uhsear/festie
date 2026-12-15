@@ -1,28 +1,37 @@
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import SectionLabel from '../../SectionLabel';
+import { LabeledTextInput } from '..';
 import { useTokens } from '../../../hooks/useTokens';
 import type { Dispatch, SetStateAction } from 'react';
 import { useStyles } from './styles';
 import type { ArmedTarget, StageEdit } from './types';
 
 interface StageLocationsSectionProps {
+  applyStageText: (stageId: string) => void;
   armStage: (stageId: string) => void;
   armed: ArmedTarget;
   clearStagePin: (stageId: string) => void;
   goToFestivalEditor: () => void;
   setShowLeaveConfirm: Dispatch<SetStateAction<boolean>>;
+  setStageText: (stageId: string, text: string) => void;
+  stageErrors: Record<string, string>;
   stages: StageEdit[];
+  stageText: Record<string, string>;
   touched: boolean;
 }
 
 export default function StageLocationsSection({
+  applyStageText,
   armStage,
   armed,
   clearStagePin,
   goToFestivalEditor,
   setShowLeaveConfirm,
+  setStageText,
+  stageErrors,
   stages,
+  stageText,
   touched,
 }: StageLocationsSectionProps) {
   const styles = useStyles();
@@ -49,7 +58,8 @@ export default function StageLocationsSection({
             const pinned = typeof stage.latitude === 'number' && typeof stage.longitude === 'number';
             const isArmed = armed?.kind === 'stage' && armed.stageId === stage.id;
             return (
-              <View key={stage.id} style={styles.stageRow}>
+              <View key={stage.id} style={styles.stageGroup}>
+              <View style={styles.stageRow}>
                 <View style={[styles.swatch, { backgroundColor: stage.color }]} />
                 <View style={styles.stageBody}>
                   <Text style={styles.stageName} numberOfLines={1}>
@@ -86,6 +96,29 @@ export default function StageLocationsSection({
                     {isArmed ? 'Cancel' : pinned ? 'Move' : 'Set'}
                   </Text>
                 </TouchableOpacity>
+              </View>
+              <LabeledTextInput
+                label={`${stage.name || 'Stage'} coordinates`}
+                value={stageText[stage.id] ?? ''}
+                onChangeText={(v) => setStageText(stage.id, v)}
+                placeholder="Latitude, longitude"
+                autoCapitalize="none"
+                error={stageErrors[stage.id] || null}
+              />
+              <TouchableOpacity
+                onPress={() => applyStageText(stage.id)}
+                disabled={(stageText[stage.id] ?? '').trim() === ''}
+                style={[
+                  styles.armBtn,
+                  styles.zoneStartBtn,
+                  (stageText[stage.id] ?? '').trim() === '' ? styles.btnDisabled : null,
+                ]}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`Use these coordinates for ${stage.name || 'stage'}`}
+              >
+                <Text style={styles.armBtnText}>Use</Text>
+              </TouchableOpacity>
               </View>
             );
           })

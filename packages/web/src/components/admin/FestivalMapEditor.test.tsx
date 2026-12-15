@@ -53,6 +53,7 @@ async function renderEditor(props: Partial<React.ComponentProps<typeof FestivalM
 }
 
 type SavedPayload = {
+  stages: Array<{ latitude: number | null; longitude: number | null }>;
   latitude?: number;
   longitude?: number;
   mapConfig: {
@@ -87,6 +88,21 @@ describe('FestivalMapEditor', () => {
     fireEvent.change(screen.getByLabelText('Venue coordinates'), { target: { value: 'Orlando' } });
     fireEvent.click(screen.getByText('Use'));
     expect(screen.getByText('Use latitude, longitude. For example: 28.53834, -81.37923')).toBeTruthy();
+  });
+
+  it('pins a stage from typed coordinates and rejects bad text', async () => {
+    await renderEditor();
+    const input = screen.getByLabelText('Main coordinates');
+    fireEvent.change(input, { target: { value: 'Orlando' } });
+    fireEvent.click(screen.getByText('Apply'));
+    expect(screen.getByText('Use latitude, longitude. For example: 28.53834, -81.37923')).toBeTruthy();
+    fireEvent.change(input, { target: { value: '28.5, -81.3' } });
+    expect(screen.queryByText('Use latitude, longitude. For example: 28.53834, -81.37923')).toBeNull();
+    fireEvent.click(screen.getByText('Apply'));
+    expect(screen.getByText('28.50000, -81.30000')).toBeTruthy();
+    fireEvent.click(screen.getByText('Save map'));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(savedPayload().stages[0]).toMatchObject({ latitude: 28.5, longitude: -81.3 });
   });
 
   it('a save without a venue change sends neither key', async () => {

@@ -37,7 +37,7 @@ export default function MapAmenitiesPanel({
     <input
       type="text"
       aria-label="Amenity label (optional)"
-      placeholder="Label (optional) — e.g. North water station"
+      placeholder="Label (optional), for example North water station"
       value={amenityLabel}
       onChange={(e) => onLabelChange(e.target.value)}
       className="w-full px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
@@ -76,7 +76,7 @@ export default function MapAmenitiesPanel({
         {amenityFeatures.map((f) => {
           const { glyph, color } = amenityGlyph(f.properties.amenityType);
           return (
-            <div key={f.properties.id} className="flex items-center gap-2">
+            <div key={f.properties.id} className="flex flex-wrap items-center gap-2">
               <span
                 className="w-6 h-6 rounded-full flex-center text-[length:var(--font-size-14)] leading-none border border-white shrink-0"
                 style={{ backgroundColor: color }}

@@ -18,6 +18,8 @@ import { zoneDrawHint } from './zoneDrawing';
 interface MapAuthoringPaneProps {
   amenityFeatures: { type: "Feature"; geometry: { type: "Point"; coordinates: [number, number]; }; properties: { id: string; amenityType: AmenityType; label: string; }; }[];
   armed: ArmedTarget;
+  /** Shrinks the map while a text field has the keyboard open. */
+  compact?: boolean;
   authoringMode: AuthoringMode;
   draftCorners: Vertex[];
   draftPoints: Vertex[];
@@ -31,6 +33,7 @@ interface MapAuthoringPaneProps {
 export default function MapAuthoringPane({
   amenityFeatures,
   armed,
+  compact = false,
   authoringMode,
   draftCorners,
   draftPoints,
@@ -55,7 +58,7 @@ export default function MapAuthoringPane({
                       ? `Tap the map to drop a ${humanizeAmenityType(a.amenityType)} marker`
                       : a.kind === 'siteplan'
                         ? draftCorners.length >= SITEPLAN_CORNER_COUNT
-                          ? 'All 4 corners set — apply them below'
+                          ? 'All 4 corners set. Apply them below'
                           : `Tap the ${SITEPLAN_CORNER_LABELS[draftCorners.length]} corner (${draftCorners.length}/${SITEPLAN_CORNER_COUNT})`
                         : zoneDrawHint(draftVertices.length);
   }
@@ -64,7 +67,7 @@ export default function MapAuthoringPane({
     if (hint) AccessibilityInfo.announceForAccessibility(hint);
   }, [hint]);
   return (
-    <View style={styles.mapWrap}>
+    <View style={[styles.mapWrap, compact ? styles.mapWrapCompact : null]}>
       <OfflineMap
         meetingPoints={[]}
         festival={mapFestival}
@@ -73,9 +76,9 @@ export default function MapAuthoringPane({
         onMapPress={handleMapPress}
       />
       {armed ? (
-        <View style={styles.armedBanner} pointerEvents="none" accessibilityRole="alert" accessibilityLiveRegion="polite">
+        <View style={styles.armedBanner} pointerEvents="none">
           <Ionicons name="locate-outline" size={t.iconSize.compact} color={t.colors.text.onLightAccent} />
-          <Text style={styles.armedBannerText} numberOfLines={2}>
+          <Text style={styles.armedBannerText}>
             {hint}
           </Text>
         </View>

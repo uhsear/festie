@@ -17,10 +17,11 @@ describe('admin festival preview', () => {
 });
 
 describe('map authoring armed hint', () => {
-  it('is announced to screen readers and may wrap to two lines', () => {
-    expect(pane).toContain('accessibilityRole="alert"');
+  it('is announced once, through announceForAccessibility, and never truncated', () => {
     expect(pane).toContain('announceForAccessibility');
-    expect(pane).toContain('numberOfLines={2}');
+    expect(pane).not.toContain('accessibilityLiveRegion');
+    expect(pane).not.toContain('accessibilityRole="alert"');
+    expect(pane).not.toContain('numberOfLines');
   });
   it('uses US spelling', () => expect(pane).not.toContain('centre'));
 });

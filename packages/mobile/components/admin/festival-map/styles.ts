@@ -12,6 +12,9 @@ export const useStyles = makeStyles((t) => ({
     height: 300,
     width: '100%',
   },
+  mapWrapCompact: {
+    height: 100,
+  },
   armedBanner: {
     position: 'absolute',
     top: t.spacing[3],
@@ -54,6 +57,9 @@ export const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[3],
+  },
+  stageGroup: {
+    gap: t.spacing[2],
   },
   swatch: {
     width: 16,
