@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, type TextInputInstance } from 'react-native';
+import AppPressable from './AppPressable';
+import LiveText from './LiveText';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@festie/shared/hooks';
 import { mapErrorToUserMessage, setPassword, withReauth } from '@festie/shared/services';
-import { PROVIDER_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { PASSWORD_CHANGED_MESSAGE, useAuthStore, useUIStore } from '@festie/shared/stores';
 import { PASSWORD_RULES, passwordPolicyError, validateNewPassword } from '@festie/shared/utils';
 import Button from './Button';
@@ -75,12 +77,11 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
 
   return (
     <View style={styles.card}>
-      <TouchableOpacity
+      <AppPressable
         style={styles.row}
         onPress={() => setOpen((o) => !o)}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel={open ? 'Hide set password form' : PROVIDER_COPY.setPassword}
         accessibilityState={{ expanded: open }}
       >
         <View style={styles.rowIcon}>
@@ -91,7 +92,7 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
           <Text style={styles.rowHint}>So you can also sign in with a password</Text>
         </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
-      </TouchableOpacity>
+      </AppPressable>
       {open ? (
         <View style={styles.form}>
           <TextInput
@@ -127,17 +128,13 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
             returnKeyType="go"
             onSubmitEditing={() => void submit()}
           />
-          {error ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          ) : null}
+          {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
           <Button
             label={PROVIDER_COPY.setPassword}
             onPress={() => void submit()}
             loading={submitting}
-            disabled={!canSubmit || offlineMode}
-            accessibilityLabel="Save new password"
+            disabled={offlineMode}
+            accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
           />
         </View>
       ) : null}
@@ -230,7 +227,7 @@ function ChangePasswordForm() {
       }, 3000);
     } catch (err) {
       haptics.warning();
-      setError(mapErrorToUserMessage(err, 'Could not change password.'));
+      setError(mapErrorToUserMessage(err, ACCOUNT_COPY.changePasswordFailed));
     } finally {
       setSubmitting(false);
     }
@@ -238,29 +235,25 @@ function ChangePasswordForm() {
 
   const matchState: 'none' | 'match' | 'mismatch' =
     confirm.length === 0 ? 'none' : confirm === next ? 'match' : 'mismatch';
-  // Gate the CTA on a clean form the same way the sibling sections do, so the
-  // button can't be pressed into a guaranteed validation error.
-  const canSubmit = validate() === null;
 
   return (
     <View style={styles.card}>
-      <TouchableOpacity
+      <AppPressable
         style={styles.row}
         onPress={toggle}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel={open ? 'Hide change password form' : 'Change password'}
         accessibilityState={{ expanded: open }}
       >
         <View style={styles.rowIcon}>
           <Ionicons name="key-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>Change Password</Text>
-          <Text style={styles.rowHint}>Change your password</Text>
+          <Text style={styles.rowTitle}>{ACCOUNT_COPY.changePasswordTitle}</Text>
+          <Text style={styles.rowHint}>{ACCOUNT_COPY.changePasswordHint}</Text>
         </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
-      </TouchableOpacity>
+      </AppPressable>
 
       {open ? (
         <View style={styles.form}>
@@ -300,11 +293,7 @@ function ChangePasswordForm() {
           />
 
           <Text style={styles.rowHint}>{PASSWORD_RULES}</Text>
-          {policyError && policyError !== error ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {policyError}
-            </Text>
-          ) : null}
+          {policyError && policyError !== error ? <LiveText style={styles.error}>{policyError}</LiveText> : null}
 
           <PasswordStrengthMeter password={next} username={user?.username} email={user?.email} />
 
@@ -357,25 +346,21 @@ function ChangePasswordForm() {
             </TouchableOpacity>
           </View>
 
-          {error ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          ) : null}
+          {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
 
           {saved ? (
-            <View style={styles.savedRow} accessibilityLiveRegion="polite">
+            <View style={styles.savedRow}>
               <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
-              <Text style={styles.savedText}>{PASSWORD_CHANGED_MESSAGE}</Text>
+              <LiveText kind="status" style={styles.savedText}>{PASSWORD_CHANGED_MESSAGE}</LiveText>
             </View>
           ) : null}
 
           <Button
-            label="Update Password"
+            label={ACCOUNT_COPY.updatePassword}
             onPress={() => void submit()}
             loading={submitting}
-            disabled={!canSubmit || offlineMode}
-            accessibilityLabel="Save new password"
+            disabled={offlineMode}
+            accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
           />
         </View>
       ) : null}

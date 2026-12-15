@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { DATA_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, DATA_COPY } from '@festie/shared/constants';
 import { exportErrorMessage } from '@festie/shared/services';
 import { useUIStore } from '@festie/shared/stores';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import AppPressable from './AppPressable';
 import { shareAccountExport } from '../lib/exportData';
 
 /**
@@ -39,13 +40,13 @@ export default function AccountDataSection() {
 
   return (
     <View style={styles.card}>
-      <TouchableOpacity
+      <AppPressable
         style={styles.row}
         onPress={() => void handleExport()}
         disabled={disabled}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel="Download my data"
+        accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
         accessibilityState={{ disabled, busy }}
       >
         <View style={styles.rowIcon}>
@@ -60,7 +61,7 @@ export default function AccountDataSection() {
         ) : (
           <Ionicons name="share-outline" size={t.iconSize.action} color={t.colors.text.placeholder} />
         )}
-      </TouchableOpacity>
+      </AppPressable>
     </View>
   );
 }

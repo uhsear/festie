@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, View, Text, TouchableOpacity } from 'react-native';
+import { Alert, View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ACCOUNT_COPY, MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
@@ -9,6 +9,9 @@ import type { SharingStatus } from '@festie/shared/services';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useModerationStore, useUIStore } from '@festie/shared/stores';
 import { buildPrivacySummary } from '@festie/shared/utils';
 import Button from './Button';
+import AppPressable from './AppPressable';
+import LiveText from './LiveText';
+import DangerOutlineButton from './DangerOutlineButton';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 
@@ -32,6 +35,8 @@ export default function AccountPrivacySection() {
   const crewStatuses = useCrewStore((s) => s.crewStatuses);
   const offlineMode = useUIStore((s) => s.offlineMode);
   const [statusLocations, setStatusLocations] = useState<SharingStatus['statusLocations'] | null>(null);
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [statusFailed, setStatusFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const blockedUsers = useModerationStore((s) => s.blockedUsers);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
@@ -42,8 +47,16 @@ export default function AccountPrivacySection() {
       .catch((err) => {
         console.error('Could not load sharing status', err);
         setStatusLocations(null);
-      });
+        setStatusFailed(true);
+      })
+      .finally(() => setStatusLoading(false));
   }, []);
+
+  const retry = () => {
+    setStatusLoading(true);
+    setStatusFailed(false);
+    load();
+  };
 
   useEffect(() => {
     if (user) load();
@@ -63,8 +76,10 @@ export default function AccountPrivacySection() {
         crewNameById: (id) => crews.find((c) => c.id === id)?.name ?? null,
         activeCrewName: activeCrew?.name ?? null,
         formatClock,
+        statusLoading,
+        statusFailed,
       }),
-    [user, shareIntent, statusLocations, crewStatuses, crews, activeCrew],
+    [user, shareIntent, statusLocations, crewStatuses, crews, activeCrew, statusLoading, statusFailed],
   );
 
   if (!user) return null;
@@ -74,6 +89,7 @@ export default function AccountPrivacySection() {
     try {
       await stopAllSharing();
       setStatusLocations([]);
+      setStatusFailed(false);
       haptics.success();
       useUIStore.getState().showToast(PRIVACY_COPY.done);
     } catch {
@@ -128,17 +144,27 @@ export default function AccountPrivacySection() {
       ))}
       <Text style={styles.guarantee}>{PRIVACY_COPY.noFriendGraph}</Text>
       <Text style={styles.guarantee}>{PRIVACY_COPY.freeOffline}</Text>
-      <Button
+      {statusFailed ? (
+        <View style={styles.checkFailed}>
+          <LiveText style={styles.checkFailedText}>{PRIVACY_COPY.checkFailed}</LiveText>
+          <Button label={PRIVACY_COPY.checkRetry} variant="secondary" size="sm" onPress={retry} />
+        </View>
+      ) : null}
+      <DangerOutlineButton
         label={PRIVACY_COPY.stopButton}
-        variant="danger"
         style={styles.stop}
         onPress={confirmStop}
         disabled={stopDisabled}
         loading={busy}
-        accessibilityState={{ disabled: stopDisabled, busy }}
-        accessibilityHint={!summary.canStop ? PRIVACY_COPY.stopHintNone : offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
+        accessibilityHint={
+          !summary.canStop && summary.statusKnown
+            ? PRIVACY_COPY.stopHintNone
+            : offlineMode
+              ? ACCOUNT_COPY.offlineHint
+              : undefined
+        }
       />
-      {!summary.canStop ? <Text style={styles.guarantee}>{PRIVACY_COPY.stopHintNone}</Text> : null}
+      {!summary.canStop && summary.statusKnown ? <Text style={styles.guarantee}>{PRIVACY_COPY.stopHintNone}</Text> : null}
       <Text style={styles.blockedTitle} accessibilityRole="header">{MODERATION_COPY.blockedListTitle}</Text>
       {blockedUsers.length === 0 ? <Text style={styles.guarantee}>{MODERATION_COPY.blockedListEmpty}</Text> : null}
       {blockedUsers.map((b) => {
@@ -159,7 +185,7 @@ export default function AccountPrivacySection() {
           </View>
         );
       })}
-      <TouchableOpacity
+      <AppPressable
         style={styles.policy}
         onPress={() => router.push('/privacy')}
         activeOpacity={0.7}
@@ -168,7 +194,7 @@ export default function AccountPrivacySection() {
       >
         <Ionicons name="document-text-outline" size={t.iconSize.action} color={t.colors.text.secondary} />
         <Text style={styles.policyText}>{PRIVACY_COPY.policyLink}</Text>
-      </TouchableOpacity>
+      </AppPressable>
     </View>
   );
 }
@@ -201,6 +227,15 @@ const useStyles = makeStyles((t) => ({
   itemBody: { flex: 1, gap: 2 },
   label: { ...typeStyle('body'), color: t.colors.text.primary },
   value: { ...typeStyle('caption'), color: t.colors.text.secondary },
+  checkFailed: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: t.spacing[3],
+    paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[2],
+  },
+  checkFailedText: { ...typeStyle('caption'), color: t.colors.text.danger, flex: 1 },
   guarantee: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,

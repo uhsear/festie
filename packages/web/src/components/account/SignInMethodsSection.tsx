@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { KeyRound } from 'lucide-react';
-import { PROVIDER_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { PASSWORD_RULES } from '@festie/shared/utils';
 import { validateNewPassword } from '@festie/shared/utils/authValidation';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -24,7 +24,7 @@ export default function SignInMethodsSection() {
   const { toast } = useToast();
   const user = useAuthStore((s) => s.user);
   const offlineMode = useUIStore((s) => s.offlineMode);
-  const { data, refetch } = useIdentities();
+  const { data, refetch, isError } = useIdentities();
   const { data: cfg } = useQuery({ queryKey: ['auth', 'providers'], queryFn: getProviders, staleTime: 5 * 60_000 });
   const identities = data?.identities ?? [];
   const hasPassword = data?.hasPassword !== false;
@@ -35,7 +35,23 @@ export default function SignInMethodsSection() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  if (!data) return null;
+  if (!data) {
+    if (!isError) return null;
+    return (
+      <Card variant="section" className="space-y-3">
+        <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
+          <KeyRound className="w-4 h-4" aria-hidden="true" />
+          {PROVIDER_COPY.methodsTitle}
+        </h3>
+        <div className="flex items-center justify-between gap-3">
+          <p role="alert" className="text-sm text-text-danger">{ACCOUNT_COPY.identitiesLoadFailed}</p>
+          <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => void refetch()}>
+            {ACCOUNT_COPY.tryAgain}
+          </Button>
+        </div>
+      </Card>
+    );
+  }
 
   // A provider the server does not offer stays hidden unless the user already linked it.
   const providers = (['google', 'apple'] as const).filter((p) => cfg?.[p] != null || identities.some((i) => i.provider === p));
@@ -144,7 +160,6 @@ export default function SignInMethodsSection() {
             isPassword
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="New password"
             autoComplete="new-password"
             error={errors.password}
           />
@@ -155,7 +170,6 @@ export default function SignInMethodsSection() {
             isPassword
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Confirm new password"
             autoComplete="new-password"
             error={confirmPassword ? errors.confirmPassword : undefined}
           />

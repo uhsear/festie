@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, type TextInputInstance } from 'react-native';
+import { View, Text, TextInput, type TextInputInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
@@ -9,6 +9,8 @@ import Button from './Button';
 import { useReauthPrompt } from './admin';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import AppPressable from './AppPressable';
+import LiveText from './LiveText';
 
 /**
  * Add or change the account email from the Account screen.
@@ -84,7 +86,7 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
 
   return (
     <View style={styles.card}>
-      <TouchableOpacity
+      <AppPressable
         style={styles.row}
         onPress={toggle}
         activeOpacity={0.7}
@@ -105,19 +107,19 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
         </View>
         <Text style={styles.action}>{current ? ACCOUNT_COPY.emailChange : ACCOUNT_COPY.emailAdd}</Text>
         <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
-      </TouchableOpacity>
+      </AppPressable>
 
       {!current && !open ? <Text style={styles.prompt}>{ACCOUNT_COPY.emailAddPrompt}</Text> : null}
 
       {sentTo && !open ? (
-        <View style={styles.notice} accessibilityLiveRegion="polite">
+        <View style={styles.notice}>
           <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.noticeIcon} />
-          <Text style={styles.noticeText}>{ACCOUNT_COPY.emailSent(sentTo)}</Text>
+          <LiveText kind="status" style={styles.noticeText}>{ACCOUNT_COPY.emailSent(sentTo)}</LiveText>
         </View>
       ) : null}
 
       {user?.pendingEmail && !sentTo && !open ? (
-        <View style={styles.notice} accessibilityLiveRegion="polite">
+        <View style={styles.notice}>
           <Text style={styles.rowHint}>{ACCOUNT_COPY.emailPending(user.pendingEmail)}</Text>
         </View>
       ) : null}
@@ -161,13 +163,15 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
           ) : null}
           <Text style={styles.rowHint}>{ACCOUNT_COPY.emailExplainer}</Text>
 
-          {error ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          ) : null}
+          {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
 
-          <Button label={ACCOUNT_COPY.emailSendLink} onPress={() => void submit()} loading={submitting} disabled={offlineMode} />
+          <Button
+            label={ACCOUNT_COPY.emailSendLink}
+            onPress={() => void submit()}
+            loading={submitting}
+            disabled={offlineMode}
+            accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
+          />
         </View>
       ) : null}
       {reauthDialog}

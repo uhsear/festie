@@ -103,11 +103,17 @@ export default function PublicScheduleSection() {
             <Globe className="w-4 h-4" aria-hidden="true" />
             Public schedule page
           </h3>
-          <p className="text-xs text-text-muted">
-            Anyone with your link can see your picks for your newest festival. Off by default.
+          <p id="public-schedule-hint" className="text-xs text-text-muted">
+            {ACCOUNT_COPY.publicScheduleHint}
           </p>
         </div>
-        <Switch checked={on} onChange={toggle} label="Public schedule page" disabled={saving || offlineMode} />
+        <Switch
+          checked={on}
+          onChange={toggle}
+          label="Public schedule page"
+          describedBy="public-schedule-hint"
+          disabled={saving || offlineMode}
+        />
       </div>
       {on && (
         <>

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import AppPressable from './AppPressable';
+import LiveText from './LiveText';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { useSignedInDevices, deviceTitle, deviceSubtitle, type SignedInDevice } from '@festie/shared/hooks';
@@ -21,10 +23,14 @@ export default function AccountDevicesSection() {
   const haptics = useHaptics();
   const [open, setOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // The device being signed out; its button stays disabled so a double tap sends one DELETE.
+  const [signingOutId, setSigningOutId] = useState<string | null>(null);
   const { devices, loading, error, reload, signOut, signOutOthers } = useSignedInDevices(open);
 
-  const run = async (action: () => Promise<void>, message: string) => {
+  const run = async (action: () => Promise<void>, message: string, id: string | null = null) => {
+    if (signingOutId) return;
     setActionError(null);
+    setSigningOutId(id ?? 'others');
     try {
       await action();
       haptics.success();
@@ -32,6 +38,8 @@ export default function AccountDevicesSection() {
     } catch (err) {
       haptics.warning();
       setActionError(mapErrorToUserMessage(err, ACCOUNT_COPY.signOutFailed));
+    } finally {
+      setSigningOutId(null);
     }
   };
 
@@ -55,8 +63,9 @@ export default function AccountDevicesSection() {
           label={ACCOUNT_COPY.signOutDevice}
           variant="secondary"
           size="sm"
-          disabled={offlineMode}
-          onPress={() => void run(() => signOut(d.id), ACCOUNT_COPY.signedOutDevice(deviceTitle(d)))}
+          disabled={offlineMode || signingOutId !== null}
+          loading={signingOutId === d.id}
+          onPress={() => void run(() => signOut(d.id), ACCOUNT_COPY.signedOutDevice(deviceTitle(d)), d.id)}
           accessibilityLabel={`${ACCOUNT_COPY.signOutDevice} ${deviceTitle(d)}`}
           accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
         />
@@ -66,7 +75,7 @@ export default function AccountDevicesSection() {
 
   return (
     <View style={styles.card}>
-      <TouchableOpacity
+      <AppPressable
         style={styles.row}
         onPress={() => {
           setActionError(null);
@@ -86,36 +95,36 @@ export default function AccountDevicesSection() {
           <Text style={styles.rowHint}>{ACCOUNT_COPY.devicesHint}</Text>
         </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
-      </TouchableOpacity>
+      </AppPressable>
 
       {open ? (
         <View style={styles.body}>
           {loading && devices.length === 0 ? (
             <ActivityIndicator color={t.colors.accent.aqua} accessibilityLabel="Loading devices" />
-          ) : error ? (
-            <View style={styles.errorRow}>
-              <Text style={styles.error} accessibilityLiveRegion="polite" accessibilityRole="alert">
-                {error}
-              </Text>
-              <TouchableOpacity
-                onPress={() => void reload()}
-                accessibilityRole="button"
-                accessibilityLabel={ACCOUNT_COPY.devicesRetryA11y}
-                style={styles.othersButton}
-              >
-                <Text style={styles.link}>{ACCOUNT_COPY.tryAgain}</Text>
-              </TouchableOpacity>
-            </View>
           ) : (
             <>
+              {error ? (
+                <View style={styles.errorRow}>
+                  <LiveText style={styles.error}>{error}</LiveText>
+                  <TouchableOpacity
+                    onPress={() => void reload()}
+                    accessibilityRole="button"
+                    accessibilityLabel={ACCOUNT_COPY.devicesRetryA11y}
+                    style={styles.othersButton}
+                  >
+                    <Text style={styles.link}>{ACCOUNT_COPY.tryAgain}</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+              {/* A failed reload keeps the devices already on screen; only a first load with no list shows the error alone. */}
               {devices.map(renderRow)}
               {devices.length === 1 ? <Text style={styles.rowHint}>{ACCOUNT_COPY.onlyThisDevice}</Text> : null}
               {devices.length > 1 ? (
                 <TouchableOpacity
                   onPress={confirmSignOutOthers}
-                  disabled={offlineMode}
+                  disabled={offlineMode || signingOutId !== null}
                   accessibilityRole="button"
-                  accessibilityState={{ disabled: offlineMode }}
+                  accessibilityState={{ disabled: offlineMode || signingOutId !== null }}
                   accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
                   style={[styles.othersButton, offlineMode && styles.disabled]}
                 >
@@ -124,11 +133,7 @@ export default function AccountDevicesSection() {
               ) : null}
             </>
           )}
-          {actionError ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {actionError}
-            </Text>
-          ) : null}
+          {actionError ? <LiveText style={styles.error}>{actionError}</LiveText> : null}
         </View>
       ) : null}
     </View>

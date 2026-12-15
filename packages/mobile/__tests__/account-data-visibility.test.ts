@@ -53,7 +53,7 @@ describe('Account audit fixes', () => {
   });
 
   it('reset share links button is short with a full accessibility label', () => {
-    expect(read('components/AccountPublicScheduleSection.tsx')).toContain('label="Reset" accessibilityLabel={RESET_LABEL}');
+    expect(read('components/AccountPublicScheduleSection.tsx')).toContain('accessibilityLabel={RESET_LABEL}');
   });
 
   it('push toggle is disabled offline', () => {

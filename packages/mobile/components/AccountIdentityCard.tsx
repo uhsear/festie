@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, Image, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, Image, Alert, Linking } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,8 @@ import { absoluteAvatarUrl, displayInitials, identityLabel } from '@festie/share
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import AppPressable from './AppPressable';
+import LiveText from './LiveText';
 
 /**
  * The one identity block on the Account screen: avatar (tap to change the
@@ -76,6 +78,8 @@ export default function AccountIdentityCard() {
   const offlineMode = useUIStore((s) => s.offlineMode);
   const locked = busy !== null || offlineMode;
   const [error, setError] = useState<string | null>(null);
+  // Set when photo access was denied, so the error line can offer Open Settings.
+  const [needsSettings, setNeedsSettings] = useState(false);
   // Transient confirmation after a successful change — a quiet "Saved" beats a
   // modal Alert for a low-stakes action the user can see worked.
   const [saved, setSaved] = useState(false);
@@ -101,19 +105,19 @@ export default function AccountIdentityCard() {
 
   const pickAndUpload = async () => {
     setError(null);
+    setNeedsSettings(false);
     setSaved(false);
     const picker = await loadImagePicker();
     if (!picker) {
-      const msg = 'Image picker is unavailable. Install expo-image-picker to change your avatar.';
-      setError(msg);
-      Alert.alert('Unavailable', msg);
+      setError(AVATAR_COPY.openFailed);
       return;
     }
 
     try {
       const perm = await picker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        setError('Photo library permission is required to choose an avatar.');
+        setError(AVATAR_COPY.permissionDenied);
+        setNeedsSettings(true);
         return;
       }
 
@@ -162,6 +166,7 @@ export default function AccountIdentityCard() {
 
   const handleRemove = async () => {
     setError(null);
+    setNeedsSettings(false);
     setSaved(false);
     setBusy('remove');
     try {
@@ -182,7 +187,7 @@ export default function AccountIdentityCard() {
 
   return (
     <Container entering={reduceMotion ? undefined : FadeInDown.duration(motionDuration.slow)} style={styles.identity}>
-      <TouchableOpacity
+      <AppPressable
         onPress={() => void pickAndUpload()}
         disabled={locked}
         activeOpacity={0.8}
@@ -209,10 +214,12 @@ export default function AccountIdentityCard() {
         <View style={styles.camBadge}>
           <Ionicons name="camera" size={t.iconSize.xs} color={t.colors.text.onLightAccent} />
         </View>
-      </TouchableOpacity>
+      </AppPressable>
 
+      <View style={styles.identityText}>
+      {/* Only the name block is one accessible group; the hint, messages and Remove photo stay reachable. */}
       <View
-        style={styles.identityText}
+        style={styles.identityGroup}
         accessible
         accessibilityRole="summary"
         accessibilityLabel={`Signed in as ${displayName}${user?.username ? `, at ${user.username}` : ''}${
@@ -267,12 +274,13 @@ export default function AccountIdentityCard() {
             </View>
           ) : null}
         </View>
+      </View>
 
         <View style={styles.photoLine}>
           {saved ? (
-            <View style={styles.savedRow} accessibilityLiveRegion="polite">
+            <View style={styles.savedRow}>
               <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
-              <Text style={styles.savedText}>Saved</Text>
+              <LiveText kind="status" style={styles.savedText}>Saved</LiveText>
             </View>
           ) : (
             <Text style={styles.hint} accessibilityLiveRegion="polite">
@@ -281,12 +289,20 @@ export default function AccountIdentityCard() {
           )}
         </View>
         {error ? (
-          <Text style={styles.error} accessibilityLiveRegion="polite">
-            {error}
-          </Text>
+          <LiveText style={styles.error}>{error}</LiveText>
+        ) : null}
+        {needsSettings ? (
+          <AppPressable
+            onPress={() => void Linking.openSettings()}
+            accessibilityRole="button"
+            accessibilityLabel={AVATAR_COPY.openSettings}
+            style={styles.removeBtn}
+          >
+            <Text style={styles.settingsText}>{AVATAR_COPY.openSettings}</Text>
+          </AppPressable>
         ) : null}
         {avatarUrl ? (
-          <TouchableOpacity
+          <AppPressable
             onPress={confirmRemove}
             disabled={locked}
             activeOpacity={0.8}
@@ -296,7 +312,7 @@ export default function AccountIdentityCard() {
             style={styles.removeBtn}
           >
             <Text style={styles.removeText}>{`${AVATAR_COPY.remove} `}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
       </View>
     </Container>
@@ -353,6 +369,9 @@ const useStyles = makeStyles((t) => ({
   },
   identityText: {
     flex: 1,
+    gap: t.spacing[1],
+  },
+  identityGroup: {
     gap: t.spacing[1],
   },
   name: {
@@ -439,6 +458,10 @@ const useStyles = makeStyles((t) => ({
     alignSelf: 'flex-start',
     minHeight: 44,
     justifyContent: 'center',
+  },
+  settingsText: {
+    ...typeStyle('label'),
+    color: t.colors.accent.aqua,
   },
   removeText: {
     ...typeStyle('label'),

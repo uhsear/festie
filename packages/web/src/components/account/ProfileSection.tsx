@@ -35,9 +35,9 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
     setSavingDisplayName(true);
     try {
       await updateDisplayName(next);
-      toast('Display name updated', 'success');
+      toast(ACCOUNT_COPY.displayNameSaved, 'success');
     } catch (err) {
-      toast(mapErrorToUserMessage(err, "Couldn't change display name. Try again."), 'error');
+      toast(mapErrorToUserMessage(err, ACCOUNT_COPY.displayNameFailed), 'error');
     } finally {
       setSavingDisplayName(false);
     }

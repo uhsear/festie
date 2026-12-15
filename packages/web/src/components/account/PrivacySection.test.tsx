@@ -72,9 +72,8 @@ describe('PrivacySection', () => {
 
   it('disables Stop all sharing with nothing shared and shows the hint', async () => {
     render(<PrivacySection />);
-    await waitFor(() => expect(mockFetchStatus).toHaveBeenCalled());
+    expect(await screen.findByText(PRIVACY_COPY.stopHintNone)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: PRIVACY_COPY.stopButton })).toBeDisabled();
-    expect(screen.getByText(PRIVACY_COPY.stopHintNone)).toBeInTheDocument();
   });
 
   it('disables Stop all sharing when offline', async () => {
@@ -107,5 +106,16 @@ describe('PrivacySection', () => {
     });
     render(<PrivacySection />);
     expect(await screen.findByText('2 crews see where you were last.')).toBeInTheDocument();
+  });
+
+  it('keeps Stop all sharing enabled and offers a retry when the status check fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockFetchStatus.mockRejectedValueOnce(new Error('network'));
+    render(<PrivacySection />);
+    expect(await screen.findByText(PRIVACY_COPY.checkFailed)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: PRIVACY_COPY.stopButton })).toBeEnabled();
+    expect(screen.queryByText(PRIVACY_COPY.stopHintNone)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: PRIVACY_COPY.checkRetry }));
+    expect(await screen.findByText(PRIVACY_COPY.stopHintNone)).toBeInTheDocument();
   });
 });

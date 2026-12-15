@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ACCOUNT_COPY, ACCOUNT_SECTIONS } from '@festie/shared/constants';
 
@@ -163,15 +163,22 @@ describe('AccountPage', () => {
     }
   });
 
-  it('offers a rail of the six sections, each linking to a section on the page', async () => {
+  it('derives the rail from ACCOUNT_SECTIONS, each linking to a section on the page', async () => {
     Element.prototype.scrollIntoView = vi.fn();
     render(<AccountPage />);
     const rail = screen.getByRole('navigation', { name: 'Account sections' });
     const links = Array.from(rail.querySelectorAll('a'));
-    expect(links.map((l) => l.textContent)).toEqual(['Profile', 'Sign-in', 'Notifications', 'Privacy', 'Data', 'Danger']);
+    const labels = ACCOUNT_SECTIONS.filter((x) => x.label && !('adminOnly' in x)).map((x) => x.label);
+    expect(links.map((l) => l.textContent)).toEqual(labels);
     for (const l of links) expect(document.getElementById(l.getAttribute('href')!.slice(1))).not.toBeNull();
-    await userEvent.click(screen.getByRole('link', { name: 'Privacy' }));
+    await userEvent.click(within(rail).getByRole('link', { name: 'Privacy and sharing' }));
     expect(document.getElementById('privacy')).toHaveFocus();
+  });
+
+  it('offers a Jump to control below the desktop breakpoint', () => {
+    render(<AccountPage />);
+    const jump = screen.getByRole('navigation', { name: 'Jump to a section', hidden: true });
+    expect(jump.closest('details')).toHaveTextContent(ACCOUNT_COPY.railJump);
   });
 
   it('does not scroll without the #danger hash', () => {
@@ -196,7 +203,7 @@ describe('AccountPage', () => {
     expect(screen.getByTestId('notification-section')).toBeInTheDocument();
     expect(screen.getByTestId('danger-zone')).toBeInTheDocument();
     expect(screen.getByTestId('devices-section')).toBeInTheDocument();
-    expect(screen.getByText('Help and legal')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Help and legal' })).toBeInTheDocument();
     expect(screen.getByTestId('help-section')).toBeInTheDocument();
   });
 
@@ -213,7 +220,7 @@ describe('AccountPage', () => {
     render(<AccountPage />);
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(labels.map((sec) => sec.label));
-    expect(screen.getByRole('link', { name: /Admin/ })).toHaveAttribute('href', '/admin');
+    expect(screen.getAllByRole('link', { name: /Admin/ }).some((l) => l.getAttribute('href') === '/admin')).toBe(true);
   });
 
   it('confirms before signing out, then logs out and goes to /login', async () => {
@@ -252,6 +259,6 @@ describe('AccountPage', () => {
     expect(screen.queryByText("You're offline. Settings need a connection.")).toBeNull();
     useUIStore.setState({ offlineMode: true });
     rerender(<AccountPage />);
-    expect(screen.getByRole('status')).toHaveTextContent("You're offline. Settings need a connection.");
+    expect(screen.getByRole('status')).toHaveTextContent(ACCOUNT_COPY.offlineNote);
   });
 });

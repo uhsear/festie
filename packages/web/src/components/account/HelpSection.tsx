@@ -46,7 +46,12 @@ export default function HelpSection() {
       <LinkRow href="/privacy.html" title={ACCOUNT_COPY.privacy} external />
       <LinkRow href="/delete-account" title={ACCOUNT_COPY.deleteHelp} external />
       <LinkRow href={SUPPORT_URL_PAYPAL} title={ACCOUNT_COPY.supportFestie} hint={ACCOUNT_COPY.supportFestieHint} external />
-      <LinkRow href="/third-party-notices.txt" title="Third-party notices" external />
+      <LinkRow
+        href="/third-party-notices.txt"
+        title={ACCOUNT_COPY.thirdPartyNotices}
+        hint={ACCOUNT_COPY.thirdPartyNoticesHint}
+        external
+      />
       <InstallAppRow />
       <p className="px-1 text-xs text-text-muted">{ACCOUNT_COPY.versionLine('web', version)}</p>
     </div>

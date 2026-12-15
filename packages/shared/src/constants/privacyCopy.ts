@@ -28,6 +28,8 @@ export const PRIVACY_COPY = {
     recent: (crew: string) => `${crew} sees where you were recently.`,
     many: (n: number) => `${n} crews see where you were last.`,
     off: 'None. A status you post while offline can include where you were.',
+    checking: 'Checking…',
+    unknown: "Couldn't check. Another crew may still see where you were.",
   },
   profile: {
     label: 'Name and photo',
@@ -37,6 +39,8 @@ export const PRIVACY_COPY = {
   freeOffline: 'Festie is free, offline mode included.',
   stopButton: 'Stop all sharing',
   stopHintNone: 'Nothing is shared right now.',
+  checkFailed: "Couldn't check what you share. Try again.",
+  checkRetry: 'Try again',
   confirmTitle: 'Stop all sharing?',
   confirmBody:
     'This stops your live location on this device, turns off your public schedule page and removes the location from your crew statuses. Payment handles and links you sent stay; change them in their own sections.',

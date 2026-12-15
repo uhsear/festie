@@ -115,15 +115,21 @@ export default function AccountScreen() {
   // password or linking a provider updates them all.
   const [identities, setIdentities] = useState<IdentitySummary | null>(null);
   const [identitiesLoaded, setIdentitiesLoaded] = useState(false);
+  const [identitiesFailed, setIdentitiesFailed] = useState(false);
   const refreshIdentities = useCallback(
     () =>
       listIdentities()
-        .then(setIdentities, () => {
-          // A failed load hides Sign-in methods; the other sections keep the password flows, which the server checks.
+        .then((next) => {
+          setIdentities(next);
+          setIdentitiesFailed(false);
+        }, () => {
+          // Sign-in methods and Danger zone show a retry; the other sections keep the password flows, which the server checks.
+          setIdentitiesFailed(true);
         })
         .finally(() => setIdentitiesLoaded(true)),
     [],
   );
+  const identitiesStatus = !identitiesLoaded ? 'loading' : identitiesFailed ? 'error' : 'ready';
   useEffect(() => {
     void refreshIdentities();
   }, [refreshIdentities]);
@@ -208,7 +214,12 @@ export default function AccountScreen() {
           hasPassword={identitiesLoaded ? (identities?.hasPassword ?? true) : null}
           onChanged={refreshIdentities}
         />
-        <AccountSignInMethodsSection identities={identities} onChanged={refreshIdentities} />
+        <AccountSignInMethodsSection
+          identities={identities}
+          loadFailed={identitiesStatus === 'error' && !identities}
+          onRetry={() => void refreshIdentities()}
+          onChanged={refreshIdentities}
+        />
         <AccountDevicesSection />
         <AccountPaymentHandlesSection />
       </>
@@ -271,7 +282,7 @@ export default function AccountScreen() {
             />
           </View>
           <View style={styles.rowBody}>
-            <Text style={styles.rowTitle}>Vibration</Text>
+            <Text style={styles.rowTitle}>{ACCOUNT_COPY.vibrationTitle}</Text>
             <Text style={styles.rowHint} numberOfLines={3}>
               {ACCOUNT_COPY.vibrationHint}
             </Text>
@@ -282,7 +293,8 @@ export default function AccountScreen() {
               setHapticsEnabled(v);
               haptics.select();
             }}
-            accessibilityLabel="Vibration"
+            accessibilityLabel={ACCOUNT_COPY.vibrationTitle}
+            accessibilityHint={ACCOUNT_COPY.vibrationHint}
             accessibilityState={{ checked: hapticsEnabled }}
             testID="haptics-switch"
           />
@@ -356,8 +368,8 @@ export default function AccountScreen() {
         <LinkRow
           divider
           icon="document-text-outline"
-          title="Third-party notices"
-          hint="Open-source licenses"
+          title={ACCOUNT_COPY.thirdPartyNotices}
+          hint={ACCOUNT_COPY.thirdPartyNoticesHint}
           external
           onPress={() => {
             haptics.tap();
@@ -406,6 +418,8 @@ export default function AccountScreen() {
     danger: (
       <AccountDangerSection
         hasPassword={identities?.hasPassword ?? true}
+        identitiesStatus={identitiesStatus}
+        onRetryIdentities={() => void refreshIdentities()}
         onDeleted={() => {
           void unregisterPushOnSignOut();
           router.replace('/(auth)/login');
@@ -443,9 +457,10 @@ export default function AccountScreen() {
         <AccountIdentityCard />
 
         {offlineMode ? (
-          <Text style={styles.offlineNote} accessibilityRole="alert">
-            You're offline. Settings need a connection.
-          </Text>
+          <View style={styles.offlineNote} accessibilityRole="status" accessibilityLiveRegion="polite">
+            <Ionicons name="cloud-offline-outline" size={t.iconSize.compact} color={t.colors.accent.amber} />
+            <Text style={styles.offlineNoteText}>{ACCOUNT_COPY.offlineNote}</Text>
+          </View>
         ) : null}
 
         {ACCOUNT_SECTIONS.filter((s) => !('adminOnly' in s) || isAdmin).map((s) => (
@@ -575,9 +590,20 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingBottom: t.spacing[3],
   },
+  // Neutral status row: amber on the icon only (DESIGN.md offline pattern).
   offlineNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+    backgroundColor: t.colors.bg.secondary,
+    borderRadius: t.radii.default,
+    paddingHorizontal: t.spacing[3],
+    paddingVertical: t.spacing[2],
+  },
+  offlineNoteText: {
     ...typeStyle('caption'),
-    color: t.colors.accent.amber,
+    color: t.colors.text.secondary,
+    flex: 1,
   },
   version: {
     ...typeStyle('caption'),

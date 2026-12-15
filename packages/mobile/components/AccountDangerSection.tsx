@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TextInput, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useAuthStore,
@@ -16,6 +16,9 @@ import { useReauthPrompt } from './admin';
 import { ModalSelect } from './admin/AdminFields';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import AppPressable from './AppPressable';
+import LiveText from './LiveText';
+import Button from './Button';
 import { shareAccountExport } from '../lib/exportData';
 
 interface AccountDangerSectionProps {
@@ -24,6 +27,9 @@ interface AccountDangerSectionProps {
   onDeleted: () => void;
   /** false = provider-only account. The Account screen passes true while loading or after a failed load. */
   hasPassword: boolean;
+  /** The sign-in methods load. The password field waits for it; a failed load shows a retry. */
+  identitiesStatus: 'loading' | 'error' | 'ready';
+  onRetryIdentities: () => void;
 }
 
 /**
@@ -44,7 +50,7 @@ interface AccountDangerSectionProps {
  * A provider-only account has no password: the field is hidden and the delete runs through
  * withReauth, so the user confirms with Google or Apple first (DELETE /account/ with no password).
  */
-export default function AccountDangerSection({ onDeleted, hasPassword }: AccountDangerSectionProps) {
+export default function AccountDangerSection({ onDeleted, hasPassword, identitiesStatus, onRetryIdentities }: AccountDangerSectionProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -61,6 +67,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [crewsFailed, setCrewsFailed] = useState(false);
   // crewId -> chosen new owner; a crew with no entry uses its default (first joiner).
   const [chosenOwners, setChosenOwners] = useState<Record<string, string>>({});
 
@@ -81,7 +88,8 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
     setOpen((prev) => {
       if (!prev) {
         haptics.warning();
-        if (crews.length === 0) loadCrews().catch(() => {});
+        setCrewsFailed(false);
+        if (crews.length === 0) loadCrews().catch(() => setCrewsFailed(true));
       } else reset();
       return !prev;
     });
@@ -89,14 +97,14 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
 
   const confirmDelete = () => {
     if (hasPassword && !password) {
-      setError('Enter your password to confirm.');
+      setError(ACCOUNT_COPY.deletePasswordRequired);
       return;
     }
     setError(null);
     haptics.warning();
     Alert.alert(
-      'Delete account?',
-      'We delete your account in 30 days. Sign in before then to cancel.',
+      ACCOUNT_COPY.deleteConfirmTitle,
+      ACCOUNT_COPY.deleteConfirmBody,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -132,7 +140,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
         : await withReauth(() => deleteAccount(undefined, crewHandover), ask);
       if (!outcome) return;
       // deleteAccount → logout already cleared token + reset stores.
-      Alert.alert('Account deletion scheduled', accountDeletionNotice(outcome.deletionDate));
+      Alert.alert(ACCOUNT_COPY.deleteScheduledTitle, accountDeletionNotice(outcome.deletionDate));
       onDeleted();
     } catch (err) {
       haptics.warning();
@@ -144,12 +152,11 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
 
   return (
     <View style={[styles.card, open && styles.cardOpen]}>
-      <TouchableOpacity
+      <AppPressable
         style={styles.row}
         onPress={toggle}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel={open ? 'Hide delete account form' : 'Delete account'}
         accessibilityState={{ expanded: open }}
       >
         <View style={styles.rowIcon}>
@@ -157,10 +164,10 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
         </View>
         <View style={styles.rowBody}>
           <Text style={[styles.rowTitle, styles.dangerText]}>{ACCOUNT_COPY.deleteTitle}</Text>
-          <Text style={styles.rowHint}>Deleted 30 days after you ask</Text>
+          <Text style={styles.rowHint}>{ACCOUNT_COPY.deletedHint}</Text>
         </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.danger} />
-      </TouchableOpacity>
+      </AppPressable>
 
       {open ? (
         <View style={styles.form}>
@@ -168,7 +175,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
           <View style={styles.callout}>
             <Ionicons name="warning" size={t.iconSize.sm} color={t.colors.accent.coral} style={styles.calloutIcon} />
             <View style={styles.calloutBody}>
-              <Text style={styles.calloutTitle}>Deleted after 30 days</Text>
+              <Text style={styles.calloutTitle}>{ACCOUNT_COPY.deletedAfter30Days}</Text>
               <Text style={styles.calloutText}>{ACCOUNT_DELETION_EXPLAINER}</Text>
             </View>
           </View>
@@ -191,13 +198,13 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
           ) : null}
           {soloCount > 0 ? <Text style={styles.calloutText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crewCopy.deleteSolo(soloCount)}</Text> : null}
 
-          <TouchableOpacity
+          <AppPressable
             style={[styles.download, (downloading || submitting || offlineMode) && styles.submitDisabled]}
             onPress={() => void downloadFirst()}
             disabled={downloading || submitting || offlineMode}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel={DATA_COPY.downloadFirst}
+            accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
             accessibilityState={{ disabled: downloading || submitting || offlineMode, busy: downloading }}
           >
             {downloading ? (
@@ -208,11 +215,33 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
                 <Text style={styles.downloadText}>{DATA_COPY.downloadFirst}</Text>
               </>
             )}
-          </TouchableOpacity>
+          </AppPressable>
 
-          {hasPassword ? (
+          {crewsFailed ? (
+            <View style={styles.retryRow}>
+              <LiveText style={[styles.error, styles.retryText]}>{ACCOUNT_COPY.crewsLoadFailed}</LiveText>
+              <Button
+                label={ACCOUNT_COPY.tryAgain}
+                variant="secondary"
+                size="sm"
+                onPress={() => {
+                  setCrewsFailed(false);
+                  loadCrews().catch(() => setCrewsFailed(true));
+                }}
+              />
+            </View>
+          ) : null}
+
+          {identitiesStatus === 'error' ? (
+            <View style={styles.retryRow}>
+              <LiveText style={[styles.error, styles.retryText]}>{ACCOUNT_COPY.identitiesLoadFailed}</LiveText>
+              <Button label={ACCOUNT_COPY.tryAgain} variant="secondary" size="sm" onPress={onRetryIdentities} />
+            </View>
+          ) : null}
+
+          {hasPassword && identitiesStatus !== 'loading' ? (
           <>
-          <Text style={styles.inputLabel}>Confirm your password</Text>
+          <Text style={styles.inputLabel}>{ACCOUNT_COPY.deletePasswordLabel}</Text>
           <TextInput
             style={styles.input}
             value={password}
@@ -229,30 +258,26 @@ export default function AccountDangerSection({ onDeleted, hasPassword }: Account
           </>
           ) : null}
 
-          {error ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          ) : null}
+          {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
 
-          <TouchableOpacity
-            style={[styles.submit, (submitting || offlineMode) && styles.submitDisabled]}
+          <AppPressable
+            style={[styles.submit, (submitting || offlineMode || identitiesStatus === 'loading') && styles.submitDisabled]}
             onPress={confirmDelete}
-            disabled={submitting || offlineMode}
+            disabled={submitting || offlineMode || identitiesStatus === 'loading'}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="Delete my account"
-            accessibilityState={{ disabled: submitting || offlineMode, busy: submitting }}
+            accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
+            accessibilityState={{ disabled: submitting || offlineMode || identitiesStatus === 'loading', busy: submitting }}
           >
             {submitting ? (
               <ActivityIndicator size="small" color={t.colors.text.onAccent} />
             ) : (
               <>
                 <Ionicons name="trash" size={t.iconSize.sm} color={t.colors.text.onAccent} style={styles.submitIcon} />
-                <Text style={styles.submitText}>Delete my account</Text>
+                <Text style={styles.submitText}>{ACCOUNT_COPY.deleteButton}</Text>
               </>
             )}
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       ) : null}
       {reauthDialog}
@@ -376,6 +401,15 @@ const useStyles = makeStyles((t) => ({
   downloadText: {
     ...typeStyle('body'),
     color: t.colors.accent.aqua,
+  },
+  retryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: t.spacing[3],
+  },
+  retryText: {
+    flex: 1,
   },
   submitDisabled: {
     opacity: 0.6,

@@ -30,8 +30,10 @@ export default function DangerZone() {
   const loadCrews = useCrewStore((s) => s.loadCrews);
   const [newOwners, setNewOwners] = useState<Record<string, string>>({});
   const offlineMode = useUIStore((s) => s.offlineMode);
-  const { data: identities } = useIdentities();
+  const { data: identities, isError: identitiesFailed, refetch: refetchIdentities } = useIdentities();
   const providerOnly = identities?.hasPassword === false;
+  // Hold the password field until the sign-in methods load, so a provider-only user is never asked for one.
+  const identitiesPending = !identities && !identitiesFailed;
   const { ask, reauthDialog } = useReauthPrompt({
     hasPassword: !providerOnly,
     linked: identities?.identities.map((i) => i.provider),
@@ -42,11 +44,18 @@ export default function DangerZone() {
   const [deleting, setDeleting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // Without the crew list an owner would delete with no choice of who takes over, so deleting waits for it.
+  const [crewsFailed, setCrewsFailed] = useState(false);
   const deleteFormRef = useRef<HTMLFormElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
 
+  const retryCrews = () => {
+    setCrewsFailed(false);
+    loadCrews().catch(() => setCrewsFailed(true));
+  };
+
   useEffect(() => {
-    if (showDeleteConfirm && crews.length === 0) loadCrews().catch(() => {});
+    if (showDeleteConfirm && crews.length === 0) loadCrews().catch(() => setCrewsFailed(true));
     // Load once per open; the crew list is the store's, not this form's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showDeleteConfirm]);
@@ -74,6 +83,7 @@ export default function DangerZone() {
 
   const handleDelete = async () => {
     if (!providerOnly && !deletePassword) return;
+    if (crewsFailed || identitiesPending) return;
 
     setDeleting(true);
     try {
@@ -104,9 +114,14 @@ export default function DangerZone() {
           {ACCOUNT_COPY.deleteTitle}
         </h3>
 
-        <p className="text-sm text-text-muted">
-          {ACCOUNT_DELETION_EXPLAINER}
-        </p>
+        <div className="flex gap-2 rounded-xl border border-accent-coral/40 bg-accent-coral/10 p-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent-coral" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-text-danger">{ACCOUNT_COPY.deletedAfter30Days}</p>
+            <p className="text-sm text-text-muted">{ACCOUNT_DELETION_EXPLAINER}</p>
+          </div>
+        </div>
+        {offlineMode && <p className="text-xs text-text-muted">{ACCOUNT_COPY.offlineNote}</p>}
 
         {!showDeleteConfirm ? (
           <div ref={triggerRef}>
@@ -151,7 +166,23 @@ export default function DangerZone() {
               </div>
             )}
             {soloCount > 0 && <p className="text-sm text-text-muted">{crewCopy.deleteSolo(soloCount)}</p>}
-            {!providerOnly && (
+            {crewsFailed && (
+              <div className="flex items-center justify-between gap-3">
+                <p role="alert" className="text-sm text-text-danger">{ACCOUNT_COPY.crewsLoadFailed}</p>
+                <Button type="button" variant="ghost" size="sm" className="min-h-[44px]" onClick={retryCrews}>
+                  {ACCOUNT_COPY.tryAgain}
+                </Button>
+              </div>
+            )}
+            {identitiesFailed && !identities && (
+              <div className="flex items-center justify-between gap-3">
+                <p role="alert" className="text-sm text-text-danger">{ACCOUNT_COPY.identitiesLoadFailed}</p>
+                <Button type="button" variant="ghost" size="sm" className="min-h-[44px]" onClick={() => void refetchIdentities()}>
+                  {ACCOUNT_COPY.tryAgain}
+                </Button>
+              </div>
+            )}
+            {!providerOnly && !identitiesPending && (
             <Input
               label={ACCOUNT_COPY.deletePasswordLabel}
               type="password"
@@ -161,7 +192,6 @@ export default function DangerZone() {
                 setDeletePassword(e.target.value);
                 setDeleteError(null);
               }}
-              placeholder="Password"
               autoComplete="current-password"
               error={deleteError ?? undefined}
             />
@@ -202,7 +232,7 @@ export default function DangerZone() {
                 type="submit"
                 variant="danger"
                 isLoading={deleting}
-                disabled={offlineMode || (!providerOnly && !deletePassword)}
+                disabled={offlineMode || crewsFailed || identitiesPending || (!providerOnly && !deletePassword)}
                 className="flex-1 min-h-[44px]"
               >
                 {ACCOUNT_COPY.deleteConfirm}

@@ -30,8 +30,13 @@ export function buildPrivacySummary(input: {
   crewNameById: (id: string) => string | null;
   activeCrewName: string | null;
   formatClock: (iso: string) => string;
-}): { rows: PrivacyRow[]; canStop: boolean } {
+  /** GET /account/sharing is in flight. Local data alone cannot say nothing is shared. */
+  statusLoading?: boolean;
+  /** GET /account/sharing failed. Another crew may still see the user's location. */
+  statusFailed?: boolean;
+}): { rows: PrivacyRow[]; canStop: boolean; statusKnown: boolean } {
   const { user, shareIntent, statusLocations, myStatus, crewNameById, activeCrewName, formatClock } = input;
+  const statusKnown = !input.statusLoading && !input.statusFailed;
   const C = PRIVACY_COPY;
 
   const publicOn = user?.publicSchedule === true;
@@ -60,6 +65,9 @@ export function buildPrivacySummary(input: {
         ? C.statusLocation.on(first.crewName, formatClock(first.capturedAt))
         : C.statusLocation.recent(first.crewName);
     }
+  } else if (!statusKnown) {
+    statusOn = input.statusFailed === true;
+    statusValue = input.statusFailed ? C.statusLocation.unknown : C.statusLocation.checking;
   } else {
     statusOn = myStatus?.latitude != null;
     if (myStatus && statusOn) {
@@ -88,5 +96,5 @@ export function buildPrivacySummary(input: {
     { key: 'statusLocation', label: C.statusLocation.label, value: statusValue, active: statusOn },
     { key: 'profile', label: C.profile.label, value: C.profile.value, active: false },
   ];
-  return { rows, canStop: publicOn || liveOn || statusOn };
+  return { rows, canStop: publicOn || liveOn || statusOn, statusKnown };
 }

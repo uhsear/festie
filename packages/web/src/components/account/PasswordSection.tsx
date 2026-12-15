@@ -24,6 +24,8 @@ export default function PasswordSection() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
   const [currentError, setCurrentError] = useState<string | null>(null);
+  // The character count stays muted while the user types; it turns to an error once they leave the field short.
+  const [newBlurred, setNewBlurred] = useState(false);
 
   const passwordsMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
   const policyError =
@@ -65,7 +67,7 @@ export default function PasswordSection() {
     <Card variant="section" className="space-y-3">
       <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
         <Lock className="w-4 h-4" aria-hidden="true" />
-        Change Password
+        {ACCOUNT_COPY.changePasswordTitle}
       </h3>
 
       <form onSubmit={handlePasswordChange} className="space-y-3">
@@ -78,7 +80,6 @@ export default function PasswordSection() {
             setCurrentPassword(e.target.value);
             setCurrentError(null);
           }}
-          placeholder="Current password"
           autoComplete="current-password"
           error={currentError ?? undefined}
         />
@@ -88,7 +89,7 @@ export default function PasswordSection() {
           isPassword
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          placeholder="New password"
+          onBlur={() => setNewBlurred(true)}
           autoComplete="new-password"
           error={policyError ?? undefined}
           aria-describedby={newPassword.length > 0 && newPassword.length < 8 ? 'pw-rules pw-hint' : 'pw-rules'}
@@ -99,7 +100,7 @@ export default function PasswordSection() {
           {PASSWORD_RULES}
         </p>
         {newPassword.length > 0 && newPassword.length < 8 && (
-          <p id="pw-hint" className="text-xs text-text-danger">
+          <p id="pw-hint" className={`text-xs ${newBlurred ? 'text-text-danger' : 'text-text-muted'}`}>
             {8 - newPassword.length} more character{8 - newPassword.length === 1 ? '' : 's'} needed
           </p>
         )}
@@ -109,7 +110,6 @@ export default function PasswordSection() {
           isPassword
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
-          placeholder="Confirm new password"
           autoComplete="new-password"
           error={passwordsMismatch ? 'Passwords do not match' : undefined}
         />
@@ -129,7 +129,7 @@ export default function PasswordSection() {
           }
           className="min-h-[44px]"
         >
-          Update Password
+          {ACCOUNT_COPY.updatePassword}
         </Button>
       </form>
     </Card>
