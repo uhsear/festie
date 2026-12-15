@@ -245,7 +245,8 @@ export default function CrewScreen() {
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
       setNotice(text);
       haptics.success();
-      AccessibilityInfo.announceForAccessibility(text);
+      // Android reads the polite live region on the notice; announcing too would read it twice.
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
       noticeTimer.current = setTimeout(() => setNotice(null), 4000);
     },
     [haptics],

@@ -5,7 +5,7 @@ import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useModerationStore } from '@festie/shared/stores/moderationStore';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, MODERATION_COPY, PRIVACY_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { buildPrivacySummary } from '@festie/shared/utils/privacySummary';
 import {
@@ -38,6 +38,8 @@ export default function PrivacySection() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [stopping, setStopping] = useState(false);
   const blockedUsers = useModerationStore((s) => s.blockedUsers);
+  const blockedLoaded = useModerationStore((s) => s.loaded);
+  const [blockedFailed, setBlockedFailed] = useState(false);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
 
   const loadStatus = useCallback(() => {
@@ -61,9 +63,17 @@ export default function PrivacySection() {
     loadStatus();
   }, [loadStatus]);
 
-  useEffect(() => {
-    if (user) useModerationStore.getState().load().catch((err) => console.error('Could not load blocked people', err));
+  const loadBlocked = useCallback(() => {
+    if (!user) return;
+    useModerationStore.getState().load().catch((err) => {
+      console.error('Could not load blocked people', err);
+      setBlockedFailed(true);
+    });
   }, [user]);
+
+  useEffect(() => {
+    loadBlocked();
+  }, [loadBlocked]);
 
   if (!user) return null;
 
@@ -154,7 +164,18 @@ export default function PrivacySection() {
 
       <div className="space-y-1">
         <h4 className="text-sm font-medium text-text-primary">{MODERATION_COPY.blockedListTitle}</h4>
-        {blockedUsers.length === 0 ? (
+        {blockedUsers.length === 0 && !blockedLoaded ? (
+          blockedFailed ? (
+            <div role="alert" className="flex items-center justify-between gap-3">
+              <p className="text-xs text-text-danger">{MODERATION_COPY.blockedListLoadFailed}</p>
+              <Button variant="secondary" onClick={() => { setBlockedFailed(false); loadBlocked(); }} className="min-h-[44px]">
+                {ACCOUNT_COPY.tryAgain}
+              </Button>
+            </div>
+          ) : (
+            <p role="status" className="text-xs text-text-muted">{MODERATION_COPY.blockedListChecking}</p>
+          )
+        ) : blockedUsers.length === 0 ? (
           <p className="text-xs text-text-muted">{MODERATION_COPY.blockedListEmpty}</p>
         ) : (
           <ul>
@@ -183,6 +204,7 @@ export default function PrivacySection() {
         className="inline-flex items-center min-h-11 text-sm text-accent-aqua underline"
       >
         {PRIVACY_COPY.policyLink}
+        <span className="sr-only"> {ACCOUNT_COPY.newTabSr}</span>
       </a>
 
       <ConfirmDialog

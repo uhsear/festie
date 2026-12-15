@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   search: { festival: 'f1' } as { festival?: string },
   markCaught: vi.fn(async () => ({})),
   navigate: vi.fn(),
+  toast: vi.fn(),
+  festivalsLoaded: true,
 }));
 
 vi.mock('@tanstack/react-router', () => ({ useSearch: () => mocks.search, useNavigate: () => mocks.navigate }));
@@ -27,7 +29,7 @@ vi.mock('@festie/shared/services', () => {
     markCaught: mocks.markCaught,
   };
 });
-vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toastError: vi.fn() }) }));
+vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: mocks.toast, toastError: vi.fn() }) }));
 vi.mock('@festie/shared/stores', () => {
   const state = {
     user: { id: 'u1' },
@@ -36,6 +38,9 @@ vi.mock('@festie/shared/stores', () => {
     },
     festivals: [] as unknown[],
     isLoading: false,
+    get festivalsLoaded() {
+      return mocks.festivalsLoaded;
+    },
     get error() {
       return mocks.loadState === 'error' ? 'boom' : null;
     },
@@ -105,6 +110,8 @@ describe('CaughtPage', () => {
     mocks.loadState = 'ready';
     mocks.search = { festival: 'f1' };
     mocks.markCaught.mockClear();
+    mocks.toast.mockClear();
+    mocks.festivalsLoaded = true;
     mocks.wrap = {
       festival,
       planned: [planned({}), planned({ setId: 'b', artist: 'Artist B', dayIndex: 1, startTime: '19:00', caught: true })],
@@ -208,10 +215,28 @@ describe('CaughtPage', () => {
     expect(screen.getByText('Check your connection, then try again.')).toBeInTheDocument();
   });
 
-  it('opens the add panel from the shortcut at the top of the list', async () => {
+  it('puts the one add toggle under the count line, before the day sections, and confirms an add', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a set' }));
-    expect(await screen.findByRole('searchbox', { name: 'Search the lineup' })).toBeInTheDocument();
+    const toggle = await screen.findByRole('button', { name: 'Add a set I caught' });
+    expect(screen.queryByRole('button', { name: 'Add a set' })).toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const firstDay = screen.getByRole('heading', { name: 'Friday' });
+    expect(toggle.compareDocumentPosition(firstDay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.change(screen.getByLabelText('Search the lineup'), { target: { value: 'zebra' } });
+    expect(screen.getByText('1 set')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Zebra Band' }));
+    expect(mocks.toast).toHaveBeenCalledWith('Added Zebra Band to Friday', 'success');
+  });
+
+  it('shows the loading skeleton, not the empty state, while festivals load', () => {
+    mocks.search = {};
+    mocks.current = null;
+    mocks.festivalsLoaded = false;
+    renderPage();
+    expect(screen.getByRole('heading', { level: 1, name: 'What you caught' })).toBeInTheDocument();
+    expect(screen.queryByText('Choose a festival first.')).toBeNull();
   });
 
   it('shows the festival load error with no festival when the list failed to load', () => {

@@ -23,7 +23,7 @@ const storeState: Record<string, unknown> = {};
 
 // Last props each PromptDialog received, keyed by title, plus the toast spy.
 const h = vi.hoisted(() => ({
-  prompts: {} as Record<string, { description?: string; placeholder?: string; maxLength?: number; parsePaste?: unknown; onConfirm: (v: string) => void }>,
+  prompts: {} as Record<string, { description?: string; placeholder?: string; maxLength?: number; parsePaste?: unknown; error?: string; onInputChange?: () => void; onConfirm: (v: string) => void }>,
   toast: vi.fn(),
   search: {} as Record<string, unknown>,
   status: undefined as string | undefined,
@@ -331,10 +331,13 @@ describe('CrewView', () => {
     expect(storeState.joinByCode).not.toHaveBeenCalled();
   });
 
-  it('an unparseable code toasts an error and opens no sheet', () => {
+  it('an unparseable code shows an inline field error, clears on edit, and opens no sheet', () => {
     render(<CrewView />);
     act(() => h.prompts['Join crew']!.onConfirm('not a code'));
-    expect(h.toast).toHaveBeenCalledWith("That code doesn't look right. Codes have 6 letters and numbers.", 'error');
+    expect(h.prompts['Join crew']!.error).toBe("That code doesn't look right. Codes have 6 letters and numbers.");
+    expect(h.toast).not.toHaveBeenCalled();
+    act(() => h.prompts['Join crew']!.onInputChange!());
+    expect(h.prompts['Join crew']!.error).toBeUndefined();
     expect(screen.queryByTestId('join-sheet')).not.toBeInTheDocument();
   });
 
@@ -414,9 +417,7 @@ describe('CrewView', () => {
     expect(within(panel).getByText('Crew plan')).toBeInTheDocument();
     expect(within(panel).getByText('Compare schedules')).toBeInTheDocument();
     expect(within(panel).getByRole('heading', { name: 'Polls' })).toBeInTheDocument();
-    const footer = document.querySelector('[aria-labelledby="crew-setup-heading"]') as HTMLElement;
-    expect(within(footer).queryByText('Crew plan')).not.toBeInTheDocument();
-    expect(within(footer).queryByText('Compare schedules')).not.toBeInTheDocument();
+    expect(document.querySelector('[aria-labelledby="crew-setup-heading"]')).toBeNull();
   });
 
   it('prints the crew once: the switcher is the title and there is no second avatar stack', () => {
@@ -583,19 +584,26 @@ describe('CrewView', () => {
     expect(screen.getByText('Invite your crew')).toBeInTheDocument();
     expect(screen.getAllByTestId('crew-invite-bar')).toHaveLength(1);
     unmount();
+    h.search = { tab: 'members' };
     ownerCrew([me, bob]);
     render(<CrewView />);
     expect(screen.queryByText('Invite your crew')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('crew-invite-bar')).toHaveLength(1);
   });
 
-  it('leads the Find tab of a multi-member crew with the faces row, above the invite bar', () => {
+  it('leads the Find tab of a multi-member crew with the faces row and keeps the setup block off it', () => {
     ownerCrew([me, bob]);
     render(<CrewView />);
     const faces = screen.getByTestId('crew-faces');
-    const invite = screen.getByTestId('crew-invite-bar');
-    expect(faces.compareDocumentPosition(invite) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('tabpanel').querySelector(':scope > div')!.firstElementChild).toBe(faces);
+    expect(screen.queryByTestId('crew-invite-bar')).not.toBeInTheDocument();
+  });
+
+  it('puts the setup block and invite bar on the Members tab', () => {
+    h.search = { tab: 'members' };
+    ownerCrew([me, bob]);
+    render(<CrewView />);
+    expect(screen.getByTestId('crew-invite-bar')).toBeInTheDocument();
   });
 
   it('keeps the faces row and invite card off the other tabs', () => {

@@ -269,7 +269,7 @@ export default function CrewPlanTab({
         {packingDone ? (
           <View style={styles.donePill} accessible accessibilityLabel="All packing items claimed">
             <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-            <Text style={styles.donePillText} maxFontSizeMultiplier={MAX_FONT_SCALE}>All packed</Text>
+            <Text style={styles.donePillText} maxFontSizeMultiplier={MAX_FONT_SCALE}>All claimed</Text>
           </View>
         ) : packingLeft > 0 ? (
           <View

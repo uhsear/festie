@@ -169,7 +169,8 @@ describe('JoinCrewSheet', () => {
     h.storeError = 'Crew is full';
     const onClose = renderSheet();
     fireEvent.click(screen.getByRole('button', { name: 'Join crew' }));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Crew is full', 'error', 5000));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Crew is full'));
+    expect(h.toast).not.toHaveBeenCalledWith('Crew is full', 'error', 5000);
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent('Crew is full');
     expect(h.navigate).not.toHaveBeenCalled();

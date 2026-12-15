@@ -4,6 +4,8 @@ export const PROVIDER_COPY = {
   linkGoogle: 'Link Google',
   linkApple: 'Link Apple',
   divider: 'or',
+  loadFailed: 'Social sign-in did not load. Check your connection.',
+  tryAgain: 'Try again',
   finishTitle: 'Finish creating your account',
   finishBody: 'Pick a username your crew will see. Your username is permanent. You can change your display name later.',
   finishButton: 'Create account',

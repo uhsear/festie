@@ -26,6 +26,7 @@ import { isApiClientError, mapErrorToUserMessage } from '@festie/shared/services
 import { REGISTER_COPY, isAtLeast18, registerErrorField, usernameError } from '@festie/shared/utils';
 import { AUTH_COPY, GUEST_LEGAL_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import type { ProviderSignupPayload } from '@festie/shared/types';
+import AuthField from '../../components/AuthField';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
@@ -36,9 +37,7 @@ import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
-
-// Inline links are about 20pt tall; the slop brings the tap target to 44pt.
-const TOS_LINK_HIT_SLOP = { top: 12, bottom: 12, left: 4, right: 4 };
+import { useAnnounceIos } from '../../hooks/useAnnounce';
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg.primary },
@@ -47,7 +46,7 @@ const useStyles = makeStyles((t) => ({
   body: { ...typeStyle('body'), color: t.colors.text.secondary, textAlign: 'center', marginBottom: t.spacing[6] },
   error: { ...typeStyle('label'), color: t.colors.text.danger, textAlign: 'center', marginBottom: t.spacing[4] },
   label: { ...typeStyle('label', 600), color: t.colors.text.primary, marginBottom: t.spacing[1] },
-  fieldError: { ...typeStyle('label'), color: t.colors.text.danger, marginBottom: t.spacing[3] },
+  fieldError: { ...typeStyle('caption'), color: t.colors.text.danger, marginTop: -t.spacing[2], marginBottom: t.spacing[2] },
   input: {
     backgroundColor: t.colors.bg.input,
     borderWidth: 1,
@@ -59,8 +58,6 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     marginBottom: t.spacing[3],
   },
-  inputFocused: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.ring.aqua },
-  inputError: { borderColor: t.colors.text.danger },
   inputReadOnly: { backgroundColor: t.colors.bg.secondary, color: t.colors.text.muted },
   hint: { ...typeStyle('caption'), color: t.colors.text.muted, marginTop: -t.spacing[1], marginBottom: t.spacing[3] },
   dobPressable: {
@@ -75,6 +72,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
   },
+  dobPressablePressed: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.ring.aqua },
   dobPressableError: { borderColor: t.colors.text.danger },
   dobText: { ...typeStyle('body'), color: t.colors.text.primary },
   dobPlaceholder: { ...typeStyle('body'), color: t.colors.text.placeholder },
@@ -85,9 +83,9 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
-  tosTextWrap: { flex: 1, flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'center' as const },
-  tosText: { ...typeStyle('label'), color: t.colors.text.secondary },
+  tosText: { flex: 1, ...typeStyle('label'), color: t.colors.text.secondary },
   linkTextAccent: { ...typeStyle('label', 600), color: t.colors.accent.aqua },
+  tosError: { marginTop: t.spacing[2] },
   formError: { marginTop: t.spacing[4], marginBottom: 0 },
   button: { marginTop: t.spacing[4] },
   iosModalOverlay: { flex: 1, backgroundColor: t.colors.shade[9], justifyContent: 'flex-end' as const },
@@ -132,8 +130,6 @@ export default function CompleteSignupScreen() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // iOS has no input ripple, so mark the focused field as login does.
-  const [usernameFocused, setUsernameFocused] = useState(false);
   const usernameRef = useRef<TextInputInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const reduceMotion = useReduceMotion();
@@ -143,6 +139,9 @@ export default function CompleteSignupScreen() {
   const rowY = useRef({ dob: 0, tos: 0 });
   // Read once: the invite that led here shows on the screen that completes the join.
   const [inviteCode] = useState(getPendingInvite);
+
+  // accessibilityLiveRegion is Android-only, so tell VoiceOver about the first error directly.
+  useAnnounceIos(formError ?? errors.username ?? errors.dateOfBirth ?? errors.tosAccepted);
 
   const backToLogin = (message: string) => {
     router.replace('/(auth)/login');
@@ -157,7 +156,8 @@ export default function CompleteSignupScreen() {
   if (!payload) return null;
 
   const today = new Date();
-  const defaultDob = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate());
+  // Where the picker opens. Never saved unless the user moves it, so it cannot pass the 18+ check by itself.
+  const pickerStart = new Date(today.getFullYear() - 25, today.getMonth(), today.getDate());
   const dobLabel = dob?.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) ?? null;
 
   const pickDob = (d: Date) => {
@@ -165,10 +165,13 @@ export default function CompleteSignupScreen() {
     setErrors((e) => ({ ...e, dateOfBirth: undefined }));
   };
 
-  const closeIosPicker = () => {
-    // Commit the date the spinner shows, so what is displayed is what is saved.
-    if (!dob) pickDob(defaultDob);
-    setShowIosPicker(false);
+  // Closing (Done, the backdrop or back) saves nothing itself: the spinner's onChange saves a date
+  // the user chose, so a tap that only dismisses the sheet cannot fill in a passing birth date.
+  const closeIosPicker = () => setShowIosPicker(false);
+
+  const toggleTos = () => {
+    setTosAccepted((v) => !v);
+    setErrors((e) => ({ ...e, tosAccepted: undefined }));
   };
 
   const openDobPicker = () => {
@@ -186,15 +189,17 @@ export default function CompleteSignupScreen() {
 
   const openAndroidPicker = () =>
     DateTimePickerAndroid.open({
-      value: dob ?? defaultDob,
+      value: dob ?? pickerStart,
       mode: 'date',
       maximumDate: today,
-      onChange: (_evt, selected) => {
-        if (selected) pickDob(selected);
+      // A dismissed dialog also reports a date; only a confirmed one counts.
+      onChange: (evt, selected) => {
+        if (evt.type === 'set' && selected) pickDob(selected);
       },
     });
 
   const submit = async () => {
+    if (busy) return;
     const found: Errors = {};
     const name = username.trim();
     const nameRule = name ? usernameError(name) : REGISTER_COPY.usernameRequired;
@@ -234,7 +239,10 @@ export default function CompleteSignupScreen() {
         return;
       }
       const msg = mapErrorToUserMessage(err, 'Could not create your account. Try again.');
-      if (registerErrorField(msg) === 'username') setErrors((e) => ({ ...e, username: msg }));
+      if (registerErrorField(msg) === 'username') {
+        setErrors((e) => ({ ...e, username: msg }));
+        usernameRef.current?.focus();
+      }
       else setFormError(msg);
     } finally {
       setBusy(false);
@@ -274,18 +282,11 @@ export default function CompleteSignupScreen() {
           accessibilityState={{ disabled: true }}
         />
 
-        <Text style={styles.label} accessible={false} importantForAccessibility="no">
-          Username
-        </Text>
-        <TextInput
-          ref={usernameRef}
-          style={[styles.input, usernameFocused && styles.inputFocused, errors.username ? styles.inputError : undefined]}
-          onFocus={() => setUsernameFocused(true)}
-          onBlur={() => setUsernameFocused(false)}
-          placeholder="Username"
-          placeholderTextColor={t.colors.text.placeholder}
-          accessibilityLabel="Username"
-          accessibilityHint={errors.username}
+        <AuthField
+          inputRef={usernameRef}
+          label={AUTH_COPY.usernameLabel}
+          error={errors.username}
+          maxLength={30}
           value={username}
           onChangeText={(v) => {
             setUsername(v);
@@ -298,15 +299,10 @@ export default function CompleteSignupScreen() {
           returnKeyType="next"
           onSubmitEditing={openDobPicker}
         />
-        {errors.username ? (
-          <Text style={styles.fieldError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            {errors.username}
-          </Text>
-        ) : null}
         <Text style={styles.hint}>{AUTH_COPY.usernameHint}</Text>
 
         <Text style={styles.label} accessible={false} importantForAccessibility="no">
-          Date of birth
+          {AUTH_COPY.dobLabel}
         </Text>
         <Pressable
           ref={dobRef}
@@ -314,12 +310,17 @@ export default function CompleteSignupScreen() {
             rowY.current.dob = e.nativeEvent.layout.y;
           }}
           onPress={openDobPicker}
-          style={[styles.dobPressable, errors.dateOfBirth ? styles.dobPressableError : undefined]}
+          android_ripple={{ color: t.colors.overlay[4] }}
+          style={({ pressed }) => [
+            styles.dobPressable,
+            pressed && styles.dobPressablePressed,
+            errors.dateOfBirth ? styles.dobPressableError : undefined,
+          ]}
           accessibilityRole="button"
           accessibilityLabel={dobLabel ? `Date of birth: ${dobLabel}` : 'Date of birth, required'}
           accessibilityHint={errors.dateOfBirth ?? 'Opens a date picker. You must be 18 or older.'}
         >
-          <Text style={dobLabel ? styles.dobText : styles.dobPlaceholder}>{dobLabel ?? 'Date of birth'}</Text>
+          <Text style={dobLabel ? styles.dobText : styles.dobPlaceholder}>{dobLabel ?? AUTH_COPY.dobLabel}</Text>
           <Ionicons name="calendar-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </Pressable>
         {errors.dateOfBirth ? (
@@ -327,6 +328,7 @@ export default function CompleteSignupScreen() {
             {errors.dateOfBirth}
           </Text>
         ) : null}
+        <Text style={styles.hint}>{AUTH_COPY.dobHint}</Text>
 
         <View
           style={styles.tosRow}
@@ -336,10 +338,7 @@ export default function CompleteSignupScreen() {
         >
           <TouchableOpacity
             ref={tosRef}
-            onPress={() => {
-              setTosAccepted((v) => !v);
-              setErrors((e) => ({ ...e, tosAccepted: undefined }));
-            }}
+            onPress={toggleTos}
             activeOpacity={0.7}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: tosAccepted }}
@@ -353,29 +352,29 @@ export default function CompleteSignupScreen() {
               color={tosAccepted ? t.colors.accent.aqua : t.colors.text.secondary}
             />
           </TouchableOpacity>
-          <View style={styles.tosTextWrap}>
-            <Text style={styles.tosText}>I agree to the </Text>
-            <TouchableOpacity
+          <Text style={styles.tosText} onPress={toggleTos}>
+            I agree to the{' '}
+            <Text
+              style={styles.linkTextAccent}
               onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
-              hitSlop={TOS_LINK_HIT_SLOP}
               accessibilityRole="link"
               accessibilityLabel="Read the Terms of Service, opens in browser"
             >
-              <Text style={styles.linkTextAccent}>Terms of Service</Text>
-            </TouchableOpacity>
-            <Text style={styles.tosText}> &amp; </Text>
-            <TouchableOpacity
+              Terms of Service
+            </Text>{' '}
+            &amp;{' '}
+            <Text
+              style={styles.linkTextAccent}
               onPress={() => router.push('/privacy')}
-              hitSlop={TOS_LINK_HIT_SLOP}
               accessibilityRole="link"
-              accessibilityLabel="Read the Privacy Policy"
+              accessibilityLabel="Read the Privacy Policy, opens in the app"
             >
-              <Text style={styles.linkTextAccent}>Privacy Policy</Text>
-            </TouchableOpacity>
-          </View>
+              Privacy Policy
+            </Text>
+          </Text>
         </View>
         {errors.tosAccepted ? (
-          <Text style={styles.fieldError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+          <Text style={[styles.fieldError, styles.tosError]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
             {errors.tosAccepted}
           </Text>
         ) : null}
@@ -398,9 +397,9 @@ export default function CompleteSignupScreen() {
           style={styles.cancelButton}
           onPress={() => router.replace('/(auth)/login')}
           accessibilityRole="link"
-          accessibilityLabel="Cancel"
+          accessibilityLabel={AUTH_COPY.cancel}
         >
-          <Text style={styles.linkTextAccent}>Cancel</Text>
+          <Text style={styles.linkTextAccent}>{AUTH_COPY.cancel}</Text>
         </TouchableOpacity>
       </ScrollView>
 
@@ -420,7 +419,7 @@ export default function CompleteSignupScreen() {
               onPress={(e) => e.stopPropagation()}
             >
               <View style={styles.iosPickerHeader}>
-                <Text style={styles.iosPickerLabel} accessibilityRole="header">Date of birth</Text>
+                <Text style={styles.iosPickerLabel} accessibilityRole="header">{AUTH_COPY.dobLabel}</Text>
                 <TouchableOpacity
                   style={styles.iosPickerDoneButton}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -432,7 +431,7 @@ export default function CompleteSignupScreen() {
                 </TouchableOpacity>
               </View>
               <DateTimePicker
-                value={dob ?? defaultDob}
+                value={dob ?? pickerStart}
                 mode="date"
                 display="spinner"
                 maximumDate={today}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, ActivityIndicator, Alert } from 'react-native';
 import AppPressable from './AppPressable';
 import LiveText from './LiveText';
 import { Ionicons } from '@expo/vector-icons';
@@ -106,21 +106,21 @@ export default function AccountDevicesSection() {
               {error ? (
                 <View style={styles.errorRow}>
                   <LiveText style={styles.error}>{error}</LiveText>
-                  <TouchableOpacity
+                  <AppPressable
                     onPress={() => void reload()}
                     accessibilityRole="button"
                     accessibilityLabel={ACCOUNT_COPY.devicesRetryA11y}
                     style={styles.othersButton}
                   >
                     <Text style={styles.link}>{ACCOUNT_COPY.tryAgain}</Text>
-                  </TouchableOpacity>
+                  </AppPressable>
                 </View>
               ) : null}
               {/* A failed reload keeps the devices already on screen; only a first load with no list shows the error alone. */}
               {devices.map(renderRow)}
               {devices.length === 1 ? <Text style={styles.rowHint}>{ACCOUNT_COPY.onlyThisDevice}</Text> : null}
               {devices.length > 1 ? (
-                <TouchableOpacity
+                <AppPressable
                   onPress={confirmSignOutOthers}
                   disabled={offlineMode || signingOutId !== null}
                   accessibilityRole="button"
@@ -129,7 +129,7 @@ export default function AccountDevicesSection() {
                   style={[styles.othersButton, offlineMode && styles.disabled]}
                 >
                   <Text style={styles.danger}>{ACCOUNT_COPY.signOutOthers}</Text>
-                </TouchableOpacity>
+                </AppPressable>
               ) : null}
             </>
           )}

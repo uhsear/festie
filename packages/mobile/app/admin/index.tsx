@@ -676,15 +676,15 @@ export default function AdminScreen() {
                   key={a.id ?? i}
                   style={[styles.row, styles.rowDivider]}
                   accessibilityRole="text"
-                  accessibilityLabel={`${auditActionLabel(a.action)}${a.status === 'failure' ? ' (failed)' : ''} by ${a.actorUsername ?? 'System'}, ${timeAgoFromIso(a.createdAt)}`}
+                  accessibilityLabel={`${auditActionLabel(a.action)}${a.status !== 'success' ? ' (failed)' : ''} by ${a.actorUsername ?? 'System'}, ${timeAgoFromIso(a.createdAt)}`}
                 >
                   <View style={styles.rowBody}>
                     <Text style={styles.rowTitle} numberOfLines={1}>
                       {auditActionLabel(a.action)}
                     </Text>
-                    <Text style={styles.rowHint} numberOfLines={1}>
+                    {a.status !== 'success' ? <Text style={[styles.rowHint, styles.failedText]}>Failed</Text> : null}
+                    <Text style={styles.rowHint} numberOfLines={2}>
                       {a.actorUsername ?? 'System'} · {timeAgoFromIso(a.createdAt)}
-                      {a.status === 'failure' ? ' · Failed' : ''}
                     </Text>
                   </View>
                 </View>
@@ -789,7 +789,7 @@ export default function AdminScreen() {
                 onPress={() => setHealthOpen((v) => !v)}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: healthOpen }}
-                accessibilityLabel="Details"
+                accessibilityLabel="Health details"
               >
                 <View style={styles.rowBody}>
                   <Text style={styles.rowTitle}>Details</Text>
@@ -971,6 +971,9 @@ const useStyles = makeStyles((t) => ({
   rowTitle: {
     ...typeStyle('body'),
     color: t.colors.text.primary,
+  },
+  failedText: {
+    color: t.colors.text.danger,
   },
   rowHint: {
     ...typeStyle('caption'),

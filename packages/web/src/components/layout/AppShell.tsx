@@ -234,6 +234,7 @@ export default function AppShell() {
             id="main-content"
             tabIndex={-1}
             data-focus-sink
+            aria-label="Main content"
             className={cn(
               'content-area',
               'flex-1 overflow-auto px-6 py-4',

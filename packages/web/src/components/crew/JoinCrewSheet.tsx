@@ -61,7 +61,6 @@ export default function JoinCrewSheet({ code, onClose }: JoinCrewSheetProps) {
       // Stay open so the invite survives a transient failure and Join can be retried.
       const message = useCrewStore.getState().error || "Couldn't join this crew. Try again.";
       setJoinError(message);
-      toast(message, 'error', 5000);
     } finally {
       setBusy(false);
     }

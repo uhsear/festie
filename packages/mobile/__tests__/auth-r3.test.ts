@@ -25,11 +25,11 @@ describe('R3 auth screens (source-level guards)', () => {
   it('login and reset-password take their copy from AUTH_COPY and mark the invalid field', () => {
     const login = read('app/(auth)/login.tsx');
     expect(login).toContain('AUTH_COPY.signInTitle');
-    expect(login).toContain('styles.inputError');
+    expect(login).toContain("invalid={invalidField === 'username'}");
     expect(login).not.toContain('>Forgot password?<');
     const reset = read('app/reset-password.tsx');
     expect(reset).toContain('AUTH_COPY.newPasswordIntro');
-    expect(reset).toContain('styles.inputError');
+    expect(reset).toContain("invalid={invalidField === 'new'}");
   });
 
   it('reset-password scrolls every state and offers a way back to sign in', () => {

@@ -295,7 +295,7 @@ describe('label builders', () => {
     );
   });
 
-  test('formatSetLocationLabel appends stage name (or Unknown)', () => {
+  test('formatSetLocationLabel appends stage name (or Stage TBA)', () => {
     const map = new Map([['main', { id: 'main', name: 'Main Stage', color: '#ff3366' }]]);
     assert.equal(
       exportUtils.formatSetLocationLabel(
@@ -309,7 +309,7 @@ describe('label builders', () => {
         { dayLabel: 'Fri', startTime: '10:00', stageId: 'missing' },
         map,
       ),
-      'Fri · 10:00 AM · Unknown',
+      'Fri · 10:00 AM · Stage TBA',
     );
   });
 
@@ -507,15 +507,25 @@ describe('buildExportHtml', () => {
       picks: { 'set-a': 'must' },
     });
     const html = exportUtils.buildExportHtml(TEMPLATE, fest, mine, [mine, crewMate], '2026-06-05T10:30:00');
-    assert.ok(html.includes('Crew Schedules'));
+    assert.ok(html.includes('Crew schedules'));
     assert.ok(html.includes('Friend'));
+  });
+
+  test('stage chip is neutral, sanitised and dropped when the stage is unknown', () => {
+    const fest = makeFestival();
+    const mine = makeProfile({ picks: { 'set-a': 'must' } });
+    const crewMate = makeProfile({ id: 'p-f', name: 'Friend', userId: 'u-f', picks: { 'set-a': 'must' } });
+    fest.stages = fest.stages!.map((st: { id: string; name: string }) => ({ ...st, color: 'red;position:fixed' }));
+    const html = exportUtils.buildExportHtml(TEMPLATE, fest, mine, [mine, crewMate], '2026-06-05T10:30:00');
+    assert.ok(!html.includes('position:fixed'));
+    assert.ok(!html.includes('>Unknown<') && !html.includes('m alert'));
   });
 
   test('omits crew section when no other profile has picks', () => {
     const fest = makeFestival();
     const mine = makeProfile({ picks: { 'set-a': 'must' } });
     const html = exportUtils.buildExportHtml(TEMPLATE, fest, mine, [mine], '2026-06-05T10:30:00');
-    assert.ok(!html.includes('Crew Schedules'));
+    assert.ok(!html.includes('Crew schedules'));
   });
 
   test('getExportCurrentOrNextPickedSet returns Live now during a picked window', () => {
