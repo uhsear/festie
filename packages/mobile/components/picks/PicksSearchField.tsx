@@ -23,6 +23,7 @@ export default function PicksSearchField({
 // The padded row focuses the field too, so the whole 44pt strip is the target, not only the text line.
 <Pressable style={styles.searchRow} accessible={false} onPress={() => inputRef.current?.focus()}>
   <Ionicons name="search" size={t.iconSize.sm} color={t.colors.text.placeholder} />
+  {/* Raw TextInput on purpose: the whole 44pt searchRow is the focus target and owns the border, so TextField's own row would double it. */}
   <TextInput
     ref={inputRef}
     style={styles.searchInput}

@@ -555,6 +555,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
 
   const searchBox = useMemo(() => (
     <View style={styles.searchWrap}>
+      {/* Raw TextInput on purpose: the pill chrome (searchWrap with a floating clear button) is not TextField's bordered row. */}
       <TextInput
         style={styles.searchInput}
         value={query}
