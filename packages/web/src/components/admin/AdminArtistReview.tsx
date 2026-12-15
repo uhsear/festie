@@ -117,6 +117,7 @@ function ReviewRow({ item, busy, onApprove, onReject }: RowProps) {
         {ARTIST_REVIEW_KIND_LABEL[item.kind]}
       </td>
       <td className="block md:table-cell md:p-3">
+        <span className="md:hidden text-xs text-text-muted">Candidates</span>
         {item.candidates.length === 0 && needsLink && <p className="text-sm text-text-muted">No candidate. Use Edit link to type one.</p>}
         <ul className="list-none p-0 space-y-3">
           {item.candidates.map((candidate, index) => (
@@ -156,6 +157,7 @@ function ReviewRow({ item, busy, onApprove, onReject }: RowProps) {
         )}
       </td>
       <td className="block md:table-cell md:p-3 md:w-56">
+        <span className="md:hidden text-xs text-text-muted">Decision</span>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -404,7 +406,6 @@ export default function AdminArtistReview() {
 
   return (
     <div className="space-y-4">
-      {importSection}
       <section aria-label="Review queue" className="space-y-3">
         {queue.isError && queue.data ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-text-danger">
@@ -420,6 +421,7 @@ export default function AdminArtistReview() {
         </Button>
         {body}
       </section>
+      {importSection}
       <ConfirmDialog
         open={rejecting !== null}
         onOpenChange={(open) => !open && setRejecting(null)}
