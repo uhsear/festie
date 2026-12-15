@@ -1,4 +1,5 @@
 import type { FestivalStatus } from '../utils/festivalTime';
+import { settleUpLine } from '../utils/money';
 
 /** Neutral icon keys for named concepts; web maps them to Lucide, mobile to Ionicons. */
 export type ConceptIconKey =
@@ -124,7 +125,10 @@ export const COPY = {
   festivalLoad: {
     errorTitle: "Couldn't load festivals", errorBody: 'Check your connection, then try again.',
     retry: 'Try again', noneTitle: 'No festival selected', noneCta: 'Choose a festival',
+    noneBody: "Pick a festival to see what's on now, where your crew is, and where you meet.",
   },
+  /** The wrap-up card before the balance is known; "all settled up" is only true once it loaded. */
+  wrapUp: { checking: 'Checking your balance', failed: "Couldn't load your balance. Open expenses to check." },
   status: { playing: 'Playing', playingA11y: 'Playing now', liveLocation: 'Live' },
   session: { signedOut: 'You were signed out on this device. Sign in again to continue.' },
   boot: { offline: 'Opening your saved plan', restoring: 'Restoring your saved data', waiting: 'Getting Festie ready' },
@@ -135,6 +139,10 @@ export const COPY = {
 export const FESTIVAL_STATUS_LABEL: Record<FestivalStatus, string> = {
   upcoming: 'Upcoming', ongoing: 'Happening now', past: 'Past',
 };
+
+/** Standing line for the wrap-up card: the balance once known, otherwise a neutral line. */
+export const wrapUpBalanceLine = (balance: number | null, failed: boolean): string =>
+  balance !== null ? settleUpLine(balance) : failed ? COPY.wrapUp.failed : COPY.wrapUp.checking;
 
 export const signInTo = (what: string): string => `Sign in to ${what}.`;
 export const clashCount = (n: number): string => (n === 1 ? COPY.clash.one : `${n} schedule clashes`);

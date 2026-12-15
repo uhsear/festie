@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { AlertCircle, ChevronRight, Compass, Home, MapPin, Users } from 'lucide-react';
+import { wrapUpBalanceLine } from '@festie/shared/constants';
 import {
   fmtStartsIn,
   fmtZonedClock,
-  settleUpLine,
   formatBatteryLabel,
   lostContactLabel,
   timeAgo,
@@ -187,14 +187,16 @@ interface PromptProps {
 
 interface WrapUpProps {
   crewName: string;
-  balance: number;
+  /** Null until this crew's balances have loaded. */
+  balance: number | null;
+  balanceFailed?: boolean;
   onSettle: () => void;
   crewId: string;
   festivalId?: string;
 }
 
 /** Replaces the crew list once the festival is over: settle up, or start again. */
-export function CrewWrapUpCard({ crewName, balance, onSettle, crewId, festivalId }: WrapUpProps) {
+export function CrewWrapUpCard({ crewName, balance, balanceFailed = false, onSettle, crewId, festivalId }: WrapUpProps) {
   return (
     <section aria-labelledby="fm-crew-wrapup" className="rounded-lg border border-border bg-bg-card p-4 flex flex-col gap-3" data-testid="fm-crew-wrapup">
       <div className="flex items-start gap-3">
@@ -203,11 +205,11 @@ export function CrewWrapUpCard({ crewName, balance, onSettle, crewId, festivalId
           <h2 id="fm-crew-wrapup" className="type-title text-text-primary break-words">
             Wrap up with {crewName}
           </h2>
-          <p className="type-label text-text-secondary mt-1">{settleUpLine(balance)}</p>
+          <p className="type-label text-text-secondary mt-1">{wrapUpBalanceLine(balance, balanceFailed)}</p>
         </div>
       </div>
       <Button variant="primary" fullWidth onClick={onSettle}>
-        {Math.abs(balance) > 0.01 ? 'Settle up' : 'See expenses'}
+        {balance !== null && Math.abs(balance) > 0.01 ? 'Settle up' : 'See expenses'}
       </Button>
       <ReformCrewButton crewId={crewId} sourceFestivalId={festivalId} crewName={crewName} />
     </section>

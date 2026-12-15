@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { COPY } from '@festie/shared/constants';
 import { useCrewDayOf, useCrewPickLine, useFestival } from '@festie/shared/hooks';
 import {
   festivalLoadState,
@@ -17,6 +18,7 @@ import FestivalLoadError from '../components/features/FestivalLoadError';
 import EmptyState from '../components/ui/EmptyState';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useLastKnownFix } from '../hooks/useLastKnownFix';
+import { useNow } from '../hooks/useSetStatus';
 import NowHero from '../components/festival-mode/NowHero';
 import UpNextList from '../components/festival-mode/UpNextList';
 import WeatherStrip from '../components/festival-mode/WeatherStrip';
@@ -57,11 +59,8 @@ function FestivalModeViewInner() {
   const getStageColor = (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-primary)');
   const navigate = useNavigate();
 
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, []);
+  // The header clock reads the same shared tick, which also catches up when the tab returns.
+  const nowMs = useNow();
 
   const timeZone = resolveFestivalTimeZone(currentFestival);
   const lineupMode = !user;
@@ -79,10 +78,22 @@ function FestivalModeViewInner() {
   const after = selection.phase === 'after';
   const crewId = crew?.id;
   const expenseBalances = useCrewStore((s) => s.expenseBalances);
-  const balance = expenseBalances.find((b) => b.userId === user?.id)?.balance ?? 0;
+  // "All settled up" is only true once this crew's balances loaded, so the card waits for the fetch.
+  const [loaded, setLoaded] = useState<{ crewId: string; status: 'ready' | 'failed' } | null>(null);
+  const balanceLoad = loaded && loaded.crewId === crewId ? loaded.status : 'loading';
+  const balance = balanceLoad === 'ready' ? (expenseBalances.find((b) => b.userId === user?.id)?.balance ?? 0) : null;
 
   useEffect(() => {
-    if (after && crewId) useCrewStore.getState().loadExpenses(crewId).catch(() => {});
+    if (!after || !crewId) return;
+    let cancelled = false;
+    useCrewStore
+      .getState()
+      .loadExpenses(crewId)
+      .then(() => !cancelled && setLoaded({ crewId, status: 'ready' }))
+      .catch(() => !cancelled && setLoaded({ crewId, status: 'failed' }));
+    return () => {
+      cancelled = true;
+    };
   }, [after, crewId]);
 
   const loadState = useFestivalStore((s) => festivalLoadState(s));
@@ -102,6 +113,7 @@ function FestivalModeViewInner() {
     if (loadState === 'error') {
       return (
         <div className={PAGE}>
+          <h1 className="sr-only">Now &amp; Next</h1>
           <FestivalLoadError />
         </div>
       );
@@ -110,9 +122,10 @@ function FestivalModeViewInner() {
       <div className={PAGE}>
         <EmptyState
           icon={<CalendarX className="w-12 h-12" aria-hidden="true" />}
-          title="No festival selected"
-          description="Pick a festival to see what's on now, where your crew is, and where you meet."
-          cta={{ label: 'Choose a festival', onClick: () => navigate({ to: '/cards' }) }}
+          headingLevel={1}
+          title={COPY.festivalLoad.noneTitle}
+          description={COPY.festivalLoad.noneBody}
+          cta={{ label: COPY.festivalLoad.noneCta, onClick: () => navigate({ to: '/cards' }) }}
         />
       </div>
     );
@@ -129,100 +142,108 @@ function FestivalModeViewInner() {
   // "Find your crew" is a locate action, so it opens the map as the mobile app does.
   const goMap = () => navigate({ to: '/map' });
 
+  const upNextEl = (
+    <div className="empty:hidden lg:col-start-1">
+      <UpNextList
+        items={upNext}
+        nowMs={nowMs}
+        timeZone={timeZone}
+        b2bSeparator={currentFestival.b2bSeparator}
+        getStageName={getStageName}
+        onOpenSet={setDetailSet}
+        getCrewLine={getCrewLine}
+      />
+    </div>
+  );
+  // After the festival a crew-less user or guest has nothing to start, so the slot stays empty.
+  let crewSlot: ReactNode = null;
+  if (user && crew && after) {
+    crewSlot = (
+      <CrewWrapUpCard
+        crewName={crew.name}
+        balance={balance}
+        balanceFailed={balanceLoad === 'failed'}
+        crewId={crew.id}
+        festivalId={currentFestival.id}
+        onSettle={() => navigate({ to: '/crew', search: { tab: 'money' } })}
+      />
+    );
+  } else if (user && crew) {
+    crewSlot = <CrewNowSection crewName={crew.name} rows={whereabouts} onOpenCrew={goMap} />;
+  } else if (!after && !user) {
+    crewSlot = (
+      <CrewPrompt
+        title="Find your crew here"
+        body="Sign in to see where your friends are and where you're meeting."
+        cta="Sign in"
+        onAction={() => navigate({ to: '/login', search: { next: '/festival-mode' } })}
+      />
+    );
+  } else if (!after) {
+    crewSlot = (
+      <CrewPrompt
+        title={`Start a crew for ${currentFestival.name}`}
+        body="Start one or join with an invite code to see each other here. Crews of other festivals stay on the Crew tab."
+        cta="Start or join a crew"
+        onAction={goCrew}
+      />
+    );
+  }
+
   return (
     <div className={PAGE} data-testid="festival-mode-view">
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden" data-testid="fm-meta-row">
         <FreshnessChip surface="schedule" />
         {user && hasScheduleToSave ? <OfflineStatusChip /> : null}
       </div>
-      {/* Phone: one column in priority order (order-*). Desktop: two columns;
-          `contents` lets the children join the phone column directly. */}
-      {/* A section that renders nothing leaves an empty wrapper, which `empty:hidden` takes out of the flex gap
-          (three of them stacked a 70px dead band under the hero). */}
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
-        <div className="contents lg:flex lg:flex-col lg:gap-6">
-          <div className="order-1">
-            <NowHero
-              selection={selection}
+      {/* The DOM follows the phone order (hero, live Up Next, weather, caught, crew, meet, Up Next) so keyboard and
+          screen-reader order match what sighted users see. Desktop pins the left column items to column 1 and the
+          crew group to column 2, spanning the rows beside them. A section that renders nothing leaves an empty
+          wrapper, which `empty:hidden` takes out of the gap. */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:gap-x-8 lg:gap-y-6 lg:items-start">
+        <div className="lg:col-start-1">
+          <NowHero
+            selection={selection}
+            nowMs={nowMs}
+            timeZone={timeZone}
+            b2bSeparator={currentFestival.b2bSeparator}
+            lineupMode={lineupMode}
+            getStageName={getStageName}
+            getStageColor={getStageColor}
+            festivalName={currentFestival.name}
+            onOpenSet={setDetailSet}
+            onBrowse={() => navigate({ to: '/cards' })}
+            onWrap={user ? () => navigate({ to: '/wrap' }) : undefined}
+            walk={walk}
+            getCrewLine={getCrewLine}
+          />
+        </div>
+        {liveNow ? upNextEl : null}
+        {showsFestivalWeather(selection, nowMs) ? (
+          <div className="empty:hidden lg:col-start-1">
+            <WeatherStrip festivalId={currentFestival.id} nowMs={nowMs} />
+          </div>
+        ) : null}
+        {user ? (
+          <div className="empty:hidden lg:col-start-1">
+            <CaughtNowCard
+              key={currentFestival.id}
+              festivalId={currentFestival.id}
               nowMs={nowMs}
               timeZone={timeZone}
-              b2bSeparator={currentFestival.b2bSeparator}
-              lineupMode={lineupMode}
               getStageName={getStageName}
-              getStageColor={getStageColor}
-              festivalName={currentFestival.name}
-              onOpenSet={setDetailSet}
-              onBrowse={() => navigate({ to: '/cards' })}
-              onWrap={user ? () => navigate({ to: '/wrap' }) : undefined}
-              walk={walk}
-              getCrewLine={getCrewLine}
+              b2bSeparator={currentFestival.b2bSeparator}
             />
           </div>
-          <div className={liveNow ? 'order-1 empty:hidden' : 'order-4 empty:hidden'}>
-            <UpNextList
-              items={upNext}
-              nowMs={nowMs}
-              timeZone={timeZone}
-              b2bSeparator={currentFestival.b2bSeparator}
-              getStageName={getStageName}
-              onOpenSet={setDetailSet}
-              getCrewLine={getCrewLine}
-            />
+        ) : null}
+        {crewSlot || (crew && !after) ? (
+          <div className="flex flex-col gap-6 lg:col-start-2 lg:row-start-1 lg:row-span-4">
+            {crewSlot}
+            {crew && !after && <MeetNowCard meet={meet} nowMs={nowMs} timeZone={timeZone} onOpenMeet={goCrew} />}
           </div>
-          {showsFestivalWeather(selection, nowMs) ? (
-            <div className="order-1 empty:hidden">
-              <WeatherStrip festivalId={currentFestival.id} nowMs={nowMs} />
-            </div>
-          ) : null}
-          {user ? (
-            <div className="order-1 empty:hidden">
-              <CaughtNowCard
-                key={currentFestival.id}
-                festivalId={currentFestival.id}
-                nowMs={nowMs}
-                timeZone={timeZone}
-                getStageName={getStageName}
-                b2bSeparator={currentFestival.b2bSeparator}
-              />
-            </div>
-          ) : null}
-        </div>
-        <div className="contents lg:flex lg:flex-col lg:gap-6">
-          <div className="order-2">
-            {!user ? (
-              <CrewPrompt
-                title="Find your crew here"
-                body="Sign in to see where your friends are and where you're meeting."
-                cta="Sign in"
-                onAction={() => navigate({ to: '/login', search: { next: '/festival-mode' } })}
-              />
-            ) : crew && after ? (
-              <CrewWrapUpCard
-                crewName={crew.name}
-                balance={balance}
-                crewId={crew.id}
-                festivalId={currentFestival.id}
-                onSettle={() => navigate({ to: '/crew', search: { tab: 'money' } })}
-              />
-            ) : crew ? (
-              <CrewNowSection crewName={crew.name} rows={whereabouts} onOpenCrew={goMap} />
-            ) : (
-              <CrewPrompt
-                title={`Start a crew for ${currentFestival.name}`}
-                body="Start one or join with an invite code to see each other here. Crews of other festivals stay on the Crew tab."
-                cta="Start or join a crew"
-                onAction={goCrew}
-              />
-            )}
-          </div>
-          {crew && !after && (
-            <div className="order-3">
-              <MeetNowCard meet={meet} nowMs={nowMs} timeZone={timeZone} onOpenMeet={goCrew} />
-            </div>
-          )}
-        </div>
+        ) : null}
+        {liveNow ? null : upNextEl}
       </div>
-
     </div>
   );
 }

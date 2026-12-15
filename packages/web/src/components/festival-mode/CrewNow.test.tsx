@@ -44,4 +44,16 @@ describe('CrewWrapUpCard', () => {
     expect(screen.getByRole('button', { name: 'See expenses' })).toBeInTheDocument();
     expect(screen.getByTestId('reform-crew')).toBeInTheDocument();
   });
+
+  it('waits for the balance: no settled claim until it is known', () => {
+    render(<CrewWrapUpCard crewName="Night Owls" balance={null} onSettle={vi.fn()} crewId="c1" />);
+    expect(screen.getByText('Checking your balance')).toBeInTheDocument();
+    expect(screen.queryByText("You're all settled up")).toBeNull();
+    expect(screen.getByRole('button', { name: 'See expenses' })).toBeInTheDocument();
+  });
+
+  it('says so when the balance failed to load', () => {
+    render(<CrewWrapUpCard crewName="Night Owls" balance={null} balanceFailed onSettle={vi.fn()} crewId="c1" />);
+    expect(screen.getByText("Couldn't load your balance. Open expenses to check.")).toBeInTheDocument();
+  });
 });

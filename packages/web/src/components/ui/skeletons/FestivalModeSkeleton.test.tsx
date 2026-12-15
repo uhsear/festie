@@ -22,15 +22,22 @@ describe('FestivalModeSkeleton', () => {
     const { container } = render(<FestivalModeSkeleton />);
     const sections = container.querySelectorAll('section');
     expect(sections.length).toBe(3);
-    expect(sections[0]?.querySelectorAll('.fm-card-enter').length).toBe(1);
-    expect(sections[1]?.querySelectorAll('.fm-card-enter').length).toBe(2);
-    expect(sections[2]?.querySelectorAll('.fm-card-enter').length).toBe(1);
+    expect(sections[0]?.querySelectorAll('.bg-bg-card').length).toBe(1);
+    expect(sections[1]?.querySelectorAll('.bg-bg-card').length).toBe(2);
+    expect(sections[2]?.querySelectorAll('.bg-bg-card').length).toBe(1);
   });
 
   it('labels the sections', () => {
     render(<FestivalModeSkeleton />);
-    expect(screen.getByText('NOW')).toBeInTheDocument();
-    expect(screen.getByText('UP NEXT')).toBeInTheDocument();
+    expect(screen.getByText('Now')).toBeInTheDocument();
+    expect(screen.getByText('Up next')).toBeInTheDocument();
+  });
+
+  it('has an sr-only h1 and uses the loaded card surface', () => {
+    const { container } = render(<FestivalModeSkeleton />);
+    expect(container.querySelector('h1.sr-only')).toHaveTextContent('Now & Next');
+    expect(container.querySelector('.border-border')).toBeInTheDocument();
+    expect(container.querySelector('.fm-card-enter')).toBeNull();
   });
 
   it('uses skeleton class for placeholder blocks', () => {

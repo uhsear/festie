@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import type { CrewDayOf } from '@festie/shared/hooks';
 
 const mockNavigate = vi.fn().mockResolvedValue(undefined);
@@ -155,7 +155,7 @@ describe('FestivalModeView (Now surface)', () => {
     setup({ user: false, sets: [SETS[0]] });
     render(<FestivalModeView />);
     const wrappers = [...screen.getByTestId('festival-mode-view').querySelectorAll<HTMLElement>('div')].filter((d) =>
-      d.className.split(' ').some((c) => /^order-\d$/.test(c)),
+      d.className.split(' ').includes('lg:col-start-1'),
     );
     const empty = wrappers.filter((w) => w.childElementCount === 0);
     expect(empty.length).toBeGreaterThan(0);
@@ -217,7 +217,7 @@ describe('FestivalModeView (Now surface)', () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/map' });
   });
 
-  it('after the festival: swaps the crew list for a wrap-up with the balance and Settle up', () => {
+  it('after the festival: swaps the crew list for a wrap-up with the balance and Settle up', async () => {
     vi.setSystemTime(new Date('2026-06-14T12:00:00Z'));
     setup({ user: true, picks: { s1: 'must' } });
     crewDayOf = {
@@ -227,6 +227,7 @@ describe('FestivalModeView (Now surface)', () => {
     };
     balances = [{ userId: 'me', username: 'me', balance: -24 }];
     render(<FestivalModeView />);
+    await act(async () => {});
     expect(screen.getByText('Wrap up with Night Owls')).toBeInTheDocument();
     expect(screen.getByText('You owe $24.00')).toBeInTheDocument();
     expect(screen.queryByTestId('fm-crew')).not.toBeInTheDocument();
@@ -234,6 +235,65 @@ describe('FestivalModeView (Now surface)', () => {
     expect(mockLoadExpenses).toHaveBeenCalledWith('c1');
     fireEvent.click(screen.getByRole('button', { name: 'Settle up' }));
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'money' } });
+  });
+
+  describe('wrap-up balance', () => {
+    const wrapUpSetup = () => {
+      vi.setSystemTime(new Date('2026-06-14T12:00:00Z'));
+      setup({ user: true, picks: { s1: 'must' } });
+      crewDayOf = {
+        crew: { id: 'c1', name: 'Night Owls', owner: 'me', members: [], createdAt: '', updatedAt: '' },
+        whereabouts: [],
+        meet: null,
+      };
+    };
+
+    it('does not claim "all settled up" while the balances are still loading', async () => {
+      wrapUpSetup();
+      let resolve!: () => void;
+      mockLoadExpenses.mockReturnValueOnce(new Promise<void>((r) => (resolve = r)));
+      render(<FestivalModeView />);
+      expect(screen.getByText('Checking your balance')).toBeInTheDocument();
+      expect(screen.queryByText("You're all settled up")).toBeNull();
+      expect(screen.getByRole('button', { name: 'See expenses' })).toBeInTheDocument();
+      resolve();
+      await act(async () => {});
+      expect(screen.getByText("You're all settled up")).toBeInTheDocument();
+    });
+
+    it('says the balance could not load when the fetch fails', async () => {
+      wrapUpSetup();
+      mockLoadExpenses.mockRejectedValueOnce(new Error('offline'));
+      render(<FestivalModeView />);
+      await act(async () => {});
+      expect(screen.getByText("Couldn't load your balance. Open expenses to check.")).toBeInTheDocument();
+      expect(screen.queryByText("You're all settled up")).toBeNull();
+    });
+  });
+
+  it('after the festival: offers no crew prompt to a guest or a user without a crew', () => {
+    vi.setSystemTime(new Date('2026-06-14T12:00:00Z'));
+    setup({ user: false });
+    const { unmount } = render(<FestivalModeView />);
+    expect(screen.queryByTestId('fm-crew-prompt')).toBeNull();
+    unmount();
+    setup({ user: true, picks: { s1: 'must' } });
+    render(<FestivalModeView />);
+    expect(screen.queryByTestId('fm-crew-prompt')).toBeNull();
+  });
+
+  it('keeps the DOM in the phone reading order: the idle Up Next follows the crew card', () => {
+    setup({ user: true, picks: { s2: 'must', s3: 'must' } });
+    render(<FestivalModeView />);
+    const prompt = screen.getByTestId('fm-crew-prompt');
+    const next = screen.getAllByTestId('fm-next-card')[0]!;
+    expect(prompt.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('gives the no-festival state an h1', () => {
+    setup({ festival: null });
+    render(<FestivalModeView />);
+    expect(screen.getByRole('heading', { level: 1, name: 'No festival selected' })).toBeInTheDocument();
   });
 
   it('shows the weather strip, and the offline chip only when signed in', () => {

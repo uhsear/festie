@@ -216,7 +216,7 @@ export default function NowHero({
           onClick={() => onOpenSet(next.set)}
           label={`Next: ${name(next.set)}${stage ? ` at ${stage}` : ''}, ${startsIn}${walk ? `, ${walk.minutes} minute walk${walk.late ? ', leave now' : ''}` : ''}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
         />
-        <span className="block type-micro text-text-secondary">Next</span>
+        <span className="block type-caption text-text-secondary">Next</span>
         <span className={cn(LEAD_NAME, 'mt-1')}>
           <ArtistName set={next.set} separator={b2bSeparator} />
         </span>

@@ -7,8 +7,8 @@ import {
   fmtStartsIn,
   fmtTimeLeft,
   fmtZonedClock,
+  fmtZonedWeekday,
   festivalStartCopy,
-  settleUpLine,
   festivalTint,
   startsInIsRelative,
   formatBatteryLabel,
@@ -19,8 +19,8 @@ import {
   type NowNextSelection,
   type StageWalk,
 } from '@festie/shared/utils';
-import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
-import { makeStyles, typeStyle, useLargeText, useTokens, iconSize } from '../hooks/useTokens';
+import { COPY, PRIORITY_SYMBOLS, wrapUpBalanceLine } from '@festie/shared/constants';
+import { makeStyles, typeScaleCap, typeStyle, useLargeText, useTokens, iconSize } from '../hooks/useTokens';
 import { priorityColor } from '../lib/priorityColor';
 import { priorityIconName } from '../lib/prioritySymbol';
 import AppPressable from './AppPressable';
@@ -77,14 +77,16 @@ function Quiet({
   return (
     <View style={s.card}>
       {lead ? (
-        <Text style={s.leadCountdownLg} testID="fm-lead-countdown">
+        <Text style={s.leadCountdownLg} testID="fm-lead-countdown" maxFontSizeMultiplier={typeScaleCap('display-lg')}>
           {lead}
         </Text>
       ) : null}
       <View style={s.quietRow}>
         {isValidElement(icon) ? icon : <Ionicons name={icon as IconName} size={iconSize.md} color={t.colors.text.muted} />}
         <View style={s.flex}>
-          <Text style={s.quietTitle}>{title}</Text>
+          <Text style={s.quietTitle} maxFontSizeMultiplier={typeScaleCap('title')}>
+            {title}
+          </Text>
           {body ? <Text style={s.secondary}>{body}</Text> : null}
         </View>
       </View>
@@ -129,6 +131,7 @@ export function NowHero({
 }: HeroProps) {
   const t = useTokens();
   const s = useStyles();
+  const largeText = useLargeText();
   const { phase, current, upcoming, todayCount, startsAt, startsAtTimed } = selection;
   const live = current.length > 0;
   const next = upcoming[0];
@@ -155,11 +158,11 @@ export function NowHero({
           {...artistOpenActions(set, b2bSeparator)}
         >
           {stageRail(set.stageId)}
-          <Text style={s.artist}>
+          <Text style={s.artist} maxFontSizeMultiplier={typeScaleCap('heading')}>
             <ArtistNameRuns set={set} separator={b2bSeparator} displayFontSize={s.artist.fontSize} />
           </Text>
           {crewLine ? <Text style={s.secondary} testID="fm-crew-line">{crewLine}</Text> : null}
-          <View style={s.liveRow}>
+          <View style={[s.liveRow, largeText && s.liveRowStacked]}>
             <View style={s.flex}>
               <Text style={s.secondary}>{`${stage ? `${stage} · ` : ''}until ${fmtZonedClock(end, timeZone)}`}</Text>
               {priority ? (
@@ -169,7 +172,11 @@ export function NowHero({
                 </View>
               ) : null}
             </View>
-            <Text style={[s.leadCountdown, endingSoon && s.countdownEndingSoon]} testID="fm-lead-countdown">
+            <Text
+              style={[s.leadCountdown, endingSoon && s.countdownEndingSoon]}
+              testID="fm-lead-countdown"
+              maxFontSizeMultiplier={typeScaleCap('heading')}
+            >
               {fmtTimeLeft(end, nowMs)}
             </Text>
           </View>
@@ -224,7 +231,7 @@ export function NowHero({
       >
         {stageRail(next.set.stageId)}
         <SectionLabel style={s.flushLabel}>Next</SectionLabel>
-        <Text style={s.artist}>
+        <Text style={s.artist} maxFontSizeMultiplier={typeScaleCap('heading')}>
           <ArtistNameRuns set={next.set} separator={b2bSeparator} displayFontSize={s.artist.fontSize} />
         </Text>
         {crewLine ? <Text style={s.secondary} testID="fm-crew-line">{crewLine}</Text> : null}
@@ -236,7 +243,13 @@ export function NowHero({
             </View>
           ) : null}
           <View style={s.countdownRow}>
-            <Text testID="fm-lead-countdown" style={[s.countdown, (imminent || walk?.late) && s.countdownImminent]}>{startsIn}</Text>
+            <Text
+              testID="fm-lead-countdown"
+              style={[s.countdown, (imminent || walk?.late) && s.countdownImminent]}
+              maxFontSizeMultiplier={typeScaleCap('display-xl')}
+            >
+              {startsIn}
+            </Text>
             {relative && <Text style={s.figureMuted}>{fmtZonedClock(next.start, timeZone)}</Text>}
           </View>
         </View>
@@ -267,6 +280,17 @@ export function NowHero({
       {body}
     </View>
   );
+}
+
+/** One spoken phrase for the freshness group, so a crew row reads as a single stop. */
+function freshnessA11y(row: CrewWhereabout): string | null {
+  if (row.sos) return 'SOS';
+  if (row.live === 'live') {
+    const battery = formatBatteryLabel(row.battery);
+    return battery ? `Live, battery ${battery}` : 'Live';
+  }
+  if (row.live === 'stale' && row.liveAt) return `Seen ${timeAgo(row.liveAt)}`;
+  return row.lostAt ? lostContactLabel(row.lostAt) : null;
 }
 
 function Freshness({ row }: { row: CrewWhereabout }) {
@@ -335,7 +359,18 @@ export function CrewNow({ crewName, rows, onOpenCrew }: { crewName: string; rows
           <Text style={[s.secondary, s.listPad]}>Nobody else in your crew yet.</Text>
         ) : (
           shown.map((row, i) => (
-            <View key={row.userId} style={[s.crewRow, i > 0 && s.divider, row.sos && s.crewRowSos]}>
+            <View
+              key={row.userId}
+              style={[s.crewRow, i > 0 && s.divider, row.sos && s.crewRowSos]}
+              accessible
+              accessibilityLabel={[
+                row.name,
+                row.statusLabel ? `${row.statusLabel}${row.statusAt ? `, ${timeAgo(row.statusAt)}` : ''}` : 'No status yet',
+                freshnessA11y(row),
+              ]
+                .filter(Boolean)
+                .join(', ')}
+            >
               <Avatar name={row.name} size="sm" />
               <View style={s.flex}>
                 <Text style={s.rowTitle} numberOfLines={largeText ? undefined : 1}>
@@ -406,7 +441,9 @@ export function MeetNow({
         <View style={s.flex}>
           {meet ? (
             <>
-              <Text style={s.meetTitle}>{meet.label}</Text>
+              <Text style={s.meetTitle} maxFontSizeMultiplier={typeScaleCap('title')}>
+                {meet.label}
+              </Text>
               {meet.location && meet.location !== meet.label ? <Text style={s.secondary}>{meet.location}</Text> : null}
               {when ? <Text style={s.figure}>{when}</Text> : null}
             </>
@@ -431,7 +468,9 @@ export function CrewPrompt({ title, body, cta, onPress }: { title: string; body:
       <View style={s.quietRow}>
         <Ionicons name="people-outline" size={iconSize.md} color={t.colors.accent.aqua} />
         <View style={s.flex}>
-          <Text style={s.quietTitle}>{title}</Text>
+          <Text style={s.quietTitle} accessibilityRole="header" maxFontSizeMultiplier={typeScaleCap('title')}>
+            {title}
+          </Text>
           <Text style={s.secondary}>{body}</Text>
         </View>
       </View>
@@ -443,11 +482,14 @@ export function CrewPrompt({ title, body, cta, onPress }: { title: string; body:
 export function CrewWrapUp({
   crewName,
   balance,
+  balanceFailed = false,
   onSettle,
   onReform,
 }: {
   crewName: string;
-  balance: number;
+  /** Null until this crew's balances have loaded. */
+  balance: number | null;
+  balanceFailed?: boolean;
   onSettle: () => void;
   onReform: () => void;
 }) {
@@ -458,11 +500,13 @@ export function CrewWrapUp({
       <View style={s.quietRow}>
         <Ionicons name="people-outline" size={iconSize.md} color={t.colors.accent.aqua} />
         <View style={s.flex}>
-          <Text style={s.quietTitle}>Wrap up with {crewName}</Text>
-          <Text style={s.secondary}>{settleUpLine(balance)}</Text>
+          <Text style={s.quietTitle} accessibilityRole="header" maxFontSizeMultiplier={typeScaleCap('title')}>
+            Wrap up with {crewName}
+          </Text>
+          <Text style={s.secondary}>{wrapUpBalanceLine(balance, balanceFailed)}</Text>
         </View>
       </View>
-      <Button label={Math.abs(balance) > 0.01 ? 'Settle up' : 'See expenses'} onPress={onSettle} />
+      <Button label={balance !== null && Math.abs(balance) > 0.01 ? 'Settle up' : 'See expenses'} onPress={onSettle} />
       <Button label="Reform this crew for another festival" variant="secondary" onPress={onReform} />
     </View>
   );
@@ -500,6 +544,8 @@ export function UpNext({
           const name = artistDisplayName(set, b2bSeparator);
           const stage = getStageName(set.stageId) || '';
           const startsIn = fmtStartsIn(start, nowMs, timeZone);
+          // Past 12 hours startsIn is already a weekday and clock, so the row shows the weekday under the time instead.
+          const relative = startsInIsRelative(start, nowMs);
           const crewLine = getCrewLine?.(set.id);
           return (
             <AppPressable
@@ -510,7 +556,10 @@ export function UpNext({
               accessibilityLabel={`${name}${stage ? ` at ${stage}` : ''}, ${startsIn}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
               {...artistOpenActions(set, b2bSeparator)}
             >
-              <Text style={[s.figure, largeText ? s.timeColLarge : s.timeCol]}>{fmtZonedClock(start, timeZone)}</Text>
+              <View style={largeText ? s.timeColLarge : s.timeCol}>
+                <Text style={s.figure}>{fmtZonedClock(start, timeZone)}</Text>
+                {relative ? null : <Text style={s.rowMeta}>{fmtZonedWeekday(start, timeZone)}</Text>}
+              </View>
               <View style={s.flex}>
                 <Text style={s.rowTitle}>
                   <ArtistNameRuns set={set} separator={b2bSeparator} />
@@ -521,8 +570,9 @@ export function UpNext({
                   </Text>
                 ) : null}
                 {crewLine ? <Text style={s.rowMeta} testID="fm-crew-line">{crewLine}</Text> : null}
+                {relative && largeText ? <Text style={s.startsIn}>{startsIn}</Text> : null}
               </View>
-              <Text style={s.startsIn}>{startsIn}</Text>
+              {relative && !largeText ? <Text style={s.startsIn}>{startsIn}</Text> : null}
             </AppPressable>
           );
         })}
@@ -553,6 +603,7 @@ const useStyles = makeStyles((t) => ({
   railCard: { paddingLeft: t.spacing[5], overflow: 'hidden' },
   rail: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6 },
   liveRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: t.spacing[3] },
+  liveRowStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   artist: { ...typeStyle('heading'), color: t.colors.text.primary },
   secondary: { ...typeStyle('label'), color: t.colors.text.secondary },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: t.spacing[3], rowGap: t.spacing[1] },
