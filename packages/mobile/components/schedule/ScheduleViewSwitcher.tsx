@@ -2,6 +2,7 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SCHEDULE_VIEWS, type ScheduleView } from '@festie/shared/utils';
+import { COPY } from '@festie/shared/constants';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import SegmentedControl from '../SegmentedControl';
 import type { Dispatch, SetStateAction } from 'react';
@@ -62,7 +63,7 @@ export default function ScheduleViewSwitcher({
         options={timesNotOut ? UNTIMED_OPTIONS : VIEW_OPTIONS}
         value={viewMode}
         onChange={setScheduleView}
-        accessibilityLabel="Schedule view"
+        accessibilityLabel={COPY.grid.scheduleView}
       />
     </View>
     {festivalHasTimedSets ? (

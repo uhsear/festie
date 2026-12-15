@@ -39,7 +39,7 @@ export default function ScheduleHeaderActions({
       activeOpacity={0.7}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel="Refresh schedule"
+      accessibilityLabel={COPY.grid.refreshSchedule}
       accessibilityState={{ busy: isLoading }}
     >
       {isLoading ? (

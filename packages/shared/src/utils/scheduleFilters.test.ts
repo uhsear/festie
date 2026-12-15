@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   defaultScheduleView,
+  setTimeRangeLabel,
   EMPTY_SCHEDULE_PREFS,
   filterScheduleSets,
   groupScheduleSets,
@@ -339,5 +340,13 @@ describe('splitDaySets', () => {
     const r = splitDaySets(day, []);
     expect(ids(r.timedSets)).toEqual(['1', '2']);
     expect(ids(r.timelessSets)).toEqual(['3', '4']);
+  });
+});
+
+describe('setTimeRangeLabel', () => {
+  it('formats a set with both times and returns null otherwise', () => {
+    expect(setTimeRangeLabel({ startTime: '21:00', endTime: '22:30' })).toBe('9pm to 10:30pm');
+    expect(setTimeRangeLabel({ startTime: '21:00', endTime: '' })).toBeNull();
+    expect(setTimeRangeLabel({ startTime: '', endTime: '' })).toBeNull();
   });
 });

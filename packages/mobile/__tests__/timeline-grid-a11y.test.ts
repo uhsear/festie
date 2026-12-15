@@ -8,10 +8,16 @@ describe('timeline and grid a11y', () => {
   const grid = read('app/grid.tsx');
   const timeline = read('components/TimelineView.tsx');
 
+  it('grid body and gutter clear the bottom inset and the header grows with font scale', () => {
+    expect(grid).toContain('contentContainerStyle={{ paddingBottom: bodyPadBottom }}');
+    expect(grid).toContain('height: totalH + bodyPadBottom');
+    expect(grid).toContain('Math.ceil(HEADER_H * textScale)');
+  });
+
   it('grid cell label speaks the pick label and guards a missing end time', () => {
     expect(grid).toContain('PRIORITY_SYMBOLS[pick].label');
     expect(grid).not.toContain("', ' + pick");
-    expect(grid).toContain("set.endTime ? ` to ${fmtShort(set.endTime)}`");
+    expect(grid).toContain('set.endTime ? fmtShort(set.endTime) : undefined');
   });
 
   it('timeline label guards a missing end time', () => {

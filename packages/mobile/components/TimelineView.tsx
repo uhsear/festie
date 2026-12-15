@@ -54,6 +54,7 @@ const MIN_BLOCK_H = 28;
 const GUTTER_W = 44;
 // Fits "12:30P" in the micro role at the 1.4 cap plus the 4px left padding.
 const GUTTER_W_LARGE = 56;
+// Minimum: a long stage name wraps to two lines and grows the header.
 const STAGE_HEADER_H = 40;
 // Height of the 44pt stage-dot targets under the carousel. The Now button sits above them.
 const DOT_TARGET_H = 44;
@@ -180,11 +181,11 @@ function StageColumn({
 
   return (
     <View style={[styles.stageColumn, { width: columnWidth }]}>
-      <View style={[styles.stageHeader, { borderBottomColor: stageColor }]}>
+      <View style={[styles.stageHeader, { borderBottomColor: stageColor }]} accessibilityRole="header">
         <View style={[styles.stageDot, { backgroundColor: stageColor }]} />
         <Text
           style={[styles.stageHeaderText, { color: ensureStageTextContrast(stageColor, t.colors.bg.sticky) }]}
-          numberOfLines={1}
+          numberOfLines={2}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
         >
           {stage.name}
@@ -224,6 +225,12 @@ function StageColumn({
             <Text style={[styles.timeLabel, { width: gutterW }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{tl.label}</Text>
           </View>
         ))}
+
+        {sets.length === 0 ? (
+          <Text style={[styles.emptyCue, { left: gutterW }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {COPY.grid.noSetsToday}
+          </Text>
+        ) : null}
 
         {/* Set blocks */}
         {sets.map((s) => {
@@ -639,11 +646,11 @@ export default function TimelineView({
           <View
             style={styles.countdownRow}
             accessibilityRole="text"
-            accessibilityLabel={`Up next in ${nextPickLabel.eta}: ${nextPickLabel.name}`}
+            accessibilityLabel={COPY.scheduleLabels.upNextA11y(nextPickLabel.eta, nextPickLabel.name)}
           >
             <Ionicons name="musical-notes" size={t.iconSize.xs} color={t.colors.accent.coral} />
             <Text style={styles.countdownText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              Up next in <Text style={styles.countdownEta}>{nextPickLabel.eta}</Text> ·{' '}
+              {COPY.grid.upNextIn} <Text style={styles.countdownEta}>{nextPickLabel.eta}</Text> ·{' '}
               <Text style={styles.countdownName}>{nextPickLabel.name}</Text>
             </Text>
           </View>
@@ -681,7 +688,7 @@ export default function TimelineView({
           that would itself need to scroll. */}
       {visibleStages.length > 1 ? (
         visibleStages.length <= 8 && visibleStages.length * DOT_TARGET_H <= width - t.spacing[4] * 2 ? (
-          <View style={styles.dotsRow} accessibilityRole="tablist" accessibilityLabel="Stages">
+          <View style={styles.dotsRow} accessibilityRole="tablist" accessibilityLabel={COPY.grid.stagesLabel}>
             {visibleStages.map((st, i) => {
               const active = i === activePage;
               const live = liveStageIds.has(st.id);
@@ -707,7 +714,7 @@ export default function TimelineView({
             })}
           </View>
         ) : (
-          <View style={styles.dotsRow} accessibilityRole="text" accessibilityLabel={`Stage ${activePage + 1} of ${visibleStages.length}`}>
+          <View style={styles.dotsRow} accessibilityRole="text" accessibilityLabel={COPY.scheduleLabels.stagePosition(activePage + 1, visibleStages.length)}>
             <Text style={styles.pageLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {activePage + 1} / {visibleStages.length}
             </Text>
@@ -818,7 +825,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
     gap: t.spacing[2],
-    height: STAGE_HEADER_H,
+    minHeight: STAGE_HEADER_H,
     paddingHorizontal: t.spacing[3],
     borderBottomWidth: 3,
     backgroundColor: t.colors.bg.sticky,
@@ -827,6 +834,14 @@ const useStyles = makeStyles((t) => ({
     width: 8,
     height: 8,
     borderRadius: t.radii.pill,
+  },
+  emptyCue: {
+    position: 'absolute',
+    right: 0,
+    top: t.spacing[4],
+    textAlign: 'center',
+    ...typeStyle('caption'),
+    color: t.colors.text.muted,
   },
   stageHeaderText: {
     ...typeStyle('label'),

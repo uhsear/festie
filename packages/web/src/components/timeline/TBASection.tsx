@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { FestivalSet, Priority, Stage, Festival } from '@festie/shared/types';
-import { artistDisplayName, getAvatarColor, getInitials, groupUntimedByStage } from '@festie/shared/utils';
+import { artistDisplayName, getAvatarColor, getInitials, groupUntimedByStage, setTimeRangeLabel } from '@festie/shared/utils';
 import { PRIORITY_SYMBOLS, COPY } from '@festie/shared/constants';
 import PriorityIcon from '../ui/PriorityIcon';
 import { cn } from '../../lib/utils';
@@ -64,7 +64,7 @@ export default function TBASection({
         </div>
       ) : (
         <h2 className="text-[length:var(--font-size-12)] font-bold text-[var(--color-text-muted)] uppercase tracking-[0.5px] mb-3">
-          {COPY.grid.tbaSectionTitle}
+          {sets.every((s) => setTimeRangeLabel(s)) ? COPY.grid.tbaOrphanTitle : COPY.grid.tbaSectionTitle}
         </h2>
       )}
       {/* Columns flex from 220px and share the card width, so they start at the heading's edge instead of being centred in from it.
@@ -93,6 +93,7 @@ export default function TBASection({
           const others = getOtherPicks(s.id);
           const stage = stages.find((st) => st.id === s.stageId);
           const dn = artistDisplayName(s, currentFestival?.b2bSeparator);
+          const timeRange = setTimeRangeLabel(s);
 
           return (
             <div
@@ -121,12 +122,17 @@ export default function TBASection({
               <button
                 type="button"
                 className="absolute inset-0 z-[1] cursor-pointer border-0 bg-transparent p-0 m-0"
-                aria-label={`${dn}${stage ? ' at ' + stage.name : ''}, ${COPY.tba.time}${myPick ? ', ' + PRIORITY_SYMBOLS[myPick].label : ''}`}
+                aria-label={`${dn}${stage ? ' at ' + stage.name : ''}, ${timeRange ?? COPY.tba.time}${myPick ? ', ' + PRIORITY_SYMBOLS[myPick].label : ''}`}
                 onClick={() => onOpenDetail(s)}
               />
               <div className="relative z-[2] pointer-events-none font-semibold text-sm mb-1">
                 <ArtistName set={s} separator={currentFestival?.b2bSeparator} />
               </div>
+              {timeRange ? (
+                <div className="relative z-[2] pointer-events-none mb-1 text-[length:var(--font-size-12)] text-[var(--color-text-secondary)]">
+                  {timeRange}
+                </div>
+              ) : null}
 
               {/* Priority pick buttons */}
               {canPick && (

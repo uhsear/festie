@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { View, Text, Pressable, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet, Priority, Stage, Festival } from '@festie/shared/types';
-import { artistDisplayName, groupUntimedByStage } from '@festie/shared/utils';
+import { artistDisplayName, groupUntimedByStage, setTimeRangeLabel } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import Avatar from './Avatar';
@@ -59,6 +59,7 @@ function TBACard({
   const t = useTokens();
   const styles = useStyles();
   const name = artistDisplayName(set, b2bSeparator);
+  const timeRange = setTimeRangeLabel(set);
   const borderLeftColor = myPick ? priorityColor(t, myPick) : (stageColor ?? t.colors.border.default);
 
   return (
@@ -77,10 +78,11 @@ function TBACard({
         onPress={() => onOpenDetail(set)}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel={`${name}${stageName ? ' at ' + stageName : ''}, ${COPY.tba.time}`}
+        accessibilityLabel={`${name}${stageName ? ' at ' + stageName : ''}, ${timeRange ?? COPY.tba.time}`}
         {...artistOpenActions(set, b2bSeparator)}
       >
         <ArtistName set={set} separator={b2bSeparator} textStyle={styles.cardArtist} numberOfLines={2} />
+        {timeRange ? <Text style={styles.cardTime}>{timeRange}</Text> : null}
       </TouchableOpacity>
 
       {showPicks ? (
@@ -172,6 +174,7 @@ export default function TBASection({
   const toggle = useCallback(() => setExpanded((v) => !v), []);
 
   if (sets.length === 0) return null;
+  const sectionTitle = sets.every((s) => setTimeRangeLabel(s)) ? COPY.grid.tbaOrphanTitle : COPY.grid.tbaSectionTitle;
   const countLabel = `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`;
 
   return (
@@ -182,10 +185,10 @@ export default function TBASection({
           onPress={toggle}
           accessibilityRole="button"
           accessibilityState={{ expanded }}
-          accessibilityLabel={`${COPY.grid.tbaSectionTitle}, ${countLabel}`}
+          accessibilityLabel={`${sectionTitle}, ${countLabel}`}
         >
           <Text style={styles.headerText} numberOfLines={2}>
-            {COPY.grid.tbaSectionTitle} ({countLabel})
+            {sectionTitle} ({countLabel})
           </Text>
           <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={t.iconSize.action} color={t.colors.text.muted} />
         </Pressable>
@@ -288,6 +291,10 @@ const useStyles = makeStyles((t) => ({
   cardArtist: {
     ...typeStyle('caption', 600),
     color: t.colors.text.primary,
+  },
+  cardTime: {
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
   },
   groupHeader: {
     flexDirection: 'row',

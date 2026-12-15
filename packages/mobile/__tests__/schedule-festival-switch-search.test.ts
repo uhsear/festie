@@ -12,7 +12,7 @@ describe('t3 schedule and picks list source guards', () => {
   it('schedule searches other days and offers another day', () => {
     const src = read('app/(tabs)/index.tsx');
     expect(src).toContain('searchOtherDays');
-    expect(src).toContain("label: 'Show another day'");
+    expect(src).toContain('label: COPY.grid.showAnotherDay');
   });
 
   it('schedule search blames the filters when they hide a selected-day match', () => {

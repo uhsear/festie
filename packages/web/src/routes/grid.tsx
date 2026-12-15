@@ -370,7 +370,7 @@ function GridViewInner() {
           <div ref={beamRef} className="timeline-beam" aria-hidden="true" />
           {/* Not sticky: it scrolls away so the stage header row owns the top edge (stage names stay visible).
               Its own snap point keeps the proximity snap on the hour rows from pinning it out of view at scrollTop 0. */}
-          <div className="bg-bg-sticky [scroll-snap-align:start_none]">
+          <div className="bg-bg-sticky [scroll-snap-align:start_none] sticky left-0" style={{ width: vpW || undefined }}>
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <TimelineLegend />
               <div className="flex items-center gap-1.5 flex-wrap pr-3 py-0.5">

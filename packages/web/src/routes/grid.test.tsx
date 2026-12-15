@@ -415,10 +415,13 @@ describe('GridView', () => {
     expect(screen.getByRole('button', { name: 'Zoom in' })).toBeInTheDocument();
   });
 
-  it('lets the legend and toolbar scroll away so the sticky stage header row keeps the top edge', () => {
+  it('lets the legend and toolbar scroll away vertically so the sticky stage header row keeps the top edge', () => {
     setFilters(timedDay);
     render(<GridView />);
-    expect(screen.getByTestId('timeline-legend').closest('.sticky')).toBeNull();
+    // It may stick sideways (so zoom and share stay reachable while scrolling stages) but never to the top.
+    const stuck = screen.getByTestId('timeline-legend').closest('.sticky');
+    expect(stuck?.className ?? '').not.toContain('top-');
+    expect(stuck?.className ?? '').toContain('left-0');
   });
 
   it('renders the grid region with the "Schedule grid" label', () => {

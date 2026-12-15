@@ -109,6 +109,21 @@ export const COPY = {
     legendClashMinutes: 'Minutes your picks overlap, beside the title',
     legendNow: 'Current time',
     gridLabel: 'Festival schedule grid: stages as columns, time as rows',
+    title: 'Grid', nowPill: 'NOW', noSetsToday: 'No sets today',
+    showAnotherDay: 'Show another day',
+    scheduleErrorTitle: "Couldn't load the schedule",
+    refreshSchedule: 'Refresh schedule', scheduleView: 'Schedule view',
+    upNextIn: 'Up next in',
+    stagesLabel: 'Stages',
+    tbaOrphanTitle: 'Stage not set yet',
+  },
+  /** Builders for schedule labels, kept out of `grid` so its strings stay plain text. */
+  scheduleLabels: {
+    earlierToday: (n: number) => `Earlier today (${n})`,
+    earlierTodayA11y: (n: number, open: boolean) => `Earlier today (${n}), ${open ? 'hide' : 'show'} sets that ended earlier`,
+    upNextA11y: (eta: string, name: string) => `Up next in ${eta}: ${name}`,
+    stagePosition: (i: number, n: number) => `Stage ${i} of ${n}`,
+    cellA11y: (title: string, stage: string, start: string, end?: string) => `${title} at ${stage}, ${start}${end ? ` to ${end}` : ''}`,
   },
   alsoPlays: {
     heading: 'Also plays',
