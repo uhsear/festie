@@ -2,6 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   ANNOUNCEMENT_SCREENS,
   announcementStatus,
+  announcementBlockReason,
+  announcementCanTakeDown,
+  announcementNeedsConfirm,
+  announcementSendAt,
   announcementTarget,
   announcementWebPath,
   pickBannerAnnouncement,
@@ -87,5 +91,37 @@ describe('announcementStatus', () => {
   it('expired when cancelled unsent more than 30 minutes after send time', () => {
     expect(announcementStatus(admin({ cancelledAt: '2026-11-01T10:31:00Z' }))).toBe('expired');
     expect(announcementStatus(admin({ cancelledAt: '2026-11-01T10:29:00Z' }))).toBe('cancelled');
+  });
+});
+
+describe('announcement form helpers', () => {
+  const form = { loadFailed: false, title: 't', message: 'm', when: 'now' as const, sendAtIso: null };
+  it('names why Send is off, in order', () => {
+    expect(announcementBlockReason({ ...form, loadFailed: true })).toBe('Reload the list first.');
+    expect(announcementBlockReason({ ...form, title: ' ' })).toBe('Add a title.');
+    expect(announcementBlockReason({ ...form, message: '' })).toBe('Add a message.');
+    expect(announcementBlockReason({ ...form, when: 'later' })).toBe('Pick a send time.');
+    expect(announcementBlockReason({ ...form, when: 'later', sendAtIso: 'x' })).toBeNull();
+    expect(announcementBlockReason(form)).toBeNull();
+  });
+  it('builds an ISO instant from local date and time and rejects bad input', () => {
+    expect(announcementSendAt('2026-12-20', '18:30')).toBe(new Date(2026, 11, 20, 18, 30).toISOString());
+    expect(announcementSendAt('', '18:30')).toBeNull();
+    expect(announcementSendAt('2026-02-31', '18:30')).toBeNull();
+    expect(announcementSendAt('2026-12-20', '24:00')).toBeNull();
+    expect(announcementSendAt('2026-12-20', 'TBA')).toBeNull();
+  });
+  it('confirms for now and for a time under five minutes away', () => {
+    const now = Date.parse('2026-12-20T12:00:00Z');
+    expect(announcementNeedsConfirm(null, now)).toBe(true);
+    expect(announcementNeedsConfirm('2026-12-20T12:04:00Z', now)).toBe(true);
+    expect(announcementNeedsConfirm('2026-12-20T12:06:00Z', now)).toBe(false);
+  });
+  it('allows take down only for a sent banner under 24 hours old', () => {
+    const base = { id: 'a', festivalId: 'f', severity: 'info', title: 't', body: 'b', screen: 'home', sendAt: '2026-12-20T00:00:00Z', cancelledAt: null, recipientCount: 1, createdBy: null, createdAt: '' } as const;
+    const now = Date.parse('2026-12-20T12:00:00Z');
+    expect(announcementCanTakeDown({ ...base, sentAt: '2026-12-20T00:00:00Z' }, now)).toBe(true);
+    expect(announcementCanTakeDown({ ...base, sentAt: '2026-12-18T00:00:00Z' }, now)).toBe(false);
+    expect(announcementCanTakeDown({ ...base, sentAt: null }, now)).toBe(false);
   });
 });
