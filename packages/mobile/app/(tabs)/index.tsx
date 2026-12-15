@@ -43,6 +43,7 @@ import {
   searchEmptyCopy,
   searchHiddenByFilters,
   dayTimesNotOut,
+  gridTimesOff,
   groupScheduleSets,
   defaultScheduleView,
   hasAnyPickOrMark,
@@ -481,7 +482,9 @@ export default function TimelineScreen() {
     if (!activeStages || activeStages.length === 0) return stages;
     return stages.filter((st) => activeStages.includes(st.id));
   }, [stages, activeStages]);
-  const hasTimeline = timeBounds !== null && visibleStages.length > 0;
+  // A wrong end time makes a day span hundreds of slots: the timeline would mount them all, so Cards stands in.
+  const timesOff = timeBounds !== null && gridTimesOff(timeBounds.totalSlots);
+  const hasTimeline = timeBounds !== null && visibleStages.length > 0 && !timesOff;
 
   // Stage chips are tap-to-show-only, the same model as web (shared toggleStageFilter).
   const allStageIds = useMemo(() => stages.map((st) => st.id), [stages]);
@@ -597,7 +600,7 @@ export default function TimelineScreen() {
           set={set}
           b2bSeparator={currentFestival?.b2bSeparator}
           onListen={() => router.push(`/set/${set.id}?listen=1`)}
-          stageName={getStageName(set.stageId) || 'Unknown'}
+          stageName={getStageName(set.stageId) || COPY.grid.stageUnknown}
           stageColor={safeStageColor(getStageColor(set.stageId), t.colors.text.muted)}
           myPick={getMyPick(set.id)}
           friendProfiles={getOtherPicks(set.id)}
@@ -780,6 +783,11 @@ export default function TimelineScreen() {
   // A filtered-out day still HAS sets, so the filter is blamed instead of the
   // false "No sets for this day". The timeless-sets hint still wins when the day
   // has TBA sets (timelessSets non-empty).
+  // "Times not announced" is true only when no set on the day has a time. A TBA set beside timed sets
+  // that a filter hid must still blame the filter, which offers the button that undoes it.
+  const dayTimesPending =
+    timelessSets.length > 0 &&
+    dayTimesNotOut(currentFestival, festivalDays, allSets.filter((s) => s.dayIndex === selectedDay));
   const emptyScheduleState =
     emptyReason === 'search' ? (
       searchEmptyState
@@ -787,24 +795,27 @@ export default function TimelineScreen() {
       emptyReason === 'picks' ||
       emptyReason === 'stages' ||
       emptyReason === 'genres') &&
-    timelessSets.length === 0 ? (
+    !dayTimesPending ? (
       filterEmptyState(emptyReason)
     ) : days.length === 0 ? (
       noDaysState
+    ) : timesOff ? (
+      <EmptyState
+        icon="time-outline"
+        title={COPY.grid.timesOffTitle}
+        message={COPY.grid.timesOffBody}
+        action={{ label: COPY.grid.openCards, onPress: () => setScheduleView('cards') }}
+      />
     ) : (
       <EmptyState
         icon="musical-notes"
-        title={timelessSets.length > 0 ? 'Set times not announced yet' : 'No sets for this day'}
+        title={dayTimesPending ? 'Set times not announced yet' : COPY.grid.noSetsTitle}
         message={
-          timelessSets.length > 0
+          dayTimesPending
             ? 'This day’s set times haven’t been posted. Browse the full lineup in the TBA list below, or switch to Cards.'
-            : 'Pick another day from the day selector to browse the schedule.'
+            : COPY.grid.noSetsBody
         }
-        action={
-          timelessSets.length > 0
-            ? { label: 'Show Cards', onPress: () => setScheduleView('cards') }
-            : showAnotherDayAction
-        }
+        action={dayTimesPending ? { label: 'Show Cards', onPress: () => setScheduleView('cards') } : showAnotherDayAction}
       />
     );
 
@@ -827,8 +838,8 @@ export default function TimelineScreen() {
   ) : (
     <EmptyState
       icon="musical-notes"
-      title="No sets for this day"
-      message="Pick another day from the day selector to browse the schedule."
+      title={COPY.grid.noSetsTitle}
+      message={COPY.grid.noSetsBody}
       action={showAnotherDayAction}
     />
   );

@@ -123,7 +123,7 @@ export default function ScheduleTimelineView({
       ) : (
         <>
           {scheduleColdLoading ? (
-            <ScheduleSkeleton hPad={hPad} />
+            <ScheduleSkeleton hPad={hPad} timeline />
           ) : scheduleLoadError ? (
             errorScheduleState
           ) : lineupStandsIn ? null : (

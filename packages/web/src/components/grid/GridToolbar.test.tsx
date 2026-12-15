@@ -61,21 +61,39 @@ describe('GridToolbar', () => {
     expect((onZoom as Mock).mock.calls).toEqual([[0], [2]]);
   });
 
-  it('disables Zoom out at the smallest level and Zoom in at the largest', () => {
+  it('marks Zoom out unavailable at the smallest level and Zoom in at the largest', () => {
     renderToolbar({ zoom: 0 });
-    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Zoom in' })).not.toHaveAttribute('aria-disabled');
   });
 
-  it('disables Zoom in at the largest level', () => {
+  it('marks Zoom in unavailable at the largest level', () => {
     renderToolbar({ zoom: 2 });
-    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Zoom out' })).not.toHaveAttribute('aria-disabled');
   });
 
   it('calls onExport from the share button', () => {
     const { onExport } = renderToolbar();
     fireEvent.click(screen.getByRole('button', { name: 'Share grid as image' }));
     expect(onExport).toHaveBeenCalledOnce();
+  });
+
+  it('keeps focus on a zoom button at its limit: aria-disabled, not disabled, and the click does nothing', () => {
+    const { onZoom } = renderToolbar({ zoom: 0 });
+    const out = screen.getByRole('button', { name: 'Zoom out' });
+    expect(out).not.toBeDisabled();
+    expect(out).toHaveAttribute('aria-disabled', 'true');
+    out.focus();
+    fireEvent.click(out);
+    expect(onZoom).not.toHaveBeenCalled();
+    expect(out).toHaveFocus();
+  });
+
+  it('announces the zoom step and ignores a second export while one runs', () => {
+    const { onExport } = renderToolbar({ zoom: 1, exporting: true });
+    expect(screen.getByRole('status')).toHaveTextContent('Zoom 2 of 3');
+    fireEvent.click(screen.getByRole('button', { name: 'Share grid as image' }));
+    expect(onExport).not.toHaveBeenCalled();
   });
 });

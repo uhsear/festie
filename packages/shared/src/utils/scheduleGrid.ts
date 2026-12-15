@@ -6,6 +6,14 @@ import { clashesWith } from '../constants/copy';
 /** Zoom levels in px per minute, smallest first. Index 1 is the phone default, 2 the wide default. */
 export const GRID_ZOOM_LEVELS = [1.4, 1.9, 2.4] as const;
 
+/** More 15-minute slots than this means a set has a wrong end time: the day would draw as a huge poster. */
+const GRID_MAX_SLOTS = 200;
+
+/** Whether a day spans too many 15-minute slots to draw as a grid or timeline. */
+export function gridTimesOff(totalSlots: number): boolean {
+  return totalSlots > GRID_MAX_SLOTS;
+}
+
 export function defaultZoomIndex(viewportW: number): number {
   return viewportW < 640 ? 1 : 2;
 }

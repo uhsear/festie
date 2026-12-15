@@ -5,13 +5,28 @@ import { useStyles } from './styles';
 
 /**
  * Cold-load placeholder for the schedule — a stage header plus a few set-card
- * shaped rows so the layout matches what's about to render (no spinner, no
+ * shaped rows (or, with `timeline`, a stage-column shape) so the layout matches what's about to render (no spinner, no
  * jump). Mirrors PicksSkeleton on the Picks tab. `hPad` is passed by callers
  * that are NOT already inside a horizontally padded container.
  */
-export default function ScheduleSkeleton({ hPad = 0 }: { hPad?: number }) {
+export default function ScheduleSkeleton({ hPad = 0, timeline = false }: { hPad?: number; timeline?: boolean }) {
   const t = useTokens();
   const styles = useStyles();
+  if (timeline) {
+    // Timeline mode: a stage header bar over hour-spaced blocks, the shape of a stage column.
+    return (
+      <View
+        style={[styles.skeletonContent, { paddingHorizontal: hPad }]}
+        accessibilityRole="progressbar"
+        accessibilityLabel="Loading the schedule"
+      >
+        <Skeleton width="100%" height={40} radius={t.radii.xs} />
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} width={i % 2 ? '78%' : '92%'} height={i % 2 ? 44 : 66} radius={t.radii.sm} style={styles.skeletonDay} />
+        ))}
+      </View>
+    );
+  }
   return (
     <View
       style={[styles.skeletonContent, { paddingHorizontal: hPad }]}

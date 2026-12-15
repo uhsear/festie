@@ -6,6 +6,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { COPY } from '@festie/shared/constants';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useStyles } from './styles';
 
@@ -53,7 +54,7 @@ export default function ScheduleHeaderActions({
     onPress={() => router.push('/festival-mode')}
     activeOpacity={0.7}
     accessibilityRole="button"
-    accessibilityLabel="Open Now and Next"
+    accessibilityLabel={COPY.nowNext.open}
   >
     {/* "Live" is reserved for location (P1-2); flash = Now & Next. */}
     <Ionicons name="flash" size={t.iconSize.md} color={t.colors.accent.aqua} />

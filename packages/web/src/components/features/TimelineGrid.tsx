@@ -101,6 +101,8 @@ const TimelineStaticLayer = React.memo(function TimelineStaticLayerImpl({
         return (
           <div
             key={`time-${i}`}
+            // Decorative: each set's button name already carries its times.
+            aria-hidden="true"
             className={cn(
               'sticky left-0 z-5',
               // 52px gutter on a phone: px-2.5 left 31px of text room and clipped "12:30a".

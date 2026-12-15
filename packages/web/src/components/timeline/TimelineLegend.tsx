@@ -1,4 +1,5 @@
-import { COPY } from '@festie/shared/constants';
+import { Users } from 'lucide-react';
+import { COPY, clashMinutes } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
 import PriorityIcon from '../ui/PriorityIcon';
 import ClashHatch from '../ui/ClashHatch';
@@ -14,7 +15,7 @@ export default function TimelineLegend() {
         'mx-3 my-[2px_12px_4px] mt-0.5 mb-1',
         'timeline-legend',
       )}
-      aria-label="Timeline legend"
+      aria-label={COPY.grid.legendLabel}
     >
       <summary
         className={cn(
@@ -27,9 +28,11 @@ export default function TimelineLegend() {
           'hover:bg-[var(--color-bg-elevated)]',
         )}
       >
-        Legend
+        {COPY.grid.legendSummary}
       </summary>
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- list-none drops list semantics in Safari/VoiceOver */}
       <ul
+        role="list"
         className={cn(
           'timeline-legend-list',
           'list-none p-[8px_10px] mt-1.5 mb-0',
@@ -41,30 +44,41 @@ export default function TimelineLegend() {
       >
         <li className="flex items-center gap-2 text-xs leading-tight">
           <PriorityIcon priority="must" filled className="w-4 h-4 shrink-0 text-[var(--color-accent-coral)]" />
-          Must See (your pick)
+          {COPY.grid.legendMust}
         </li>
         <li className="flex items-center gap-2 text-xs leading-tight">
           <PriorityIcon priority="want-to-see" filled className="w-4 h-4 shrink-0 text-[var(--color-accent-aqua)]" />
-          Want to See (your pick)
+          {COPY.grid.legendWant}
         </li>
         <li className="flex items-center gap-2 text-xs leading-tight">
           <PriorityIcon priority="maybe" filled className="w-4 h-4 shrink-0 text-[var(--color-accent-amber)]" />
-          Maybe (your pick)
+          {COPY.grid.legendMaybe}
         </li>
         <li className="flex items-center gap-2 text-xs leading-tight">
           <span
-            className="w-3 h-3 rounded-full shrink-0 bg-[var(--color-accent-aqua)] border-[1.5px] border-[var(--color-bg-primary)]"
+            className="flex shrink-0 items-center gap-[2px] rounded-full bg-[color-mix(in_srgb,var(--color-accent-aqua)_18%,transparent)] px-1 py-px text-[length:var(--font-size-10)] font-bold leading-none text-accent-aqua tabular-nums"
             aria-hidden="true"
-          />
-          Crew pick — a friend in your crew also picked this set
+          >
+            <Users className="w-3 h-3" aria-hidden="true" />2
+          </span>
+          {COPY.grid.legendCrew}
         </li>
         <li className="flex items-center gap-2 text-xs leading-tight">
           <ClashHatch className="w-3.5 h-3.5 border border-[var(--color-clash)]" />
           {COPY.clash.gridHint}
         </li>
         <li className="flex items-center gap-2 text-xs leading-tight">
+          <span
+            className="shrink-0 text-[length:var(--font-size-10)] font-bold leading-none tabular-nums text-[var(--color-clash)]"
+            aria-hidden="true"
+          >
+            {clashMinutes(30)}
+          </span>
+          {COPY.grid.legendClashMinutes}
+        </li>
+        <li className="flex items-center gap-2 text-xs leading-tight">
           <span className="w-[18px] h-0.5 shrink-0 bg-[var(--color-live-fill)]" aria-hidden="true" />
-          Current time
+          {COPY.grid.legendNow}
         </li>
       </ul>
     </details>

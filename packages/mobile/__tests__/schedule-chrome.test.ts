@@ -11,10 +11,10 @@ describe('Lineup view switcher', () => {
     expect(src).toContain('onChange={setScheduleView}');
   });
 
-  it('offers Full grid as a push action only when the festival has timed sets', () => {
+  it('offers Grid as a push action only when the festival has timed sets', () => {
     expect(src).toMatch(/festivalHasTimedSets \? \(\s*<TouchableOpacity\s+testID="full-grid-action"/);
     expect(src).toContain("router.push('/grid')");
-    expect(src).toContain('accessibilityLabel="Full grid"');
+    expect(src).toContain('accessibilityLabel="Grid"');
   });
 });
 

@@ -19,7 +19,7 @@ const ZOOM_BUTTON = cn(
   'inline-flex items-center justify-center min-h-11 min-w-11 rounded-md cursor-pointer',
   'text-text-secondary hover:text-text-primary hover:bg-bg-secondary',
   'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
-  'disabled:opacity-40 disabled:cursor-not-allowed',
+  'aria-disabled:opacity-40 aria-disabled:cursor-not-allowed',
 );
 
 /** Clash chip, zoom buttons and image export for the schedule grid. */
@@ -68,8 +68,8 @@ export default function GridToolbar({
         <button
           type="button"
           className={ZOOM_BUTTON}
-          onClick={() => onZoom(zoom - 1)}
-          disabled={zoom <= 0}
+          onClick={() => zoom > 0 && onZoom(zoom - 1)}
+          aria-disabled={zoom <= 0 ? 'true' : undefined}
           aria-label={COPY.grid.zoomOut}
           title={COPY.grid.zoomOutHint}
         >
@@ -78,13 +78,16 @@ export default function GridToolbar({
         <button
           type="button"
           className={ZOOM_BUTTON}
-          onClick={() => onZoom(zoom + 1)}
-          disabled={zoom >= GRID_ZOOM_LEVELS.length - 1}
+          onClick={() => zoom < GRID_ZOOM_LEVELS.length - 1 && onZoom(zoom + 1)}
+          aria-disabled={zoom >= GRID_ZOOM_LEVELS.length - 1 ? 'true' : undefined}
           aria-label={COPY.grid.zoomIn}
           title={COPY.grid.zoomInHint}
         >
           <ZoomIn aria-hidden="true" className="w-4 h-4" />
         </button>
+        <span className="sr-only" role="status">
+          {COPY.grid.zoomLevelOf.replace('{step}', String(zoom + 1)).replace('{total}', String(GRID_ZOOM_LEVELS.length))}
+        </span>
         <button
           className={cn(
             'inline-flex items-center justify-center w-11 h-11 rounded-md cursor-pointer',
@@ -99,11 +102,11 @@ export default function GridToolbar({
             background: 'color-mix(in srgb, var(--color-accent-aqua) 12%, transparent)',
             border: '1px solid color-mix(in srgb, var(--color-accent-aqua) 35%, transparent)',
           }}
-          onClick={onExport}
+          onClick={() => !exporting && onExport()}
           title={COPY.grid.shareImageA11y}
           aria-label={COPY.grid.shareImageA11y}
           aria-busy={exporting ? 'true' : 'false'}
-          disabled={exporting}
+          aria-disabled={exporting ? 'true' : undefined}
           type="button"
         >
           <Share2 size={16} aria-hidden="true" />

@@ -9,4 +9,11 @@ describe('TimelineLegend', () => {
     expect(container.querySelectorAll('[data-clash-hatch]')).toHaveLength(1);
     expect(container.querySelector('svg.lucide-triangle-alert')).toBeNull();
   });
+
+  it('draws the crew row as the count pill and adds the clash minutes row', () => {
+    const { container } = render(<TimelineLegend />);
+    expect(container.querySelector('svg.lucide-users')).not.toBeNull();
+    expect(container.textContent).toContain('Minutes your picks overlap');
+    expect(container.querySelector('ul')).toHaveAttribute('role', 'list');
+  });
 });

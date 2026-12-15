@@ -17,6 +17,7 @@ import {
   buildGridCrewAvatarsBySet,
   lineupReplacesEmptyState,
   dayTimesNotOut,
+  gridTimesOff,
   type GridCrewProfile,
 } from '@festie/shared/utils';
 import RefreshableView from '../components/layout/RefreshableView';
@@ -283,7 +284,7 @@ function GridViewInner() {
     );
   }
 
-  const timesOff = !!timeBounds && timeBounds.totalSlots > 200;
+  const timesOff = !!timeBounds && gridTimesOff(timeBounds.totalSlots);
   if (!allDaySets.length || !timeBounds || timeBounds.totalSlots <= 0 || timesOff) {
     return (
       <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
@@ -322,6 +323,19 @@ function GridViewInner() {
   }
 
   if (!visibleStages.length) {
+    // No stages at all is not a filter: "Show all stages" would do nothing, so send the person to Cards.
+    if (!stages.length) {
+      return (
+        <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
+          <EmptyState
+            icon={<Music className="w-9 h-9" aria-hidden="true" />}
+            title={COPY.grid.noStagesTitle}
+            description={COPY.grid.noStagesBody}
+            cta={{ label: COPY.grid.openCards, onClick: () => navigate({ to: '/cards' }) }}
+          />
+        </RefreshableView>
+      );
+    }
     return (
       <RefreshableView queryKeys={[['sets'], ['festival']]} className="timeline-view">
         <EmptyState

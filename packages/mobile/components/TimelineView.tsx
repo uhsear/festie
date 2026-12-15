@@ -21,6 +21,8 @@ import {
   type ClashMark,
   resolveFestivalTimeZone,
   selectNowNext,
+  nextPickFromMenu,
+  pickMenuItems,
 } from '@festie/shared/utils';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { useDayClashes, usePicks } from '@festie/shared/hooks';
@@ -52,6 +54,8 @@ const GUTTER_W = 44;
 // Fits "12:30P" in the micro role at the 1.4 cap plus the 4px left padding.
 const GUTTER_W_LARGE = 56;
 const STAGE_HEADER_H = 40;
+// Height of the 44pt stage-dot targets under the carousel. The Now button sits above them.
+const DOT_TARGET_H = 44;
 
 export interface TimelineViewProps {
   visibleStages: Stage[];
@@ -90,6 +94,7 @@ interface StageColumnProps {
   marks: Map<string, ClashMark>;
   crewCountBySet: Map<string, number>;
   holdToPick: ReturnType<typeof useQuickPick>['holdToPick'];
+  setPick: ReturnType<typeof useQuickPick>['setPick'];
   b2bSeparator?: string;
   getMyPick: (setId: string) => Priority | null | undefined;
   onSetPress: (set: FestivalSet) => void;
@@ -123,6 +128,7 @@ function StageColumn({
   marks,
   crewCountBySet,
   holdToPick,
+  setPick,
   b2bSeparator,
   getMyPick,
   onSetPress,
@@ -162,7 +168,7 @@ function StageColumn({
       <View style={[styles.stageHeader, { borderBottomColor: stageColor }]}>
         <View style={[styles.stageDot, { backgroundColor: stageColor }]} />
         <Text
-          style={[styles.stageHeaderText, { color: ensureStageTextContrast(stageColor, t.colors.bg.primary) }]}
+          style={[styles.stageHeaderText, { color: ensureStageTextContrast(stageColor, t.colors.bg.sticky) }]}
           numberOfLines={1}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
         >
@@ -189,6 +195,9 @@ function StageColumn({
         {timeLabels.map((tl) => (
           <View
             key={tl.key}
+            // Decorative: each set block names its own times.
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
             style={[
               styles.gridLine,
               {
@@ -209,7 +218,15 @@ function StageColumn({
           // reaches the 44pt WCAG 2.5.5/2.5.8 touch target even for back-to-back
           // 15-min sets; the px/min time scale still holds for sets ≥19 min.
           const rawHeight = Math.max(ROW_HEIGHT, ((endMin - startMin) / SLOT_MINUTES) * ROW_HEIGHT);
-          const height = Math.max(MIN_BLOCK_H, rawHeight - 4);
+          // Clip the 28px floor at the next set on this stage so a short set never runs into it.
+          const nextStart = sets.reduce((m, o) => {
+            const os = setMinuteRange(o)!.start;
+            return os > startMin && os < m ? os : m;
+          }, Infinity);
+          const height = Math.min(
+            Math.max(MIN_BLOCK_H, rawHeight - 4),
+            Math.max(12, ((nextStart - startMin) / SLOT_MINUTES) * ROW_HEIGHT - 4),
+          );
           const myPick = getMyPick(s.id);
           const mark = marks.get(s.id);
           const crew = crewCountBySet.get(s.id) ?? 0;
@@ -250,6 +267,10 @@ function StageColumn({
               hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               accessibilityRole="button"
               accessibilityLabel={label}
+              accessibilityActions={pickMenuItems(myPick ?? null).map((item) => ({ name: item.key, label: item.label }))}
+              onAccessibilityAction={(e) => {
+                setPick(s.id, nextPickFromMenu(myPick ?? null, e.nativeEvent.actionName as Priority | 'remove'));
+              }}
             >
               <View
                 style={[styles.setBlockTint, { backgroundColor: myPick ? t.colors.bg.hover : t.colors.bg.card }]}
@@ -358,7 +379,7 @@ export default function TimelineView({
   const reduceMotion = useReduceMotion();
   const { count, marks, picked } = useDayClashes();
   const { getOtherPicks } = usePicks();
-  const { holdToPick } = useQuickPick();
+  const { holdToPick, setPick } = useQuickPick();
   const crewCountBySet = useMemo(() => {
     const m = new Map<string, number>();
     for (const s of timedSets) m.set(s.id, getOtherPicks(s.id).length);
@@ -427,8 +448,13 @@ export default function TimelineView({
     return () => cancelAnimationFrame(id);
   }, [nowMs, nowIndicator, scrollToNow, timeBounds]);
 
-  // Single-column-per-page on phones; a touch of peek so swipe is discoverable.
-  const columnWidth = useMemo(() => Math.min(width - 24, 360), [width]);
+  // Single column per page on phones, with a touch of peek so swipe is discoverable.
+  // A tablet shows two or three stage columns, like the Full grid screen does.
+  const columnWidth = useMemo(() => {
+    if (width < 600) return Math.min(width - 24, 360);
+    const perPage = width >= 900 ? 3 : 2;
+    return Math.floor((width - 2 * t.spacing[3] - 8 * (perPage - 1)) / perPage);
+  }, [width, t.spacing]);
   const pageStride = columnWidth + 8;
 
   // Which stage page is centered, for the position indicator + dot jumps. The
@@ -532,6 +558,7 @@ export default function TimelineView({
         marks={marks}
         crewCountBySet={crewCountBySet}
         holdToPick={holdToPick}
+        setPick={setPick}
         b2bSeparator={b2bSeparator}
         getMyPick={getMyPick}
         onSetPress={onSetPress}
@@ -555,6 +582,7 @@ export default function TimelineView({
       marks,
       crewCountBySet,
       holdToPick,
+      setPick,
       b2bSeparator,
       getMyPick,
       onSetPress,
@@ -660,7 +688,7 @@ export default function TimelineView({
           </View>
         ) : (
           <View style={styles.dotsRow} accessibilityRole="text" accessibilityLabel={`Stage ${activePage + 1} of ${visibleStages.length}`}>
-            <Text style={styles.pageLabel}>
+            <Text style={styles.pageLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {activePage + 1} / {visibleStages.length}
             </Text>
           </View>
@@ -672,14 +700,14 @@ export default function TimelineView({
           // DC19 — aqua per the accent rule (coral is reserved for danger/SOS);
           // jumping to now is a primary navigation action. Dark ink on the aqua
           // fill keeps AA contrast (text.onLightAccent).
-          style={[styles.fab, { backgroundColor: t.colors.accent.aqua }]}
+          style={[styles.fab, { backgroundColor: t.colors.accent.aqua }, visibleStages.length > 1 && { bottom: DOT_TARGET_H + t.spacing[1] * 2 + t.spacing[2] }]}
           onPress={scrollToNow}
           activeOpacity={0.8}
           accessibilityRole="button"
           accessibilityLabel={COPY.jumpToNow.a11y}
         >
           <Ionicons name={CONCEPT_IONICON.jumpToNow} size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
-          <Text style={styles.fabText}>{COPY.jumpToNow.label}</Text>
+          <Text style={styles.fabText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.jumpToNow.label}</Text>
         </TouchableOpacity>
       ) : null}
     </View>

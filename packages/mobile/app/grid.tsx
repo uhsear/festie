@@ -43,6 +43,7 @@ import {
   searchEmptyCopy,
   searchHiddenByFilters,
   dayTimesNotOut,
+  gridTimesOff,
   searchLineupEntries,
   searchOtherDays,
   type GridBounds,
@@ -376,7 +377,7 @@ export default function GridScreen() {
           <EmptyState
             icon="calendar-outline"
             title={COPY.festivalLoad.noneTitle}
-            message="Choose a festival to view the grid."
+            message={COPY.grid.chooseFestival}
             action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
           />
         )}
@@ -497,8 +498,8 @@ export default function GridScreen() {
       empty = { title: DISCOVER_COPY.banner.title, message: 'The schedule has not been posted yet. Check back soon.' };
     } else {
       empty = {
-        title: 'No timed sets to display',
-        message: 'There are no sets with scheduled times for this day. Try another day above.',
+        title: COPY.grid.noSetsTitle,
+        message: COPY.grid.noSetsBody,
       };
     }
     return (
@@ -523,6 +524,28 @@ export default function GridScreen() {
     );
   }
 
+  // Cards lists every set, so it is the way out when the grid has nothing sound to draw.
+  const openCards = () => router.navigate({ pathname: SCHEDULE_HREF, params: { scheduleView: 'cards' } });
+  const cannotDraw = !stages.length
+    ? { title: COPY.grid.noStagesTitle, message: COPY.grid.noStagesBody }
+    : gridTimesOff(bounds.span / 15)
+      ? { title: COPY.grid.timesOffTitle, message: COPY.grid.timesOffBody }
+      : null;
+  if (cannotDraw) {
+    return (
+      <View style={styles.screen}>
+        <Stack.Screen options={{ title: screenTitle, headerShown: true }} />
+        <ScheduleDayChips hPad={t.spacing[4]} />
+        <EmptyState
+          icon="time-outline"
+          title={cannotDraw.title}
+          message={cannotDraw.message}
+          action={{ label: COPY.grid.openCards, onPress: openCards }}
+        />
+      </View>
+    );
+  }
+
   // One stage column body: hour gridlines + absolutely-positioned set cells.
   const renderColumn = (st: Stage, forExport: boolean) => {
     const stageColor = resolveStageColor(st.id);
@@ -540,7 +563,12 @@ export default function GridScreen() {
         {stageSets.map((set) => {
           const { start: a, end: b } = setMinuteRange(set)!;
           const top = (a - bounds.lo) * pxPerMin;
-          const height = Math.max((b - a) * pxPerMin, MIN_CELL_H);
+          // The 44px tap floor must not run into the set that starts next on this stage: clip to its start.
+          const nextStart = stageSets.reduce((m, o) => {
+            const os = setMinuteRange(o)!.start;
+            return os > a && os < m ? os : m;
+          }, Infinity);
+          const height = Math.min(Math.max((b - a) * pxPerMin, MIN_CELL_H), Math.max(12, (nextStart - a) * pxPerMin - 2));
           const pick = getMyPick(set.id) ?? null;
           const pickColor = pick ? t.colors.priority[pick === 'want-to-see' ? 'want' : pick] : null;
           const cellColor = pickColor ?? stageColor;
@@ -748,6 +776,9 @@ export default function GridScreen() {
           ref={gutterScrollRef}
           scrollEnabled={false}
           showsVerticalScrollIndicator={false}
+          // Decorative: each set tile names its own times.
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
           style={[styles.gutterStrip, { width: gutterW }]}
           contentContainerStyle={[styles.gutter, { width: gutterW, height: totalH }]}
         >
@@ -822,7 +853,7 @@ export default function GridScreen() {
             accessibilityLabel={COPY.jumpToNow.a11y}
           >
             <Ionicons name={CONCEPT_IONICON.jumpToNow} size={t.iconSize.sm} color={t.colors.text.onLightAccent} />
-            <Text style={styles.fabText}>{COPY.jumpToNow.label}</Text>
+            <Text style={styles.fabText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.jumpToNow.label}</Text>
           </TouchableOpacity>
         ) : null}
       </View>
