@@ -73,7 +73,7 @@ const TOPIC_ROWS = [
  * A settings row whose whole surface toggles its switch, and whose hint is read with the switch.
  * `children` is the icon and text block; the switch sits at the end.
  */
-function SwitchRow({
+function ToggleRow({
   label,
   hint,
   value,
@@ -164,7 +164,7 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
           TOPIC_ROWS.map((r) => {
             const globalOff = !prefs[TOPIC_GLOBAL_KEY[r.key]];
             return (
-              <SwitchRow
+              <ToggleRow
                 key={r.key}
                 label={`${r.title} for ${festival.name}`}
                 hint={globalOff ? TOPIC_OFF_HINT : undefined}
@@ -179,7 +179,7 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
                   <Text style={styles.rowTitle}>{r.title}</Text>
                   {globalOff ? <Text style={styles.rowHint}>{TOPIC_OFF_HINT}</Text> : null}
                 </View>
-              </SwitchRow>
+              </ToggleRow>
             );
           })
         )}
@@ -270,7 +270,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
   const renderRow = (r: NotificationTypeRow) => {
     const value = prefs[r.key];
     return (
-      <SwitchRow
+      <ToggleRow
         key={r.key}
         label={r.label}
         hint={muted.has(r.key) ? `${r.hint} Muted in Android settings.` : r.hint}
@@ -286,7 +286,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
           <Text style={styles.rowHint}>{r.hint}</Text>
           {muted.has(r.key) ? <Text style={styles.mutedHint}>Muted in Android settings</Text> : null}
         </View>
-      </SwitchRow>
+      </ToggleRow>
     );
   };
 
@@ -360,7 +360,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
           <Text style={styles.alwaysOn}>{sosStatus}</Text>
         </View>
 
-        <SwitchRow
+        <ToggleRow
           label="Quiet hours"
           hint={quietHint}
           value={quietOn}
@@ -380,7 +380,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
             <Text style={styles.rowTitle}>Quiet hours</Text>
             <Text style={styles.rowHint}>{quietHint}</Text>
           </View>
-        </SwitchRow>
+        </ToggleRow>
 
         {quietOn ? (
           <View style={styles.quietEditor}>
