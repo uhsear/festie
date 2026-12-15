@@ -1,3 +1,4 @@
+import { meetingTimeDisplay, type resolveFestivalTimeZone } from '@festie/shared';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { meetingPointKind } from '@festie/shared/constants';
 import { Navigation } from 'lucide-react';
@@ -6,12 +7,21 @@ import IconButton from '../ui/IconButton';
 
 interface PastMeetingPointCardProps {
   point: CrewMeetingPoint;
+  festivalDays?: Parameters<typeof meetingTimeDisplay>[2];
+  festivalTimeZone?: ReturnType<typeof resolveFestivalTimeZone>;
   onDirections: (point: CrewMeetingPoint) => void;
 }
 
-export default function PastMeetingPointCard({ point: p, onDirections }: PastMeetingPointCardProps) {
+export default function PastMeetingPointCard({
+  point: p,
+  festivalDays,
+  festivalTimeZone,
+  onDirections,
+}: PastMeetingPointCardProps) {
   const meta = meetingPointKind(p.type);
   const KindIcon = CONCEPT_ICON[meta.icon];
+  // The time tells two "Main entrance" points apart once they are over.
+  const time = meetingTimeDisplay(p.meet_at, p.recurs_daily, festivalDays, new Date(), festivalTimeZone).label;
   return (
   <div className="p-3 rounded-xl bg-bg-card border border-dashed border-border">
     <div className="flex items-start gap-3">
@@ -22,9 +32,10 @@ export default function PastMeetingPointCard({ point: p, onDirections }: PastMee
           <span className="text-xs text-text-muted uppercase tracking-wide">{meta.label}</span>
         </div>
         <div className="text-sm text-text-secondary mt-0.5 break-words">{p.location}</div>
+        {time && <div className="text-xs text-text-secondary mt-0.5">{p.recurs_daily ? time : `Was ${time}`}</div>}
       </div>
       <IconButton
-        label={`Directions to ${p.label}`}
+        label={`Directions to ${p.label} (opens in a new tab)`}
         icon={<Navigation className="w-4 h-4" />}
         onClick={() => onDirections(p)}
       />

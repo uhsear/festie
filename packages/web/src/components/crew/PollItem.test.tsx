@@ -176,10 +176,11 @@ describe('PollItem', () => {
         ],
       });
 
-    it('shows the decision line and disables options on a closed poll', () => {
+    it('shows the decision line and renders options as plain results on a closed poll', () => {
       render(<PollItem {...makeProps({ poll: setPoll([{ option: 1, user_id: 'u1' }]) })} />);
       expect(screen.getByText('Decided: Beta')).toBeInTheDocument();
-      for (const b of screen.getAllByRole('button', { name: /percent/ })) expect(b).toBeDisabled();
+      expect(screen.queryAllByRole('button', { name: /percent/ })).toHaveLength(0);
+      expect(screen.getByText('Beta')).toBeInTheDocument();
     });
 
     it('calls onAddToPicks with the winning set id', async () => {

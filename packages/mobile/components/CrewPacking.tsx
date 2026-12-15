@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ElementType } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Pressable, AccessibilityInfo, Alert, BackHandler } from 'react-native';
+import { View, Text, TextInput, Pressable, AccessibilityInfo, Alert, BackHandler } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore } from '@festie/shared/stores';
@@ -19,10 +19,12 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useHaptics } from '../hooks/useHaptics';
 import { useFormShown } from '../hooks/useFormShown';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
+import AppPressable from './AppPressable';
 import EmptyState from './EmptyState';
 import Button from './Button';
 import CrewSyncMarker from './CrewSyncMarker';
 import Avatar from './Avatar';
+import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -49,6 +51,8 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
   const haptics = useHaptics();
 
   const items = useCrewStore((s) => s.packingItems);
+  const status = useCrewStore((s) => s.sectionStatus.packing);
+  const loadPacking = useCrewStore((s) => s.loadPacking);
   const createPackingItem = useCrewStore((s) => s.createPackingItem);
   const updatePackingItem = useCrewStore((s) => s.updatePackingItem);
   const deletePackingItem = useCrewStore((s) => s.deletePackingItem);
@@ -167,7 +171,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
         <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>New item</Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={reset}
               style={styles.iconButton}
               activeOpacity={0.7}
@@ -175,7 +179,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
               accessibilityLabel="Cancel new packing item"
             >
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-            </TouchableOpacity>
+            </AppPressable>
           </View>
           <Text style={styles.fieldLabel}>Item</Text>
           <TextInput
@@ -187,6 +191,8 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
             maxLength={200}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
+            returnKeyType="done"
+            onSubmitEditing={handleCreate}
             accessibilityLabel="Packing item label"
           />
           <Button
@@ -199,7 +205,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
           />
         </View>
       ) : (
-        <TouchableOpacity
+        <AppPressable
           style={styles.toggle}
           onPress={() => setShowForm(true)}
           activeOpacity={0.8}
@@ -209,10 +215,16 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
           <Ionicons name="bag-add-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.toggleText}>Add packing item</Text>
           <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        </TouchableOpacity>
+        </AppPressable>
       )}
 
-      {visibleItems.length === 0 ? (
+      {visibleItems.length === 0 && status !== 'loaded' ? (
+        <CrewSectionPlaceholder
+          status={status}
+          noun="the packing list"
+          onRetry={() => void loadPacking(crewId).catch(() => {})}
+        />
+      ) : visibleItems.length === 0 ? (
         <>
           <EmptyState
             illustration="emptyList"
@@ -222,7 +234,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
           <Text style={styles.templateHint}>Start from a list:</Text>
           <View style={styles.templateRow}>
             {PACKING_TEMPLATES.map((tpl) => (
-              <TouchableOpacity
+              <AppPressable
                 key={tpl.id}
                 style={styles.templateButton}
                 onPress={() => handleTemplate(tpl.items)}
@@ -232,7 +244,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                 accessibilityLabel={tpl.label}
               >
                 <Text style={styles.templateButtonText}>{tpl.label}</Text>
-              </TouchableOpacity>
+              </AppPressable>
             ))}
           </View>
         </>
@@ -289,7 +301,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                       onBlur={() => saveEdit(item)}
                       accessibilityLabel="Item name"
                     />
-                    <TouchableOpacity
+                    <AppPressable
                       // Press-in lands before the input's blur, which would otherwise save the rename.
                       onPressIn={() => {
                         cancelEditRef.current = true;
@@ -301,10 +313,10 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                       accessibilityLabel={`Cancel renaming ${item.label}`}
                     >
                       <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-                    </TouchableOpacity>
+                    </AppPressable>
                   </View>
                 ) : (
-                  <TouchableOpacity
+                  <AppPressable
                     onPress={() => {
                       cancelEditRef.current = false;
                       setEditText(item.label);
@@ -322,7 +334,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                       </Text>
                       <Ionicons name="pencil-outline" size={t.iconSize.xs} color={t.colors.text.muted} />
                     </View>
-                  </TouchableOpacity>
+                  </AppPressable>
                 )}
                 {claim.state !== 'open' ? (
                   <View style={styles.claimRow}>
@@ -337,7 +349,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                 ) : null}
                 <View style={styles.actionRow}>
                   {claim.state === 'open' ? (
-                    <TouchableOpacity
+                    <AppPressable
                       onPress={() => handleUpdate(item, { claimed: true, broughtBy: currentUserId })}
                       disabled={pending || busyId === item.id}
                       style={styles.actionButton}
@@ -346,11 +358,11 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                       accessibilityLabel={`I'll bring it: ${item.label}`}
                     >
                       <Text style={styles.actionText}>I'll bring it</Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                   ) : null}
                   {claim.state === 'mine' ? (
                     <>
-                      <TouchableOpacity
+                      <AppPressable
                         onPress={() => handleUpdate(item, { packed: !claim.packed })}
                         disabled={pending || busyId === item.id}
                         style={styles.actionButton}
@@ -363,8 +375,8 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                           {claim.packed ? <Ionicons name="checkmark" size={t.iconSize.sm} color={t.colors.accent.aqua} /> : null}
                         </View>
                         <Text style={styles.actionText}>Packed</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
+                      </AppPressable>
+                      <AppPressable
                         onPress={() => handleUpdate(item, { claimed: false, broughtBy: null })}
                         disabled={pending || busyId === item.id}
                         style={styles.actionButton}
@@ -373,11 +385,11 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                         accessibilityLabel={`Not bringing it: ${item.label}`}
                       >
                         <Text style={styles.actionTextMuted}>Not bringing it</Text>
-                      </TouchableOpacity>
+                      </AppPressable>
                     </>
                   ) : null}
                   {claim.state === 'theirs' && claim.canRelease ? (
-                    <TouchableOpacity
+                    <AppPressable
                       onPress={() => handleUpdate(item, { claimed: false, broughtBy: null })}
                       disabled={pending || busyId === item.id}
                       style={styles.actionButton}
@@ -386,13 +398,13 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                       accessibilityLabel={`Remove claim: ${item.label}`}
                     >
                       <Text style={styles.actionTextMuted}>Remove claim</Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                   ) : null}
                 </View>
                 <CrewSyncMarker item={item} />
               </View>
               {canRemove ? (
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => handleDelete(item)}
                   disabled={busyId === item.id}
                   style={styles.iconButton}
@@ -400,8 +412,8 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                   accessibilityRole="button"
                   accessibilityLabel={`Remove ${item.label}`}
                 >
-                  <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
-                </TouchableOpacity>
+                  <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
+                </AppPressable>
               ) : null}
             </RowContainer>
           );

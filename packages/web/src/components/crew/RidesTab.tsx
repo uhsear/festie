@@ -13,6 +13,7 @@ import {
   rideTimeLabel,
 } from '@festie/shared';
 import { useFestivalStore } from '@festie/shared/stores';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import type { CrewRideOffer, FestivalDay } from '@festie/shared';
 import { useToast } from '../../lib/toastContext';
 import { useHaptics } from '../../hooks/useHaptics';
@@ -159,6 +160,8 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
     const n = note.trim();
     const seatsNum = seats.trim() ? Number(seats.trim()) : null;
     const departTime = hasFrame && day && time ? rideDepartIso(day, time, timeZone) : null;
+    const clearsSavedTime =
+      !!editingId && hasFrame && !day && !time && !!offers.find((o) => o.id === editingId)?.depart_time;
     // Require at least one meaningful field so we don't post an empty offer.
     if (!d && !from && !at && !n && !departTime && seatsNum == null) return;
     const request = {
@@ -170,6 +173,8 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
       // PUT is partial: leave out the time fields the form did not set, so an edit never wipes them.
       ...(hasFrame ? {} : { departAt: at || null }),
       ...(departTime ? { departTime } : {}),
+      // Clearing the day and time on an edit must clear the saved departure too.
+      ...(!departTime && clearsSavedTime ? { departTime: null } : {}),
     };
     setCreateBusy(true);
     try {
@@ -230,7 +235,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
             label="Driver"
             value={driver}
             onChange={(e) => setDriver(e.target.value)}
-            placeholder="Who's driving?"
+            placeholder={crewFormCopy.ride.driverPlaceholder}
             maxLength={100}
           />
           <div role="group" aria-label="Direction" className="flex gap-2">
@@ -282,31 +287,31 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
               label="When"
               value={departAt}
               onChange={(e) => setDepartAt(e.target.value)}
-              placeholder="Fri 2pm"
+              placeholder={crewFormCopy.ride.whenPlaceholder}
               maxLength={100}
             />
           )}
           <Input
-            label="Seats"
+            label={crewFormCopy.ride.seatsLabel}
             type="number"
             min={0}
             max={99}
             value={seats}
             onChange={(e) => setSeats(e.target.value)}
-            placeholder="Open seats"
+            placeholder={crewFormCopy.ride.seatsPlaceholder}
           />
           <Input
             label="Leaving from"
             value={departFrom}
             onChange={(e) => setDepartFrom(e.target.value)}
-            placeholder="Pickup spot"
+            placeholder={crewFormCopy.ride.departFromPlaceholder}
             maxLength={200}
           />
           <Input
             label="Note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Anything else?"
+            placeholder={crewFormCopy.ride.notePlaceholder}
             maxLength={500}
           />
           <Button
@@ -315,9 +320,15 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
             isLoading={createBusy}
             className="w-full min-h-11"
             disabled={!canSubmit}
+            aria-describedby={canSubmit ? undefined : 'ride-submit-hint'}
           >
             {editingId ? 'Save ride' : 'Post ride'}
           </Button>
+          {!canSubmit && (
+            <p id="ride-submit-hint" className="text-xs text-text-muted">
+              {crewFormCopy.ride.needsOneField}
+            </p>
+          )}
         </form>
       )}
 

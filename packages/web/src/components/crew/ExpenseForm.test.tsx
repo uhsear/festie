@@ -253,3 +253,14 @@ describe('ExpenseForm double submit', () => {
     });
   });
 });
+
+describe('ExpenseForm split guidance', () => {
+  it('says why Add expense is disabled when nobody is in the split', async () => {
+    const { user } = setup();
+    for (const name of ['Me', 'Sam', 'Alex']) await user.click(screen.getByRole('button', { name }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick at least one person to split with.');
+    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveAccessibleDescription(
+      'Pick at least one person to split with.',
+    );
+  });
+});

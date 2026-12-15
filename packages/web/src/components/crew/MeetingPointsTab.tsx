@@ -568,7 +568,12 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
                 <ul className="space-y-2">
                   {past.map((p) => (
                     <li key={p.id}>
-                      <PastMeetingPointCard point={p} onDirections={openDirections} />
+                      <PastMeetingPointCard
+                        point={p}
+                        festivalDays={festivalDays}
+                        festivalTimeZone={festivalTimeZone}
+                        onDirections={openDirections}
+                      />
                     </li>
                   ))}
                 </ul>

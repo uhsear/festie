@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { read } from './read-source';
+
+const TOOLS = ['CrewExpenses', 'CrewPacking', 'CrewRides', 'CrewPolls', 'CrewMeetingPoints'] as const;
+
+describe('crew tools design sweep round 5', () => {
+  it.each(TOOLS)('%s waits for its section before showing an empty state (R5-84)', (name) => {
+    const src = read(`components/${name}.tsx`);
+    expect(src).toContain('CrewSectionPlaceholder');
+    expect(src).toContain("status !== 'loaded'");
+  });
+
+  it.each([...TOOLS, 'CrewPollCard'])('%s uses AppPressable, not TouchableOpacity (R5-85)', (name) => {
+    const src = read(`components/${name}.tsx`);
+    expect(src).not.toContain('TouchableOpacity');
+    expect(src).toContain('AppPressable');
+  });
+
+  it('chains the meeting point fields and submits from the last one (R5-96)', () => {
+    const src = read('components/CrewMeetingPoints.tsx');
+    expect(src).toContain('onSubmitEditing={() => locationRef.current?.focus()}');
+    expect(src).toContain('onSubmitEditing={() => stageInputRef.current?.focus()}');
+    expect(src).not.toMatch(/mp-location-input[\s\S]{0,400}onSubmitEditing=\{handleCreate\}/);
+  });
+
+  it('gives the packing, ride and poll forms a Return key action (R5-97)', () => {
+    expect(read('components/CrewPacking.tsx')).toContain('onSubmitEditing={handleCreate}');
+    expect(read('components/CrewRides.tsx')).toContain('onSubmitEditing={() => seatsRef.current?.focus()}');
+    expect(read('components/CrewPolls.tsx')).toContain('optionRefs.current[0]?.focus()');
+    expect(read('components/CrewExpenses.tsx')).toContain('amountRef.current?.focus()');
+  });
+
+  it('sends a null departure time when an edit clears day and time (R5-87)', () => {
+    expect(read('components/CrewRides.tsx')).toContain('departTime: null');
+  });
+
+  it('uses the danger text colour for trash icons (R5-103)', () => {
+    for (const name of ['CrewPacking', 'CrewRides']) {
+      expect(read(`components/${name}.tsx`)).toMatch(/trash-outline"[^>]*color=\{t\.colors\.text\.danger\}/);
+    }
+  });
+
+  it('renders ended poll options as plain results, not disabled buttons (R5-101)', () => {
+    expect(read('components/CrewPollCard.tsx')).not.toContain('disabled={voting || isClosed}');
+  });
+
+  it('shares the planned hint and ride field copy with web (R5-106)', () => {
+    expect(read('components/CrewExpenses.tsx')).toContain('crewFormCopy.expense.plannedHint');
+    expect(read('components/CrewRides.tsx')).toContain('crewFormCopy.ride.driverPlaceholder');
+  });
+});

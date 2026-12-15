@@ -96,7 +96,7 @@ export default function MeetingPointCard({
       {/* Under 480px the buttons drop to their own row so the title keeps the width. */}
       <div className="flex basis-full items-center justify-end gap-1 shrink-0 min-[480px]:basis-auto">
         <IconButton
-          label={`Directions to ${p.label}`}
+          label={`Directions to ${p.label} (opens in a new tab)`}
           icon={<Navigation className="w-4 h-4" />}
           onClick={() => onDirections(p)}
         />

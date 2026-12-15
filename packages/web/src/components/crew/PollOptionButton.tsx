@@ -27,29 +27,20 @@ export default function PollOptionButton({
   disabled = false,
   onVote,
 }: PollOptionButtonProps) {
-  return (
-    <button
-      onClick={() => {
-        if (!isPending) onVote(pollId, optionIndex);
-      }}
-      // aria-disabled, not disabled, while a vote is in flight: a disabled button drops keyboard focus.
-      disabled={disabled}
-      aria-disabled={isPending && !disabled ? 'true' : undefined}
-      aria-label={`${text}, ${pct} percent${isWinning ? ', leading' : ''}${voterLine ? ', ' + voterLine : ''}`}
-      aria-pressed={isMine ? 'true' : 'false'}
-      aria-busy={isPending ? 'true' : 'false'}
-      className={cn(
-        'w-full min-h-11 relative rounded-xl transition-colors text-left overflow-hidden',
-        isMine
-          ? 'border-2 border-accent-aqua'
-          : isWinning
-            ? 'border-2 border-dashed border-accent-aqua/60'
-            : 'border border-glass-border hover:border-aqua-a12',
-      )}
-    >
+  const frame = cn(
+    'w-full min-h-11 relative rounded-xl transition-colors text-left overflow-hidden',
+    isMine
+      ? 'border-2 border-accent-aqua'
+      : isWinning
+        ? 'border-2 border-dashed border-accent-aqua/60'
+        : 'border border-glass-border',
+  );
+  const body = (
+    <>
       {/* R26: slow-duration ease-out on scaleX change (compositor only). prefers-reduced-motion collapses
            CSS transitions globally via animations.css — no JS gate needed. */}
       <div
+        aria-hidden="true"
         className={cn(
           'crew-poll-bar absolute inset-y-0 left-0 w-full origin-left',
           'transition-[transform,background-color] duration-(--duration-slow) ease-out',
@@ -71,6 +62,34 @@ export default function PollOptionButton({
           {pct}%
         </span>
       </div>
+    </>
+  );
+
+  // An ended poll is a result, not a control: plain text stays readable in order and a disabled button does not.
+  if (disabled) {
+    return (
+      <div className={frame}>
+        {body}
+        {(isMine || isWinning) && (
+          <span className="sr-only">{[isMine && 'your vote', isWinning && 'leading'].filter(Boolean).join(', ')}</span>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      onClick={() => {
+        if (!isPending) onVote(pollId, optionIndex);
+      }}
+      // aria-disabled, not disabled, while a vote is in flight: a disabled button drops keyboard focus.
+      aria-disabled={isPending ? 'true' : undefined}
+      aria-label={`${text}, ${pct} percent${isWinning ? ', leading' : ''}${voterLine ? ', ' + voterLine : ''}`}
+      aria-pressed={isMine ? 'true' : 'false'}
+      aria-busy={isPending ? 'true' : 'false'}
+      className={cn(frame, !isMine && !isWinning && 'hover:border-aqua-a12')}
+    >
+      {body}
     </button>
   );
 }

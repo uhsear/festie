@@ -403,7 +403,7 @@ describe('MeetingPointsTab', () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     setQuery({ data: [{ ...POINT, latitude: 28.5, longitude: -81.4 }] });
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Directions to Main Entrance' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Directions to Main Entrance (opens in a new tab)' }));
     expect(open).toHaveBeenCalledWith(expect.stringContaining('28.5'), '_blank', 'noopener,noreferrer');
     open.mockRestore();
   });

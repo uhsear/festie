@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert, Platform, Linking, AccessibilityInfo } from 'react-native';
+import { View, Text, TextInput, type TextInputInstance, Alert, Platform, Linking, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
@@ -22,15 +22,17 @@ import {
 } from '@festie/shared/utils';
 import { fetchPastMeetingPoints } from '@festie/shared/services';
 import type { CrewMeetingPoint, Festival, FestivalDay } from '@festie/shared/types';
-import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { useHaptics } from '../hooks/useHaptics';
 import { useFormShown } from '../hooks/useFormShown';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
 import { useNow } from '../hooks/useNow';
 import AppSwitch from './AppSwitch';
+import AppPressable from './AppPressable';
 import Button from './Button';
 import EmptyState from './EmptyState';
+import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
 
 // F4: capture the device's current GPS position via expo-location to fill
@@ -99,6 +101,13 @@ export default function CrewMeetingPoints({
   const timeZone = resolveFestivalTimeZone(festival);
 
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
+  const status = useCrewStore((s) => s.sectionStatus.meetingPoints);
+  const loadMeetingPoints = useCrewStore((s) => s.loadMeetingPoints);
+  // Up to four 44pt buttons leave the label too little width on a narrow screen or at large text.
+  const { width } = useWindowDimensions();
+  const stackActions = useLargeText() || width < 400;
+  const locationRef = useRef<TextInputInstance>(null);
+  const stageInputRef = useRef<TextInputInstance>(null);
   const createMeetingPoint = useCrewStore((s) => s.createMeetingPoint);
   const updateMeetingPoint = useCrewStore((s) => s.updateMeetingPoint);
   const deleteMeetingPoint = useCrewStore((s) => s.deleteMeetingPoint);
@@ -355,7 +364,12 @@ export default function CrewMeetingPoints({
     return (
       <View
         key={point.id}
-        style={[styles.pointRow, isEmergency && styles.pointRowEmergency, isPast && styles.pointRowPast]}
+        style={[
+          styles.pointRow,
+          stackActions && styles.pointRowStacked,
+          isEmergency && styles.pointRowEmergency,
+          isPast && styles.pointRowPast,
+        ]}
       >
         <View style={styles.pointInfo}>
           <View style={styles.pointTitleRow}>
@@ -383,7 +397,7 @@ export default function CrewMeetingPoints({
             <View style={styles.pointTimeRow}>
               <Ionicons name="time-outline" size={t.iconSize.xs} color={t.colors.accent.aqua} />
               <Text style={styles.pointTime} numberOfLines={1}>
-                {timeDisplay.label}
+                {isPast && !point.recurs_daily ? `Was ${timeDisplay.label}` : timeDisplay.label}
               </Text>
             </View>
           ) : null}
@@ -394,7 +408,7 @@ export default function CrewMeetingPoints({
           ) : null}
           {!isPast && !isPending(point) ? (
             <View style={styles.comingRow}>
-              <TouchableOpacity
+              <AppPressable
                 onPress={() => toggleComing(point, !comingMine)}
                 style={[styles.comingButton, comingMine && styles.comingButtonOn]}
                 activeOpacity={0.7}
@@ -405,7 +419,7 @@ export default function CrewMeetingPoints({
                 <Text style={[styles.comingText, comingMine && styles.comingTextOn]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {comingMine ? 'Coming' : "I'll be there"}
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
               {comingCount > 0 ? (
                 <Text style={styles.comingCount} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {comingCount} coming
@@ -414,9 +428,9 @@ export default function CrewMeetingPoints({
             </View>
           ) : null}
         </View>
-        <View style={styles.rowActions}>
+        <View style={[styles.rowActions, stackActions && styles.rowActionsStacked]}>
           {!isPast && hasCoords(point) ? (
-            <TouchableOpacity
+            <AppPressable
               onPress={() => router.push({ pathname: '/compass', params: { mpId: point.id } })}
               style={styles.iconButton}
               activeOpacity={0.7}
@@ -424,9 +438,9 @@ export default function CrewMeetingPoints({
               accessibilityLabel={`Point the compass to ${point.label}`}
             >
               <Ionicons name="compass-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
-            </TouchableOpacity>
+            </AppPressable>
           ) : null}
-          <TouchableOpacity
+          <AppPressable
             onPress={() => openDirections(point)}
             style={styles.iconButton}
             activeOpacity={0.7}
@@ -434,10 +448,10 @@ export default function CrewMeetingPoints({
             accessibilityLabel={`Directions to ${point.label}`}
           >
             <Ionicons name="navigate-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
-          </TouchableOpacity>
+          </AppPressable>
           {canRemove ? (
             <>
-              <TouchableOpacity
+              <AppPressable
                 onPress={() => startEdit(point)}
                 style={styles.iconButton}
                 activeOpacity={0.7}
@@ -445,8 +459,8 @@ export default function CrewMeetingPoints({
                 accessibilityLabel={`Edit meeting point ${point.label}`}
               >
                 <Ionicons name="create-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
-              </TouchableOpacity>
-              <TouchableOpacity
+              </AppPressable>
+              <AppPressable
                 onPress={() => handleRemove(point)}
                 style={styles.iconButton}
                 activeOpacity={0.7}
@@ -454,7 +468,7 @@ export default function CrewMeetingPoints({
                 accessibilityLabel={`Remove meeting point ${point.label}`}
               >
                 <Ionicons name="trash-outline" size={t.iconSize.action} color={t.colors.text.danger} />
-              </TouchableOpacity>
+              </AppPressable>
             </>
           ) : null}
         </View>
@@ -468,7 +482,7 @@ export default function CrewMeetingPoints({
         <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle} accessibilityRole="header">{editingId ? COPY.meetingPoint.edit : COPY.meetingPoint.add}</Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={reset}
               style={styles.iconButton}
               activeOpacity={0.7}
@@ -476,13 +490,13 @@ export default function CrewMeetingPoints({
               accessibilityLabel={editingId ? 'Cancel editing meeting point' : 'Cancel new meeting point'}
             >
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-            </TouchableOpacity>
+            </AppPressable>
           </View>
           <View style={styles.typeGrid}>
             {MEETING_POINT_KINDS.map((entry) => {
               const active = type === entry.type;
               return (
-                <TouchableOpacity
+                <AppPressable
                   key={entry.type}
                   style={[styles.typeChip, active && styles.typeChipActive]}
                   onPress={() => setType(entry.type)}
@@ -497,7 +511,7 @@ export default function CrewMeetingPoints({
                     color={active ? t.colors.accent.aqua : t.colors.text.secondary}
                   />
                   <Text style={[styles.typeChipText, active && styles.typeChipTextActive]}>{entry.label} </Text>
-                </TouchableOpacity>
+                </AppPressable>
               );
             })}
           </View>
@@ -512,10 +526,14 @@ export default function CrewMeetingPoints({
             maxLength={100}
             onFocus={() => setFocusedField('label')}
             onBlur={() => setFocusedField((f) => (f === 'label' ? null : f))}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => locationRef.current?.focus()}
             accessibilityLabel="Meeting point label"
           />
           <Text style={styles.fieldLabel}>Location</Text>
           <TextInput
+            ref={locationRef}
             testID="mp-location-input"
             style={[styles.input, focusedField === 'location' && styles.inputFocused]}
             placeholder="e.g. Near the food court"
@@ -523,14 +541,16 @@ export default function CrewMeetingPoints({
             value={location}
             onChangeText={setLocation}
             maxLength={200}
-            returnKeyType="done"
-            onSubmitEditing={handleCreate}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => stageInputRef.current?.focus()}
             onFocus={() => setFocusedField('location')}
             onBlur={() => setFocusedField((f) => (f === 'location' ? null : f))}
             accessibilityLabel="Meeting point location"
           />
           <Text style={styles.fieldLabel}>Near stage (optional)</Text>
           <TextInput
+            ref={stageInputRef}
             testID="mp-stage-input"
             style={[styles.input, focusedField === 'stage' && styles.inputFocused]}
             placeholder="e.g. Main Stage"
@@ -540,13 +560,15 @@ export default function CrewMeetingPoints({
             maxLength={100}
             onFocus={() => setFocusedField('stage')}
             onBlur={() => setFocusedField((f) => (f === 'stage' ? null : f))}
+            returnKeyType="done"
+            onSubmitEditing={handleCreate}
             accessibilityLabel="Meeting point stage reference"
           />
           {days.length > 0 ? (
             <View style={styles.meetAtBlock}>
               <Text style={styles.toggleTitle}>Meet at (optional)</Text>
               <View style={styles.typeGrid}>
-                <TouchableOpacity
+                <AppPressable
                   style={[styles.typeChip, dayIndex === null && styles.typeChipActive]}
                   onPress={() => {
                     setDayIndex(null);
@@ -560,12 +582,12 @@ export default function CrewMeetingPoints({
                   accessibilityLabel="No time"
                 >
                   <Text style={[styles.typeChipText, dayIndex === null && styles.typeChipTextActive]}>No time</Text>
-                </TouchableOpacity>
+                </AppPressable>
                 {days.map((day, i) => {
                   const active = dayIndex === i;
                   const dayText = day.label ?? day.date;
                   return (
-                    <TouchableOpacity
+                    <AppPressable
                       key={day.id}
                       style={[styles.typeChip, active && styles.typeChipActive]}
                       onPress={() => {
@@ -578,12 +600,12 @@ export default function CrewMeetingPoints({
                       accessibilityLabel={`Meet on ${dayText}`}
                     >
                       <Text style={[styles.typeChipText, active && styles.typeChipTextActive]}>{dayText}</Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                   );
                 })}
               </View>
               {dayIndex !== null ? (
-                <TouchableOpacity
+                <AppPressable
                   style={styles.input}
                   onPress={pickTime}
                   activeOpacity={0.8}
@@ -591,7 +613,7 @@ export default function CrewMeetingPoints({
                   accessibilityLabel={`Meeting time, ${timeLabel ?? 'not set'}, change`}
                 >
                   <Text style={styles.timeFieldText}>{timeLabel ?? 'Pick a time (or choose No time)'}</Text>
-                </TouchableOpacity>
+                </AppPressable>
               ) : null}
               {pastTime ? (
                 <Text style={styles.pastError} accessibilityRole="alert">
@@ -635,7 +657,7 @@ export default function CrewMeetingPoints({
                 <Text style={styles.coordChipText}>
                   {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}
                 </Text>
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => setCoords(null)}
                   style={styles.clearCoordButton}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -643,7 +665,7 @@ export default function CrewMeetingPoints({
                   accessibilityLabel="Clear captured location"
                 >
                   <Ionicons name="close" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                </TouchableOpacity>
+                </AppPressable>
               </View>
             ) : null}
           </View>
@@ -679,7 +701,7 @@ export default function CrewMeetingPoints({
           />
         </View>
       ) : formOnly ? null : (
-        <TouchableOpacity
+        <AppPressable
           style={styles.toggle}
           onPress={() => setShowForm(true)}
           activeOpacity={0.8}
@@ -689,13 +711,19 @@ export default function CrewMeetingPoints({
           <Ionicons name="location-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.toggleText}>Add meeting point</Text>
           <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        </TouchableOpacity>
+        </AppPressable>
       )}
 
       {!formOnly && current.length === 0 && past.length > 0 ? (
         <Text style={styles.toggleHint}>No meeting points right now.</Text>
       ) : null}
-      {formOnly ? null : current.length === 0 && past.length === 0 ? (
+      {formOnly ? null : current.length === 0 && past.length === 0 && status !== 'loaded' ? (
+        <CrewSectionPlaceholder
+          status={status}
+          noun="meeting points"
+          onRetry={() => void loadMeetingPoints(crewId).catch(() => {})}
+        />
+      ) : current.length === 0 && past.length === 0 ? (
         <EmptyState
           illustration="emptyList"
           title="No meeting points yet"
@@ -707,7 +735,7 @@ export default function CrewMeetingPoints({
       {!formOnly && pastFailed ? (
         <View style={styles.pastErrorRow}>
           <Text style={styles.toggleHint}>Couldn&apos;t load past points.</Text>
-          <TouchableOpacity
+          <AppPressable
             onPress={() => setPastAttempt((n) => n + 1)}
             style={styles.iconButton}
             activeOpacity={0.7}
@@ -715,7 +743,7 @@ export default function CrewMeetingPoints({
             accessibilityLabel="Retry loading past meeting points"
           >
             <Text style={styles.toggleTitle}>Retry</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       ) : null}
       {!formOnly && past.length > 0 ? (
@@ -874,6 +902,13 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
+  },
+  pointRowStacked: {
+    flexWrap: 'wrap',
+  },
+  rowActionsStacked: {
+    flexBasis: '100%',
+    justifyContent: 'flex-end',
   },
   pointRow: {
     flexDirection: 'row',

@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, AccessibilityInfo, Platform } from 'react-native';
+import { useRef, useState } from 'react';
+import { View, Text, TextInput, type TextInputInstance, AccessibilityInfo, Platform } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import type { CrewRideOffer } from '@festie/shared/types';
+import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import {
   isPending,
   QUEUED_WRITE_MESSAGE,
@@ -24,9 +25,11 @@ import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useFormShown } from '../hooks/useFormShown';
 import { useUndoableRemove } from '../hooks/useUndoableRemove';
+import AppPressable from './AppPressable';
 import Button from './Button';
 import EmptyState from './EmptyState';
 import CrewSyncMarker from './CrewSyncMarker';
+import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import { festivalForCrew } from '../lib/crewFestival';
 import { formatClockTime } from '../lib/accountFormat';
 
@@ -71,6 +74,8 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
   const reduceMotion = useReduceMotion();
 
   const offers = useCrewStore((s) => s.rideOffers);
+  const status = useCrewStore((s) => s.sectionStatus.rides);
+  const loadRides = useCrewStore((s) => s.loadRides);
   const createRideOffer = useCrewStore((s) => s.createRideOffer);
   const updateRideOffer = useCrewStore((s) => s.updateRideOffer);
   const deleteRideOffer = useCrewStore((s) => s.deleteRideOffer);
@@ -108,6 +113,10 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
   const [note, setNote] = useState('');
   const [createBusy, setCreateBusy] = useState(false);
   const [focusedField, setFocusedField] = useState<'driver' | 'seats' | 'from' | 'at' | 'note' | null>(null);
+
+  const seatsRef = useRef<TextInputInstance>(null);
+  const atRef = useRef<TextInputInstance>(null);
+  const noteRef = useRef<TextInputInstance>(null);
 
   const reset = () => {
     setDriver('');
@@ -173,6 +182,9 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
     const seatsNum = rawSeats != null && Number.isFinite(rawSeats) ? Math.max(0, Math.floor(rawSeats)) : null;
     // With a festival frame the day + time become a real instant; without one the free-text "When" stays.
     const departTime = crewFestival && dayDate && time ? rideDepartIso(dayDate, time, timeZone) : null;
+    // Clearing the day and time on an edit must clear the saved departure too.
+    const clearsSavedTime =
+      !!editingId && !!crewFestival && !dayDate && !time && !!offers.find((o) => o.id === editingId)?.depart_time;
     if (!d && !from && !at && !n && seatsNum == null && !departTime) return;
     setCreateBusy(true);
     try {
@@ -184,6 +196,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
         note: n || null,
         direction,
         ...(departTime ? { departTime } : {}),
+        ...(!departTime && clearsSavedTime ? { departTime: null } : {}),
       };
       if (editingId) {
         await updateRideOffer(crewId, editingId, request);
@@ -236,7 +249,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
         <View style={styles.formBox} onLayout={onFormLayout}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>{editingId ? 'Edit ride' : 'New ride'}</Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={reset}
               style={styles.iconButton}
               activeOpacity={0.7}
@@ -244,23 +257,26 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
               accessibilityLabel="Cancel ride form"
             >
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-            </TouchableOpacity>
+            </AppPressable>
           </View>
           <Text style={styles.fieldLabel}>Driver</Text>
           <TextInput
             style={[styles.input, focusedField === 'driver' && styles.inputFocused]}
-            placeholder="e.g. Sam"
+            placeholder={crewFormCopy.ride.driverPlaceholder}
             placeholderTextColor={t.colors.text.placeholder}
             value={driver}
             onChangeText={setDriver}
             maxLength={100}
             onFocus={() => setFocusedField('driver')}
             onBlur={() => setFocusedField((f) => (f === 'driver' ? null : f))}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => seatsRef.current?.focus()}
             accessibilityLabel="Driver"
           />
           <View style={styles.chipRow}>
             {DIRECTIONS.map((d) => (
-              <TouchableOpacity
+              <AppPressable
                 key={d.value}
                 style={[styles.chip, direction === d.value && styles.chipOn]}
                 onPress={() => setDirection(d.value)}
@@ -270,13 +286,14 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
                 accessibilityLabel={d.label}
               >
                 <Text style={[styles.chipText, direction === d.value && styles.chipTextOn]}>{d.label}</Text>
-              </TouchableOpacity>
+              </AppPressable>
             ))}
           </View>
           <Text style={styles.fieldLabel}>Open seats</Text>
           <TextInput
+            ref={seatsRef}
             style={[styles.input, focusedField === 'seats' && styles.inputFocused]}
-            placeholder="e.g. 3"
+            placeholder={crewFormCopy.ride.seatsPlaceholder}
             placeholderTextColor={t.colors.text.placeholder}
             value={seats}
             onChangeText={(text) => setSeats(text.replace(/[^0-9]/g, ''))}
@@ -289,20 +306,23 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
           <Text style={styles.fieldLabel}>Leaving from</Text>
           <TextInput
             style={[styles.input, focusedField === 'from' && styles.inputFocused]}
-            placeholder="e.g. North parking lot"
+            placeholder={crewFormCopy.ride.departFromPlaceholder}
             placeholderTextColor={t.colors.text.placeholder}
             value={departFrom}
             onChangeText={setDepartFrom}
             maxLength={200}
             onFocus={() => setFocusedField('from')}
             onBlur={() => setFocusedField((f) => (f === 'from' ? null : f))}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => (atRef.current ?? noteRef.current)?.focus()}
             accessibilityLabel="Leaving from"
           />
           {crewFestival && dayOptions.length ? (
             <>
               <View style={styles.chipRow}>
                 {dayOptions.map((d) => (
-                  <TouchableOpacity
+                  <AppPressable
                     key={d.date}
                     style={[styles.chip, dayDate === d.date && styles.chipOn]}
                     onPress={() => {
@@ -319,10 +339,10 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
                     accessibilityLabel={`Day ${d.label}`}
                   >
                     <Text style={[styles.chipText, dayDate === d.date && styles.chipTextOn]}>{d.label}</Text>
-                  </TouchableOpacity>
+                  </AppPressable>
                 ))}
               </View>
-              <TouchableOpacity
+              <AppPressable
                 style={styles.input}
                 onPress={pickTime}
                 activeOpacity={0.8}
@@ -330,7 +350,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
                 accessibilityLabel={time ? `${formatClockTime(time)}, change time` : 'Time, pick a time'}
               >
                 <Text style={time ? styles.timeText : styles.timePlaceholder}>{time ? formatClockTime(time) : 'Time'}</Text>
-              </TouchableOpacity>
+              </AppPressable>
               {dayDate && !time ? <Text style={styles.fieldLabel}>Add a time to save the day, or tap the day again to clear it.</Text> : null}
               {Platform.OS === 'ios' && showIosTime ? (
                 <DateTimePicker
@@ -349,28 +369,35 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
             <>
             <Text style={styles.fieldLabel}>When</Text>
             <TextInput
+              ref={atRef}
               style={[styles.input, focusedField === 'at' && styles.inputFocused]}
-              placeholder="e.g. Fri 2pm"
+              placeholder={crewFormCopy.ride.whenPlaceholder}
               placeholderTextColor={t.colors.text.placeholder}
               value={departAt}
               onChangeText={setDepartAt}
               maxLength={100}
               onFocus={() => setFocusedField('at')}
               onBlur={() => setFocusedField((f) => (f === 'at' ? null : f))}
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => noteRef.current?.focus()}
               accessibilityLabel="Depart time"
             />
             </>
           )}
           <Text style={styles.fieldLabel}>Note</Text>
           <TextInput
+            ref={noteRef}
             style={[styles.input, focusedField === 'note' && styles.inputFocused]}
-            placeholder="e.g. Back seat fits two"
+            placeholder={crewFormCopy.ride.notePlaceholder}
             placeholderTextColor={t.colors.text.placeholder}
             value={note}
             onChangeText={setNote}
             maxLength={500}
             onFocus={() => setFocusedField('note')}
             onBlur={() => setFocusedField((f) => (f === 'note' ? null : f))}
+            returnKeyType="done"
+            onSubmitEditing={handleSubmit}
             accessibilityLabel="Note"
           />
           <Button
@@ -381,9 +408,10 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
             onPress={handleSubmit}
             accessibilityLabel={editingId ? 'Save ride' : 'Post ride'}
           />
+          {!canCreate ? <Text style={styles.fieldLabel}>{crewFormCopy.ride.needsOneField}</Text> : null}
         </View>
       ) : (
-        <TouchableOpacity
+        <AppPressable
           style={styles.toggle}
           onPress={openCreate}
           activeOpacity={0.8}
@@ -393,10 +421,16 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
           <Ionicons name="car-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.toggleText}>Post a ride</Text>
           <Ionicons name="add" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-        </TouchableOpacity>
+        </AppPressable>
       )}
 
-      {visibleOffers.length === 0 ? (
+      {visibleOffers.length === 0 && status !== 'loaded' ? (
+        <CrewSectionPlaceholder
+          status={status}
+          noun="rides"
+          onRetry={() => void loadRides(crewId).catch(() => {})}
+        />
+      ) : visibleOffers.length === 0 ? (
         <EmptyState
           illustration="emptyList"
           title="No rides yet"
@@ -442,7 +476,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
                   </Text>
                 ) : null}
                 {seatAction === 'take' || seatAction === 'leave' || seatAction === 'full' ? (
-                  <TouchableOpacity
+                  <AppPressable
                     onPress={() => seatAction !== 'full' && handleSeat(offer, seatAction)}
                     disabled={seatAction === 'full' || seatBusyId === offer.id}
                     style={styles.seatButton}
@@ -460,12 +494,12 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
                     <Text style={seatAction === 'full' ? styles.actionTextMuted : styles.actionText}>
                       {seatAction === 'take' ? 'Take a seat' : seatAction === 'leave' ? 'Leave ride' : 'Full'}
                     </Text>
-                  </TouchableOpacity>
+                  </AppPressable>
                 ) : null}
                 <CrewSyncMarker item={offer} />
               </View>
               {canEdit ? (
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => openEdit(offer)}
                   style={styles.iconButton}
                   activeOpacity={0.7}
@@ -473,18 +507,18 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
                   accessibilityLabel={`Edit ride: ${title}`}
                 >
                   <Ionicons name="create-outline" size={t.iconSize.sm} color={t.colors.text.secondary} />
-                </TouchableOpacity>
+                </AppPressable>
               ) : null}
               {canRemove ? (
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => handleDelete(offer)}
                   style={styles.iconButton}
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityLabel={`Remove ride: ${title}`}
                 >
-                  <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
-                </TouchableOpacity>
+                  <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
+                </AppPressable>
               ) : null}
             </Animated.View>
           );
