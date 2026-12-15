@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Dimensions,
   Modal,
   PixelRatio,
@@ -566,6 +567,7 @@ export default function PicksImageScreen() {
     onPress: () => void,
     enabled = true,
     role: 'button' | 'radio' | 'checkbox' = 'button',
+    hint?: string,
   ) => (
     <TouchableOpacity
       key={key}
@@ -578,6 +580,7 @@ export default function PicksImageScreen() {
       activeOpacity={0.8}
       accessibilityRole={role}
       accessibilityLabel={label}
+      accessibilityHint={hint}
       accessibilityState={role === 'button' ? { selected: active, disabled: !enabled } : { checked: active, disabled: !enabled }}
     >
       <Text
@@ -634,12 +637,18 @@ export default function PicksImageScreen() {
     ? sets.filter((s) => picks?.[s.id] && HHMM.test(s.startTime ?? '') && (lockDay === 'all' || (s.dayIndex ?? 0) === lockDay))
         .length
     : 0;
+  // Picks with a TBA time are never drawn, so say how many the image leaves off.
+  const untimedPicks = needsPicks
+    ? sets.filter((s) => picks?.[s.id] && !HHMM.test(s.startTime ?? '') && (lockDay === 'all' || (s.dayIndex ?? 0) === lockDay))
+        .length
+    : 0;
   const shownPicks = lockModel?.pages.reduce((n, p) => n + p.setIds.length, 0) ?? 0;
   const statusLine = lockModel
     ? [
         pageCount > 1 ? `Image ${visiblePage + 1} of ${pageCount}` : '',
         pageSpan(visiblePage),
         needsPicks && shownPicks < timedPicks ? `Showing ${shownPicks} of ${timedPicks} picks` : '',
+        untimedPicks > 0 ? `${untimedPicks} ${untimedPicks === 1 ? 'pick has' : 'picks have'} no set time yet and ${untimedPicks === 1 ? 'is' : 'are'} not drawn` : '',
       ]
         .filter(Boolean)
         .join(' · ')
@@ -723,7 +732,9 @@ export default function PicksImageScreen() {
 
         {lockscreen && ready ? (
           <Text style={styles.hintCenter} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {'Preview only. The clock and buttons are not in your saved image. Tap it to see it full size.'}
+            {canvas === 'lockscreen'
+              ? 'Preview only. The clock and buttons are not in your saved image. Tap it to see it full size.'
+              : 'Tap it to see it full size.'}
           </Text>
         ) : null}
 
@@ -814,7 +825,16 @@ export default function PicksImageScreen() {
             </View>
             {needsPicks ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-                {PRIORITIES.map((p) => chip(p, PRIORITY_LABEL[p], priorities.includes(p), () => togglePriority(p), true, 'checkbox'))}
+                {PRIORITIES.map((p) => chip(
+                    p,
+                    PRIORITY_LABEL[p],
+                    priorities.includes(p),
+                    () => togglePriority(p),
+                    true,
+                    'checkbox',
+                    priorities.length === 1 && priorities.includes(p) ? 'At least one priority stays on.' : undefined,
+                  ),
+                )}
               </ScrollView>
             ) : null}
             {lockMode === 'stages' || lockMode === 'full' ? (
@@ -823,7 +843,10 @@ export default function PicksImageScreen() {
                 {stages.map((st) =>
                   chip(st.id, st.name, stageIds.includes(st.id), () => {
                     toggleStage(st.id);
-                    if (lockMode === 'full') setMode('stages');
+                    if (lockMode === 'full') {
+                      setMode('stages');
+                      AccessibilityInfo.announceForAccessibility('Showing stages');
+                    }
                   }, true, 'checkbox'),
                 )}
               </ScrollView>
@@ -850,7 +873,7 @@ export default function PicksImageScreen() {
               {dayChips.map((c) =>
                 chip(
                   String(c.index),
-                  `${c.index === todayIndex ? `${c.label} · Today` : c.label}${c.enabled ? '' : ' (no picks)'}`,
+                  `${c.index === todayIndex ? `${c.label} · Today` : c.label}${c.enabled ? '' : needsPicks ? ' (no picks)' : ' (nothing to show)'}`,
                   c.index === dayValue,
                   () => setChosenDay(c.index),
                   c.enabled,

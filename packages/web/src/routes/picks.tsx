@@ -85,6 +85,7 @@ function PicksViewInner() {
   const stages = useFestivalStore((state) => state.stages);
   const setDetailSet = useUIStore((state) => state.setDetailSet);
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
+  const isLoading = useFestivalStore((s) => s.isLoading);
   // A direct load never opens a crew screen, so nothing selects a crew and the crew suggestion strip stays empty.
   // The shared hook selects the first crew once and does not retry a failed select.
   useActiveCrew();
@@ -110,8 +111,10 @@ function PicksViewInner() {
   } = usePicksPlan();
 
   // The clash chip on the schedule links here with #clashes. Show the clash cards, scroll to them, then drop the hash.
+  // While the skeleton shows there is nothing to scroll to, so the hash waits for the data.
+  const ready = !!currentFestival && !(user && !currentProfile && isLoading);
   useEffect(() => {
-    if (hash.replace(/^#/, '') !== 'clashes') return;
+    if (!ready || hash.replace(/^#/, '') !== 'clashes') return;
     setView('plan');
     const id = window.requestAnimationFrame(() => {
       const el = document.getElementById('clashes');
@@ -120,7 +123,7 @@ function PicksViewInner() {
       void navigate({ to: '/picks', hash: undefined, replace: true });
     });
     return () => window.cancelAnimationFrame(id);
-  }, [hash, reducedMotion, navigate]);
+  }, [hash, ready, reducedMotion, navigate]);
 
   // True when the profile has any pick at all, which gates the calendar export
   // independently of the active filters.
@@ -211,7 +214,6 @@ function PicksViewInner() {
   const guestBanner = user ? null : <GuestPicksBanner pickCount={pickedSets.length} />;
 
   const loadState = useFestivalStore((s) => festivalLoadState(s));
-  const isLoading = useFestivalStore((s) => s.isLoading);
   const storeError = useFestivalStore((s) => s.error);
   const selectFestival = useFestivalStore((s) => s.selectFestival);
   if (!currentFestival) {
@@ -395,7 +397,7 @@ function PicksViewInner() {
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Filter picks"
         aria-label="Filter my picks"
-        className="w-full min-h-11 rounded-full border border-border-input bg-bg-card pl-9 pr-11 text-sm"
+        className="w-full min-h-11 rounded-full border border-border-input bg-bg-card pl-9 pr-11 text-sm max-sm:text-base"
       />
       {search && (
         <button
@@ -427,7 +429,7 @@ function PicksViewInner() {
             {shownItems.length === 0 && listItems.length > 0 ? (
               <EmptyState
                 icon={<CalendarX className="w-9 h-9" aria-hidden="true" />}
-                title="No matching picks"
+                title={`No matching ${view}`}
                 description={`Nothing matches “${trimmedSearch}”.`}
                 cta={{ label: 'Clear filters', onClick: clearFilters }}
               />

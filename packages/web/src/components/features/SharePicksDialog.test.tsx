@@ -18,6 +18,7 @@ vi.mock('@festie/shared/stores', () => ({
 const mockFetchShareLink = vi.fn();
 vi.mock('@festie/shared/services', () => ({
   fetchShareLink: (...args: unknown[]) => mockFetchShareLink(...args),
+  mapErrorToUserMessage: (err: Error, fallback: string) => err.message || fallback,
 }));
 
 const mockToast = vi.fn();
@@ -125,6 +126,16 @@ describe('SharePicksDialog', () => {
       'Connect to the internet to get your link. Share by QR works offline.',
     );
     expect(screen.getByTestId('plan-qr-code')).toBeInTheDocument();
+  });
+
+  it('names a server failure instead of blaming the connection, and Try again re-runs the fetch', async () => {
+    mockFetchShareLink.mockRejectedValueOnce(Object.assign(new Error('Something went wrong on our side.'), { status: 500 }));
+    render(<SharePicksDialog />);
+    open();
+    expect(await screen.findByTestId('share-link-error')).toHaveTextContent('Something went wrong on our side.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('share-link-url')).toBeInTheDocument();
+    expect(mockFetchShareLink).toHaveBeenCalledTimes(2);
   });
 
   it('shows the no-profile text on a 404', async () => {

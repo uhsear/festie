@@ -24,8 +24,8 @@ describe('design sweep r4 picks screens', () => {
     expect(read('components/picks/BulkPill.tsx')).toContain('busy }}');
   });
 
-  it('explains disabled actions (R4-54)', () => {
-    expect(read('components/picks/PicksCalendarButton.tsx')).toContain("'Pick a set first'");
-    expect(read('components/picks/PicksHeader.tsx')).toContain("'Pick a set first'");
+  it('hides Calendar and Save image with no picks, as web does (R4-54, R5-26)', () => {
+    expect(read('components/picks/PicksCalendarButton.tsx')).toContain('if (noPicks) return null;');
+    expect(read('components/picks/PicksHeader.tsx')).toContain('{noPicks ? null : (');
   });
 });

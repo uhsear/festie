@@ -81,7 +81,7 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
   );
 
   const label =
-    `${artist}, ${time}, ${stageName}` +
+    `${artist}, ${time}${stageName ? `, ${stageName}` : ''}` +
     (hasNote ? ', has note' : '') +
     (hasReminder ? `, reminder ${reminderLeadA11y(reminder)} before` : '') +
     (hasClash ? ', clash' : '') +
@@ -96,8 +96,9 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
           <div className="text-sm font-bold break-words [overflow-wrap:anywhere] line-clamp-2">
             <ArtistName set={set} separator={b2bSeparator} />
           </div>
+          {/* The row button label already says note, reminder, clash and move, so this strip stays out of the reading order. */}
           {(hasNote || hasReminder || hasClash || !!move) && (
-            <div className="mt-0.5 flex items-center gap-2 text-xs text-text-muted">
+            <div aria-hidden="true" className="mt-0.5 flex items-center gap-2 text-xs text-text-muted">
               {hasNote && (
                 <span className="inline-flex items-center">
                   <FileText className="w-4 h-4" aria-hidden="true" />
@@ -129,7 +130,7 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
         </div>
         <div className="order-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:contents">
           <div className="text-xs text-text-muted font-semibold tabular-nums whitespace-nowrap sm:order-1 sm:w-36 sm:shrink-0">{time}</div>
-          <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} className="sm:order-3 sm:max-w-40" />
+          {stageName && <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} className="sm:order-3 sm:max-w-40" />}
         </div>
       </div>
 

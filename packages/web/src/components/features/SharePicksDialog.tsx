@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router';
 import { QRCodeSVG } from 'qrcode.react';
 import { Share2 } from 'lucide-react';
 import { useFestivalStore, useCrewStore, useAuthStore } from '@festie/shared/stores';
-import { fetchShareLink } from '@festie/shared/services';
+import { fetchShareLink, mapErrorToUserMessage } from '@festie/shared/services';
 import { encodePlanSnapshot, buildPlanSnapshotInput, buildPlanQrUrl, MAX_ENCODED_LENGTH } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import { colors } from '@festie/shared/tokens';
@@ -18,12 +18,21 @@ import Dialog from '../ui/Dialog';
 const NO_PROFILE_TEXT = 'Pick a set at this festival first, then share your picks.';
 const OFFLINE_TEXT = 'Connect to the internet to get your link. Share by QR works offline.';
 
+// A reachable server that failed (500, 429, ...) is not an offline problem.
+function linkErrorMessage(err: unknown): string {
+  const status = (err as { status?: number } | null)?.status;
+  if (status === 404) return NO_PROFILE_TEXT;
+  if (typeof status === 'number' && status > 0) return mapErrorToUserMessage(err, "Couldn't get your link. Try again.");
+  return OFFLINE_TEXT;
+}
+
 type LinkState = { status: 'loading' } | { status: 'ready'; url: string } | { status: 'error'; message: string };
 
 /** "Send a link" section: a revocable `/s/<token>` URL with Share, Copy and Open. */
 function LinkSection({ festivalId, festivalName }: { festivalId: string; festivalName: string }) {
   const [state, setState] = useState<LinkState>({ status: 'loading' });
   const [copied, setCopied] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const { toast } = useToast();
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -43,14 +52,13 @@ function LinkSection({ festivalId, festivalName }: { festivalId: string; festiva
       },
       (err: unknown) => {
         if (cancelled) return;
-        const notFound = (err as { status?: number } | null)?.status === 404;
-        setState({ status: 'error', message: notFound ? NO_PROFILE_TEXT : OFFLINE_TEXT });
+        setState({ status: 'error', message: linkErrorMessage(err) });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [festivalId]);
+  }, [festivalId, attempt]);
 
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
@@ -87,9 +95,14 @@ function LinkSection({ festivalId, festivalName }: { festivalId: string; festiva
       </p>
       {state.status === 'loading' && <p className="text-sm text-text-muted">Getting your link…</p>}
       {state.status === 'error' && (
-        <p className="text-sm text-text-secondary" data-testid="share-link-error">
-          {state.message}
-        </p>
+        <div className="space-y-2">
+          <p className="text-sm text-text-secondary" data-testid="share-link-error">
+            {state.message}
+          </p>
+          <Button variant="secondary" size="sm" type="button" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </Button>
+        </div>
       )}
       {state.status === 'ready' && (
         <>

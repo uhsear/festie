@@ -19,6 +19,14 @@ function dismissKey(setId: string): string {
   return `festie-crew-nudge:${setId}`;
 }
 
+function wasDismissed(setId: string): boolean {
+  try {
+    return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(dismissKey(setId)) === '1';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * "Your crew is seeing these" — a dismissible strip on /picks surfacing sets the
  * crew has consensus on that the current user hasn't picked. One-tap Add applies
@@ -40,16 +48,9 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
   const currentFestival = useFestivalStore((state) => state.currentFestival);
   const b2bSeparator = currentFestival?.b2bSeparator;
 
-  // Session-dismissed sets, seeded from sessionStorage so a reload/return to
-  // /picks doesn't re-surface a suggestion the user already waved off.
-  const [dismissed, setDismissed] = useState<Set<string>>(() => {
-    const next = new Set<string>();
-    if (typeof sessionStorage === 'undefined') return next;
-    for (const n of nudges) {
-      if (sessionStorage.getItem(dismissKey(n.set.id)) === '1') next.add(n.set.id);
-    }
-    return next;
-  });
+  // Dismissals made on this page; earlier ones live in sessionStorage and are read at filter
+  // time, because nudges load after mount and a mount-time seed would find nothing on a reload.
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
 
   const dismiss = useCallback((setId: string) => {
     setDismissed((prev) => {
@@ -64,7 +65,10 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
     }
   }, []);
 
-  const visible = useMemo(() => nudges.filter((n) => !dismissed.has(n.set.id)), [nudges, dismissed]);
+  const visible = useMemo(
+    () => nudges.filter((n) => !dismissed.has(n.set.id) && !wasDismissed(n.set.id)),
+    [nudges, dismissed],
+  );
 
   const handleAdd = useCallback(
     (set: FestivalSet, priority: Priority) => {
@@ -131,7 +135,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
               <button
                 type="button"
                 className={cn(
-                  'shrink-0 rounded-full px-4 py-2 text-sm font-bold',
+                  'min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-bold',
                   'bg-accent-aqua text-[var(--text-on-light-accent)]',
                   'transition-[scale,box-shadow] duration-(--duration-med) press-scale',
                   'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',

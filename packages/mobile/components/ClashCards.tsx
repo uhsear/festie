@@ -19,6 +19,8 @@ import { priorityColor } from '../lib/priorityColor';
 import { priorityIconName } from '../lib/prioritySymbol';
 
 const UNDO_BAR_MS = 6000;
+// A screen reader needs time to read the bar, find Undo and activate it (WCAG 2.2.1).
+const UNDO_BAR_SCREEN_READER_MS = 15000;
 
 type Day = { index: number; date: string; label?: string };
 
@@ -37,7 +39,7 @@ function clashMeta(group: ConflictGroup): string {
 /**
  * Clashes on the picks tab, across every festival day. Each card can change
  * picks: Keep one act, Split the time between two, or clear a saved split plan.
- * Every action returns an Undo, shown in a bar at the top for 6 seconds.
+ * Every action returns an Undo, shown in a bar at the top for 6 seconds (15 with a screen reader on).
  */
 export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; days: Day[] }) {
   const t = useTokens();
@@ -49,12 +51,30 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
   // Archived festivals are read-only: the resolution buttons stay visible but disabled.
   const readOnly = useFestivalReadOnly();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const screenReaderOn = useRef(false);
 
   const clearTimer = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   }, []);
   useEffect(() => clearTimer, [clearTimer]);
+
+  useEffect(() => {
+    let live = true;
+    void AccessibilityInfo.isScreenReaderEnabled().then((on) => {
+      if (live) screenReaderOn.current = on;
+    });
+    const sub = AccessibilityInfo.addEventListener('screenReaderChanged', (on) => {
+      screenReaderOn.current = on;
+    });
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, []);
+  const hideBarLater = useCallback(() => {
+    timer.current = setTimeout(() => setBar(null), screenReaderOn.current ? UNDO_BAR_SCREEN_READER_MS : UNDO_BAR_MS);
+  }, []);
 
   // accessibilityLiveRegion is Android-only, so iOS VoiceOver needs an explicit announcement.
   const barMessage = bar?.message;
@@ -71,16 +91,16 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
         const result = await action();
         haptics.success();
         setBar({ message: result.message, undo: result.undo });
-        timer.current = setTimeout(() => setBar(null), UNDO_BAR_MS);
+        hideBarLater();
       } catch (err) {
         haptics.warning();
         setBar({ message: mapErrorToUserMessage(err, COPY.clash.failed), undo: null });
-        timer.current = setTimeout(() => setBar(null), UNDO_BAR_MS);
+        hideBarLater();
       } finally {
         setBusy(false);
       }
     },
-    [clearTimer, haptics],
+    [clearTimer, haptics, hideBarLater],
   );
 
   const onUndo = useCallback(async () => {
@@ -95,11 +115,11 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
     } catch {
       haptics.warning();
       setBar({ message: COPY.clash.failed, undo: null });
-      timer.current = setTimeout(() => setBar(null), UNDO_BAR_MS);
+      hideBarLater();
     } finally {
       setBusy(false);
     }
-  }, [bar, clearTimer, haptics]);
+  }, [bar, clearTimer, haptics, hideBarLater]);
 
   if (groups.length === 0 && !bar) return null;
   return (
