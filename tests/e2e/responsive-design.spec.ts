@@ -268,7 +268,7 @@ test.describe('responsive design', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(`${app.baseUrl}/map`);
-    const map = page.getByRole('region', { name: 'Crew map with meeting points and live locations' });
+    const map = page.getByRole('region', { name: /map with/i });
     await expect(map).toBeVisible();
     const box = await map.boundingBox();
     expect(box).not.toBeNull();

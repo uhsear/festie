@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Linking, Platform, AccessibilityInfo, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, Linking, Platform, AccessibilityInfo, BackHandler, findNodeHandle, useWindowDimensions } from 'react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { WebView } from 'react-native-webview';
@@ -57,7 +57,7 @@ import {
 } from '@festie/shared/utils';
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
-import { FIND_FRIEND_COPY, LIVE_SHARE_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
+import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
 import { colors, elevation } from '@festie/shared/tokens';
 import { useTokens, makeStyles, typeStyle, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
@@ -75,6 +75,8 @@ import EmptyState from './EmptyState';
 import MapPlaceCard from './MapPlaceCard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+// What the list under the banner holds: it is not only meeting points.
+const FALLBACK_LIST_NOTE = "Showing stages, amenities and your crew's points.";
 const PLACEMENT_HINT = 'Tap the map where you want to meet';
 // A screen reader cannot aim a tap at the map, so point it to the place-card route.
 const PLACEMENT_ANNOUNCEMENT = `${PLACEMENT_HINT}. Or open a stage or amenity and choose to set a meeting point there.`;
@@ -490,6 +492,12 @@ export default function OfflineMap({
     [selfCoord, liveTarget],
   );
   const pursueIsSos = !!liveTarget && liveTarget.id.startsWith('sos:');
+  // Say who the bar points at once, when it opens. The distance is not announced: it changes every fix.
+  const pursueId = pursue?.id;
+  const pursueName = pursue?.label;
+  useEffect(() => {
+    if (pursueId && pursueName) void AccessibilityInfo.announceForAccessibility(`Showing the way to ${pursueName}`);
+  }, [pursueId, pursueName]);
   // A peer target that stopped sharing: say so rather than dropping the bar in silence.
   const peerGoneName = pursue && !liveTarget && pursue.id.startsWith('peer:') ? pursue.label : null;
   // A stale peer keeps its bar, but the bar must not read as live while the marker says "as of 12m ago".
@@ -709,7 +717,33 @@ export default function OfflineMap({
     setNearestNotice(null);
   }, [interactive, festivalId]);
 
-  const clearPursue = useCallback(() => setPursue(null), []);
+  // The card and bar sit outside the map's accessibility tree, so closing one would leave screen-reader
+  // focus on nothing. Hand it back to the map (the WebView), as web does.
+  const returnFocusToMap = useCallback(() => {
+    const node = webRef.current ? findNodeHandle(webRef.current) : null;
+    if (node) AccessibilityInfo.setAccessibilityFocus(node);
+  }, []);
+  const closePlace = useCallback(() => {
+    setPlace(null);
+    returnFocusToMap();
+  }, [returnFocusToMap]);
+  const closePursue = useCallback(() => {
+    setPursue(null);
+    returnFocusToMap();
+  }, [returnFocusToMap]);
+  // Android back closes the place card, then the pursue bar, before it leaves the tab.
+  const overlayOpen = !!place || pursue !== null;
+  useFocusEffect(
+    useCallback(() => {
+      if (!overlayOpen) return undefined;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (place) closePlace();
+        else closePursue();
+        return true;
+      });
+      return () => sub.remove();
+    }, [overlayOpen, place, closePlace, closePursue]),
+  );
   const toggleAmenity = useCallback((type: AmenityType) => {
     setHiddenAmenities((prev) => {
       const next = new Set(prev);
@@ -1335,10 +1369,26 @@ export default function OfflineMap({
     const livePeerPins = livePins.filter((p) => p.kind === 'peer');
     const hasAny = coorded.length > 0 || uncoordedPoints.length > 0 || livePins.length > 0;
     const unmapped = !hasStages && !hasAmenities;
+    // A distance reads better than 5-decimal coordinates; with no fix the row shows no position line.
+    const awayFrom = (c: Coord) => {
+      if (!selfCoord) return null;
+      const d = formatDistance(haversineDistance(selfCoord, c));
+      return d === '—' ? null : `${d} away`;
+    };
+    const header = (label: string) => (
+      <Text key={`h:${label}`} style={styles.sectionLabel} accessibilityRole="header">
+        {label}
+      </Text>
+    );
+    // Group amenities by category; the nearest-first order inside each group and between groups holds.
+    const amenityGroups = new Map<string, Pin[]>();
+    for (const pin of listedAmenities) {
+      const key = pin.amenityType ? humanizeAmenityType(pin.amenityType) : 'Other';
+      amenityGroups.set(key, [...(amenityGroups.get(key) ?? []), pin]);
+    }
     // Stage and amenity rows open the offline compass at the pin, like meeting-point rows.
     const placeRow = (pin: Pin, sub: string | undefined, leading: ReactNode) => {
-      const away = selfCoord ? formatDistance(haversineDistance(selfCoord, pin)) : null;
-      const detail = [sub, away && away !== '—' ? `${away} away` : null].filter(Boolean).join(' · ');
+      const detail = [sub, awayFrom(pin)].filter(Boolean).join(' · ');
       return (
         <AppPressable
           key={`${pin.kind}:${pin.id}`}
@@ -1361,15 +1411,17 @@ export default function OfflineMap({
       <ScrollView style={styles.screen} contentContainerStyle={[styles.fallbackContent, { paddingBottom: bottomPad + bottomInset }]}>
         {/* The banner carries offline-download advice only. A festival with no map archive says so once,
             in the "isn't mapped yet" note below. */}
-        {loadFailed || remotePmtilesUrl ? (
-          <View style={styles.banner}>
+        {loadFailed || remotePmtilesUrl || !canRenderMap ? (
+          <View style={styles.banner} accessibilityRole={loadFailed ? 'alert' : undefined} accessibilityLiveRegion="polite">
             <Ionicons name="cloud-offline-outline" size={iconSize.action} color={t.colors.accent.amber} />
             {/* Say only what is true for THIS festival: the control that starts a download lives on
                 Schedule, Map and My Picks (there is nothing to fetch once you are offline). */}
             <Text style={styles.bannerText}>
               {loadFailed
-                ? "The map didn't load. Showing your saved meeting points."
-                : 'Download this festival from the Schedule or Map screen while you still have signal to use the map offline. Showing your saved meeting points.'}
+                ? `The map didn't load. ${FALLBACK_LIST_NOTE}`
+                : remotePmtilesUrl
+                  ? `Download this festival from the Schedule or Map screen while you still have signal to use the map offline. ${FALLBACK_LIST_NOTE}`
+                  : `The map needs signal. ${FALLBACK_LIST_NOTE}`}
             </Text>
             {loadFailed ? (
               <Button label="Retry map" size="sm" variant="secondary" onPress={retryMap} maxFontSizeMultiplier={MAX_FONT_SCALE} />
@@ -1378,6 +1430,7 @@ export default function OfflineMap({
         ) : null}
 
         {/* SOS first — safety-critical, even with no map. One row per active SOS. */}
+        {sosList.length > 0 ? header('SOS') : null}
         {sosList.map((s) => (
           <AppPressable
             key={`sos:${s.userId}`}
@@ -1398,16 +1451,15 @@ export default function OfflineMap({
               <Text style={styles.rowSub}>
                 {s.message || (s.position ? 'Shared their location' : 'No location — reach them directly')}
               </Text>
-              {s.position ? (
-                <Text style={styles.rowCoord}>
-                  {s.position.lat.toFixed(5)}, {s.position.lng.toFixed(5)}
-                </Text>
+              {s.position && awayFrom({ latitude: s.position.lat, longitude: s.position.lng }) ? (
+                <Text style={styles.rowCoord}>{awayFrom({ latitude: s.position.lat, longitude: s.position.lng })}</Text>
               ) : null}
             </View>
           </AppPressable>
         ))}
 
         {/* Live peers — honest "last seen N ago" with no map. */}
+        {livePeerPins.length > 0 ? header('Crew live') : null}
         {livePeerPins.map((p) => (
           <AppPressable
             key={p.id}
@@ -1422,9 +1474,7 @@ export default function OfflineMap({
             <View style={styles.rowBody}>
               <Text style={styles.rowLabel}>{p.label}</Text>
               <Text style={styles.rowSub}>{p.sublabel}</Text>
-              <Text style={styles.rowCoord}>
-                {p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}
-              </Text>
+              {awayFrom(p) ? <Text style={styles.rowCoord}>{awayFrom(p)}</Text> : null}
             </View>
           </AppPressable>
         ))}
@@ -1441,6 +1491,7 @@ export default function OfflineMap({
           </View>
         ) : null}
 
+        {coorded.length + uncoordedPoints.length > 0 ? header('Meeting points') : null}
         {coorded.map((pin) => (
           <AppPressable
             key={pin.id}
@@ -1459,9 +1510,7 @@ export default function OfflineMap({
             <View style={styles.rowBody}>
               <Text style={styles.rowLabel}>{pin.label}</Text>
               {pin.sublabel ? <Text style={styles.rowSub}>{pin.sublabel}</Text> : null}
-              <Text style={styles.rowCoord}>
-                {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}
-              </Text>
+              {awayFrom(pin) ? <Text style={styles.rowCoord}>{awayFrom(pin)}</Text> : null}
             </View>
           </AppPressable>
         ))}
@@ -1489,16 +1538,21 @@ export default function OfflineMap({
         {listedStages.map((pin) =>
           placeRow(pin, undefined, <Ionicons name="musical-notes" size={iconSize.action} color={t.colors.accent.aqua} />),
         )}
-        {listedAmenities.length > 0 ? <Text style={styles.sectionLabel} accessibilityRole="header">Amenities</Text> : null}
-        {listedAmenities.map((pin) =>
-          placeRow(
-            pin,
-            pin.amenityType ? humanizeAmenityType(pin.amenityType) : undefined,
-            <Text style={styles.rowGlyph} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              {amenityGlyph(pin.amenityType).glyph}
-            </Text>,
-          ),
-        )}
+        {listedAmenities.length > 0 ? header('Amenities') : null}
+        {[...amenityGroups].map(([category, group]) => (
+          <View key={`amenity-group:${category}`} style={styles.amenityGroup}>
+            <Text style={styles.groupLabel}>{category}</Text>
+            {group.map((pin) =>
+              placeRow(
+                pin,
+                category,
+                <Text style={styles.rowGlyph} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  {amenityGlyph(pin.amenityType).glyph}
+                </Text>,
+              ),
+            )}
+          </View>
+        ))}
 
         {/* Stage/amenity map data: honest note when this festival was never mapped. A visitor with no
             meeting points and nothing to add gets the full empty state instead of a bare caption. */}
@@ -1554,9 +1608,18 @@ export default function OfflineMap({
         />
       )}
       {phase === 'loading' ? (
-        <View style={styles.loadingOverlay} pointerEvents="none">
+        <View
+          style={styles.loadingOverlay}
+          pointerEvents="none"
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel="Loading map"
+          accessibilityLiveRegion="polite"
+        >
           <ActivityIndicator color={t.colors.accent.aqua} />
-          <Text style={styles.loadingText}>Loading map…</Text>
+          <Text style={styles.loadingText} importantForAccessibility="no">
+            Loading map…
+          </Text>
         </View>
       ) : null}
 
@@ -1581,7 +1644,8 @@ export default function OfflineMap({
               onPress={togglePlacement}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel={placing ? 'Cancel dropping a meeting point' : 'Add a meeting point on the map'}
+              accessibilityLabel={placing ? 'Cancel dropping a meeting point' : 'Add meeting point'}
+              accessibilityHint={placing ? undefined : PLACEMENT_HINT}
               accessibilityState={{ selected: placing }}
             >
               <Ionicons
@@ -1689,8 +1753,10 @@ export default function OfflineMap({
             {liveTarget ? (
               // Pursue overlay: directional arrow + "Alex · 210 m NE · ~3 min".
               <View style={[styles.pursueBar, pursueIsSos ? styles.pursueBarSos : null]}>
-                {/* One accessible stop with a polite live region for name + distance. Once the bar
-                    asks for location it holds a button, so it must not be a single accessible group. */}
+                {/* One accessible stop for name + distance, read on focus. It is not a live region: the
+                    distance changes every fix and would be re-read each time. The target name is announced
+                    once when the bar opens. Once the bar asks for location it holds a button, so it must
+                    not be a single accessible group. */}
                 <View
                   style={styles.pursueInfo}
                   accessible={!!pursuit}
@@ -1698,7 +1764,6 @@ export default function OfflineMap({
                   accessibilityLabel={
                     pursuit ? `${showingWayLabel(liveTarget.label, pursuit)}${staleNote ? `, ${staleNote}` : ''}` : undefined
                   }
-                  accessibilityLiveRegion="polite"
                 >
                 {selfCoord && pursuit && Number.isFinite(pursuit.bearingDeg) ? (
                   <Ionicons
@@ -1719,7 +1784,7 @@ export default function OfflineMap({
                       <Text style={styles.pursueName} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {liveTarget.label}
                       </Text>
-                      <Text style={styles.pursueLabel} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      <Text style={styles.pursueLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {`${pursuit.distanceLabel}${pursuit.compass ? ' ' + pursuit.compass : ''}${pursuit.etaLabel !== '—' ? ' · ~' + pursuit.etaLabel : ''}${staleNote ? ' · ' + staleNote : ''}`}
                       </Text>
                     </>
@@ -1756,7 +1821,7 @@ export default function OfflineMap({
                 </AppPressable>
                 <AppPressable
                   borderless
-                  onPress={clearPursue}
+                  onPress={closePursue}
                   style={styles.pursueClose}
                   accessibilityRole="button"
                   accessibilityLabel={MAP_COPY.stopShowingWay}
@@ -1774,7 +1839,7 @@ export default function OfflineMap({
                 </View>
                 <AppPressable
                   borderless
-                  onPress={clearPursue}
+                  onPress={closePursue}
                   style={styles.pursueClose}
                   accessibilityRole="button"
                   accessibilityLabel={MAP_COPY.stopShowingWay}
@@ -1794,7 +1859,7 @@ export default function OfflineMap({
                 onSetMeetingPoint={onSetMeetingPoint}
                 onLocate={locate}
                 onOpenSettings={settingsOnly || servicesOff ? openLocationSettings : undefined}
-                onClose={() => setPlace(null)}
+                onClose={closePlace}
               />
             ) : interactive && (nearestNotice || pendingNearest || pendingRecenter || farNoticeM !== null) ? (
               <View style={styles.notice}>
@@ -2097,7 +2162,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.onAccent,
   },
   // "Add meeting point" placement toggle, pinned bottom-right just above the "find me"
-  // FAB. Pill shows the idle (aqua icon + label) vs armed (coral fill) state.
+  // FAB. Pill shows the idle (aqua icon + label) vs armed (aqua fill; coral is danger/SOS-only) state.
   dropPinButton: {
     position: 'absolute',
     right: t.spacing[4],
@@ -2114,8 +2179,8 @@ const useStyles = makeStyles((t) => ({
     ...elevation.low,
   },
   dropPinButtonActive: {
-    borderColor: t.colors.accent.coral,
-    backgroundColor: t.colors.accent.coralStrong,
+    borderColor: t.colors.accent.aqua,
+    backgroundColor: t.colors.accent.aqua,
   },
   dropPinText: {
     ...typeStyle('caption', 600),
@@ -2204,6 +2269,13 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     color: t.colors.text.muted,
     paddingTop: t.spacing[2],
+  },
+  amenityGroup: {
+    gap: t.spacing[2],
+  },
+  groupLabel: {
+    ...typeStyle('caption', 600),
+    color: t.colors.text.secondary,
   },
   rowGlyph: {
     ...typeStyle('body'),

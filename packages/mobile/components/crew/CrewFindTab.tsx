@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
   type ScrollViewInstance,
   type StyleProp,
@@ -15,6 +14,7 @@ import { LOW_POWER_COPY } from '@festie/shared/constants';
 import type { Crew, Festival, User } from '@festie/shared/types';
 import { useTokens } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import AppPressable from '../AppPressable';
 import Button from '../Button';
 import SectionLabel from '../SectionLabel';
 import CrewHomeBase from '../CrewHomeBase';
@@ -80,18 +80,18 @@ export default function CrewFindTab({
       {inviteCard}
       <CrewCheckIn crewId={crew.id} />
 
-      <TouchableOpacity
+      <AppPressable
         testID="crew-action-map"
         style={styles.overlapToggle}
         onPress={() => router.navigate('/(tabs)/map')}
-        activeOpacity={0.8}
         accessibilityRole="button"
-        accessibilityLabel="Open the map with your crew and meeting points"
+        accessibilityLabel="Open map"
+        accessibilityHint="Shows your crew and meeting points"
       >
         <Ionicons name="map-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
         <Text style={styles.overlapToggleText}>Open map</Text>
         <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      </TouchableOpacity>
+      </AppPressable>
 
       <SectionLabel>Meeting points</SectionLabel>
       <CrewHomeBase crewId={crew.id} location={crew.homeBaseLocation} time={crew.homeBaseTime} isOwner={isOwner} />

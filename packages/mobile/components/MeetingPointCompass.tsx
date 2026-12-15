@@ -29,7 +29,7 @@ import { LIVE_SHARE_COPY } from '@festie/shared/constants';
 import { headingFromReading, needsCalibration, smoothHeading } from '../lib/compass';
 import { describeDirection } from '../lib/compassDirection';
 import Button from './Button';
-import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
+import { useTokens, makeStyles, typeStyle, typeScaleCap } from '../hooks/useTokens';
 import DisplayWords from './DisplayWords';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 
@@ -200,7 +200,7 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
       <View style={styles.stateCard}>
         {/* hero exception: full-screen state glyph, not a token-scale icon */}
         <Ionicons name="navigate-outline" size={t.iconSize.xl} color={t.colors.text.muted} />
-        <Text style={styles.stateTitle}>No saved coordinates</Text>
+        <Text style={styles.stateTitle} maxFontSizeMultiplier={typeScaleCap('title')}>No saved coordinates</Text>
         <Text style={styles.stateBody}>
           “{target.label}” is a text-only meeting point. Re-save it with a captured location to use the compass.
         </Text>
@@ -213,7 +213,7 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
       <View style={styles.stateCard}>
         {/* hero exception: full-screen state glyph, not a token-scale icon */}
         <Ionicons name="location-outline" size={t.iconSize.xl} color={t.colors.accent.amber} />
-        <Text style={styles.stateTitle}>Location permission needed</Text>
+        <Text style={styles.stateTitle} maxFontSizeMultiplier={typeScaleCap('title')}>Location permission needed</Text>
         <Text style={styles.stateBody}>
           The compass needs your location to point toward “{target.label}”. Enable location access in Settings, then
           come back and try again.
@@ -236,7 +236,7 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
       <View style={styles.stateCard}>
         {/* hero exception: full-screen state glyph, not a token-scale icon */}
         <Ionicons name="location-outline" size={t.iconSize.xl} color={t.colors.accent.amber} />
-        <Text style={styles.stateTitle}>Can’t get a GPS fix</Text>
+        <Text style={styles.stateTitle} maxFontSizeMultiplier={typeScaleCap('title')}>Can’t get a GPS fix</Text>
         <Text style={styles.stateBody}>Move into the open and try again.</Text>
         <Button label="Try again" onPress={() => {
             setPhase('init');
@@ -251,7 +251,7 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
       <View style={styles.stateCard}>
         {/* hero exception: full-screen state glyph, not a token-scale icon */}
         <Ionicons name="compass-outline" size={t.iconSize.xl} color={t.colors.text.muted} />
-        <Text style={styles.stateTitle}>No compass on this device</Text>
+        <Text style={styles.stateTitle} maxFontSizeMultiplier={typeScaleCap('title')}>No compass on this device</Text>
         <Text style={styles.stateBody}>
           This device has no compass, so the arrow can’t show which way you’re facing. The distance below is still
           accurate.
@@ -259,13 +259,14 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
         {Number.isFinite(distanceM) ? (
           <Text
             style={styles.distance}
+            maxFontSizeMultiplier={typeScaleCap('display-lg')}
             accessibilityRole="text"
             accessibilityLabel={`${formatDistance(distanceM)} to ${target.label}, straight-line distance`}
           >
             <DisplayWords text={formatDistance(distanceM)} fontSize={styles.distance.fontSize} />
           </Text>
         ) : (
-          <View style={styles.waiting}>
+          <View style={styles.waiting} accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite">
             <ActivityIndicator color={t.colors.accent.aqua} />
             <Text style={styles.stateBody}>Getting your bearings…</Text>
           </View>
@@ -279,7 +280,7 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
 
   if (phase === 'init' || !hasFix) {
     return (
-      <View style={styles.stateCard}>
+      <View style={styles.stateCard} accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite">
         <ActivityIndicator color={t.colors.accent.aqua} />
         <Text style={styles.stateBody}>Getting your bearings…</Text>
       </View>
@@ -289,7 +290,7 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
   // ── Ready: arrow + distance ──────────────────────────────────────────────
   return (
     <View style={styles.container}>
-      <Text style={styles.label} numberOfLines={2}>
+      <Text style={styles.label} numberOfLines={2} maxFontSizeMultiplier={typeScaleCap('title')}>
         {target.label}
       </Text>
 
@@ -314,6 +315,7 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
       </Text>
       <Text
         style={styles.distance}
+        maxFontSizeMultiplier={typeScaleCap('display-lg')}
         accessibilityRole="text"
         accessibilityLabel={`${formatDistance(distanceM)} to ${target.label}, straight-line distance`}
       >

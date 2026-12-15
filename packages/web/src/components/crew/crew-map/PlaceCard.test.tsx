@@ -115,4 +115,23 @@ describe('PlaceCard', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('ignores Escape pressed inside another dialog', () => {
+    const props = renderCard();
+    const other = document.createElement('div');
+    other.setAttribute('role', 'dialog');
+    const field = document.createElement('input');
+    other.appendChild(field);
+    document.body.appendChild(other);
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(props.onClose).not.toHaveBeenCalled();
+    other.remove();
+  });
+
+  it('gives a long place name two lines and a full-text title', () => {
+    renderCard({ place: { ...stage, name: 'The Very Long Mainstage Name Of The Festival' } });
+    const name = screen.getByText('The Very Long Mainstage Name Of The Festival');
+    expect(name).toHaveAttribute('title', 'The Very Long Mainstage Name Of The Festival');
+    expect(name).toHaveClass('line-clamp-2');
+  });
 });

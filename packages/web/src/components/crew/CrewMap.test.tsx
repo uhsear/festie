@@ -197,7 +197,7 @@ describe('CrewMap', () => {
     extractMeetingPointPins.mockReturnValue([]);
     render(<CrewMap meetingPoints={[]} authoring />);
     expect(screen.queryByText('No mapped meeting points yet')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Crew map with meeting points and live locations')).toBeInTheDocument();
+    expect(screen.getByLabelText('Festival map')).toBeInTheDocument();
     expect(screen.getByText('Tap Set location, then tap the map.')).toBeInTheDocument();
   });
 
@@ -236,17 +236,23 @@ describe('CrewMap', () => {
   it('sizes the canvas with h-72 by default and canvasClassName when given', () => {
     extractMeetingPointPins.mockReturnValue([]);
     const { rerender } = render(<CrewMap meetingPoints={[]} authoring />);
-    const label = 'Crew map with meeting points and live locations';
+    const label = 'Festival map';
     expect(screen.getByLabelText(label)).toHaveClass('h-72');
     rerender(<CrewMap meetingPoints={[]} authoring canvasClassName="h-96" />);
     expect(screen.getByLabelText(label)).toHaveClass('h-96');
     expect(screen.getByLabelText(label)).not.toHaveClass('h-72');
   });
 
+  it('labels the map region by the festival when there is no crew data', () => {
+    extractMeetingPointPins.mockReturnValue([]);
+    render(<CrewMap meetingPoints={[]} authoring festival={{ id: 'f1', name: 'Wasteland' } as unknown as Festival} />);
+    expect(screen.getByLabelText('Wasteland map with stages and amenities')).toBeInTheDocument();
+  });
+
   it('fills its parent instead of a fixed height when fill is set', () => {
     extractMeetingPointPins.mockReturnValue([]);
     render(<CrewMap meetingPoints={[]} authoring fill />);
-    const canvas = screen.getByLabelText('Crew map with meeting points and live locations');
+    const canvas = screen.getByLabelText('Festival map');
     expect(canvas).toHaveClass('h-full');
     expect(canvas).not.toHaveClass('h-72');
     expect(canvas.parentElement).toHaveClass('flex-1');
@@ -301,7 +307,7 @@ describe('CrewMap', () => {
       { crewId: 'c1', userId: 'u1', username: 'Dana', lat: 41.88, lng: -87.62, capturedAt: 'x', serverAt: 'x' },
     ];
     render(<CrewMap meetingPoints={[]} peers={peers} />);
-    expect(screen.getByText('1 live crew member · this festival isn’t mapped yet')).toBeInTheDocument();
+    expect(screen.getByText('1 live crew member · no stages or amenities mapped yet')).toBeInTheDocument();
   });
 
   it('stays in the empty state for an SOS that has no position', () => {
@@ -343,7 +349,7 @@ describe('CrewMap', () => {
       render(<CrewMap meetingPoints={[POINT_WITH_COORDS]} />);
       await waitFor(() => expect(mapInstances).toHaveLength(1));
       act(() => handler(0, 'error')({}));
-      expect(screen.getByText('Map needs signal to load.')).toBeTruthy();
+      expect(screen.getByText('The map couldn’t load. Check your connection and try again.')).toBeTruthy();
       expect(screen.queryByText(/listed below/)).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
       await waitFor(() => expect(mapInstances).toHaveLength(2));

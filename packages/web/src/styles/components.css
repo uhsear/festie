@@ -624,7 +624,7 @@ button[aria-label='Back to app'] {
   text-overflow: ellipsis;
   background: color-mix(in srgb, var(--color-bg-primary) 75%, transparent);
   color: var(--color-text-primary);
-  font-size: var(--font-size-10);
+  font-size: var(--font-size-12);
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
