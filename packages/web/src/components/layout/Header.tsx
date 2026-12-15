@@ -99,7 +99,7 @@ export default function Header() {
                   />
                   <span className="type-caption text-accent-amber max-[480px]:sr-only">{SOCKET_DOWN_COPY}</span>
                   {/* Short visible label at phone widths, so the cue is not colour alone. */}
-                  <span className="type-caption text-accent-amber min-[481px]:hidden" aria-hidden="true">Paused</span>
+                  <span className="type-caption text-accent-amber min-[481px]:hidden" aria-hidden="true">Live paused</span>
                 </>
               )}
             </span>
@@ -213,13 +213,13 @@ export default function Header() {
           >
             <Bell size={20} aria-hidden="true" />
             {unreadLabel && (
-              <span
+              <CountBadge
+                tone="solid"
                 aria-hidden="true"
-                // 12px on a solid disc with a ring: a 10px tinted count on the bell was unreadable and clipped against the icon.
-                className="absolute top-0 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-aqua px-1 text-[length:var(--font-size-12)] font-bold leading-none text-[var(--text-on-light-accent)] ring-2 ring-[var(--color-bg-primary)]"
+                className="absolute top-0 right-0 ring-2 ring-[var(--color-bg-primary)]"
               >
                 {unreadLabel}
-              </span>
+              </CountBadge>
             )}
           </Link>
         )}

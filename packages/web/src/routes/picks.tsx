@@ -16,6 +16,7 @@ import FestivalLoadError from '../components/features/FestivalLoadError';
 import PicksSkeleton from '../components/ui/skeletons/PicksSkeleton';
 import EmptyState from '../components/ui/EmptyState';
 import Badge from '../components/ui/Badge';
+import CountBadge from '../components/ui/CountBadge';
 import RovingGroup from '../components/ui/RovingGroup';
 import RefreshableView from '../components/layout/RefreshableView';
 import PickBulkActions from '../components/PickBulkActions';
@@ -316,12 +317,9 @@ function PicksViewInner() {
             >
               <Filter className="w-4 h-4" aria-hidden="true" />
               {filterCount > 0 && (
-                <span
-                  className="absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-accent-aqua px-1 text-[length:var(--font-size-12)] font-bold text-[var(--text-on-light-accent)]"
-                  aria-hidden="true"
-                >
+                <CountBadge tone="solid" className="absolute -right-1 -top-1" aria-hidden="true">
                   {filterCount}
-                </span>
+                </CountBadge>
               )}
             </button>
           )}

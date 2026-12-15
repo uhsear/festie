@@ -28,6 +28,7 @@ import { Filter, X } from 'lucide-react';
 import { DISCOVER_COPY, FESTIVAL_STATUS_LABEL, genreChipLabel } from '@festie/shared/constants';
 import { CONCEPT_ICON } from '../../lib/conceptIcons';
 import { cn } from '../../lib/utils';
+import CountBadge from '../ui/CountBadge';
 import Input from '../ui/Input';
 import ScrollRow from '../ui/ScrollRow';
 import Skeleton from '../ui/Skeleton';
@@ -246,12 +247,9 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
               <Filter className="w-4 h-4" aria-hidden="true" />
               <span className="max-sm:hidden md:hidden" aria-hidden="true">Filters</span>
               {filterCount > 0 && (
-                <span
-                  className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent-aqua px-1 text-[length:var(--font-size-12)] font-bold text-[var(--text-on-light-accent)]"
-                  aria-hidden="true"
-                >
+                <CountBadge tone="solid" aria-hidden="true">
                   {filterCount}
-                </span>
+                </CountBadge>
               )}
             </button>
           </>
