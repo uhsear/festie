@@ -189,9 +189,10 @@ describe('map document place taps and camera padding', () => {
     expect(setterBody).toContain('applyAmenityZoom(map);');
   });
 
-  it('keeps pursue-select and the popup on live markers', () => {
+  it('keeps pursue-select on live markers and opens no popup', () => {
     expect(body('renderLive')).toContain("type: 'pursue-select'");
-    expect(body('renderLive')).toContain('setPopup');
+    expect(body('renderLive')).not.toContain('setPopup');
+    expect(html).not.toContain('maplibregl.Popup');
   });
 
   it('keeps PLACE_TAPS in step with placement and authoring', () => {

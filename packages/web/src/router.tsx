@@ -16,7 +16,13 @@ import CrewSkeleton from './components/ui/skeletons/CrewSkeleton';
 import CrewPlanSkeleton from './components/ui/skeletons/CrewPlanSkeleton';
 import AccountSkeleton from './components/ui/skeletons/AccountSkeleton';
 import WrapSkeleton from './components/ui/skeletons/WrapSkeleton';
-import { parseCrewTab, type CrewTabKey } from '@festie/shared/utils';
+import {
+  parseCrewTab,
+  parseMeetingPointFocusId,
+  parseMeetingPointPrefillSearch,
+  type CrewTabKey,
+  type MeetingPointPrefillSearch,
+} from '@festie/shared/utils';
 
 // Wrap a lazy component so React.Suspense shows a layout-matched skeleton
 // while the chunk downloads — this replaces the previous single "Loading..."
@@ -296,13 +302,26 @@ const crewRoute = new Route({
   getParentRoute: () => rootRoute,
   path: '/crew',
   component: CrewView,
-  validateSearch: (search: Record<string, unknown>): { sos?: string; tab?: CrewTabKey; start?: 'create' | 'join' } => {
-    const out: { sos?: string; tab?: CrewTabKey; start?: 'create' | 'join' } = {};
+  // mp* prefill the add form from a map place; mp focuses one meeting point on the Find tab.
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { sos?: string; tab?: CrewTabKey; start?: 'create' | 'join'; mp?: string } & Partial<MeetingPointPrefillSearch> => {
+    const out: { sos?: string; tab?: CrewTabKey; start?: 'create' | 'join'; mp?: string } & Partial<MeetingPointPrefillSearch> = {};
     if (typeof search.sos === 'string') out.sos = search.sos;
     if (search.start === 'create' || search.start === 'join') out.start = search.start;
     const tab = parseCrewTab(search.tab);
     if (tab) out.tab = tab;
-    return out;
+    // The router spreads the raw search under this result, so a dropped param must come back as an explicit undefined.
+    const prefill = parseMeetingPointPrefillSearch(search);
+    return {
+      ...out,
+      mp: parseMeetingPointFocusId(search.mp) ?? undefined,
+      mpLat: prefill?.mpLat,
+      mpLng: prefill?.mpLng,
+      mpLabel: prefill?.mpLabel,
+      mpLocation: prefill?.mpLocation,
+      mpStage: prefill?.mpStage,
+    };
   },
   // No guest guard: /crew renders <GuestTeaser mode="crew"/> in place for
   // unauthenticated visitors (parity with the always-visible nav tabs).

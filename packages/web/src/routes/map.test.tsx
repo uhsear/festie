@@ -73,7 +73,7 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 vi.mock('../components/crew/CrewMap', () => ({
-  default: (props: { meetingPoints: unknown[]; canvasClassName?: string; focusPinId?: string | null; onFocusHandled?: () => void }) => {
+  default: (props: { meetingPoints: unknown[]; canvasClassName?: string; focusPinId?: string | null; onFocusHandled?: () => void; onSetMeetingPoint?: (place: unknown) => void }) => {
     h.crewMapProps(props);
     return <div data-testid="crew-map" />;
   },
@@ -100,6 +100,34 @@ beforeEach(() => {
 });
 
 describe('MapView', () => {
+  const lastCrewMapProps = async () => {
+    await screen.findByTestId('crew-map');
+    return h.crewMapProps.mock.calls.at(-1)![0] as { onSetMeetingPoint?: (place: unknown) => void };
+  };
+
+  it('passes no set-meeting-point handler without a crew', async () => {
+    h.user = { id: 'u1' };
+    render(<MapView />);
+    expect((await lastCrewMapProps()).onSetMeetingPoint).toBeUndefined();
+  });
+
+  it('with a crew, sets a meeting point by opening Find with the place prefilled', async () => {
+    h.user = { id: 'u1' };
+    h.crew = { id: 'c1' };
+    render(<MapView />);
+    (await lastCrewMapProps()).onSetMeetingPoint!({
+      id: 's1',
+      kind: 'stage',
+      name: 'Mainstage',
+      kindLabel: 'Stage',
+      coord: { latitude: 28.5, longitude: -81.4 },
+    });
+    expect(h.navigate).toHaveBeenCalledWith({
+      to: '/crew',
+      search: { tab: 'find', mpLat: 28.5, mpLng: -81.4, mpLabel: 'Meet at Mainstage', mpLocation: 'Mainstage', mpStage: 'Mainstage' },
+    });
+  });
+
   it('shows the empty state when no festival is selected', () => {
     h.festival = null;
     render(<MapView />);

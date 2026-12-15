@@ -17,7 +17,14 @@ import type { CrewMeetingPoint } from '@festie/shared/types';
 import type { MeetingPointPayload } from '@festie/shared/services';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
-import { MEETING_POINT_PAST_ERROR, meetAtIsPast, meetingPointPrefill, type MapPlace } from '@festie/shared/utils';
+import {
+  MEETING_POINT_PAST_ERROR,
+  meetAtIsPast,
+  meetingPointPrefill,
+  parseMeetingPointPrefillSearch,
+  placeFromMeetingPointPrefill,
+  type MapPlace,
+} from '@festie/shared/utils';
 import { useCurrentPosition } from '@festie/shared/hooks';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useToast } from '../../lib/toastContext';
@@ -37,7 +44,7 @@ import {
   List,
   Maximize2,
 } from 'lucide-react';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { meetingPointKind } from '@festie/shared/constants';
 import { meetingPointsQuery } from '../../lib/queryPersist';
 import CrewStatus from './CrewStatus';
@@ -176,6 +183,45 @@ export default function MeetingPointsTab({
     enabled: !!crewId,
   });
   const { current, past } = splitMeetingPoints(points, pastPoints, nowMs);
+
+  // /crew?mpLat=...: a map place hands over a spot to prefill the add form. Read once, then clear the URL.
+  const search = useSearch({ from: '/crew' });
+  const navigate = useNavigate();
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const prefillRead = useRef(false);
+  const focusPointId = search.mp;
+  useEffect(() => {
+    const prefill = parseMeetingPointPrefillSearch(search);
+    if (!prefill) {
+      prefillRead.current = false;
+      return;
+    }
+    if (prefillRead.current) return;
+    prefillRead.current = true;
+    if (!readOnly) {
+      handleSetMeetingPoint(placeFromMeetingPointPrefill(prefill));
+      setLabel(prefill.mpLabel);
+      setView('list');
+    }
+    void navigate({ to: '/crew', search: { tab: 'find' }, replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once per arrival; handleSetMeetingPoint is recreated each render
+  }, [search, readOnly]);
+
+  // /crew?mp=<id>: "Where we meet" aims at one point. Highlight and scroll to it once the list has it, then clear the URL.
+  useEffect(() => {
+    if (!focusPointId || isPending) return;
+    if (current.some((p) => p.id === focusPointId)) {
+      setView('list');
+      setHighlightId(focusPointId);
+    }
+    void navigate({ to: '/crew', search: { tab: 'find' }, replace: true });
+  }, [focusPointId, isPending, current, navigate]);
+  useEffect(() => {
+    if (!highlightId) return;
+    const row = document.getElementById(`meeting-point-${highlightId}`);
+    row?.scrollIntoView?.({ block: 'center' });
+    row?.focus();
+  }, [highlightId, view]);
 
   const createPoint = useMutation({
     mutationFn: (payload: MeetingPointPayload) => createMeetingPoint(crewId, payload),
@@ -607,7 +653,12 @@ export default function MeetingPointsTab({
             {current.length === 0 && <p className="text-sm text-text-muted">No meeting points right now.</p>}
             <ul className="space-y-2">
               {current.filter((p) => !hiddenIds.has(p.id)).map((p) => (
-                <li key={p.id}>
+                <li
+                  key={p.id}
+                  id={`meeting-point-${p.id}`}
+                  tabIndex={-1}
+                  className={highlightId === p.id ? 'rounded-xl ring-2 ring-accent-aqua outline-none' : 'outline-none'}
+                >
                 <MeetingPointCard
                   point={p}
                   currentUserId={currentUserId}
