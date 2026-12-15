@@ -1,11 +1,23 @@
 import { useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Linking, Alert, type ScrollViewInstance } from 'react-native';
-import { Stack } from 'expo-router';
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  Linking,
+  Alert,
+  AccessibilityInfo,
+  findNodeHandle,
+  type HostInstance,
+  type ScrollViewInstance,
+} from 'react-native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
-import { openPage } from '../components/GuestLegalFooter';
+import { alertLinkFailed, openPage } from '../components/GuestLegalFooter';
+import ScreenHeader from '../components/ScreenHeader';
 
 /**
  * Privacy Policy screen — a self-contained native mirror of the canonical
@@ -27,6 +39,7 @@ const OPERATOR_NAME = 'Asir Khan';
 const CONTACT_EMAIL = 'privacy@festie.us';
 const SERVICE_URL = 'https://festie.us';
 const DELETE_ACCOUNT_PATH = '/delete-account';
+const ACCOUNT_PATH = '/account';
 
 const openEmail = () => {
   Linking.openURL(`mailto:${CONTACT_EMAIL}`).catch(() =>
@@ -35,7 +48,10 @@ const openEmail = () => {
 };
 
 const openService = () => {
-  Linking.openURL(SERVICE_URL).catch((err) => console.warn('privacy: open service failed', err));
+  Linking.openURL(SERVICE_URL).catch((err) => {
+    console.warn('privacy: open service failed', err);
+    alertLinkFailed(SERVICE_URL);
+  });
 };
 
 interface Subsection {
@@ -528,13 +544,18 @@ const SECTIONS: PolicySection[] = [
   },
 ];
 
+// Same split as web: a short label before the first colon (no sentence break before it) is emphasised.
+const LEAD_IN = /^([^:.]{1,60}:)(\s[\s\S]*)$/;
+
 function Bullet({ text }: { text: string }) {
   const styles = useStyles();
+  const match = LEAD_IN.exec(text);
   return (
     <View style={styles.bulletRow}>
       <View style={styles.bulletDot} />
       <Text style={styles.bulletText} selectable>
-        {text}
+        {match ? <Text style={styles.bulletLead}>{match[1]}</Text> : null}
+        {match ? match[2] : text}
       </Text>
     </View>
   );
@@ -586,10 +607,23 @@ export default function PrivacyScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   // Section tops inside the scroll content, filled by onLayout, so the contents list can jump.
   const sectionTops = useRef<Record<number, number>>({});
+  const headingRefs = useRef<Record<number, HostInstance | null>>({});
+  const router = useRouter();
+
+  // Scroll alone leaves the screen reader on the contents row; move it to the heading it jumped to.
+  const jumpTo = (index: number) => {
+    scrollRef.current?.scrollTo({ y: sectionTops.current[index] ?? 0 });
+    const node = headingRefs.current[index];
+    const handle = node ? findNodeHandle(node) : null;
+    if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
+  };
 
   return (
     <View style={styles.container}>
-      <Stack.Screen options={{ title: ACCOUNT_COPY.privacyTitle, headerShown: true }} />
+      <ScreenHeader
+        title={ACCOUNT_COPY.privacyTitle}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      />
 
       <ScrollView
         ref={scrollRef}
@@ -628,7 +662,7 @@ export default function PrivacyScreen() {
             <TouchableOpacity
               key={section.title}
               style={styles.tocRow}
-              onPress={() => scrollRef.current?.scrollTo({ y: sectionTops.current[index] ?? 0 })}
+              onPress={() => jumpTo(index)}
               activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel={`Jump to ${section.title}`}
@@ -645,7 +679,13 @@ export default function PrivacyScreen() {
               sectionTops.current[index] = e.nativeEvent.layout.y;
             }}
           >
-            <Text style={styles.sectionTitle} accessibilityRole="header">
+            <Text
+              ref={(node) => {
+                headingRefs.current[index] = node;
+              }}
+              style={styles.sectionTitle}
+              accessibilityRole="header"
+            >
               {`${index + 1}. ${section.title}`}
             </Text>
 
@@ -684,6 +724,7 @@ export default function PrivacyScreen() {
                 activeOpacity={0.7}
                 accessibilityRole="link"
                 accessibilityLabel="Read the Terms of Service"
+                accessibilityHint="Opens in a browser sheet"
               >
                 <Ionicons name="document-text-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
                 <Text style={styles.linkText}>Terms of Service</Text>
@@ -701,6 +742,22 @@ export default function PrivacyScreen() {
               >
                 <Ionicons name="trash-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
                 <Text style={styles.linkText}>Delete your account</Text>
+                <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+              </TouchableOpacity>
+            ) : null}
+
+            {/* Web links the account page named in the App stores text. */}
+            {section.title === 'App stores' ? (
+              <TouchableOpacity
+                style={styles.linkRow}
+                onPress={() => void openPage(ACCOUNT_PATH)}
+                activeOpacity={0.7}
+                accessibilityRole="link"
+                accessibilityLabel="Open festie.us/account"
+                accessibilityHint="Opens in a browser sheet"
+              >
+                <Ionicons name="person-circle-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
+                <Text style={styles.linkText}>festie.us/account</Text>
                 <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
               </TouchableOpacity>
             ) : null}
@@ -766,6 +823,10 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('body'),
     color: t.colors.text.secondary,
     flex: 1,
+  },
+  bulletLead: {
+    ...typeStyle('label'),
+    color: t.colors.text.primary,
   },
   contactCard: {
     backgroundColor: t.colors.bg.secondary,

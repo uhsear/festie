@@ -361,10 +361,10 @@ function AuthGate() {
   const setTopBannerHeight = useSetTopBannerHeight();
   const topBannerHeight = useTopBannerHeight();
   const insets = useSafeAreaInsets();
-  // Privacy and the admin screens use the native stack header, which starts at the status-bar
+  // The admin screens use the native stack header, which starts at the status-bar
   // inset and would sit under the floating banners. Push the stack down by the overlay height
   // minus the inset the header adds itself, so the header starts exactly below the banners.
-  const nativeHeaderRoute = segments[0] === 'privacy' || segments[0] === 'admin';
+  const nativeHeaderRoute = segments[0] === 'admin';
   const nativeHeaderOffset = nativeHeaderRoute ? Math.max(0, topBannerHeight - insets.top) : 0;
 
   // Ensure Android notification channels exist BEFORE any notification is
@@ -667,7 +667,7 @@ function AuthGate() {
             />
             <Stack.Screen
               name="privacy"
-              options={{ presentation: 'card', headerShown: true, title: 'Privacy Policy' }}
+              options={{ presentation: 'card', headerShown: false }}
             />
             <Stack.Screen name="reset-password" options={{ presentation: 'card', headerShown: false }} />
           </Stack>
