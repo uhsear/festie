@@ -1,5 +1,5 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Alert, RefreshControl, Linking, Platform, KeyboardAvoidingView } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, ScrollView, ActivityIndicator, Alert, RefreshControl, Linking, Platform, KeyboardAvoidingView, AccessibilityInfo, findNodeHandle, type HostInstance, type ScrollViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
@@ -49,6 +49,8 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
 
 const WEB_MANAGE_URL = 'https://festie.us/manage';
+const JUMP_TO_LABEL = 'Jump to';
+const MANAGE_OPEN_FAILED = 'Could not open the browser. Go to festie.us/manage.';
 
 /**
  * Account screen — mirrors packages/web/src/routes/account.tsx.
@@ -104,6 +106,18 @@ export default function AccountScreen() {
   const offlineMode = useUIStore((s) => s.offlineMode);
 
   const [loggingOut, setLoggingOut] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  // Section tops inside the scroll content (filled by onLayout) so the jump row can scroll to them.
+  const sectionTops = useRef<Record<string, number>>({});
+  const sectionHeads = useRef<Record<string, HostInstance | null>>({});
+  const jumpTo = (id: string) => {
+    haptics.tap();
+    scrollRef.current?.scrollTo({ y: sectionTops.current[id] ?? 0 });
+    // Scrolling alone leaves the screen reader on the jump chip; move it to the heading.
+    const node = sectionHeads.current[id];
+    const handle = node ? findNodeHandle(node) : null;
+    if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
+  };
   // Pull-to-refresh: a bump signal re-pulls the History card, and we reload
   // notification prefs in parallel so a swipe refreshes everything live.
   const [refreshing, setRefreshing] = useState(false);
@@ -318,7 +332,7 @@ export default function AccountScreen() {
               external
               onPress={() => {
                 haptics.tap();
-                void Linking.openURL(WEB_MANAGE_URL);
+                Linking.openURL(WEB_MANAGE_URL).catch(() => Alert.alert(ACCOUNT_COPY.manageTitle, MANAGE_OPEN_FAILED));
               }}
             />
           ) : null}
@@ -419,6 +433,7 @@ export default function AccountScreen() {
         hasPassword={identities?.hasPassword ?? true}
         identitiesStatus={identitiesStatus}
         onRetryIdentities={() => void refreshIdentities()}
+        onOpened={() => scrollRef.current?.scrollToEnd()}
         onDeleted={() => {
           void unregisterPushOnSignOut();
           router.replace('/(auth)/login');
@@ -430,6 +445,8 @@ export default function AccountScreen() {
   // A signed-out visitor is redirected to sign-in by AuthGate; draw nothing so the settings rows never flash.
   if (!user) return null;
 
+  const visibleSections = ACCOUNT_SECTIONS.filter((s) => !('adminOnly' in s) || isAdmin);
+
   return (
     // iOS: automaticallyAdjustKeyboardInsets on the ScrollView lifts the focused field (it is iOS-only).
     // Android is edge-to-edge, so the window does not resize; behavior='height' is meant to shrink the
@@ -438,6 +455,7 @@ export default function AccountScreen() {
       <ScreenHeader title={ACCOUNT_COPY.title} subtitle={ACCOUNT_COPY.subtitle} icon="person-circle-outline" />
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) }]}
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -462,11 +480,52 @@ export default function AccountScreen() {
           </View>
         ) : null}
 
-        {ACCOUNT_SECTIONS.filter((s) => !('adminOnly' in s) || isAdmin).map((s) => (
-          <Fragment key={s.id}>
-            {s.label ? <SectionLabel>{s.label}</SectionLabel> : null}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          accessibilityLabel={JUMP_TO_LABEL}
+          contentContainerStyle={styles.jumpRow}
+        >
+          {visibleSections
+            .filter((s) => s.label)
+            .map((s) => (
+              <AppPressable
+                key={s.id}
+                style={styles.jumpChip}
+                onPress={() => jumpTo(s.id)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={s.label}
+                accessibilityHint={`${JUMP_TO_LABEL} ${s.label}`}
+                testID={`account-jump-${s.id}`}
+              >
+                <Text style={styles.jumpChipText}>{s.label}</Text>
+              </AppPressable>
+            ))}
+        </ScrollView>
+
+        {visibleSections.map((s) => (
+          <View
+            key={s.id}
+            style={styles.sectionGroup}
+            onLayout={(e) => {
+              sectionTops.current[s.id] = e.nativeEvent.layout.y;
+            }}
+          >
+            {s.label ? (
+              <View
+                ref={(node) => {
+                  sectionHeads.current[s.id] = node;
+                }}
+                accessible
+                accessibilityRole="header"
+              >
+                <SectionLabel>{s.label}</SectionLabel>
+              </View>
+            ) : null}
             {body[s.id]}
-          </Fragment>
+          </View>
         ))}
 
         {/* App version footer — a quiet build stamp for support/debugging. */}
@@ -603,6 +662,26 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
     flex: 1,
+  },
+  sectionGroup: {
+    gap: t.spacing[4],
+  },
+  jumpRow: {
+    gap: t.spacing[2],
+    paddingRight: t.spacing[4],
+  },
+  jumpChip: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: t.spacing[3],
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.secondary,
+  },
+  jumpChipText: {
+    ...typeStyle('label'),
+    color: t.colors.text.primary,
   },
   version: {
     ...typeStyle('caption'),

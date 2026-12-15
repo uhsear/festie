@@ -5,8 +5,9 @@ import { read } from './read-source';
 describe('account settings a11y and offline states', () => {
   it('disables delete-account submit offline', () => {
     const src = read('components/AccountDangerSection.tsx');
-    expect(src).toContain("disabled={submitting || offlineMode || identitiesStatus === 'loading'}");
-    expect(src).toContain("accessibilityState={{ disabled: submitting || offlineMode || identitiesStatus === 'loading', busy: submitting }}");
+    expect(src).toContain("const submitBlocked = submitting || offlineMode || identitiesStatus === 'loading' || crewsBlocked;");
+    expect(src).toContain('disabled={submitBlocked}');
+    expect(src).toContain('accessibilityState={{ disabled: submitBlocked, busy: submitting }}');
   });
 
   it('shows disabled state and labels loading on the devices section', () => {

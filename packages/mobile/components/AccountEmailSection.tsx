@@ -126,6 +126,7 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
 
       {open ? (
         <View style={styles.form}>
+          <Text style={styles.inputLabel}>{ACCOUNT_COPY.emailNewLabel}</Text>
           <TextInput
             style={styles.input}
             value={email}
@@ -144,6 +145,8 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
             blurOnSubmit={!hasPassword}
           />
           {hasPassword ? (
+            <>
+            <Text style={styles.inputLabel}>{ACCOUNT_COPY.emailCurrentPasswordLabel}</Text>
             <TextInput
               ref={passwordRef}
               style={styles.input}
@@ -160,6 +163,7 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
               returnKeyType="go"
               onSubmitEditing={() => void submit()}
             />
+            </>
           ) : null}
           <Text style={styles.rowHint}>{ACCOUNT_COPY.emailExplainer}</Text>
 
@@ -243,6 +247,10 @@ const useStyles = makeStyles((t) => ({
     borderTopWidth: 1,
     borderTopColor: t.colors.border.default,
     paddingTop: t.spacing[3],
+  },
+  inputLabel: {
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
   },
   input: {
     ...typeStyle('body'),

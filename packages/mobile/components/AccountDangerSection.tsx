@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { View, Text, TextInput, ActivityIndicator, Alert } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { View, Text, TextInput, ActivityIndicator, Alert, AccessibilityInfo, findNodeHandle, type HostInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useAuthStore,
@@ -30,7 +30,12 @@ interface AccountDangerSectionProps {
   /** The sign-in methods load. The password field waits for it; a failed load shows a retry. */
   identitiesStatus: 'loading' | 'error' | 'ready';
   onRetryIdentities: () => void;
+  /** Called once each time the form opens, so the screen can scroll it into view. */
+  onOpened?: () => void;
 }
+
+// Shown while the crew list loads or after it fails; deleting waits so an owner always gets the handover choice.
+const CREWS_CHECKING = 'Checking your crews…';
 
 /**
  * Danger-zone (account deletion) for the Account screen.
@@ -50,7 +55,7 @@ interface AccountDangerSectionProps {
  * A provider-only account has no password: the field is hidden and the delete runs through
  * withReauth, so the user confirms with Google or Apple first (DELETE /account/ with no password).
  */
-export default function AccountDangerSection({ onDeleted, hasPassword, identitiesStatus, onRetryIdentities }: AccountDangerSectionProps) {
+export default function AccountDangerSection({ onDeleted, hasPassword, identitiesStatus, onRetryIdentities, onOpened }: AccountDangerSectionProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -68,6 +73,9 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [crewsFailed, setCrewsFailed] = useState(false);
+  const [crewsLoading, setCrewsLoading] = useState(false);
+  const calloutTitleRef = useRef<HostInstance | null>(null);
+  const openedAnnounced = useRef(false);
   // crewId -> chosen new owner; a crew with no entry uses its default (first joiner).
   const [chosenOwners, setChosenOwners] = useState<Record<string, string>>({});
 
@@ -84,18 +92,41 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
     setChosenOwners({});
   };
 
+  const fetchCrews = () => {
+    setCrewsFailed(false);
+    setCrewsLoading(true);
+    loadCrews()
+      .catch(() => setCrewsFailed(true))
+      .finally(() => setCrewsLoading(false));
+  };
+
   const toggle = () => {
     setOpen((prev) => {
       if (!prev) {
         haptics.warning();
+        openedAnnounced.current = false;
         setCrewsFailed(false);
-        if (crews.length === 0) loadCrews().catch(() => setCrewsFailed(true));
+        if (crews.length === 0) fetchCrews();
       } else reset();
       return !prev;
     });
   };
 
+  // Once per open: bring the form into view and move screen reader focus to its warning.
+  const onFormLayout = () => {
+    if (openedAnnounced.current) return;
+    openedAnnounced.current = true;
+    onOpened?.();
+    const handle = calloutTitleRef.current ? findNodeHandle(calloutTitleRef.current) : null;
+    if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
+  };
+
+  // Without the crew list an owner would delete with no choice of who takes over.
+  const crewsBlocked = crewsFailed || crewsLoading;
+  const submitBlocked = submitting || offlineMode || identitiesStatus === 'loading' || crewsBlocked;
+
   const confirmDelete = () => {
+    if (crewsBlocked) return;
     if (hasPassword && !password) {
       setError(ACCOUNT_COPY.deletePasswordRequired);
       return;
@@ -130,6 +161,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
   };
 
   const handleDelete = async () => {
+    if (crewsBlocked) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -170,12 +202,12 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
       </AppPressable>
 
       {open ? (
-        <View style={styles.form}>
+        <View style={styles.form} onLayout={onFormLayout}>
           {/* Spell out exactly what deletion touches before they commit. */}
           <View style={styles.callout}>
             <Ionicons name="warning" size={t.iconSize.sm} color={t.colors.accent.coral} style={styles.calloutIcon} />
             <View style={styles.calloutBody}>
-              <Text style={styles.calloutTitle}>{ACCOUNT_COPY.deletedAfter30Days}</Text>
+              <Text ref={calloutTitleRef} style={styles.calloutTitle}>{ACCOUNT_COPY.deletedAfter30Days}</Text>
               <Text style={styles.calloutText}>{ACCOUNT_DELETION_EXPLAINER}</Text>
             </View>
           </View>
@@ -224,12 +256,11 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
                 label={ACCOUNT_COPY.tryAgain}
                 variant="secondary"
                 size="sm"
-                onPress={() => {
-                  setCrewsFailed(false);
-                  loadCrews().catch(() => setCrewsFailed(true));
-                }}
+                onPress={fetchCrews}
               />
             </View>
+          ) : crewsLoading ? (
+            <LiveText kind="status" style={styles.calloutText}>{CREWS_CHECKING}</LiveText>
           ) : null}
 
           {identitiesStatus === 'error' ? (
@@ -253,31 +284,34 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
             editable={!submitting}
             returnKeyType="done"
             onSubmitEditing={confirmDelete}
-            accessibilityLabel="Account password to confirm deletion"
+            accessibilityLabel={ACCOUNT_COPY.deletePasswordLabel}
           />
           </>
           ) : null}
 
           {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
 
-          <AppPressable
-            style={[styles.submit, (submitting || offlineMode || identitiesStatus === 'loading') && styles.submitDisabled]}
-            onPress={confirmDelete}
-            disabled={submitting || offlineMode || identitiesStatus === 'loading'}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
-            accessibilityState={{ disabled: submitting || offlineMode || identitiesStatus === 'loading', busy: submitting }}
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color={t.colors.text.onAccent} />
-            ) : (
-              <>
-                <Ionicons name="trash" size={t.iconSize.sm} color={t.colors.text.onAccent} style={styles.submitIcon} />
-                <Text style={styles.submitText}>{ACCOUNT_COPY.deleteButton}</Text>
-              </>
-            )}
-          </AppPressable>
+          <View style={styles.actions}>
+            <Button label={ACCOUNT_COPY.deleteCancel} variant="ghost" onPress={toggle} disabled={submitting} style={styles.actionCancel} />
+            <AppPressable
+              style={[styles.submit, styles.actionDelete, submitBlocked && styles.submitDisabled]}
+              onPress={confirmDelete}
+              disabled={submitBlocked}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : crewsFailed ? ACCOUNT_COPY.crewsLoadFailed : crewsLoading ? CREWS_CHECKING : undefined}
+              accessibilityState={{ disabled: submitBlocked, busy: submitting }}
+            >
+              {submitting ? (
+                <ActivityIndicator size="small" color={t.colors.text.onAccent} />
+              ) : (
+                <>
+                  <Ionicons name="trash" size={t.iconSize.sm} color={t.colors.text.onAccent} style={styles.submitIcon} />
+                  <Text style={styles.submitText}>{ACCOUNT_COPY.deleteButton}</Text>
+                </>
+              )}
+            </AppPressable>
+          </View>
         </View>
       ) : null}
       {reauthDialog}
@@ -409,6 +443,16 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[3],
   },
   retryText: {
+    flex: 1,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: t.spacing[2],
+  },
+  actionCancel: {
+    flex: 1,
+  },
+  actionDelete: {
     flex: 1,
   },
   submitDisabled: {
