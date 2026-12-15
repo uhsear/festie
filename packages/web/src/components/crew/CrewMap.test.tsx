@@ -228,7 +228,7 @@ describe('CrewMap', () => {
     ]);
     render(<CrewMap meetingPoints={[POINT_WITH_COORDS]} />);
     expect(screen.queryByText('No mapped meeting points yet')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Crew map with meeting points and live locations')).toBeInTheDocument();
+    expect(screen.getByLabelText('Crew map with meeting points')).toBeInTheDocument();
     // Single-pin count copy.
     expect(screen.getByText(/1 mapped point/)).toBeInTheDocument();
   });
@@ -584,7 +584,7 @@ describe('CrewMap place card and Nearest', () => {
     extractAmenityPins.mockReturnValue([amenity('a1', 'water', 'Water')]);
     render(<CrewMap meetingPoints={[]} festival={FESTIVAL} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show the way to the nearest medical' }));
-    expect(screen.getByText(/No medical tent is mapped/)).toBeInTheDocument();
+    expect(screen.getAllByText(/No medical tent is mapped/)[0]).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Call 911' })).toHaveAttribute('href', 'tel:911');
     expect(screen.getByRole('link', { name: 'Call 911' })).toHaveClass('min-h-11');
     expect(watchPosition).not.toHaveBeenCalled();
@@ -626,7 +626,7 @@ describe('CrewMap place card and Nearest', () => {
     await renderReadyMap();
     fireEvent.click(screen.getByRole('button', { name: 'Show my location' }));
     act(() => watchPosition.mock.calls[0]![1]({ code: 1 }));
-    expect(screen.getByText(/Location is off or blocked/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Location is off or blocked/)[0]).toBeInTheDocument();
   });
 
   it('shows the failure status over the map with a Try again, and marks the button busy while locating', async () => {
@@ -636,9 +636,9 @@ describe('CrewMap place card and Nearest', () => {
     expect(button).toHaveAttribute('aria-busy', 'true');
     act(() => watchPosition.mock.calls[0]![1]({ code: 3 }));
     expect(button).toHaveAttribute('aria-busy', 'false');
-    const status = screen.getByRole('status');
-    expect(screen.getByRole('region', { name: /Crew map/ }).parentElement).toContainElement(status);
-    expect(status).toHaveTextContent("Can't get a GPS fix");
+    const notice = screen.getAllByText(/Can't get a GPS fix/).at(-1)!;
+    expect(screen.getByRole('region', { name: /Crew map/ }).parentElement).toContainElement(notice);
+    expect(screen.getByTestId('map-announcer')).toHaveTextContent("Can't get a GPS fix");
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
@@ -875,5 +875,35 @@ describe('usePeerMarkers near-stage label', () => {
 
   it('omits it at 200 m', () => {
     expect(labelWithStageAt(0.0018)).not.toContain('near Main Stage'); // ~200 m
+  });
+
+  it('keeps the same marker element across fixes so focus and the open popup survive', () => {
+    const els: HTMLElement[] = [];
+    const removed: number[] = [];
+    class TrackMarker extends FakeMarker {
+      constructor(opts: { element: HTMLElement }) {
+        super(opts);
+        els.push(opts.element);
+      }
+      remove() {
+        removed.push(1);
+      }
+    }
+    const mapRef = { current: {} } as unknown as MapRefObject;
+    const glRef = { current: { Marker: TrackMarker, Popup: FakePopup } } as unknown as GlRefObject;
+    const markersRef = { current: [] as GlMarker[] };
+    const { rerender } = renderHook(
+      ({ p, key }: { p: PeerLocation; key: string }) =>
+        usePeerMarkers(mapRef, glRef, 'ready', [p], key, [], 's', markersRef, vi.fn()),
+      { initialProps: { p: peer, key: 'a' } },
+    );
+    els[0]!.focus();
+    rerender({ p: { ...peer, lat: 41.9 }, key: 'b' });
+    expect(els).toHaveLength(1);
+    expect(removed).toHaveLength(0);
+    expect(markersRef.current).toHaveLength(1);
+    rerender({ p: { ...peer, userId: 'u2' }, key: 'c' });
+    expect(els).toHaveLength(2);
+    expect(removed).toHaveLength(1);
   });
 });

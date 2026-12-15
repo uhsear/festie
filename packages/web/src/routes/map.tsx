@@ -107,14 +107,17 @@ function MapViewInner() {
   return (
     // The empty state (an unmapped festival) is centred, so its action centres with it; under a real map the action stays at the left edge.
     <div className="map-page flex h-full min-h-0 flex-col gap-2 px-4 pt-2 pb-4 [&:has(.empty-state)>a]:self-center">
-      <h1 className="sr-only">Map</h1>
-      {/* So a user offline can see how stale the shown pins are, as on mobile. */}
-      {user && (
-        <div className="flex flex-wrap items-center gap-2">
-          {hasCrew && <FreshnessChip surface="crew" />}
-          <OfflineStatusChip />
-        </div>
-      )}
+      <div className="min-w-0">
+        <h1 className="text-xl font-display font-bold text-text-primary">Map</h1>
+        {(hasCrew ? mapCrew?.name : currentFestival.name) && (
+          <p className="truncate text-sm text-text-secondary">{hasCrew ? mapCrew?.name : currentFestival.name}</p>
+        )}
+      </div>
+      {/* So a user offline can see how stale the shown pins are, as on mobile. Guests get the offline chip too. */}
+      <div className="flex flex-wrap items-center gap-2">
+        {hasCrew && <FreshnessChip surface="crew" />}
+        <OfflineStatusChip />
+      </div>
       <Suspense
         fallback={
           <div className="h-72 rounded-xl border border-border bg-bg-secondary flex items-center justify-center text-sm text-text-secondary">

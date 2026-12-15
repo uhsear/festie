@@ -255,7 +255,11 @@ export default function CrewMap({
   const amenityPins = useMemo<Pin[]>(() => extractAmenityPins(festival?.mapConfig), [festival]);
   // Zone polygons (Phase 4A): filled translucent areas (camping/VIP/no-go) drawn
   // UNDER the pins. Empty for festivals with no zones — no zone layer is added.
-  const zones = useMemo(() => extractZones(festival?.mapConfig), [festival]);
+  // The online basemap follows the theme, so a theme change rebuilds the map and
+  // the per-concern hooks re-add their layers when it reports ready again. Zone
+  // colours are shaded for the Daylight basemap here, so fill, line and label agree.
+  const theme = useUIStore((s) => s.theme);
+  const zones = useMemo(() => extractZones(festival?.mapConfig, theme), [festival, theme]);
   // Site-plan raster overlay (Phase 4B): the organizer's georeferenced paper map,
   // drawn UNDER zones + pins. Null for festivals with no site plan — no raster
   // layer is added (graceful, unchanged).
@@ -274,6 +278,7 @@ export default function CrewMap({
   const hasStages = stagePins.length > 0;
   const hasAmenities = amenityPins.length > 0;
   const hasZones = zones.length > 0;
+  const zoneNames = useMemo(() => zones.map((z) => z.label).filter(Boolean), [zones]);
   const hasSiteplan = !!siteplan;
   const hasPeers = peers.length > 0;
   const hasSos = sosList.some((s) => !!s.position);
@@ -572,9 +577,6 @@ export default function CrewMap({
   // making it a creation dep. The style is picked once at map creation.
   const mapConfigRef = useRef(festival?.mapConfig);
   mapConfigRef.current = festival?.mapConfig;
-  // The online basemap follows the theme, so a theme change rebuilds the map and
-  // the per-concern hooks re-add their layers when it reports ready again.
-  const theme = useUIStore((s) => s.theme);
 
   // Offline with an offline basemap that was never downloaded: the pins and site plan
   // draw over a blank canvas and MapLibre reports nothing, so say what is missing.
@@ -773,7 +775,11 @@ export default function CrewMap({
           className={fill ? 'rounded-xl border border-border bg-bg-secondary py-8 sm:py-8' : undefined}
           icon={<MapPin className="w-12 h-12" aria-hidden="true" />}
           title={festival ? "This festival isn't mapped yet" : 'No mapped meeting points yet'}
-          description={!festival || canAddLocation ? 'Add a location to a meeting point to see it here.' : undefined}
+          description={
+            !festival || canAddLocation
+              ? 'Add a location to a meeting point to see it here.'
+              : 'Stages and amenities show here once the organizers add them.'
+          }
         />
       </div>
     );
@@ -796,7 +802,7 @@ export default function CrewMap({
   // Name the region for what it shows: the crew's points and people, else the festival, else just the map.
   const mapLabel =
     pins.length > 0 || peerCount > 0 || hasSos
-      ? 'Crew map with meeting points and live locations'
+      ? `Crew map with meeting points${peerCount > 0 || hasSos ? ' and live locations' : ''}`
       : festival?.name
         ? `${festival.name} map with stages and amenities`
         : 'Festival map';
@@ -816,8 +822,32 @@ export default function CrewMap({
   // The way bar already shows the location problem while it waits for a fix; do not say it twice.
   const wayBarSaysLocation = showPursueOverlay && !selfCoord && awaitingFix;
 
+  const showLocationNotice =
+    interactive && status !== 'error' && !showPlaceCard && (awaitingFix || farNoticeM !== null) && !wayBarSaysLocation;
+  const locationNoticeText = !showLocationNotice
+    ? ''
+    : awaitingFix
+      ? geoState === 'denied' || geoState === 'unavailable'
+        ? locationPromptCopy(geoState)
+        : locationPromptCopy('locating')
+      : farFromFestivalCopy(farNoticeM ?? 0, festival?.name);
+  // One live region that is always mounted: screen readers such as NVDA and JAWS often skip a
+  // role=status element that is inserted with its text already inside, so the text changes here.
+  const announcement = [
+    status === 'pending' ? 'Loading map…' : '',
+    locationNoticeText,
+    showPursueOverlay && liveTarget ? `Showing the way to ${liveTarget.label}` : '',
+    showPeerGone && peerGoneName ? FIND_FRIEND_COPY.peerGoneTitle(peerGoneName) : '',
+    interactive && nearestNotice?.kind === 'missing' ? nearestMissingCopy(nearestNotice.type) : '',
+  ]
+    .filter(Boolean)
+    .join('. ');
+
   return (
     <div className={fill ? 'flex flex-1 flex-col gap-2' : 'space-y-2'}>
+      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="map-announcer">
+        {announcement}
+      </p>
       {basemapMissing && (
         <p role="status" className="text-xs text-text-secondary">
           {OFFLINE_MAP_COPY.basemapNotSaved}{' '}
@@ -849,7 +879,7 @@ export default function CrewMap({
           role="region"
           tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: focus enables arrow-key map pan/zoom (see aria-describedby help below); rule only exempts role=tabpanel
           aria-label={mapLabel}
-          aria-describedby="festie-map-help"
+          aria-describedby={zoneNames.length > 0 ? 'festie-map-help festie-map-zones' : 'festie-map-help'}
         />
         <p id="festie-map-help" className="sr-only">
           Interactive map. Use Tab to reach map markers, then Enter or Space to open one. To skip the markers, use the
@@ -857,8 +887,13 @@ export default function CrewMap({
           distance and walking time. While the map is focused, use the arrow keys to pan and the plus and minus keys to
           zoom.{hasList ? ' The List view shows every meeting point and is fully keyboard accessible.' : ''}
         </p>
+        {zoneNames.length > 0 && (
+          <p id="festie-map-zones" className="sr-only">
+            {`Zones on the map: ${zoneNames.join(', ')}.`}
+          </p>
+        )}
         {status === 'pending' && (
-          <div role="status" className="absolute inset-0 flex items-center justify-center text-sm text-text-secondary bg-bg-secondary/80">
+          <div className="absolute inset-0 flex items-center justify-center text-sm text-text-secondary bg-bg-secondary/80">
             Loading map…
           </div>
         )}
@@ -899,9 +934,8 @@ export default function CrewMap({
         {/* ── Location status over the map, next to the button: below the canvas it sat
             behind the bottom nav on a phone, so a failed tap looked like nothing happened. */}
         {/* A place card shares this corner on a short screen, so the notice waits until it closes. */}
-        {interactive && status !== 'error' && !showPlaceCard && (awaitingFix || farNoticeM !== null) && !wayBarSaysLocation && (
+        {showLocationNotice && (
           <div
-            role="status"
             className="absolute left-14 right-14 top-2 z-10 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-bg-elevated/95 px-3 py-2 text-xs text-text-secondary shadow-lg"
           >
             {awaitingFix ? (
@@ -986,10 +1020,7 @@ export default function CrewMap({
             )}
             {/* basis-40 keeps the text column wide; the nudge and close buttons wrap to a second row on a phone. */}
             <div className="min-w-[9rem] flex-1 basis-40">
-              {/* The distance changes every fix, so it is not a live region. Announce the target once, when the bar opens. */}
-              <span role="status" aria-live="polite" className="sr-only">
-                {`Showing the way to ${liveTarget.label}`}
-              </span>
+              {/* The distance changes every fix, so it is not a live region. The shared announcer names the target once. */}
               {selfCoord && pursuit ? (
                 // The name truncates; the distance, direction and time never do.
                 <p className="flex min-w-0 items-baseline gap-1 text-sm text-text-primary">
@@ -1027,7 +1058,6 @@ export default function CrewMap({
         )}
         {showPeerGone && (
           <div
-            role="status"
             className="absolute left-2 bottom-9 right-[calc(0.5rem+var(--sos-dock-w,0px))] z-10 flex items-center gap-x-3 rounded-xl border border-border bg-bg-elevated/95 px-3 py-2 shadow-lg"
           >
             <p className="min-w-0 flex-1 text-sm text-text-primary">{FIND_FRIEND_COPY.peerGoneTitle(peerGoneName)}</p>
@@ -1066,7 +1096,7 @@ export default function CrewMap({
         </div>
       )}
       {interactive && nearestNotice?.kind === 'missing' && (
-        <div role="status" className="flex flex-col items-start gap-1 text-xs text-text-secondary">
+        <div className="flex flex-col items-start gap-1 text-xs text-text-secondary">
           <p>{nearestMissingCopy(nearestNotice.type)}</p>
           {nearestNotice.type === 'medical' && (
             <a

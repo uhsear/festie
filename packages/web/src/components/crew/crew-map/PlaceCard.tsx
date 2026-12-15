@@ -133,11 +133,10 @@ export default function PlaceCard({
         <Button variant="secondary" size="sm" className="min-h-11" onClick={share}>
           {MAP_COPY.share}
         </Button>
-        {copyState && (
-          <span role="status" className="text-xs text-text-secondary">
-            {copyState === 'copied' ? MAP_COPY.copied : MAP_COPY.copyFailed}
-          </span>
-        )}
+        {/* Always mounted so the result is announced: a live region inserted with its text is often skipped. */}
+        <span role="status" className={copyState ? 'text-xs text-text-secondary' : 'sr-only'}>
+          {copyState ? (copyState === 'copied' ? MAP_COPY.copied : MAP_COPY.copyFailed) : ''}
+        </span>
       </div>
     </div>
   );
