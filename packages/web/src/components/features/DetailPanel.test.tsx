@@ -441,6 +441,59 @@ describe('DetailPanel', () => {
     expect(screen.queryByRole('button', { name: /note/i })).not.toBeInTheDocument();
   });
 
+  describe('join this festival', () => {
+    const noProfile = () =>
+      vi.mocked(useDetailPanelData).mockReturnValue({ ...defaultDetailData(), currentProfile: null });
+
+    it('calls joinFestival with the festival id on click', async () => {
+      const joinFestival = vi.fn(async () => {});
+      useFestivalDataStore.setState({ joinFestival } as never);
+      noProfile();
+      render(<DetailPanel {...defaultProps} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Join this festival' }));
+      expect(joinFestival).toHaveBeenCalledWith('fest-1');
+    });
+
+    it('shows the busy label and blocks a second tap while joining', async () => {
+      let finish: () => void = () => {};
+      const joinFestival = vi.fn(() => new Promise<void>((res) => { finish = res; }));
+      useFestivalDataStore.setState({ joinFestival } as never);
+      noProfile();
+      render(<DetailPanel {...defaultProps} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Join this festival' }));
+      const busy = screen.getByRole('button', { name: 'Joining…' });
+      expect(busy).toHaveAttribute('aria-busy', 'true');
+      await userEvent.click(busy);
+      expect(joinFestival).toHaveBeenCalledTimes(1);
+      await act(async () => finish());
+      expect(screen.getByRole('button', { name: 'Join this festival' })).toBeInTheDocument();
+    });
+
+    it('toasts the mapped error when the join fails', async () => {
+      useFestivalDataStore.setState({ joinFestival: vi.fn(async () => { throw new Error('boom'); }) } as never);
+      noProfile();
+      render(<DetailPanel {...defaultProps} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Join this festival' }));
+      expect(mockToast).toHaveBeenCalledWith("Couldn't join this festival. Try again.", 'error');
+    });
+
+    it('hides the button on an archived festival', () => {
+      readOnlyMock.value = true;
+      noProfile();
+      render(<DetailPanel {...defaultProps} />);
+      expect(screen.getByText(GUEST_PROMPT_COPY.joinForNotes)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Join this festival' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the sign-up path and no join button when signed out', () => {
+      useAuthStore.setState({ user: null } as never);
+      noProfile();
+      render(<DetailPanel {...defaultProps} />);
+      expect(screen.queryByRole('button', { name: 'Join this festival' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
+    });
+  });
+
   it('shows the sign-in prompt to a guest and returns to the set after sign-in', async () => {
     useAuthStore.setState({ user: null } as never);
     vi.mocked(useDetailPanelData).mockReturnValue({
