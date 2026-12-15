@@ -361,7 +361,7 @@ function SetCardMobileImpl({
 
   // The tappable card body and the priority footer are SIBLINGS inside a plain
   // <View> card — never parent/child touchables. On react-native-web a nested
-  // TouchableOpacity renders button-in-button (invalid DOM) and the parent
+  // AppPressable renders button-in-button (invalid DOM) and the parent
   // onPress also fires when a priority button is tapped. Keeping them siblings
   // means: (a) valid DOM on web, (b) the body opens detail, (c) the priority
   // buttons stay independently tappable and don't bubble to onPress.

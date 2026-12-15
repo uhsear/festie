@@ -27,7 +27,7 @@ describe('admin festival screens, design sweep r6', () => {
   });
 
   it('marks a failed LabeledTextInput with the error border', () => {
-    expect(read('components/admin/AdminFields.tsx')).toContain('error ? styles.inputError : null');
+    expect(read('components/admin/AdminFields.tsx')).toContain('invalid={!!error}');
   });
 
   it('keeps the map editor mounted when the reload after a save fails', () => {
