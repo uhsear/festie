@@ -1,6 +1,12 @@
+import { useRef } from 'react';
 import { cn } from '../../lib/utils';
+import { useRovingTabs } from '../../hooks/useRovingTabs';
 
 export type OpenView = 'edit' | 'map' | 'import';
+
+/** Ids that tie each tab to the one panel below the tab row. */
+export const FESTIVAL_PANEL_ID = 'festival-tabpanel';
+export const festivalTabId = (view: OpenView) => `festival-tab-${view}`;
 
 const SUB_TABS: ReadonlyArray<{ view: OpenView; label: string }> = [
   { view: 'edit', label: 'Details' },
@@ -16,13 +22,18 @@ interface AdminFestivalSubTabsProps {
 }
 
 export default function AdminFestivalSubTabs({ current, onSelect, views }: AdminFestivalSubTabsProps) {
+  const tablistRef = useRef<HTMLDivElement>(null);
+  useRovingTabs(tablistRef);
   return (
-  <nav aria-label="Festival sections" className="flex gap-2 overflow-x-auto border-b border-glass-border">
+  <div ref={tablistRef} role="tablist" aria-label="Festival sections" className="flex gap-2 overflow-x-auto border-b border-glass-border">
     {SUB_TABS.filter(({ view }) => !views || views.includes(view)).map(({ view: v, label }) => (
       <button
         key={v}
         type="button"
-        aria-current={current === v ? 'page' : undefined}
+        role="tab"
+        id={festivalTabId(v)}
+        aria-selected={current === v}
+        aria-controls={FESTIVAL_PANEL_ID}
         onClick={() => current !== v && onSelect(v)}
         className={cn(
           'px-4 py-2 min-h-11 whitespace-nowrap font-medium text-sm transition-colors border-b-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-aqua',
@@ -34,6 +45,6 @@ export default function AdminFestivalSubTabs({ current, onSelect, views }: Admin
         {label}
       </button>
     ))}
-  </nav>
+  </div>
   );
 }

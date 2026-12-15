@@ -241,7 +241,24 @@ describe('AdminFestivals', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Archived' }));
     expect(await screen.findByText('Old Fest')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Restore Old Fest' }));
+    // Asks first: nothing is restored until the owner confirms.
+    expect(await screen.findByText('Are you sure?')).toBeInTheDocument();
+    expect(screen.getByText(/Old Fest comes back as a draft or published/)).toBeInTheDocument();
+    expect(restoreFestival).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
     await waitFor(() => expect(restoreFestival).toHaveBeenCalledWith('a1'));
+  });
+
+  it('does not restore when the restore confirm is cancelled', async () => {
+    fetchArchivedFestivals.mockResolvedValue([
+      { id: 'a1', name: 'Old Fest', location: 'There', deletedAt: '2026-10-01T00:00:00.000Z', publishedAt: null },
+    ]);
+    restoreFestival.mockClear();
+    render(<AdminFestivals />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Archived' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Restore Old Fest' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(restoreFestival).not.toHaveBeenCalled();
   });
 
   it('shows the delete impact in the dialog', async () => {

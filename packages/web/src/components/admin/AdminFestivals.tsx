@@ -59,7 +59,7 @@ import ManageFestivalList from '../manage/ManageFestivalList';
 import { FestivalModeContext } from './festivalModeContext';
 import AdminFestivalPreview from './AdminFestivalPreview';
 import SelectionBar from './SelectionBar';
-import AdminFestivalSubTabs, { type OpenView } from './AdminFestivalSubTabs';
+import AdminFestivalSubTabs, { FESTIVAL_PANEL_ID, festivalTabId, type OpenView } from './AdminFestivalSubTabs';
 import ArchivedFestivalRow from './ArchivedFestivalRow';
 import FestivalListRow from './FestivalListRow';
 import FestivalArtists from './FestivalArtists';
@@ -131,6 +131,8 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
   const [searchQuery, setSearchQuery] = useState(q ?? '');
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; title: string; description: string } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [pendingRestore, setPendingRestore] = useState<ArchivedFestival | null>(null);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   // When set, the Artists panel takes over the panel for this festival.
   const [artistsTarget, setArtistsTarget] = useState<{ id: string; name: string } | null>(null);
   // Per-set picks and reminders for the festival being edited.
@@ -514,13 +516,20 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     }
   };
 
-  const handleRestore = async (item: ArchivedFestival) => {
+  const doRestore = async () => {
+    if (!pendingRestore) return;
+    const item = pendingRestore;
+    setRestoreBusy(true);
     try {
       const { published } = await restoreFestival(item.id);
       toast(published ? `${item.name} is restored.` : `${item.name} is restored as a draft.`, 'success');
+      setPendingRestore(null);
       await Promise.all([refreshAdmin(), loadArchived()]);
     } catch (err: unknown) {
+      setPendingRestore(null);
       toastError(err, "Couldn't restore festival. Try again.");
+    } finally {
+      setRestoreBusy(false);
     }
   };
 
@@ -798,39 +807,43 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             }}
           />
         )}
-        {festivalId && (detail.isError || orgMissing) ? (
-          missing ? (
-            <EmptyState
-              headingLevel={3}
-              {...(organizer
-                ? { illustration: 'notFound' as const, title: "You can't open this festival", description: 'You may have been removed from its team.' }
-                : { icon: <SearchX className="w-9 h-9" aria-hidden="true" />, title: "This festival doesn't exist or was deleted." })}
-              cta={{ label: organizer ? 'Back to my festivals' : 'Back to festivals', onClick: () => go({ tab: 'festivals' }) }}
+        <div
+          {...(festivalId && !detail.isError ? { role: 'tabpanel', id: FESTIVAL_PANEL_ID, 'aria-labelledby': festivalTabId(openView) } : {})}
+        >
+          {festivalId && (detail.isError || orgMissing) ? (
+            missing ? (
+              <EmptyState
+                headingLevel={3}
+                {...(organizer
+                  ? { illustration: 'notFound' as const, title: "You can't open this festival", description: 'You may have been removed from its team.' }
+                  : { icon: <SearchX className="w-9 h-9" aria-hidden="true" />, title: "This festival doesn't exist or was deleted." })}
+                cta={{ label: organizer ? 'Back to my festivals' : 'Back to festivals', onClick: () => go({ tab: 'festivals' }) }}
+              />
+            ) : (
+              <EmptyState
+                illustration="loadError"
+                title="Couldn't load this festival"
+                description={mapErrorToUserMessage(detail.error, 'Check your connection, then try again.')}
+                cta={{ label: 'Retry', onClick: () => void detail.refetch() }}
+              />
+            )
+          ) : openView === 'map' && festivalId ? (
+            <FestivalMapEditor festivalId={festivalId} onClose={closeMap} onEditFestival={closeMap} scope={scope} />
+          ) : openView === 'import' && festivalId ? (
+            <LineupImport
+              key={festivalId}
+              festivalId={festivalId}
+              festivalName={savedName}
+              onDone={() => void refreshAdmin()}
+              scope={scope}
+              canAnnounce={verifiedOwner && formOrg?.status === 'active'}
             />
+          ) : !seeded || orgUnknown ? (
+            <LoadingState label="Loading festival…" />
           ) : (
-            <EmptyState
-              illustration="loadError"
-              title="Couldn't load this festival"
-              description={mapErrorToUserMessage(detail.error, 'Check your connection, then try again.')}
-              cta={{ label: 'Retry', onClick: () => void detail.refetch() }}
-            />
-          )
-        ) : openView === 'map' && festivalId ? (
-          <FestivalMapEditor festivalId={festivalId} onClose={closeMap} onEditFestival={closeMap} scope={scope} />
-        ) : openView === 'import' && festivalId ? (
-          <LineupImport
-            key={festivalId}
-            festivalId={festivalId}
-            festivalName={savedName}
-            onDone={() => void refreshAdmin()}
-            scope={scope}
-            canAnnounce={verifiedOwner && formOrg?.status === 'active'}
-          />
-        ) : !seeded || orgUnknown ? (
-          <LoadingState label="Loading festival…" />
-        ) : (
-          <FestivalModeContext.Provider value={organizer ? 'organizer' : 'admin'}>{renderEditor()}</FestivalModeContext.Provider>
-        )}
+            <FestivalModeContext.Provider value={organizer ? 'organizer' : 'admin'}>{renderEditor()}</FestivalModeContext.Provider>
+          )}
+        </div>
         {guardDialog}
         <ConfirmDialog
           open={pendingRemoval !== null}
@@ -942,7 +955,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
           ) : (
             <div className="space-y-3">
               {filteredArchived.map((item) => (
-                <ArchivedFestivalRow key={item.id} item={item} onRestore={() => handleRestore(item)} />
+                <ArchivedFestivalRow key={item.id} item={item} onRestore={() => setPendingRestore(item)} />
               ))}
             </div>
           ))}
@@ -1001,6 +1014,15 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         destructive
         busy={deleteBusy}
         onConfirm={doDelete}
+      />
+      <ConfirmDialog
+        open={pendingRestore !== null}
+        onOpenChange={(o) => !o && setPendingRestore(null)}
+        title="Are you sure?"
+        description={`${pendingRestore?.name ?? ''} comes back as a draft or published, as it was before it was deleted.`}
+        confirmLabel="Restore"
+        busy={restoreBusy}
+        onConfirm={doRestore}
       />
       {guardDialog}
       <ConfirmDialog
