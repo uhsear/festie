@@ -32,7 +32,7 @@ import WeatherStrip from '../components/WeatherStrip';
 import CaughtNowCard from '../components/CaughtNowCard';
 import { DaylightToggle, LowPowerIndicator } from '../components/LowPowerControls';
 import { CrewNow, CrewPrompt, CrewWrapUp, MeetNow, NowHero, UpNext } from '../components/NowSurface';
-import { CREW_MEET_HREF, SCHEDULE_HREF, meetHref } from '../lib/dayOfRoutes';
+import { CREW_MEET_HREF, CREW_MEMBERS_HREF, SCHEDULE_HREF, meetHref } from '../lib/dayOfRoutes';
 
 /** Placeholder for the hero, Up Next and crew cards while the festival loads; the label is the progressbar's name. */
 function FestivalModeSkeleton() {
@@ -247,7 +247,7 @@ export default function FestivalModeScreen() {
             />
           ) : crew ? (
             <>
-              <CrewNow crewName={crew.name} rows={whereabouts} onOpenCrew={() => router.navigate('/(tabs)/map')} />
+              <CrewNow crewName={crew.name} rows={whereabouts} onOpenCrew={() => router.navigate('/(tabs)/map')} onInviteCrew={() => router.push(CREW_MEMBERS_HREF)} />
               <MeetNow
                 meet={meet}
                 nowMs={nowMs}

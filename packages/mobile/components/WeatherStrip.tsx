@@ -26,7 +26,7 @@ export default function WeatherStrip({ festivalId, nowMs }: WeatherStripProps) {
         {nowLine}
       </Text>
       {weather.hours.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hours}>
+        <ScrollView horizontal accessibilityLabel="Hourly forecast" contentContainerStyle={styles.hours}>
           {weather.hours.map((hour) => (
             <View key={hour.label + hour.temp} style={styles.hour} accessible accessibilityLabel={hour.a11y}>
               <Text style={styles.hourLabel} maxFontSizeMultiplier={cap}>
@@ -66,10 +66,12 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   nowLine: { ...typeStyle('label'), color: t.colors.text.primary },
-  hours: { gap: t.spacing[2] },
+  // Cells flex so six hours fit one row on a phone; at large text they overflow and the strip scrolls.
+  hours: { flexGrow: 1, gap: t.spacing[1] },
   hour: {
+    flex: 1,
     alignItems: 'center',
-    minWidth: 64,
+    minWidth: 48,
     paddingVertical: t.spacing[1],
     paddingHorizontal: t.spacing[2],
   },

@@ -22,7 +22,7 @@ const makeRows = (n: number): CrewWhereabout[] =>
 
 describe('CrewNowSection', () => {
   it('expands and collapses the crew list', async () => {
-    render(<CrewNowSection crewName="Crew" rows={makeRows(8)} onOpenCrew={() => {}} />);
+    render(<CrewNowSection crewName="Crew" rows={makeRows(8)} onOpenCrew={() => {}} onInviteCrew={() => {}} />);
     expect(screen.getAllByRole('listitem')).toHaveLength(5);
     const btn = screen.getByRole('button', { name: 'Show 3 more' });
     expect(btn).toHaveAttribute('aria-expanded', 'false');
@@ -32,8 +32,16 @@ describe('CrewNowSection', () => {
   });
 
   it('shows no toggle with 5 rows', () => {
-    render(<CrewNowSection crewName="Crew" rows={makeRows(5)} onOpenCrew={() => {}} />);
+    render(<CrewNowSection crewName="Crew" rows={makeRows(5)} onOpenCrew={() => {}} onInviteCrew={() => {}} />);
     expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
+  });
+
+  it('offers an invite, not a map, when nobody else is in the crew', async () => {
+    const onInviteCrew = vi.fn();
+    render(<CrewNowSection crewName="Crew" rows={[]} onOpenCrew={() => {}} onInviteCrew={onInviteCrew} />);
+    expect(screen.queryByTestId('fm-find-crew')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Invite your crew' }));
+    expect(onInviteCrew).toHaveBeenCalled();
   });
 });
 

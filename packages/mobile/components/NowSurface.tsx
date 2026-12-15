@@ -336,7 +336,7 @@ function Freshness({ row }: { row: CrewWhereabout }) {
   return null;
 }
 
-export function CrewNow({ crewName, rows, onOpenCrew }: { crewName: string; rows: CrewWhereabout[]; onOpenCrew: () => void }) {
+export function CrewNow({ crewName, rows, onOpenCrew, onInviteCrew }: { crewName: string; rows: CrewWhereabout[]; onOpenCrew: () => void; onInviteCrew: () => void }) {
   const s = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
@@ -396,7 +396,11 @@ export function CrewNow({ crewName, rows, onOpenCrew }: { crewName: string; rows
           </AppPressable>
         ) : null}
       </View>
-      <Button label="Find your crew" icon="people" variant="secondary" onPress={onOpenCrew} />
+      {rows.length === 0 ? (
+        <Button label="Invite your crew" icon="person-add" variant="secondary" onPress={onInviteCrew} />
+      ) : (
+        <Button label="Find your crew" icon="people" variant="secondary" onPress={onOpenCrew} />
+      )}
     </View>
   );
 }

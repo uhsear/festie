@@ -63,10 +63,11 @@ interface CrewProps {
   crewName: string;
   rows: CrewWhereabout[];
   onOpenCrew: () => void;
+  onInviteCrew: () => void;
 }
 
 /** Crew members' latest status and live-location freshness, with one tap to Meet. */
-export function CrewNowSection({ crewName, rows, onOpenCrew }: CrewProps) {
+export function CrewNowSection({ crewName, rows, onOpenCrew, onInviteCrew }: CrewProps) {
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? rows : rows.slice(0, MAX_ROWS);
   const more = rows.length - MAX_ROWS;
@@ -112,10 +113,17 @@ export function CrewNowSection({ crewName, rows, onOpenCrew }: CrewProps) {
           </button>
         )}
       </div>
-      <Button variant="secondary" fullWidth onClick={onOpenCrew} data-testid="fm-find-crew">
-        Find your crew
-        <ChevronRight className="w-4 h-4" aria-hidden="true" />
-      </Button>
+      {rows.length === 0 ? (
+        <Button variant="secondary" fullWidth onClick={onInviteCrew} data-testid="fm-invite-crew">
+          Invite your crew
+          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+        </Button>
+      ) : (
+        <Button variant="secondary" fullWidth onClick={onOpenCrew} data-testid="fm-find-crew">
+          Find your crew
+          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+        </Button>
+      )}
     </section>
   );
 }

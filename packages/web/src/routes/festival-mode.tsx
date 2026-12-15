@@ -138,9 +138,11 @@ function FestivalModeViewInner() {
   const liveNow = selection.current.length > 0;
   // A festival with no dates, or dates but no set times yet, has no schedule to download.
   const hasScheduleToSave = selection.phase !== 'none' && (selection.phase !== 'before' || selection.startsAtTimed);
-  const goCrew = () => navigate({ to: '/crew' });
+  const goCrew = () => navigate({ to: '/crew', search: { tab: 'find' } });
   // "Find your crew" is a locate action, so it opens the map as the mobile app does.
   const goMap = () => navigate({ to: '/map' });
+  // With nobody else in the crew the fix is an invite, which lives on the Members tab.
+  const goMembers = () => navigate({ to: '/crew', search: { tab: 'members' } });
 
   const upNextEl = (
     <div className="empty:hidden lg:col-start-1">
@@ -169,7 +171,7 @@ function FestivalModeViewInner() {
       />
     );
   } else if (user && crew) {
-    crewSlot = <CrewNowSection crewName={crew.name} rows={whereabouts} onOpenCrew={goMap} />;
+    crewSlot = <CrewNowSection crewName={crew.name} rows={whereabouts} onOpenCrew={goMap} onInviteCrew={goMembers} />;
   } else if (!after && !user) {
     crewSlot = (
       <CrewPrompt

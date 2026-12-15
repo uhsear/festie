@@ -6,6 +6,9 @@ type Href = string | { pathname: string; params: Record<string, string> };
 /** The crew tab's Find sub-tab: SOS, status, live location, meeting points. */
 export const CREW_MEET_HREF: Href = { pathname: '/(tabs)/crew', params: { tab: 'find' } };
 
+/** The crew tab's Members sub-tab, where the invite code lives. */
+export const CREW_MEMBERS_HREF: Href = { pathname: '/(tabs)/crew', params: { tab: 'members' } };
+
 /** The Map tab, where an active SOS shows as a crew marker. */
 export const SOS_MAP_HREF: Href = '/(tabs)/map';
 
