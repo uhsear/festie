@@ -120,6 +120,12 @@ describe('generateThemeCss — emits TS token literals', () => {
     expect(m.get('--color-delivery-failed')).toBe(colors.delivery.failed);
   });
 
+  it('emits one scrim token, 60% black, in both themes', () => {
+    expect(colors.scrim).toBe('rgba(0, 0, 0, 0.6)');
+    expect(colorsDaylight.scrim).toBe('rgba(0, 0, 0, 0.6)');
+    expect(m.get('--color-scrim')).toBe('rgba(0, 0, 0, 0.6)');
+  });
+
   it('the axis-named duration groups emit in ms beside the untouched base scale', () => {
     // The base scale is unchanged — the split is additive, so nothing that
     // already reads --duration-fast|med|slow moves.

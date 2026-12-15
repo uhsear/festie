@@ -21,6 +21,16 @@ describe('Sheet', () => {
     expect(screen.getByText('Body')).toBeInTheDocument();
   });
 
+  it('draws its backdrop with the shared scrim token', () => {
+    render(
+      <Sheet open onOpenChange={vi.fn()} title="Pending changes">
+        <p>Body</p>
+      </Sheet>,
+    );
+    const overlay = document.querySelector('[data-vaul-overlay]');
+    expect(overlay?.className).toContain('bg-[var(--color-scrim)]');
+  });
+
   it('lets a long unbroken title wrap inside a shrinkable column so Close stays in the panel', () => {
     const title = 'A'.repeat(60);
     render(

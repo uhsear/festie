@@ -46,7 +46,7 @@ function em(n: number): string {
 type Decl = readonly [name: string, value: string];
 
 /** Palette = `Colors` with plain string values, so alternate palettes (Daylight) fit. */
-export type Palette = { [K in keyof Colors]: { [P in keyof Colors[K]]: string } };
+export type Palette = { [K in keyof Colors]: Colors[K] extends string ? string : { [P in keyof Colors[K]]: string } };
 
 /**
  * Every colour / colour-shadow declaration, in four groups that keep the
@@ -116,6 +116,8 @@ function paletteGroups(c: Palette) {
   rest.push(['--color-overlay-3', c.overlay[3]]);
   rest.push(['--color-overlay-4', c.overlay[4]]);
   rest.push(['--color-overlay-5', c.overlay[5]]);
+
+  rest.push(['--color-scrim', c.scrim]);
 
   // ── Shade scale (black at increasing opacity) ──────────────────────────────
   rest.push(['--color-shade-1', c.shade[1]]);

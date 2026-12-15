@@ -127,6 +127,7 @@
   --color-overlay-3: rgba(255, 255, 255, 0.06);
   --color-overlay-4: rgba(255, 255, 255, 0.08);
   --color-overlay-5: rgba(255, 255, 255, 0.1);
+  --color-scrim: rgba(0, 0, 0, 0.6);
   --color-shade-1: rgba(0, 0, 0, 0.04);
   --color-shade-2: rgba(0, 0, 0, 0.06);
   --color-shade-3: rgba(0, 0, 0, 0.08);
@@ -183,7 +184,7 @@
   --color-confidence-dark: #a8a8c0;
   --color-delivery-local: #8787a8;
   --color-delivery-sent: #22c55e;
-  --color-delivery-failed: #ffb020;
+  --color-delivery-failed: #ff3366;
 }
 
 /* Daylight (high-contrast light theme for direct sun): the same colour
@@ -237,6 +238,7 @@
   --color-overlay-3: rgba(0, 0, 0, 0.06);
   --color-overlay-4: rgba(0, 0, 0, 0.08);
   --color-overlay-5: rgba(0, 0, 0, 0.1);
+  --color-scrim: rgba(0, 0, 0, 0.6);
   --color-shade-1: rgba(0, 0, 0, 0.04);
   --color-shade-2: rgba(0, 0, 0, 0.06);
   --color-shade-3: rgba(0, 0, 0, 0.08);
@@ -293,5 +295,5 @@
   --color-confidence-dark: #2e2e44;
   --color-delivery-local: #45455c;
   --color-delivery-sent: #0e5c25;
-  --color-delivery-failed: #6b4100;
+  --color-delivery-failed: #a8002a;
 }

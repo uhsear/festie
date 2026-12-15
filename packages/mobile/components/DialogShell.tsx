@@ -58,7 +58,7 @@ const useStyles = makeStyles((t) => ({
   },
   scrim: {
     flex: 1,
-    backgroundColor: t.colors.shade[10],
+    backgroundColor: t.colors.scrim,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: t.spacing[5],
