@@ -224,7 +224,7 @@ export default function AdminCrews() {
         placeholder="Search by crew name, creator or invite code…"
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
-        className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+        className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
       />
 
       {filteredCrews.length === 0 ? (
@@ -265,7 +265,7 @@ export default function AdminCrews() {
                       type="button"
                       onClick={() => handleDelete(crew.id)}
                       aria-label={`Delete ${crew.name}`}
-                      className="text-xs px-3 py-1.5 min-h-11 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors"
+                      className="text-xs px-3 py-1.5 min-h-11 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors"
                     >
                       Delete
                     </button>
@@ -346,7 +346,7 @@ export default function AdminCrews() {
                                 <button
                                   onClick={() => setRemoveTarget({ crewId: crew.id, member: m })}
                                   aria-label={`Remove ${m.username || m.userId} from ${crew.name}`}
-                                  className="ml-auto inline-flex items-center min-h-11 px-3 rounded-md bg-accent-coral/20 text-accent-coral hover:bg-accent-coral/30 transition-colors"
+                                  className="ml-auto inline-flex items-center min-h-11 px-3 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors"
                                 >
                                   Remove
                                 </button>

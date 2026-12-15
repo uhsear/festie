@@ -95,7 +95,7 @@ function ManagePageInner() {
                     // The next organization may not offer the open tab (Activity is owner-only).
                     setSection('festivals');
                   }}
-                  className="min-h-11 rounded-xl border border-glass-border bg-bg-card px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+                  className="min-h-11 rounded-xl border border-border-input bg-bg-card px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
                 >
                   {organizations.map((o) => (
                     <option key={o.id} value={o.id}>

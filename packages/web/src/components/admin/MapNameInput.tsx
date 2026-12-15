@@ -16,7 +16,7 @@ export default function MapNameInput({ label, value, onCommit }: { label: string
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur();
       }}
-      className="flex-1 min-w-0 px-2 py-1 rounded-md bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+      className="flex-1 min-w-0 px-2 py-1 rounded-md bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
     />
   );
 }

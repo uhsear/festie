@@ -424,7 +424,7 @@ export default function FestivalEditForm({
         aria-label="B2B separator"
         value={formData.b2bSeparator || ''}
         onChange={(e) => handleSeparator(e.target.value)}
-        className="px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+        className="px-4 py-2 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
       />
       <span>Joins B2B artist names, for example b2b, vs or &amp;.</span>
     </label>
@@ -451,7 +451,7 @@ export default function FestivalEditForm({
             disabled={identityLocked}
             aria-describedby={identityLocked ? 'festival-identity-locked' : undefined}
             aria-invalid={nameIssues.length ? true : undefined}
-            className={`w-full px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua ${nameIssues.length ? ERROR_RING : ''}`}
+            className={`w-full px-4 py-2 rounded-xl bg-bg-primary border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua ${nameIssues.length ? ERROR_RING : ''}`}
           />
           {nameIssues.map((m, i) => (
             <p key={i} className="mt-1 text-xs text-text-danger">
@@ -471,7 +471,7 @@ export default function FestivalEditForm({
             onChange={(e) => setFormData({ ...formData, location: e.target.value })}
             disabled={identityLocked}
             aria-describedby={identityLocked ? 'festival-identity-locked' : undefined}
-            className="w-full px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className="w-full px-4 py-2 rounded-xl bg-bg-primary border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
           />
           {venueGuessed && (
             <p role="status" className="mt-1 text-xs text-accent-amber">
@@ -493,7 +493,7 @@ export default function FestivalEditForm({
             aria-label="Festival time zone"
             value={formData.timeZone || ''}
             onChange={(e) => setFormData({ ...formData, timeZone: e.target.value || null })}
-            className="px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className="px-4 py-2 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
           >
             <option value="" disabled>
               Choose a time zone…
@@ -542,7 +542,7 @@ export default function FestivalEditForm({
               id="festival-series"
               value={newSeries ? NEW_SERIES : formData.seriesId || ''}
               onChange={(e) => handleSeriesSelect(e.target.value)}
-              className="px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+              className="px-4 py-2 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
             >
               <option value="">No series</option>
               {seriesOptions.map((id) => (
@@ -560,7 +560,7 @@ export default function FestivalEditForm({
               aria-label="New series id"
               value={formData.seriesId || ''}
               onChange={(e) => setFormData({ ...formData, seriesId: slugifySeriesInput(e.target.value) || null })}
-              className="px-4 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+              className="px-4 py-2 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
             />
           )}
           {siblings.length > 0 && <span>Also in this series: {siblings.map((s) => s.name).join(', ')}</span>}
@@ -594,7 +594,7 @@ export default function FestivalEditForm({
                     aria-invalid={stageIssues.length ? true : undefined}
                     value={stage.name}
                     onChange={(e) => handleStageName(i, e.target.value)}
-                    className={`flex-1 min-w-0 px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua ${stageIssues.length ? ERROR_RING : ''}`}
+                    className={`flex-1 min-w-0 px-3 py-2 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua ${stageIssues.length ? ERROR_RING : ''}`}
                   />
                   <input
                     type="color"
@@ -652,7 +652,7 @@ export default function FestivalEditForm({
           aria-label="Filter by artist or stage"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="mb-3 w-full px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+          className="mb-3 w-full px-3 py-2 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
         />
         {selected.size > 0 && (
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-bg-primary/60 border border-glass-border p-2 text-sm text-text-primary">
@@ -665,7 +665,7 @@ export default function FestivalEditForm({
               max={720}
               value={shiftMinutes}
               onChange={(e) => setShiftMinutes(e.target.value)}
-              className="w-24 px-2 py-1 min-h-11 rounded bg-bg-primary border border-glass-border text-sm"
+              className="w-24 px-2 py-1 min-h-11 rounded bg-bg-primary border border-border-input text-sm"
             />
             <button
               type="button"
