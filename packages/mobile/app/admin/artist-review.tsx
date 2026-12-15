@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, RefreshControl, Linking } from 'react-native';
+import { View, Text, FlatList, RefreshControl, Linking } from 'react-native';
+import AppPressable from '../../components/AppPressable';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -18,7 +19,7 @@ import { isHttpsUrl, isSafeExternalUrl } from '@festie/shared/utils';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
-import { ConfirmDialog, LabeledTextInput, useNoticeScroll, useReauthPrompt } from '../../components/admin';
+import { ConfirmDialog, LabeledTextInput, PromptDialog, useNoticeScroll, useReauthPrompt } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -42,14 +43,14 @@ const LINK_TARGET = { minHeight: 44, justifyContent: 'center' } as const;
 function ExternalLink({ url, style }: { url: string; style: object }) {
   if (!isSafeExternalUrl(url)) return <Text style={style}>{url}</Text>;
   return (
-    <TouchableOpacity
+    <AppPressable
       onPress={() => void Linking.openURL(url)}
       style={LINK_TARGET}
       accessibilityRole="link"
       accessibilityLabel={`Open ${url}`}
     >
       <Text style={style}>{url}</Text>
-    </TouchableOpacity>
+    </AppPressable>
   );
 }
 
@@ -72,7 +73,6 @@ export default function AdminArtistReviewScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState<Record<string, number>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});
-  const [notes, setNotes] = useState<Record<string, string>>({});
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
@@ -121,7 +121,7 @@ export default function AdminArtistReviewScreen() {
     setRefreshing(false);
   };
 
-  const run = async () => {
+  const run = async (rejectNote?: string) => {
     if (!pending) return;
     const action = pending;
     setPending(null);
@@ -137,7 +137,7 @@ export default function AdminArtistReviewScreen() {
           text: `Applied to ${item.artistName}. ${result.festivalsUpdated} ${result.festivalsUpdated === 1 ? 'festival' : 'festivals'} updated.`,
         });
       } else {
-        await rejectArtistReview(item.id, notes[item.id]?.trim() || undefined);
+        await rejectArtistReview(item.id, rejectNote || undefined);
         setNotice({ text: `Rejected ${item.artistName}.` });
       }
       await load();
@@ -195,7 +195,7 @@ export default function AdminArtistReviewScreen() {
         ref={listRef}
         data={items}
         keyExtractor={(i) => i.id}
-        extraData={[selected, typed, notes, busy]}
+        extraData={[selected, typed, busy]}
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[6]) }]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
@@ -212,21 +212,21 @@ export default function AdminArtistReviewScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <Text style={styles.coverage}>{`Artist review (${total})`}</Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={() => router.push('/admin/artists')}
               style={styles.secondaryBtn}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel="Open the Artists screen"
+              accessibilityLabel="Open Artists"
             >
               <Text style={styles.secondaryBtnText}>Open Artists</Text>
-            </TouchableOpacity>
+            </AppPressable>
             {loadError ? (
               <View style={styles.toolbar}>
                 <Text style={styles.noticeError} accessibilityRole="alert">{"Couldn't refresh the list."}</Text>
-                <TouchableOpacity onPress={() => void load()} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Try again">
+                <AppPressable onPress={() => void load()} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Try again">
                   <Text style={styles.secondaryBtnText}>Try again</Text>
-                </TouchableOpacity>
+                </AppPressable>
               </View>
             ) : null}
             {notice ? (
@@ -250,7 +250,7 @@ export default function AdminArtistReviewScreen() {
         ListFooterComponent={
           total > PAGE_SIZE ? (
             <View style={styles.toolbar}>
-              <TouchableOpacity
+              <AppPressable
                 onPress={() => goToPage(Math.max(0, offset - PAGE_SIZE))}
                 disabled={offset === 0 || busy || paging}
                 style={[styles.secondaryBtn, offset === 0 || busy || paging ? styles.btnDisabled : null]}
@@ -258,13 +258,13 @@ export default function AdminArtistReviewScreen() {
                 accessibilityLabel="Previous page"
               >
                 <Text style={styles.secondaryBtnText}>Previous</Text>
-              </TouchableOpacity>
+              </AppPressable>
               {paging ? (
                 <Text style={styles.emptyHint} accessibilityRole="progressbar" accessibilityLabel="Loading the page">Loading…</Text>
               ) : (
                 <Text style={styles.emptyHint}>{`${offset + 1} to ${offset + items.length} of ${total}`}</Text>
               )}
-              <TouchableOpacity
+              <AppPressable
                 onPress={() => goToPage(offset + PAGE_SIZE)}
                 disabled={offset + items.length >= total || busy || paging}
                 style={[styles.secondaryBtn, offset + items.length >= total || busy || paging ? styles.btnDisabled : null]}
@@ -272,7 +272,7 @@ export default function AdminArtistReviewScreen() {
                 accessibilityLabel="Next page"
               >
                 <Text style={styles.secondaryBtnText}>Next</Text>
-              </TouchableOpacity>
+              </AppPressable>
             </View>
           ) : undefined
         }
@@ -300,7 +300,7 @@ export default function AdminArtistReviewScreen() {
               {item.candidates.map((candidate, i) => (
                 <View key={`${candidate.spotifyUrl}-${i}`} style={styles.candidate}>
                   {needsLink ? (
-                    <TouchableOpacity
+                    <AppPressable
                       onPress={() => {
                         setSelected((s) => ({ ...s, [item.id]: i }));
                         setTyped((s) => ({ ...s, [item.id]: '' }));
@@ -308,11 +308,11 @@ export default function AdminArtistReviewScreen() {
                       style={styles.radioRow}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: !typedUrl && index === i }}
-                      accessibilityLabel={`Use candidate ${i + 1} for ${item.artistName}`}
+                      accessibilityLabel={`${candidate.confidence} confidence. Use candidate ${i + 1} for ${item.artistName}${candidate.spotifyUrl ? `, ${candidate.spotifyUrl}` : ''}`}
                     >
                       <View style={[styles.radio, !typedUrl && index === i ? styles.radioOn : null]} />
                       <Text style={styles.statusText}>{`${candidate.confidence} confidence`}</Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                   ) : (
                     <Text style={styles.statusText}>{`${candidate.confidence} confidence`}</Text>
                   )}
@@ -337,16 +337,8 @@ export default function AdminArtistReviewScreen() {
                   error={badTyped ? 'Type a link that starts with https://.' : null}
                 />
               ) : null}
-              <LabeledTextInput
-                label={`Reject note for ${item.artistName} (optional)`}
-                value={notes[item.id] ?? ''}
-                onChangeText={(text) => setNotes((s) => ({ ...s, [item.id]: text }))}
-                placeholder="Reject note (optional)"
-                maxLength={500}
-                editable={!busy}
-              />
               <View style={styles.toolbar}>
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => setPending({ kind: 'approve', item, candidateIndex: index, ...(typedUrl ? { url: typedUrl } : {}) })}
                   disabled={!canApprove}
                   style={[styles.secondaryBtn, !canApprove ? styles.btnDisabled : null]}
@@ -356,8 +348,8 @@ export default function AdminArtistReviewScreen() {
                   accessibilityState={{ disabled: !canApprove }}
                 >
                   <Text style={styles.secondaryBtnText}>Approve</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                </AppPressable>
+                <AppPressable
                   onPress={() => setPending({ kind: 'reject', item })}
                   disabled={busy}
                   style={[styles.secondaryBtn, busy ? styles.btnDisabled : null]}
@@ -367,7 +359,7 @@ export default function AdminArtistReviewScreen() {
                   accessibilityState={{ disabled: busy }}
                 >
                   <Text style={styles.secondaryBtnText}>Reject</Text>
-                </TouchableOpacity>
+                </AppPressable>
               </View>
             </View>
           );
@@ -375,19 +367,28 @@ export default function AdminArtistReviewScreen() {
       />
 
       <ConfirmDialog
-        visible={pending !== null}
+        visible={pending !== null && pending.kind !== 'reject'}
         title={pending ? `${pending.kind === 'approve' ? (merging ? 'Merge' : 'Approve') : 'Reject'} ${pendingItem?.artistName}?` : ''}
         message={
-          pending?.kind === 'reject'
-            ? 'The proposal leaves the queue. Nothing changes on the artist.'
-            : merging
-              ? `This merges ${pendingItem?.merge?.loserName ?? 'the artist'} into ${pendingItem?.merge?.survivorName ?? 'the one that holds the link'}, on ${pendingItem?.festivalCount ?? 0} ${pendingItem?.festivalCount === 1 ? 'festival' : 'festivals'}, past ones too. It cannot be undone. You will be asked for your password.`
-              : 'This changes the artist on every festival that lists it, past ones too.'
+          merging
+            ? `This merges ${pendingItem?.merge?.loserName ?? 'the artist'} into ${pendingItem?.merge?.survivorName ?? 'the one that holds the link'}, on ${pendingItem?.festivalCount ?? 0} ${pendingItem?.festivalCount === 1 ? 'festival' : 'festivals'}, past ones too. It cannot be undone. You will be asked for your password.`
+            : 'This changes the artist on every festival that lists it, past ones too.'
         }
-        confirmLabel={pending?.kind === 'reject' ? 'Reject' : merging ? 'Merge' : 'Approve'}
-        destructive={pending?.kind === 'reject' || merging}
+        confirmLabel={merging ? 'Merge' : 'Approve'}
+        destructive={merging}
         onCancel={() => setPending(null)}
         onConfirm={() => void run()}
+      />
+      <PromptDialog
+        visible={pending?.kind === 'reject'}
+        title={pendingItem ? `Reject ${pendingItem.artistName}?` : ''}
+        message="The proposal leaves the queue. Nothing changes on the artist."
+        label="Reject note (optional)"
+        placeholder="Why is it rejected?"
+        confirmLabel="Reject"
+        destructive
+        onCancel={() => setPending(null)}
+        onConfirm={(note) => void run(note)}
       />
       {reauthDialog}
     </View>

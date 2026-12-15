@@ -94,6 +94,8 @@ const FIELD_LABEL: Record<string, string> = {
   endTime: 'End',
   link: 'Link',
 };
+/** Import history rows shown before "Show all". */
+const HISTORY_PAGE = 10;
 const dateTime = (iso: string) => new Date(iso).toLocaleString();
 const errMessage = (err: unknown, fallback: string) => mapErrorToUserMessage(err, fallback);
 // The server limit counts bytes, so multi-byte text is measured as the server sees it.
@@ -153,6 +155,7 @@ export default function LineupImportScreen() {
   const recipients = announceCount?.recipients ?? null;
   const [historyState, setHistoryState] = useState<'loading' | 'error' | 'ready'>('loading');
   const [showAllMissing, setShowAllMissing] = useState(false);
+  const [showAllHistory, setShowAllHistory] = useState(false);
   const [discardVisible, setDiscardVisible] = useState(false);
   const [undoTarget, setUndoTarget] = useState<LineupImportHistoryItem | null>(null);
   const [announceVisible, setAnnounceVisible] = useState(false);
@@ -410,7 +413,7 @@ export default function LineupImportScreen() {
         say('The lineup changed since your preview. Check the rows again.', true);
       }
     } catch (err: unknown) {
-      say(errMessage(err, 'Import failed.'), true);
+      say(errMessage(err, "Couldn't import the lineup. Try again."), true);
     } finally {
       setWorking(false);
     }
@@ -438,12 +441,12 @@ export default function LineupImportScreen() {
 
   const handleShare = useCallback(async () => {
     if (!result) return;
-    await shareCsv('import', () => buildResultCsv(result), 'Could not share the result file.');
+    await shareCsv('import', () => buildResultCsv(result), "Couldn't share the result file. Try again.");
   }, [result, shareCsv]);
 
   const handleExport = useCallback(async () => {
     if (!festivalId) return;
-    await shareCsv('lineup', () => lineupImportApi.exportCsv(festivalId), 'Could not export the lineup.');
+    await shareCsv('lineup', () => lineupImportApi.exportCsv(festivalId), "Couldn't export the lineup. Try again.");
   }, [festivalId, shareCsv]);
 
   const handleAgain = useCallback(() => {
@@ -476,7 +479,7 @@ export default function LineupImportScreen() {
       );
       void loadSide();
     } catch (err: unknown) {
-      say(errMessage(err, 'Undo failed.'), true);
+      say(errMessage(err, "Couldn't undo the import. Try again."), true);
     } finally {
       setWorking(false);
     }
@@ -491,7 +494,7 @@ export default function LineupImportScreen() {
       say(`Announcement queued for ${res.recipients} people.`);
       void loadSide();
     } catch (err: unknown) {
-      say(errMessage(err, 'Announcement failed.'), true);
+      say(errMessage(err, "Couldn't send the announcement. Try again."), true);
     } finally {
       setWorking(false);
     }
@@ -863,12 +866,12 @@ export default function LineupImportScreen() {
       {historyState === 'loading' ? <Text style={styles.helpNote}>Loading import history…</Text> : null}
       {historyState === 'error' ? (
         <View style={styles.card}>
-          <Text style={styles.errorLine}>Could not load import history.</Text>
+          <Text style={styles.errorLine}>Couldn't load the import history. Try again.</Text>
           <Button label="Retry" size="sm" variant="secondary" onPress={() => void loadSide()} />
         </View>
       ) : null}
       {historyState === 'ready' && history.length === 0 ? <Text style={styles.helpNote}>No imports yet.</Text> : null}
-      {history.map((h) => (
+      {(showAllHistory ? history : history.slice(0, HISTORY_PAGE)).map((h) => (
         <View key={h.id} style={styles.card}>
           <Text style={styles.previewArtist}>
             {dateTime(h.createdAt)}
@@ -884,6 +887,7 @@ export default function LineupImportScreen() {
           {h.canUndo ? (
             <Button
               label="Undo import"
+              accessibilityLabel={`Undo import from ${dateTime(h.createdAt)}`}
               size="sm"
               variant="secondary"
               onPress={() => setUndoTarget(h)}
@@ -892,6 +896,9 @@ export default function LineupImportScreen() {
           ) : null}
         </View>
       ))}
+      {!showAllHistory && history.length > HISTORY_PAGE ? (
+        <Button label={`Show all ${history.length}`} size="sm" variant="secondary" onPress={() => setShowAllHistory(true)} />
+      ) : null}
       {undoKept.length > 0 ? (
         <View style={styles.card}>
           {undoKept.map((k) => (
@@ -1115,7 +1122,7 @@ export default function LineupImportScreen() {
         }}
       />
 
-      <Stack.Screen options={{ headerShown: true, title: 'Import lineup' }} />
+      <Stack.Screen options={{ headerShown: true, title: festivalName ? `Import: ${festivalName}` : 'Import lineup' }} />
     </View>
   );
 }

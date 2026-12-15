@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from '../../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { isHttpsUrl, SITEPLAN_CORNER_COUNT, type MapSiteplan } from '@festie/shared/utils';
 import SectionLabel from '../../SectionLabel';
@@ -61,7 +62,7 @@ export default function SitePlanSection({
           Upload the organizer’s site-plan image (PNG, JPEG or WebP, up to 10 MB), or paste an https link. Then mark
           the four corners: top-left, top-right, bottom-right, bottom-left. Got a PDF? Save the page as a PNG first.
         </Text>
-        <TouchableOpacity
+        <AppPressable
           onPress={() => void pickAndUploadSiteplan()}
           disabled={uploading}
           style={[styles.armBtn, styles.zoneStartBtn, uploading ? styles.btnDisabled : null]}
@@ -70,7 +71,7 @@ export default function SitePlanSection({
           accessibilityLabel="Upload a site-plan image"
         >
           <Text style={styles.armBtnText}>{uploading ? 'Uploading…' : 'Upload image'}</Text>
-        </TouchableOpacity>
+        </AppPressable>
         {uploadNote ? (
           <Text style={uploadNote.error ? styles.formError : styles.emptyHint} accessibilityLiveRegion="polite">
             {uploadNote.text}
@@ -94,7 +95,7 @@ export default function SitePlanSection({
             <Text style={styles.zonePointCount}>
               {draftCorners.length}/{SITEPLAN_CORNER_COUNT} corners
             </Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={undoCorner}
               disabled={draftCorners.length === 0}
               style={[styles.zoneBtn, draftCorners.length === 0 ? styles.btnDisabled : null]}
@@ -103,8 +104,8 @@ export default function SitePlanSection({
               accessibilityLabel="Undo last corner"
             >
               <Text style={styles.zoneBtnText}>Undo</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+            </AppPressable>
+            <AppPressable
               onPress={applySiteplanCorners}
               disabled={draftCorners.length !== SITEPLAN_CORNER_COUNT || !isHttpsUrl(siteplanUrl)}
               style={[
@@ -118,8 +119,8 @@ export default function SitePlanSection({
               accessibilityLabel="Apply the four corners"
             >
               <Text style={styles.zoneBtnPrimaryText}>Apply</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+            </AppPressable>
+            <AppPressable
               onPress={cancelSiteplanCorners}
               style={styles.zoneBtnDanger}
               activeOpacity={0.7}
@@ -127,10 +128,10 @@ export default function SitePlanSection({
               accessibilityLabel="Cancel placing corners"
             >
               <Text style={styles.zoneBtnDangerText}>Cancel</Text>
-            </TouchableOpacity>
+            </AppPressable>
           </View>
         ) : (
-          <TouchableOpacity
+          <AppPressable
             onPress={startSiteplanCorners}
             disabled={!isHttpsUrl(siteplanUrl)}
             style={[styles.armBtn, styles.zoneStartBtn, !isHttpsUrl(siteplanUrl) ? styles.btnDisabled : null]}
@@ -139,7 +140,7 @@ export default function SitePlanSection({
             accessibilityLabel={committedSiteplan ? 'Re-place site-plan corners' : 'Set site-plan corners'}
           >
             <Text style={styles.armBtnText}>{committedSiteplan ? 'Re-place corners' : 'Set corners'}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         )}
         {isPlacingSiteplan && draftCorners.length < SITEPLAN_CORNER_COUNT ? (
           <CoordinateField label="Add corner by coordinates" onApply={applyCoordinate} />
@@ -153,7 +154,7 @@ export default function SitePlanSection({
               {SITEPLAN_OPACITY_PRESETS.map((op) => {
                 const selected = Math.round(siteplanOpacity * 100) === Math.round(op * 100);
                 return (
-                  <TouchableOpacity
+                  <AppPressable
                     key={op}
                     onPress={() => onSiteplanOpacityChange(op)}
                     style={[styles.opacityChip, selected ? styles.opacityChipOn : null]}
@@ -165,7 +166,7 @@ export default function SitePlanSection({
                     <Text style={[styles.opacityChipText, selected ? styles.opacityChipTextOn : null]}>
                       {Math.round(op * 100)}%
                     </Text>
-                  </TouchableOpacity>
+                  </AppPressable>
                 );
               })}
             </View>
@@ -178,7 +179,7 @@ export default function SitePlanSection({
               <Text style={styles.placedLabel} numberOfLines={1}>
                 Overlay set ({SITEPLAN_CORNER_COUNT} corners)
               </Text>
-              <TouchableOpacity
+              <AppPressable
                 onPress={removeSiteplanOverlay}
                 style={styles.miniBtn}
                 activeOpacity={0.7}
@@ -186,7 +187,7 @@ export default function SitePlanSection({
                 accessibilityLabel="Remove site-plan overlay"
               >
                 <Ionicons name="close" size={t.iconSize.sm} color={t.colors.accent.coral} />
-              </TouchableOpacity>
+              </AppPressable>
             </View>
           </View>
         ) : null}

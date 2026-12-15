@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, FlatList, TextInput, TouchableOpacity, RefreshControl, Linking } from 'react-native';
+import { View, Text, FlatList, TextInput, RefreshControl, Linking } from 'react-native';
+import AppPressable from '../../components/AppPressable';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -19,6 +20,7 @@ import {
 import type { AdminArtistRow, ArtistDraft } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
+import NoticeBanner from '../../components/admin/NoticeBanner';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -68,6 +70,9 @@ export default function AdminArtistsScreen() {
   // Key of the running request: 'save:<id>', 'verify:<id>' or 'stale'.
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // Per-row result, so a save deep in the list is visible next to its buttons (the notice sits in the header).
+  const [rowNote, setRowNote] = useState<{ id: string; text: string } | null>(null);
+  const dismissNotice = useCallback(() => setNotice(null), []);
   const listRef = useNoticeScroll<FlatList<AdminArtistRow>>(notice, { keepPosition: true });
 
   // Each load takes a number. A reply that arrives after a newer load started is dropped.
@@ -134,10 +139,12 @@ export default function AdminArtistsScreen() {
     setAsked((s) => new Set(s).add(artist.id));
     setBusy(`save:${artist.id}`);
     setNotice(null);
+    setRowNote(null);
     try {
       const saved = await updateArtist(artist.id, artist.updatedAt, artistDraftChanges(artist, draftOf(artist)));
       replaceArtist(artist.id, { ...artist, ...saved.artist });
       setNotice({ text: `Saved ${artist.name}.` });
+      setRowNote({ id: artist.id, text: 'Saved' });
     } catch (err) {
       const current = changedArtistFrom(err);
       if (current) {
@@ -162,10 +169,12 @@ export default function AdminArtistsScreen() {
   const verify = async (artist: AdminArtistRow) => {
     setBusy(`verify:${artist.id}`);
     setNotice(null);
+    setRowNote(null);
     try {
       const done = await verifyArtist(artist.id);
       replaceArtist(artist.id, { ...artist, ...done });
       setNotice({ text: `Verified ${artist.name}.` });
+      setRowNote({ id: artist.id, text: 'Verified' });
     } catch (err) {
       setNotice({ text: mapErrorToUserMessage(err, "Couldn't verify. Try again."), error: true });
     } finally {
@@ -204,7 +213,7 @@ export default function AdminArtistsScreen() {
             { label: 'Unverified', active: unverifiedOnly, toggle: () => setUnverifiedOnly((v) => !v) },
           ] as const
         ).map(({ label, active, toggle }) => (
-          <TouchableOpacity
+          <AppPressable
             key={label}
             onPress={toggle}
             style={[styles.chip, active ? styles.chipActive : null]}
@@ -213,14 +222,14 @@ export default function AdminArtistsScreen() {
             accessibilityState={{ selected: active }}
           >
             <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{label}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         ))}
       </View>
       {scope === 'all' && searching && !loading ? (
         <Text style={styles.emptyHint} accessibilityLiveRegion="polite">Searching…</Text>
       ) : null}
       <View style={styles.toolbar}>
-        <TouchableOpacity
+        <AppPressable
           onPress={() => router.push('/admin/artist-review')}
           style={styles.secondaryBtn}
           activeOpacity={0.7}
@@ -228,9 +237,9 @@ export default function AdminArtistsScreen() {
           accessibilityLabel="Open Artist review"
         >
           <Text style={styles.secondaryBtnText}>Open Artist review</Text>
-        </TouchableOpacity>
+        </AppPressable>
         {organizerPlatform ? (
-          <TouchableOpacity
+          <AppPressable
             onPress={() => router.push('/admin/artist-suggestions')}
             style={styles.secondaryBtn}
             activeOpacity={0.7}
@@ -238,9 +247,9 @@ export default function AdminArtistsScreen() {
             accessibilityLabel="Open Artist suggestions"
           >
             <Text style={styles.secondaryBtnText}>Open Artist suggestions</Text>
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
-        <TouchableOpacity
+        <AppPressable
           onPress={() => void refreshStale()}
           disabled={busy !== null}
           style={[styles.secondaryBtn, busy !== null ? styles.btnDisabled : null]}
@@ -250,25 +259,17 @@ export default function AdminArtistsScreen() {
           accessibilityState={{ busy: busy === 'stale', disabled: busy !== null }}
         >
           <Text style={styles.secondaryBtnText}>{busy === 'stale' ? 'Refreshing…' : 'Refresh old Spotify data'}</Text>
-        </TouchableOpacity>
+        </AppPressable>
       </View>
       {loadError && artists.length > 0 ? (
         <View style={styles.toolbar}>
           <Text style={[styles.noticeText, styles.noticeError]} accessibilityRole="alert">{"Couldn't refresh the list."}</Text>
-          <TouchableOpacity onPress={() => void load()} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Try again">
+          <AppPressable onPress={() => void load()} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Try again">
             <Text style={styles.secondaryBtnText}>Try again</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       ) : null}
-      {notice ? (
-        <Text
-          style={[styles.noticeText, notice.error ? styles.noticeError : null]}
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-        >
-          {notice.text}
-        </Text>
-      ) : null}
+      {notice ? <NoticeBanner notice={notice} onDismiss={dismissNotice} /> : null}
     </View>
   );
 
@@ -348,7 +349,7 @@ export default function AdminArtistsScreen() {
           const changed = artistDraftHasChanges(artist, draft);
           return (
             <View style={styles.card}>
-              <TouchableOpacity
+              <AppPressable
                 onPress={() => {
                   setOpenId(open ? null : artist.id);
                   if (open) setMergeId(null);
@@ -364,7 +365,7 @@ export default function AdminArtistsScreen() {
                   {links.length === 0 ? 'No links' : links.map(([platform]) => platformLabel(platform)).join(', ')}
                   {artist.alsoOn > 0 ? ` · Also on ${artist.alsoOn} ${artist.alsoOn === 1 ? 'festival' : 'festivals'}` : ''}
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
 
               {open ? (
                 <View style={styles.artistBlock}>
@@ -373,18 +374,18 @@ export default function AdminArtistsScreen() {
                     return (
                       <View key={platform} style={styles.statusRow}>
                         {isSafeExternalUrl(url) ? (
-                          <TouchableOpacity
+                          <AppPressable
                             onPress={() => void Linking.openURL(url)}
                             style={styles.linkTarget}
                             accessibilityRole="link"
                             accessibilityLabel={`Open ${artist.name} on ${platformLabel(platform)}`}
                           >
                             <Text style={[styles.linkText, removed ? styles.struck : null]}>{platformLabel(platform)}</Text>
-                          </TouchableOpacity>
+                          </AppPressable>
                         ) : (
                           <Text style={styles.statusText}>{platformLabel(platform)}</Text>
                         )}
-                        <TouchableOpacity
+                        <AppPressable
                           onPress={() =>
                             patchDraft(artist, {
                               removed: removed ? draft.removed.filter((p) => p !== platform) : [...draft.removed, platform],
@@ -395,7 +396,7 @@ export default function AdminArtistsScreen() {
                           accessibilityLabel={`${removed ? 'Keep' : 'Remove'} ${platformLabel(platform)} link for ${artist.name}`}
                         >
                           <Text style={styles.linkText}>{removed ? 'Keep' : 'Remove'}</Text>
-                        </TouchableOpacity>
+                        </AppPressable>
                       </View>
                     );
                   })}
@@ -440,7 +441,7 @@ export default function AdminArtistsScreen() {
                     />
                   ) : null}
                   <View style={styles.toolbar}>
-                    <TouchableOpacity
+                    <AppPressable
                       onPress={() => requestSave(artist)}
                       disabled={busy !== null || !changed}
                       style={[styles.secondaryBtn, busy !== null || !changed ? styles.btnDisabled : null]}
@@ -450,8 +451,8 @@ export default function AdminArtistsScreen() {
                       accessibilityState={{ busy: saving, disabled: busy !== null || !changed }}
                     >
                       <Text style={styles.secondaryBtnText}>{saving ? 'Saving…' : 'Save'}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
+                    </AppPressable>
+                    <AppPressable
                       onPress={() => setMergeId(artist.id)}
                       disabled={busy !== null || mergeId === artist.id}
                       style={[styles.secondaryBtn, busy !== null || mergeId === artist.id ? styles.btnDisabled : null]}
@@ -460,9 +461,9 @@ export default function AdminArtistsScreen() {
                       accessibilityLabel={`Merge ${artist.name} into another artist`}
                     >
                       <Text style={styles.secondaryBtnText}>Merge into…</Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                     {artist.verified === false ? (
-                      <TouchableOpacity
+                      <AppPressable
                         onPress={() => void verify(artist)}
                         disabled={busy !== null}
                         style={[styles.secondaryBtn, busy !== null ? styles.btnDisabled : null]}
@@ -472,9 +473,10 @@ export default function AdminArtistsScreen() {
                         accessibilityState={{ busy: busy === `verify:${artist.id}`, disabled: busy !== null }}
                       >
                         <Text style={styles.secondaryBtnText}>{busy === `verify:${artist.id}` ? 'Verifying…' : 'Verify'}</Text>
-                      </TouchableOpacity>
+                      </AppPressable>
                     ) : null}
                   </View>
+                  {rowNote?.id === artist.id ? <Text style={styles.statusText}>{rowNote.text}</Text> : null}
                 </View>
               ) : null}
             </View>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, Text, FlatList, RefreshControl } from 'react-native';
+import AppPressable from '../../components/AppPressable';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -47,6 +48,7 @@ export default function AdminArtistSuggestionsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
+  const [rejectError, setRejectError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const listRef = useNoticeScroll<FlatList<ArtistSuggestion>>(notice);
 
@@ -82,11 +84,13 @@ export default function AdminArtistSuggestionsScreen() {
   };
 
   const decide = async (note?: string) => {
-    if (!action) return;
+    if (!action || busy) return;
     const { kind, suggestion } = action;
-    setAction(null);
+    // The reject dialog stays open until the request succeeds, so a failure keeps the typed note.
+    if (kind === 'accept') setAction(null);
     setBusy(true);
     setNotice(null);
+    setRejectError(null);
     try {
       const result = await decideArtistSuggestion(suggestion.id, kind, kind === 'reject' ? note : undefined);
       setNotice({
@@ -97,8 +101,11 @@ export default function AdminArtistSuggestionsScreen() {
               : `Applied to ${artistTitle(suggestion.artist)} and ${plural(result.festivalsUpdated, 'festival')}.`
             : 'Rejected. The organization sees your note.',
       });
+      setAction(null);
     } catch (err) {
-      setNotice({ text: mapErrorToUserMessage(err, "Couldn't decide the suggestion. Reload the list and try again."), error: true });
+      const text = mapErrorToUserMessage(err, "Couldn't decide the suggestion. Reload the list and try again.");
+      if (kind === 'reject') setRejectError(text);
+      else setNotice({ text, error: true });
     } finally {
       await load();
       setBusy(false);
@@ -168,21 +175,21 @@ export default function AdminArtistSuggestionsScreen() {
             <Text style={styles.emptyHint}>
               Until you decide, every festival keeps the artist&apos;s current details. Accepting changes the artist everywhere it plays.
             </Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={() => router.push('/admin/artists')}
               style={styles.secondaryBtn}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel="Open the Artists screen"
+              accessibilityLabel="Open Artists"
             >
               <Text style={styles.secondaryBtnText}>Open Artists</Text>
-            </TouchableOpacity>
+            </AppPressable>
             {loadError ? (
               <View style={styles.toolbar}>
                 <Text style={styles.noticeError} accessibilityRole="alert">{"Couldn't refresh the list. These may be out of date."}</Text>
-                <TouchableOpacity onPress={() => void load()} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Try again">
+                <AppPressable onPress={() => void load()} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Try again">
                   <Text style={styles.secondaryBtnText}>Try again</Text>
-                </TouchableOpacity>
+                </AppPressable>
               </View>
             ) : null}
             {notice ? (
@@ -208,7 +215,7 @@ export default function AdminArtistSuggestionsScreen() {
               ))}
               {merged ? <Text style={styles.noticeError}>This artist was merged into another one. Reject the suggestion.</Text> : null}
               <View style={styles.toolbar}>
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => setAction({ kind: 'accept', suggestion: s })}
                   disabled={busy || merged}
                   style={[styles.secondaryBtn, busy || merged ? styles.btnDisabled : null]}
@@ -218,8 +225,8 @@ export default function AdminArtistSuggestionsScreen() {
                   accessibilityState={{ disabled: busy || merged }}
                 >
                   <Text style={styles.secondaryBtnText}>Accept</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                </AppPressable>
+                <AppPressable
                   onPress={() => setAction({ kind: 'reject', suggestion: s })}
                   disabled={busy}
                   style={[styles.secondaryBtn, styles.dangerBtn, busy ? styles.btnDisabled : null]}
@@ -229,7 +236,7 @@ export default function AdminArtistSuggestionsScreen() {
                   accessibilityState={{ disabled: busy }}
                 >
                   <Text style={[styles.secondaryBtnText, styles.dangerBtnText]}>Reject</Text>
-                </TouchableOpacity>
+                </AppPressable>
               </View>
             </View>
           );
@@ -251,13 +258,16 @@ export default function AdminArtistSuggestionsScreen() {
       <PromptDialog
         visible={action?.kind === 'reject'}
         title={target ? `Reject the change to ${artistTitle(target.artist)}?` : ''}
-        message="The organization reads your note, so write why."
+        message={rejectError ?? 'The organization reads your note, so write why.'}
         label="Reject note"
         placeholder="Why is it rejected?"
         confirmLabel="Reject"
         required
         destructive
-        onCancel={() => setAction(null)}
+        onCancel={() => {
+          setAction(null);
+          setRejectError(null);
+        }}
         onConfirm={(note) => void decide(note)}
       />
     </View>

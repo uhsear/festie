@@ -6,7 +6,7 @@ describe('mobile Artists screen has no Spotify picker', () => {
   const src = read('app/admin/festival-links.tsx');
 
   it('tells the editor that Find Spotify links is on the web', () => {
-    expect(src).toContain('Find Spotify links is on the web.');
+    expect(src).toContain('Find Spotify links on the web.');
   });
 
   it('verifies and merges here through the shared panel and keeps the Unverified filter', () => {

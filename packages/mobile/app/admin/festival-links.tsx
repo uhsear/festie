@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, RefreshControl, Linking, type ScrollViewInstance } from 'react-native';
+import { View, Text, FlatList, RefreshControl, Linking } from 'react-native';
+import AppPressable from '../../components/AppPressable';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  api,
   artistDraftChanges,
   artistDraftHasChanges,
   artistTitle,
@@ -20,6 +22,7 @@ import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
+import NoticeBanner from '../../components/admin/NoticeBanner';
 import { ArtistMergePanel, ConfirmDialog, LabeledTextInput, useNoticeScroll, useUnsavedGuard } from '../../components/admin';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
@@ -38,7 +41,7 @@ type Notice = { text: string; error?: boolean };
 
 const HEADER_TITLE = 'Artists';
 /** Mobile has no Spotify picker: the candidates and "None of these" are on the web Artists screen. */
-const PICK_ON_WEB = 'Find Spotify links is on the web.';
+const PICK_ON_WEB = 'Find Spotify links on the web.';
 
 type Show = 'all' | 'nolinks' | 'unverified';
 const SHOW_OPTIONS: { key: Show; label: string }[] = [
@@ -69,13 +72,19 @@ export default function FestivalArtistsScreen() {
   // Key of the running request: 'save:<artistId>' or 'verify:<artistId>'.
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const scrollRef = useNoticeScroll<ScrollViewInstance>(notice, { keepPosition: true });
+  // Per-row result, so a save deep in the list shows next to its buttons (the notice sits in the header).
+  const [rowNote, setRowNote] = useState<{ id: string; text: string } | null>(null);
+  const [festivalName, setFestivalName] = useState<string | null>(null);
+  const dismissNotice = useCallback(() => setNotice(null), []);
+  const scrollRef = useNoticeScroll<FlatList<AdminArtistRow>>(notice, { keepPosition: true });
 
   const load = useCallback(async () => {
     if (!festivalId) return;
     setLoadError(false);
     try {
       setArtists(await listFestivalArtists(festivalId));
+      // The name only labels the screen: a failed lookup leaves the plain title.
+      api.get<{ name?: string }>(`/admin/festivals/${festivalId}`).then((f) => setFestivalName(f.name || null), () => undefined);
     } catch {
       setLoadError(true);
     }
@@ -125,10 +134,12 @@ export default function FestivalArtistsScreen() {
     setAsked((s) => new Set(s).add(artist.id));
     setBusy(`save:${artist.id}`);
     setNotice(null);
+    setRowNote(null);
     try {
       const saved = await updateArtist(artist.id, artist.updatedAt, changes);
       replaceArtist(artist.id, { ...artist, ...saved.artist });
       setNotice({ text: `Saved ${artist.name}.` });
+      setRowNote({ id: artist.id, text: 'Saved' });
     } catch (err) {
       const current = changedArtistFrom(err);
       if (current) {
@@ -148,10 +159,12 @@ export default function FestivalArtistsScreen() {
   const verify = async (artist: AdminArtistRow) => {
     setBusy(`verify:${artist.id}`);
     setNotice(null);
+    setRowNote(null);
     try {
       const done = await verifyArtist(artist.id);
       replaceArtist(artist.id, { ...artist, ...done });
       setNotice({ text: `Verified ${artist.name}.` });
+      setRowNote({ id: artist.id, text: 'Verified' });
     } catch (err) {
       setNotice({ text: mapErrorToUserMessage(err, "Couldn't verify. Try again."), error: true });
     } finally {
@@ -215,8 +228,11 @@ export default function FestivalArtistsScreen() {
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: HEADER_TITLE, headerShown: true }} />
-      <ScrollView
+      <FlatList
         ref={scrollRef}
+        data={shown}
+        keyExtractor={(a) => a.id}
+        extraData={[openId, drafts, busy, mergeId, rowNote]}
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[6]) }]}
         keyboardShouldPersistTaps="handled"
@@ -230,7 +246,9 @@ export default function FestivalArtistsScreen() {
             progressBackgroundColor={t.colors.bg.secondary}
           />
         }
-      >
+        ListHeaderComponent={
+          <View style={styles.header}>
+        {festivalName ? <Text style={styles.stageName}>{festivalName}</Text> : null}
         <Text style={styles.coverage}>
           {`${linked} of ${artists.length} ${artists.length === 1 ? 'artist has' : 'artists have'} a link.`}
         </Text>
@@ -239,7 +257,7 @@ export default function FestivalArtistsScreen() {
 
         <View style={styles.toolbar} accessibilityRole="radiogroup" accessibilityLabel="Show artists">
           {SHOW_OPTIONS.map(({ key, label }) => (
-            <TouchableOpacity
+            <AppPressable
               key={key}
               onPress={() => setShow(key)}
               style={[styles.chip, show === key ? styles.chipActive : null]}
@@ -248,38 +266,35 @@ export default function FestivalArtistsScreen() {
               accessibilityState={{ checked: show === key }}
             >
               <Text style={[styles.chipText, show === key ? styles.chipTextActive : null]}>{label}</Text>
-            </TouchableOpacity>
+            </AppPressable>
           ))}
         </View>
 
-        <Text style={styles.emptyHint}>{PICK_ON_WEB}</Text>
+        {artists.some((a) => !a.links.spotify) ? <Text style={styles.emptyHint}>{PICK_ON_WEB}</Text> : null}
 
         {loadError ? (
           <View style={styles.card} accessibilityRole="alert">
             <Text style={[styles.noticeText, styles.noticeError]}>{"Couldn't refresh the artists."}</Text>
-            <TouchableOpacity onPress={() => void load()} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Try again">
+            <AppPressable onPress={() => void load()} style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel="Try again">
               <Text style={styles.secondaryBtnText}>Try again</Text>
-            </TouchableOpacity>
+            </AppPressable>
           </View>
         ) : null}
 
-        {notice ? (
-          <View style={styles.card} accessibilityRole="alert" accessibilityLiveRegion="polite">
-            <Text style={[styles.noticeText, notice.error ? styles.noticeError : null]}>{notice.text}</Text>
+        {notice ? <NoticeBanner notice={notice} onDismiss={dismissNotice} /> : null}
           </View>
-        ) : null}
-
-        {shown.length === 0 ? (
+        }
+        ListEmptyComponent={
           <Text style={styles.emptyHint}>{nameFilter.trim() ? `No artists match "${nameFilter.trim()}".` : show === 'nolinks' ? 'Every artist has a link.' : show === 'unverified' ? 'Every artist is verified.' : 'No artists yet.'}</Text>
-        ) : (
-          shown.map((artist) => {
+        }
+        renderItem={({ item: artist }) => {
             const open = openId === artist.id;
             const draft = draftOf(artist);
             const links = Object.entries(artist.links);
             const saving = busy === `save:${artist.id}`;
             return (
               <View key={artist.id} style={styles.card}>
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => {
                     setOpenId(open ? null : artist.id);
                     if (open) setMergeId(null);
@@ -295,7 +310,7 @@ export default function FestivalArtistsScreen() {
                     {links.length === 0 ? 'No links' : links.map(([platform]) => platformLabel(platform)).join(', ')}
                     {artist.alsoOn > 0 ? ` · Also on ${artist.alsoOn} ${artist.alsoOn === 1 ? 'festival' : 'festivals'}` : ''}
                   </Text>
-                </TouchableOpacity>
+                </AppPressable>
 
                 {open ? (
                   <View style={styles.artistBlock}>
@@ -304,18 +319,18 @@ export default function FestivalArtistsScreen() {
                       return (
                         <View key={platform} style={styles.statusRow}>
                           {isSafeExternalUrl(url) ? (
-                            <TouchableOpacity
+                            <AppPressable
                               onPress={() => void Linking.openURL(url)}
                               style={styles.linkTarget}
                               accessibilityRole="link"
                               accessibilityLabel={`Open ${artist.name} on ${platformLabel(platform)}`}
                             >
                               <Text style={[styles.linkText, removed ? styles.struck : null]}>{platformLabel(platform)}</Text>
-                            </TouchableOpacity>
+                            </AppPressable>
                           ) : (
                             <Text style={styles.statusText}>{platformLabel(platform)}</Text>
                           )}
-                          <TouchableOpacity
+                          <AppPressable
                             onPress={() =>
                               patchDraft(artist, {
                                 removed: removed ? draft.removed.filter((p) => p !== platform) : [...draft.removed, platform],
@@ -326,7 +341,7 @@ export default function FestivalArtistsScreen() {
                             accessibilityLabel={`${removed ? 'Keep' : 'Remove'} ${platformLabel(platform)} link for ${artist.name}`}
                           >
                             <Text style={styles.linkText}>{removed ? 'Keep' : 'Remove'}</Text>
-                          </TouchableOpacity>
+                          </AppPressable>
                         </View>
                       );
                     })}
@@ -371,7 +386,7 @@ export default function FestivalArtistsScreen() {
                       />
                     ) : null}
                     <View style={styles.toolbar}>
-                      <TouchableOpacity
+                      <AppPressable
                         onPress={() => requestSave(artist)}
                         disabled={busy !== null || !artistDraftHasChanges(artist, draft)}
                         style={[styles.secondaryBtn, busy !== null || !artistDraftHasChanges(artist, draft) ? styles.btnDisabled : null]}
@@ -381,8 +396,8 @@ export default function FestivalArtistsScreen() {
                         accessibilityState={{ busy: saving, disabled: busy !== null || !artistDraftHasChanges(artist, draft) }}
                       >
                         <Text style={styles.secondaryBtnText}>{saving ? 'Saving…' : 'Save'}</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
+                      </AppPressable>
+                      <AppPressable
                         onPress={() => setMergeId(artist.id)}
                         disabled={busy !== null || mergeId === artist.id}
                         style={[styles.secondaryBtn, busy !== null || mergeId === artist.id ? styles.btnDisabled : null]}
@@ -391,9 +406,9 @@ export default function FestivalArtistsScreen() {
                         accessibilityLabel={`Merge ${artist.name} into another artist`}
                       >
                         <Text style={styles.secondaryBtnText}>Merge into…</Text>
-                      </TouchableOpacity>
+                      </AppPressable>
                       {artist.verified === false ? (
-                        <TouchableOpacity
+                        <AppPressable
                           onPress={() => void verify(artist)}
                           disabled={busy !== null}
                           style={[styles.secondaryBtn, busy !== null ? styles.btnDisabled : null]}
@@ -403,16 +418,16 @@ export default function FestivalArtistsScreen() {
                           accessibilityState={{ busy: busy === `verify:${artist.id}`, disabled: busy !== null }}
                         >
                           <Text style={styles.secondaryBtnText}>{busy === `verify:${artist.id}` ? 'Verifying…' : 'Verify'}</Text>
-                        </TouchableOpacity>
+                        </AppPressable>
                       ) : null}
                     </View>
+                    {rowNote?.id === artist.id ? <Text style={styles.statusText}>{rowNote.text}</Text> : null}
                   </View>
                 ) : null}
               </View>
             );
-          })
-        )}
-      </ScrollView>
+        }}
+      />
 
       {leaveDialog}
       <ConfirmDialog
@@ -436,6 +451,7 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     backgroundColor: t.colors.bg.primary,
   },
+  header: { gap: t.spacing[3] },
   scroll: {
     width: '100%',
     maxWidth: 600,

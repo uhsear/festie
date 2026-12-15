@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity, type HostInstance } from 'react-native';
+import { View, Text, type HostInstance } from 'react-native';
+import AppPressable from '../../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { type SetEngagementMap } from '@festie/shared/services';
 import SectionLabel from '../../SectionLabel';
@@ -83,32 +84,34 @@ export default function FestivalDaysSection({
         ) : (
           form.days.map((day, dayIndex) => {
             const visibleSets = filterLineup(day.sets, form.stages, filter);
-            const isExpanded = expandedDays.has(day.id) || (filter.trim() !== '' && visibleSets.length > 0);
+            const filterForcesOpen = filter.trim() !== '' && visibleSets.length > 0;
+            const isExpanded = expandedDays.has(day.id) || filterForcesOpen;
             const dayName = day.label.trim() || `day ${dayIndex + 1}`;
             return (
               <View key={day.id} ref={blockRef(`day:${day.id}`)} collapsable={false} style={styles.dayBlock}>
                 <View style={styles.dayHeader}>
-                  <TouchableOpacity
+                  <AppPressable
                     onPress={() => toggleDay(day.id)}
-                    style={styles.chevronBtn}
+                    disabled={filterForcesOpen}
+                    style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.spacing[2], minHeight: 44 }}
                     activeOpacity={0.7}
                     accessibilityRole="button"
                     accessibilityLabel={`${isExpanded ? 'Collapse' : 'Expand'} ${day.label || 'day'}`}
-                    accessibilityState={{ expanded: isExpanded }}
+                    accessibilityState={{ expanded: isExpanded, disabled: filterForcesOpen }}
                   >
                     <Ionicons
                       name={isExpanded ? 'chevron-down' : 'chevron-forward'}
                       size={t.iconSize.md}
                       color={t.colors.text.secondary}
                     />
-                  </TouchableOpacity>
-                  <Text style={styles.dayTitle} numberOfLines={1}>
-                    {day.label || 'Untitled day'}
-                  </Text>
-                  <Text style={styles.dayCount}>
-                    {day.sets.length} {day.sets.length === 1 ? 'artist' : 'artists'}
-                  </Text>
-                  <TouchableOpacity
+                    <Text style={styles.dayTitle} numberOfLines={1}>
+                      {day.label || 'Untitled day'}
+                    </Text>
+                    <Text style={styles.dayCount}>
+                      {day.sets.length} {day.sets.length === 1 ? 'artist' : 'artists'}
+                    </Text>
+                  </AppPressable>
+                  <AppPressable
                     onPress={() => removeDay(day.id)}
                     style={styles.removeBtn}
                     activeOpacity={0.7}
@@ -116,7 +119,7 @@ export default function FestivalDaysSection({
                     accessibilityLabel={`Remove ${day.label || 'day'}`}
                   >
                     <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
-                  </TouchableOpacity>
+                  </AppPressable>
                 </View>
 
                 {isExpanded ? (
@@ -166,7 +169,7 @@ export default function FestivalDaysSection({
                                 <Text style={styles.changeCaption}>{isNew ? '  New' : '  Changed'}</Text>
                               ) : null}
                             </Text>
-                            <TouchableOpacity
+                            <AppPressable
                               onPress={() => removeSet(day.id, s.id)}
                               style={styles.removeBtn}
                               activeOpacity={0.7}
@@ -174,7 +177,7 @@ export default function FestivalDaysSection({
                               accessibilityLabel={s.artist ? `Remove ${s.artist}` : `Remove artist set ${day.sets.indexOf(s) + 1}`}
                             >
                               <Ionicons name="close" size={t.iconSize.sm} color={t.colors.accent.coral} />
-                            </TouchableOpacity>
+                            </AppPressable>
                           </View>
                           {engagement ? (
                             <Text style={styles.emptyHint}>
@@ -219,7 +222,7 @@ export default function FestivalDaysSection({
                         );
                       })
                     )}
-                    <TouchableOpacity
+                    <AppPressable
                       onPress={() => setShiftDayId(day.id)}
                       style={styles.toolBtn}
                       activeOpacity={0.7}
@@ -228,8 +231,8 @@ export default function FestivalDaysSection({
                     >
                       <Ionicons name="time-outline" size={t.iconSize.md} color={t.colors.accent.aqua} />
                       <Text style={styles.toolBtnText}>Shift times</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
+                    </AppPressable>
+                    <AppPressable
                       onPress={() => addSet(day.id)}
                       style={styles.addBtn}
                       activeOpacity={0.7}
@@ -238,14 +241,14 @@ export default function FestivalDaysSection({
                     >
                       <Ionicons name="add" size={t.iconSize.md} color={t.colors.accent.aqua} />
                       <Text style={styles.addBtnText}>Add artist</Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                   </View>
                 ) : null}
               </View>
             );
           })
         )}
-        <TouchableOpacity
+        <AppPressable
           onPress={addDay}
           style={styles.addBtn}
           activeOpacity={0.7}
@@ -254,7 +257,7 @@ export default function FestivalDaysSection({
         >
           <Ionicons name="add" size={t.iconSize.md} color={t.colors.accent.aqua} />
           <Text style={styles.addBtnText}>Add day</Text>
-        </TouchableOpacity>
+        </AppPressable>
       </View>
     </>
   );

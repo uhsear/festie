@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from '../../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
@@ -43,7 +44,7 @@ export default function StageLocationsSection({
         {stages.length === 0 ? (
           <>
             <Text style={styles.emptyHint}>This festival has no stages yet.</Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={() => (touched ? setShowLeaveConfirm(true) : goToFestivalEditor())}
               style={[styles.armBtn, styles.zoneStartBtn]}
               activeOpacity={0.7}
@@ -51,7 +52,7 @@ export default function StageLocationsSection({
               accessibilityLabel="Add stages in the festival editor"
             >
               <Text style={styles.armBtnText}>Add stages</Text>
-            </TouchableOpacity>
+            </AppPressable>
           </>
         ) : (
           stages.map((stage) => {
@@ -62,15 +63,15 @@ export default function StageLocationsSection({
               <View style={styles.stageRow}>
                 <View style={[styles.swatch, { backgroundColor: stage.color }]} />
                 <View style={styles.stageBody}>
-                  <Text style={styles.stageName} numberOfLines={1}>
+                  <Text style={styles.stageName} numberOfLines={2}>
                     {stage.name || 'Untitled stage'}
                   </Text>
-                  <Text style={styles.stageCoord} numberOfLines={1}>
+                  <Text style={styles.stageCoord} numberOfLines={2}>
                     {pinned ? `${stage.latitude!.toFixed(5)}, ${stage.longitude!.toFixed(5)}` : 'No location'}
                   </Text>
                 </View>
                 {pinned ? (
-                  <TouchableOpacity
+                  <AppPressable
                     onPress={() => clearStagePin(stage.id)}
                     style={styles.miniBtn}
                     activeOpacity={0.7}
@@ -78,9 +79,9 @@ export default function StageLocationsSection({
                     accessibilityLabel={`Clear ${stage.name || 'stage'} location`}
                   >
                     <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
-                  </TouchableOpacity>
+                  </AppPressable>
                 ) : null}
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => armStage(stage.id)}
                   style={[styles.armBtn, isArmed ? styles.armBtnActive : null]}
                   activeOpacity={0.7}
@@ -95,7 +96,7 @@ export default function StageLocationsSection({
                   <Text style={[styles.armBtnText, isArmed ? styles.armBtnTextActive : null]}>
                     {isArmed ? 'Cancel' : pinned ? 'Move' : 'Set'}
                   </Text>
-                </TouchableOpacity>
+                </AppPressable>
               </View>
               <LabeledTextInput
                 label={`${stage.name || 'Stage'} coordinates`}
@@ -104,8 +105,9 @@ export default function StageLocationsSection({
                 placeholder="Latitude, longitude"
                 autoCapitalize="none"
                 error={stageErrors[stage.id] || null}
+                onSubmitEditing={() => applyStageText(stage.id)}
               />
-              <TouchableOpacity
+              <AppPressable
                 onPress={() => applyStageText(stage.id)}
                 disabled={(stageText[stage.id] ?? '').trim() === ''}
                 style={[
@@ -118,7 +120,7 @@ export default function StageLocationsSection({
                 accessibilityLabel={`Use these coordinates for ${stage.name || 'stage'}`}
               >
                 <Text style={styles.armBtnText}>Use</Text>
-              </TouchableOpacity>
+              </AppPressable>
               </View>
             );
           })

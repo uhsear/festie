@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity, type HostInstance } from 'react-native';
+import { View, Text, type HostInstance } from 'react-native';
+import AppPressable from '../../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput, HexColorField } from '..';
@@ -56,7 +57,7 @@ export default function FestivalStagesSection({
             >
               <View style={styles.stageHeader}>
                 <Text style={styles.stageHeaderText}>Stage</Text>
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => removeStage(stage.id)}
                   style={styles.removeBtn}
                   activeOpacity={0.7}
@@ -65,7 +66,7 @@ export default function FestivalStagesSection({
                 >
                   <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
                   <Text style={styles.removeBtnText}>Remove</Text>
-                </TouchableOpacity>
+                </AppPressable>
               </View>
               <LabeledTextInput
                 label="Name"
@@ -91,13 +92,13 @@ export default function FestivalStagesSection({
                   size={t.iconSize.sm}
                   color={stageIsPinned(stage) ? t.colors.accent.aqua : t.colors.text.muted}
                 />
-                <Text style={styles.locationText} numberOfLines={1}>
+                <Text style={styles.locationText} numberOfLines={2}>
                   {stageIsPinned(stage)
                     ? `Pinned · ${stage.latitude!.toFixed(5)}, ${stage.longitude!.toFixed(5)}`
                     : 'No location pinned'}
                 </Text>
                 {editingId ? (
-                  <TouchableOpacity
+                  <AppPressable
                     onPress={() => goToMapEditor(stage.id)}
                     style={styles.locationBtn}
                     activeOpacity={0.7}
@@ -105,13 +106,13 @@ export default function FestivalStagesSection({
                     accessibilityLabel={`Set location for ${stage.name || 'stage'} on the map`}
                   >
                     <Text style={styles.locationBtnText}>{stageIsPinned(stage) ? 'Move' : 'Set location'}</Text>
-                  </TouchableOpacity>
+                  </AppPressable>
                 ) : null}
               </View>
             </View>
           ))
         )}
-        <TouchableOpacity
+        <AppPressable
           onPress={addStage}
           style={styles.addBtn}
           activeOpacity={0.7}
@@ -120,11 +121,11 @@ export default function FestivalStagesSection({
         >
           <Ionicons name="add" size={t.iconSize.md} color={t.colors.accent.aqua} />
           <Text style={styles.addBtnText}>Add stage</Text>
-        </TouchableOpacity>
+        </AppPressable>
         {/* Map editor link (edit only — the map screen loads the festival by
             id and persists stage pins + amenities itself). */}
         {editingId ? (
-          <TouchableOpacity
+          <AppPressable
             onPress={() => goToMapEditor()}
             style={styles.toolBtn}
             activeOpacity={0.7}
@@ -135,7 +136,7 @@ export default function FestivalStagesSection({
             <Text style={styles.toolBtnText}>
               Edit map{amenityCount(form.mapConfig) > 0 ? ` · ${amenityCount(form.mapConfig)} amenities` : ''}
             </Text>
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
       </View>
     </>
