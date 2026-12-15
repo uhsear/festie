@@ -25,7 +25,7 @@ import FestivalLoadError from '../components/features/FestivalLoadError';
 import { Card } from '../components/ui/Card';
 import { loadErrorMessage } from '../components/crew/loadErrorMessage';
 import WrapSkeleton from '../components/ui/skeletons/WrapSkeleton';
-import Button from '../components/ui/Button';
+import Button, { buttonClasses } from '../components/ui/Button';
 import Switch from '../components/ui/Switch';
 import CrewWrapPoster from '../components/features/CrewWrapPoster';
 import CrewPhotosCard from '../components/crew/CrewPhotosCard';
@@ -253,7 +253,7 @@ function WrapPageInner() {
             <Link
               to="/rate"
               search={{ festival: festivalId }}
-              className="inline-flex min-h-11 items-center rounded-full bg-accent-aqua px-5 text-sm font-semibold text-[var(--text-on-light-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+              className={buttonClasses({ size: 'sm' })}
             >
               Rate your night
             </Link>

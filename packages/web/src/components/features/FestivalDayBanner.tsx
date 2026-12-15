@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { COPY } from '@festie/shared/constants';
 import { useUrgentBannerShowing } from '@festie/shared/hooks';
 import { useHaptics } from '../../hooks/useHaptics';
+import { buttonClasses } from '../ui/Button';
 import { useNowNextFocus } from './NowNextStrip';
 
 /**
@@ -55,7 +56,7 @@ export default function FestivalDayBanner() {
       </span>
       <Link
         to="/festival-mode"
-        className="shrink-0 flex items-center bg-accent-aqua text-[var(--text-on-light-accent)] border-none rounded-xl py-2 px-3.5 text-[length:var(--font-size-14)] font-semibold cursor-pointer min-h-11 hover:bg-[var(--color-accent-aqua-hover)] press-scale transition-[scale,background-color,border-color,color,opacity] duration-(--duration-fast) ease-(--ease-out) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+        className={buttonClasses({ className: 'shrink-0' })}
         onClick={enter}
         data-testid="festival-day-banner-enter"
       >

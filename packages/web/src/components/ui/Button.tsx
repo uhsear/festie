@@ -16,19 +16,24 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: React.ReactNode;
 }
 
-export default function Button({
+interface ButtonClassOptions {
+  variant?: ButtonVariant;
+  size?: 'sm' | 'md' | 'lg';
+  isLoading?: boolean;
+  fullWidth?: boolean;
+  hasIcon?: boolean;
+  className?: string;
+}
+
+/** Class list for Button. Use it on a `Link` that must look like a button, so the two never drift. */
+export function buttonClasses({
   variant = 'primary',
   size = 'md',
   isLoading = false,
-  loadingLabel,
   fullWidth = false,
-  disabled = false,
-  icon,
+  hasIcon = false,
   className,
-  children,
-  onClick,
-  ...props
-}: ButtonProps) {
+}: ButtonClassOptions = {}) {
   const baseStyles =
     'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[color,background-color,border-color,box-shadow,scale,outline-color] duration-(--duration-med) ease-out cursor-pointer press-scale active:brightness-95 disabled:opacity-50 disabled:cursor-not-allowed aria-busy:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2';
 
@@ -66,8 +71,24 @@ export default function Button({
       ? 'px-2.5 py-1.5 min-h-11 min-w-11'
       : variant === 'delete'
         ? '' // sizing baked into variant
-        : cn(sizeStyles[size], icon && !isLoading && iconPadStyles[size]);
+        : cn(sizeStyles[size], hasIcon && !isLoading && iconPadStyles[size]);
 
+  return cn(baseStyles, variantStyles[variant], appliedSize, fullWidth && 'w-full', className);
+}
+
+export default function Button({
+  variant = 'primary',
+  size = 'md',
+  isLoading = false,
+  loadingLabel,
+  fullWidth = false,
+  disabled = false,
+  icon,
+  className,
+  children,
+  onClick,
+  ...props
+}: ButtonProps) {
   // A busy button stays focusable (aria-disabled, not native disabled) so keyboard
   // focus is not dropped mid-request; activation is blocked here instead.
   const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -85,7 +106,7 @@ export default function Button({
       disabled={disabled}
       aria-disabled={isLoading || undefined}
       aria-busy={isLoading || undefined}
-      className={cn(baseStyles, variantStyles[variant], appliedSize, fullWidth && 'w-full', className)}
+      className={buttonClasses({ variant, size, isLoading, fullWidth, hasIcon: !!icon, className })}
     >
       {isLoading && <Loader className="w-4 h-4 animate-spin" aria-hidden="true" />}
       {!isLoading && icon}

@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { buttonClasses } from '../ui/Button';
 import { AlertTriangle } from 'lucide-react';
 import { ANNOUNCEMENT_COPY as COPY } from '@festie/shared/constants';
 import { useAnnouncementStore } from '@festie/shared/stores/announcementStore';
@@ -88,7 +89,7 @@ export default function AnnouncementBanner() {
           to={announcementWebPath(a.screen)}
           onClick={() => dismiss(a.id)}
           data-testid="announcement-banner-open"
-          className="shrink-0 flex items-center bg-accent-aqua text-[var(--text-on-light-accent)] rounded-xl py-2 px-3.5 font-semibold min-h-11 hover:bg-[var(--color-accent-aqua-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+          className={buttonClasses({ className: 'shrink-0' })}
         >
           {COPY.banner.open}
         </Link>
