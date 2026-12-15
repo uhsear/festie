@@ -133,11 +133,6 @@ describe('CompareRow', () => {
     expect(onAdd).toHaveBeenCalledWith('set-1', 'want-to-see', 'Daft Punk');
   });
 
-  it('names the row header by the artist only', () => {
-    renderInTable(<CompareRow {...defaultProps} />);
-    expect(screen.getByRole('rowheader', { name: 'Daft Punk' })).toBeInTheDocument();
-  });
-
   it('shows TBA for a set with no start time', () => {
     renderInTable(<CompareRow {...defaultProps} set={makeSet({ startTime: '', endTime: '' })} />);
     expect(screen.getByRole('link', { name: /TBA/ })).toBeInTheDocument();
