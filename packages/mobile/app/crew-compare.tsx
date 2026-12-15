@@ -398,8 +398,8 @@ export default function CrewCompareScreen() {
                     onPress={() => router.push(`/set/${set.id}`)}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    // Each pick cell names its member, so the row label only counts.
-                    accessibilityLabel={`Open ${name}. ${pickedBy} of ${columns.length} picked`}
+                    // The label replaces the visible children, so it carries time and stage too.
+                    accessibilityLabel={`Open ${[name, timeRange, stageName].filter(Boolean).join(', ')}. ${pickedBy} of ${columns.length} picked`}
                     {...artistOpenActions(set, currentFestival?.b2bSeparator)}
                   >
                     <View style={styles.rowHeaderText}>
@@ -467,7 +467,7 @@ export default function CrewCompareScreen() {
                             else pickCellRefs.current.delete(key);
                           }}
                           style={[styles.cell, { width: cellW }]}
-                          // Empty cells are not swipe stops: the row label already lists who picked.
+                          // Empty cells are not swipe stops: the row label counts picks.
                           accessible={!!p}
                           importantForAccessibility={p ? 'yes' : 'no-hide-descendants'}
                           accessibilityElementsHidden={!p}

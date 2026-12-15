@@ -101,6 +101,9 @@ describe('crew compare design round 3', () => {
   it('does not repeat each picker in the row label', () => {
     expect(read('app/crew-compare.tsx')).not.toContain('pickedNames');
   });
+  it('names the row button with time and stage', () => {
+    expect(read('app/crew-compare.tsx')).toContain('[name, timeRange, stageName].filter(Boolean)');
+  });
 });
 
 describe('crew compare design sweep round 4', () => {
