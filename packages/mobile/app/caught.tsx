@@ -16,7 +16,6 @@ import { api, fetchWrap, isApiClientError, markCaught, mapErrorToUserMessage } f
 import { COPY, WRAP_STATE_COPY, ratingCaption } from '@festie/shared/constants';
 import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import {
-  ADD_SET_LIMIT,
   applyCaughtMark,
   artistDisplayName,
   billedNameSegments,
@@ -43,7 +42,7 @@ import { Skeleton } from '../components/Skeleton';
 import RatingButtons from '../components/RatingButtons';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
-import { ArtistNameButton, ArtistNameInline } from '../components/ArtistName';
+import { ArtistNameButton } from '../components/ArtistName';
 
 interface FestivalDetail {
   days: (FestivalDay & { sets?: FestivalSet[] })[];
@@ -62,14 +61,21 @@ function BilledName({ name, separator, textStyle }: { name: string | null | unde
   if (segments.length === 1) return <ArtistNameButton target={segments[0]!.target} textStyle={textStyle}>{name}</ArtistNameButton>;
   const sep = separator || 'b2b';
   return (
-    <Text style={textStyle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+    // Each artist is its own ArtistNameButton so it gets the 44 px hit slop; a Text run is only line-height tall.
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 4 }}>
       {segments.map((seg, i) => (
-        <Text key={`${seg.label}-${i}`}>
-          {i > 0 ? ` ${sep} ` : ''}
-          <ArtistNameInline target={seg.target}>{seg.label}</ArtistNameInline>
-        </Text>
+        <View key={`${seg.label}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', columnGap: 4, maxWidth: '100%' }}>
+          {i > 0 ? (
+            <Text style={textStyle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {sep}
+            </Text>
+          ) : null}
+          <ArtistNameButton target={seg.target} textStyle={textStyle}>
+            {seg.label}
+          </ArtistNameButton>
+        </View>
       ))}
-    </Text>
+    </View>
   );
 }
 
@@ -108,6 +114,7 @@ function CaughtBody() {
   const [error, setError] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [reload, setReload] = useState(0);
+  const [retrying, setRetrying] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -118,11 +125,13 @@ function CaughtBody() {
           if (cancelled) return;
           setData(res);
           setError(false);
+          setRetrying(false);
         })
         .catch((e: unknown) => {
           if (cancelled) return;
           setNotFound(isApiClientError(e) && e.status === 404);
           setError(true);
+          setRetrying(false);
         });
       return () => {
         cancelled = true;
@@ -130,6 +139,12 @@ function CaughtBody() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload is the retry trigger: bumping it refetches
     }, [festivalId, reload]),
   );
+
+  // Tell screen reader users the list is stale; only a refetch that fails with data in hand shows the banner.
+  const stale = error && !!data;
+  useEffect(() => {
+    if (stale) AccessibilityInfo.announceForAccessibility(CAUGHT_COPY.staleBanner);
+  }, [stale]);
 
   const showError = useCallback((e: unknown) => {
     useUIStore.getState().showToast(mapErrorToUserMessage(e, SAVE_ERROR), { kind: 'error' });
@@ -175,7 +190,7 @@ function CaughtBody() {
       item.caught === value ? mark(item.setId, null, removed) : mark(item.setId, value, done);
     return (
       <View style={styles.row}>
-        <View style={styles.rowHead}>
+        <View style={[styles.rowHead, largeText && styles.rowHeadStacked]}>
           <View style={styles.rowText}>
             <BilledName name={item.artist} separator={b2bSeparator} textStyle={styles.artist} />
             {meta ? (
@@ -382,8 +397,9 @@ function CaughtBody() {
                   label="Try again"
                   variant="secondary"
                   size="sm"
+                  loading={retrying}
                   onPress={() => {
-                    setError(false);
+                    setRetrying(true);
                     setReload((n) => n + 1);
                   }}
                 />
@@ -432,6 +448,7 @@ function AddPanel({
   focusNode: (node: HostInstance | null) => void;
 }) {
   const styles = useStyles();
+  const largeText = useLargeText();
   const t = useTokens();
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
   const storeSets = useFestivalDataStore((s) => s.sets) as FestivalSet[];
@@ -476,8 +493,8 @@ function AddPanel({
   const b2bSeparator = isCurrent ? currentFestival?.b2bSeparator : detail?.b2bSeparator;
   const stageName = useCallback((id?: string | null) => stages.find((s) => s.id === id)?.name ?? null, [stages]);
 
-  const results = useMemo(() => {
-    if (!data) return [];
+  const { sets: results, truncated } = useMemo(() => {
+    if (!data) return { sets: [], truncated: false };
     return findSetsToAdd({
       lineup,
       days: lineupDays,
@@ -547,9 +564,9 @@ function AddPanel({
               {`No sets match "${query.trim()}".`}
             </Text>
           ) : null}
-          {results.length >= ADD_SET_LIMIT ? (
+          {truncated ? (
             <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {`Showing the first ${ADD_SET_LIMIT}. Keep typing to narrow.`}
+              {`Showing the first ${results.length}. Keep typing to narrow.`}
             </Text>
           ) : null}
           <Text accessibilityLiveRegion="polite" style={styles.srOnly}>
@@ -567,7 +584,7 @@ function AddPanel({
               .filter(Boolean)
               .join(' · ');
             return (
-              <View key={set.id} style={styles.result}>
+              <View key={set.id} style={[styles.result, largeText && styles.resultStacked]}>
                 <View style={styles.rowText}>
                   <BilledName name={artist} separator={b2bSeparator} textStyle={styles.artist} />
                   {meta ? (
@@ -618,6 +635,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.card,
   },
   rowHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: t.spacing[2] },
+  rowHeadStacked: { flexDirection: 'column' },
   rowText: { flex: 1, gap: 2 },
   artist: { ...typeStyle('body'), color: t.colors.text.primary },
   meta: { ...typeStyle('caption'), color: t.colors.text.secondary },
@@ -648,4 +666,5 @@ const useStyles = makeStyles((t) => ({
   stale: { gap: t.spacing[2], alignItems: 'flex-start' },
   srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   result: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[2] },
+  resultStacked: { flexDirection: 'column', alignItems: 'stretch' },
 }));

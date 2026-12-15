@@ -7,7 +7,6 @@ import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { FestivalDay, FestivalSet, Stage } from '@festie/shared/types';
 import type { WrapResponse } from '@festie/shared/types';
 import {
-  ADD_SET_LIMIT,
   applyCaughtMark,
   billedNameSegments,
   buildCaughtChecklist,
@@ -189,7 +188,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
         {countLine}
       </p>
       {isError && (
-        <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="caught-stale">
+        <div className="mt-2 flex flex-wrap items-center gap-2" role="status" data-testid="caught-stale">
           <p className="text-xs text-text-secondary">{CAUGHT_COPY.staleBanner}</p>
           <button type="button" onClick={() => refetch()} disabled={isFetching} className={chipClass}>
             {COPY.festivalLoad.retry}
@@ -358,8 +357,8 @@ function AddSet({
     };
   }, [isCurrent, storeSets, storeDays, storeStages, currentFestival?.b2bSeparator, detail.data]);
 
-  const results = useMemo(() => {
-    if (!source) return [];
+  const { sets: results, truncated } = useMemo(() => {
+    if (!source) return { sets: [], truncated: false };
     const excludeIds = new Set([...data.planned, ...(data.caughtExtra ?? [])].map((s) => s.setId));
     return findSetsToAdd({
       lineup: source.lineup,
@@ -402,7 +401,7 @@ function AddSet({
             value={query}
             placeholder="Search the lineup"
             onChange={(e) => setQuery(e.target.value)}
-            className="min-h-11 w-full rounded-xl border border-border-input bg-bg-card px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+            className="min-h-11 w-full rounded-xl border border-border-input bg-bg-card px-3 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           />
           <p className="mt-1 text-xs text-text-secondary">Your picks are already in the list.</p>
           {!query.trim() && source && (
@@ -431,9 +430,9 @@ function AddSet({
           {query.trim() && source && results.length === 0 && (
             <p className="mt-3 text-sm text-text-secondary">No sets match &quot;{query.trim()}&quot;.</p>
           )}
-          {results.length >= ADD_SET_LIMIT && (
+          {truncated && (
             <p className="mt-3 text-xs text-text-secondary">
-              Showing the first {ADD_SET_LIMIT}. Keep typing to narrow.
+              Showing the first {results.length}. Keep typing to narrow.
             </p>
           )}
           {results.length > 0 && (

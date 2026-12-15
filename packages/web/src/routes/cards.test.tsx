@@ -251,8 +251,24 @@ describe('CardsView announced lineup', () => {
   it('shows every announced act as a set card instead of "No sets for this day" when the festival has no sets', () => {
     render(<CardsView />);
     expect(cardIds()).toEqual(['lineup:1', 'lineup:2']);
-    expect(screen.getByRole('heading', { name: 'Stage and time TBA' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Time TBA' })).toBeInTheDocument();
     expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
+  });
+
+  it('names a stage in the unscheduled group only when the festival has stages', () => {
+    festivalState.stages = [{ id: 's1', name: 'Main' }];
+    render(<CardsView />);
+    expect(screen.getByRole('heading', { name: 'Stage and time TBA' })).toBeInTheDocument();
+    festivalState.stages = [];
+  });
+
+  it('shows a load error with a retry, not "not out yet", when the lineup fetch failed', async () => {
+    const selectFestival = vi.fn().mockResolvedValue(undefined);
+    Object.assign(festivalState, { currentFestival: { id: 'f1', timeZone: 'UTC', lineup: [] }, error: 'Network down', selectFestival });
+    render(<CardsView />);
+    expect(screen.getByText('Network down')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(selectFestival).toHaveBeenCalledWith('f1');
   });
 
   it('shows a day with no sets the cards for that day, and keeps the empty state when it has none', () => {
