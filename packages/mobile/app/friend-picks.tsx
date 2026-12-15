@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, findNodeHandle, View, Text, FlatList, TouchableOpacity } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, View, Text, FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -19,6 +19,7 @@ import { setReturnTo } from '../lib/returnTo';
 import { safeStageColor } from '../lib/stageColor';
 import { ensureStageTextContrast } from '../lib/stageTextContrast';
 import { priorityIconName } from '../lib/prioritySymbol';
+import AppPressable from '../components/AppPressable';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import LoadErrorState from '../components/LoadErrorState';
@@ -335,7 +336,7 @@ export default function FriendPicksScreen() {
     return (
       <View style={styles.row}>
         {canAdd && row.addable ? (
-          <TouchableOpacity
+          <AppPressable
             onPress={() => toggle(row.setId)}
             style={styles.checkbox}
             accessibilityRole="checkbox"
@@ -347,7 +348,7 @@ export default function FriendPicksScreen() {
               size={t.iconSize.lg}
               color={checked ? t.colors.accent.aqua : t.colors.text.secondary}
             />
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
         <View style={styles.rowBody}>
           <ArtistNameButton name={row.artist} textStyle={styles.artist} numberOfLines={2} />
