@@ -185,7 +185,7 @@ export default function OfflineReadinessCard({ festivalId }: Props) {
     );
 
   return (
-    <View style={styles.card} accessibilityRole="none" accessibilityLabel="Download festival for offline">
+    <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.statusIcon}>{icon}</View>
         <Text style={styles.statusText} numberOfLines={2}>

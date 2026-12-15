@@ -10,7 +10,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
-  /** Label shown while loading, so the accessible name changes (aria-busy alone is rarely announced). */
+  /** Label shown while loading, so the accessible name changes (aria-busy alone is rarely announced). Without one, the label stays and a screen-reader-only "loading" is added. */
   loadingLabel?: string;
   fullWidth?: boolean;
   icon?: React.ReactNode;
@@ -111,6 +111,7 @@ export default function Button({
       {isLoading && <Loader className="w-4 h-4 animate-spin" aria-hidden="true" />}
       {!isLoading && icon}
       {isLoading && loadingLabel ? loadingLabel : children}
+      {isLoading && !loadingLabel && <span className="sr-only">, loading</span>}
     </button>
   );
 }

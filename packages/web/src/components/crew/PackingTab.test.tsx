@@ -154,8 +154,8 @@ describe('PackingTab', () => {
 
   it('empty list offers templates and adds the camping items', async () => {
     setup([]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Camping list' }));
-    expect(screen.getByRole('button', { name: 'Day trip list' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /^Camping list/ }));
+    expect(screen.getByRole('button', { name: /^Day trip list/ })).toBeTruthy();
     await vi.waitFor(() => expect(addPackingItems).toHaveBeenCalledTimes(1));
     const [crewId, labels] = addPackingItems.mock.calls[0]!;
     expect(crewId).toBe('crew-1');
@@ -166,7 +166,7 @@ describe('PackingTab', () => {
   it('a second click on a template while it adds does not add the list twice', async () => {
     addPackingItems.mockReturnValue(new Promise(() => {}));
     setup([]);
-    const button = await screen.findByRole('button', { name: 'Camping list' });
+    const button = await screen.findByRole('button', { name: /^Camping list/ });
     fireEvent.click(button);
     fireEvent.click(button);
     expect(addPackingItems).toHaveBeenCalledTimes(1);

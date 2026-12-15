@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -17,6 +17,7 @@ import {
 import FestivalLoadError from '../components/features/FestivalLoadError';
 import EmptyState from '../components/ui/EmptyState';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
+import RefreshableView from '../components/layout/RefreshableView';
 import { useLastKnownFix } from '../hooks/useLastKnownFix';
 import { useNow } from '../hooks/useSetStatus';
 import NowHero from '../components/festival-mode/NowHero';
@@ -107,6 +108,21 @@ function FestivalModeViewInner() {
     requestedLoad.current = true;
     loadFestivals().catch(() => {});
   }, [currentFestival, festivalCount, catalogueBusy, loadFestivals]);
+
+  // Set times and crew positions change during the day. This page reads zustand stores, not react-query,
+  // so a pull reloads the festival, then the crew's day-of data (the same as the phone app).
+  const refresh = useCallback(async () => {
+    if (!currentFestival) return;
+    try {
+      await useFestivalStore.getState().selectFestival(currentFestival.id);
+    } catch {
+      // The persisted copy keeps rendering; FreshnessChip shows how old it is.
+    }
+    if (crewId) {
+      const store = useCrewStore.getState();
+      await Promise.allSettled([store.loadStatuses(crewId), store.loadMeetingPoints(crewId)]);
+    } else if (crewStatus === 'failed') retryCrews();
+  }, [currentFestival, crewId, crewStatus, retryCrews]);
 
   if (!currentFestival) {
     if (loadState === 'loading') return <FestivalModeSkeleton />;
@@ -205,6 +221,7 @@ function FestivalModeViewInner() {
   }
 
   return (
+    <RefreshableView onRefresh={refresh}>
     <div className={PAGE} data-testid="festival-mode-view">
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden" data-testid="fm-meta-row">
         <FreshnessChip surface="schedule" />
@@ -259,5 +276,6 @@ function FestivalModeViewInner() {
         {liveNow ? null : upNextEl}
       </div>
     </div>
+    </RefreshableView>
   );
 }

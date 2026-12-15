@@ -171,6 +171,7 @@ export const COPY = {
   },
   festivalLoad: {
     errorTitle: "Couldn't load festivals", errorBody: 'Check your connection, then try again.',
+    offlineTitle: "You're offline", offlineBody: 'Festivals load once you\'re back online.',
     retry: 'Try again', noneTitle: 'No festival selected', noneCta: 'Choose a festival',
     noneBody: "Pick a festival to see what's on now, where your crew is, and where you meet.",
   },
