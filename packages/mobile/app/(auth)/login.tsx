@@ -1,7 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import {
   Text,
-  TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -15,6 +14,7 @@ import { useAuthStore, useUIStore, ACCOUNT_REACTIVATED_MESSAGE } from '@festie/s
 import { AUTH_COPY, COPY } from '@festie/shared/constants';
 import AuthField from '../../components/AuthField';
 import Button from '../../components/Button';
+import AppPressable from '../../components/AppPressable';
 import BrandMark from '../../components/BrandMark';
 import BrandWordmark from '../../components/BrandWordmark';
 import InviteCard from '../../components/InviteCard';
@@ -99,6 +99,10 @@ export default function LoginScreen() {
   const isLoading = useAuthStore((s) => s.isLoading);
   const error = useAuthStore((s) => s.error);
   const setError = useAuthStore((s) => s.setError);
+  // Validation messages sit under the field they name; the store error is for server failures.
+  const [fieldError, setFieldError] = useState<{ field: 'username' | 'password'; message: string } | null>(null);
+  // Changes on every submit so VoiceOver repeats a message that did not change.
+  const [attempt, setAttempt] = useState(0);
 
   // Drop an error left over from another auth screen (the store is shared).
   useFocusEffect(
@@ -108,7 +112,7 @@ export default function LoginScreen() {
   );
 
   // accessibilityLiveRegion is Android-only, so tell VoiceOver about an error directly.
-  useAnnounceIos(error);
+  useAnnounceIos(error ?? fieldError?.message, attempt);
 
   const usernameRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
@@ -130,16 +134,22 @@ export default function LoginScreen() {
   const handleLogin = async () => {
     // The Go key calls this directly, so a second press must not send a second request.
     if (isLoading) return;
-    Keyboard.dismiss();
+    setAttempt((n) => n + 1);
     if (!username.trim() || !password.trim()) {
       // Name the first empty field and focus it, as the web form does.
       const identifierMissing = !username.trim();
       setInvalidField(identifierMissing ? 'username' : 'password');
-      setError(identifierMissing ? AUTH_COPY.loginIdentifierRequired : AUTH_COPY.loginPasswordRequired);
+      setError(null);
+      setFieldError({
+        field: identifierMissing ? 'username' : 'password',
+        message: identifierMissing ? AUTH_COPY.loginIdentifierRequired : AUTH_COPY.loginPasswordRequired,
+      });
       (identifierMissing ? usernameRef : passwordRef).current?.focus();
       return;
     }
+    Keyboard.dismiss();
     setError(null);
+    setFieldError(null);
     setInvalidField(null);
     try {
       const result = await login({ username: username.trim(), password });
@@ -195,11 +205,13 @@ export default function LoginScreen() {
           inputRef={usernameRef}
           label={AUTH_COPY.loginIdentifierLabel}
           invalid={invalidField === 'username'}
+          error={fieldError?.field === 'username' ? fieldError.message : undefined}
           accessibilityHint={invalidField === 'username' ? (error ?? undefined) : undefined}
           value={username}
           onChangeText={(v) => {
             setUsername(v);
             if (invalidField === 'username') setInvalidField(null);
+            if (fieldError?.field === 'username') setFieldError(null);
           }}
           autoCapitalize="none"
           autoCorrect={false}
@@ -217,11 +229,13 @@ export default function LoginScreen() {
           label={AUTH_COPY.passwordLabel}
           reveal
           invalid={invalidField === 'password'}
+          error={fieldError?.field === 'password' ? fieldError.message : undefined}
           accessibilityHint={invalidField === 'password' ? (error ?? undefined) : undefined}
           value={password}
           onChangeText={(v) => {
             setPassword(v);
             if (invalidField === 'password') setInvalidField(null);
+            if (fieldError?.field === 'password') setFieldError(null);
           }}
           autoComplete="current-password"
           textContentType="password"
@@ -240,13 +254,13 @@ export default function LoginScreen() {
         <ProviderButtons mode="signin" />
 
         <Link href="/(auth)/forgot-password" asChild>
-          <TouchableOpacity style={styles.forgotButton} accessibilityRole="link" accessibilityLabel={AUTH_COPY.forgotPasswordLink}>
+          <AppPressable style={styles.forgotButton} accessibilityRole="link" accessibilityLabel={AUTH_COPY.forgotPasswordLink}>
             <Text style={styles.linkText}>{AUTH_COPY.forgotPasswordLink}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </Link>
 
         <Link href="/(auth)/register" asChild>
-          <TouchableOpacity
+          <AppPressable
             style={styles.linkButton}
             accessibilityRole="link"
             accessibilityLabel={`${AUTH_COPY.noAccountPrompt} ${COPY.auth.createAccount}`}
@@ -254,17 +268,17 @@ export default function LoginScreen() {
             <Text style={styles.linkText}>
               {AUTH_COPY.noAccountPrompt} <Text style={styles.linkTextAccent}>{COPY.auth.createAccount}</Text>
             </Text>
-          </TouchableOpacity>
+          </AppPressable>
         </Link>
 
-        <TouchableOpacity
+        <AppPressable
           style={styles.guestButton}
           onPress={() => router.replace('/(tabs)')}
           accessibilityRole="button"
           accessibilityLabel={AUTH_COPY.browseAsGuest}
         >
           <Text style={styles.linkText}>{AUTH_COPY.browseAsGuest}</Text>
-        </TouchableOpacity>
+        </AppPressable>
         <GuestLegalFooter />
       </ScrollView>
     </KeyboardAvoidingView>

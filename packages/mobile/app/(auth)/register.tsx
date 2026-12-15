@@ -2,7 +2,6 @@ import { useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -10,6 +9,7 @@ import {
   Modal,
   Pressable,
   type HostInstance,
+  type ScrollViewInstance,
   type TextInputInstance,
   AccessibilityInfo,
   findNodeHandle,
@@ -29,6 +29,7 @@ import {
   type RegisterField,
 } from '@festie/shared/utils';
 import { AUTH_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
+import AppPressable from '../../components/AppPressable';
 import AuthField from '../../components/AuthField';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
@@ -40,6 +41,7 @@ import PasswordStrengthMeter from '../../components/PasswordStrengthMeter';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 
 // Screen order; the first invalid field in this order takes focus.
@@ -194,6 +196,9 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label', 600),
     color: t.colors.accent.aqua,
   },
+  iosPickerDonePending: { color: t.colors.text.muted },
+  legalRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, columnGap: t.spacing[6], paddingLeft: t.spacing[2] },
+  legalLink: { minHeight: 44, justifyContent: 'center' as const },
   iosPickerDoneButton: { minHeight: 44, minWidth: 44, alignItems: 'flex-end' as const, justifyContent: 'center' as const },
 }));
 
@@ -209,6 +214,9 @@ export default function RegisterScreen() {
   // null = not yet chosen; Date = the user's selection
   const [dob, setDob] = useState<Date | null>(null);
   const [showIosPicker, setShowIosPicker] = useState(false);
+  // Changes on every submit so VoiceOver repeats a message that did not change.
+  const [attempt, setAttempt] = useState(0);
+  const reduceMotion = useReduceMotion();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const register = useAuthStore((s) => s.register);
@@ -224,13 +232,16 @@ export default function RegisterScreen() {
   );
 
   // accessibilityLiveRegion is Android-only, so tell VoiceOver about an error directly.
-  useAnnounceIos(error ?? errors.username ?? errors.email ?? errors.password ?? errors.dateOfBirth ?? errors.tosAccepted);
+  useAnnounceIos(error ?? errors.username ?? errors.email ?? errors.password ?? errors.dateOfBirth ?? errors.tosAccepted, attempt);
 
   const usernameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
   const dobRef = useRef<HostInstance>(null);
   const tosRef = useRef<HostInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  // Content-space y of the DOB and Terms rows, so an error can scroll its control into view.
+  const rowY = useRef({ dob: 0, tos: 0 });
 
   /** Format a Date to the 'YYYY-MM-DD' string the backend expects. */
   const toIso = (d: Date): string => {
@@ -263,7 +274,9 @@ export default function RegisterScreen() {
       inputs[field as keyof typeof inputs].current?.focus();
       return;
     }
-    // DOB and the Terms checkbox are not text inputs: move the screen reader there.
+    // DOB and the Terms checkbox are not text inputs: scroll to them and move the screen reader there.
+    const row = field === 'dateOfBirth' ? 'dob' : 'tos';
+    scrollRef.current?.scrollTo({ y: Math.max(0, rowY.current[row] - t.spacing[6]), animated: !reduceMotion });
     const node = findNodeHandle((field === 'dateOfBirth' ? dobRef : tosRef).current);
     if (node) AccessibilityInfo.setAccessibilityFocus(node);
   };
@@ -296,7 +309,7 @@ export default function RegisterScreen() {
 
   const handleRegister = async () => {
     if (isLoading) return;
-    Keyboard.dismiss();
+    setAttempt((n) => n + 1);
     const found = validateRegister({
       username,
       email,
@@ -310,6 +323,7 @@ export default function RegisterScreen() {
       focusField(first);
       return;
     }
+    Keyboard.dismiss();
     setError(null);
     try {
       const { emailVerificationSent } = await register({
@@ -348,6 +362,7 @@ export default function RegisterScreen() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[
           styles.inner,
           { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[6] },
@@ -396,7 +411,7 @@ export default function RegisterScreen() {
         <AuthField
           inputRef={emailRef}
           label={AUTH_COPY.emailLabel}
-          accessibilityLabel="Email address, required for password reset"
+          accessibilityLabel={AUTH_COPY.emailRequiredLabel}
           error={errors.email}
           maxLength={254}
           value={email}
@@ -442,6 +457,9 @@ export default function RegisterScreen() {
         </Text>
         <Pressable
           ref={dobRef}
+          onLayout={(e) => {
+            rowY.current.dob = e.nativeEvent.layout.y;
+          }}
           onPress={openDobPicker}
           android_ripple={{ color: t.colors.overlay[4] }}
           style={({ pressed }) => [
@@ -450,7 +468,7 @@ export default function RegisterScreen() {
             errors.dateOfBirth ? styles.dobPressableError : undefined,
           ]}
           accessibilityRole="button"
-          accessibilityLabel={dobLabel ? `Date of birth: ${dobLabel}` : 'Date of birth, required'}
+          accessibilityLabel={dobLabel ? AUTH_COPY.dobValueLabel(dobLabel) : AUTH_COPY.dobRequiredLabel}
           accessibilityHint={
             errors.dateOfBirth ? `${errors.dateOfBirth}. Opens a date picker.` : `Opens a date picker. ${AUTH_COPY.dobHint}.`
           }
@@ -467,14 +485,19 @@ export default function RegisterScreen() {
         ) : null}
         <Text style={styles.hint}>{AUTH_COPY.dobHint}</Text>
 
-        <View style={styles.tosRow}>
-          <TouchableOpacity
+        <View
+          style={styles.tosRow}
+          onLayout={(e) => {
+            rowY.current.tos = e.nativeEvent.layout.y;
+          }}
+        >
+          <Pressable
             ref={tosRef}
             onPress={toggleTos}
-            activeOpacity={0.7}
+            android_ripple={{ color: t.colors.overlay[4], borderless: true }}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: tosAccepted }}
-            accessibilityLabel="I agree to the Terms of Service and Privacy Policy"
+            accessibilityLabel={AUTH_COPY.tosCheckboxLabel}
             accessibilityHint={
               errors.tosAccepted ??
               'Toggles acceptance. The Terms of Service and Privacy Policy links are available separately.'
@@ -486,27 +509,28 @@ export default function RegisterScreen() {
               size={t.iconSize.md}
               color={tosAccepted ? t.colors.accent.aqua : t.colors.text.secondary}
             />
-          </TouchableOpacity>
+          </Pressable>
           <Text style={styles.tosText} onPress={toggleTos}>
-            {AUTH_COPY.tosAgreePrefix}{' '}
-            <Text
-              style={styles.linkTextAccent}
-              onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
-              accessibilityRole="link"
-              accessibilityLabel="Read the Terms of Service, opens in browser"
-            >
-              {AUTH_COPY.tosTerms}
-            </Text>{' '}
-            {AUTH_COPY.tosAnd}{' '}
-            <Text
-              style={styles.linkTextAccent}
-              onPress={() => router.push('/privacy')}
-              accessibilityRole="link"
-              accessibilityLabel="Read the Privacy Policy, opens in the app"
-            >
-              {AUTH_COPY.tosPrivacy}
-            </Text>
+            {AUTH_COPY.tosAgreePrefix} {AUTH_COPY.tosTerms} {AUTH_COPY.tosAnd} {AUTH_COPY.tosPrivacy}
           </Text>
+        </View>
+        <View style={styles.legalRow}>
+          <AppPressable
+            style={styles.legalLink}
+            onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
+            accessibilityRole="link"
+            accessibilityLabel={AUTH_COPY.termsLinkLabel}
+          >
+            <Text style={styles.linkTextAccent}>{AUTH_COPY.tosTerms}</Text>
+          </AppPressable>
+          <AppPressable
+            style={styles.legalLink}
+            onPress={() => void openPage(GUEST_LEGAL_COPY.privacyPath)}
+            accessibilityRole="link"
+            accessibilityLabel={AUTH_COPY.privacyLinkLabel}
+          >
+            <Text style={styles.linkTextAccent}>{AUTH_COPY.tosPrivacy}</Text>
+          </AppPressable>
         </View>
 
         {errors.tosAccepted ? (
@@ -532,25 +556,25 @@ export default function RegisterScreen() {
         <ProviderButtons mode="signin" register />
 
         <Link href="/(auth)/login" asChild>
-          <TouchableOpacity
+          <AppPressable
             style={styles.linkButton}
             accessibilityRole="link"
-            accessibilityLabel="Sign in to an existing account"
+            accessibilityLabel={`${AUTH_COPY.haveAccountPrompt} ${AUTH_COPY.signIn}`}
           >
             <Text style={styles.linkText}>
               {AUTH_COPY.haveAccountPrompt} <Text style={styles.linkTextAccent}>{AUTH_COPY.signIn}</Text>
             </Text>
-          </TouchableOpacity>
+          </AppPressable>
         </Link>
 
-        <TouchableOpacity
+        <AppPressable
           style={styles.guestButton}
           onPress={() => router.replace('/(tabs)')}
           accessibilityRole="button"
           accessibilityLabel={AUTH_COPY.browseAsGuest}
         >
           <Text style={styles.linkText}>{AUTH_COPY.browseAsGuest}</Text>
-        </TouchableOpacity>
+        </AppPressable>
         <GuestLegalFooter />
       </ScrollView>
 
@@ -573,15 +597,19 @@ export default function RegisterScreen() {
             >
               <View style={styles.iosPickerHeader}>
                 <Text style={styles.iosPickerLabel} accessibilityRole="header">{AUTH_COPY.dobLabel}</Text>
-                <TouchableOpacity
+                {/* Done stays off until the spinner moves: the opening date is a hint, not a choice. */}
+                <AppPressable
                   style={styles.iosPickerDoneButton}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   onPress={closeIosPicker}
+                  disabled={!dob}
                   accessibilityRole="button"
-                  accessibilityLabel="Done"
+                  accessibilityState={{ disabled: !dob }}
                 >
-                  <Text style={styles.iosPickerDone}>Done</Text>
-                </TouchableOpacity>
+                  <Text style={[styles.iosPickerDone, !dob && styles.iosPickerDonePending]}>
+                    {dob ? AUTH_COPY.done : AUTH_COPY.pickDate}
+                  </Text>
+                </AppPressable>
               </View>
               <DateTimePicker
                 value={dob ?? pickerStart}

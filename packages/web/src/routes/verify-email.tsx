@@ -51,7 +51,7 @@ function VerifyEmailPageInner() {
       if (isApiClientError(err) && (err.status === 400 || err.status === 409)) {
         setOutcome({ kind: 'dead', message: err.status === 409 ? err.message : undefined });
       } else {
-        setError(mapErrorToUserMessage(err, "Couldn't confirm your email. Try again."));
+        setError(mapErrorToUserMessage(err, AUTH_COPY.verifyFailed));
       }
     } finally {
       setBusy(false);

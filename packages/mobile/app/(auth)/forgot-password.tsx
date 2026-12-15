@@ -2,7 +2,6 @@ import { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -17,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '@festie/shared/stores';
 import { ACCOUNT_COPY, AUTH_COPY } from '@festie/shared/constants';
 import { isValidEmail } from '@festie/shared/utils';
+import AppPressable from '../../components/AppPressable';
 import AuthField from '../../components/AuthField';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
@@ -122,6 +122,8 @@ export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  // Changes on every submit so VoiceOver repeats a message that did not change.
+  const [attempt, setAttempt] = useState(0);
 
   const forgotPassword = useAuthStore((s) => s.forgotPassword);
   const isLoading = useAuthStore((s) => s.isLoading);
@@ -132,7 +134,7 @@ export default function ForgotPasswordScreen() {
   const [sentTo, setSentTo] = useState('');
 
   // accessibilityLiveRegion is Android-only, so tell VoiceOver about errors and the sent state directly.
-  useAnnounceIos(emailError || error);
+  useAnnounceIos(emailError || error, attempt);
   useAnnounceIos(submitted ? `${AUTH_COPY.checkYourEmail}. ${AUTH_COPY.forgotSent(sentTo)}` : null);
 
   // Drop an error left over from another auth screen (the store is shared).
@@ -145,6 +147,7 @@ export default function ForgotPasswordScreen() {
   const handleSubmit = async () => {
     // The Go key calls this directly, so a second press must not send a second request.
     if (isLoading) return;
+    setAttempt((n) => n + 1);
     const trimmed = email.trim();
     if (!trimmed || !isValidEmail(trimmed)) {
       setEmailError(trimmed ? AUTH_COPY.forgotEmailInvalid : AUTH_COPY.forgotEmailRequired);
@@ -236,7 +239,7 @@ export default function ForgotPasswordScreen() {
         )}
 
         <Text style={styles.supportHint}>{AUTH_COPY.noEmailHint}</Text>
-        <TouchableOpacity
+        <AppPressable
           style={styles.supportButton}
           accessibilityRole="link"
           accessibilityLabel={`${AUTH_COPY.supportEmail}, email support`}
@@ -248,16 +251,16 @@ export default function ForgotPasswordScreen() {
           }
         >
           <Text style={styles.supportLink}>{AUTH_COPY.supportEmail}</Text>
-        </TouchableOpacity>
+        </AppPressable>
 
         <Link href="/(auth)/login" asChild>
-          <TouchableOpacity
+          <AppPressable
             style={styles.linkButton}
             accessibilityRole="link"
             accessibilityLabel={AUTH_COPY.backToSignIn}
           >
             <Text style={styles.linkTextAccent}>{AUTH_COPY.backToSignIn}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </Link>
         <GuestLegalFooter />
       </ScrollView>

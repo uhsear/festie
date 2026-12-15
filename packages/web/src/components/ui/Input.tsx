@@ -12,6 +12,8 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
   helperText?: string;
+  /** Keep the helper text under the error, for forms whose rules the user needs while fixing a mistake. */
+  keepHelper?: boolean;
   isPassword?: boolean;
   variant?: 'default' | 'search';
 }
@@ -20,6 +22,7 @@ export default function Input({
   label,
   error,
   helperText,
+  keepHelper = false,
   isPassword = false,
   variant = 'default',
   className,
@@ -34,7 +37,7 @@ export default function Input({
   const inputId = id || generatedId;
   const labelOnly = label && !props['aria-label'];
   const errorId = error ? `${inputId}-error` : undefined;
-  const helperId = helperText && !error ? `${inputId}-helper` : undefined;
+  const helperId = helperText && (keepHelper || !error) ? `${inputId}-helper` : undefined;
   const describedBy = [errorId, helperId, ariaDescribedBy].filter(Boolean).join(' ') || undefined;
 
   const isSearch = variant === 'search';
@@ -104,7 +107,7 @@ export default function Input({
         </p>
       )}
 
-      {helperText && !error && (
+      {helperId && (
         <p id={helperId} className="text-sm text-text-muted mt-1">
           {helperText}
         </p>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ACCOUNT_REACTIVATED_MESSAGE, useAuthStore, useUIStore } from '@festie/shared/stores';
-import { COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { AUTH_COPY, COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { availableProviders, getNonce, getProviders, mapErrorToUserMessage } from '@festie/shared/services';
 import type { ProviderCredentialBody, ProviderName, ProviderSignupPayload, ProvidersConfig } from '@festie/shared/types';
 import AppPressable from './AppPressable';
@@ -170,7 +170,7 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
         router.replace(`/join/${invite}`);
       }
     } catch (err) {
-      setError(mapErrorToUserMessage(err, "Couldn't sign in. Try again."));
+      setError(mapErrorToUserMessage(err, AUTH_COPY.signInFailed));
     } finally {
       setBusyProvider(null);
     }

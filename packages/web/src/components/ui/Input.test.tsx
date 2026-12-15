@@ -87,6 +87,12 @@ describe('Input', () => {
       expect(screen.queryByText('Helper')).not.toBeInTheDocument();
       expect(screen.getByText('Error')).toBeInTheDocument();
     });
+
+    it('keeps helper text and its description link under an error with keepHelper', () => {
+      render(<Input label="Email" helperText="Helper" error="Error" keepHelper />);
+      expect(screen.getByText('Helper')).toBeInTheDocument();
+      expect(screen.getByLabelText('Email').getAttribute('aria-describedby')).toContain('-helper');
+    });
   });
 
   describe('password mode', () => {

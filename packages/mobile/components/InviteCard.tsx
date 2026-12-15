@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
-import { useAuthStore } from '@festie/shared/stores';
+import { useRouter } from 'expo-router';
+import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import { AUTH_COPY } from '@festie/shared/constants';
 import { useInvitePreview } from '@festie/shared/hooks';
 import { describeInvitePreview, inviteIsDead, inviteStatusMessage, type InviteStatus } from '@festie/shared/utils';
@@ -21,6 +22,12 @@ const useStyles = makeStyles((t) => ({
   },
   // Roughly the height of the ready card, so the form below does not jump when the preview arrives.
   loading: { minHeight: 120, justifyContent: 'center' },
+  eyebrow: {
+    ...typeStyle('caption'),
+    color: t.colors.text.muted,
+    textTransform: 'uppercase',
+  },
+  lineupButton: { marginTop: t.spacing[3] },
   title: {
     ...typeStyle('heading'),
     color: t.colors.text.primary,
@@ -56,6 +63,7 @@ function InviteCardBody({
 }) {
   const styles = useStyles();
   const user = useAuthStore((s) => s.user);
+  const router = useRouter();
   const { status, preview } = useInvitePreview(code);
 
   useEffect(() => {
@@ -84,28 +92,54 @@ function InviteCardBody({
     return (
       <View style={styles.card} accessibilityRole="alert" accessibilityLiveRegion="assertive">
         <Text style={styles.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>{statusMessage}</Text>
-        {inviteIsDead(status) ? null : <Button label="Try again" variant="ghost" onPress={onRetry} maxFontSizeMultiplier={MAX_FONT_SCALE} />}
+        {inviteIsDead(status) ? null : <Button label={AUTH_COPY.tryAgain} variant="ghost" onPress={onRetry} maxFontSizeMultiplier={MAX_FONT_SCALE} />}
       </View>
     );
   }
 
   const { title, stateLine, festivalLine, ownerLine } = describeInvitePreview(preview);
   const lines = [stateLine, festivalLine, ownerLine].filter((l): l is string => !!l);
+  // The pending join code stays in memory, so the join resumes after sign-up.
+  const openLineup = async () => {
+    try {
+      await useFestivalDataStore.getState().selectFestival(preview.festivalId!);
+    } catch {
+      useUIStore.getState().showToast(AUTH_COPY.inviteOpenFailed, { kind: 'error' });
+      return;
+    }
+    router.replace('/(tabs)');
+  };
+
   return (
-    <View style={styles.card} accessible accessibilityLabel={['Crew invitation', title, ...lines, ...(user ? [] : [AUTH_COPY.inviteNextStep])].join('. ')}>
-      <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        <DisplayWords text={title} fontSize={styles.title.fontSize} />
-      </Text>
-      {lines.map((line) => (
-        <Text key={line} style={styles.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {line}
+    <View style={styles.card}>
+      {/* The card text reads as one element; the button below stays its own control. */}
+      <View accessible accessibilityLabel={[AUTH_COPY.inviteEyebrow, title, ...lines, ...(user ? [] : [AUTH_COPY.inviteNextStep])].join('. ')}>
+        <Text style={styles.eyebrow} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {AUTH_COPY.inviteEyebrow}
         </Text>
-      ))}
-      {user ? null : (
-        <Text style={styles.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {AUTH_COPY.inviteNextStep}
+        <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          <DisplayWords text={title} fontSize={styles.title.fontSize} />
         </Text>
-      )}
+        {lines.map((line) => (
+          <Text key={line} style={styles.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {line}
+          </Text>
+        ))}
+        {user ? null : (
+          <Text style={styles.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {AUTH_COPY.inviteNextStep}
+          </Text>
+        )}
+      </View>
+      {!user && preview.festivalId ? (
+        <Button
+          label={AUTH_COPY.inviteSeeLineup}
+          variant="secondary"
+          onPress={openLineup}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          style={styles.lineupButton}
+        />
+      ) : null}
     </View>
   );
 }

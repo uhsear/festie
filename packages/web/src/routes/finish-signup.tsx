@@ -154,15 +154,12 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
             aria-live="assertive"
           >
             {formError}
-            {expired && (
-              <>
-                {' '}
-                <Link id="finish-expired-link" to="/login" className={linkClass}>
-                  {AUTH_COPY.backToSignIn}
-                </Link>
-              </>
-            )}
           </div>
+        )}
+        {expired && (
+          <Link id="finish-expired-link" to="/login" className={cn(linkClass, 'mb-3 inline-flex min-h-11 items-center text-[length:var(--font-size-14)]')}>
+            {AUTH_COPY.backToSignIn}
+          </Link>
         )}
 
         <div className="mb-3">
@@ -193,6 +190,7 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
             }}
             readOnly={isLoading || expired}
             error={errors.username}
+            keepHelper
             helperText={AUTH_COPY.usernameHint}
             onBlur={() => {
               if (username) setErrors((prev) => ({ ...prev, username: usernameError(username.trim()) ?? undefined }));
@@ -208,6 +206,7 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
             name="dateOfBirth"
             aria-required="true"
             max={todayIso()}
+            keepHelper
             helperText={AUTH_COPY.dobHint}
             value={dateOfBirth}
             onChange={(e) => {
@@ -235,10 +234,12 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
               {AUTH_COPY.tosAgreePrefix}{' '}
               <a href="/terms.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
                 {AUTH_COPY.tosTerms}
+                <span className="sr-only">{AUTH_COPY.opensInNewTab}</span>
               </a>{' '}
               {AUTH_COPY.tosAnd}{' '}
               <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
                 {AUTH_COPY.tosPrivacy}
+                <span className="sr-only">{AUTH_COPY.opensInNewTab}</span>
               </a>
             </>
           }

@@ -149,6 +149,7 @@ function RegisterPageInner() {
             }}
             readOnly={isLoading}
             error={errors.username}
+            keepHelper
             helperText={AUTH_COPY.usernameHint}
             onBlur={() => {
               if (username) setErrors((prev) => ({ ...prev, username: usernameError(username) ?? undefined }));
@@ -161,6 +162,7 @@ function RegisterPageInner() {
             id={FIELD_IDS.email}
             label={AUTH_COPY.emailLabel}
             type="email"
+            keepHelper
             helperText={AUTH_COPY.emailHint}
             name="email"
             autoComplete="email"
@@ -194,6 +196,7 @@ function RegisterPageInner() {
             }}
             readOnly={isLoading}
             error={errors.password}
+            keepHelper
             helperText={AUTH_COPY.passwordHint}
           />
           <PasswordStrengthMeter password={password} username={username} email={email} />
@@ -207,6 +210,7 @@ function RegisterPageInner() {
             name="dateOfBirth"
             aria-required="true"
             max={todayIso()}
+            keepHelper
             helperText={AUTH_COPY.dobHint}
             value={dateOfBirth}
             onChange={(e) => {
@@ -235,10 +239,12 @@ function RegisterPageInner() {
               {AUTH_COPY.tosAgreePrefix}{' '}
               <a href="/terms.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
                 {AUTH_COPY.tosTerms}
+                <span className="sr-only">{AUTH_COPY.opensInNewTab}</span>
               </a>{' '}
               {AUTH_COPY.tosAnd}{' '}
               <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
                 {AUTH_COPY.tosPrivacy}
+                <span className="sr-only">{AUTH_COPY.opensInNewTab}</span>
               </a>
             </>
           }

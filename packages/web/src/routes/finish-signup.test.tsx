@@ -148,6 +148,10 @@ describe('FinishSignupPage', () => {
     render(<FinishSignupPage />);
     await fill(user, '1995-01-01');
     expect(await screen.findByText(/Sign-up took too long/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/login');
+        const link = screen.getByRole('link', { name: 'Back to sign in' });
+    expect(link).toHaveAttribute('href', '/login');
+    // The recovery link is its own 44px target, outside the alert text.
+    expect(screen.getByRole('alert')).not.toContainElement(link);
+    expect(link).toHaveClass('min-h-11');
   });
 });

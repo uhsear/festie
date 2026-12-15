@@ -2,7 +2,6 @@ import { useState, useRef } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -16,7 +15,10 @@ import { useAuthStore } from '@festie/shared/stores';
 import { isResetLinkExpired, mapErrorToUserMessage } from '@festie/shared/services';
 import { AUTH_COPY } from '@festie/shared/constants';
 import { validateNewPassword } from '@festie/shared/utils';
+import AppPressable from '../components/AppPressable';
 import AuthField from '../components/AuthField';
+import BrandMark from '../components/BrandMark';
+import BrandWordmark from '../components/BrandWordmark';
 import Button from '../components/Button';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -34,8 +36,8 @@ const useStyles = makeStyles((t) => ({
   inner: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: t.spacing[6] },
   icon: { alignSelf: 'center' as const, marginBottom: t.spacing[3] },
   title: {
-    // display-lg = Clash Display 700 — brand wordmark, first impression screen.
-    ...typeStyle('display-lg'),
+    // Same heading style as the other auth screens; the brand block above carries the wordmark.
+    ...typeStyle('label', 600),
     color: t.colors.text.primary,
     textAlign: 'center',
     marginBottom: t.spacing[1],
@@ -78,7 +80,11 @@ export default function ResetPasswordScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const resetPassword = useAuthStore((s) => s.resetPassword);
   const [busy, setBusy] = useState(false);
+  // Server failures show in a banner; validation messages sit under the field they name.
   const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<{ field: 'new' | 'confirm'; message: string } | null>(null);
+  // Changes on every submit so VoiceOver repeats a message that did not change.
+  const [attempt, setAttempt] = useState(0);
   const [done, setDone] = useState(false);
   const [expired, setExpired] = useState(false);
   const confirmRef = useRef<TextInputInstance>(null);
@@ -86,7 +92,7 @@ export default function ResetPasswordScreen() {
 
   // accessibilityLiveRegion is Android-only, so tell VoiceOver about errors directly. The done
   // screen has no live region, so its message is announced on both platforms.
-  useAnnounceIos(error);
+  useAnnounceIos(error ?? fieldError?.message, attempt);
   useAnnounce(done ? AUTH_COPY.passwordChanged : null);
   // The form is swapped for the expired card, so the removed node cannot speak for it.
   useAnnounce(expired || !token ? AUTH_COPY.expiredTitle : null);
@@ -97,6 +103,7 @@ export default function ResetPasswordScreen() {
 
   const handleSubmit = async () => {
     if (inFlight.current) return;
+    setAttempt((n) => n + 1);
     if (!token) {
       Keyboard.dismiss();
       setExpired(true);
@@ -105,13 +112,15 @@ export default function ResetPasswordScreen() {
     const invalid = validateNewPassword(newPassword, confirmPassword);
     const first = invalid.password ?? invalid.confirmPassword;
     if (first) {
-      setError(first);
+      setError(null);
+      setFieldError({ field: invalid.password ? 'new' : 'confirm', message: first });
       setInvalidField(invalid.password ? 'new' : 'confirm');
       (invalid.password ? newRef : confirmRef).current?.focus();
       return;
     }
     Keyboard.dismiss();
     setError(null);
+    setFieldError(null);
     setInvalidField(null);
     inFlight.current = true;
     setBusy(true);
@@ -120,7 +129,7 @@ export default function ResetPasswordScreen() {
       setDone(true);
     } catch (e) {
       if (isResetLinkExpired(e)) setExpired(true);
-      else setError(mapErrorToUserMessage(e, "Couldn't reset your password. Try again."));
+      else setError(mapErrorToUserMessage(e, AUTH_COPY.resetFailed));
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -131,15 +140,16 @@ export default function ResetPasswordScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <ScrollView contentContainerStyle={styles.inner} showsVerticalScrollIndicator={false}>
-          <Ionicons name="checkmark-circle" size={t.iconSize.hero} color={t.colors.accent.aqua} style={styles.icon} />
+          <BrandMark />
+          <BrandWordmark />
           <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
             {AUTH_COPY.passwordResetTitle}
           </Text>
+          <Ionicons name="checkmark-circle" size={t.iconSize.hero} color={t.colors.accent.aqua} style={styles.icon} />
           <Text style={styles.subtitle}>{AUTH_COPY.passwordResetBody}</Text>
           <Button
             label={AUTH_COPY.signIn}
             onPress={() => router.replace('/(auth)/login')}
-            accessibilityLabel="Go to sign in"
             style={styles.button}
           />
         </ScrollView>
@@ -151,24 +161,26 @@ export default function ResetPasswordScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <ScrollView contentContainerStyle={styles.inner} showsVerticalScrollIndicator={false}>
-          <Ionicons name="time-outline" size={t.iconSize.hero} color={t.colors.text.muted} style={styles.icon} />
+          <BrandMark />
+          <BrandWordmark />
           <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
             {AUTH_COPY.expiredTitle}
           </Text>
+          <Ionicons name="time-outline" size={t.iconSize.hero} color={t.colors.text.muted} style={styles.icon} />
           <Text style={styles.subtitle}>{AUTH_COPY.expiredBody}</Text>
           <Button
             label={AUTH_COPY.sendNewLink}
             onPress={() => router.replace('/(auth)/forgot-password')}
             style={styles.button}
           />
-          <TouchableOpacity
+          <AppPressable
             style={styles.linkButton}
             onPress={() => router.replace('/(auth)/login')}
             accessibilityRole="link"
             accessibilityLabel={AUTH_COPY.backToSignIn}
           >
             <Text style={styles.linkText}>{AUTH_COPY.backToSignIn}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </ScrollView>
       </View>
     );
@@ -184,6 +196,8 @@ export default function ResetPasswordScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        <BrandMark />
+        <BrandWordmark />
         <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
           {AUTH_COPY.newPasswordTitle}
         </Text>
@@ -200,9 +214,11 @@ export default function ResetPasswordScreen() {
           label={AUTH_COPY.newPasswordLabel}
           reveal
           invalid={invalidField === 'new'}
+          error={fieldError?.field === 'new' ? fieldError.message : undefined}
           value={newPassword}
           onChangeText={(v) => {
             setNewPassword(v);
+            if (fieldError?.field === 'new') setFieldError(null);
             if (invalidField === 'new') setInvalidField(null);
           }}
           autoComplete="password-new"
@@ -219,9 +235,11 @@ export default function ResetPasswordScreen() {
           label={AUTH_COPY.confirmNewPasswordLabel}
           reveal
           invalid={invalidField === 'confirm'}
+          error={fieldError?.field === 'confirm' ? fieldError.message : undefined}
           value={confirmPassword}
           onChangeText={(v) => {
             setConfirmPassword(v);
+            if (fieldError?.field === 'confirm') setFieldError(null);
             if (invalidField === 'confirm') setInvalidField(null);
           }}
           autoComplete="password-new"
@@ -235,23 +253,23 @@ export default function ResetPasswordScreen() {
           style={styles.button}
         />
 
-        <TouchableOpacity
+        <AppPressable
           style={styles.linkButton}
           onPress={() => router.replace('/(auth)/forgot-password')}
           accessibilityRole="link"
           accessibilityLabel={`${AUTH_COPY.needNewLink} Request a new reset link`}
         >
           <Text style={styles.linkText}>{AUTH_COPY.needNewLink}</Text>
-        </TouchableOpacity>
+        </AppPressable>
 
-        <TouchableOpacity
+        <AppPressable
           style={styles.backLink}
           onPress={() => router.replace('/(auth)/login')}
           accessibilityRole="link"
           accessibilityLabel={AUTH_COPY.backToSignIn}
         >
           <Text style={styles.linkText}>{AUTH_COPY.backToSignIn}</Text>
-        </TouchableOpacity>
+        </AppPressable>
       </ScrollView>
     </KeyboardAvoidingView>
   );
