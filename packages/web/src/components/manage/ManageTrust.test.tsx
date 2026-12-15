@@ -80,9 +80,28 @@ describe('ManageInterest', () => {
     expect(screen.getByText('12')).toBeInTheDocument();
     expect(screen.getAllByText('fewer than 5')).toHaveLength(3);
     expect(screen.getByText('Removed set')).toBeInTheDocument();
-    // Most-picked first, hidden counts last.
+    // Most-picked first, hidden counts next, a removed set last.
     const names = screen.getAllByRole('row').slice(1).map((r) => r.querySelector('td')?.textContent);
-    expect(names).toEqual(['DJ One', 'Removed set', 'DJ Two']);
+    expect(names).toEqual(['DJ One', 'DJ Two', 'Removed set']);
+  });
+
+  it('breaks a tie by reminders, then title, and shows a clock time', async () => {
+    mockGet.mockResolvedValue({
+      available: true,
+      minJoined: 20,
+      minCount: 5,
+      sets: { s2: { picks: 8, reminders: 8 }, s1: { picks: 8, reminders: 8 }, s3: { picks: 8, reminders: 9 } },
+    });
+    render(
+      <ManageInterest
+        festivalId="f1"
+        days={[{ date: '2026-07-04', sets: [{ id: 's1', artist: 'Bravo', startTime: '21:00' }, { id: 's2', artist: 'Alpha' }, { id: 's3', artist: 'Zed' }] }]}
+      />,
+    );
+    expect(await screen.findByText('Zed')).toBeInTheDocument();
+    const names = screen.getAllByRole('row').slice(1).map((r) => r.querySelector('td')?.firstChild?.textContent);
+    expect(names).toEqual(['Zed', 'Alpha', 'Bravo']);
+    expect(screen.getByText(/Jul 4, 2026 · 9:00 PM/)).toBeInTheDocument();
   });
 
   it('caps the table at 20 rows until Show all', async () => {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import Button from '../ui/Button';
 import { useQueryClient } from '@tanstack/react-query';
 import { withReauth } from '@festie/shared/services/admin';
@@ -15,6 +15,7 @@ import {
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import { useToast } from '../../lib/toastContext';
 import ConfirmDialog from '../ui/ConfirmDialog';
+import Select from '../ui/Select';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import { INPUT_CLASS } from '../admin/adminStyles';
@@ -23,6 +24,8 @@ import ManageOrgProfile from './ManageOrgProfile';
 
 interface Props {
   organization: ManageOrganization;
+  /** Tells the page whether this screen holds unsaved text, so a tab or organization switch can ask first. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 type Pending = { title: string; description: string; label: string; done: string; run: () => Promise<unknown> } | null;
@@ -41,11 +44,10 @@ const ROLE_TEXT: Record<OrgRole, string> = {
   viewer: 'Viewer. Can look but not change.',
 };
 
-const smallButton =
-  'inline-flex items-center justify-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors disabled:opacity-50';
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** The team screen of /manage: profile, members, invitations and storage of one organization (plan-v3 5.7). */
-export default function ManageTeam({ organization }: Props) {
+export default function ManageTeam({ organization, onDirtyChange }: Props) {
   const queryClient = useQueryClient();
   const { toast, toastError } = useToast();
   const { askPassword, reauthDialog } = useReauthPrompt();
@@ -54,6 +56,14 @@ export default function ManageTeam({ organization }: Props) {
   const [role, setRole] = useState<OrgRole>('editor');
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
+  const [tried, setTried] = useState(false);
+  const [profileDirty, setProfileDirty] = useState(false);
+  const emailId = useId();
+  const dirty = profileDirty || email.trim() !== '';
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   const reauth = <T,>(run: () => Promise<T>) => withReauth(run, askPassword, { retryWrongPassword: true });
   const refresh = () => queryClient.invalidateQueries({ queryKey: adminKeys.manageOrganization(organization.id) });
@@ -89,11 +99,14 @@ export default function ManageTeam({ organization }: Props) {
   const isOwner = data.role === 'owner' || data.role === 'admin';
   const suspended = data.status === 'suspended';
   const canManage = isOwner && data.status === 'active';
+  const emailError = tried && !EMAIL_PATTERN.test(email.trim());
   const owners = data.members.filter((m) => m.role === 'owner' && m.active).flatMap((m) => (m.name ? [m.name] : []));
 
   const addMember = async (event: React.FormEvent) => {
     event.preventDefault();
     const address = email.trim().toLowerCase();
+    setTried(true);
+    if (!EMAIL_PATTERN.test(address)) return;
     await act(
       async () => {
         const added = await reauth(() => addManageMember(organization.id, { email: address, role }));
@@ -119,7 +132,7 @@ export default function ManageTeam({ organization }: Props) {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h3 className="type-heading text-text-primary">{data.displayName || data.name}</h3>
+        <h3 className="type-heading min-w-0 break-words text-text-primary">{data.displayName || data.name}</h3>
         <p className="text-sm text-text-secondary">
           {data.role === 'owner'
             ? 'You are an owner.'
@@ -140,7 +153,7 @@ export default function ManageTeam({ organization }: Props) {
 
       <section aria-label="Organization" className="space-y-3">
         <h3 className="type-label text-text-primary">Organization</h3>
-        <ManageOrgProfile organization={data} canEdit={isOwner && !suspended} />
+        <ManageOrgProfile organization={data} canEdit={isOwner && !suspended} onDirtyChange={setProfileDirty} />
         <p className="text-xs text-text-muted">{describeUpload(data.upload)}</p>
       </section>
 
@@ -169,7 +182,7 @@ export default function ManageTeam({ organization }: Props) {
                 </div>
                 {editable && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
+                    <Select
                       aria-label={`Role of ${label}`}
                       value={m.role}
                       disabled={busy}
@@ -177,18 +190,18 @@ export default function ManageTeam({ organization }: Props) {
                         const next = e.target.value as OrgRole;
                         void act(() => reauth(() => changeManageMemberRole(organization.id, m.userId, next)), 'Role changed.', "Couldn't change the role. Try again.");
                       }}
-                      className={`${INPUT_CLASS} min-h-11 w-auto`}
+                      className="w-auto"
                     >
                       {ROLES.map((r) => (
                         <option key={r.value} value={r.value}>
                           {r.label}
                         </option>
                       ))}
-                    </select>
-                    <button
-                      type="button"
+                    </Select>
+                    <Button
+                      size="sm"
+                      variant="secondary"
                       disabled={busy}
-                      className={smallButton}
                       aria-label={`Remove ${label}`}
                       onClick={() =>
                         setPending({
@@ -201,7 +214,7 @@ export default function ManageTeam({ organization }: Props) {
                       }
                     >
                       Remove
-                    </button>
+                    </Button>
                   </div>
                 )}
               </li>
@@ -225,10 +238,10 @@ export default function ManageTeam({ organization }: Props) {
                     </p>
                   </div>
                   {canManage && p.role !== 'owner' && (
-                    <button
-                      type="button"
+                    <Button
+                      size="sm"
+                      variant="secondary"
                       disabled={busy}
-                      className={smallButton}
                       aria-label={`Remove ${p.email} from the waiting list`}
                       onClick={() =>
                         setPending({
@@ -241,7 +254,7 @@ export default function ManageTeam({ organization }: Props) {
                       }
                     >
                       Remove
-                    </button>
+                    </Button>
                   )}
                 </li>
               ))}
@@ -250,22 +263,29 @@ export default function ManageTeam({ organization }: Props) {
         )}
 
         {canManage && (
-          <form onSubmit={addMember} aria-label="Add a member" className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto_auto] md:items-end">
+          <form onSubmit={addMember} noValidate aria-label="Add a member" className="grid grid-cols-1 gap-3 rounded-xl border border-glass-border bg-bg-card/60 p-4 md:grid-cols-[1fr_auto_auto] md:items-end">
             <label className="flex flex-col gap-1 text-xs text-text-muted">
-              Email
-              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} placeholder="name@venue.example" className={`${INPUT_CLASS} min-h-11`} />
+              <span>
+                Email <span aria-hidden="true">(required)</span>
+              </span>
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} placeholder="name@venue.example" aria-invalid={emailError || undefined} aria-describedby={emailError ? `${emailId}-error` : undefined} className={`${INPUT_CLASS} min-h-11`} />
+              {emailError && (
+                <span id={`${emailId}-error`} role="alert" className="text-text-danger">
+                  Enter an email address like name@example.com.
+                </span>
+              )}
             </label>
             <label className="flex flex-col gap-1 text-xs text-text-muted">
               Role
-              <select value={role} onChange={(e) => setRole(e.target.value as OrgRole)} aria-describedby="member-roles" className={`${INPUT_CLASS} min-h-11`}>
+              <Select value={role} onChange={(e) => setRole(e.target.value as OrgRole)} aria-describedby="member-roles">
                 {ROLES.map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
-            <Button size="sm" type="submit" disabled={busy || !email.trim()}>
+            <Button size="sm" type="submit" isLoading={busy} disabled={!email.trim()}>
               Add member
             </Button>
           </form>

@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import Button from '../ui/Button';
 import { useQueryClient } from '@tanstack/react-query';
 import { updateManageOrganization, type ManageOrganizationDetail } from '@festie/shared/services/organizer';
@@ -10,6 +10,8 @@ interface Props {
   organization: ManageOrganizationDetail;
   /** An owner of an organization that is not suspended may edit. Everyone else reads. */
   canEdit: boolean;
+  /** Tells the page whether the form holds unsaved edits. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const validWebsite = (value: string) => {
@@ -29,7 +31,7 @@ const FieldError = ({ id, text }: { id: string; text: string }) => (
 );
 
 /** The profile of the organization: name, the display name teammates and emails use, contact and website. */
-export default function ManageOrgProfile({ organization, canEdit }: Props) {
+export default function ManageOrgProfile({ organization, canEdit, onDirtyChange }: Props) {
   const queryClient = useQueryClient();
   const id = useId();
   const { toast, toastError } = useToast();
@@ -57,6 +59,10 @@ export default function ManageOrgProfile({ organization, canEdit }: Props) {
   if (serverKey !== base && (formKey === base || formKey === serverKey)) applyServer();
   const changedElsewhere = serverKey !== base;
   const dirty = formKey !== serverKey;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
   // Native bubbles are not persistent and iOS Safari skips some, so the form checks itself (noValidate) and says what is wrong.
   const errors = {
     name: !nameLocked && name.trim().length < 2 ? 'Enter a name with at least 2 characters.' : '',
@@ -166,7 +172,7 @@ export default function ManageOrgProfile({ organization, canEdit }: Props) {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-        <Button size="sm" type="submit" disabled={busy}>
+        <Button size="sm" type="submit" isLoading={busy}>
           Save organization
         </Button>
         {dirty && <span className="text-xs text-text-muted">Unsaved changes</span>}

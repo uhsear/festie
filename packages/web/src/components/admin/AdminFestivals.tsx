@@ -692,14 +692,21 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
             ...(announcementsOpen ? [['Announcements', 'festival-announcements']] : []),
             ...(interestOpen ? [['Interest', 'festival-interest']] : []),
           ].map(([label, target]) => (
-            <button
+            <Button
               key={target}
-              type="button"
-              onClick={() => document.getElementById(target!)?.scrollIntoView?.({ block: 'start' })}
-              className="min-h-11 rounded-xl border border-glass-border px-3 text-sm text-text-primary hover:bg-bg-card"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                const section = document.getElementById(target!);
+                section?.scrollIntoView?.({ block: 'start' });
+                // Scrolling alone leaves focus above the editor; move it to the panel heading so Tab continues from there.
+                const heading = section?.querySelector<HTMLElement>('h3');
+                heading?.setAttribute('tabindex', '-1');
+                heading?.focus();
+              }}
             >
               {label}
-            </button>
+            </Button>
           ))}
         </nav>
       )}
@@ -773,15 +780,11 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
       <div className="space-y-4">
         {backButton}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="type-heading text-text-primary">{festivalId ? savedName : 'New festival'}</h2>
+          <h2 className="type-heading text-text-primary">{festivalId ? (missing ? 'Festival' : savedName) : 'New festival'}</h2>
           {organizer && festivalId && !detail.isError && (
-            <button
-              type="button"
-              onClick={() => leave({ preview: festivalId })}
-              className="inline-flex items-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors"
-            >
+            <Button size="sm" variant="secondary" onClick={() => leave({ preview: festivalId })}>
               Preview
-            </button>
+            </Button>
           )}
         </div>
         {festivalId && !detail.isError && (
@@ -798,12 +801,10 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
         {festivalId && (detail.isError || orgMissing) ? (
           missing ? (
             <EmptyState
-              icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
-              title={
-                organizer
-                  ? 'This festival is not available to your account. You may have been removed from its team.'
-                  : "This festival doesn't exist or was deleted."
-              }
+              headingLevel={3}
+              {...(organizer
+                ? { illustration: 'notFound' as const, title: "You can't open this festival", description: 'You may have been removed from its team.' }
+                : { icon: <SearchX className="w-9 h-9" aria-hidden="true" />, title: "This festival doesn't exist or was deleted." })}
               cta={{ label: organizer ? 'Back to my festivals' : 'Back to festivals', onClick: () => go({ tab: 'festivals' }) }}
             />
           ) : (

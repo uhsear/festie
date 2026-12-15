@@ -12,6 +12,8 @@ import ManageActivity from '../components/manage/ManageActivity';
 import ManageTeam from '../components/manage/ManageTeam';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import EmptyState from '../components/ui/EmptyState';
+import Select from '../components/ui/Select';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import LoadingState from '../components/ui/LoadingState';
 import { useToast } from '../lib/toastContext';
 
@@ -40,6 +42,9 @@ function ManagePageInner() {
   const [orgId, setOrgId] = useState('');
   const [section, setSection] = useState<'festivals' | 'team' | 'artists' | 'activity'>('festivals');
   const sectionHeadingRef = useRef<HTMLHeadingElement>(null);
+  // The Team and Artists sections report unsaved drafts, so a tab or organization switch asks before it drops them.
+  const [dirty, setDirty] = useState(false);
+  const { confirmLeave, guardDialog } = useUnsavedChangesGuard(dirty);
   const [search] = useAdminSearch('/manage');
   const editing = !!(search.festival || search.view);
   const me = useQuery({ queryKey: ['manage', 'me'], queryFn: fetchManageMe, retry: false, refetchOnMount: 'always' });
@@ -99,21 +104,24 @@ function ManagePageInner() {
             {organizations.length > 1 ? (
               <label className="flex flex-col gap-1 text-sm text-text-muted">
                 Organization
-                <select
+                <Select
                   value={current.id}
                   onChange={(e) => {
-                    setOrgId(e.target.value);
-                    // The next organization may not offer the open tab (Activity is owner-only).
-                    setSection('festivals');
+                    const next = e.target.value;
+                    confirmLeave(() => {
+                      setOrgId(next);
+                      // The next organization may not offer the open tab (Activity is owner-only).
+                      setSection('festivals');
+                    });
                   }}
-                  className="min-h-11 rounded-xl border border-border-input bg-bg-card px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+                  className="w-auto"
                 >
                   {organizations.map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             ) : (
               <p className="text-sm text-text-secondary">
@@ -123,19 +131,21 @@ function ManagePageInner() {
             )}
             <nav aria-label="Manage section" className="flex flex-wrap gap-2">
               {tabs.map((id) => (
-                <button
+                <Button
                   key={id}
-                  type="button"
+                  size="sm"
+                  variant={active === id ? 'primary' : 'secondary'}
                   aria-current={active === id ? 'page' : undefined}
-                  onClick={() => {
-                    setSection(id);
-                    // The heading below names the section; move focus there so a screen reader hears the change.
-                    requestAnimationFrame(() => sectionHeadingRef.current?.focus());
-                  }}
-                  className={`min-h-11 rounded-xl border px-4 text-sm font-medium ${active === id ? 'border-accent-aqua bg-accent-aqua/20 text-accent-aqua' : 'border-glass-border text-text-primary'}`}
+                  onClick={() =>
+                    confirmLeave(() => {
+                      setSection(id);
+                      // The heading below names the section; move focus there so a screen reader hears the change.
+                      requestAnimationFrame(() => sectionHeadingRef.current?.focus());
+                    })
+                  }
                 >
                   {SECTION_LABEL[id]}
-                </button>
+                </Button>
               ))}
             </nav>
           </div>
@@ -146,9 +156,9 @@ function ManagePageInner() {
           </h2>
         )}
         {active === 'team' && !editing ? (
-          <ManageTeam key={current.id} organization={current} />
+          <ManageTeam key={current.id} organization={current} onDirtyChange={setDirty} />
         ) : active === 'artists' && !editing ? (
-          <ManageArtists key={current.id} organization={current} />
+          <ManageArtists key={current.id} organization={current} onDirtyChange={setDirty} />
         ) : active === 'activity' && !editing ? (
           <ManageActivity key={current.id} organizationId={current.id} />
         ) : (
@@ -170,6 +180,7 @@ function ManagePageInner() {
         </div>
       )}
       {body}
+      {guardDialog}
     </div>
   );
 }

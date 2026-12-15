@@ -202,6 +202,26 @@ describe('ManageTeam', () => {
     expect(body.contactEmail).toBe('booking@venue.example');
   });
 
+  it('reports unsaved text to the page and clears it on unmount', async () => {
+    mockGet.mockResolvedValue(detail());
+    const onDirtyChange = vi.fn();
+    const { unmount } = renderWithQueryClient(<ManageTeam organization={organization} onDirtyChange={onDirtyChange} />, createTestQueryClient());
+    const email = await screen.findByLabelText(/^Email/);
+    await userEvent.type(email, 'x');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    unmount();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('names a bad email on the add form instead of a native bubble', async () => {
+    mockGet.mockResolvedValue(detail());
+    render();
+    await userEvent.type(await screen.findByLabelText(/^Email/), 'not-an-email');
+    await userEvent.click(screen.getByRole('button', { name: 'Add member' }));
+    expect(await screen.findByText('Enter an email address like name@example.com.')).toBeInTheDocument();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
   it('offers Retry when the team cannot load', async () => {
     mockGet.mockRejectedValueOnce(new Error('network'));
     render();

@@ -13,16 +13,33 @@ import {
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
 import { useToast } from '../../lib/toastContext';
+import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import { INPUT_CLASS } from '../admin/adminStyles';
 
 interface Props {
   organization: ManageOrganization;
+  /** Tells the page whether this screen holds unsaved text, so a tab or organization switch can ask first. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-const smallButton =
-  'inline-flex items-center justify-center min-h-11 px-3 rounded-xl border border-glass-border text-sm text-text-primary hover:bg-bg-card transition-colors disabled:opacity-50';
+// Native bubbles are not persistent and iOS Safari skips some, so these forms check themselves (noValidate).
+const validLink = (value: string) => {
+  try {
+    return /^https?:$/.test(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+};
+const NAME_ERROR = 'Enter the artist name.';
+const LINK_ERROR = 'Enter a full web address starting with https://.';
+
+const FieldError = ({ id, text }: { id: string; text: string }) => (
+  <span id={id} role="alert" className="text-text-danger">
+    {text}
+  </span>
+);
 
 const STATUS_TEXT = { pending: 'Pending review', accepted: 'Accepted', rejected: 'Rejected' } as const;
 const MATCH_TEXT = { linked: 'Already on Festie', pick: 'Several match. Search the name to choose', new: 'Not on Festie yet' } as const;
@@ -47,7 +64,7 @@ const day = (iso: string) => {
  * suggestions the organization sent (routes/manage-artists.ts). The server decides whether an edit saves at once or
  * becomes a suggestion for an admin.
  */
-export default function ManageArtists({ organization }: Props) {
+export default function ManageArtists({ organization, onDirtyChange }: Props) {
   const queryClient = useQueryClient();
   const { toast, toastError } = useToast();
   const [q, setQ] = useState('');
@@ -62,6 +79,8 @@ export default function ManageArtists({ organization }: Props) {
   const [busy, setBusy] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
+  const [editTried, setEditTried] = useState(false);
+  const [createTried, setCreateTried] = useState(false);
   const firstNewSuggestion = useRef<HTMLLIElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const createNameRef = useRef<HTMLInputElement>(null);
@@ -120,6 +139,8 @@ export default function ManageArtists({ organization }: Props) {
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCreateTried(true);
+    if (!newName.trim() || (newLink.trim() && !validLink(newLink.trim()))) return;
     setBusy(true);
     try {
       const artist = await createManageArtist(
@@ -130,6 +151,7 @@ export default function ManageArtists({ organization }: Props) {
       setNewName('');
       setNewLabel('');
       setNewLink('');
+      setCreateTried(false);
       setMatches(null);
       await refresh();
     } catch (err) {
@@ -141,6 +163,7 @@ export default function ManageArtists({ organization }: Props) {
 
   const startEdit = (artist: AdminArtistRow, opener: HTMLElement) => {
     openerRef.current = opener;
+    setEditTried(false);
     setEditing(artist);
     setDraft({ name: artist.name, label: artist.label, addLink: '' });
   };
@@ -148,6 +171,8 @@ export default function ManageArtists({ organization }: Props) {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    setEditTried(true);
+    if (!draft.name.trim() || (draft.addLink.trim() && !validLink(draft.addLink.trim()))) return;
     const changes = {
       ...(draft.name.trim() !== editing.name && { name: draft.name.trim() }),
       ...(draft.label.trim() !== editing.label && { label: draft.label.trim() }),
@@ -182,11 +207,25 @@ export default function ManageArtists({ organization }: Props) {
 
   const dirty = !!editing && (draft.name.trim() !== editing.name || draft.label.trim() !== editing.label || draft.addLink.trim() !== '');
 
+  const draftsOpen = dirty || names.trim() !== '' || newName.trim() !== '' || newLabel.trim() !== '' || newLink.trim() !== '';
+  useEffect(() => {
+    onDirtyChange?.(draftsOpen);
+    return () => onDirtyChange?.(false);
+  }, [draftsOpen, onDirtyChange]);
+
+  const editNameError = editTried && !draft.name.trim() ? NAME_ERROR : '';
+  const editLinkError = editTried && draft.addLink.trim() && !validLink(draft.addLink.trim()) ? LINK_ERROR : '';
+  const createNameError = createTried && !newName.trim() ? NAME_ERROR : '';
+  const createLinkError = createTried && newLink.trim() && !validLink(newLink.trim()) ? LINK_ERROR : '';
+
   const editForm = editing && (
-    <form aria-label={`Edit ${artistTitle(editing)}`} onSubmit={(e) => void save(e)} className="w-full space-y-3 rounded-xl border border-accent-aqua p-3">
+    <form aria-label={`Edit ${artistTitle(editing)}`} noValidate onSubmit={(e) => void save(e)} className="w-full space-y-3 rounded-xl border border-accent-aqua p-3">
       <label className="flex flex-col gap-1 text-xs text-text-muted">
-        Name
-        <input ref={nameRef} required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={300} className={INPUT_CLASS} />
+        <span>
+          Name <span aria-hidden="true">(required)</span>
+        </span>
+        <input ref={nameRef} required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={300} aria-invalid={!!editNameError || undefined} aria-describedby={editNameError ? 'manage-artist-edit-name-error' : undefined} className={INPUT_CLASS} />
+        {editNameError && <FieldError id="manage-artist-edit-name-error" text={editNameError} />}
       </label>
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         Note that tells same-name artists apart
@@ -194,12 +233,13 @@ export default function ManageArtists({ organization }: Props) {
       </label>
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         Add a link
-        <input type="url" inputMode="url" value={draft.addLink} onChange={(e) => setDraft({ ...draft, addLink: e.target.value })} maxLength={500} className={INPUT_CLASS} placeholder="https://" />
+        <input type="url" inputMode="url" value={draft.addLink} onChange={(e) => setDraft({ ...draft, addLink: e.target.value })} maxLength={500} aria-invalid={!!editLinkError || undefined} aria-describedby={editLinkError ? 'manage-artist-edit-link-error' : undefined} className={INPUT_CLASS} placeholder="https://" />
+        {editLinkError && <FieldError id="manage-artist-edit-link-error" text={editLinkError} />}
       </label>
       <p className="text-xs text-text-muted">An artist that other festivals also list goes to Festie for review. Until then every festival shows the current details.</p>
       <div className="flex gap-2">
-        <button type="submit" disabled={busy || !canWrite} className={smallButton}>Save</button>
-        <button type="button" onClick={() => (dirty ? setDiscarding(true) : setEditing(null))} className={smallButton}>Cancel</button>
+        <Button size="sm" type="submit" isLoading={busy} disabled={!canWrite}>Save</Button>
+        <Button size="sm" variant="secondary" onClick={() => (dirty ? setDiscarding(true) : setEditing(null))}>Cancel</Button>
       </div>
     </form>
   );
@@ -223,7 +263,7 @@ export default function ManageArtists({ organization }: Props) {
           className="flex gap-2"
         >
           <input aria-label="Search artists" value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} className={INPUT_CLASS} placeholder="Artist name" />
-          <button type="submit" disabled={found.isFetching} className={smallButton}>Search</button>
+          <Button size="sm" type="submit" variant="secondary" isLoading={found.isFetching}>Search</Button>
         </form>
         {found.isError ? (
           <EmptyState headingLevel={3} illustration="loadError" compact title="Couldn't load artists" description={mapErrorToUserMessage(found.error, 'Check your connection, then try again.')} cta={{ label: 'Retry', onClick: () => void found.refetch() }} />
@@ -243,9 +283,9 @@ export default function ManageArtists({ organization }: Props) {
                     {artist.linkCount === 0 ? 'No links.' : `${Object.keys(artist.links).join(', ')}.`}
                   </p>
                 </div>
-                <button type="button" disabled={!canWrite} title={canWrite ? undefined : reason} aria-label={`Edit ${artistTitle(artist)}`} onClick={(e) => startEdit(artist, e.currentTarget)} className={smallButton}>
+                <Button size="sm" variant="secondary" disabled={!canWrite} title={canWrite ? undefined : reason} aria-label={`Edit ${artistTitle(artist)}`} onClick={(e) => startEdit(artist, e.currentTarget)}>
                   Edit
-                </button>
+                </Button>
                 {editing?.id === artist.id && editForm}
               </li>
             ))}
@@ -266,7 +306,7 @@ export default function ManageArtists({ organization }: Props) {
           <p id="manage-artists-match-hint" className="text-xs text-text-muted">
             {nameCount} of {MAX_MATCH_NAMES} names.{nameCount > MAX_MATCH_NAMES ? ` Only the first ${MAX_MATCH_NAMES} are matched.` : ''}
           </p>
-          <button type="submit" disabled={busy || nameCount === 0} className={smallButton}>Match</button>
+          <Button size="sm" type="submit" variant="secondary" isLoading={busy} disabled={nameCount === 0}>Match</Button>
         </form>
         {matches && (
           <>
@@ -304,10 +344,13 @@ export default function ManageArtists({ organization }: Props) {
 
       <section aria-labelledby="manage-artists-create" className="space-y-3">
         <h3 id="manage-artists-create" className="type-subheading text-text-primary">Create an artist</h3>
-        <form aria-label="Create an artist" onSubmit={(e) => void create(e)} className="space-y-2">
+        <form aria-label="Create an artist" noValidate onSubmit={(e) => void create(e)} className="space-y-2">
           <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Name
-            <input ref={createNameRef} value={newName} onChange={(e) => setNewName(e.target.value)} required maxLength={300} disabled={!canWrite} className={INPUT_CLASS} />
+            <span>
+              Name <span aria-hidden="true">(required)</span>
+            </span>
+            <input ref={createNameRef} value={newName} onChange={(e) => setNewName(e.target.value)} required maxLength={300} disabled={!canWrite} aria-invalid={!!createNameError || undefined} aria-describedby={createNameError ? 'manage-artist-create-name-error' : undefined} className={INPUT_CLASS} />
+            {createNameError && <FieldError id="manage-artist-create-name-error" text={createNameError} />}
           </label>
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             Note, only if another artist has this name
@@ -315,9 +358,10 @@ export default function ManageArtists({ organization }: Props) {
           </label>
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             Link (optional)
-            <input type="url" inputMode="url" value={newLink} onChange={(e) => setNewLink(e.target.value)} maxLength={500} disabled={!canWrite} className={INPUT_CLASS} placeholder="https://" />
+            <input type="url" inputMode="url" value={newLink} onChange={(e) => setNewLink(e.target.value)} maxLength={500} disabled={!canWrite} aria-invalid={!!createLinkError || undefined} aria-describedby={createLinkError ? 'manage-artist-create-link-error' : undefined} className={INPUT_CLASS} placeholder="https://" />
+            {createLinkError && <FieldError id="manage-artist-create-link-error" text={createLinkError} />}
           </label>
-          <button type="submit" disabled={busy || !canWrite || !newName.trim()} title={canWrite ? undefined : reason} className={smallButton}>Create</button>
+          <Button size="sm" type="submit" isLoading={busy} disabled={!canWrite || !newName.trim()} title={canWrite ? undefined : reason}>Create</Button>
         </form>
       </section>
 
@@ -350,9 +394,9 @@ export default function ManageArtists({ organization }: Props) {
           </ul>
         )}
         {!showAllSuggestions && (suggestions.data?.length ?? 0) > SUGGESTIONS_SHOWN && (
-          <button type="button" onClick={() => setShowAllSuggestions(true)} className={smallButton}>
+          <Button size="sm" variant="secondary" onClick={() => setShowAllSuggestions(true)}>
             Show more ({(suggestions.data?.length ?? 0) - SUGGESTIONS_SHOWN})
-          </button>
+          </Button>
         )}
       </section>
 
