@@ -232,7 +232,6 @@ export default function PicksImageScreen() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [previewPage, setPreviewPage] = useState(0);
   const [fullSize, setFullSize] = useState(false);
-  const [savedKey, setSavedKey] = useState('');
   const [showHelp, setShowHelp] = useState(false);
   const [helpSeen, setHelpSeen] = useState(false);
   const [capture, setCapture] = useState<{ model: LockscreenModel; page: number } | null>(null);
@@ -494,7 +493,8 @@ export default function PicksImageScreen() {
         UTI: 'public.png',
         dialogTitle: shape === 'lockscreen' ? 'Save your lock-screen image' : 'Save your picks image',
       });
-      // The sheet resolves the same way for save and cancel, so move on without claiming a save.
+      // The sheet resolves the same way for save and cancel, so the copy never claims a save. The snapshot is
+      // recorded anyway: a missed warning about moved times costs more than an extra one.
       if (fresh) {
         recordSaved(fresh);
         if (!helpSeen) {
@@ -504,8 +504,6 @@ export default function PicksImageScreen() {
         if (page + 1 < pageCount) {
           setPreviewPage(page + 1);
           pagerRef.current?.scrollTo({ x: (page + 1) * previewW, animated: !reduceMotion });
-        } else {
-          setSavedKey(saveKey);
         }
       }
     } catch (err) {
@@ -526,7 +524,6 @@ export default function PicksImageScreen() {
     helpSeen,
     pageCount,
     previewW,
-    saveKey,
     layout.width,
     layout.height,
     recordSaved,
@@ -561,7 +558,14 @@ export default function PicksImageScreen() {
   const toggleStage = (id: string) =>
     setStageIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
-  const chip = (key: string, label: string, active: boolean, onPress: () => void, enabled = true) => (
+  const chip = (
+    key: string,
+    label: string,
+    active: boolean,
+    onPress: () => void,
+    enabled = true,
+    role: 'button' | 'radio' | 'checkbox' = 'button',
+  ) => (
     <TouchableOpacity
       key={key}
       style={[styles.chip, active && styles.chipActive, !enabled && styles.chipDisabled]}
@@ -571,9 +575,9 @@ export default function PicksImageScreen() {
       }}
       disabled={!enabled}
       activeOpacity={0.8}
-      accessibilityRole="button"
+      accessibilityRole={role}
       accessibilityLabel={label}
-      accessibilityState={{ selected: active, disabled: !enabled }}
+      accessibilityState={role === 'button' ? { selected: active, disabled: !enabled } : { checked: active, disabled: !enabled }}
     >
       <Text
         style={[styles.chipText, active && styles.chipTextActive]}
@@ -586,7 +590,7 @@ export default function PicksImageScreen() {
   );
 
   const heading = (text: string) => (
-    <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+    <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
       {text}
     </Text>
   );
@@ -642,18 +646,15 @@ export default function PicksImageScreen() {
   const timesAsOf = fetchedAt != null && nowMs - fetchedAt > STALE_SCHEDULE_MS ? `Times as of ${clockTime(fetchedAt)}` : '';
 
   const verb = IOS ? 'Save' : 'Share';
-  const savedAll = lockscreen && savedKey === saveKey && visiblePage === pageCount - 1;
   const saveLabel = !lockscreen
     ? IOS
       ? 'Save to Photos…'
       : 'Share image…'
-    : savedAll
-      ? `${verb} again…`
-      : pageCount > 1
-        ? `${verb} image ${visiblePage + 1} of ${pageCount}…`
-        : IOS
-          ? 'Save to Photos…'
-          : 'Share image…';
+    : pageCount > 1
+      ? `${verb} image ${visiblePage + 1} of ${pageCount}…`
+      : IOS
+        ? 'Save to Photos…'
+        : 'Share image…';
 
   const noPicksAtAll = needsPicks && !Object.keys(picks ?? {}).length;
   const dayName = typeof lockDay === 'number' && days[lockDay] ? formatDayChip(days[lockDay]!).label : 'this day';
@@ -756,7 +757,7 @@ export default function PicksImageScreen() {
               showHelp ? (
                 <View style={styles.card} accessibilityRole="summary">
                   <View style={styles.sizeRow}>
-                    <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
                       Set it as your wallpaper
                     </Text>
                     {linkButton('Close', () => setShowHelp(false))}
@@ -798,22 +799,24 @@ export default function PicksImageScreen() {
         {lockscreen ? (
           <>
             {heading('Show')}
+            <View accessibilityRole="radiogroup" accessibilityLabel="Show">
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-              {modeOptions.map((o) => chip(o.value, o.label, lockMode === o.value, () => setMode(o.value)))}
+              {modeOptions.map((o) => chip(o.value, o.label, lockMode === o.value, () => setMode(o.value), true, 'radio'))}
             </ScrollView>
+            </View>
             {needsPicks ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-                {PRIORITIES.map((p) => chip(p, PRIORITY_LABEL[p], priorities.includes(p), () => togglePriority(p)))}
+                {PRIORITIES.map((p) => chip(p, PRIORITY_LABEL[p], priorities.includes(p), () => togglePriority(p), true, 'checkbox'))}
               </ScrollView>
             ) : null}
             {lockMode === 'stages' || lockMode === 'full' ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-                {chip('all-stages', 'All stages', stageIds.length === 0, () => setStageIds([]))}
+                {chip('all-stages', 'All stages', stageIds.length === 0, () => setStageIds([]), true, 'checkbox')}
                 {stages.map((st) =>
                   chip(st.id, st.name, stageIds.includes(st.id), () => {
                     toggleStage(st.id);
                     if (lockMode === 'full') setMode('stages');
-                  }),
+                  }, true, 'checkbox'),
                 )}
               </ScrollView>
             ) : null}
@@ -834,6 +837,7 @@ export default function PicksImageScreen() {
         {ready || lockscreen ? (
           <>
             {heading('Day')}
+            <View accessibilityRole="radiogroup" accessibilityLabel="Day">
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
               {dayChips.map((c) =>
                 chip(
@@ -842,10 +846,12 @@ export default function PicksImageScreen() {
                   c.index === dayValue,
                   () => setChosenDay(c.index),
                   c.enabled,
+                  'radio',
                 ),
               )}
-              {lockscreen ? chip('all', 'All days', dayValue === 'all', () => setChosenDay('all')) : null}
+              {lockscreen ? chip('all', 'All days', dayValue === 'all', () => setChosenDay('all'), true, 'radio') : null}
             </ScrollView>
+            </View>
             {lockscreen && needsPicks
               ? switchRow('Only sets still to come', fromNow, setFromNow, 'Leaves out sets that have already ended.')
               : null}
@@ -899,10 +905,12 @@ export default function PicksImageScreen() {
                     ? `${preset.label} (${size.width} × ${size.height})`
                     : `This phone${sizeEstimated ? ' (estimated)' : ''} (${size.width} × ${size.height})`}
                 </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-                  {chip('auto', 'This phone', presetId == null, () => setPresetId(null))}
-                  {LOCKSCREEN_PRESETS.map((p) => chip(p.id, p.label, presetId === p.id, () => setPresetId(p.id)))}
-                </ScrollView>
+                <View accessibilityRole="radiogroup" accessibilityLabel="Phone size">
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+                    {chip('auto', 'This phone', presetId == null, () => setPresetId(null), true, 'radio')}
+                    {LOCKSCREEN_PRESETS.map((p) => chip(p.id, p.label, presetId === p.id, () => setPresetId(p.id), true, 'radio'))}
+                  </ScrollView>
+                </View>
               </>
             ) : null}
             {heading('Other formats')}

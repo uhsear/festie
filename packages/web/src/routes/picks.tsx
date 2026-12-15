@@ -13,6 +13,7 @@ import type { MyDay, PicksFilter, PicksGroupMode, PicksOrder } from '@festie/sha
 import PriorityIcon from '../components/ui/PriorityIcon';
 import ClashHatch from '../components/ui/ClashHatch';
 import FestivalLoadError from '../components/features/FestivalLoadError';
+import PicksSkeleton from '../components/ui/skeletons/PicksSkeleton';
 import EmptyState from '../components/ui/EmptyState';
 import Badge from '../components/ui/Badge';
 import RovingGroup from '../components/ui/RovingGroup';
@@ -177,7 +178,6 @@ function PicksViewInner() {
           variant="secondary"
           size="sm"
           type="button"
-          aria-label="Share my picks"
           onClick={() => {
             toast('Sign in to share your picks.', 'info');
             void navigate({ to: '/login' });
@@ -211,14 +211,32 @@ function PicksViewInner() {
   const guestBanner = user ? null : <GuestPicksBanner pickCount={pickedSets.length} />;
 
   const loadState = useFestivalStore((s) => festivalLoadState(s));
+  const isLoading = useFestivalStore((s) => s.isLoading);
+  const storeError = useFestivalStore((s) => s.error);
+  const selectFestival = useFestivalStore((s) => s.selectFestival);
   if (!currentFestival) {
     return (
       <div className="pb-5 max-w-[600px] mx-auto w-full" role="region" aria-label="My picks">
-        {loadState === 'error' ? <FestivalLoadError /> : <EmptyState
+        {loadState === 'loading' ? <PicksSkeleton /> : loadState === 'error' ? <FestivalLoadError /> : <EmptyState
           icon={<CalendarX className="w-9 h-9" aria-hidden="true" />}
           title="No festival selected"
           description="Choose a festival from the top menu to start saving picks."
         />}
+      </div>
+    );
+  }
+
+  if (user && !currentProfile && isLoading) return <PicksSkeleton />;
+
+  if (user && !currentProfile && storeError) {
+    return (
+      <div className="pb-5 max-w-[600px] mx-auto w-full" role="region" aria-label="My picks">
+        <EmptyState
+          illustration="loadError"
+          title={COPY.festivalLoad.errorTitle}
+          description={storeError}
+          cta={{ label: COPY.festivalLoad.retry, onClick: () => void selectFestival(currentFestival.id) }}
+        />
       </div>
     );
   }

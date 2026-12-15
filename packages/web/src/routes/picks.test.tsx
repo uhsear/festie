@@ -79,12 +79,12 @@ vi.mock('../components/features/GuestPicksBanner', () => ({
 
 // SharePicksDialog has its own test (it needs router, crew store and QR mocks).
 vi.mock('../components/features/SharePicksDialog', () => ({
-  default: () => <button type="button" aria-label="Share my picks">Share picks</button>,
+  default: () => <button type="button">Share picks</button>,
 }));
 
 // ScheduleImageDialog has its own test (it needs the capture and export mocks).
 vi.mock('../components/features/ScheduleImageDialog', () => ({
-  default: () => <button type="button" aria-label="Save my picks as an image">Save image</button>,
+  default: () => <button type="button">Save image</button>,
 }));
 
 const mockToast = vi.fn();
@@ -187,9 +187,9 @@ describe('PicksView', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Download picks as a calendar file' }, { timeout: 5000 }));
     expect(buildPicksIcsExport).toHaveBeenCalledWith(expect.objectContaining({ picks: { s1: 'must' } }));
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Save my picks as an image' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save image' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Share my picks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Share picks' }));
     expect(mockToast).toHaveBeenCalledWith('Sign in to share your picks.', 'info');
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/login' });
     clickSpy.mockRestore();
@@ -199,14 +199,39 @@ describe('PicksView', () => {
     setStoreState({ user: null, profile: null, sets: [makeSet('s1', 'Daft Punk')] });
     useFestivalStore.setState({ guestPicks: {} } as never);
     render(<PicksView />);
-    expect(screen.queryByLabelText('Share my picks')).toBeNull();
-    expect(screen.queryByLabelText('Save my picks as an image')).toBeNull();
+    expect(screen.queryByLabelText('Share picks')).toBeNull();
+    expect(screen.queryByLabelText('Save image')).toBeNull();
   });
 
   it('shows "No festival selected" when no festival', () => {
     setStoreState({ festival: null });
+    useFestivalStore.setState({ festivals: [{ id: 'f1' }] } as never);
     render(<PicksView />);
     expect(screen.getByText('No festival selected')).toBeInTheDocument();
+  });
+
+  it('shows the skeleton, not "No festival selected", while the festival loads', () => {
+    setStoreState({ festival: null });
+    useFestivalStore.setState({ isLoading: true });
+    render(<PicksView />);
+    expect(screen.getByRole('status', { name: 'Loading picks' })).toBeInTheDocument();
+    expect(screen.queryByText('No festival selected')).toBeNull();
+  });
+
+  it('shows the skeleton, not "No picks yet", while the profile loads', () => {
+    setStoreState({ profile: null });
+    useFestivalStore.setState({ isLoading: true });
+    render(<PicksView />);
+    expect(screen.getByRole('status', { name: 'Loading picks' })).toBeInTheDocument();
+    expect(screen.queryByText('No picks yet')).toBeNull();
+  });
+
+  it('shows a retry, not "No picks yet", when the profile failed to load', () => {
+    setStoreState({ profile: null, error: 'Network down' });
+    render(<PicksView />);
+    expect(screen.getByText('Network down')).toBeInTheDocument();
+    expect(screen.getByText('Try again')).toBeInTheDocument();
+    expect(screen.queryByText('No picks yet')).toBeNull();
   });
 
   it('shows the load error and a retry when the festival list failed', () => {
@@ -662,18 +687,18 @@ describe('PicksView', () => {
   it('renders the Share picks button when the profile has picks', async () => {
     setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
     render(<PicksView />);
-    expect(screen.queryByRole('button', { name: 'Share my picks' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share picks' })).toBeNull();
     const more = screen.getByRole('button', { name: 'Share and export' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(more);
     expect(more).toHaveAttribute('aria-expanded', 'true');
-    expect(await screen.findByRole('button', { name: 'Share my picks' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Share picks' })).toBeInTheDocument();
   });
 
   it('renders the Save image button when the profile has picks', async () => {
     setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
     render(<PicksView />);
     fireEvent.click(screen.getByRole('button', { name: 'Share and export' }));
-    expect(await screen.findByRole('button', { name: 'Save my picks as an image' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Save image' })).toBeInTheDocument();
   });
 });

@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { useMemo } from 'react';
 import type { FestivalDay, FestivalSet } from '@festie/shared/types';
 import { buildListenList, listenListText } from '@festie/shared/utils';
@@ -29,16 +30,17 @@ export default function ListenList({ sets, days, festivalName, separator }: Prop
   };
 
   return (
-    <details className="mb-4 rounded-lg border border-border bg-bg-card px-4">
-      <summary className="min-h-11 flex items-center text-sm font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua">
+    <details className="group mb-4 rounded-lg border border-border bg-bg-card px-4">
+      <summary className="min-h-11 flex items-center justify-between text-sm font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua">
         Listen before you go
+        <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
       <div className="pb-3">
         {list.map((day) => (
           <div key={day.label} className="mb-3">
-            <h4 className="text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary font-semibold mb-1">
+            <h3 className="text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary font-semibold mb-1">
               {day.label}
-            </h4>
+            </h3>
             <ul>
               {day.rows.map((row) => (
                 <li key={row.setId} className="flex items-center gap-2 min-h-11 text-sm">
@@ -50,7 +52,7 @@ export default function ListenList({ sets, days, festivalName, separator }: Prop
                       href={row.spotifyUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-accent-aqua underline"
+                      className="inline-flex min-h-11 items-center px-2 text-accent-aqua underline"
                       aria-label={`Open ${row.name} in Spotify`}
                     >
                       Spotify ↗
