@@ -1113,7 +1113,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
   },
   topMeta: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     // Load-bearing (rank + stage name), not decorative — bumped from muted for contrast.
     color: t.colors.text.secondary,
   },
@@ -1140,7 +1140,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
   },
   allStage: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     // Load-bearing (stage name), not decorative — bumped from muted for contrast.
     color: t.colors.text.secondary,
   },
@@ -1261,7 +1261,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.secondary,
   },
   seenCount: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.accent.aqua,
   },
   memberCard: {
@@ -1291,7 +1291,7 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
   },
   memberEmpty: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
 }));

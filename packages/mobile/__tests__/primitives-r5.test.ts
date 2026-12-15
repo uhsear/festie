@@ -8,6 +8,7 @@ describe('design sweep r5 mobile primitives', () => {
     expect(read('components/Avatar.tsx')).toContain('AVATAR_SIZE_PX');
     expect(AVATAR_SIZE_PX.lg).toBe(56);
     expect(read('components/AccountIdentityCard.tsx')).toContain('<Avatar');
+    expect(read('components/AccountIdentityCard.tsx')).toMatch(/avatarTap: \{\s*width: AVATAR_SIZE_PX\.lg,\s*height: AVATAR_SIZE_PX\.lg,/);
   });
   it('EmptyState announces once per platform: iOS announce, Android live region on the title', () => {
     const src = read('components/EmptyState.tsx');
