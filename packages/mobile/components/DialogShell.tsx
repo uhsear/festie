@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Modal, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { makeStyles } from '../hooks/useTokens';
 import { ModalToastHost } from './Toaster';
+import KeyboardAvoidingRoot from './KeyboardAvoidingRoot';
 
 /**
  * Shared shell for centered core-RN dialogs: fade <Modal>, scrim, a sibling
@@ -12,27 +13,39 @@ interface DialogShellProps {
   visible: boolean;
   onClose: () => void;
   cardStyle: StyleProp<ViewStyle>;
+  /** Lifts the card above the keyboard. On by default so any dialog with a TextInput stays reachable. */
+  keyboardAvoiding?: boolean;
   children: ReactNode;
 }
 
-export default function DialogShell({ visible, onClose, cardStyle, children }: DialogShellProps) {
+export default function DialogShell({ visible, onClose, cardStyle, keyboardAvoiding = true, children }: DialogShellProps) {
   const styles = useStyles();
+  const body = (
+    <View style={styles.scrim}>
+      {/* A sibling backdrop avoids Pressable grouping the entire dialog into
+          one screen-reader target. */}
+      <Pressable style={styles.backdrop} onPress={onClose} accessible={false} />
+      <View style={[styles.cap, cardStyle]} accessibilityViewIsModal>
+        {children}
+      </View>
+    </View>
+  );
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <View style={styles.scrim}>
-        {/* A sibling backdrop avoids Pressable grouping the entire dialog into
-            one screen-reader target. */}
-        <Pressable style={styles.backdrop} onPress={onClose} accessible={false} />
-        <View style={cardStyle} accessibilityViewIsModal>
-          {children}
-        </View>
-      </View>
+      {keyboardAvoiding ? <KeyboardAvoidingRoot style={styles.fill}>{body}</KeyboardAvoidingRoot> : body}
       {visible ? <ModalToastHost /> : null}
     </Modal>
   );
 }
 
 const useStyles = makeStyles((t) => ({
+  fill: {
+    flex: 1,
+  },
+  // Default cap so a tall card never runs past the screen; a caller's cardStyle can override it.
+  cap: {
+    maxHeight: '90%',
+  },
   scrim: {
     flex: 1,
     backgroundColor: t.colors.shade[10],

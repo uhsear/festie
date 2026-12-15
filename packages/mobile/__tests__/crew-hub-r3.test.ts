@@ -28,7 +28,7 @@ describe('crew hub design sweep round 3', () => {
 
   it('adds an Android keyboard inset to crew inputs and no longer claims both platforms (R3-56)', () => {
     expect(read('hooks/useKeyboardInset.ts')).toContain("Platform.OS !== 'android'");
-    for (const f of ['components/crew/CrewMembersTab.tsx', 'components/crew/CrewNoCrewView.tsx', 'components/SheetShell.tsx']) {
+    for (const f of ['components/crew/CrewMembersTab.tsx', 'components/crew/CrewNoCrewView.tsx', 'components/KeyboardAvoidingRoot.tsx']) {
       expect(read(f)).toContain('useKeyboardInset');
     }
     expect(read('app/(tabs)/crew.tsx')).not.toContain('handles both');

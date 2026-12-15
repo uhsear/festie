@@ -1,4 +1,5 @@
-import { View, Text, ScrollView } from 'react-native';
+import { useEffect } from 'react';
+import { AccessibilityInfo, View, Text, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from './Button';
@@ -57,6 +58,11 @@ export default function EmptyState({ icon, title, message, action, secondaryActi
   const largeText = useLargeText();
   const glyph = icon ?? (illustration && largeText ? FALLBACK_ICON[illustration] : undefined);
   const accentRole = illustration ? illustrationAccent[illustration] : null;
+  // Web sets role=alert on loadError; mobile announces it so a screen-reader user hears the spinner give way to the error.
+  const announces = illustration === 'loadError' || illustration === 'offline';
+  useEffect(() => {
+    if (announces) AccessibilityInfo.announceForAccessibility(title);
+  }, [announces, title]);
   const insetStyle = headerless ? { paddingTop: insets.top, paddingBottom: insets.bottom } : null;
   const Content = largeText ? ScrollView : View;
   // At large text the title, message and button can outgrow a small screen, so the content scrolls there.
@@ -64,7 +70,7 @@ export default function EmptyState({ icon, title, message, action, secondaryActi
     ? { contentContainerStyle: [styles.container, styles.grow, insetStyle], style: styles.fill }
     : { style: [styles.fill, styles.container, insetStyle] };
   return (
-    <Content {...contentProps}>
+    <Content {...contentProps} accessibilityLiveRegion={announces ? 'assertive' : undefined}>
       {/* R21: Icon 48px in secondary text colour (same token as web), or the shared illustration. */}
       {ghostRow ? (
         <GhostRow kind={ghostRow} />
