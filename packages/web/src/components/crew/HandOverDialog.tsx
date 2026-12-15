@@ -15,6 +15,8 @@ interface HandOverDialogProps {
   /** What leaving forgives, when the owner has money on the books. */
   notice?: string;
   busy?: boolean;
+  /** Why the hand over failed, shown inline so it is not lost behind the modal. */
+  error?: string;
   onConfirm: (newOwnerId: string) => void;
 }
 
@@ -26,6 +28,7 @@ export default function HandOverDialog({
   candidates,
   notice = '',
   busy = false,
+  error,
   onConfirm,
 }: HandOverDialogProps) {
   const firstId = candidates[0]?.userId ?? null;
@@ -58,6 +61,11 @@ export default function HandOverDialog({
           );
         })}
       </div>
+      {error && (
+        <p role="alert" className="text-sm text-[var(--color-text-danger)] field-error-enter">
+          {error}
+        </p>
+      )}
       <div className="flex gap-2">
         <RadixDialog.Close asChild>
           <Button variant="secondary" type="button" className="flex-1 min-h-11">

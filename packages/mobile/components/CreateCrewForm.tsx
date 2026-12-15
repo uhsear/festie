@@ -55,6 +55,17 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
   const trimmed = name.trim();
   const archived = isFestivalArchived(chosen);
   const canSubmit = canCreateCrew(chosen, cap, trimmed) && !busy;
+  // Cap, archive and festival reasons already show as text; only a missing name needs its own line.
+  const needsName = !!chosen && !archived && !cap.atCap && !trimmed;
+  const disabledReason = archived
+    ? ARCHIVE_COPY.readOnly
+    : cap.atCap
+      ? cap.text
+      : !chosen
+        ? crewCopy.pickFestivalFirst
+        : needsName
+          ? 'Enter a crew name to create it.'
+          : null;
 
 
   const submit = async () => {
@@ -137,12 +148,18 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
           {error}
         </LiveText>
       ) : null}
+      {needsName ? (
+        <Text style={styles.helper} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {disabledReason}
+        </Text>
+      ) : null}
       <Button
         label="Create crew"
         loading={busy}
         loadingLabel="Creating…"
         onPress={submit}
         disabled={!canSubmit}
+        accessibilityHint={!canSubmit && !busy ? (disabledReason ?? undefined) : undefined}
       />
       <FestivalChoiceSheet
         visible={choosing}
