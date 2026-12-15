@@ -130,7 +130,7 @@ function ForgotPasswordPageInner() {
             </div>
 
             <div>
-              <h2 ref={successHeadingRef} tabIndex={-1} className="text-lg font-semibold text-text-primary mb-2 focus:outline-none">Check your email</h2>
+              <h2 ref={successHeadingRef} tabIndex={-1} className="text-lg font-semibold text-text-primary mb-2 focus:outline-none">{AUTH_COPY.checkYourEmail}</h2>
               <p className="text-text-muted text-sm mb-4">{AUTH_COPY.forgotSent(email)}</p>
               <p className="text-text-muted text-xs">{AUTH_COPY.forgotSentHint}</p>
             </div>

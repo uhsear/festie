@@ -31,6 +31,8 @@ export function takePendingSignup(key: string | undefined): ProviderSignupPayloa
 }
 
 const useStyles = makeStyles((t) => ({
+  // Divider line plus one 48pt button row, with the wrap's gap.
+  placeholder: { marginTop: t.spacing[4], height: 20 + t.spacing[3] + 48, justifyContent: 'flex-end' as const },
   wrap: { marginTop: t.spacing[4], gap: t.spacing[3] },
   divider: { ...typeStyle('caption'), color: t.colors.text.muted, textAlign: 'center' as const },
   apple: { height: 48, width: '100%' as const },
@@ -62,7 +64,9 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
   const [apple, setApple] = useState<AppleModule | null>(null);
   const [appleOk, setAppleOk] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busyProvider, setBusyProvider] = useState<ProviderName | null>(null);
+  const busy = busyProvider !== null;
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
 
@@ -85,6 +89,8 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
         // Password sign-in still works; tell the user social sign-in is missing.
         console.warn('providers: could not load social sign-in', err);
         if (live) setLoadFailed(true);
+      } finally {
+        if (live) setLoaded(true);
       }
     })();
     return () => {
@@ -98,15 +104,21 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
     // App Store 4.8: Google on iOS only appears beside a working Apple button.
     return googleAvailable() && (platform !== 'ios' || appleOk);
   });
-  // Reserve one button's height until the first result so the form below does not shift.
-  if (!cfg && !loadFailed) return <Skeleton height={48} radius={999} style={{ marginTop: t.spacing[4] }} />;
+  // Reserve the divider and one button row while the providers load, so the links below do not jump.
+  if (!loaded && !only) {
+    return (
+      <View style={styles.placeholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Skeleton height={48} radius={999} />
+      </View>
+    );
+  }
   if (loadFailed) return <Text style={styles.unavailable}>{UNAVAILABLE_COPY}</Text>;
   if (providers.length === 0) return null;
   const googleLabel = mode === 'link' ? PROVIDER_COPY.linkGoogle : PROVIDER_COPY.continueGoogle;
 
   const run = async (provider: ProviderName) => {
     if (busy || !cfg) return;
-    setBusy(true);
+    setBusyProvider(provider);
     setError(null);
     try {
       const body =
@@ -137,7 +149,7 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
     } catch (err) {
       setError(mapErrorToUserMessage(err, "Couldn't sign in. Try again."));
     } finally {
-      setBusy(false);
+      setBusyProvider(null);
     }
   };
 
@@ -175,7 +187,8 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
             label={googleLabel}
             variant="utility"
             icon="logo-google"
-            loading={busy}
+            loading={busyProvider === 'google'}
+            disabled={busy}
             onPress={() => void run('google')}
             accessibilityLabel={googleLabel}
           />

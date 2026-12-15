@@ -109,18 +109,8 @@ const useStyles = makeStyles((t) => ({
     textAlign: 'center',
   },
   secondaryButton: {
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-    borderRadius: t.radii.default,
-    paddingVertical: t.spacing[3],
-    paddingHorizontal: t.spacing[4],
-    alignItems: 'center' as const,
     alignSelf: 'stretch' as const,
     marginTop: t.spacing[2],
-  },
-  secondaryButtonText: {
-    ...typeStyle('label', 600),
-    color: t.colors.accent.aqua,
   },
   linkButton: {
     marginTop: t.spacing[5],
@@ -168,7 +158,7 @@ export default function ForgotPasswordScreen() {
     if (message) AccessibilityInfo.announceForAccessibility(message);
   }, [emailError, error]);
   useEffect(() => {
-    if (submitted) AccessibilityInfo.announceForAccessibility(`Check your email. ${AUTH_COPY.forgotSent(email.trim())}`);
+    if (submitted) AccessibilityInfo.announceForAccessibility(`${AUTH_COPY.checkYourEmail}. ${AUTH_COPY.forgotSent(email.trim())}`);
     // Announce once when the state flips; later edits to the address must not re-announce.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [submitted]);
@@ -211,7 +201,9 @@ export default function ForgotPasswordScreen() {
         <BrandMark />
         <BrandWordmark />
         <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>{AUTH_COPY.tagline}</Text>
-        <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE}>{AUTH_COPY.resetTitle}</Text>
+        <Text style={styles.screenLine} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
+          {AUTH_COPY.resetTitle}
+        </Text>
 
         {!submitted ? (
           <>
@@ -251,7 +243,6 @@ export default function ForgotPasswordScreen() {
                 {emailError}
               </Text>
             ) : null}
-            <Text style={styles.helper}>We'll send you a link to reset your password.</Text>
             <Text style={styles.helper}>{AUTH_COPY.forgotUsernameHint}</Text>
 
             <Button
@@ -264,20 +255,19 @@ export default function ForgotPasswordScreen() {
         ) : (
           <View style={styles.successBox} accessibilityLiveRegion="polite">
             <Ionicons name="checkmark-circle" size={t.iconSize.xl} color={t.colors.accent.aqua} />
-            <Text style={styles.successTitle}>Check your email</Text>
+            <Text style={styles.successTitle}>{AUTH_COPY.checkYourEmail}</Text>
             <Text style={styles.successBody}>{AUTH_COPY.forgotSent(email.trim())}</Text>
             <Text style={styles.successHint}>{AUTH_COPY.forgotSentHint}</Text>
-            <TouchableOpacity
+            <Button
+              variant="secondary"
+              label={AUTH_COPY.useDifferentEmail}
               style={styles.secondaryButton}
               onPress={() => {
                 setSubmitted(false);
+                // The button unmounts with the success box, so hand focus back to the email field.
+                requestAnimationFrame(() => emailRef.current?.focus());
               }}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel={AUTH_COPY.useDifferentEmail}
-            >
-              <Text style={styles.secondaryButtonText}>{AUTH_COPY.useDifferentEmail}</Text>
-            </TouchableOpacity>
+            />
           </View>
         )}
 
@@ -285,7 +275,7 @@ export default function ForgotPasswordScreen() {
         <TouchableOpacity
           style={styles.supportButton}
           accessibilityRole="link"
-          accessibilityLabel="Email support"
+          accessibilityLabel={`${AUTH_COPY.supportEmail}, email support`}
           onPress={() =>
             // No mail account set up: show the address instead of a dead tap (same fallback as Account).
             Linking.openURL(`mailto:${AUTH_COPY.supportEmail}`).catch(() =>
@@ -301,9 +291,9 @@ export default function ForgotPasswordScreen() {
           <TouchableOpacity
             style={styles.linkButton}
             accessibilityRole="link"
-            accessibilityLabel="Back to sign in"
+            accessibilityLabel={AUTH_COPY.backToSignIn}
           >
-            <Text style={styles.linkTextAccent}>Back to sign in</Text>
+            <Text style={styles.linkTextAccent}>{AUTH_COPY.backToSignIn}</Text>
           </TouchableOpacity>
         </Link>
         <GuestLegalFooter />

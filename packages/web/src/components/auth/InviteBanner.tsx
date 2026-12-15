@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { AUTH_COPY } from '@festie/shared/constants';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useInvitePreview } from '@festie/shared/hooks';
 import { describeInvitePreview, inviteStatusMessage } from '@festie/shared/utils';
@@ -53,7 +54,7 @@ export default function InviteBanner() {
         </Button>
       )}
       <p className="mt-2 text-[length:var(--font-size-14)] text-text-secondary">
-        Create an account or sign in, then confirm to join this crew.
+        {AUTH_COPY.inviteNextStep}
       </p>
     </div>
   );

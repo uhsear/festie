@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Alert,
+  findNodeHandle,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -11,6 +13,8 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type HostInstance,
+  type ScrollViewInstance,
   type TextInputInstance,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -31,6 +35,7 @@ import { takePendingSignup } from '../../components/ProviderButtons';
 import { getPendingInvite } from '../../lib/pendingInvite';
 import { setReturnTo } from '../../lib/returnTo';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 
 // Inline links are about 20pt tall; the slop brings the tap target to 44pt.
 const TOS_LINK_HIT_SLOP = { top: 12, bottom: 12, left: 4, right: 4 };
@@ -56,6 +61,7 @@ const useStyles = makeStyles((t) => ({
   },
   inputFocused: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.ring.aqua },
   inputError: { borderColor: t.colors.text.danger },
+  inputReadOnly: { backgroundColor: t.colors.bg.secondary, color: t.colors.text.muted },
   hint: { ...typeStyle('caption'), color: t.colors.text.muted, marginTop: -t.spacing[1], marginBottom: t.spacing[3] },
   dobPressable: {
     backgroundColor: t.colors.bg.input,
@@ -69,6 +75,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
   },
+  dobPressableError: { borderColor: t.colors.text.danger },
   dobText: { ...typeStyle('body'), color: t.colors.text.primary },
   dobPlaceholder: { ...typeStyle('body'), color: t.colors.text.placeholder },
   tosRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: t.spacing[2], marginTop: t.spacing[1] },
@@ -81,6 +88,7 @@ const useStyles = makeStyles((t) => ({
   tosTextWrap: { flex: 1, flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'center' as const },
   tosText: { ...typeStyle('label'), color: t.colors.text.secondary },
   linkTextAccent: { ...typeStyle('label', 600), color: t.colors.accent.aqua },
+  formError: { marginTop: t.spacing[4], marginBottom: 0 },
   button: { marginTop: t.spacing[4] },
   iosModalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' as const },
   iosPickerCard: {
@@ -127,6 +135,12 @@ export default function CompleteSignupScreen() {
   // iOS has no input ripple, so mark the focused field as login does.
   const [usernameFocused, setUsernameFocused] = useState(false);
   const usernameRef = useRef<TextInputInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const reduceMotion = useReduceMotion();
+  const dobRef = useRef<HostInstance>(null);
+  const tosRef = useRef<HostInstance>(null);
+  // Content-space y of the DOB and Terms rows, so an error can scroll its control into view.
+  const rowY = useRef({ dob: 0, tos: 0 });
   // Read once: the invite that led here shows on the screen that completes the join.
   const [inviteCode] = useState(getPendingInvite);
 
@@ -157,7 +171,18 @@ export default function CompleteSignupScreen() {
     setShowIosPicker(false);
   };
 
-  const openDobPicker = () => (Platform.OS === 'android' ? openAndroidPicker() : setShowIosPicker(true));
+  const openDobPicker = () => {
+    Keyboard.dismiss();
+    if (Platform.OS === 'android') openAndroidPicker();
+    else setShowIosPicker(true);
+  };
+
+  // DOB and the Terms checkbox are not text inputs: scroll to them and move the screen reader there.
+  const focusControl = (field: 'dob' | 'tos') => {
+    scrollRef.current?.scrollTo({ y: Math.max(0, rowY.current[field] - t.spacing[6]), animated: !reduceMotion });
+    const node = findNodeHandle((field === 'dob' ? dobRef : tosRef).current);
+    if (node) AccessibilityInfo.setAccessibilityFocus(node);
+  };
 
   const openAndroidPicker = () =>
     DateTimePickerAndroid.open({
@@ -180,8 +205,7 @@ export default function CompleteSignupScreen() {
     setErrors(found);
     if (!dob || Object.keys(found).length > 0) {
       if (found.username) usernameRef.current?.focus();
-      // Only the username takes focus; say what is wrong with the other fields.
-      else AccessibilityInfo.announceForAccessibility(found.dateOfBirth ?? found.tosAccepted ?? '');
+      else focusControl(found.dateOfBirth ? 'dob' : 'tos');
       return;
     }
     setBusy(true);
@@ -220,6 +244,7 @@ export default function CompleteSignupScreen() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[
           styles.inner,
           { paddingTop: insets.top + t.spacing[6], paddingBottom: insets.bottom + t.spacing[6] },
@@ -238,20 +263,15 @@ export default function CompleteSignupScreen() {
 
         <InviteCard code={inviteCode} />
 
-        {formError ? (
-          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            {formError}
-          </Text>
-        ) : null}
-
         <Text style={styles.label} accessible={false} importantForAccessibility="no">
           {AUTH_COPY.emailLabel}
         </Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, styles.inputReadOnly]}
           value={payload.email ?? PROVIDER_COPY.privateRelay}
           editable={false}
           accessibilityLabel={AUTH_COPY.emailLabel}
+          accessibilityState={{ disabled: true }}
         />
 
         <Text style={styles.label} accessible={false} importantForAccessibility="no">
@@ -275,7 +295,7 @@ export default function CompleteSignupScreen() {
           autoCorrect={false}
           autoComplete="username-new"
           textContentType="username"
-          returnKeyType="done"
+          returnKeyType="next"
           onSubmitEditing={openDobPicker}
         />
         {errors.username ? (
@@ -289,8 +309,12 @@ export default function CompleteSignupScreen() {
           Date of birth
         </Text>
         <Pressable
+          ref={dobRef}
+          onLayout={(e) => {
+            rowY.current.dob = e.nativeEvent.layout.y;
+          }}
           onPress={openDobPicker}
-          style={styles.dobPressable}
+          style={[styles.dobPressable, errors.dateOfBirth ? styles.dobPressableError : undefined]}
           accessibilityRole="button"
           accessibilityLabel={dobLabel ? `Date of birth: ${dobLabel}` : 'Date of birth, required'}
           accessibilityHint={errors.dateOfBirth ?? 'Opens a date picker. You must be 18 or older.'}
@@ -304,8 +328,14 @@ export default function CompleteSignupScreen() {
           </Text>
         ) : null}
 
-        <View style={styles.tosRow}>
+        <View
+          style={styles.tosRow}
+          onLayout={(e) => {
+            rowY.current.tos = e.nativeEvent.layout.y;
+          }}
+        >
           <TouchableOpacity
+            ref={tosRef}
             onPress={() => {
               setTosAccepted((v) => !v);
               setErrors((e) => ({ ...e, tosAccepted: undefined }));
@@ -347,6 +377,12 @@ export default function CompleteSignupScreen() {
         {errors.tosAccepted ? (
           <Text style={styles.fieldError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
             {errors.tosAccepted}
+          </Text>
+        ) : null}
+
+        {formError ? (
+          <Text style={[styles.error, styles.formError]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+            {formError}
           </Text>
         ) : null}
 

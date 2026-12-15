@@ -80,7 +80,7 @@ export default function InviteCard({
   const { title, stateLine, festivalLine, ownerLine } = describeInvitePreview(preview);
   const lines = [stateLine, festivalLine, ownerLine].filter((l): l is string => !!l);
   return (
-    <View style={styles.card} accessible accessibilityLabel={['Crew invitation', title, ...lines].join('. ')}>
+    <View style={styles.card} accessible accessibilityLabel={['Crew invitation', title, ...lines, ...(user ? [] : [AUTH_COPY.inviteNextStep])].join('. ')}>
       <Text style={styles.eyebrow} maxFontSizeMultiplier={MAX_FONT_SCALE}>You're invited</Text>
       <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         <DisplayWords text={title} fontSize={styles.title.fontSize} />
@@ -90,6 +90,11 @@ export default function InviteCard({
           {line}
         </Text>
       ))}
+      {user ? null : (
+        <Text style={styles.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {AUTH_COPY.inviteNextStep}
+        </Text>
+      )}
     </View>
   );
 }
