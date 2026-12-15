@@ -53,6 +53,7 @@ import { duration as motionDuration } from '@festie/shared/tokens';
 import { safeStageColor } from '../../lib/stageColor';
 import { priorityColor } from '../../lib/priorityColor';
 import { undoNotifier } from '../../lib/undoNotifier';
+import { setReturnTo } from '../../lib/returnTo';
 import { CONCEPT_IONICON } from '../../lib/conceptIcons';
 import ScreenHeader from '../../components/ScreenHeader';
 import EmptyState from '../../components/EmptyState';
@@ -462,12 +463,10 @@ export default function PicksScreen() {
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityState={{ expanded: !item.collapsed }}
-            accessibilityLabel={`${item.label}, ${item.count} pick${item.count === 1 ? '' : 's'}, ${
-              item.collapsed ? 'collapsed, double tap to expand' : 'expanded, double tap to collapse'
-            }`}
+            accessibilityLabel={`${item.label}, ${item.count} pick${item.count === 1 ? '' : 's'}`}
           >
             {item.priority ? <View style={[styles.dot, { backgroundColor: colorOf(t, item.priority) }]} /> : null}
-            <Text style={styles.dayLabel} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
+            <Text style={styles.dayLabel} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
               {item.label}
             </Text>
             <View style={styles.countPill}>
@@ -591,6 +590,7 @@ export default function PicksScreen() {
     haptics.tap();
     if (!user) {
       useUIStore.getState().showToast('Sign in to share your picks.', { kind: 'info' });
+      setReturnTo('/(tabs)/picks');
       router.push('/(auth)/login');
       return;
     }
@@ -640,8 +640,9 @@ export default function PicksScreen() {
     ) : null;
 
   const controlsRow =
-    stats.total > 0 ? (
+    hasPlan ? (
       <PicksControlsRow
+        activePlanList={activePlanList}
         groupMode={groupMode}
         myDayMode={myDayMode}
         search={search}
@@ -653,7 +654,7 @@ export default function PicksScreen() {
     ) : null;
 
   const orderRow =
-    stats.total > 0 && !myDayMode ? (
+    stats.total > 0 && !myDayMode && !activePlanList ? (
       <PicksOrderRow
         order={order}
         setOrderHaptic={setOrderHaptic}
@@ -661,7 +662,7 @@ export default function PicksScreen() {
     ) : null;
 
   const searchField =
-    stats.total > 0 && searchOpen ? (
+    hasPlan && searchOpen ? (
       <PicksSearchField
         search={search}
         setSearch={setSearch}
@@ -682,6 +683,32 @@ export default function PicksScreen() {
     />
   ) : null;
 
+  const refreshErrorBanner =
+    error && stats.total > 0 ? (
+      <View
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: t.spacing[2],
+          padding: t.spacing[3],
+          marginBottom: t.spacing[3],
+          borderRadius: t.radii.default,
+          borderWidth: 1,
+          borderColor: t.colors.accent.coral,
+          backgroundColor: t.colors.bg.secondary,
+        }}
+      >
+        <Ionicons name="alert-circle-outline" size={t.iconSize.sm} color={t.colors.accent.coral} />
+        <Text style={{ flexShrink: 1, flex: 1, color: t.colors.text.primary }} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {`Couldn’t refresh your picks. ${error}`}
+        </Text>
+        <Button label="Try again" variant="secondary" size="sm" onPress={handleRefresh} />
+      </View>
+    ) : null;
+
   const picksHeader = <PicksHeader
     bulkPanel={bulkPanel}
     calendarButton={calendarButton}
@@ -694,6 +721,7 @@ export default function PicksScreen() {
     noPicks={noPicks}
     orderRow={orderRow}
     pickCount={stats.total}
+    refreshErrorBanner={refreshErrorBanner}
     searchField={searchField}
     setClashY={setClashY}
     summaryRow={summaryRow}
@@ -746,7 +774,7 @@ export default function PicksScreen() {
         isLoading={isLoading}
         loadFestivals={loadFestivals}
       />;
-  } else if (isLoading && stats.total === 0 && rows.length === 0) {
+  } else if (isLoading && stats.total === 0 && rows.length === 0 && sets.length === 0) {
     body = <PicksSkeleton />;
   } else if (error && stats.total === 0) {
     body = (
@@ -759,18 +787,6 @@ export default function PicksScreen() {
   } else {
     body = (
       <>
-      {error && stats.total > 0 ? (
-        <View
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: t.spacing[2], padding: t.spacing[3] }}
-        >
-          <Text style={{ flexShrink: 1, color: t.colors.text.primary }} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {`Couldn’t refresh your picks. ${error}`}
-          </Text>
-          <Button label="Try again" variant="secondary" size="sm" onPress={handleRefresh} />
-        </View>
-      ) : null}
       <FlatList
         ref={listRef}
         data={listRows}

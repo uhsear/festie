@@ -31,7 +31,7 @@ export default function StatChip({
       activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      accessibilityLabel={`${label}, ${count}${active ? ', filtering' : ''}`}
+      accessibilityLabel={`${label}, ${count}`}
     >
       {icon ? (
         <Ionicons name={icon} size={t.iconSize.xs} color={color ?? t.colors.text.muted} />

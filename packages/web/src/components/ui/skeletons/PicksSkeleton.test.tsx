@@ -3,10 +3,10 @@ import { render, screen } from '@testing-library/react';
 import PicksSkeleton from './PicksSkeleton';
 
 describe('PicksSkeleton', () => {
-  it('announces loading as a status with sr-only text', () => {
+  it('announces loading once, through the status label', () => {
     render(<PicksSkeleton />);
     expect(screen.getByRole('status', { name: 'Loading picks' })).toHaveAttribute('aria-live', 'polite');
-    expect(screen.getByText('Loading picks…')).toBeInTheDocument();
+    expect(screen.queryByText('Loading picks…')).not.toBeInTheDocument();
   });
 
   it('renders with aria-busy for loading state', () => {

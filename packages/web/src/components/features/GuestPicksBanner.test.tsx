@@ -18,8 +18,8 @@ describe('GuestPicksBanner', () => {
   it('sends the buttons to /register and /login', () => {
     render(<GuestPicksBanner pickCount={2} />);
     fireEvent.click(screen.getByRole('button', { name: GUEST_PROMPT_COPY.guestPicks.cta }));
-    expect(navigate).toHaveBeenCalledWith({ to: '/register' });
+    expect(navigate).toHaveBeenCalledWith({ to: '/register', search: { next: '/picks' } });
     fireEvent.click(screen.getByRole('button', { name: GUEST_PROMPT_COPY.guestPicks.signIn }));
-    expect(navigate).toHaveBeenCalledWith({ to: '/login' });
+    expect(navigate).toHaveBeenCalledWith({ to: '/login', search: { next: '/picks' } });
   });
 });

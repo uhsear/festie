@@ -26,6 +26,7 @@ export default function PicksCalendarButton({
   accessibilityRole="button"
   accessibilityState={{ disabled: exportBusy || noPicks }}
   accessibilityLabel="Add picks to calendar"
+  accessibilityHint={noPicks ? 'Pick a set first' : undefined}
 >
   {exportBusy ? (
     <ActivityIndicator size="small" color={t.colors.accent.aqua} />
