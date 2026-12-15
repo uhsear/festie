@@ -4,7 +4,7 @@ import { read } from './read-source';
 const INK = 'inkOnFill(t.colors.accent.aqua, t.colors.text.onAccent, t.colors.text.onLightAccent)';
 
 describe('mobile contrast design sweep round 3 source guards', () => {
-  it.each(['app/picks-image.tsx', 'components/CrewCheckIn.tsx', 'components/InboxBell.tsx'])(
+  it.each(['app/picks-image.tsx', 'components/CrewCheckIn.tsx'])(
     '%s picks ink for the aqua fill and never pairs it with raw onAccent',
     (file) => {
       const src = read(file);

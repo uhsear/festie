@@ -24,6 +24,8 @@ describe('design sweep r4: pill a11y and ripple', () => {
     expect(src).not.toContain('TouchableOpacity');
     expect(src).toContain('accessibilityRole="switch"');
     expect(src).toContain('checked: following');
+    expect(src).toContain('busy: pending');
+    expect(src).not.toContain('unfollowA11y');
     expect(src).not.toContain('numberOfLines');
   });
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, Image, Alert, Linking } from 'react-native';
+import { View, Text, Alert, Linking } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,12 +8,13 @@ import { useAuth } from '@festie/shared/hooks';
 import { AVATAR_COPY, ACCOUNT_COPY } from '@festie/shared/constants';
 import { getApiBase, mapErrorToUserMessage } from '@festie/shared/services';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
-import { absoluteAvatarUrl, displayInitials, identityLabel } from '@festie/shared/utils';
+import { absoluteAvatarUrl, identityLabel } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import AppPressable from './AppPressable';
 import LiveText from './LiveText';
+import Avatar from './Avatar';
 
 /**
  * The one identity block on the Account screen: avatar (tap to change the
@@ -196,20 +197,7 @@ export default function AccountIdentityCard() {
         accessibilityState={{ disabled: locked }}
         style={styles.avatarTap}
       >
-        {avatarUrl ? (
-          <Image
-            source={{ uri: avatarUrl }}
-            style={styles.avatar}
-            accessibilityIgnoresInvertColors
-            accessibilityLabel={`${displayName} avatar`}
-          />
-        ) : (
-          <View style={styles.avatarFallback}>
-            <Text style={styles.avatarInitials} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {displayInitials(user)}
-            </Text>
-          </View>
-        )}
+        <Avatar name={displayName} image={avatarUrl} size="lg" borderColor={t.colors.bg.secondary} decorative />
         {/* Camera affordance badge so it reads as tappable. */}
         <View style={styles.camBadge}>
           <Ionicons name="camera" size={t.iconSize.xs} color={t.colors.text.onLightAccent} />
@@ -333,26 +321,6 @@ const useStyles = makeStyles((t) => ({
   avatarTap: {
     width: 64,
     height: 64,
-  },
-  avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: t.colors.bg.primary,
-  },
-  avatarInitials: {
-    ...typeStyle('title'),
-    color: t.colors.accent.aqua,
-  },
-  avatarFallback: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: t.colors.bg.primary,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
   },
   camBadge: {
     position: 'absolute',

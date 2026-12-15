@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { useEffect } from 'react';
+import { AccessibilityInfo, Platform, ScrollView, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Sentry from '@sentry/react-native';
 import { useUIStore } from '@festie/shared/stores';
@@ -47,6 +48,10 @@ function ErrorFallback({ error, onReset, onEscape }: { error: Error; onReset: ()
   const { kind, heading, description } = describeError(error, { offline });
   // A root escape navigates home, so say so; a plain reset re-renders the same screen.
   const action = onEscape ? 'Back to the schedule' : 'Retry';
+  // VoiceOver ignores the alert role, and the crash leaves its focus on nothing.
+  useEffect(() => {
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${heading}. ${action}`);
+  }, [heading, action]);
   return (
     // Scrolls so the recovery button stays reachable at the largest font scale on a small phone.
     <ScrollView
@@ -56,6 +61,7 @@ function ErrorFallback({ error, onReset, onEscape }: { error: Error; onReset: ()
         { padding: t.spacing[12], paddingTop: t.spacing[12] + insets.top, paddingBottom: t.spacing[12] + insets.bottom },
       ]}
       accessibilityRole="alert"
+      accessibilityViewIsModal
     >
       <BrandMark />
       <Text
