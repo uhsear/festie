@@ -140,6 +140,17 @@ describe('CardsView order and earlier row', () => {
     expect(ids()).toEqual(['now', 'late']);
   });
 
+  it('names each group section by its heading', () => {
+    render(<CardsView />);
+    const region = screen.getByRole('region', { name: 'Card view' });
+    const sections = region.querySelectorAll('section');
+    expect(sections.length).toBeGreaterThan(0);
+    for (const section of sections) {
+      const id = section.getAttribute('aria-labelledby')!;
+      expect(section.querySelector(`h2[id="${id}"]`)).not.toBeNull();
+    }
+  });
+
   it('flows time groups down balanced columns from md up, and stage groups as side-by-side columns', () => {
     const { unmount } = render(<CardsView />);
     const region = screen.getByRole('region', { name: 'Card view' });

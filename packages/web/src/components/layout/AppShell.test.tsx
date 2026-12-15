@@ -41,6 +41,7 @@ vi.mock('@festie/shared/stores/uiStore', () => ({
 
 vi.mock('@festie/shared/hooks', () => ({
   useOffline: vi.fn(),
+  useActiveSos: () => [],
   useFestival: () => ({ getStageName: () => undefined }),
 }));
 

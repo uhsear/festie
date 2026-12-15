@@ -195,9 +195,19 @@ function CaughtBody() {
   }, [data, lineup, query, stages]);
 
   const header = <Stack.Screen options={{ title: 'What you caught', headerShown: true }} />;
+  const loadingView = (
+    <View style={styles.screen}>
+      {header}
+      <View style={styles.content} accessible accessibilityRole="progressbar" accessibilityLabel="Loading your sets" accessibilityState={{ busy: true }}>
+        <Skeleton card height={96} />
+      </View>
+    </View>
+  );
 
   if (!festivalId) {
-    if (festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError }) === 'error') {
+    const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError });
+    if (loadState === 'loading') return loadingView;
+    if (loadState === 'error') {
       return (
         <View style={styles.screen}>
           {header}
@@ -252,16 +262,7 @@ function CaughtBody() {
     );
   }
 
-  if (!data || !checklist) {
-    return (
-      <View style={styles.screen}>
-        {header}
-        <View style={styles.content} accessible accessibilityRole="progressbar" accessibilityLabel="Loading your sets" accessibilityState={{ busy: true }}>
-          <Skeleton card height={96} />
-        </View>
-      </View>
-    );
-  }
+  if (!data || !checklist) return loadingView;
 
   if (isWrapUpcoming(data.festival)) {
     return (
@@ -315,6 +316,7 @@ function CaughtBody() {
                   accessibilityLabel={`Remove ${artist}`}
                   onPress={() => {
                     mark(item.setId, null, removed);
+                    useUIStore.getState().showToast(`Removed ${artist}`, { kind: 'success' });
                     focusNode(subtitleRef.current);
                   }}
                 />
@@ -344,6 +346,7 @@ function CaughtBody() {
                 key={item.setId}
                 setId={item.setId}
                 festivalId={festivalId}
+                name={artist}
                 initial={{ rating: item.rating, note: null }}
                 compact
                 showMemory={false}
@@ -419,6 +422,13 @@ function CaughtBody() {
               {`Showing the first ${ADD_SET_LIMIT}. Keep typing to narrow.`}
             </Text>
           ) : null}
+          <Text accessibilityLiveRegion="polite" style={styles.srOnly}>
+            {query.trim() && !detailError && (isCurrent || detail)
+              ? results.length === 0
+                ? 'No sets match'
+                : `${results.length} ${results.length === 1 ? 'set' : 'sets'}`
+              : ''}
+          </Text>
           {results.map((set) => {
             const artist = artistDisplayName(set, b2bSeparator);
             const dayLabel =
@@ -443,6 +453,7 @@ function CaughtBody() {
                   accessibilityLabel={`Add ${artist}`}
                   onPress={() => {
                     mark(set.id, true, `Added ${artist}`, caughtSetFromLineup(set, stageName(set.stageId), b2bSeparator));
+                    useUIStore.getState().showToast(`Added ${artist} to ${dayLabel}`, { kind: 'success' });
                     setQuery('');
                     focusNode(inputRef.current);
                   }}
@@ -469,6 +480,7 @@ function CaughtBody() {
         )}
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.content}
         ListHeaderComponent={
@@ -480,6 +492,22 @@ function CaughtBody() {
               <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityLiveRegion="polite">
                 {countLine}
               </Text>
+            ) : null}
+            {error ? (
+              <View style={styles.stale}>
+                <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  Can&apos;t refresh. Showing what we have.
+                </Text>
+                <Button
+                  label="Try again"
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => {
+                    setError(false);
+                    setReload((n) => n + 1);
+                  }}
+                />
+              </View>
             ) : null}
             {checklist.days.length > 0 ? (
               <Text style={styles.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -548,5 +576,7 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
   },
+  stale: { gap: t.spacing[2], alignItems: 'flex-start' },
+  srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   result: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[2] },
 }));

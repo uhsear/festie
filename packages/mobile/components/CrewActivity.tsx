@@ -16,6 +16,7 @@ import {
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { useNow } from '../hooks/useNow';
 import { SOS_MAP_HREF } from '../lib/dayOfRoutes';
 import { festivalForCrew } from '../lib/crewFestival';
 import Button from './Button';
@@ -80,6 +81,8 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
   const t = useTokens();
   const styles = useStyles();
   const reduceMotion = useReduceMotion();
+  // Re-render each minute so the "2m ago" labels tick; timeAgoFromIso reads the clock itself.
+  useNow(60_000);
   const activity = useCrewStore((s) => s.activity);
   const loadActivity = useCrewStore((s) => s.loadActivity);
   const loadOlderActivity = useCrewStore((s) => s.loadOlderActivity);
@@ -187,6 +190,14 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
 
   return (
     <View style={styles.container}>
+      {loadState === 'error' ? (
+        <View style={styles.staleRow}>
+          <Text style={styles.empty} accessibilityRole="alert">
+            Couldn&apos;t refresh activity. Showing the last loaded list.
+          </Text>
+          <Button label="Retry" variant="secondary" size="sm" onPress={fetchFeed} />
+        </View>
+      ) : null}
       {visible.map((it, idx) => {
         const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds });
         const visual = ACTIVITY_VISUAL[it.type] ?? FALLBACK_VISUAL;
@@ -276,6 +287,11 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.light,
     backgroundColor: t.colors.bg.secondary,
   },
+  staleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -314,8 +330,8 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.secondary,
   },
   time: {
-    ...typeStyle('micro'),
-    color: t.colors.text.muted,
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
   },
   moreButton: {
     flexDirection: 'row',

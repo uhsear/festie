@@ -2,6 +2,8 @@ import { Component, type ReactNode } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Sentry from '@sentry/react-native';
+import { useUIStore } from '@festie/shared/stores';
+import { describeError } from '@festie/shared/utils';
 import { typeStyle, useTokens, makeStyles, MAX_FONT_SCALE } from '../hooks/useTokens';
 import DisplayWords from './DisplayWords';
 import Button from './Button';
@@ -36,10 +38,13 @@ interface ErrorBoundaryState {
  * Functional fallback so the on-brand styling can pull from the design tokens
  * via the useTokens hook (class components can't call hooks directly).
  */
-function ErrorFallback({ onReset, onEscape }: { onReset: () => void; onEscape?: () => void }) {
+function ErrorFallback({ error, onReset, onEscape }: { error: Error; onReset: () => void; onEscape?: () => void }) {
   const t = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const offline = useUIStore((s) => s.offlineMode);
+  // Same wording as the web boundary: say what failed, and show the support ref for a server error.
+  const { kind, heading, description } = describeError(error, { offline });
   // A root escape navigates home, so say so; a plain reset re-renders the same screen.
   const action = onEscape ? 'Back to the schedule' : 'Retry';
   return (
@@ -58,10 +63,14 @@ function ErrorFallback({ onReset, onEscape }: { onReset: () => void; onEscape?: 
         accessibilityRole="header"
         maxFontSizeMultiplier={MAX_FONT_SCALE}
       >
-        <DisplayWords text="Something broke" fontSize={styles.heading.fontSize} />
+        <DisplayWords text={heading} fontSize={styles.heading.fontSize} />
       </Text>
       <Text style={[styles.description, { color: t.colors.text.secondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        {onEscape ? 'Go back to the schedule to keep using Festie.' : 'Tap Retry to try again.'}
+        {kind !== 'generic'
+          ? description
+          : onEscape
+            ? 'Go back to the schedule to keep using Festie.'
+            : 'Tap Retry to try again.'}
       </Text>
       <Button label={action} onPress={onEscape ?? onReset} style={{ marginTop: t.spacing[5] }} />
     </ScrollView>
@@ -94,7 +103,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
   render() {
     if (this.state.error) {
       return (
-        <ErrorFallback onReset={this.reset} onEscape={this.props.onEscape ? this.escape : undefined} />
+        <ErrorFallback error={this.state.error} onReset={this.reset} onEscape={this.props.onEscape ? this.escape : undefined} />
       );
     }
     return this.props.children;

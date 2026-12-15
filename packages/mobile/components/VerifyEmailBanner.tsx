@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { mapErrorToUserMessage } from '@festie/shared/services';
@@ -35,6 +35,12 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
     return () => onActiveChange?.(false);
   }, [active, onActiveChange]);
 
+  const message = error || (sent && user?.email ? ACCOUNT_COPY.verifyBannerSent(user.email) : '');
+  // accessibilityLiveRegion is Android-only, so iOS needs an explicit announcement.
+  useEffect(() => {
+    if (Platform.OS === 'ios' && message) AccessibilityInfo.announceForAccessibility(message);
+  }, [message]);
+
   if (!active || !user?.email) return null;
 
   const resend = async () => {
@@ -69,11 +75,11 @@ export default function VerifyEmailBanner({ padTop, onActiveChange }: VerifyEmai
         onPress={() => void resend()}
         disabled={busy}
         accessibilityRole="button"
-        accessibilityLabel={ACCOUNT_COPY.verifySendA11y}
+        accessibilityLabel={error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendA11y : ACCOUNT_COPY.verifySendA11y}
         accessibilityState={{ disabled: busy }}
       >
         <Text style={s.actionText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {error ? 'Try again' : sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink}
+          {error ? ACCOUNT_COPY.tryAgain : sent ? ACCOUNT_COPY.verifyResendLink : ACCOUNT_COPY.verifySendLink}
         </Text>
       </AppPressable>
       <AppPressable

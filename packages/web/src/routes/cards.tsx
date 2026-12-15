@@ -68,6 +68,7 @@ function CardsViewInner() {
   const sets = useFestivalStore((state) => state.sets);
   const selectedDay = useFestivalStore((state) => state.selectedDay);
   const stages = useFestivalStore((state) => state.stages);
+  const lineupLoading = useFestivalStore((state) => state.isLoading);
   const setSelectedDay = useFestivalStore((state) => state.setSelectedDay);
   const searchQuery = useFestivalStore((state) => state.searchQuery);
   const dismissedPhase = useFestivalStore((state) => state.dismissedPhase);
@@ -198,13 +199,19 @@ function CardsViewInner() {
       {user && !shortcutsShown ? <OfflineStatusChip className="mb-[var(--space-4)]" remind /> : null}
 
       {/* Card grid */}
-      {filteredSets.length === 0 && entryCards.length === 0 ? (
+      {filteredSets.length === 0 && entryCards.length === 0 && lineupLoading && sets.length === 0 ? (
+        <CardsSkeleton />
+      ) : filteredSets.length === 0 && entryCards.length === 0 ? (
         <ScheduleEmptyState
             dayLabel={dayLabels[selectedDay] ?? 'this day'}
-            dayFallback={{
-              title: 'No sets for this day',
-              description: 'Pick another day from the day selector to browse the schedule.',
-            }}
+            dayFallback={
+              sets.length === 0
+                ? { title: "The lineup isn't out yet", description: 'Check back once the festival publishes it.' }
+                : {
+                    title: 'No sets for this day',
+                    description: 'Pick another day from the day selector to browse the schedule.',
+                  }
+            }
             otherDayMatches={
               q && otherDayGroups.length > 0 ? (
                 <OtherDayMatches
@@ -272,6 +279,7 @@ function CardsViewInner() {
           {groups.map((group, groupIndex) => (
             <section
               key={group.key || 'other'}
+              aria-labelledby={`cards-group-${groupIndex}`}
               className={cn(
                 'min-w-0 flex flex-col gap-[var(--cards-gap,var(--space-3))]',
                 stageColumns
@@ -292,14 +300,14 @@ function CardsViewInner() {
                   : undefined
               }
             >
-              <h2 className="mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary">
+              <h2 id={`cards-group-${groupIndex}`} className="mt-[var(--space-2)] text-[length:var(--font-size-14)] font-semibold text-text-secondary">
                 {group.label}
               </h2>
               {group.sets.map((set) => {
                 const idx = renderIndex.get(set.id) ?? 0;
                 const entry = entryBySetId.get(set.id);
                 const sc = entry ? 'var(--color-overlay-3)' : getStageColor(set.stageId);
-                const sn = entry ? COPY.tba.stage : getStageName(set.stageId) || 'Unknown';
+                const sn = entry ? COPY.tba.stage : getStageName(set.stageId) || COPY.tba.stage;
                 const others = entry ? [] : getOtherPicks(set.id);
                 const open = entry
                   ? () =>

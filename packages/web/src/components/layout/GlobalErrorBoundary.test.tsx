@@ -47,9 +47,14 @@ describe('GlobalErrorBoundary', () => {
     expect(screen.queryByText(/Cannot read properties/)).toBeNull();
   });
 
+  it('wraps the failure screen in a main landmark so the skip link and landmark navigation find it', () => {
+    renderBoom(new Error('boom'));
+    expect(screen.getByRole('main')).toContainElement(screen.getByRole('alert'));
+  });
+
   it('uses the classified offline copy for a network failure', () => {
     renderBoom(Object.assign(new Error('Failed to fetch'), { status: 0, isNetworkError: true }));
-    expect(screen.getByRole('alert')).toHaveTextContent("You're offline");
+    expect(screen.getByRole('alert')).toHaveTextContent("Can't reach Festie");
     expect(screen.queryByText('Failed to fetch')).toBeNull();
   });
 

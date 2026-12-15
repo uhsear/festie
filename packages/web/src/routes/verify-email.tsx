@@ -95,8 +95,8 @@ function VerifyEmailPageInner() {
   }
 
   return (
-    <div className="flex flex-col items-center px-4 py-12">
-      <AuthLayout subtitle={AUTH_COPY.verifyEmailTitle}>{card}</AuthLayout>
-    </div>
+    <AuthLayout subtitle={AUTH_COPY.verifyEmailTitle}>
+      <div className="w-full max-w-[360px]">{card}</div>
+    </AuthLayout>
   );
 }

@@ -101,6 +101,7 @@ function CrewViewInner() {
   const [createOpen, setCreateOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
+  const [joinError, setJoinError] = useState<string | undefined>();
   const [sheetCode, setSheetCode] = useState<string | null>(null);
   const [confirmKind, setConfirmKind] = useState<'leave' | 'delete' | null>(null);
   const [handOverOpen, setHandOverOpen] = useState(false);
@@ -186,13 +187,17 @@ function CrewViewInner() {
   };
   const handleCreateCrew = () => setCreateOpen(true);
 
-  const handleJoinCrew = () => setJoinOpen(true);
+  const handleJoinCrew = () => {
+    setJoinError(undefined);
+    setJoinOpen(true);
+  };
   const submitJoinCrew = (input: string) => {
     const code = parseInviteCode(input);
     if (!code) {
-      toast(crewCopy.badInviteCode, 'error');
+      setJoinError(crewCopy.badInviteCode);
       return;
     }
+    setJoinError(undefined);
     setJoinOpen(false);
     setSheetCode(code);
   };
@@ -413,7 +418,8 @@ function CrewViewInner() {
             }
           />
 
-          {/* Setup rows sit after the day-of content. */}
+          {/* Setup rows (invite, totem, photos, reform) live with Members, as on mobile. */}
+          {tab === 'members' && (
           <section aria-labelledby="crew-setup-heading" className="space-y-4 pt-2">
             <h2 id="crew-setup-heading" className={sectionHeading}>
               Plan and setup
@@ -450,6 +456,7 @@ function CrewViewInner() {
               crewName={activeCrew.name}
             />
           </section>
+          )}
         </div>
       )}
 
@@ -463,6 +470,8 @@ function CrewViewInner() {
         confirmLabel="Join"
         maxLength={64}
         parsePaste={parseInviteCode}
+        error={joinError}
+        onInputChange={() => setJoinError(undefined)}
         onConfirm={submitJoinCrew}
       />
       <JoinCrewSheet code={sheetCode} onClose={() => setSheetCode(null)} />

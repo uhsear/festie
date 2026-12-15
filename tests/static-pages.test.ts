@@ -28,7 +28,9 @@ describe('static page design', () => {
   for (const file of STATIC_PAGES) {
     it(`${file} carries the head snippet and no retired colour or face`, () => {
       const html = read(file);
-      for (const line of headSnippet.split('\n')) assert.ok(html.includes(line), `${file} is missing: ${line}`);
+      // The export is dark-only, so it drops the light browser-bar colour.
+      const lines = headSnippet.split('\n').filter((l) => file !== 'export-template.html' || !/theme-color.*light/.test(l));
+      for (const line of lines) assert.ok(html.includes(line), `${file} is missing: ${line}`);
       for (const pattern of RETIRED) assert.doesNotMatch(html, pattern);
     });
   }
@@ -62,6 +64,18 @@ describe('static page design', () => {
     assert.match(html, /<a class="ds-cta" href="\/\?retry=1">Retry<\/a>/);
     assert.match(html, /<script src="\/page-theme\.js"><\/script>/);
   });
+
+  it('export template has no light theme-color on its dark-only page', () => {
+    assert.doesNotMatch(read('export-template.html'), /theme-color[^>]*prefers-color-scheme: light/);
+  });
+
+  for (const file of LEGAL_PAGES.filter((f) => f !== 'privacy-previous.html')) {
+    it(`${file} names the site and describes the share image`, () => {
+      const html = read(file);
+      assert.match(html, /<meta property="og:site_name" content="Festie">/);
+      assert.match(html, /<meta property="og:image:alt" content="[^"]{20,}">/);
+    });
+  }
 
   it('export template has a main landmark and no sub-12px text', () => {
     const html = read('export-template.html');

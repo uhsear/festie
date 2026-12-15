@@ -1,117 +1,15 @@
 import { Component, useEffect, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { describeError as describeErrorShared } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
 import ErrorState from './ErrorState';
 
-// ---------------------------------------------------------------------------
-// Error classification helpers
-// ---------------------------------------------------------------------------
-
-/** Matches the `ApiClientError` shape from `@festie/shared/services/api`. */
-interface ApiErrorLike {
-  status: number;
-  code?: string;
-  isNetworkError?: boolean;
-}
-
-function isApiError(err: unknown): err is Error & ApiErrorLike {
-  return err instanceof Error && typeof (err as unknown as ApiErrorLike).status === 'number';
-}
-
-type ErrorKind = 'network' | 'update' | 'not-found' | 'rate-limited' | 'server' | 'generic';
-
-/** A failed lazy route chunk: the browser caches the rejected import, so only a reload can recover. */
-function isChunkLoadError(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  return /dynamically imported module|Importing a module script failed|Loading chunk|ChunkLoadError/i.test(
-    `${error.name} ${error.message}`,
-  );
-}
-
-function classifyError(error: unknown): ErrorKind {
-  // Before the TypeError branch below: Chromium words a missing chunk as "Failed to fetch ...".
-  if (isChunkLoadError(error) && navigator.onLine !== false) return 'update';
-
-  // ApiClientError from shared/services/api
-  if (isApiError(error)) {
-    if (error.isNetworkError || error.status === 0) return 'network';
-    if (error.status === 404) return 'not-found';
-    if (error.status === 429) return 'rate-limited';
-    if (error.status >= 500) return 'server';
-  }
-
-  // Raw fetch / network failures (no response received)
-  if (
-    error instanceof TypeError &&
-    (error.message.includes('fetch') ||
-      error.message.includes('network') ||
-      error.message.includes('Failed to fetch') ||
-      error.message.includes('NetworkError') ||
-      error.message.includes('Load failed'))
-  ) {
-    return 'network';
-  }
-
-  return 'generic';
-}
-
-// ---------------------------------------------------------------------------
-// Per-kind presentation data
-// ---------------------------------------------------------------------------
-
-interface ErrorPresentation {
-  heading: string;
-  description: string;
-}
-
-function presentationFor(kind: ErrorKind, error: unknown): ErrorPresentation {
-  const errorId = isApiError(error) && error.code ? error.code : undefined;
-
-  switch (kind) {
-    case 'network':
-      return {
-        heading: "You're offline",
-        description: 'Check your connection and try again. Your data is safe; we’ll sync it when you reconnect.',
-      };
-    case 'update':
-      return {
-        heading: 'Festie was updated',
-        description: 'A new version is available. Reload to continue.',
-      };
-    case 'not-found':
-      return {
-        heading: COPY.notFound.title,
-        description: COPY.notFound.description,
-      };
-    case 'rate-limited':
-      return {
-        heading: 'Too many requests',
-        description: mapErrorToUserMessage(error, 'Too many tries. Wait a moment and try again.'),
-      };
-    case 'server':
-      return {
-        heading: 'Server error',
-        description: errorId
-          ? `Our server hit an error (ref: ${errorId}). Try again shortly.`
-          : 'Our server hit an error. Try again shortly.',
-      };
-    case 'generic':
-    default:
-      return {
-        heading: 'Something broke',
-        description: 'Reload the page to try again.',
-      };
-  }
-}
-
 /**
- * Classify `error` and return the copy to show for it. Never includes the raw
- * `error.message`, so a boundary can render it without leaking internals.
+ * Classify `error` and return the copy to show for it, using the browser's online state.
+ * The copy table lives in `@festie/shared/utils` so mobile says the same thing.
  */
-export function describeError(error: unknown): ErrorPresentation & { kind: ErrorKind } {
-  const kind = classifyError(error);
-  return { kind, ...presentationFor(kind, error) };
+export function describeError(error: unknown) {
+  return describeErrorShared(error, { offline: navigator.onLine === false });
 }
 
 // ---------------------------------------------------------------------------

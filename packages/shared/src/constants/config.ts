@@ -456,6 +456,7 @@ export const INTRO_REPLAY_COPY = {
   title: 'How Festie works',
   hint: 'Replay the intro',
   a11y: 'Replay the Festie intro',
+  button: 'Replay',
 } as const;
 
 export const FESTIVAL_READY_COPY = {

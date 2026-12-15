@@ -7,6 +7,7 @@ import { ACCOUNT_COPY, PAYMENT_COPY, PAYMENT_FIELDS } from '@festie/shared/const
 import { paymentProfileUrl } from '@festie/shared/utils';
 import AppPressable from './AppPressable';
 import Button from './Button';
+import LiveText from './LiveText';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 
@@ -57,7 +58,7 @@ export default function AccountPaymentHandlesSection() {
     try {
       await Linking.openURL(url);
     } catch {
-      setError("Couldn't open that link.");
+      setError(ACCOUNT_COPY.openLinkFailed);
     }
   };
 
@@ -85,10 +86,6 @@ export default function AccountPaymentHandlesSection() {
   };
 
   const submit = async () => {
-    if (!dirty) {
-      setError('No changes to save.');
-      return;
-    }
     setSubmitting(true);
     setError(null);
     try {
@@ -118,10 +115,9 @@ export default function AccountPaymentHandlesSection() {
 
   return (
     <View style={styles.card}>
-      <TouchableOpacity
+      <AppPressable
         style={styles.row}
         onPress={toggle}
-        activeOpacity={0.7}
         accessibilityRole="button"
         accessibilityLabel={open ? 'Hide payment handles form' : 'Edit payment handles'}
         accessibilityState={{ expanded: open }}
@@ -131,7 +127,7 @@ export default function AccountPaymentHandlesSection() {
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{PAYMENT_COPY.title}</Text>
-          <Text style={styles.rowHint} numberOfLines={3}>
+          <Text style={styles.rowHint}>
             {summary}
           </Text>
         </View>
@@ -141,7 +137,7 @@ export default function AccountPaymentHandlesSection() {
           </View>
         ) : null}
         <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
-      </TouchableOpacity>
+      </AppPressable>
 
       {open ? (
         <View style={styles.form}>
@@ -162,24 +158,21 @@ export default function AccountPaymentHandlesSection() {
           ))}
 
           {error ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {error}
-            </Text>
+            <LiveText style={styles.error}>{error}</LiveText>
           ) : null}
 
           {saved ? (
-            <View style={styles.savedRow} accessibilityLiveRegion="polite">
+            <View style={styles.savedRow}>
               <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
-              <Text style={styles.savedText}>Saved</Text>
+              <LiveText kind="status" style={styles.savedText}>Saved</LiveText>
             </View>
           ) : null}
 
           <Button
-            label="Save Payment Handles"
+            label="Save handles"
             onPress={() => void submit()}
             loading={submitting}
             disabled={!dirty || offlineMode}
-            accessibilityLabel="Save payment handles"
             accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
             style={styles.submit}
           />

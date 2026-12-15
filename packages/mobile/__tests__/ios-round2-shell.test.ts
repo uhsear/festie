@@ -38,6 +38,6 @@ describe('ios round 2 shell source guards', () => {
   it('privacy shows the effective date', () => {
     const src = read('app/privacy.tsx');
     expect(src).toMatch(/const EFFECTIVE_DATE = '[^']+';/);
-    expect(src).toContain('Effective {EFFECTIVE_DATE}');
+    expect(src).toContain('takes effect {EFFECTIVE_DATE}');
   });
 });

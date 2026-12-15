@@ -64,7 +64,10 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
       onCreated?.(crew);
     } catch {
       haptics.error();
-      setError(useCrewStore.getState().error ?? "Couldn't create crew. Try again.");
+      // The form owns this message; clear the store copy so the hub doesn't show it again above the form.
+      const storeError = useCrewStore.getState().error;
+      useCrewStore.getState().setError(null);
+      setError(storeError ?? "Couldn't create crew. Try again.");
     } finally {
       setBusy(false);
     }

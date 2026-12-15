@@ -75,6 +75,8 @@ export default function Header() {
         /* extra-small phones */
         'max-[480px]:![padding:6px_10px]',
         'max-[380px]:![padding:6px_10px] max-[380px]:!gap-[6px]',
+        /* short landscape phones: trim the bar so the page keeps its height */
+        '[@media(max-height:480px)_and_(orientation:landscape)]:py-1.5',
       )}
     >
       {/* Left section: brand + util strip */}

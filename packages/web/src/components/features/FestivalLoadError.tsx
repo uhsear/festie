@@ -4,7 +4,7 @@ import { pickDefaultFestival } from '@festie/shared/utils';
 import EmptyState from '../ui/EmptyState';
 
 /** Festival-list load failure with a retry; the store already holds the message, so rejections are ignored. */
-export default function FestivalLoadError() {
+export default function FestivalLoadError({ headingLevel }: { headingLevel?: 1 | 2 | 3 }) {
   const error = useFestivalStore((s) => s.error);
   const loadFestivals = useFestivalStore((s) => s.loadFestivals);
   const selectFestival = useFestivalStore((s) => s.selectFestival);
@@ -23,6 +23,7 @@ export default function FestivalLoadError() {
   return (
     <EmptyState
       illustration="loadError"
+      headingLevel={headingLevel}
       title={COPY.festivalLoad.errorTitle}
       description={error ?? COPY.festivalLoad.errorBody}
       cta={{ label: COPY.festivalLoad.retry, onClick: retry }}
