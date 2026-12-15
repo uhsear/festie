@@ -101,7 +101,7 @@ describe('FestivalPicker dialog', () => {
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Live now', 'Upcoming', 'Past']);
+    expect(headings).toEqual(['Live now', 'Upcoming', 'Just ended']);
     expect(screen.getByTestId('festival-option-up')).toHaveTextContent('Miami');
     // The place has its own truncating line, so a long venue never cuts the date.
     expect(screen.getByText('Miami')).toHaveClass('truncate');
@@ -109,7 +109,7 @@ describe('FestivalPicker dialog', () => {
     expect(screen.getByTestId('festival-option-past')).not.toHaveAttribute('aria-current');
   });
 
-  it('puts an edition that is over under Past, even when a later edition is upcoming', () => {
+  it('puts an edition that is over under Just ended, even when a later edition is upcoming', () => {
     state.festivals = [
       fest('nc-2026', 'North Coast 2026', 20, 22),
       fest('fk-2026', 'Forbidden Kingdom 2026', -30, -28),
@@ -118,16 +118,16 @@ describe('FestivalPicker dialog', () => {
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Upcoming', 'Past']);
+    expect(headings).toEqual(['Upcoming', 'Just ended']);
     const ids = (name: string) =>
       Array.from(
         screen.getByRole('heading', { name }).closest('section')!.querySelectorAll('[data-testid^="festival-option-"]'),
       ).map((el) => el.getAttribute('data-testid'));
     expect(ids('Upcoming')).toEqual(['festival-option-nc-2026', 'festival-option-fk-2027']);
-    expect(ids('Past')).toEqual(['festival-option-fk-2026']);
+    expect(ids('Just ended')).toEqual(['festival-option-fk-2026']);
   });
 
-  it('orders Past by most recently ended and puts Dates to come above it', () => {
+  it('orders Just ended by most recently ended and puts Dates to come above it', () => {
     state.festivals = [
       fest('x-2025', 'Old Fest 2025', -400, -398),
       fest('x-2026', 'Old Fest 2026', -30, -28),
@@ -137,8 +137,8 @@ describe('FestivalPicker dialog', () => {
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Live now', 'Dates to come', 'Past']);
-    const past = screen.getByRole('heading', { name: 'Past' }).closest('section')!;
+    expect(headings).toEqual(['Live now', 'Dates to come', 'Just ended']);
+    const past = screen.getByRole('heading', { name: 'Just ended' }).closest('section')!;
     expect(
       Array.from(past.querySelectorAll('[data-testid^="festival-option-"]')).map((el) => el.getAttribute('data-testid')),
     ).toEqual(['festival-option-x-2026', 'festival-option-x-2025']);
@@ -281,12 +281,12 @@ describe('FestivalPicker past festivals', () => {
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
     const open = screen.getByTestId('festival-past-open');
-    const lastGroup = screen.getByRole('heading', { name: 'Past' }).closest('section')!;
+    const lastGroup = screen.getByRole('heading', { name: 'Just ended' }).closest('section')!;
     expect(lastGroup.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(open).toHaveTextContent('Past festivals');
   });
 
-  it('opens the archive, loads it once, and lists archived festivals', () => {
+  it('opens the archive, refetches it, and lists archived festivals', () => {
     state.festivals = [fest('up', 'Upcoming Fest', 20, 22)];
     state.archivedFestivals = [fest('arch', 'Archived Fest', -400, -398, 'Orlando')];
     state.archivedLoaded = true;
@@ -296,10 +296,11 @@ describe('FestivalPicker past festivals', () => {
     expect(screen.getByTestId('festival-past-view')).toBeInTheDocument();
     expect(screen.getByTestId('festival-option-arch')).toHaveTextContent('Orlando');
     expect(screen.queryByTestId('festival-option-up')).not.toBeInTheDocument();
-    expect(state.loadArchivedFestivals).not.toHaveBeenCalled();
+    // Refetched on every open, so a festival archived meanwhile appears.
+    expect(state.loadArchivedFestivals).toHaveBeenCalledTimes(1);
   });
 
-  it('asks the store for the archive the first time it opens', () => {
+  it('asks the store for the archive when it opens', () => {
     render(<FestivalPicker />);
     fireEvent.click(screen.getByTestId('festival-select'));
     fireEvent.click(screen.getByTestId('festival-past-open'));
@@ -335,5 +336,31 @@ describe('FestivalPicker past festivals', () => {
     fireEvent.click(screen.getByTestId('festival-select'));
     fireEvent.click(screen.getByTestId('festival-past-open'));
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load past festivals");
+  });
+
+  it('searches the archive past the threshold, and keeps a failed refresh visible over the stale list', () => {
+    state.archivedFestivals = Array.from({ length: 9 }, (_, i) => fest(`a${i}`, `Old Fest ${i}`, -400 - i, -398 - i));
+    state.archivedLoaded = true;
+    state.archivedError = "Couldn't load past festivals. Try again.";
+    render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    fireEvent.click(screen.getByTestId('festival-past-open'));
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load past festivals");
+    expect(screen.getByTestId('festival-option-a0')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Search past festivals'), { target: { value: 'fest 3' } });
+    expect(screen.getByTestId('festival-option-a3')).toBeInTheDocument();
+    expect(screen.queryByTestId('festival-option-a0')).not.toBeInTheDocument();
+  });
+
+  it('offers Search Past festivals when a search matches nothing, keeping the query', () => {
+    state.festivals = Array.from({ length: 9 }, (_, i) => fest(`f${i}`, `Live Fest ${i}`, 10 + i, 12 + i));
+    state.archivedFestivals = [fest('arch', 'Zebra Archive', -400, -398)];
+    state.archivedLoaded = true;
+    render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    fireEvent.change(screen.getByLabelText('Search festivals'), { target: { value: 'zebra' } });
+    expect(screen.getByRole('status')).toHaveTextContent('No festival matches "zebra".');
+    fireEvent.click(screen.getByRole('button', { name: 'Search Past festivals' }));
+    expect(screen.getByTestId('festival-option-arch')).toBeInTheDocument();
   });
 });

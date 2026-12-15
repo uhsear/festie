@@ -149,12 +149,14 @@ export function festivalLoadState(s: {
   festivals: readonly unknown[];
   isLoading: boolean;
   error: string | null;
+  /** True once /festivals answered. Without it an empty list cannot be told from a list not yet requested. */
+  festivalsLoaded?: boolean;
 }): FestivalLoadState {
   if (s.currentFestival) return 'ready';
   if (s.isLoading) return 'loading';
   if (s.error) return 'error';
-  // shortcut: boot has not run yet, or no festival is published; add a loaded flag to the store if an empty catalogue ever ships.
-  if (s.festivals.length === 0) return 'loading';
+  // Callers that do not pass festivalsLoaded keep the old reading: an empty list is boot not run yet.
+  if (s.festivals.length === 0 && !s.festivalsLoaded) return 'loading';
   return 'none';
 }
 
@@ -318,7 +320,7 @@ interface FestivalPickerSection<F> {
 
 /**
  * The festival picker's sections in display order, empty ones left out: Live now, Upcoming,
- * Dates to come, then Past. Past sits last so a finished edition never sits above one that
+ * Dates to come, then Just ended (the archive is "Past festivals"). It sits last so a finished edition never sits above one that
  * has not happened yet. Every festival list on web and mobile renders this order.
  */
 export function festivalPickerSections<F extends PickerFestival>(
@@ -330,7 +332,20 @@ export function festivalPickerSections<F extends PickerFestival>(
     { key: 'live', heading: 'Live now', items: g.live },
     { key: 'upcoming', heading: 'Upcoming', items: g.upcoming },
     { key: 'undated', heading: 'Dates to come', items: g.undated },
-    { key: 'past', heading: 'Past', items: g.past },
+    { key: 'past', heading: 'Just ended', items: g.past },
   ];
   return sections.filter((section) => section.items.length > 0);
 }
+
+/** Festivals whose name or location contains `query` (case-insensitive). A blank query returns the list as is. */
+export function filterFestivals<F extends { name: string; location?: string | null }>(
+  festivals: readonly F[],
+  query: string,
+): readonly F[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return festivals;
+  return festivals.filter((f) => f.name.toLowerCase().includes(q) || (f.location ?? '').toLowerCase().includes(q));
+}
+
+/** The picker shows a search box once it lists more festivals than this. */
+export const FESTIVAL_SEARCH_THRESHOLD = 8;

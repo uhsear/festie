@@ -95,6 +95,10 @@ export interface FestivalDataState {
   /** True once the archived list has loaded, so an empty list reads as empty and not as not-loaded. */
   archivedLoaded: boolean;
   archivedError: string | null;
+  /** True while loadArchivedFestivals runs, so a refresh over a cached list can show progress. */
+  archivedLoading: boolean;
+  /** True once /festivals has answered, even with an empty list. */
+  festivalsLoaded: boolean;
   currentFestivalId: string | null;
   currentFestival: Festival | null;
   currentProfile: Profile | null;
@@ -514,6 +518,8 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   archivedFestivals: [],
   archivedLoaded: false,
   archivedError: null,
+  archivedLoading: false,
+  festivalsLoaded: false,
   currentFestivalId: null,
   currentFestival: null,
   currentProfile: null,
@@ -539,7 +545,7 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
       const festivals = await withRetry(() => api.get<Festival[]>('/festivals'));
       // A 200 with a null/non-array body (misbehaving proxy) must fail here, not crash consumers.
       if (!Array.isArray(festivals)) throw new Error("Couldn't load festivals");
-      set({ festivals, isLoading: false });
+      set({ festivals, isLoading: false, festivalsLoaded: true });
     } catch (err) {
       const message = mapErrorToUserMessage(err, 'Failed to load festivals');
       set({ error: message, isLoading: false });
@@ -548,18 +554,18 @@ const festivalDataStore: StateCreator<FestivalDataStore> = (set, get) => ({
   },
 
   loadArchivedFestivals: async () => {
-    set({ archivedError: null });
+    set({ archivedError: null, archivedLoading: true });
     try {
       const archived = await withRetry(() => api.get<Festival[]>('/festivals/past'));
       if (!Array.isArray(archived)) throw new Error("Couldn't load past festivals");
-      set({ archivedFestivals: archived, archivedLoaded: true });
+      set({ archivedFestivals: archived, archivedLoaded: true, archivedLoading: false });
     } catch (err) {
       // A server from before archiving has no /festivals/past (404): there is nothing archived to show.
       if ((err as { status?: number }).status === 404) {
-        set({ archivedFestivals: [], archivedLoaded: true });
+        set({ archivedFestivals: [], archivedLoaded: true, archivedLoading: false });
         return;
       }
-      set({ archivedError: mapErrorToUserMessage(err, "Couldn't load past festivals. Try again.") });
+      set({ archivedError: mapErrorToUserMessage(err, "Couldn't load past festivals. Try again."), archivedLoading: false });
       throw err;
     }
   },

@@ -5,6 +5,7 @@ import {
   groupFestivalsByStatus,
   festivalTimeLabel,
   festivalLoadState,
+  filterFestivals,
   festivalPickerSections,
   isFestivalOver,
   hasSetStarted,
@@ -286,7 +287,7 @@ describe('festivalPickerSections', () => {
       ['live', 'Live now', ['live']],
       ['upcoming', 'Upcoming', ['nc-2026', 'fk-2027']],
       ['undated', 'Dates to come', ['tba']],
-      ['past', 'Past', ['edc', 'fk-2026']],
+      ['past', 'Just ended', ['edc', 'fk-2026']],
     ]);
   });
 
@@ -394,6 +395,10 @@ describe('festivalLoadState', () => {
     expect(festivalLoadState({ ...base, festivals: [] })).toBe('loading');
   });
 
+  it('is none, not loading, once an empty catalogue has loaded', () => {
+    expect(festivalLoadState({ ...base, festivals: [], festivalsLoaded: true })).toBe('none');
+  });
+
   it('is none when festivals exist but none is chosen', () => {
     expect(festivalLoadState(base)).toBe('none');
   });
@@ -421,5 +426,22 @@ describe('timeZoneChoices', () => {
 
   it('keeps a custom current zone selectable under Other', () => {
     expect(timeZoneChoices('US/Eastern').other).toContain('US/Eastern');
+  });
+});
+
+describe('filterFestivals', () => {
+  const list = [
+    { id: 'a', name: 'North Coast', location: 'Chicago' },
+    { id: 'b', name: 'EDC', location: null },
+  ];
+
+  it('returns the list for a blank query', () => {
+    expect(filterFestivals(list, '  ')).toBe(list);
+  });
+
+  it('matches name or location, ignoring case', () => {
+    expect(filterFestivals(list, 'coast').map((f) => f.id)).toEqual(['a']);
+    expect(filterFestivals(list, 'CHICAGO').map((f) => f.id)).toEqual(['a']);
+    expect(filterFestivals(list, 'zzz')).toEqual([]);
   });
 });

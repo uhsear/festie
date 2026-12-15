@@ -241,6 +241,7 @@ If web and mobile both need a new helper, add it to `@festie/shared`.
 | `authReady` | `packages/web/src/routes/auth-guard.ts:16` | Awaits auth hydration before a guarded route renders. | `packages/web/src/router.tsx:193` |
 | `useFestivalLoader` | `packages/web/src/hooks/useFestivalLoader.ts:56` | App-shell loader: session check, festival load, ?joinCrew= and ?ref= capture, profile refetch on login. Not a per-route loader. | `packages/web/src/components/layout/AppShell.tsx:99` |
 | `festivalLoadState` | `packages/shared/src/utils/festivalTime.ts` | Derives loading/error/empty state from the festival store for skeleton/error/empty branching. | `packages/web/src/routes/picks.tsx:167` |
+| `filterFestivals` | `packages/shared/src/utils/festivalTime.ts` | Case-insensitive name/location filter for the festival picker lists (web and mobile, live and archive). | `packages/web/src/components/layout/FestivalPicker.tsx` |
 | `EmptyState` | `packages/web/src/components/ui/EmptyState.tsx` | Title/description/CTA with themed illustration, or a `ghostRow` (picks, crew, inbox) from `GHOST_ROWS` in shared. | `packages/web/src/components/crew/PollsTab.tsx:390` |
 | `FestivalLoadError` | `packages/web/src/components/features/FestivalLoadError.tsx` | Retryable festival-load failure panel. | `packages/web/src/routes/picks.tsx:171` |
 | `Skeleton and route skeletons` | `packages/web/src/components/ui/Skeleton.tsx, packages/web/src/components/ui/skeletons/` | Shimmer primitive with role=status plus per-screen skeletons. | `packages/web/src/routes/crew.tsx:297` |
