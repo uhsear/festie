@@ -238,7 +238,7 @@ function AdminUsersList() {
 
       {loading && users.length > 0 && (
         <p role="status" className="text-sm text-text-muted">
-          Searching…
+          Searchingâ€¦
         </p>
       )}
 
