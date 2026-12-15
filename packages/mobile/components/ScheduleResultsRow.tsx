@@ -1,4 +1,5 @@
 import { View, Text, TouchableOpacity } from 'react-native';
+import { COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, MAX_FONT_SCALE, type Tokens } from '../hooks/useTokens';
 
 interface Props {
@@ -19,10 +20,10 @@ export default function ScheduleResultsRow({ summary, onClearAll, hPad }: Props)
         onPress={onClearAll}
         hitSlop={14}
         accessibilityRole="button"
-        accessibilityLabel="Clear all filters"
+        accessibilityLabel={COPY.schedule.clearAllFilters}
       >
         <Text style={styles.clearAllText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          Clear all
+          {COPY.schedule.clearAll}
         </Text>
       </TouchableOpacity>
     </View>

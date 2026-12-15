@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { FestivalSet, Priority, Stage, Festival } from '@festie/shared/types';
 import { artistDisplayName, groupUntimedByStage, setTimeRangeLabel } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
-import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import Avatar from './Avatar';
 import { priorityColor } from '../lib/priorityColor';
 import { PRIORITY_BUTTONS } from '../lib/prioritySymbol';
@@ -95,10 +95,6 @@ function TBACard({
                 key={option.value}
                 style={[styles.pickButton, active && { backgroundColor: accent, borderColor: accent }]}
                 onPress={() => onSavePick(set.id, active ? null : option.value)}
-                // Visual size stays 32px (3-up row in a ~150px card can't fit
-                // a 44px button); hitSlop(6) lifts the effective target to the
-                // 44pt WCAG 2.5.5 floor without widening the layout.
-                hitSlop={6}
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
@@ -109,6 +105,12 @@ function TBACard({
                   size={t.iconSize.xs} // DC25: 13 is off-grid; snap to iconSize.xs (12).
                   color={active ? t.colors.text.onLightAccent : t.colors.text.muted}
                 />
+                <Text
+                  style={[styles.pickText, active && { color: t.colors.text.onLightAccent }]}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                >
+                  {option.short}
+                </Text>
               </TouchableOpacity>
             );
           })}
@@ -116,7 +118,11 @@ function TBACard({
       ) : null}
 
       {others.length > 0 ? (
-        <View style={styles.crewRow}>
+        <View
+          style={styles.crewRow}
+          accessible
+          accessibilityLabel={COPY.tba.crewAlsoPicked(others.length)}
+        >
           {others.slice(0, 3).map((o) => (
             <Avatar key={o.profileId} name={o.name} size="xs" borderColor={t.colors.bg.secondary} />
           ))}
@@ -175,7 +181,7 @@ export default function TBASection({
 
   if (sets.length === 0) return null;
   const sectionTitle = sets.every((s) => setTimeRangeLabel(s)) ? COPY.grid.tbaOrphanTitle : COPY.grid.tbaSectionTitle;
-  const countLabel = `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`;
+  const countLabel = COPY.schedule.setCount(sets.length);
 
   return (
     <View style={styles.section}>
@@ -198,13 +204,13 @@ export default function TBASection({
         <>
           {allTba ? (
             <>
-              <Text style={styles.allTbaTitle}>{COPY.grid.tbaTitle}</Text>
+              <Text style={styles.allTbaTitle} accessibilityRole="header">{COPY.grid.tbaTitle}</Text>
               <Text style={styles.allTbaBody}>{COPY.grid.tbaBody}</Text>
             </>
           ) : null}
           {groups.map(({ stage, sets: groupSets }) => (
             <View key={stage?.id ?? 'unknown-stage'}>
-              <View style={styles.groupHeader}>
+              <View style={styles.groupHeader} accessibilityRole="header">
                 <View
                   style={[
                     styles.stageDot,
@@ -328,18 +334,26 @@ const useStyles = makeStyles((t) => ({
   },
   pickRow: {
     flexDirection: 'row',
-    // 12 = 2 x hitSlop(6): neighbouring 44pt targets touch without overlapping.
-    gap: t.spacing[3],
+    flexWrap: 'wrap',
+    gap: t.spacing[1],
   },
   pickButton: {
-    width: 32,
-    height: 32,
+    // WCAG 2.5.5: a 44pt target with the label beside the icon, like web.
+    minWidth: 44,
+    minHeight: 44,
+    paddingHorizontal: t.spacing[2],
+    flexDirection: 'row',
+    gap: t.spacing[1],
     borderRadius: t.radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: t.colors.overlay[3],
     borderWidth: 1,
     borderColor: t.colors.border.light,
+  },
+  pickText: {
+    ...typeStyle('micro', 600),
+    color: t.colors.text.muted,
   },
   crewRow: {
     flexDirection: 'row',

@@ -17,7 +17,7 @@ import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { selectMyInterests, selectMyPicks, useFestivalDataStore, useFestivalStore, useCrewStore } from '@festie/shared/stores';
+import { selectMyInterests, selectMyPicks, useFestivalDataStore, useFestivalStore, useCrewStore, useUIStore } from '@festie/shared/stores';
 import { usePicks, useCanPick, useFestival, useDayClashes, useViewAs, useCrew } from '@festie/shared/hooks';
 import { COPY, DISCOVER_COPY, PRIORITY_SYMBOLS, clashMinutes } from '@festie/shared/constants';
 import {
@@ -43,6 +43,7 @@ import {
   scheduleEmptyCopy,
   scheduleEmptyReason,
   scheduleResultsSummary,
+  toggleStageFilter,
   buildGridCrewAvatarsBySet,
   type GridCrewProfile,
   searchEmptyCopy,
@@ -78,6 +79,8 @@ import AnnouncedLineup from '../components/AnnouncedLineup';
 import OtherDayMatches from '../components/OtherDayMatches';
 import ScheduleDayChips from '../components/ScheduleDayChips';
 import ScheduleResultsRow from '../components/ScheduleResultsRow';
+import EndFade, { FadeScrollRow } from '../components/EndFade';
+import { useStyles as useScheduleStyles } from '../components/schedule/styles';
 
 // Vertical scale comes from the shared GRID_ZOOM_LEVELS (px per minute, three
 // steps). The screen opens at defaultZoomIndex(windowW), the middle level on a
@@ -124,6 +127,7 @@ const AVATAR_MIN_COL_W = 140;
 export default function GridScreen() {
   const t = useTokens();
   const styles = useStyles();
+  const scheduleStyles = useScheduleStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
@@ -349,12 +353,13 @@ export default function GridScreen() {
           dialogTitle: COPY.grid.shareGridDialogTitle,
         });
       } else {
-        // Sharing unavailable (e.g. simulator) — degrade to a text share rather
-        // than silently no-op.
+        // Sharing unavailable (e.g. simulator) — tell the person, then degrade to a text share.
+        useUIStore.getState().showToast(COPY.grid.imageFailedFallback, { kind: 'error' });
         await shareGridText();
       }
     } catch {
-      // Capture failed or sheet dismissed — degrade to a text share.
+      // Capture failed — tell the person before the text share opens.
+      useUIStore.getState().showToast(COPY.grid.imageFailedFallback, { kind: 'error' });
       await shareGridText();
     } finally {
       setSharing(false);
@@ -470,6 +475,15 @@ export default function GridScreen() {
         </View>
       );
     }
+    // Sets still in flight: a skeleton, not "No sets scheduled".
+    if (festivalsLoading && allSets.length === 0) {
+      return (
+        <View style={styles.screen}>
+          <Stack.Screen options={{ title: screenTitle, headerShown: true }} />
+          <LoadingState />
+        </View>
+      );
+    }
     const reason = scheduleEmptyReason({
       query: searchQuery,
       onlyMine,
@@ -502,6 +516,8 @@ export default function GridScreen() {
       empty = { ...scheduleEmptyCopy('genres', dayLabel), onAction: () => setActiveGenres([]) };
     } else if (getDays().length === 0) {
       empty = { title: DISCOVER_COPY.banner.title, message: COPY.grid.noDaysBody };
+    } else if (allSets.length === 0) {
+      empty = { title: COPY.grid.lineupNotOutTitle, message: COPY.grid.lineupNotOutBody };
     } else {
       empty = {
         title: COPY.grid.noSetsTitle,
@@ -660,7 +676,9 @@ export default function GridScreen() {
             );
           }
 
-          const overlapLabel = crew ? `, ${crew.label}` : '';
+          const overlapLabel = crew
+            ? `, ${crew.label}${crew.shown.length ? `: ${crew.shown.map((o) => `${o.name} (${PRIORITY_SYMBOLS[o.priority].label})`).join(', ')}` : ''}${crew.overflow ? `, and ${crew.overflow} more` : ''}`
+            : '';
           return (
             <Pressable
               key={set.id}
@@ -711,6 +729,11 @@ export default function GridScreen() {
 
       <View style={styles.toolbar}>
         <ClashChip count={clashCount} picked={picked} />
+        {visibleStages.length > 1 ? (
+          <Text style={styles.hintText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {COPY.scheduleLabels.stageCount(visibleStages.length)}
+          </Text>
+        ) : null}
         <View style={styles.zoomButtons}>
           <TouchableOpacity
             onPress={() => router.push('/picks-image?mode=full')}
@@ -785,7 +808,36 @@ export default function GridScreen() {
             ))}
           </View>
         </ScrollView>
+        {/* More stage columns sit off to the right; the hint row goes once a set is picked, the fade stays. */}
+        <EndFade visible={firstCol + Math.ceil((windowW - gutterW) / colW) < visibleStages.length} chevron />
       </View>
+      {stages.length > 1 ? (
+        <FadeScrollRow contentContainerStyle={[scheduleStyles.filterContent, { paddingHorizontal: t.spacing[4] }]}>
+          {stages.map((st) => {
+            const on = activeStages.includes(st.id);
+            return (
+              <TouchableOpacity
+                key={st.id}
+                style={scheduleStyles.stageChip}
+                onPress={() => setActiveStages(toggleStageFilter(activeStages, stages.map((x) => x.id), st.id))}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={st.name}
+              >
+                <View style={[scheduleStyles.stageChipBg, on && scheduleStyles.filterChipActiveTinted]} pointerEvents="none" />
+                <View style={[scheduleStyles.stageDotSmall, { backgroundColor: resolveStageColor(st.id) }]} />
+                <Text
+                  style={[scheduleStyles.filterChipText, on && scheduleStyles.filterChipTextTinted]}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                >
+                  {st.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </FadeScrollRow>
+      ) : null}
       <View style={styles.bodyRow}>
         <ScrollView
           ref={gutterScrollRef}

@@ -161,7 +161,7 @@ export default function ScheduleControls({
           hitSlop={COMPACT_HIT_SLOP}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Refresh schedule"
+          accessibilityLabel={COPY.grid.refreshSchedule}
           accessibilityState={{ busy: isLoading }}
         >
           {isLoading ? (
@@ -234,12 +234,12 @@ export default function ScheduleControls({
         style={styles.searchInput}
         value={searchQuery}
         onChangeText={setSearchQuery}
-        placeholder="Search artists or stages"
+        placeholder={COPY.schedule.searchPlaceholder}
         placeholderTextColor={t.colors.text.placeholder}
         autoCapitalize="none"
         autoCorrect={false}
         autoFocus={showSearch && searchQuery.length === 0}
-        accessibilityLabel="Search the lineup"
+        accessibilityLabel={COPY.schedule.searchShow}
         returnKeyType="search"
       />
       {searchQuery.length > 0 ? (
@@ -301,7 +301,7 @@ export default function ScheduleControls({
                 ]}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
               >
-                {canFilterMine ? 'My picks' : 'Pick a set first'}
+                {canFilterMine ? COPY.schedule.myPicks : COPY.schedule.pickFirst}
               </Text>
             </TouchableOpacity>
           ) : null}
@@ -316,14 +316,14 @@ export default function ScheduleControls({
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityState={{ selected: activeStages.length === 0 }}
-                accessibilityLabel="All stages"
+                accessibilityLabel={COPY.schedule.allStages}
               >
                 <View style={[styles.stageChipBg, activeStages.length === 0 && styles.filterChipActiveTinted]} pointerEvents="none" />
                 <Text
                   style={[styles.filterChipText, activeStages.length === 0 && styles.filterChipTextTinted]}
                   maxFontSizeMultiplier={MAX_FONT_SCALE}
                 >
-                  All stages
+                  {COPY.schedule.allStages}
                 </Text>
               </TouchableOpacity>
               {stages.map((st) => {
@@ -411,7 +411,7 @@ export default function ScheduleControls({
       {days.length > 1 ? (
         <>
           <Text style={[styles.daysGoingLabel, { paddingHorizontal: hPad }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            Days I&apos;m going
+            {COPY.schedule.daysGoing}
           </Text>
           <FadeScrollRow contentContainerStyle={[styles.filterContent, { paddingHorizontal: hPad }]}>
             {days.map((day) => {
@@ -447,14 +447,14 @@ export default function ScheduleControls({
       {showGroupBy ? (
         <View style={[styles.groupByRow, { paddingHorizontal: hPad }]}>
           <Text style={styles.groupByLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            Group by
+            {COPY.schedule.groupBy}
           </Text>
           <View style={styles.switcherFlex}>
             <SegmentedControl
               options={GROUP_BY_OPTIONS}
               value={groupBy}
               onChange={setScheduleGroupBy}
-              accessibilityLabel="Group sets by"
+              accessibilityLabel={COPY.schedule.groupBySets}
             />
           </View>
         </View>

@@ -109,6 +109,6 @@ describe('T17 mobile Grid (source-level guards)', () => {
   });
 
   it('results row keeps its Clear all filters label', () => {
-    expect(read('components/ScheduleResultsRow.tsx')).toContain('Clear all filters');
+    expect(read('components/ScheduleResultsRow.tsx')).toContain('COPY.schedule.clearAllFilters');
   });
 });

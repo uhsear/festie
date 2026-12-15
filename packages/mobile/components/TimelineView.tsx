@@ -700,14 +700,13 @@ export default function TimelineView({
                   style={styles.dotTarget}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
-                  accessibilityLabel={`${st.name}${live ? ', live now' : ''}`}
+                  accessibilityLabel={`${st.name}${live ? `, ${COPY.schedule.liveNow}` : ''}`}
                 >
                   <View
                     style={[
                       styles.dot,
                       active && styles.dotActive,
                       live && { backgroundColor: t.colors.live.fill },
-                      active && live && { backgroundColor: t.colors.live.fill },
                     ]}
                   />
                 </TouchableOpacity>
@@ -804,6 +803,9 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.accent.aqua,
     // A touch wider so the current page reads clearly even at a glance.
     width: 18,
+    // The ring keeps the active page readable when the live fill replaces the aqua.
+    borderWidth: 2,
+    borderColor: t.colors.accent.aqua,
   },
   pageLabel: {
     ...typeStyle('micro', 600),

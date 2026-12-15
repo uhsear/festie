@@ -56,13 +56,14 @@ export default function GridToolbar({
           {COPY.clash.none}
         </span>
       )}
-      {/* Phones: the toolbar row scrolls away, so zoom and share float above the tab bar. */}
+      {/* The toolbar row scrolls away with the day, so zoom and share float at every width: above the tab bar on phones, left of the Jump to now button on desktop. */}
       <div
         className={cn(
           'flex items-center gap-1.5',
-          'max-lg:fixed max-lg:left-3 max-lg:z-30 max-lg:rounded-full max-lg:px-1',
-          'max-lg:bottom-[calc(var(--bottom-nav-h,88px)+8px+env(safe-area-inset-bottom,0px))]',
-          'max-lg:bg-bg-card max-lg:border max-lg:border-border max-lg:shadow-lg',
+          'fixed left-3 z-30 rounded-full px-1',
+          'bottom-[calc(var(--bottom-nav-h,88px)+8px+env(safe-area-inset-bottom,0px))]',
+          'lg:bottom-[calc(24px+var(--sos-dock-h,0px))]',
+          'bg-bg-card border border-border shadow-lg',
         )}
       >
         <button

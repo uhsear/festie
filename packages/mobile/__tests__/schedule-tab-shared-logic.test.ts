@@ -11,7 +11,7 @@ describe('T17 mobile Schedule tab', () => {
   it('uses the shared filter, view and empty-state logic', () => {
     for (const needle of [
       'toggleStageFilter',
-      'All stages',
+      'COPY.schedule.allStages',
       'scheduleEmptyReason',
       'defaultScheduleView',
       '<ScheduleDayChips',

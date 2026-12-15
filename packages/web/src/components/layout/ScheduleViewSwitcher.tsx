@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { LayoutGrid, Columns3 } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared';
+import { COPY } from '@festie/shared/constants';
 import { SCHEDULE_VIEWS, isScheduleView } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 
@@ -35,12 +36,10 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
   const setScheduleView = useFestivalStore((s) => s.setScheduleView);
 
   const sets = useFestivalStore((s) => s.sets) ?? [];
-  // The grid lays sets out by time, so while no set has a time (or there is no set yet) only Cards shows every act.
   const activeKey = location.pathname === '/' ? '/cards' : location.pathname;
-  // The active segment stays, so a deep link to /grid still shows where the person is.
-  const views = !sets.some((set) => set.startTime && set.endTime)
-    ? VIEWS.filter((v) => v.key !== '/grid' || v.key === activeKey)
-    : VIEWS;
+  // The grid lays sets out by time, so while no set has a time (or there is no set yet) only Cards shows every act.
+  // The Grid segment stays, disabled, like mobile; a deep link to /grid keeps it active.
+  const timesNotOut = !sets.some((set) => set.startTime && set.endTime);
 
   // Remember the view the person chose. `/` is an alias nobody chose, so it is not recorded.
   useEffect(() => {
@@ -49,10 +48,25 @@ export default function ScheduleViewSwitcher({ className }: { className?: string
   }, [location.pathname, scheduleView, setScheduleView]);
 
   return (
-    <nav className={cn('ml-auto shrink-0', className)} aria-label="Schedule view">
+    <nav className={cn('ml-auto shrink-0', className)} aria-label={COPY.grid.scheduleView}>
       <div className="flex gap-0.5 p-0.5 rounded-full bg-bg-secondary">
-        {views.map(({ key, label, Icon }) => {
+        {VIEWS.map(({ key, label, Icon }) => {
           const active = key === activeKey;
+          if (timesNotOut && key === '/grid' && !active) {
+            return (
+              <button
+                key={key}
+                type="button"
+                disabled
+                title={COPY.grid.tbaTitle}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 max-sm:px-3 max-sm:min-w-11 min-h-11 text-[length:var(--font-size-14)] font-semibold bg-transparent text-text-muted opacity-60 cursor-not-allowed [&_svg]:w-4 [&_svg]:h-4"
+              >
+                <Icon aria-hidden="true" />
+                <span className="max-sm:sr-only">{label}</span>
+                <span className="sr-only">{COPY.grid.tbaTitle}</span>
+              </button>
+            );
+          }
           return (
             <Link
               key={key}

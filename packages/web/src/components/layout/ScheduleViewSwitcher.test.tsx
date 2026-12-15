@@ -34,6 +34,7 @@ describe('ScheduleViewSwitcher', () => {
     storeState.sets = [{ id: 's', festivalId: 'f', stageId: 'st', artist: 'Ada', dayIndex: 0 }];
     render(<ScheduleViewSwitcher />);
     expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Cards']);
+    expect(screen.getByRole('button', { name: /Grid/ })).toBeDisabled();
   });
 
   it('keeps the Grid link while /grid is the active route, even with no timed set', () => {

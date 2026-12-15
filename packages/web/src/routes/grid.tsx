@@ -56,7 +56,7 @@ const USER_SCROLL_HOLD_MS = 120_000;
 export default function GridView() {
   return (
     <>
-      <h1 className="sr-only">Grid</h1>
+      <h1 className="sr-only">{COPY.grid.title}</h1>
       <RenderErrorBoundary name="grid">
         <GridViewInner />
       </RenderErrorBoundary>
@@ -68,6 +68,7 @@ function GridViewInner() {
   const canPick = useCanPick();
   const days = useFestivalStore((state) => state.days);
   const sets = useFestivalStore((state) => state.sets);
+  const lineupLoading = useFestivalStore((state) => state.isLoading);
   const searchQuery = useFestivalStore((state) => state.searchQuery);
   const setSelectedDay = useFestivalStore((state) => state.setSelectedDay);
   const setActiveStages = useFestivalStore((state) => state.setActiveStages);
@@ -237,6 +238,9 @@ function GridViewInner() {
     );
   }
 
+  // Sets still in flight: a skeleton, not "No sets scheduled".
+  if (lineupLoading && !sets?.length) return <TimelineSkeleton />;
+
   // Filters left only untimed sets. The "times aren't out yet" copy fits only when the whole day has no times.
   if (timedSets.length === 0 && timelessSets.length > 0) {
     const timesNotOut = dayTimesNotOut(currentFestival, days, (sets ?? []).filter((s) => s.dayIndex === selectedDay));
@@ -298,11 +302,12 @@ function GridViewInner() {
           />
         ) : (
           <ScheduleEmptyState
-            dayLabel={days?.[selectedDay]?.label ?? 'this day'}
-            dayFallback={{
-              title: COPY.grid.noSetsTitle,
-              description: COPY.grid.noSetsBody,
-            }}
+            dayLabel={days?.[selectedDay]?.label ?? COPY.schedule.thisDay}
+            dayFallback={
+              sets?.length
+                ? { title: COPY.grid.noSetsTitle, description: COPY.grid.noSetsBody }
+                : { title: COPY.grid.lineupNotOutTitle, description: COPY.grid.lineupNotOutBody }
+            }
             otherDayMatches={
               otherDayGroups.length > 0 ? (
                 <OtherDayMatches
