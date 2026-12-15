@@ -1,16 +1,18 @@
 // Source-level guards for design-sweep r3 shell fixes (mobile vitest runs in plain node, no RN renderer).
 import { read } from './read-source';
 
-describe('top banner overlay', () => {
+describe('top banner stack', () => {
   const layout = read('app/_layout.tsx');
-  it('pushes the stack below the banners on native-header routes', () => {
-    expect(layout).toContain('isNativeHeaderRoute(segments[0])');
-    expect(layout).not.toContain("segments[0] === 'privacy'");
-    expect(layout).toContain('paddingTop: nativeHeaderOffset');
-    expect(layout).toContain('Math.max(0, topBannerHeight - insets.top)');
+  it('sits in flow above the navigator and hands it a zero top inset while a bar shows', () => {
+    expect(layout).toContain('style={styles.topBanners}');
+    expect(layout.indexOf('style={styles.topBanners}')).toBeLessThan(layout.indexOf('<SafeAreaInsetsContext.Provider value={navigatorInsets}>'));
+    expect(layout).toContain('topBannerHeight > 0 ? { ...insets, top: 0 } : insets');
+    expect(layout).not.toContain('nativeHeaderOffset');
+    expect(layout).not.toContain('topOverlay');
   });
   it('caps the overlay and shows one non-urgent bar at a time', () => {
     expect(layout).toContain("maxHeight: '40%'");
+    expect(layout).toContain('flexGrow: 0');
     expect(layout).toContain('{!announcementActive && !sosActive && (');
   });
   it('scales banner text no further than MAX_FONT_SCALE', () => {

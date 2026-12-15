@@ -42,15 +42,16 @@ describe('the one SOS control (DP-38)', () => {
     expect(banner).toContain('if (!arrivalKey || reduceMotion) return;');
   });
 
-  it('floats the top banners over the screen so none of them moves content (FU-P4)', () => {
+  it('pushes the navigator below the top banners instead of overlaying headers (R3gaps-87)', () => {
     const layout = read('app/_layout.tsx');
-    expect(layout).toContain('style={styles.topOverlay}');
-    expect(layout).toMatch(/topOverlay: \{\s*position: 'absolute'/);
-    // The overlay is painted after the navigator, and the banners are no longer siblings in the flow.
-    expect(layout.indexOf('style={styles.topOverlay}')).toBeGreaterThan(layout.indexOf('style={styles.appShell}'));
-    // The header pads by the overlay's height instead (FU-P56), so nothing covers it.
+    expect(layout).toContain('style={styles.topBanners}');
+    expect(layout).not.toContain('styles.topOverlay');
+    expect(layout).not.toContain('nativeHeaderOffset');
+    // In flow, painted before the navigator shell, so the banners take height and the stack starts below them.
+    expect(layout.indexOf('style={styles.topBanners}')).toBeLessThan(layout.indexOf('<SafeAreaInsetsContext.Provider'));
     expect(layout).toContain('setTopBannerHeight(Math.ceil(e.nativeEvent.layout.height))');
-    expect(read('components/ScreenHeader.tsx')).toContain('useTopBannerHeight()');
+    // The SOS control is not moved by the layout: screens still mount it.
+    expect(layout).not.toContain('<SosControl');
   });
 
   it('shrinks the SOS banner to a one-line strip after the arrival, so it never covers a header', () => {

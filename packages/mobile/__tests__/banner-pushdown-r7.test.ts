@@ -1,0 +1,32 @@
+// Decision R3gaps-87: the banner stack pushes the navigator down instead of covering native headers.
+import { read } from './read-source';
+
+describe('banners push the navigator down', () => {
+  const layout = read('app/_layout.tsx');
+  const topBanners = layout.slice(layout.indexOf('topBanners: {'), layout.indexOf('function RootLayout'));
+
+  it('is not an absolute overlay any more', () => {
+    expect(topBanners).not.toContain("position: 'absolute'");
+    expect(layout).not.toContain('styles.topOverlay');
+  });
+
+  it('keeps the scroll cap and does not grow past its bars', () => {
+    expect(topBanners).toContain("maxHeight: '40%'");
+    expect(topBanners).toContain('flexGrow: 0');
+  });
+
+  it('renders every banner before the Stack container', () => {
+    const stack = layout.indexOf('<Stack\n');
+    for (const banner of ['<OfflineBanner', '<SosBanner', '<AnnouncementBanner', '<VerifyEmailBanner', '<ArchivedBanner']) {
+      expect(layout.indexOf(banner)).toBeGreaterThan(-1);
+      expect(layout.indexOf(banner)).toBeLessThan(stack);
+    }
+  });
+
+  it('wraps the Stack in a zero-top inset while a banner shows, so no header pads twice', () => {
+    expect(layout).toContain('SafeAreaInsetsContext');
+    expect(layout).toContain('{ ...insets, top: 0 }');
+    expect(layout.indexOf('<SafeAreaInsetsContext.Provider')).toBeLessThan(layout.indexOf('<Stack\n'));
+    expect(layout.indexOf('</SafeAreaInsetsContext.Provider>')).toBeGreaterThan(layout.indexOf('</Stack>'));
+  });
+});

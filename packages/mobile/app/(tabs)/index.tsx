@@ -75,6 +75,7 @@ import SetCardMobile from '../../components/SetCardMobile';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import ScreenHeader from '../../components/ScreenHeader';
+import StaleRow from '../../components/StaleRow';
 import TBASection from '../../components/TBASection';
 import type { ListRow } from '../../components/schedule/listRow';
 import { useStyles } from '../../components/schedule/styles';
@@ -139,6 +140,7 @@ export default function TimelineScreen() {
   const crews = useCrewStore((s) => s.crews);
   const isLoading = useFestivalDataStore((s) => s.isLoading);
   const error = useFestivalDataStore((s) => s.error);
+  const refreshFailed = useFestivalDataStore((s) => s.refreshFailed);
   const stages = useFestivalDataStore((s) => s.stages);
   const allSets = useFestivalDataStore((s) => s.sets);
   const festivalDays = useFestivalDataStore((s) => s.days);
@@ -945,6 +947,7 @@ export default function TimelineScreen() {
         onTitlePress={() => setPickingFestival(true)}
         titleAccessibilityLabel={COPY.scheduleLabels.switchFestivalA11y(currentFestival.name)}
       />
+      <StaleRow show={refreshFailed} onRetry={handleRefresh} />
       {/* DC1 — one consolidated control row: LiveDot now-indicator, the
           view switcher, and the search/filter toggles. The search bar and the
           stage/phase filters fold inline below (in `controls`) only when their

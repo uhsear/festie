@@ -25,6 +25,7 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import TimelineSkeleton from '../components/ui/skeletons/TimelineSkeleton';
 import TimelineGrid from '../components/features/TimelineGrid';
 import FestivalLoadError from '../components/features/FestivalLoadError';
+import StaleNote from '../components/crew/StaleNote';
 import EmptyState from '../components/ui/EmptyState';
 import ScheduleEmptyState from '../components/features/ScheduleEmptyState';
 import OtherDayMatches from '../components/features/OtherDayMatches';
@@ -226,6 +227,8 @@ function GridViewInner() {
   );
 
   const loadState = useFestivalStore((s) => festivalLoadState(s));
+  const refreshFailed = useFestivalStore((s) => s.refreshFailed);
+  const selectFestival = useFestivalStore((s) => s.selectFestival);
   if (!currentFestival) {
     if (loadState === 'error') return <FestivalLoadError />;
     if (loadState === 'loading') return <TimelineSkeleton />;
@@ -376,6 +379,7 @@ function GridViewInner() {
           {/* Not sticky: it scrolls away so the stage header row owns the top edge (stage names stay visible).
               Its own snap point keeps the proximity snap on the hour rows from pinning it out of view at scrollTop 0. */}
           <div className="bg-bg-sticky [scroll-snap-align:start_none] sticky left-0" style={{ width: vpW || undefined }}>
+            <StaleNote show={refreshFailed} onRetry={() => selectFestival(currentFestival.id)} />
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <TimelineLegend />
               <div className="flex items-center gap-1.5 flex-wrap pr-3 py-0.5">

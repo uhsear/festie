@@ -359,3 +359,36 @@ describe('CardsView sets with no times', () => {
     expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
   });
 });
+
+describe('CardsView stale row', () => {
+  beforeEach(() => {
+    Object.assign(festivalState, {
+      currentProfile: null,
+      currentFestival: { id: 'f1', timeZone: 'UTC', startDate: '2026-11-07', endDate: '2026-11-08' },
+      days: [{ index: 0, date: '2026-11-07', label: 'Day 1' }],
+      sets: [mkSet('now', '20:30', '21:30')],
+      selectedDay: 0,
+      stages: [],
+      searchQuery: '',
+      hideAll: false,
+      isLoading: false,
+      error: null,
+      selectFestival: vi.fn(() => Promise.resolve()),
+    });
+  });
+
+  it("shows \"Couldn't refresh. Showing saved data.\" over cached sets and retries the festival", async () => {
+    festivalState.refreshFailed = true;
+    render(<CardsView />);
+    expect(screen.getByText("Couldn't refresh. Showing saved data.")).toBeInTheDocument();
+    expect(screen.getAllByTestId('set-card')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(festivalState.selectFestival).toHaveBeenCalledWith('f1');
+  });
+
+  it('shows no stale row when the refresh worked', () => {
+    festivalState.refreshFailed = false;
+    render(<CardsView />);
+    expect(screen.queryByText("Couldn't refresh. Showing saved data.")).toBeNull();
+  });
+});

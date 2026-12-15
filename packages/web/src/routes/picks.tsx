@@ -13,6 +13,7 @@ import type { MyDay, PicksFilter, PicksGroupMode, PicksOrder } from '@festie/sha
 import PriorityIcon from '../components/ui/PriorityIcon';
 import ClashHatch from '../components/ui/ClashHatch';
 import FestivalLoadError from '../components/features/FestivalLoadError';
+import StaleNote from '../components/crew/StaleNote';
 import PicksSkeleton from '../components/ui/skeletons/PicksSkeleton';
 import EmptyState from '../components/ui/EmptyState';
 import Badge from '../components/ui/Badge';
@@ -216,6 +217,7 @@ function PicksViewInner() {
 
   const loadState = useFestivalStore((s) => festivalLoadState(s));
   const storeError = useFestivalStore((s) => s.error);
+  const refreshFailed = useFestivalStore((s) => s.refreshFailed);
   const selectFestival = useFestivalStore((s) => s.selectFestival);
   if (!currentFestival) {
     return (
@@ -475,6 +477,7 @@ function PicksViewInner() {
   return (
     <RefreshableView queryKeys={[['picks'], ['profiles']]} className="pb-5 h-full">
       <div role="region" aria-label="My picks" className="flex flex-col max-w-[600px] mx-auto w-full">
+        <StaleNote show={refreshFailed} onRetry={() => selectFestival(currentFestival.id)} />
         {guestBanner}
         {viewToolbar}
         {actionsPanel}
