@@ -14,24 +14,20 @@ describe('PicksSkeleton', () => {
     expect(screen.getByLabelText('Loading picks')).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('renders three priority sections', () => {
+  it('renders a tab toolbar and two day groups', () => {
     const { container } = render(<PicksSkeleton />);
-    // Each section is a .mb-4 wrapper with the section title + pick items
-    const sections = container.querySelectorAll('.mb-4');
-    expect(sections.length).toBe(3);
+    expect(screen.getByTestId('picks-skeleton-toolbar')).toBeInTheDocument();
+    expect(container.querySelectorAll('.mb-4').length).toBe(2);
   });
 
-  it('renders section titles for Must See, Want to See, and Maybe', () => {
-    render(<PicksSkeleton />);
-    expect(screen.getByText('Must See')).toBeInTheDocument();
-    expect(screen.getByText('Want to See')).toBeInTheDocument();
-    expect(screen.getByText('Maybe')).toBeInTheDocument();
-  });
-
-  it('renders correct number of placeholder pick items (3 + 2 + 2)', () => {
+  it('renders the plan-row card classes with no conflicting grid and flex', () => {
     const { container } = render(<PicksSkeleton />);
     const items = container.querySelectorAll('.pick-item');
-    expect(items.length).toBe(7);
+    expect(items.length).toBe(5);
+    items.forEach((el) => {
+      expect(el).toHaveClass('rounded-lg');
+      expect(el).not.toHaveClass('grid');
+    });
   });
 
   it('uses skeleton class for placeholder blocks', () => {

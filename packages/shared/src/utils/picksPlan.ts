@@ -29,6 +29,9 @@ export type PicksRow =
 
 export const BULK_SCOPE_LABEL = 'all days';
 
+/** Genre buttons shown before the "Show all genres" toggle. */
+export const BULK_GENRE_PREVIEW = 12;
+
 const UNSCHEDULED_LABEL = 'Unscheduled';
 
 /** Counts each set in `sets` that has a pick. `clashes` is the clash id count. */
@@ -261,8 +264,10 @@ export function buildBulkPickGroups(
     }
   }
   const genres = [...byGenre.entries()]
+    // A one-set genre is a single set the user can find by name, so it earns no bulk button.
+    .filter(([, setIds]) => setIds.length >= 2)
     .map(([key, setIds]) => ({ key: `genre-${key}`, label: labelByKey.get(key) ?? key, setIds }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a, b) => b.setIds.length - a.setIds.length || a.label.localeCompare(b.label));
 
   return { stages: stageGroups, genres };
 }

@@ -2,11 +2,12 @@ import { Bell, StickyNote } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useFestival } from '@festie/shared/hooks';
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
-import { artistDisplayName, formatTime, reminderBeforeLabel } from '@festie/shared/utils';
+import { artistDisplayName, formatTime, reminderBeforeLabel, resolveStageColor } from '@festie/shared/utils';
 import type { PlanListItem, PlanListKind } from '@festie/shared/utils';
 import type { FestivalDay, FestivalSet } from '@festie/shared/types';
 import EmptyState from '../ui/EmptyState';
 import PriorityIcon from '../ui/PriorityIcon';
+import StageBadge from '../ui/StageBadge';
 import ArtistName, { RowOpenButton } from './ArtistName';
 
 interface PlanNotesListProps {
@@ -19,7 +20,7 @@ interface PlanNotesListProps {
 /** Every set with a reminder, or every set with a note, grouped by day. */
 export default function PlanNotesList({ kind, items, days, onOpenSet }: PlanNotesListProps) {
   const b2bSeparator = useFestivalStore((state) => state.currentFestival?.b2bSeparator);
-  const { getStageName } = useFestival();
+  const { getStageName, getStageColor } = useFestival();
 
   if (items.length === 0) {
     const isReminders = kind === 'reminders';
@@ -48,7 +49,7 @@ export default function PlanNotesList({ kind, items, days, onOpenSet }: PlanNote
   return (
     <div>
       {groups.map((group) => (
-        <section key={group.id} aria-label={group.heading} className="mb-4">
+        <div key={group.id} className="mb-4">
           <h2 className="mb-3 pb-2.5 border-b border-border text-sm font-medium text-text-secondary">
             {group.heading}
           </h2>
@@ -69,13 +70,20 @@ export default function PlanNotesList({ kind, items, days, onOpenSet }: PlanNote
                   </span>
                   {item.priority && (
                     <span className="inline-flex items-center">
-                      <PriorityIcon priority={item.priority} className="w-4 h-4" />
+                      <PriorityIcon priority={item.priority} className="w-4 h-4" filled />
                       <span className="sr-only">{PRIORITY_SYMBOLS[item.priority].short}</span>
                     </span>
                   )}
                 </span>
-                <span className="text-xs text-text-muted tabular-nums">
-                  {stageName ? `${time} · ${stageName}` : time}
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted tabular-nums">
+                  {time}
+                  {stageName && (
+                    <StageBadge
+                      variant="pick"
+                      stageName={stageName}
+                      stageColor={resolveStageColor(getStageColor(set.stageId), 'var(--color-text-muted)')}
+                    />
+                  )}
                 </span>
                 {kind === 'reminders' && item.reminderMinutes != null && (
                   <span className="flex items-center gap-1.5 text-xs font-semibold text-accent-aqua">
@@ -89,7 +97,7 @@ export default function PlanNotesList({ kind, items, days, onOpenSet }: PlanNote
               </div>
             );
           })}
-        </section>
+        </div>
       ))}
     </div>
   );

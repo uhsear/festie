@@ -4,7 +4,7 @@ import { useFestivalStore } from '@festie/shared/stores';
 import { useFestival, useBulkAddPicks, useFestivalReadOnly } from '@festie/shared/hooks';
 import type { Priority } from '@festie/shared/types';
 import { PRIORITY_OPTIONS } from '@festie/shared/constants';
-import { buildBulkPickGroups, BULK_SCOPE_LABEL, spotifyAttributionFor } from '@festie/shared/utils';
+import { buildBulkPickGroups, BULK_GENRE_PREVIEW, BULK_SCOPE_LABEL, spotifyAttributionFor } from '@festie/shared/utils';
 import Button from './ui/Button';
 import Badge from './ui/Badge';
 import PriorityIcon from './ui/PriorityIcon';
@@ -33,6 +33,7 @@ export default function PickBulkActions() {
 
   const [open, setOpen] = useState(false);
   const [priority, setPriority] = useState<Priority>('must');
+  const [showAllGenres, setShowAllGenres] = useState(false);
 
   const { stages: stageGroups, genres: genreGroups } = useMemo(
     () => buildBulkPickGroups(sets, stages, getStageName),
@@ -123,7 +124,7 @@ export default function PickBulkActions() {
               </div>
               {genreAttribution && <SpotifyAttribution href={genreAttribution.href} className="mb-1.5" />}
               <div className="flex flex-wrap gap-2">
-                {genreGroups.map((g) => (
+                {(showAllGenres ? genreGroups : genreGroups.slice(0, BULK_GENRE_PREVIEW)).map((g) => (
                   <Button
                     key={g.key}
                     variant="secondary"
@@ -139,6 +140,18 @@ export default function PickBulkActions() {
                   </Button>
                 ))}
               </div>
+              {genreGroups.length > BULK_GENRE_PREVIEW && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  className="mt-2"
+                  aria-expanded={showAllGenres}
+                  onClick={() => setShowAllGenres((v) => !v)}
+                >
+                  {showAllGenres ? 'Show fewer genres' : 'Show all genres'}
+                </Button>
+              )}
             </div>
           )}
         </div>

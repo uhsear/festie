@@ -1,14 +1,14 @@
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Priority } from '@festie/shared/types';
-import { BULK_SCOPE_LABEL, type BulkPickGroup } from '@festie/shared/utils';
+import { BULK_GENRE_PREVIEW, BULK_SCOPE_LABEL, type BulkPickGroup } from '@festie/shared/utils';
 import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
 import { priorityColor } from '../../lib/priorityColor';
 import { priorityIconName } from '../../lib/prioritySymbol';
-import type { Dispatch, SetStateAction } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import SpotifyAttribution from '../SpotifyAttribution';
 import BulkPill from './BulkPill';
 import { useStyles } from './styles';
@@ -45,6 +45,7 @@ export default function PicksBulkPanel({
   const styles = useStyles();
   const t = useTokens();
   const haptics = useHaptics();
+  const [showAllGenres, setShowAllGenres] = useState(false);
   // Archived festivals are read-only: bulk add would only fail, so the panel hides.
   const readOnly = useFestivalReadOnly();
   if (readOnly) return null;
@@ -125,7 +126,7 @@ export default function PicksBulkPanel({
         <View style={styles.bulkGroup}>
           <Text style={styles.bulkSubLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>By genre</Text>
           <View style={styles.bulkPillRow}>
-            {genreGroups.map((g) => (
+            {(showAllGenres ? genreGroups : genreGroups.slice(0, BULK_GENRE_PREVIEW)).map((g) => (
               <BulkPill
                 key={g.key}
                 label={g.label}
@@ -136,6 +137,22 @@ export default function PicksBulkPanel({
               />
             ))}
           </View>
+          {genreGroups.length > BULK_GENRE_PREVIEW && (
+            <TouchableOpacity
+              onPress={() => {
+                haptics.tap();
+                setShowAllGenres((v) => !v);
+              }}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showAllGenres }}
+              style={styles.bulkChip}
+            >
+              <Text style={styles.bulkChipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {showAllGenres ? 'Show fewer genres' : 'Show all genres'}
+              </Text>
+            </TouchableOpacity>
+          )}
           {genreAttribution ? <SpotifyAttribution href={genreAttribution.href} /> : null}
         </View>
       )}

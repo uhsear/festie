@@ -11,13 +11,18 @@ vi.mock('@festie/shared/stores', () => ({
 }));
 
 vi.mock('@festie/shared/hooks', () => ({
-  useFestival: vi.fn(() => ({ getStageName: () => 'Main Stage' })),
+  useFestival: vi.fn(() => ({ getStageName: () => 'Main Stage', getStageColor: () => '#ff00aa' })),
 }));
 
 vi.mock('@festie/shared/utils', () => ({
   artistDisplayName: (set: { artist?: string }) => set.artist ?? 'Unknown',
   formatTime: (t: string) => t,
   reminderBeforeLabel: (m: number) => `${m} min before`,
+  resolveStageColor: (c: string | undefined, fallback: string) => c ?? fallback,
+}));
+
+vi.mock('../ui/StageBadge', () => ({
+  default: ({ stageName }: { stageName: string }) => <span data-testid="stage-badge">{stageName}</span>,
 }));
 
 const days = [
@@ -33,10 +38,12 @@ const items: PlanListItem[] = [
 describe('PlanNotesList', () => {
   it('renders day headings, the lead label and the stage line for reminders', () => {
     render(<PlanNotesList kind="reminders" items={items} days={days} onOpenSet={vi.fn()} />);
-    expect(screen.getByRole('region', { name: 'Friday' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Unscheduled' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Friday' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Unscheduled' })).toBeInTheDocument();
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
     expect(screen.getByText('30 min before')).toBeInTheDocument();
-    expect(screen.getByText('21:00 · Main Stage')).toBeInTheDocument();
+    expect(screen.getByText('21:00')).toBeInTheDocument();
+    expect(screen.getAllByTestId('stage-badge')[0]).toHaveTextContent('Main Stage');
     expect(screen.queryByText('Bring water')).toBeNull();
   });
 

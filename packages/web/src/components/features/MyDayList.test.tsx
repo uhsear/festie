@@ -79,14 +79,16 @@ const myDay: MyDay = {
 describe('MyDayList', () => {
   it('renders section titles, gap, walk, meet and clash chip', () => {
     render(<MyDayList myDay={myDay} onOpenSet={vi.fn()} />);
-    expect(screen.getByRole('region', { name: 'Evening' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Late night' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Time not announced' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Evening' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Late night' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Time not announced' })).toBeInTheDocument();
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
     expect(screen.getByText('45 min free')).toBeInTheDocument();
     expect(screen.getByText('6 min walk from Main Stage')).toBeInTheDocument();
     expect(screen.getByText('Meet: Crew')).toBeInTheDocument();
     expect(screen.getByText('7:00 PM')).toBeInTheDocument();
-    expect(screen.getByText('Clashes with Chris Lake (30 min)')).toBeInTheDocument();
+    const clash = screen.getByText('Clashes with Chris Lake (30 min)');
+    expect(clash).not.toHaveClass('truncate');
   });
 
   it('calls onOpenSet with the set when a row is clicked', () => {
