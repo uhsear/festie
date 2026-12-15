@@ -543,6 +543,25 @@ describe('festival page: announced lineup', () => {
     assert.ok(html.indexOf('Announced lineup') < html.indexOf('Cancelled'));
   });
 
+  it('says nothing is coming once the festival has ended', () => {
+    const lineup = [entry('lu-1', ['Undated Act']), entry('lu-4', ['Friday Act'], { dayDate: '2026-11-06' })];
+    const html = renderFestivalPage({ festival: { ...base(lineup, noSets), archivedAt: '2026-12-14T00:00:00Z' }, origin: 'https://festie.us', slug: 'names-fest' });
+    assert.ok(!html.includes('to come'));
+    assert.ok(html.includes('Stages and times were not recorded.'));
+    assert.ok(html.includes('Days and times were not recorded.'));
+    assert.ok(html.includes('No set times were recorded.'));
+  });
+
+  it('lays a long act list out in columns and gives it the full grid row', () => {
+    const many = Array.from({ length: 13 }, (_, i) => entry(`m-${i}`, [`Act ${i}`]));
+    const html = render(base(many, noSets));
+    assert.ok(html.includes('class="fp-acts fp-acts-many"'));
+    assert.ok(html.includes('fp-day fp-wide'));
+    const few = render(base(many.slice(0, 12), noSets));
+    assert.ok(!few.includes('fp-acts-many"'));
+    assert.ok(!few.includes('fp-wide"'));
+  });
+
   it('leaves out a covered entry, since its set is already listed, and says "Lineup for" with no sets', () => {
     const days = [{ label: 'Fri', date: '2026-11-06', sets: [{ id: 's1', artist: 'Covered Act', stageId: 'main', startTime: '20:00', endTime: '21:00' }] }];
     const festival = base([entry('lu-1', ['Covered Act'], { dayDate: '2026-11-06' }), entry('lu-2', ['Still Open'])], days);

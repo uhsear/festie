@@ -67,13 +67,14 @@ export default function AnnouncementBanner() {
   }, [festivalId, load]);
 
   const a = pickBannerAnnouncement(items, dismissed);
-  if (!a) return null;
+  // A non-urgent notice goes in an always-mounted status region, filled later, so screen readers announce it.
+  if (!a) return <div role="status" />;
   const urgent = a.severity === 'urgent';
   const kicker = COPY.banner.kicker(a.severity);
 
-  return (
+  const banner = (
     <div
-      role={urgent ? 'alert' : 'status'}
+      role={urgent ? 'alert' : 'group'}
       aria-label={COPY.banner.label(kicker, a.title, a.body)}
       data-testid="announcement-banner"
       className={`flex items-center gap-2.5 bg-bg-card border rounded-lg py-2.5 px-4 mx-3 my-2 text-sm text-text-primary ${urgent ? 'border-text-danger' : 'border-accent-aqua'}`}
@@ -105,4 +106,5 @@ export default function AnnouncementBanner() {
       </button>
     </div>
   );
+  return urgent ? banner : <div role="status">{banner}</div>;
 }

@@ -1,4 +1,5 @@
 import { Component, useEffect, type ReactNode } from 'react';
+import * as Sentry from '@sentry/react';
 import { useNavigate } from '@tanstack/react-router';
 import { describeError as describeErrorShared } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
@@ -95,16 +96,22 @@ export class RenderErrorBoundary extends Component<{ children: ReactNode; name: 
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error(`[${this.props.name}] render failed:`, error, info.componentStack);
+    Sentry.captureException(error, { contexts: { react: { componentStack: info.componentStack } }, tags: { boundary: this.props.name } });
   }
 
   render() {
     if (this.state.error) {
+      const { kind, heading, description } = describeError(this.state.error);
       return (
         <ErrorState
-          heading="This view failed to load"
-          description="Try again to reload this view."
-          action={{ label: 'Try again', onClick: () => this.setState({ error: null }) }}
-          aria-label={`${this.props.name} view error`}
+          heading={heading}
+          description={description}
+          action={
+            kind === 'update'
+              ? { label: 'Reload', onClick: () => window.location.reload() }
+              : { label: 'Try again', onClick: () => this.setState({ error: null }) }
+          }
+          aria-label={heading}
         />
       );
     }

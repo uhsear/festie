@@ -29,7 +29,7 @@ export default function FestivalDayBanner() {
   // The Now & Next strip under the sub-header opens the same page, so the nudge would only push the lineup down.
   const stripShowing = useNowNextFocus() !== null;
 
-  if (dismissed || urgentShowing || stripShowing) return null;
+  const hidden = dismissed || urgentShowing || stripShowing;
 
   const dismiss = () => {
     try {
@@ -45,32 +45,36 @@ export default function FestivalDayBanner() {
     dismiss();
   };
 
+  // The status region stays mounted and fills later, so screen readers announce the nudge.
   return (
-    <div
-      className="flex items-center justify-between gap-2.5 bg-[linear-gradient(90deg,var(--color-aqua-a15),var(--color-aqua-a06))] border border-[var(--color-aqua-a3)] rounded-lg py-1 px-4 mx-3 my-1 text-sm text-text-primary animate-[fm-day-banner-slide_0.3s_ease-out]"
-      role="status"
-      data-testid="festival-day-banner"
-    >
-      <span className="flex-1">
-        It&apos;s a festival day.
-      </span>
-      <Link
-        to="/festival-mode"
-        className={buttonClasses({ className: 'shrink-0' })}
-        onClick={enter}
-        data-testid="festival-day-banner-enter"
-      >
-        {COPY.nowNext.open}
-      </Link>
-      <button
-        type="button"
-        className="shrink-0 bg-transparent border-none text-text-secondary cursor-pointer text-xl p-0 px-1 leading-none min-h-11 min-w-11 hover:text-text-primary press-scale transition-[scale,background-color,border-color,color,opacity] duration-(--duration-fast) ease-(--ease-out)"
-        onClick={dismiss}
-        aria-label="Dismiss festival day reminder"
-        data-testid="festival-day-banner-close"
-      >
-        ×
-      </button>
+    <div role="status">
+      {!hidden && (
+        <div
+          className="flex items-center justify-between gap-2.5 bg-[linear-gradient(90deg,var(--color-aqua-a15),var(--color-aqua-a06))] border border-[var(--color-aqua-a3)] rounded-lg py-1 px-4 mx-3 my-1 text-sm text-text-primary animate-[fm-day-banner-slide_0.3s_ease-out]"
+          data-testid="festival-day-banner"
+        >
+          <span className="flex-1">
+            It&apos;s a festival day.
+          </span>
+          <Link
+            to="/festival-mode"
+            className={buttonClasses({ className: 'shrink-0' })}
+            onClick={enter}
+            data-testid="festival-day-banner-enter"
+          >
+            {COPY.nowNext.open}
+          </Link>
+          <button
+            type="button"
+            className="shrink-0 bg-transparent border-none text-text-secondary cursor-pointer text-xl p-0 px-1 leading-none min-h-11 min-w-11 hover:text-text-primary press-scale transition-[scale,background-color,border-color,color,opacity] duration-(--duration-fast) ease-(--ease-out)"
+            onClick={dismiss}
+            aria-label="Dismiss festival day reminder"
+            data-testid="festival-day-banner-close"
+          >
+            ×
+          </button>
+        </div>
+      )}
     </div>
   );
 }

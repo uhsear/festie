@@ -11,7 +11,7 @@ describe('top banner overlay', () => {
   });
   it('caps the overlay and shows one non-urgent bar at a time', () => {
     expect(layout).toContain("maxHeight: '40%'");
-    expect(layout).toContain('{!announcementActive && (');
+    expect(layout).toContain('{!announcementActive && !sosActive && (');
   });
   it('scales banner text no further than MAX_FONT_SCALE', () => {
     expect(read('components/AnnouncementBanner.tsx')).toContain('maxFontSizeMultiplier={MAX_FONT_SCALE}');
