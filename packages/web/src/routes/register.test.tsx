@@ -128,7 +128,7 @@ describe('RegisterPage', () => {
     const username = screen.getByLabelText('Username');
     expect(username).toHaveAttribute('aria-invalid', 'true');
     expect(username.getAttribute('aria-describedby')).toBeTruthy();
-    expect(document.getElementById(username.getAttribute('aria-describedby')!.split(' ')[0])).toHaveTextContent('Username is required');
+    expect(document.getElementById(username.getAttribute('aria-describedby')!.split(' ')[0]!)).toHaveTextContent('Username is required');
     expect(screen.getByLabelText('Date of birth')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('checkbox')).toHaveAttribute('aria-describedby', 'authTos-error');
   });
