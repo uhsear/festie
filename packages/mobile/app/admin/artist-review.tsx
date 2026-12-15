@@ -307,7 +307,7 @@ export default function AdminArtistReviewScreen() {
                       }}
                       style={styles.radioRow}
                       accessibilityRole="radio"
-                      accessibilityState={{ selected: !typedUrl && index === i }}
+                      accessibilityState={{ checked: !typedUrl && index === i }}
                       accessibilityLabel={`Use candidate ${i + 1} for ${item.artistName}`}
                     >
                       <View style={[styles.radio, !typedUrl && index === i ? styles.radioOn : null]} />

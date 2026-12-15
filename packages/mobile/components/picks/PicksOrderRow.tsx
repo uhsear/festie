@@ -26,7 +26,7 @@ export default function PicksOrderRow({
           onPress={() => setOrderHaptic(value)}
           activeOpacity={0.8}
           accessibilityRole="radio"
-          accessibilityState={{ selected: active }}
+          accessibilityState={{ checked: active }}
           accessibilityLabel={label}
         >
           <Text

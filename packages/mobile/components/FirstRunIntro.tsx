@@ -161,6 +161,12 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
     onDone();
   }, [stepKey, pickedId, commitFestival, onDone]);
 
+  // Hardware Back steps back one page; only the first page exits (Skip stays the explicit exit).
+  const handleBack = useCallback(() => {
+    if (index > 0) goTo(steps[index - 1] ?? null);
+    else handleSkip();
+  }, [index, steps, goTo, handleSkip]);
+
   const handleCrewChoice = useCallback(
     (choice: IntroCrewChoice) => {
       const { start, needsAccount } = introCrewAction(choice, !!user);
@@ -265,7 +271,7 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
               key={f.id}
               onPress={() => setPickedId(f.id)}
               accessibilityRole="radio"
-              accessibilityState={{ selected }}
+              accessibilityState={{ checked: selected }}
               accessibilityLabel={dates ? `${f.name}, ${dates}` : f.name}
               style={[styles.choice, selected && styles.choiceSelected]}
             >
@@ -321,7 +327,7 @@ export default function FirstRunIntro({ onDone }: { onDone: () => void }) {
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={handleSkip}
+      onRequestClose={handleBack}
     >
       <View
         style={[styles.overlay, { paddingTop: insets.top, paddingBottom: insets.bottom }]}

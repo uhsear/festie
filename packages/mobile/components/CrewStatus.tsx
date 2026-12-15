@@ -345,7 +345,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
               onPress={() => setTargetId('')}
               activeOpacity={0.8}
               accessibilityRole="radio"
-              accessibilityState={{ selected: !targetId }}
+              accessibilityState={{ checked: !targetId }}
               accessibilityLabel="No specific point"
             >
               <Text style={[styles.targetChipText, !targetId && styles.targetChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>No specific point</Text>
@@ -360,7 +360,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
                   onPress={() => setTargetId(m.id)}
                   activeOpacity={0.8}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
+                  accessibilityState={{ checked: active }}
                   accessibilityLabel={`Heading to ${m.label}`}
                 >
                   {hasCoord ? (

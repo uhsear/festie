@@ -63,7 +63,7 @@ export default function SetReportSheet({ visible, festivalId, setId, setName, on
             style={[styles.row, reason === r && styles.rowSelected]}
             onPress={() => setReason(r)}
             accessibilityRole="radio"
-            accessibilityState={{ selected: reason === r }}
+            accessibilityState={{ checked: reason === r }}
             accessibilityLabel={MODERATION_COPY.setReasonLabels[r]}
           >
             <Text style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.setReasonLabels[r]}</Text>

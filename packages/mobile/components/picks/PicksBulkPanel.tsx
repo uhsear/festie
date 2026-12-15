@@ -92,7 +92,7 @@ export default function PicksBulkPanel({
               }}
               activeOpacity={0.8}
               accessibilityRole="radio"
-              accessibilityState={{ selected: active }}
+              accessibilityState={{ checked: active }}
               accessibilityLabel={`${p.label} priority`}
               style={[styles.bulkChip, active && styles.bulkChipActive]}
             >

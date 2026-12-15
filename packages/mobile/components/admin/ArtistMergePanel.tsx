@@ -132,7 +132,7 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
       style={styles.radioRow}
       activeOpacity={0.7}
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      accessibilityState={{ checked: selected }}
       accessibilityLabel={a11y}
     >
       <View style={[styles.radio, selected ? styles.radioOn : null]} />
