@@ -2,11 +2,11 @@
   "compression": "gzip",
   "groups": {
     "assets/index-<hash>.js": {
-      "bytes": 48141,
+      "bytes": 45230,
       "files": 1
     },
     "assets/festie-shared-<hash>.js": {
-      "bytes": 139611,
+      "bytes": 139290,
       "files": 1
     },
     "assets/react-core-<hash>.js": {
@@ -14,15 +14,15 @@
       "files": 1
     },
     "assets/router-<hash>.js": {
-      "bytes": 37132,
+      "bytes": 37518,
       "files": 1
     },
     "assets/**/*.js": {
-      "bytes": 819952,
-      "files": 94
+      "bytes": 860692,
+      "files": 117
     },
     "assets/**/*.css": {
-      "bytes": 36025,
+      "bytes": 37262,
       "files": 2
     }
   }
