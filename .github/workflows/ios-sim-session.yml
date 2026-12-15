@@ -80,6 +80,7 @@ jobs:
           INPUT_MINUTES: ${{ inputs.minutes }}
           INPUT_PR: ${{ inputs.pr_number }}
           REF_NAME: ${{ github.ref_name }}
+          RUN_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           fail() { echo "::error::$1"; exit 1; }
@@ -113,6 +114,8 @@ jobs:
                 pr="${url##*/}"
               fi
             fi
+            # Pin the build to one commit. A branch can move between this gate and the checkout.
+            ref=$(gh api "repos/$REPO/commits/${ref:-$RUN_SHA}" --jq .sha) || fail "Could not resolve '${ref:-$RUN_SHA}' to a commit of $REPO."
           fi
 
           [[ "$pr" =~ ^[0-9]{1,9}$ ]] || fail "pr_number must be a number."
