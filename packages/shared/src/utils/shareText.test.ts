@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { crewWrapShareText, gridShareText, withLink, wrapCardShareText } from './shareText';
+import { crewWrapShareText, gridShareText, nativeSharePayload, withLink, wrapCardShareText } from './shareText';
 
 describe('gridShareText', () => {
   it('pluralises and names the picks', () => {
@@ -33,5 +33,12 @@ describe('crewWrapShareText', () => {
 describe('withLink', () => {
   it('puts the link on the last line', () => {
     expect(withLink('hi', 'https://x')).toBe('hi\nhttps://x');
+  });
+});
+
+describe('nativeSharePayload', () => {
+  it('sends the url as its own item on iOS and in the message on Android', () => {
+    expect(nativeSharePayload('Hi', 'https://x.test', true)).toEqual({ message: 'Hi', url: 'https://x.test' });
+    expect(nativeSharePayload('Hi', 'https://x.test', false)).toEqual({ message: 'Hi\nhttps://x.test' });
   });
 });

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
+import { useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useToast } from '../lib/toastContext';
 import { useFestivalCrew, useCrewHub, usePicks } from '@festie/shared/hooks';
@@ -71,6 +71,7 @@ function CrewPlanInner() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const { status, crew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
+  const crewError = useCrewStore((s) => s.error);
 
   useEffect(() => {
     if (!user) navigate({ to: '/login', search: { next: '/crew-plan' } }).catch(() => {});
@@ -92,7 +93,7 @@ function CrewPlanInner() {
         <EmptyState
           icon={<Users className="w-12 h-12" aria-hidden="true" />}
           title="Couldn't load your crew"
-          description="Check your connection, then try again."
+          description={crewError ?? 'Check your connection, then try again.'}
           cta={{ label: 'Try again', onClick: retryCrew }}
         />
       </Gate>

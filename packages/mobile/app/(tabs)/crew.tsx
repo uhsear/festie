@@ -24,6 +24,7 @@ import {
   buildJoinUrl,
   formatInviteExpiry,
   inviteShareMessage,
+  nativeSharePayload,
   parseInviteCode,
   crewCopy,
   crewMemberLabel,
@@ -428,10 +429,7 @@ export default function CrewScreen() {
     // festie.us/join/CODE is a server-rendered invite page (routes/pages.ts) that
     // opens the app when installed, instead of the machiney /api/v1/crews/join URL.
     const url = buildJoinUrl(code);
-    Share.share({
-      message: inviteShareMessage(crewName, url),
-      url,
-    }).catch((err) => Sentry.captureException(err));
+    Share.share(nativeSharePayload(inviteShareMessage(crewName), url, Platform.OS === 'ios')).catch((err) => Sentry.captureException(err));
   }, []);
 
   const handleRegenerate = (crewId: string) => {
@@ -838,14 +836,17 @@ export default function CrewScreen() {
           tab body; the code strip lives in the Members header. */}
       <View style={[styles.crewChrome, tabletInset]}>
         {error ? (
-          <Text
-            style={styles.error}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-          >
-            {error}
-          </Text>
+          <>
+            <Text
+              style={styles.error}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="assertive"
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+            >
+              {error}
+            </Text>
+            <Button label="Try again" variant="secondary" size="sm" onPress={retry} />
+          </>
         ) : null}
         {sectionLoadError ? (
           <>

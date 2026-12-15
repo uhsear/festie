@@ -5,7 +5,7 @@ import * as Sentry from '@sentry/react-native';
 import { useAuthStore, useFestivalDataStore } from '@festie/shared/stores';
 import { ARCHIVE_COPY, COPY, DISCOVER_COPY, FESTIVAL_STATUS_LABEL, FESTIVAL_SHARE_COPY } from '@festie/shared/constants';
 import type { Festival } from '@festie/shared/types';
-import { buildFestivalPageUrl, formatFestivalDateRange, festivalPickerSections, filterFestivals, FESTIVAL_SEARCH_THRESHOLD, festivalStatus, isFestivalArchived, type FestivalStatus } from '@festie/shared/utils';
+import { buildFestivalPageUrl, nativeSharePayload, formatFestivalDateRange, festivalPickerSections, filterFestivals, FESTIVAL_SEARCH_THRESHOLD, festivalStatus, isFestivalArchived, type FestivalStatus } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
@@ -263,10 +263,10 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, hideS
   const handleShare = () => {
     if (!shareSlug) return;
     const url = buildFestivalPageUrl(shareSlug, undefined, 'share-festival');
-    // Android ignores `url`, so the message carries the link.
-    Share.share({ message: `${FESTIVAL_SHARE_COPY.text(festival.name)}: ${url}`, url, title: festival.name }).catch(
-      () => undefined,
-    );
+    Share.share({
+      ...nativeSharePayload(FESTIVAL_SHARE_COPY.text(festival.name), url, Platform.OS === 'ios'),
+      title: festival.name,
+    }).catch(() => undefined);
   };
 
   return (

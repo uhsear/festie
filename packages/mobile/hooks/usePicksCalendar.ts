@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
-import { Alert, Linking, Share } from 'react-native';
+import { Alert, Linking, Platform, Share } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { selectMyPicks, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
-import { buildPicksIcsExport, describeIcsExport } from '@festie/shared/utils';
+import { buildPicksIcsExport, describeIcsExport, nativeSharePayload } from '@festie/shared/utils';
 import { CALENDAR_LINK_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage, fetchCalendarLinks } from '@festie/shared/services';
 import { useHaptics } from './useHaptics';
@@ -96,7 +96,7 @@ export function usePicksCalendar() {
         { text: 'Open in calendar', onPress: () => void openInCalendar() },
         {
           text: 'Share or copy link',
-          onPress: () => void Share.share({ message: links.httpsUrl, url: links.httpsUrl }).catch(() => undefined),
+          onPress: () => void Share.share(nativeSharePayload(CALENDAR_LINK_COPY.shareMessage, links.httpsUrl, Platform.OS === 'ios')).catch(() => undefined),
         },
         { text: 'Cancel', style: 'cancel' },
       ],

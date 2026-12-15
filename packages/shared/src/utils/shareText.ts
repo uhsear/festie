@@ -11,6 +11,14 @@ export function withLink(text: string, url: string): string {
   return `${text}\n${url}`;
 }
 
+/**
+ * Native Share.share payload. iOS shows `url` as its own item, so the sentence stays link-free there;
+ * Android has no url field, so the link rides in the message. Either way the link appears once.
+ */
+export function nativeSharePayload(text: string, url: string, isIos: boolean): { message: string; url?: string } {
+  return isIos ? { message: text, url } : { message: withLink(text, url) };
+}
+
 /** The viewer's grid: festival name, their pick count when they have picks, and the stage count. */
 export function gridShareText(festivalName: string, pickCount: number, stageCount: number): string {
   const counts = [pickCount > 0 ? pluralize(pickCount, 'pick') : null, pluralize(stageCount, 'stage')];

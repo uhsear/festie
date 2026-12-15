@@ -59,6 +59,7 @@ import {
   getAvatarColor,
   viewAsButtonLabel,
   setDetailStageName,
+  nativeSharePayload,
   whoGoingTitle,
   NAMELESS_CREW_MEMBER,
   NOTE_MAX_LENGTH,
@@ -252,12 +253,7 @@ export default function SetDetailScreen() {
     if (!set) return;
     try {
       const text = setShareText(artistName, currentFestival?.name, set.startTime);
-      // iOS shows the url as its own item; Android has no url field, so the link rides in the message.
-      await Share.share(
-        Platform.OS === 'ios'
-          ? { message: text, url: shareUrl, title: artistName }
-          : { message: `${text} ${shareUrl}`, title: artistName },
-      );
+      await Share.share({ ...nativeSharePayload(text, shareUrl, Platform.OS === 'ios'), title: artistName });
     } catch {
       // User dismissed the share sheet — not an error worth surfacing.
     }

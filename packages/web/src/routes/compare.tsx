@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useFestivalStore, useAuthStore } from '@festie/shared/stores';
+import { useFestivalStore, useAuthStore, useCrewStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewCompare, useFestival, usePicks } from '@festie/shared/hooks';
 import {
   compareAloneCopy,
@@ -40,6 +40,7 @@ function CompareViewInner() {
   const [sort, setSort] = useState<'time' | 'mix'>('time');
 
   const { status, crew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
+  const crewError = useCrewStore((s) => s.error);
   const ready = status === 'ready';
   const { columns, rows, freeTogether, split, together, notThere, timeZone, alone, loading, error, refresh } = useCrewCompare(
     sort,
@@ -89,7 +90,7 @@ function CompareViewInner() {
           icon={<Users className="w-12 h-12" aria-hidden="true" />}
           headingLevel={1}
           title="Couldn't load your crew"
-          description="Check your connection, then try again."
+          description={crewError ?? 'Check your connection, then try again.'}
           cta={{ label: 'Try again', onClick: retryCrew }}
         />
       </div>

@@ -2,10 +2,11 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useEffect, useState } from 'react';
-import { Text, ScrollView, Share, Linking } from 'react-native';
+import { Text, ScrollView, Share, Linking, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useFestivalDataStore, useAuthStore } from '@festie/shared/stores';
 import { fetchShareLink, mapErrorToUserMessage } from '@festie/shared/services';
+import { nativeSharePayload } from '@festie/shared/utils';
 import { COPY, GUEST_PROMPT_COPY } from '@festie/shared/constants';
 import { setReturnTo } from '../lib/returnTo';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
@@ -122,7 +123,7 @@ export default function PlanLinkPanel() {
             label="Share"
             icon="share-outline"
             onPress={() =>
-              void Share.share({ message: `My ${festival.name} picks on Festie: ${view.url}`, url: view.url })
+              void Share.share(nativeSharePayload(`My ${festival.name} picks on Festie`, view.url, Platform.OS === 'ios'))
             }
           />
           <Button label="Open" icon="open-outline" variant="secondary" onPress={() => void Linking.openURL(view.url)} />

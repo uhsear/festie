@@ -33,7 +33,7 @@ describe('mobile set detail sheet, design sweep round 3', () => {
 
   it('puts the share link in the message on Android only', () => {
     expect(screen).toContain("Platform.OS === 'ios'");
-    expect(screen).toContain('message: `${text} ${shareUrl}`');
+    expect(screen).toContain('nativeSharePayload(text, shareUrl');
   });
 
   it('toasts when a link cannot open', () => {
