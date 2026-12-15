@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, type HostInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { type SetEngagementMap } from '@festie/shared/services';
 import SectionLabel from '../../SectionLabel';
@@ -9,6 +9,7 @@ import {
   TimeField,
   type SelectOption,
 } from '..';
+import { FieldError } from '../AdminFields';
 import { useTokens } from '../../../hooks/useTokens';
 import { type SetRow, type FormState } from '../../../app/admin/festivalEditState';
 import { filterLineup, setEngagementLabel, startsAfterMidnight } from '@festie/shared/utils';
@@ -18,6 +19,8 @@ import { useStyles } from './styles';
 interface FestivalDaysSectionProps {
   addDay: () => void;
   addSet: (dayId: string) => void;
+  /** Ref callback factory: registers a block so an issue row can scroll to it. */
+  blockRef: (key: string) => (el: HostInstance | null) => void;
   artistInputs: (dayId: string, s: SetRow, artistError: string | null) => ReactElement;
   changes: { total: number; changedSetIds: Set<string>; newSetIds: Set<string>; };
   engagement: SetEngagementMap | null;
@@ -42,6 +45,7 @@ export default function FestivalDaysSection({
   addDay,
   addSet,
   artistInputs,
+  blockRef,
   changes,
   engagement,
   engagementError,
@@ -80,8 +84,9 @@ export default function FestivalDaysSection({
           form.days.map((day, dayIndex) => {
             const visibleSets = filterLineup(day.sets, form.stages, filter);
             const isExpanded = expandedDays.has(day.id) || (filter.trim() !== '' && visibleSets.length > 0);
+            const dayName = day.label.trim() || `day ${dayIndex + 1}`;
             return (
-              <View key={day.id} style={styles.dayBlock}>
+              <View key={day.id} ref={blockRef(`day:${day.id}`)} collapsable={false} style={styles.dayBlock}>
                 <View style={styles.dayHeader}>
                   <TouchableOpacity
                     onPress={() => toggleDay(day.id)}
@@ -118,12 +123,18 @@ export default function FestivalDaysSection({
                   <View style={styles.dayBody}>
                     <LabeledTextInput
                       label="Label"
+                      accessibilityLabel={`Label for ${dayName}`}
                       value={day.label}
                       onChangeText={(v) => setDayField(day.id, 'label', v)}
                       placeholder="Day 1 / Friday"
                       autoCapitalize="words"
                     />
-                    <DateField label="Date" value={day.date} onChangeText={(v) => setDayField(day.id, 'date', v)} />
+                    <DateField
+                      label="Date"
+                      accessibilityLabel={`Date for ${dayName}`}
+                      value={day.date}
+                      onChangeText={(v) => setDayField(day.id, 'date', v)}
+                    />
 
                     {day.sets.length === 0 ? (
                       <Text style={styles.emptyHint}>No artists yet. Add one below.</Text>
@@ -136,9 +147,12 @@ export default function FestivalDaysSection({
                         const isChanged = changes.changedSetIds.has(s.id);
                         const stageError = fieldIssuesOf(keys, ['stageId']);
                         const timeError = fieldIssuesOf(keys, ['startTime', 'endTime']);
+                        const setName = s.artist.trim() || `set ${day.sets.indexOf(s) + 1} of ${dayName}`;
                         return (
                         <View
                           key={s.id}
+                          ref={blockRef(`set:${s.id}`)}
+                          collapsable={false}
                           style={[
                             styles.setBlock,
                             (isNew || isChanged) && styles.setBlockChanged,
@@ -170,20 +184,18 @@ export default function FestivalDaysSection({
                           {artistInputs(day.id, s, fieldIssuesOf(keys, ['artist']))}
                           <ModalSelect
                             label="Stage"
+                            accessibilityLabel={`Stage for ${setName}`}
                             value={s.stageId || null}
                             options={stageOptions}
                             onSelect={(v) => setSetField(day.id, s.id, 'stageId', v)}
                             placeholder="Choose a stage"
                           />
-                          {stageError ? (
-                            <Text style={styles.fieldError} accessibilityLiveRegion="polite">
-                              {stageError}
-                            </Text>
-                          ) : null}
+                          {stageError ? <FieldError message={stageError} /> : null}
                           <View style={styles.datePair}>
                             <View style={styles.flex}>
                               <TimeField
                                 label="Start"
+                                accessibilityLabel={`Start time for ${setName}`}
                                 value={s.startTime}
                                 onChangeText={(v) => setSetField(day.id, s.id, 'startTime', v)}
                                 hint={
@@ -196,16 +208,13 @@ export default function FestivalDaysSection({
                             <View style={styles.flex}>
                               <TimeField
                                 label="End"
+                                accessibilityLabel={`End time for ${setName}`}
                                 value={s.endTime}
                                 onChangeText={(v) => setSetField(day.id, s.id, 'endTime', v)}
                               />
                             </View>
                           </View>
-                          {timeError ? (
-                            <Text style={styles.fieldError} accessibilityLiveRegion="polite">
-                              {timeError}
-                            </Text>
-                          ) : null}
+                          {timeError ? <FieldError message={timeError} /> : null}
                         </View>
                         );
                       })
@@ -225,7 +234,7 @@ export default function FestivalDaysSection({
                       style={styles.addBtn}
                       activeOpacity={0.7}
                       accessibilityRole="button"
-                      accessibilityLabel="Add artist"
+                      accessibilityLabel={`Add artist to ${dayName}`}
                     >
                       <Ionicons name="add" size={t.iconSize.md} color={t.colors.accent.aqua} />
                       <Text style={styles.addBtnText}>Add artist</Text>

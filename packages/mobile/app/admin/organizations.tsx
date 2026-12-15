@@ -19,7 +19,7 @@ import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
 import SheetShell from '../../components/SheetShell';
-import { LabeledTextInput } from '../../components/admin/AdminFields';
+import { FieldError, LabeledTextInput } from '../../components/admin/AdminFields';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -288,7 +288,8 @@ export default function AdminOrganizationsScreen() {
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
           <Text style={styles.rowTitle}>Create an organization</Text>
           <LabeledTextInput label="Organization name" value={name} onChangeText={setName} maxLength={80} />
-          <View style={styles.filters} accessibilityLabel="Kind">
+          <Text style={styles.kindLabel}>Kind</Text>
+          <View style={styles.filters} accessibilityRole="radiogroup" accessibilityLabel="Kind">
             {KINDS.map((k) => (
               <TouchableOpacity
                 key={k.value}
@@ -311,8 +312,9 @@ export default function AdminOrganizationsScreen() {
             autoCapitalize="none"
             keyboardType="url"
             maxLength={2048}
-            error={createError}
           />
+          {createError ? <FieldError message={createError} /> : null}
+          {name.trim().length < 2 ? <Text style={styles.rowHint}>Enter a name of at least 2 characters.</Text> : null}
           <Button
             label="Create organization"
             loadingLabel="Creating…"
@@ -339,6 +341,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   sheetBody: { gap: t.spacing[3], paddingHorizontal: t.spacing[4] },
+  kindLabel: { ...typeStyle('label', 600), color: t.colors.text.secondary },
   headerBlock: { gap: t.spacing[2] },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
   chip: {

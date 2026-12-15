@@ -93,6 +93,7 @@ export default function AdminPublishRequestsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [banner, setBanner] = useState<{ text: string; error: boolean } | null>(null);
   const [declineId, setDeclineId] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -108,6 +109,7 @@ export default function AdminPublishRequestsScreen() {
       setHeld(Array.isArray(queue?.held) ? queue.held : []);
       setRecentEdits(Array.isArray(queue?.recentEdits) ? queue.recentEdits : []);
       setError(false);
+      setLoaded(true);
     } catch {
       setError(true);
     }
@@ -169,6 +171,10 @@ export default function AdminPublishRequestsScreen() {
     setRefreshing(false);
   }, [load]);
 
+  // The confirmed action stays in `confirm` until it finishes, so the pressed button can show its own progress.
+  const isWorking = (kind: Confirm['kind'], festivalId: string) =>
+    busy && confirm?.kind === kind && ('held' in confirm ? confirm.held.festivalId : confirm.request.festivalId) === festivalId;
+
   const header = <Stack.Screen options={{ headerShown: true, title: TITLE }} />;
 
   if (!enabled) {
@@ -193,7 +199,8 @@ export default function AdminPublishRequestsScreen() {
     );
   }
 
-  if (error) {
+  // A failed refresh keeps the loaded queue and shows a banner; the full-screen error is for the first load only.
+  if (error && !loaded) {
     return (
       <View style={styles.screen}>
         <LoadErrorState
@@ -205,6 +212,53 @@ export default function AdminPublishRequestsScreen() {
       </View>
     );
   }
+
+  // Held alerts message attendees, so they lead the list whenever any are waiting.
+  const heldSection = (
+    <>
+          <SectionLabel>Held alerts ({held.length})</SectionLabel>
+          <Text style={styles.sub}>An organizer&apos;s save does not message attendees by itself. You send these alerts, or discard them.</Text>
+          {held.length === 0 ? (
+            <EmptyState icon="notifications-off-outline" title="No alerts are held." />
+          ) : (
+            held.map((h) => (
+              <View key={h.festivalId} style={styles.card}>
+                <Text style={styles.name}>{h.name}</Text>
+                <Text style={styles.sub}>
+                  {h.organizationName ?? 'No organization'}. {plural(h.changes, 'held change')}, {people(h.people)} would be told.
+                </Text>
+                {h.items.slice(0, HELD_LINES_SHOWN).map((item, i) => (
+                  <Text key={i} style={styles.heldLine}>
+                    {describeHeldChange(item)}
+                  </Text>
+                ))}
+                {h.items.length > HELD_LINES_SHOWN ? <Text style={styles.heldLine}>and {h.items.length - HELD_LINES_SHOWN} more</Text> : null}
+                <View style={styles.actions}>
+                  <Button
+                    label="Send alert"
+                    loadingLabel="Sending…"
+                    loading={isWorking('release', h.festivalId)}
+                    style={styles.flexBtn}
+                    disabled={busy}
+                    onPress={() => setConfirm({ kind: 'release', held: h })}
+                    accessibilityLabel={`Send the alerts for ${h.name}`}
+                  />
+                  <Button
+                    label="Discard"
+                    loadingLabel="Discarding…"
+                    loading={isWorking('discard', h.festivalId)}
+                    variant="secondary"
+                    style={styles.flexBtn}
+                    disabled={busy}
+                    onPress={() => setConfirm({ kind: 'discard', held: h })}
+                    accessibilityLabel={`Discard the alerts for ${h.name}`}
+                  />
+                </View>
+              </View>
+            ))
+          )}
+    </>
+  );
 
   return (
     <View style={styles.screen}>
@@ -232,6 +286,13 @@ export default function AdminPublishRequestsScreen() {
                 <Text style={[styles.bannerText, banner.error && styles.bannerTextError]}>{banner.text}</Text>
               </View>
             ) : null}
+            {error ? (
+              <View style={[styles.banner, styles.bannerError]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                <Text style={[styles.bannerText, styles.bannerTextError]}>{"Couldn't refresh the queue. What you see may be out of date."}</Text>
+                <Button label="Retry" size="sm" variant="secondary" onPress={() => void onRefresh()} loading={refreshing} />
+              </View>
+            ) : null}
+            {held.length > 0 ? heldSection : null}
             <SectionLabel>Review queue ({requests.length})</SectionLabel>
           </View>
         }
@@ -261,6 +322,8 @@ export default function AdminPublishRequestsScreen() {
                   />
                   <Button
                     label="Decline"
+                    loadingLabel="Declining…"
+                    loading={isWorking('decline', r.festivalId)}
                     variant="danger"
                     style={styles.flexBtn}
                     disabled={note.trim().length === 0 || busy}
@@ -281,6 +344,8 @@ export default function AdminPublishRequestsScreen() {
                 />
                 <Button
                   label="Approve"
+                  loadingLabel="Publishing…"
+                  loading={isWorking('approve', r.festivalId)}
                   style={styles.flexBtn}
                   disabled={busy}
                   onPress={() => setConfirm({ kind: 'approve', request: r })}
@@ -326,43 +391,7 @@ export default function AdminPublishRequestsScreen() {
                 </View>
               ))
             )}
-            <SectionLabel>Held alerts ({held.length})</SectionLabel>
-            <Text style={styles.sub}>An organizer&apos;s save does not message attendees by itself. You send these alerts, or discard them.</Text>
-            {held.length === 0 ? (
-              <EmptyState icon="notifications-off-outline" title="No alerts are held." />
-            ) : (
-              held.map((h) => (
-                <View key={h.festivalId} style={styles.card}>
-                  <Text style={styles.name}>{h.name}</Text>
-                  <Text style={styles.sub}>
-                    {h.organizationName ?? 'No organization'}. {plural(h.changes, 'held change')}, {people(h.people)} would be told.
-                  </Text>
-                  {h.items.slice(0, HELD_LINES_SHOWN).map((item, i) => (
-                    <Text key={i} style={styles.heldLine}>
-                      {describeHeldChange(item)}
-                    </Text>
-                  ))}
-                  {h.items.length > HELD_LINES_SHOWN ? <Text style={styles.heldLine}>and {h.items.length - HELD_LINES_SHOWN} more</Text> : null}
-                  <View style={styles.actions}>
-                    <Button
-                      label="Send alert"
-                      style={styles.flexBtn}
-                      disabled={busy}
-                      onPress={() => setConfirm({ kind: 'release', held: h })}
-                      accessibilityLabel={`Send the alerts for ${h.name}`}
-                    />
-                    <Button
-                      label="Discard"
-                      variant="secondary"
-                      style={styles.flexBtn}
-                      disabled={busy}
-                      onPress={() => setConfirm({ kind: 'discard', held: h })}
-                      accessibilityLabel={`Discard the alerts for ${h.name}`}
-                    />
-                  </View>
-                </View>
-              ))
-            )}
+            {held.length === 0 ? heldSection : null}
           </View>
         }
       />
