@@ -295,6 +295,15 @@ describe('CrewMap', () => {
     expect(screen.getByLabelText('Crew map with meeting points and live locations')).toBeInTheDocument();
   });
 
+  it('explains an unmapped festival in the footer even when no pin is plotted', () => {
+    extractMeetingPointPins.mockReturnValue([]);
+    const peers = [
+      { crewId: 'c1', userId: 'u1', username: 'Dana', lat: 41.88, lng: -87.62, capturedAt: 'x', serverAt: 'x' },
+    ];
+    render(<CrewMap meetingPoints={[]} peers={peers} />);
+    expect(screen.getByText('1 live crew member · this festival isn’t mapped yet')).toBeInTheDocument();
+  });
+
   it('stays in the empty state for an SOS that has no position', () => {
     extractMeetingPointPins.mockReturnValue([]);
     const sos = { crewId: 'c1', userId: 'u1', username: 'Dana', raisedAt: 'x' };
@@ -571,6 +580,7 @@ describe('CrewMap place card and Nearest', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show the way to the nearest medical' }));
     expect(screen.getByText(/No medical tent is mapped/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Call 911' })).toHaveAttribute('href', 'tel:911');
+    expect(screen.getByRole('link', { name: 'Call 911' })).toHaveClass('min-h-11');
     expect(watchPosition).not.toHaveBeenCalled();
   });
 

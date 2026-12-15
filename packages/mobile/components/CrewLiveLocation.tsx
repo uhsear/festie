@@ -17,7 +17,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, Alert, Linking, Platform } from 'react-native';
+import { View, Text, Alert, Linking, Platform, AccessibilityInfo } from 'react-native';
+import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useCrewStore, useFestivalModeStore, useFestivalStore, useLiveLocationStore } from '@festie/shared/stores';
@@ -209,6 +210,12 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
         fmtZonedClock(expiresMs, timeZone),
       )
     : null;
+  // Announce the title on start, pause and resume only. The countdown below it ticks every 30 s and stays silent.
+  const bannerTitle = paused ? LIVE_SHARE_COPY.pausedTitle : LIVE_SHARE_COPY.sharingTitle;
+  useEffect(() => {
+    if (sharing) void AccessibilityInfo.announceForAccessibility(bannerTitle);
+  }, [sharing, bannerTitle]);
+
   const lockedSub = sharing
     ? shareIntent.background
       ? LIVE_SHARE_COPY.lockedOnSub
@@ -243,7 +250,7 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
       {notice && !sharing && !choosing ? (
         <View style={styles.notice}>
           <Text style={styles.noticeText}>{notice}</Text>
-          <TouchableOpacity
+          <AppPressable
             onPress={clearShareEnded}
             style={styles.noticeDismiss}
             activeOpacity={0.7}
@@ -251,7 +258,7 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
             accessibilityLabel="Dismiss"
           >
             <Text style={styles.chooserCancelText}>Dismiss</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       ) : null}
 
@@ -266,7 +273,7 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
               {LIVE_SHARE_COPY.explainerPoints.map((point) => (
                 <Text key={point} style={styles.rowSub}>{`• ${point}`}</Text>
               ))}
-              <TouchableOpacity
+              <AppPressable
                 onPress={explainer.markSeen}
                 style={[styles.durationChip, styles.durationChipDefault]}
                 activeOpacity={0.8}
@@ -278,7 +285,7 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
                 >
                   {LIVE_SHARE_COPY.explainerOk}
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
             </>
           ) : (
             <>
@@ -314,7 +321,7 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
                 {options.map((d) => {
                   const isDefault = d.id === defaultId;
                   return (
-                    <TouchableOpacity
+                    <AppPressable
                       key={d.id}
                       onPress={() => startSharing(d)}
                       disabled={busy}
@@ -329,13 +336,13 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
                       >
                         {isDefault ? `${d.label} · ${LIVE_SHARE_COPY.recommended}` : d.label}
                       </Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                   );
                 })}
               </View>
             </>
           )}
-          <TouchableOpacity
+          <AppPressable
             onPress={() => setChoosing(false)}
             style={styles.chooserCancel}
             activeOpacity={0.7}
@@ -343,7 +350,7 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
             accessibilityLabel="Cancel sharing"
           >
             <Text style={styles.chooserCancelText}>{LIVE_SHARE_COPY.cancel}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       ) : null}
 
@@ -351,21 +358,11 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
         <View style={styles.banner}>
           <View style={[styles.bannerDot, paused && styles.bannerDotPaused]} />
           <View style={styles.bannerBody}>
-            <Text
-              style={styles.bannerText}
-              accessibilityRole="alert"
-              accessibilityLabel={
-                sub
-                  ? `${paused ? LIVE_SHARE_COPY.pausedTitle : LIVE_SHARE_COPY.sharingTitle}. ${sub}. ${lockedSub}`
-                  : undefined
-              }
-            >
-              {paused ? LIVE_SHARE_COPY.pausedTitle : LIVE_SHARE_COPY.sharingTitle}
-            </Text>
+            <Text style={styles.bannerText}>{bannerTitle}</Text>
             {sub ? <Text style={styles.bannerSub}>{sub}</Text> : null}
             {lockedSub ? <Text style={styles.bannerSub}>{lockedSub}</Text> : null}
           </View>
-          <TouchableOpacity
+          <AppPressable
             onPress={togglePause}
             style={styles.stopButton}
             activeOpacity={0.8}
@@ -373,8 +370,8 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
             accessibilityLabel={paused ? LIVE_SHARE_COPY.resumeA11y : LIVE_SHARE_COPY.pauseA11y}
           >
             <Text style={styles.stopButtonText}>{paused ? LIVE_SHARE_COPY.resume : LIVE_SHARE_COPY.pause}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+          </AppPressable>
+          <AppPressable
             onPress={disableSharing}
             style={styles.stopButton}
             activeOpacity={0.8}
@@ -382,7 +379,7 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
             accessibilityLabel={LIVE_SHARE_COPY.stopA11y}
           >
             <Text style={styles.stopButtonText}>{LIVE_SHARE_COPY.stop}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       ) : null}
     </View>

@@ -19,6 +19,7 @@ import {
   MAP_COPY,
   humanizeAmenityType,
   isPeerStale,
+  formatStaleness,
   formatShareWindow,
   locationPromptCopy,
   type Coord,
@@ -36,7 +37,7 @@ import {
   type MapPin as Pin,
 } from '@festie/shared/utils';
 import { Link } from '@tanstack/react-router';
-import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
+import { FIND_FRIEND_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import EmptyState from '../ui/EmptyState';
@@ -788,6 +789,11 @@ export default function CrewMap({
     .filter(Boolean)
     .join(' · ');
 
+  const footerBase = countCopy || (authoring ? 'Tap Set location, then tap the map.' : '');
+  const footerCopy = !authoring && !hasStages && !hasAmenities
+    ? `${footerBase ? `${footerBase} · this` : 'This'} festival isn’t mapped yet`
+    : footerBase;
+
   // Pursue is SOS-flavored (coral) only for the SOS target; peers + amenities
   // use the aqua selection accent.
   const pursueIsSos = !!liveTarget && liveTarget.id.startsWith('sos:');
@@ -795,6 +801,11 @@ export default function CrewMap({
   const nudgePeer =
     liveTarget && liveTarget.id.startsWith('peer:') ? peers.find((p) => `peer:${p.userId}` === liveTarget.id) : undefined;
   const showPursueOverlay = status === 'ready' && !!liveTarget && !showPlaceCard;
+  // A peer target that stopped sharing: say so instead of dropping the bar without a word.
+  const peerGoneName = pursue && !liveTarget && pursue.id.startsWith('peer:') ? pursue.label : null;
+  const showPeerGone = status === 'ready' && peerGoneName !== null && !showPlaceCard;
+  // The marker says "last seen N ago"; the way bar must not read as live while it says that.
+  const staleNote = nudgePeer && isPeerStale(nudgePeer.serverAt, Date.now()) ? formatStaleness(nudgePeer.serverAt) : '';
   // The way bar already shows the location problem while it waits for a fix; do not say it twice.
   const wayBarSaysLocation = showPursueOverlay && !selfCoord && awaitingFix;
 
@@ -803,7 +814,7 @@ export default function CrewMap({
       {basemapMissing && (
         <p role="status" className="text-xs text-text-secondary">
           {OFFLINE_MAP_COPY.basemapNotSaved}{' '}
-          <Link to="/picks" className="text-accent-aqua underline">
+          <Link to="/picks" className="inline-flex min-h-11 items-center text-accent-aqua underline">
             Open Picks
           </Link>
         </p>
@@ -978,19 +989,36 @@ export default function CrewMap({
                     {pursuit.distanceLabel}
                     {pursuit.compass ? ` ${pursuit.compass}` : ''}
                     {pursuit.etaLabel !== '—' ? ` · ~${pursuit.etaLabel}` : ''}
+                    {staleNote ? ` · ${staleNote}` : ''}
                   </span>
                 </p>
               ) : (
                 <button
                   type="button"
                   onClick={locate}
-                  className="text-left text-sm text-accent-aqua underline-offset-2 hover:underline"
+                  className="inline-flex min-h-11 items-center text-left text-sm text-accent-aqua underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
                 >
                   {locationPromptCopy(geoState, liveTarget.label)}
                 </button>
               )}
             </div>
             {nudgePeer && <PeerNudgeButton crewId={nudgePeer.crewId} userId={nudgePeer.userId} name={liveTarget.label} />}
+            <button
+              type="button"
+              onClick={clearPursue}
+              className="shrink-0 rounded p-1 min-h-11 min-w-11 inline-flex items-center justify-center text-text-muted hover:text-text-primary"
+              aria-label={MAP_COPY.stopShowingWay}
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+        {showPeerGone && (
+          <div
+            role="status"
+            className="absolute left-2 bottom-9 right-[calc(0.5rem+var(--sos-dock-w,0px))] z-10 flex items-center gap-x-3 rounded-xl border border-border bg-bg-elevated/95 px-3 py-2 shadow-lg"
+          >
+            <p className="min-w-0 flex-1 text-sm text-text-primary">{FIND_FRIEND_COPY.peerGoneTitle(peerGoneName)}</p>
             <button
               type="button"
               onClick={clearPursue}
@@ -1026,17 +1054,17 @@ export default function CrewMap({
         </div>
       )}
       {interactive && nearestNotice?.kind === 'missing' && (
-        <p role="status" className="text-xs text-text-secondary">
-          {nearestMissingCopy(nearestNotice.type)}
+        <div role="status" className="flex flex-col items-start gap-1 text-xs text-text-secondary">
+          <p>{nearestMissingCopy(nearestNotice.type)}</p>
           {nearestNotice.type === 'medical' && (
-            <>
-              {' '}
-              <a href="tel:911" className="text-accent-aqua underline">
-                {MAP_COPY.call911}
-              </a>
-            </>
+            <a
+              href="tel:911"
+              className="inline-flex min-h-11 items-center rounded-xl border border-border bg-bg-secondary px-4 text-sm font-semibold text-accent-aqua"
+            >
+              {MAP_COPY.call911}
+            </a>
           )}
-        </p>
+        </div>
       )}
       {/* ── Amenity filter chips: toggle each category on/off (local only). */}
       {hasAmenities && (
@@ -1076,8 +1104,7 @@ export default function CrewMap({
       )}
 
       <p className="text-xs text-text-muted text-center">
-        {countCopy || (authoring ? 'Tap Set location, then tap the map.' : 'Live locations')}
-        {!hasStages && !hasAmenities && pins.length > 0 ? ' · this festival isn’t mapped yet' : ''}
+        {footerCopy}
       </p>
     </div>
   );

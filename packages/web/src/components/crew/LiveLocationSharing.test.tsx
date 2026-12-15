@@ -41,7 +41,10 @@ describe('LiveLocationSharing', () => {
     render(<LiveLocationSharing />);
     begin(42);
     const bar = screen.getByTestId('sharing-indicator');
-    expect(bar).toHaveAttribute('role', 'status');
+    // Only the title is live: the countdown changes every 30 s and must not re-announce.
+    const live = screen.getByRole('status');
+    expect(live).toHaveTextContent("You're sharing your live location");
+    expect(live).not.toHaveTextContent(/Ends in/);
     expect(bar).toHaveTextContent("You're sharing your live location");
     expect(bar).toHaveTextContent(/Ends in 4[12] min · /);
   });

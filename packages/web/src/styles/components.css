@@ -370,10 +370,12 @@ button[aria-label='Back to app'] {
   cursor: pointer;
   z-index: 2;
 }
-/* A 44px invisible tap target around each small marker (stage, meeting point, amenity). */
+/* A 44px invisible tap target around each small marker (stage, meeting point, amenity, peer, SOS). */
 .festie-map-marker::after,
 .festie-stage-marker::after,
-.festie-amenity-marker::after {
+.festie-amenity-marker::after,
+.festie-peer-marker::after,
+.festie-sos-marker::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -479,7 +481,7 @@ button[aria-label='Back to app'] {
   white-space: nowrap;
   background: color-mix(in srgb, var(--color-bg-primary) 88%, transparent);
   color: var(--color-text-secondary);
-  font-size: 10px;
+  font-size: var(--font-size-12);
   font-weight: 600;
   line-height: 1.4;
   padding: 1px 6px;
@@ -572,12 +574,12 @@ button[aria-label='Back to app'] {
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  max-inline-size: 120px;
+  max-inline-size: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   background: color-mix(in srgb, var(--color-bg-primary) 88%, transparent);
   color: var(--color-text-primary);
-  font-size: 10px;
+  font-size: var(--font-size-12);
   font-weight: 700;
   line-height: 1.4;
   padding: 1px 6px;
@@ -612,7 +614,7 @@ button[aria-label='Back to app'] {
   text-overflow: ellipsis;
   background: color-mix(in srgb, var(--color-bg-primary) 75%, transparent);
   color: var(--color-text-primary);
-  font-size: 10px;
+  font-size: var(--font-size-10);
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;

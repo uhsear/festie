@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity, Linking, Platform, AccessibilityInfo } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, Linking, Platform, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { WebView } from 'react-native-webview';
@@ -490,6 +490,13 @@ export default function OfflineMap({
     [selfCoord, liveTarget],
   );
   const pursueIsSos = !!liveTarget && liveTarget.id.startsWith('sos:');
+  // A peer target that stopped sharing: say so rather than dropping the bar in silence.
+  const peerGoneName = pursue && !liveTarget && pursue.id.startsWith('peer:') ? pursue.label : null;
+  // A stale peer keeps its bar, but the bar must not read as live while the marker says "as of 12m ago".
+  const pursuedPeer = liveTarget?.id.startsWith('peer:')
+    ? (peers ?? []).find((x) => `peer:${x.userId}` === liveTarget.id)
+    : undefined;
+  const staleNote = pursuedPeer && isPeerStale(pursuedPeer.serverAt, now) ? formatStaleness(pursuedPeer.serverAt) : '';
 
   // Continuous GPS watch (expo-location) keeping `selfCoord` fresh as the user
   // moves so the arrow + ETA recompute live. Permission denial is non-destructive.
@@ -818,6 +825,7 @@ export default function OfflineMap({
   // The HTML doc carries NO pin data — only the numeric center, the chosen
   // basemap style, and the site-plan image host (for the CSP) — so it rebuilds
   // only when those change (pins/zones/siteplan data flow in via injectJavaScript).
+  const { fontScale } = useWindowDimensions();
   const html = useMemo(
     () =>
       buildMapHtml(
@@ -828,8 +836,9 @@ export default function OfflineMap({
         siteplanImageHost,
         theme,
         localArchive ? { url: localArchive.uri } : null,
+        Math.min(fontScale, MAX_FONT_SCALE),
       ),
-    [center, mapStyle, offlineBasemapHost, siteplanImageHost, theme, localArchive],
+    [center, mapStyle, offlineBasemapHost, siteplanImageHost, theme, localArchive, fontScale],
   );
 
   // Navigation guard + origin whitelist, widened by EXACTLY the festival's
@@ -1562,7 +1571,7 @@ export default function OfflineMap({
               toolbar, and these would collide with that flow. The drop-pin FAB
               also hides while a place card is open. */}
           {onMapPress && authoringMode === 'off' && !showCard ? (
-            <TouchableOpacity
+            <AppPressable
               testID="map-drop-pin-toggle"
               style={[
                 styles.dropPinButton,
@@ -1587,10 +1596,11 @@ export default function OfflineMap({
               >
                 {placing ? 'Cancel' : 'Add meeting point'}
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           ) : null}
           {authoringMode === 'off' ? (
-            <TouchableOpacity
+            <AppPressable
+              borderless
               testID="map-recenter-fab"
               style={[styles.recenterFab, { bottom: styles.recenterFab.bottom + fabInset }]}
               onPress={recenterToMe}
@@ -1603,7 +1613,7 @@ export default function OfflineMap({
               ) : (
                 <Ionicons name="locate" size={t.iconSize.md} color={t.colors.accent.aqua} />
               )}
-            </TouchableOpacity>
+            </AppPressable>
           ) : null}
 
           {/* Nearest-X + amenity filter chips, one scrollable bar at the top of the map. */}
@@ -1620,7 +1630,7 @@ export default function OfflineMap({
                   const { glyph } = amenityGlyph(type);
                   const name = humanizeAmenityType(type).toLowerCase();
                   return (
-                    <TouchableOpacity
+                    <AppPressable
                       key={`near-${type}`}
                       style={styles.nearestChip}
                       onPress={() => runNearest(type)}
@@ -1634,7 +1644,7 @@ export default function OfflineMap({
                       <Text style={styles.nearestChipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {`${MAP_COPY.nearest} ${name}`}
                       </Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                   );
                 })}
                 {MAP_AMENITY_CATEGORIES.filter((type) => amenityPins.some((p) => p.amenityType === type)).map((type) => {
@@ -1642,7 +1652,7 @@ export default function OfflineMap({
                   const on = !hiddenAmenities.has(type);
                   const name = humanizeAmenityType(type);
                   return (
-                    <TouchableOpacity
+                    <AppPressable
                       key={`filter-${type}`}
                       style={[styles.filterChip, on ? styles.filterChipOn : styles.filterChipOff]}
                       onPress={() => toggleAmenity(type)}
@@ -1663,7 +1673,7 @@ export default function OfflineMap({
                       >
                         {name}
                       </Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                   );
                 })}
               </ScrollView>
@@ -1685,7 +1695,9 @@ export default function OfflineMap({
                   style={styles.pursueInfo}
                   accessible={!!pursuit}
                   accessibilityRole={pursuit ? 'text' : undefined}
-                  accessibilityLabel={pursuit ? showingWayLabel(liveTarget.label, pursuit) : undefined}
+                  accessibilityLabel={
+                    pursuit ? `${showingWayLabel(liveTarget.label, pursuit)}${staleNote ? `, ${staleNote}` : ''}` : undefined
+                  }
                   accessibilityLiveRegion="polite"
                 >
                 {selfCoord && pursuit && Number.isFinite(pursuit.bearingDeg) ? (
@@ -1708,11 +1720,11 @@ export default function OfflineMap({
                         {liveTarget.label}
                       </Text>
                       <Text style={styles.pursueLabel} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                        {`${pursuit.distanceLabel}${pursuit.compass ? ' ' + pursuit.compass : ''}${pursuit.etaLabel !== '—' ? ' · ~' + pursuit.etaLabel : ''}`}
+                        {`${pursuit.distanceLabel}${pursuit.compass ? ' ' + pursuit.compass : ''}${pursuit.etaLabel !== '—' ? ' · ~' + pursuit.etaLabel : ''}${staleNote ? ' · ' + staleNote : ''}`}
                       </Text>
                     </>
                   ) : (
-                    <TouchableOpacity
+                    <AppPressable
                       onPress={locate}
                       style={styles.pursueTap}
                       accessibilityRole="button"
@@ -1721,12 +1733,12 @@ export default function OfflineMap({
                       <Text style={styles.pursueEnable} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {locationPromptCopy(geoState, liveTarget.label)}
                       </Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                   )}
                 </View>
                 </View>
                 {/* Every target opens the on-device compass: a peer by id, any other by its coords. */}
-                <TouchableOpacity
+                <AppPressable
                   onPress={() =>
                     router.push(
                       liveTarget.id.startsWith('peer:')
@@ -1741,15 +1753,34 @@ export default function OfflineMap({
                   <Text style={styles.pursueEnable} maxFontSizeMultiplier={1.4}>
                     {FIND_FRIEND_COPY.openCompass}
                   </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                </AppPressable>
+                <AppPressable
+                  borderless
                   onPress={clearPursue}
                   style={styles.pursueClose}
                   accessibilityRole="button"
                   accessibilityLabel={MAP_COPY.stopShowingWay}
                 >
                   <Ionicons name="close" size={t.iconSize.sm} color={t.colors.text.muted} />
-                </TouchableOpacity>
+                </AppPressable>
+              </View>
+            ) : peerGoneName ? (
+              <View style={styles.pursueBar} accessibilityLiveRegion="polite">
+                <Ionicons name="navigate-outline" size={t.iconSize.lg} color={t.colors.text.muted} />
+                <View style={styles.pursueBody}>
+                  <Text style={styles.pursueName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    {FIND_FRIEND_COPY.peerGoneTitle(peerGoneName)}
+                  </Text>
+                </View>
+                <AppPressable
+                  borderless
+                  onPress={clearPursue}
+                  style={styles.pursueClose}
+                  accessibilityRole="button"
+                  accessibilityLabel={MAP_COPY.stopShowingWay}
+                >
+                  <Ionicons name="close" size={t.iconSize.sm} color={t.colors.text.muted} />
+                </AppPressable>
               </View>
             ) : showCard && place ? (
               <MapPlaceCard
@@ -1785,7 +1816,7 @@ export default function OfflineMap({
                           ? locationPromptCopy('locating')
                           : farFromFestivalCopy(farNoticeM ?? 0, festival?.name)}
                   </Text>
-                  <TouchableOpacity
+                  <AppPressable
                     onPress={() => {
                       setNearestNotice(null);
                       setPendingNearest(null);
@@ -1795,9 +1826,10 @@ export default function OfflineMap({
                     accessibilityRole="button"
                     accessibilityLabel="Dismiss"
                     style={styles.noticeClose}
+                    borderless
                   >
                     <Ionicons name="close" size={t.iconSize.sm} color={t.colors.text.muted} />
-                  </TouchableOpacity>
+                  </AppPressable>
                 </View>
                 {nearestNotice?.type === 'medical' ? (
                   <Button
@@ -2021,7 +2053,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.elevated,
   },
   nearestChipText: {
-    ...typeStyle('micro', 600),
+    ...typeStyle('caption', 600),
     color: t.colors.text.primary,
   },
   filterChip: {
@@ -2043,7 +2075,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.secondary,
   },
   filterChipText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
   filterChipTextOn: {
@@ -2061,7 +2093,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.shade[10],
   },
   mapHintText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.onAccent,
   },
   // "Add meeting point" placement toggle, pinned bottom-right just above the "find me"

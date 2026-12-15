@@ -48,6 +48,15 @@ describe('map attribution contrast', () => {
     });
   });
 
+  it('gives every marker kind, peers and SOS included, a 44px tap target', () => {
+    const rule = /([^{}]*)::after \{\s*content: '';[^}]*inline-size: 44px;\s*block-size: 44px;/.exec(components)![0];
+    for (const cls of ['map', 'stage', 'amenity', 'peer', 'sos']) expect(rule).toContain(`.festie-${cls}-marker::after`);
+  });
+
+  it('sets no raw 10px font size on the map chips and tags', () => {
+    expect(components).not.toMatch(/\.festie-(peer-chip|stage-tag|zone-label) \{[^}]*font-size: 10px/);
+  });
+
   for (const [name, block] of Object.entries(themes)) {
     it(`${name}: muted text and primary links reach 4.5:1`, () => {
       const bg = token(block, '--color-bg-primary');
