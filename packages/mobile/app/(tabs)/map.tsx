@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useFestivalDataStore } from '@festie/shared/stores';
 import { COPY, FIND_FRIEND_COPY, LIVE_LOCATION, LIVE_SHARE_COPY } from '@festie/shared/constants';
-import { festivalLoadState, formatCountdown, isPeerStale, mapCrewHintCopy } from '@festie/shared/utils';
+import { festivalLoadState, fmtZonedClock, formatCountdown, isPeerStale, mapCrewHintCopy, resolveFestivalTimeZone } from '@festie/shared/utils';
 import { useMapCrew } from '@festie/shared/hooks';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -188,7 +188,10 @@ export default function MapScreen() {
             </Text>
             {Number.isFinite(shareExpiresMs) ? (
               <Text style={styles.crewHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                {`Ends in ${formatCountdown(shareExpiresMs - now)}`}
+                {(sharePaused ? LIVE_SHARE_COPY.pausedSub : LIVE_SHARE_COPY.sharingSub)(
+                  formatCountdown(shareExpiresMs - now),
+                  fmtZonedClock(shareExpiresMs, resolveFestivalTimeZone(currentFestival)),
+                )}
               </Text>
             ) : null}
           </View>

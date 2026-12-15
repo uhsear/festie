@@ -47,7 +47,7 @@ describe('R4 map and find-friend', () => {
 
   it('shows distance instead of raw coordinates and headers for every fallback group', () => {
     expect(map).not.toContain('toFixed(5)');
-    for (const h of ["header('SOS')", "header('Crew live')", "header('Meeting points')", "header('Amenities')"]) {
+    for (const h of ["header('SOS')", "header('Crew locations')", "header('Meeting points')", "header('Amenities')"]) {
       expect(map).toContain(h);
     }
   });
@@ -69,6 +69,6 @@ describe('R4 map and find-friend', () => {
   it('caps the compass display text and announces a target change', () => {
     expect(compass).toContain("maxFontSizeMultiplier={typeScaleCap('display-lg')}");
     expect(compass).toContain('accessibilityRole="progressbar"');
-    expect(compassScreen).toContain('`Pointing to ${c.label}`');
+    expect(compassScreen).toContain('COMPASS_COPY.pointingTo(c.label)');
   });
 });

@@ -5,7 +5,7 @@ import { read } from './read-source';
 describe('T10 day-of large text', () => {
   it('compass empty state sits inside a ScrollView', () => {
     const src = read('app/compass.tsx');
-    const scrolls = [...src.matchAll(/<ScrollView/g)];
+    const scrolls = [...src.matchAll(/<ScrollView[\s>]/g)];
     expect(scrolls).toHaveLength(2);
     expect(src.indexOf('<EmptyState')).toBeGreaterThan(scrolls[1]!.index!);
   });

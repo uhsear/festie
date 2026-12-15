@@ -251,7 +251,8 @@ describe('LiveLocationControls — active SOS banner', () => {
     render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
 
     const banner = screen.getByTestId('sos-banner');
-    expect(banner).toHaveAttribute('role', 'alert');
+    // The app-wide SosBanner announces the SOS; this visible card must not announce it a second time.
+    expect(banner).not.toHaveAttribute('role', 'alert');
     expect(within(banner).getByText(/Dana raised an SOS/i)).toBeInTheDocument();
     expect(within(banner).getByText('Need help at the gate')).toBeInTheDocument();
     // Any member may resolve any SOS (raiser's phone may be dead) — the clear

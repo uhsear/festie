@@ -86,12 +86,14 @@ describe('SosBanner', () => {
       Reflect.deleteProperty(window, 'matchMedia');
     });
 
-    it('floats from a zero-height slot, so it never moves the content below it', () => {
+    it('reserves its 48px slot from the first render, so compacting never moves the content below it', () => {
       arrive();
       render(<SosBanner />);
       const slot = screen.getByTestId('sos-banner');
-      expect(slot).toHaveClass('h-0');
+      expect(slot).toHaveClass('h-12');
       expect(screen.getByRole('button').parentElement).toHaveClass('absolute');
+      act(() => void vi.advanceTimersByTime(10_000));
+      expect(slot).toHaveClass('h-12');
     });
 
     it('shrinks to a corner pill once the arrival flash is over, so the rows under it stay tappable', () => {

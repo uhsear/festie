@@ -82,10 +82,11 @@ export function usePeerMarkers(
       const stale = isPeerStale(peer.serverAt, now);
       const near = nearStageName({ latitude: peer.lat, longitude: peer.lng }, stagePinsRef.current);
       const nearCopy = near ? FIND_FRIEND_COPY.nearStage(near) : null;
+      const name = peer.username || 'Crew member';
       const initials = getInitials(peer.username || 'User') || '?';
       const target: PursueTarget = {
         id: `peer:${peer.userId}`,
-        label: peer.username || 'Crew member',
+        label: name,
         coord: { latitude: peer.lat, longitude: peer.lng },
       };
       let entry = entriesRef.current.get(peer.userId);
@@ -114,7 +115,7 @@ export function usePeerMarkers(
       const el = entry.el;
       // Stale (Snap Map-style): desaturated, no pulse, "last seen N ago" chip.
       el.className = stale ? 'festie-peer-marker festie-peer-marker--stale' : 'festie-peer-marker';
-      el.setAttribute('aria-label', `${peer.username} — ${stale ? `last seen ${rel}` : `live location, ${rel}`}${nearCopy ? `, ${nearCopy}` : ''}`);
+      el.setAttribute('aria-label', `${name} — ${stale ? `last seen ${rel}` : `live location, ${rel}`}${nearCopy ? `, ${nearCopy}` : ''}`);
       // Pulsing ring (CSS ::before) + initials, then a chip for stale peers. All
       // text via textContent keeps it injection-safe.
       const iniEl = document.createElement('span');
@@ -153,7 +154,7 @@ export function usePeerMarkers(
       const windowEl = windowLabel ? subEl(windowLabel) : null;
       entry.popup.setDOMContent(
         popupContent([
-          titleEl(peer.username),
+          titleEl(name),
           subEl(stale ? `Last seen ${rel}` : `Live · ${rel}`),
           nearCopy ? subEl(nearCopy) : null,
           headingLabel,

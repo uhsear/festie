@@ -56,7 +56,8 @@ describe('OfflineMap location, stale fix and fallback rows', () => {
   it('offers Open Settings and Try again after a denial', () => {
     expect(src).toContain("geoState === 'denied' ? (");
     const denied = between(src, "geoState === 'denied' ? (", "geoState === 'unavailable' ? (");
-    expect(denied).toContain('label={LIVE_SHARE_COPY.openSettings}');
+    expect(denied).toContain('LIVE_SHARE_COPY.openSettings');
+    expect(denied).toContain('COMPASS_COPY.turnOnLocation');
     expect(denied).toContain('onPress={openLocationSettings}');
     expect(denied).toContain('label={MAP_COPY.tryAgain}');
     expect(src).toContain("geoState === 'unavailable' ? (");
@@ -111,9 +112,9 @@ describe('Compass states', () => {
 
   it('no-sensor card never prints a dash distance and keeps ETA, note and age', () => {
     expect(noSensor).toContain('Number.isFinite(distanceM)');
-    expect(noSensor).toContain('Getting your bearings');
+    expect(noSensor).toContain('COMPASS_COPY.gettingBearings');
     expect(noSensor).toContain('walk`');
-    expect(noSensor).toContain('{note ?? DEFAULT_NOTE}');
+    expect(noSensor).toContain('{note ?? COMPASS_COPY.defaultNote}');
     expect(noSensor).toContain('{subNote}');
   });
 

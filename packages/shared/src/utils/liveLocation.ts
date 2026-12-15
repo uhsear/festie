@@ -208,11 +208,12 @@ export function liveShareOptions({
   timeZone?: string;
   nowMs: number;
 }): { options: LiveShareOption[]; defaultId: string } {
+  // Options come back ascending by duration; the default is marked, not moved.
   const options: LiveShareOption[] = LIVE_SHARE_DURATIONS.map((d) => ({ id: d.id, label: d.label, ms: d.ms }));
   const end = restOfTodayEndAt(days, sets, nowMs, timeZone);
   if (end != null && end - nowMs > 3_600_000 && end - nowMs <= LIVE_SHARE_MAX_MS) {
     options.push({ id: 'day', label: LIVE_SHARE_COPY.restOfToday(fmtZonedClock(end, timeZone)), ms: end - nowMs });
-    return { options, defaultId: 'day' };
+    return { options: options.sort((a, b) => a.ms - b.ms), defaultId: 'day' };
   }
   return { options, defaultId: LIVE_SHARE_DEFAULT_DURATION_ID };
 }

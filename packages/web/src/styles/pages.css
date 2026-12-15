@@ -28,6 +28,10 @@
 .main-content:has(.map-page) {
   margin-bottom: 0;
 }
+/* The map is full-bleed, but the rows after it (chips, footer, actions) must end above the dock, not under it. */
+.main-content .map-page {
+  padding-bottom: calc(1rem + var(--sos-band-h, 0px));
+}
 /* Phones: the map runs edge to edge. The shell's px-6 comes off here, and the map box cancels the page's px-4. */
 @media (max-width: 639px) {
   #main-content:has(.map-page) {

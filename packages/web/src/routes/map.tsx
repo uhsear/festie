@@ -8,7 +8,7 @@ import { useMapCrew } from '@festie/shared/hooks';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { Map as MapIcon } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
-import { festivalLoadState, mapCrewHintCopy } from '@festie/shared/utils';
+import { festivalLoadState, mapCrewHintCopy, MAP_COPY } from '@festie/shared/utils';
 import EmptyState from '../components/ui/EmptyState';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import FestivalLoadError from '../components/features/FestivalLoadError';
@@ -78,10 +78,13 @@ function MapViewInner() {
   });
 
   const loadState = useFestivalStore((s) => festivalLoadState(s));
+  // Every state shows the page heading, as the mobile Map tab does.
+  const pageHeading = <h1 className="text-xl font-display font-bold text-text-primary">Map</h1>;
   if (!currentFestival) {
     if (loadState === 'error') {
       return (
-        <div className="px-4">
+        <div className="px-4 space-y-2 pt-2">
+          {pageHeading}
           <FestivalLoadError />
         </div>
       );
@@ -89,12 +92,14 @@ function MapViewInner() {
     if (loadState === 'loading') {
       return (
         <SkeletonGroup className="px-4 pt-2">
+          {pageHeading}
           <Skeleton variant="card" className="h-72" />
         </SkeletonGroup>
       );
     }
     return (
-      <div className="px-4">
+      <div className="px-4 space-y-2 pt-2">
+        {pageHeading}
         <EmptyState
           icon={<MapIcon className="w-12 h-12" aria-hidden="true" />}
           title={COPY.festivalLoad.noneTitle}
@@ -108,7 +113,7 @@ function MapViewInner() {
     // The empty state (an unmapped festival) is centred, so its action centres with it; under a real map the action stays at the left edge.
     <div className="map-page flex h-full min-h-0 flex-col gap-2 px-4 pt-2 pb-4 [&:has(.empty-state)>a]:self-center">
       <div className="min-w-0">
-        <h1 className="text-xl font-display font-bold text-text-primary">Map</h1>
+        {pageHeading}
         {(hasCrew ? mapCrew?.name : currentFestival.name) && (
           <p className="truncate text-sm text-text-secondary">{hasCrew ? mapCrew?.name : currentFestival.name}</p>
         )}
@@ -120,8 +125,11 @@ function MapViewInner() {
       </div>
       <Suspense
         fallback={
-          <div className="h-72 rounded-xl border border-border bg-bg-secondary flex items-center justify-center text-sm text-text-secondary">
-            Loading map…
+          <div
+            role="status"
+            className="min-h-[320px] flex-1 rounded-xl border border-border bg-bg-secondary flex items-center justify-center text-sm text-text-secondary"
+          >
+            {MAP_COPY.loading}
           </div>
         }
       >
