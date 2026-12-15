@@ -1,3 +1,4 @@
+import { PRIORITY_LABEL } from '@festie/shared/constants';
 import { describe, it, expect } from 'vitest';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -120,7 +121,7 @@ describe('CompareRow', () => {
         onAdd={onAdd}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Add Daft Punk to my picks' }));
+    fireEvent.click(screen.getByRole('button', { name: `Add Daft Punk as ${PRIORITY_LABEL['want-to-see']}` }));
     expect(onAdd).toHaveBeenCalledWith('set-1', 'want-to-see', 'Daft Punk');
   });
 

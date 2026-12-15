@@ -233,7 +233,7 @@ function CompareViewInner() {
           </div>
         ) : (
           <div
-            className="max-w-6xl mx-auto mt-2 overflow-auto max-h-[calc(100dvh-12rem)]"
+            className="max-w-6xl mx-auto mt-2 overflow-x-auto"
             role="region"
             aria-label="Crew picks by set"
             tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: keeps this overflow-x-auto table keyboard-scrollable; rule only exempts role=tabpanel

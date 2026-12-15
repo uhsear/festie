@@ -325,20 +325,18 @@ function FriendPicksInner() {
                 Their Must See picks are ticked. Nothing changes until you tap Add. A pick you already rated higher stays
                 as it is.
               </p>
-              {/* Pinned so the primary action stays in reach however long their list is. */}
-              <div className="sticky bottom-0 z-10 -mx-10 border-t border-border-subtle bg-bg-primary px-10 py-3 sm:-mx-4 sm:px-4">
-                <Button
-                  type="button"
-                  variant="primary" size="sm"
-                  disabled={busy || plan.total === 0}
-                  onClick={handleAdd}
-                >
-                  {plan.total === 0 ? 'Tick sets to add' : `Add ${plan.total} to my plan`}
-                </Button>
-              </div>
             </>
           )}
         </section>
+      )}
+
+      {/* Last child of the page wrapper so its containing block spans the whole list and it stays pinned. */}
+      {canTick && addableCount > 0 && (
+        <div className="sticky bottom-0 z-10 -mx-10 border-t border-border-subtle bg-bg-primary px-10 py-3 sm:-mx-4 sm:px-4">
+          <Button type="button" variant="primary" size="sm" disabled={busy || plan.total === 0} onClick={handleAdd}>
+            {plan.total === 0 ? 'Tick sets to add' : `Add ${plan.total} to my plan`}
+          </Button>
+        </div>
       )}
     </div>
   );
