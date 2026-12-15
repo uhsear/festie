@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useThemeSync } from './theme';
 
@@ -45,5 +45,22 @@ describe('useThemeSync with Match system', () => {
     stubMatchMedia(true);
     renderHook(() => useThemeSync());
     expect(useUIStore.getState().theme).toBe('stage');
+  });
+});
+
+describe('iOS status bar style', () => {
+  it('uses default in Daylight and black-translucent in Stage', () => {
+    document.head.insertAdjacentHTML(
+      'beforeend',
+      '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />',
+    );
+    const meta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')!;
+    useUIStore.setState({ theme: 'daylight' });
+    const { unmount } = renderHook(() => useThemeSync());
+    expect(meta.getAttribute('content')).toBe('default');
+    act(() => useUIStore.setState({ theme: 'stage' }));
+    expect(meta.getAttribute('content')).toBe('black-translucent');
+    unmount();
+    meta.remove();
   });
 });

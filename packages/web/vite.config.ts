@@ -22,6 +22,9 @@ function buildId(): string {
 const SHARED_SRC = /[\\/]packages[\\/]shared[\\/]src[\\/]/;
 const LAZY_ONLY_SHARED = /[\\/]shared[\\/]src[\\/](utils[\\/](lineup(Import|Paste)|lockscreen(Model|Poster)|scheduleImage|crewWrapPoster)|services[\\/](lineupImport|adminArtists))\.ts$/;
 
+// Android long-press shortcut menu: without icons it shows generic glyphs.
+const shortcutIcons = [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }];
+
 export default defineConfig({
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(buildId()),
@@ -97,10 +100,14 @@ export default defineConfig({
         background_color: colors.bg.primary,
         display: 'standalone',
         start_url: '/',
+        scope: '/',
+        lang: 'en',
+        dir: 'ltr',
+        orientation: 'any',
         shortcuts: [
-          { name: 'Picks', url: '/picks' },
-          { name: 'Now & Next', url: '/festival-mode' },
-          { name: 'Crew', url: '/crew' },
+          { name: 'Picks', url: '/picks', icons: shortcutIcons },
+          { name: 'Now & Next', url: '/festival-mode', icons: shortcutIcons },
+          { name: 'Crew', url: '/crew', icons: shortcutIcons },
         ],
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
