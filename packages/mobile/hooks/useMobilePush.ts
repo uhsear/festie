@@ -127,17 +127,20 @@ Notifications.setNotificationHandler({
 export async function ensureAndroidChannels(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync('default', {
-    name: 'General',
+    name: 'Other alerts',
+    description: 'Alerts that do not fit another category.',
     importance: Notifications.AndroidImportance.DEFAULT,
   });
   // DC7 split: personal set reminders get their own HIGH-importance channel.
   await Notifications.setNotificationChannelAsync('set-reminders', {
     name: 'Set reminders',
+    description: 'A reminder before a set you asked to be reminded about.',
     importance: Notifications.AndroidImportance.HIGH,
   });
   // DC7 split: crew activity (member updates, status changes, etc.).
   await Notifications.setNotificationChannelAsync('crew', {
     name: 'Crew updates',
+    description: 'When your crew changes picks, sets a meeting point, or nudges you.',
     importance: Notifications.AndroidImportance.DEFAULT,
   });
   // Emergency SOS alerts — MAX importance + bypassDnd so it reaches the crew
@@ -145,6 +148,7 @@ export async function ensureAndroidChannels(): Promise<void> {
   // pushes routed to channelId 'sos' (crew_sos) have no channel to land on.
   await Notifications.setNotificationChannelAsync('sos', {
     name: 'Crew SOS alerts',
+    description: 'Emergency alerts from your crew. These ring through Do Not Disturb.',
     importance: Notifications.AndroidImportance.MAX,
     bypassDnd: true,
   });
@@ -152,16 +156,19 @@ export async function ensureAndroidChannels(): Promise<void> {
   // quieter 'news' channel so they can be silenced separately.
   await Notifications.setNotificationChannelAsync('schedule', {
     name: 'Schedule changes',
+    description: 'When a set you picked moves or is removed.',
     importance: Notifications.AndroidImportance.HIGH,
   });
   await Notifications.setNotificationChannelAsync('news', {
     name: 'Festival news',
+    description: 'New lineups, days and set times, plus wrap and rating nudges.',
     importance: Notifications.AndroidImportance.DEFAULT,
   });
   // Fallback for pushes without a mapped channel. Kept because older
   // scheduled notifications may still carry channelId 'updates'.
   await Notifications.setNotificationChannelAsync('updates', {
-    name: 'Festival updates',
+    name: 'Festival announcements',
+    description: 'Announcements from Festie about your festival.',
     importance: Notifications.AndroidImportance.HIGH,
   });
 }
