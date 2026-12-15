@@ -84,6 +84,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
   const firstNewSuggestion = useRef<HTMLLIElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const createNameRef = useRef<HTMLInputElement>(null);
+  const matchResultsRef = useRef<HTMLParagraphElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
   // Move focus into the form when it opens and back to the Edit button when it closes.
@@ -111,6 +112,11 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
   useEffect(() => {
     if (showAllSuggestions) firstNewSuggestion.current?.focus();
   }, [showAllSuggestions]);
+
+  // The results render below the Match button, off screen on a short window, so bring them into view.
+  useEffect(() => {
+    if (matches) matchResultsRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [matches]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['manage'] });
 
@@ -310,7 +316,7 @@ export default function ManageArtists({ organization, onDirtyChange }: Props) {
         </form>
         {matches && (
           <>
-          <p role="status" className="text-sm text-text-secondary">
+          <p ref={matchResultsRef} role="status" className="text-sm text-text-secondary">
             {matches.length} matched, {matches.filter((m) => m.outcome === 'new').length} new
           </p>
           <ul className="space-y-1 text-sm text-text-primary">
