@@ -18,7 +18,7 @@ export default function PasswordStrengthMeter({ password, username, email }: Pas
   const strength = passwordStrength(password, { username, email });
   const color = colors[Math.max(0, strength.score - 1)];
   return (
-    <View style={styles.wrap} accessibilityRole="text" accessibilityLabel={`Password strength: ${strength.label}`}>
+    <View style={styles.wrap} accessible accessibilityRole="text" accessibilityLabel={`Password strength: ${strength.label}`}>
       <View style={styles.track}>
         {[0, 1, 2, 3].map((i) => (
           <View key={i} style={[styles.seg, i < strength.score && { backgroundColor: color }]} />

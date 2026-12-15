@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useSegments } from 'expo-router';
-import { Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, ScrollView, Text, View } from 'react-native';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
@@ -10,6 +10,7 @@ import { artistLinkEntries, spotifyAttributionFor } from '@festie/shared/utils';
 import { enrichArtistTarget } from '@festie/shared/utils/artistSheet';
 import { ARCHIVE_COPY, genreChipLabel } from '@festie/shared/constants';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
+import AppPressable from './AppPressable';
 import Avatar from './Avatar';
 import SheetShell from './SheetShell';
 import SpotifyAttribution from './SpotifyAttribution';
@@ -22,12 +23,11 @@ export function InterestToggle({ entryId, name }: { entryId: string; name: strin
   const { marked, toggle } = useInterest(entryId);
   const readOnly = useFestivalReadOnly();
   return (
-    <TouchableOpacity
+    <AppPressable
       disabled={readOnly}
       style={[styles.interestToggle, marked && styles.interestToggleOn]}
       // toggleInterest rolls the mark back and sets the store error when the write fails, so the toggle already shows the truth.
       onPress={() => toggle().catch(() => {})}
-      activeOpacity={0.7}
       accessibilityRole="button"
       accessibilityState={{ selected: marked, disabled: readOnly }}
       accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
@@ -36,7 +36,7 @@ export function InterestToggle({ entryId, name }: { entryId: string; name: strin
       <Text style={[styles.interestText, marked && styles.interestTextOn]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         Interested
       </Text>
-    </TouchableOpacity>
+    </AppPressable>
   );
 }
 
@@ -99,18 +99,17 @@ export default function ArtistSheetHost({ inSetSheet = false }: { inSetSheet?: b
                   {spotifyAttributionFor([artist]) ? <SpotifyAttribution href={spotifyAttributionFor([artist])!.href} /> : null}
                   <View style={styles.linkRow}>
                     {artistLinkEntries(artist.links).map((link) => (
-                      <TouchableOpacity
+                      <AppPressable
                         key={link.key}
                         style={styles.linkButton}
                         onPress={() => Linking.openURL(link.url).catch(() => {})}
-                        activeOpacity={0.7}
                         accessibilityRole="link"
                         accessibilityLabel={`${artist.name} on ${link.label}`}
                       >
                         <Text style={styles.linkText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                           {link.label}
                         </Text>
-                      </TouchableOpacity>
+                      </AppPressable>
                     ))}
                   </View>
                 </View>

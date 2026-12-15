@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { View, Text, ScrollView, Platform, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { useFestivalDataStore, useFestivalStore } from '@festie/shared/stores';
 import { useFestival } from '@festie/shared/hooks';
 import { formatDayChip, logicalDayIndexAt, resolveFestivalTimeZone, visibleDayIndexes } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE, type Tokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import AppPressable from './AppPressable';
 import { useNow } from '../hooks/useNow';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import EndFade, { useScrollMore } from './EndFade';
@@ -98,7 +99,7 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
           const isToday = dayPos === todayIndex;
           const chip = formatDayChip(day);
           return (
-            <TouchableOpacity
+            <AppPressable
               key={day.index}
               style={[styles.dayChip, chipWidth]}
               onPress={() => {
@@ -110,7 +111,6 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
                 chipX.current.set(day.index, box);
                 if (active) scrollToDay(box);
               }}
-              activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               accessibilityLabel={`Day: ${chip.a11y}${isToday ? ' (today)' : ''}`}
@@ -137,18 +137,17 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
                   </Text>
                 ) : null}
               </View>
-            </TouchableOpacity>
+            </AppPressable>
           );
         })}
         {hiddenCount > 0 ? (
-          <TouchableOpacity
+          <AppPressable
             style={styles.dayChip}
             onLayout={(e) => setHiddenW(e.nativeEvent.layout.width)}
             onPress={() => {
               haptics.select();
               setHiddenDays([]);
             }}
-            activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel={`Show ${hiddenCount} hidden ${hiddenCount === 1 ? 'day' : 'days'}`}
           >
@@ -158,7 +157,7 @@ export default function ScheduleDayChips({ hPad }: { hPad: number }) {
                 +{hiddenCount} hidden
               </Text>
             </View>
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
       </ScrollView>
       <EndFade side="left" visible={less} chevron />

@@ -13,7 +13,7 @@ interface LiveBadgeProps {
  * return null since the card already shows the start–end time. The "live" dot
  * is static (no per-card animation) to stay light inside long scrolling lists.
  *
- * R6: 9999px radius, 3px/10px padding, 11px Space Grotesk 500, 0.04em tracking.
+ * R6: 9999px radius, 3px/10px padding, 12px Space Grotesk 500, 0.04em tracking.
  * Color assignments:
  *   live     → live.fill + onLightAccent ink (OD-3: live is green, never coral)
  *   soon     → aqua fill + onLightAccent dark ink (R6 NOW PLAYING, AA)
@@ -25,7 +25,7 @@ export default function LiveBadge({ status, label }: LiveBadgeProps) {
 
   if (status === 'live') {
     return (
-      <View style={[styles.pill, styles.livePill]} accessibilityRole="text" accessibilityLabel={label}>
+      <View style={[styles.pill, styles.livePill]} accessible accessibilityRole="text" accessibilityLabel={label}>
         <View style={styles.liveDot} />
         <Text style={styles.liveText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {label}
@@ -36,7 +36,7 @@ export default function LiveBadge({ status, label }: LiveBadgeProps) {
 
   if (status === 'soon') {
     return (
-      <View style={[styles.pill, styles.soonPill]} accessibilityRole="text" accessibilityLabel={`Starting soon, ${label}`}>
+      <View style={[styles.pill, styles.soonPill]} accessible accessibilityRole="text" accessibilityLabel={`Starting soon, ${label}`}>
         <View style={styles.soonDot} />
         <Text style={styles.soonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {label}
@@ -47,7 +47,7 @@ export default function LiveBadge({ status, label }: LiveBadgeProps) {
 
   if (status === 'upcoming') {
     return (
-      <View style={[styles.pill, styles.upcomingPill]} accessibilityRole="text" accessibilityLabel={label}>
+      <View style={[styles.pill, styles.upcomingPill]} accessible accessibilityRole="text" accessibilityLabel={label}>
         <Text style={styles.upcomingText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {label}
         </Text>
@@ -57,7 +57,7 @@ export default function LiveBadge({ status, label }: LiveBadgeProps) {
 
   if (status === 'past') {
     return (
-      <View style={[styles.pill, styles.pastPill]} accessibilityRole="text" accessibilityLabel={label}>
+      <View style={[styles.pill, styles.pastPill]} accessible accessibilityRole="text" accessibilityLabel={label}>
         <Text style={styles.pastText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {label}
         </Text>
@@ -68,14 +68,14 @@ export default function LiveBadge({ status, label }: LiveBadgeProps) {
   return null;
 }
 
-// R6 shared text style: Space Grotesk 500, micro size, 0.04em tracking, uppercase.
-// typeStyle('micro', 500) resolves to SpaceGrotesk_500Medium on native.
-// letterSpacing is overridden to 0.04em (spec) from micro's default 0.08em (caps).
-const _pillText = typeStyle('micro', 500);
+// R6 shared text style: Space Grotesk 500, caption size, 0.04em tracking, uppercase.
+// typeStyle('caption', 500) resolves to SpaceGrotesk_500Medium on native.
+// letterSpacing is overridden to 0.04em (spec) from the caption default.
+const _pillText = typeStyle('caption', 500);
 const PILL_TEXT_BASE = {
   ..._pillText,
   textTransform: 'uppercase' as const,
-  letterSpacing: (_pillText.fontSize ?? 10) * 0.04,
+  letterSpacing: (_pillText.fontSize ?? 12) * 0.04,
 };
 
 const useStyles = makeStyles((t) => ({

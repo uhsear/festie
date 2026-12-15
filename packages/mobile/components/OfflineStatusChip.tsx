@@ -54,7 +54,7 @@ function Chip({ festivalId, remind }: { festivalId: string; remind: boolean }) {
   if (overall === 'ready') {
     return (
       <View style={styles.row}>
-        <View style={styles.chip} accessibilityRole="text" accessibilityLabel={label}>
+        <View style={styles.chip} accessible accessibilityRole="text" accessibilityLabel={label}>
           {content}
         </View>
       </View>

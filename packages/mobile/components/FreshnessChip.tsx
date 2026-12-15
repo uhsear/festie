@@ -67,7 +67,7 @@ export default function FreshnessChip({ surface }: FreshnessChipProps) {
     pendingSync > 0 ? `${a11yBase}, ${pendingSync} change${pendingSync === 1 ? '' : 's'} queued` : a11yBase;
 
   return (
-    <View style={styles.row} accessibilityRole="text" accessibilityLabel={a11yLabel}>
+    <View style={styles.row} accessible accessibilityRole="text" accessibilityLabel={a11yLabel}>
       <View style={styles.chip}>
         <View style={styles.chipBg} pointerEvents="none" />
         <View style={styles.dotSlot} accessible={false}>

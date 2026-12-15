@@ -247,7 +247,7 @@ export default function AccountIdentityCard() {
           {hasEmail ? (
             <View
               style={[styles.chip, emailVerified ? styles.chipVerified : styles.chipUnverified]}
-              accessibilityRole="text"
+              accessible accessibilityRole="text"
               accessibilityLabel={emailVerified ? 'Email verified' : 'Email not verified'}
             >
               <Ionicons
@@ -266,7 +266,7 @@ export default function AccountIdentityCard() {
             </View>
           ) : null}
           {isAdmin ? (
-            <View style={[styles.chip, styles.chipAdmin]} accessibilityRole="text" accessibilityLabel="Administrator">
+            <View style={[styles.chip, styles.chipAdmin]} accessible accessibilityRole="text" accessibilityLabel="Administrator">
               <Ionicons name="shield-half" size={t.iconSize.xs} color={t.colors.accent.aqua} style={styles.chipIcon} />
               <Text style={[styles.chipText, styles.chipTextAdmin]} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
                 Admin
