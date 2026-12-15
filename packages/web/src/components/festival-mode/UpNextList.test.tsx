@@ -24,3 +24,15 @@ describe('UpNextList crew line', () => {
     expect(screen.queryByTestId('fm-crew-line')).not.toBeInTheDocument();
   });
 });
+
+describe('UpNextList far-off rows', () => {
+  it('shows the weekday under the time instead of repeating the clock on the right', () => {
+    const far = [
+      { set: { id: 's9', artist: 'Hank', stageId: 'main', startTime: '20:00', endTime: '21:00' }, start: NOW + 30 * 3_600_000, end: NOW + 31 * 3_600_000 },
+    ] as never;
+    render(<UpNextList items={far} nowMs={NOW} timeZone="UTC" getStageName={() => 'Main'} onOpenSet={vi.fn()} />);
+    const row = screen.getByTestId('fm-next-card');
+    expect(row.textContent?.match(/\d:\d\d/g)).toHaveLength(1);
+    expect(row).toHaveTextContent(/Sat/);
+  });
+});

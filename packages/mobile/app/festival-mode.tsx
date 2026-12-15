@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, BackHandler } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, Stack } from 'expo-router';
@@ -25,7 +25,7 @@ import { safeStageColor } from '../lib/stageColor';
 import SosControl, { SOS_CONTROL_CLEARANCE } from '../components/SosControl';
 import EmptyState from '../components/EmptyState';
 import LoadErrorState from '../components/LoadErrorState';
-import LoadingState from '../components/LoadingState';
+import { Skeleton } from '../components/Skeleton';
 import FreshnessChip from '../components/FreshnessChip';
 import OfflineStatusChip from '../components/OfflineStatusChip';
 import WeatherStrip from '../components/WeatherStrip';
@@ -33,6 +33,18 @@ import CaughtNowCard from '../components/CaughtNowCard';
 import { DaylightToggle, LowPowerIndicator } from '../components/LowPowerControls';
 import { CrewNow, CrewPrompt, CrewWrapUp, MeetNow, NowHero, UpNext } from '../components/NowSurface';
 import { CREW_MEET_HREF, SCHEDULE_HREF, meetHref } from '../lib/dayOfRoutes';
+
+/** Placeholder for the hero, Up Next and crew cards while the festival loads; the label is the progressbar's name. */
+function FestivalModeSkeleton() {
+  const styles = useStyles();
+  return (
+    <View style={styles.content} accessibilityRole="progressbar" accessibilityLabel="Loading Now & Next">
+      <Skeleton card height={120} />
+      <Skeleton card height={168} />
+      <Skeleton card height={96} />
+    </View>
+  );
+}
 
 /**
  * Now & Next: the day-of surface (a.k.a. festival mode), mirroring the web
@@ -93,11 +105,23 @@ export default function FestivalModeScreen() {
   // While sets are live the hero cards are compact, so the next set follows them straight away instead of sitting below the crew.
   const liveNow = selection.current.length > 0;
   const crewId = crew?.id;
-  const balance = expenseBalances.find((b) => b.userId === user?.id)?.balance ?? 0;
+  // "All settled up" is only true once this crew's balances loaded, so the card waits for the fetch.
+  const [loaded, setLoaded] = useState<{ crewId: string; status: 'ready' | 'failed' } | null>(null);
+  const balanceLoad = loaded && loaded.crewId === crewId ? loaded.status : 'loading';
+  const balance = balanceLoad === 'ready' ? (expenseBalances.find((b) => b.userId === user?.id)?.balance ?? 0) : null;
 
   // The wrap-up card shows my balance, so refresh it once the festival is over.
   useEffect(() => {
-    if (after && crewId) useCrewStore.getState().loadExpenses(crewId).catch(() => {});
+    if (!after || !crewId) return;
+    let cancelled = false;
+    useCrewStore
+      .getState()
+      .loadExpenses(crewId)
+      .then(() => !cancelled && setLoaded({ crewId, status: 'ready' }))
+      .catch(() => !cancelled && setLoaded({ crewId, status: 'failed' }));
+    return () => {
+      cancelled = true;
+    };
   }, [after, crewId]);
 
   // Native tabs can leave this pushed stack screen without an Android history
@@ -138,12 +162,12 @@ export default function FestivalModeScreen() {
           action={{ label: COPY.festivalLoad.retry, onPress: () => void loadFestivals().catch(() => {}) }}
         />
       ) : !currentFestival && loadState === 'loading' ? (
-        <LoadingState label="Loading Now & Next" />
+        <FestivalModeSkeleton />
       ) : !currentFestival ? (
         <EmptyState
           icon="calendar-outline"
-          title="No festival selected"
-          message="Pick a festival to see what's on now, where your crew is, and where you meet."
+          title={COPY.festivalLoad.noneTitle}
+          message={COPY.festivalLoad.noneBody}
           action={{ label: COPY.festivalLoad.noneCta, onPress: () => router.navigate(SCHEDULE_HREF) }}
         />
       ) : (
@@ -203,7 +227,7 @@ export default function FestivalModeScreen() {
             />
           ) : null}
 
-          {!user ? (
+          {!user && after ? null : !user ? (
             <CrewPrompt
               title="Find your crew here"
               body="Sign in to see where your friends are and where you're meeting."
@@ -217,6 +241,7 @@ export default function FestivalModeScreen() {
             <CrewWrapUp
               crewName={crew.name}
               balance={balance}
+              balanceFailed={balanceLoad === 'failed'}
               onSettle={() => router.push({ pathname: '/(tabs)/crew', params: { tab: 'money' } })}
               onReform={() => router.push({ pathname: '/(tabs)/crew', params: { tab: 'members' } })}
             />
@@ -230,9 +255,9 @@ export default function FestivalModeScreen() {
                 onOpen={() => router.push(meetHref(meet, meetingPoints))}
               />
             </>
-          ) : (
+          ) : after ? null : (
             <CrewPrompt
-              title={currentFestival ? `Start a crew for ${currentFestival.name}` : 'No crew yet'}
+              title={`Start a crew for ${currentFestival.name}`}
               body="Start one or join with an invite code to see each other here. Crews of other festivals stay on the Crew tab."
               cta="Start or join a crew"
               onPress={() => router.push(CREW_MEET_HREF)}

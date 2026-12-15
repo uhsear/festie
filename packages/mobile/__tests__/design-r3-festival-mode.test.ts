@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { read } from './read-source';
+
+describe('design sweep r3: Now & Next', () => {
+  const surface = read('components/NowSurface.tsx');
+  const screen = read('app/festival-mode.tsx');
+
+  it('waits for the balance before the wrap-up card says settled', () => {
+    expect(screen).toContain("balanceLoad === 'ready'");
+    expect(screen).toContain("balanceFailed={balanceLoad === 'failed'}");
+    expect(surface).toContain('wrapUpBalanceLine(balance, balanceFailed)');
+    expect(surface).not.toContain('settleUpLine(');
+  });
+
+  it('shows no crew prompt after the festival ends', () => {
+    expect(screen).toContain('!user && after ? null');
+    expect(screen).toContain(') : after ? null : (');
+  });
+
+  it('caps Dynamic Type on the lead roles', () => {
+    for (const role of ['display-xl', 'display-lg', 'heading', 'title']) {
+      expect(surface).toContain(`typeScaleCap('${role}')`);
+    }
+  });
+
+  it('stacks the live card row at large text', () => {
+    expect(surface).toContain('largeText && s.liveRowStacked');
+    expect(surface).toContain("liveRowStacked: { flexDirection: 'column'");
+  });
+
+  it('marks the crew prompt and wrap-up titles as headings', () => {
+    expect(surface.match(/style=\{s\.quietTitle\} accessibilityRole="header"/g)).toHaveLength(2);
+  });
+
+  it('reads a crew row as one stop', () => {
+    expect(surface).toContain('freshnessA11y(row)');
+  });
+
+  it('drops the repeated start time on far-off Up Next rows', () => {
+    expect(surface).toContain('startsInIsRelative(start, nowMs)');
+    expect(surface).toContain('fmtZonedWeekday(start, timeZone)');
+  });
+
+  it('shows a skeleton while the festival loads and uses the shared none copy', () => {
+    expect(screen).toContain('<Skeleton card');
+    expect(screen).toContain('COPY.festivalLoad.noneBody');
+  });
+
+  it('weather card matches the other cards and has no dead label', () => {
+    const weather = read('components/WeatherStrip.tsx');
+    expect(weather).not.toContain('accessibilityLabel="Weather"');
+    expect(weather).toContain('borderWidth: 1');
+    expect(weather).toContain('t.radii.default');
+  });
+});

@@ -1,6 +1,6 @@
 import { SkipForward } from 'lucide-react';
 import type { FestivalSet } from '@festie/shared/types';
-import { artistDisplayName, fmtStartsIn, fmtZonedClock, type DayOfSet } from '@festie/shared/utils';
+import { artistDisplayName, fmtStartsIn, fmtZonedClock, fmtZonedWeekday, startsInIsRelative, type DayOfSet } from '@festie/shared/utils';
 import ArtistName, { RowOpenButton } from '../features/ArtistName';
 
 interface Props {
@@ -29,6 +29,8 @@ export default function UpNextList({ items, nowMs, timeZone, b2bSeparator, getSt
           const stage = getStageName(set.stageId) || '';
           const startsIn = fmtStartsIn(start, nowMs, timeZone);
           const crewLine = getCrewLine?.(set.id);
+          // Past 12 hours startsIn is already a weekday and clock, so the row shows the weekday under the time instead.
+          const relative = startsInIsRelative(start, nowMs);
           return (
             <li key={set.id}>
               <div
@@ -39,7 +41,10 @@ export default function UpNextList({ items, nowMs, timeZone, b2bSeparator, getSt
                   onClick={() => onOpenSet(set)}
                   label={`${name}${stage ? ` at ${stage}` : ''}, ${startsIn}.${crewLine ? ` ${crewLine}.` : ''} Open details`}
                 />
-                <span className="type-numeral text-text-primary w-18 shrink-0">{fmtZonedClock(start, timeZone)}</span>
+                <span className="w-18 shrink-0">
+                  <span className="block type-numeral text-text-primary">{fmtZonedClock(start, timeZone)}</span>
+                  {!relative && <span className="block type-caption text-text-secondary">{fmtZonedWeekday(start, timeZone)}</span>}
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="block type-label text-text-primary font-semibold break-words">
                     <ArtistName set={set} separator={b2bSeparator} />
@@ -47,7 +52,7 @@ export default function UpNextList({ items, nowMs, timeZone, b2bSeparator, getSt
                   {stage && <span className="block type-caption text-text-secondary truncate">{stage}</span>}
                   {crewLine && <span className="block type-caption text-text-secondary break-words" data-testid="fm-crew-line">{crewLine}</span>}
                 </span>
-                <span className="type-caption text-accent-aqua tabular-nums shrink-0">{startsIn}</span>
+                {relative && <span className="type-caption text-accent-aqua tabular-nums shrink-0">{startsIn}</span>}
               </div>
             </li>
           );

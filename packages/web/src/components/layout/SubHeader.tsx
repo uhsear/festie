@@ -163,10 +163,8 @@ export default function SubHeader({ dayOnly, festivalOnly }: SubHeaderProps) {
           </h1>
           <div className="flex items-center gap-2 shrink-0">
             <LowPowerIndicator />
-            <div className="flex flex-col items-end">
-              <span className="type-numeral text-text-secondary" aria-label="Festival time">
-                {fmtZonedClock(nowMs, timeZone)}
-              </span>
+            <div className="flex flex-col items-end" role="group" aria-label="Festival time">
+              <span className="type-numeral text-text-secondary">{fmtZonedClock(nowMs, timeZone)}</span>
               {timeLabel && <span className="type-caption text-text-muted">{timeLabel}</span>}
             </div>
           </div>

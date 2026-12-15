@@ -21,7 +21,7 @@ export default function WeatherStrip({ festivalId, nowMs }: WeatherStripProps) {
     (weather.todayHigh != null && weather.todayLow != null ? ` · High ${weather.todayHigh} · Low ${weather.todayLow}` : '');
 
   return (
-    <View style={styles.card} accessibilityRole="summary" accessibilityLabel="Weather">
+    <View style={styles.card}>
       <Text style={styles.nowLine} maxFontSizeMultiplier={cap}>
         {nowLine}
       </Text>
@@ -59,7 +59,9 @@ export default function WeatherStrip({ festivalId, nowMs }: WeatherStripProps) {
 const useStyles = makeStyles((t) => ({
   card: {
     backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.lg,
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.default,
     padding: t.spacing[3],
     gap: t.spacing[2],
   },
