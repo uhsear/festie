@@ -102,6 +102,19 @@ describe('map document theme', () => {
       expect(html).not.toMatch(/#19e3d3|#2f80ff/i);
     }
   });
+
+  it('uses theme chrome borders for the stage-tag and zone-label fallbacks, not the dark white', () => {
+    const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
+    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
+    expect(day).not.toMatch(/'rgba\(255,255,255,0\.(18|25)\)'/);
+    expect(day).toContain("(p.color || 'rgba(0,0,0,0.14)')");
+    expect(day).toContain("z.color || 'rgba(0,0,0,0.25)'");
+    expect(stage).toContain("(p.color || 'rgba(255,255,255,0.14)')");
+  });
+
+  it('keeps stale-peer initials at 4.5:1 or better', () => {
+    expect(buildMapHtml(CENTER, RASTER_STYLE, null, false, null)).toContain('background: #8a8aa0; color: #0c0c12;');
+  });
 });
 
 describe('map document attribution', () => {
