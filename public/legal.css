@@ -49,7 +49,7 @@ strong { color: var(--ds-text); }
 .toc, .contact-info { padding: 1.5rem; margin: 2rem 0; }
 .toc h3 { margin-top: 0; }
 .toc p { margin: 0 0 0.5rem; }
-.toc ol { margin: 0 0 0 1.5rem; }
+.toc ol { margin: 0; list-style: none; }
 .toc li { margin-bottom: 0; }
 .toc li a { display: inline-flex; align-items: center; min-height: 44px; }
 .contact-info p { margin: 0.5rem 0; }
