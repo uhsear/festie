@@ -429,7 +429,7 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
       <div role="group" aria-label="Style" className="flex flex-wrap gap-2">
         {(['dark', 'light'] as const).map((t) => (
           <button key={t} type="button" aria-pressed={theme === t} className={optionClass(theme === t)} onClick={() => setTheme(t)}>
-            {t === 'dark' ? 'Dark' : 'Sunlight'}
+            {t === 'dark' ? 'Dark' : 'Daylight'}
           </button>
         ))}
       </div>

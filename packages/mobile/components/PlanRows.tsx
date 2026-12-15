@@ -1,10 +1,11 @@
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COPY } from '@festie/shared/constants';
+import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import type { PlanListItem, PlanListKind } from '@festie/shared/utils';
 import { artistDisplayName, formatTime, fmtDurationMinutes, reminderBeforeLabel } from '@festie/shared/utils';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { priorityColor } from '../lib/priorityColor';
+import { priorityIconName } from '../lib/prioritySymbol';
 import AppPressable from './AppPressable';
 import ArtistName, { artistOpenActions } from './ArtistName';
 
@@ -83,11 +84,18 @@ export function PlanListRow({
       style={styles.planRow}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${[time, stageName].filter(Boolean).join(', ')}, ${a11yDetail}`}
+      accessibilityLabel={`${name}${item.priority ? `, ${PRIORITY_SYMBOLS[item.priority].short}` : ''}, ${[time, stageName].filter(Boolean).join(', ')}, ${a11yDetail}`}
       {...artistOpenActions(item.set, b2bSeparator)}
     >
       <View style={styles.planHead}>
-        {item.priority ? <View style={[styles.dot, { backgroundColor: priorityColor(t, item.priority) }]} /> : null}
+        {item.priority ? (
+          <Ionicons
+            name={priorityIconName(item.priority)}
+            size={t.iconSize.xs}
+            color={priorityColor(t, item.priority)}
+            aria-hidden
+          />
+        ) : null}
         <ArtistName set={item.set} separator={b2bSeparator} textStyle={styles.rowTitle} numberOfLines={2} />
       </View>
       <Text style={styles.mutedText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
@@ -162,11 +170,6 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
   },
   detailRow: {
     flexDirection: 'row',

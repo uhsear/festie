@@ -173,7 +173,7 @@ describe('LockscreenPanel', () => {
 
   it('passes theme, clock and the day choice to the model', () => {
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Sunlight' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Daylight' }));
     fireEvent.click(screen.getByRole('button', { name: 'Clock + widgets' }));
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: 'all' } });
     expect(mockBuild).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'light', clock: 'widgets', dayIndex: 'all' }));
@@ -181,7 +181,7 @@ describe('LockscreenPanel', () => {
 
   it('remembers look options but not the mode', () => {
     setup({ initialMode: 'full' });
-    fireEvent.click(screen.getByRole('button', { name: 'Sunlight' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Daylight' }));
     fireEvent.click(screen.getByRole('button', { name: 'Big clock' }));
     expect(JSON.parse(localStorage.getItem('festie.lockscreen.options.v1')!)).toMatchObject({ theme: 'light', clock: 'big' });
     expect(localStorage.getItem('festie.lockscreen.options.v1')).not.toContain('full');
