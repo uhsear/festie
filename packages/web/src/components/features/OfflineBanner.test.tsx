@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import OfflineBanner from './OfflineBanner';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -16,7 +16,10 @@ interface MockState {
 const dismissFailedSync = vi.fn();
 const clearFailedSync = vi.fn();
 
-vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+const mockToast = vi.fn();
+const mockProcessQueue = vi.fn();
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: mockToast }) }));
+vi.mock('../../hooks/useOfflineQueueBridge', () => ({ useOfflineQueueContext: () => ({ processQueue: mockProcessQueue }) }));
 
 vi.mock('@festie/shared/stores/uiStore', () => {
   const storeState = {
@@ -130,6 +133,36 @@ describe('OfflineBanner', () => {
     setStoreState({ offlineMode: true });
     const { container } = render(<OfflineBanner />);
     expect(container.querySelector('svg')).toHaveClass('text-accent-amber');
+  });
+
+  it('disables Sync now while draining, then says the changes are safe when the count did not drop', async () => {
+    setStoreState({ offlineMode: false, pendingSync: 3 });
+    let release: () => void = () => {};
+    mockProcessQueue.mockReturnValue(new Promise<void>((res) => (release = res)));
+    render(<OfflineBanner />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+    const busy = screen.getByRole('button', { name: 'Syncing…' });
+    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    release();
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith("Still can't reach the server. Your changes are safe.", 'info', 5000));
+    expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled();
+  });
+
+  it('stays quiet after Sync now when the pending count dropped', async () => {
+    setStoreState({ offlineMode: false, pendingSync: 3 });
+    mockProcessQueue.mockImplementation(async () => setStoreState({ offlineMode: false, pendingSync: 0 }));
+    render(<OfflineBanner />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+    await waitFor(() => expect(mockProcessQueue).toHaveBeenCalled());
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it('marks the failed bar with a warning icon, not a pulsing dot', () => {
+    setStoreState({ failedSync: [failedItem()] });
+    const { container } = render(<OfflineBanner />);
+    expect(container.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(container.querySelector('.animate-pulse')).toBeNull();
   });
 
   it('shows Flush Now button during syncing state', () => {

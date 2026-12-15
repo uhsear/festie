@@ -38,11 +38,10 @@ describe('offline bars and boot overlay', () => {
   const bar = read('components/OfflineBanner.tsx');
   it('offers Sync now on the Syncing bar through the shared drain', () => {
     expect(bar).toContain('offlineQueue.drainQueue()');
-    expect(bar).toContain('accessibilityLabel="Sync now"');
+    expect(bar).toContain("accessibilityLabel={flushing ? 'Syncing' : 'Sync now'}");
   });
-  it('lets the bars wrap instead of truncating at large text', () => {
-    expect(bar.match(/numberOfLines=\{BAR_LINES\}/g)).toHaveLength(3);
-    expect(bar).toContain('BAR_LINES = 2');
+  it('lets the bars wrap fully instead of truncating at large text', () => {
+    expect(bar).not.toContain('BAR_LINES');
   });
   it('names the boot overlay for screen readers from the first frame', () => {
     const boot = read('components/BootOverlay.tsx');

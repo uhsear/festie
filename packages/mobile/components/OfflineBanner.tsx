@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, Alert, AccessibilityInfo, Platform, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, ScrollView, Alert, AccessibilityInfo, AppState, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import * as Sentry from '@sentry/react-native';
-import { useUIStore } from '@festie/shared/stores';
+import { useAuthStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import type { FailedSyncItem } from '@festie/shared/stores';
 import * as offlineQueue from '@festie/shared/services/offlineQueue';
+import { useSocketDownCue, SOCKET_DOWN_COPY } from '@festie/shared/hooks/useSocketDownCue';
 import { failedBarText, offlineBarText, timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { ModalToastHost } from './Toaster';
@@ -15,9 +16,6 @@ import { ModalToastHost } from './Toaster';
 const FAILED_META_LINES = 4;
 // The change name wraps to a second line instead of truncating to a few letters at large text sizes.
 const FAILED_LABEL_LINES = 2;
-// Top bars wrap to two lines so large Dynamic Type keeps "tap to review" and the pending count.
-const BAR_LINES = 2;
-
 // Above this system text scale the Retry and Dismiss buttons stack under the change name, so it stays readable.
 const STACK_ACTIONS_FONT_SCALE = 1.3;
 
@@ -42,9 +40,20 @@ async function retryItems(items: FailedSyncItem[]): Promise<void> {
   }
 }
 
-/** Manual drain for the Syncing bar, so a stuck queue on a flaky connection has a retry. */
-function syncNow(): void {
-  offlineQueue.drainQueue().catch((e) => Sentry.captureException(e));
+/**
+ * Manual drain for the Syncing bar, so a stuck queue on a flaky connection has a retry.
+ * Says so when nothing left the queue, so a tap is never silent.
+ */
+async function syncNow(): Promise<void> {
+  const before = useUIStore.getState().pendingSync;
+  try {
+    await offlineQueue.drainQueue();
+  } catch (e) {
+    Sentry.captureException(e);
+  }
+  if (useUIStore.getState().pendingSync >= before) {
+    toast("Still can't reach the server. Your changes are safe.", 'info');
+  }
 }
 
 /** Dismiss a failed mutation from the sheet, storage and its optimistic row, so it stays gone after a restart. */
@@ -76,6 +85,8 @@ function confirmDismiss(title: string, message: string, confirmLabel: string, on
  *  2. OFFLINE — offlineMode: a slim persistent status row (neutral ground, amber on the
  *     icon only) "Offline, N changes waiting". It carries no action, so it has no dismiss.
  *  3. SYNCING — online with pendingSync > 0: "Syncing {n}…".
+ *  4. SOCKET DOWN — online and signed in to a festival, but the live-updates socket has been
+ *     down for 5 s: the same slim neutral row, "Live updates paused, reconnecting…". Lowest priority.
  *
  * Mounted once at the app root so it overlays every screen.
  */
@@ -101,6 +112,17 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
   const failedSync = useUIStore((s) => s.failedSync);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [flushing, setFlushing] = useState(false);
+  const connected = useUIStore((s) => s.connected);
+  const hasUser = useAuthStore((s) => !!s.userToken);
+  const hasFestival = useFestivalDataStore((s) => !!s.currentFestivalId);
+  // The socket is dropped on purpose while backgrounded, so only a foreground drop counts.
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => setForeground(next === 'active'));
+    return () => sub.remove();
+  }, []);
+  const socketDown = useSocketDownCue(hasUser && hasFestival && foreground && !offlineMode && !connected);
 
   const failedCount = failedSync.length;
   // Close the review sheet once the last failure is dismissed or retried away (render-time reset, no effect).
@@ -110,7 +132,8 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
   const showFailed = failedCount > 0;
   const showOffline = offlineMode;
   const showSyncing = !offlineMode && pendingSync > 0;
-  const active = showFailed || showOffline || showSyncing;
+  const showSocketDown = socketDown && !showFailed && !showOffline && !showSyncing;
+  const active = showFailed || showOffline || showSyncing || showSocketDown;
 
   // Report the bar's live presence to the chrome so the stack below it knows whether a bar
   // already paints behind the status bar. The bars float over the screen; the root reports
@@ -145,12 +168,25 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
     }
   };
 
+  // One drain at a time, so a second tap on a flaky link does not queue another.
+  const flush = async () => {
+    if (flushing) return;
+    setFlushing(true);
+    try {
+      await syncNow();
+    } finally {
+      setFlushing(false);
+    }
+  };
+
   const failedText = failedBarText(failedCount, offlineMode, pendingSync);
   const barText = showFailed
     ? failedText
     : showOffline
       ? offlineBarText(pendingSync)
-      : `Syncing ${pendingSync} change${pendingSync === 1 ? '' : 's'}…`;
+      : showSyncing
+        ? `Syncing ${pendingSync} change${pendingSync === 1 ? '' : 's'}…`
+        : SOCKET_DOWN_COPY;
   // accessibilityLiveRegion is Android-only; VoiceOver is told when the bar appears or its words change.
   useEffect(() => {
     if (active && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(barText);
@@ -168,14 +204,14 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
           accessibilityLabel={`${failedText}. Review`}
         >
           <Ionicons name="warning" size={t.iconSize.compact} color={t.colors.bg.primary} />
-          <Text style={styles.text} numberOfLines={BAR_LINES}>
+          <Text style={styles.text}>
             {failedText}. Review
           </Text>
           <Ionicons name="chevron-forward" size={t.iconSize.compact} color={t.colors.bg.primary} />
         </TouchableOpacity>
       );
     }
-    if (showOffline) {
+    if (showOffline || showSocketDown) {
       return (
         <View
           style={[styles.statusRow, { paddingTop: insets.top }]}
@@ -185,8 +221,12 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
           {/* The root status bar flips its icons for the coloured bars; this row is neutral ground, so
               the later-mounted bar restores the theme's icon colour while the row shows. */}
           <StatusBar style={theme === 'daylight' ? 'dark' : 'light'} />
-          <Ionicons name="cloud-offline" size={t.iconSize.compact} color={t.colors.accent.amber} />
-          <Text style={styles.statusText} numberOfLines={BAR_LINES}>
+          <Ionicons
+            name={showOffline ? 'cloud-offline' : 'sync'}
+            size={t.iconSize.compact}
+            color={t.colors.accent.amber}
+          />
+          <Text style={styles.statusText}>
             {barText}
           </Text>
         </View>
@@ -200,16 +240,18 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
           accessibilityLiveRegion="polite"
         >
           <View style={styles.dot} />
-          <Text style={styles.text} numberOfLines={BAR_LINES}>
+          <Text style={styles.text}>
             Syncing {pendingSync} change{pendingSync === 1 ? '' : 's'}…
           </Text>
           <TouchableOpacity
-            onPress={syncNow}
-            style={styles.syncNow}
+            onPress={() => void flush()}
+            disabled={flushing}
+            style={[styles.syncNow, flushing && styles.disabledBtn]}
             accessibilityRole="button"
-            accessibilityLabel="Sync now"
+            accessibilityState={{ disabled: flushing, busy: flushing }}
+            accessibilityLabel={flushing ? 'Syncing' : 'Sync now'}
           >
-            <Text style={styles.syncNowText}>Sync now</Text>
+            <Text style={styles.syncNowText}>{flushing ? 'Syncing…' : 'Sync now'}</Text>
           </TouchableOpacity>
         </View>
       );
@@ -227,8 +269,9 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
             style={styles.modalDismissArea}
             activeOpacity={1}
             onPress={() => setSheetOpen(false)}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
+            // The header X is the named Close; the scrim stays out of the screen-reader order.
+            accessible={false}
+            importantForAccessibility="no"
           />
           <View
             style={[styles.sheet, { paddingBottom: insets.bottom + t.spacing[3] }]}

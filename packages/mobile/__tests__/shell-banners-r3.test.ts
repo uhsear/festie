@@ -91,3 +91,26 @@ describe('privacy screen', () => {
     expect(src.match(/accessibilityLabel="Read the Terms of Service"\s+accessibilityHint="Opens in a browser sheet"/)).not.toBeNull();
   });
 });
+
+describe('connection banners (design sweep r4)', () => {
+  const bar = read('components/OfflineBanner.tsx');
+  it('shows the shared socket-down cue as a neutral status row', () => {
+    expect(bar).toContain("from '@festie/shared/hooks/useSocketDownCue'");
+    expect(bar).toContain('const showSocketDown = socketDown && !showFailed && !showOffline && !showSyncing');
+    expect(bar).toContain('SOCKET_DOWN_COPY');
+  });
+  it('lets the bar text wrap fully, since the overlay height is measured', () => {
+    expect(bar).not.toContain('numberOfLines={BAR_LINES}');
+    expect(bar).not.toContain('BAR_LINES');
+  });
+  it('marks Sync now busy and tells the user when nothing synced', () => {
+    expect(bar).toContain('accessibilityState={{ disabled: flushing, busy: flushing }}');
+    expect(bar).toContain("Still can't reach the server. Your changes are safe.");
+  });
+  it('keeps the scrim out of the screen-reader order so only the X is named Close', () => {
+    const scrim = bar.slice(bar.indexOf('style={styles.modalDismissArea}'), bar.indexOf('<View\n            style={[styles.sheet'));
+    expect(scrim).toContain('accessible={false}');
+    expect(scrim).toContain('importantForAccessibility="no"');
+    expect(scrim).not.toContain('accessibilityLabel');
+  });
+});
