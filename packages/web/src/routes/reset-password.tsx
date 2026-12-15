@@ -29,12 +29,20 @@ function ResetPasswordPageInner() {
   const [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(false);
   const deadRef = useRef<HTMLParagraphElement>(null);
+  const refocusNewPassword = useRef(false);
   const dead = !token || expired;
 
   // The form unmounts (or never mounts) in the dead state, so move focus to the explanation.
   useEffect(() => {
     if (dead) deadRef.current?.focus();
   }, [dead]);
+
+  // The field is disabled while busy, so focus it only after the re-enable commits.
+  useEffect(() => {
+    if (busy || !refocusNewPassword.current) return;
+    refocusNewPassword.current = false;
+    document.getElementById('reset-new-password')?.focus();
+  }, [busy]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,8 +63,7 @@ function ResetPasswordPageInner() {
       if (isResetLinkExpired(err)) setExpired(true);
       else {
         setPasswordError(mapErrorToUserMessage(err, "Couldn't reset your password. Try again."));
-        // The field is disabled while busy, so focus it after the re-enable commits.
-        window.requestAnimationFrame(() => document.getElementById('reset-new-password')?.focus());
+        refocusNewPassword.current = true;
       }
     } finally {
       setBusy(false);
