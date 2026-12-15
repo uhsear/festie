@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
 import { api } from '@festie/shared/services/api';
 import { colors } from '@festie/shared/tokens';
 import { uploadSiteplanImage } from '@festie/shared/services';
@@ -120,13 +121,14 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
   const [stageText, setStageText] = useState<Record<string, string>>({});
   const [stageErrors, setStageErrors] = useState<Record<string, string>>({});
   const mapRef = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion();
   // The Set/Move buttons sit far below the map on a phone, so bring the map into view once armed.
   useEffect(() => {
     const el = mapRef.current;
     if (!armed || !el || typeof el.scrollIntoView !== 'function') return;
     const { top, bottom } = el.getBoundingClientRect();
-    if (top < 0 || bottom > window.innerHeight) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [armed]);
+    if (top < 0 || bottom > window.innerHeight) el.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }, [armed, reducedMotion]);
   const [amenityLabel, setAmenityLabel] = useState('');
   // Zone drawing (Phase 4A): the in-progress polygon vertices + the chosen
   // color/label. Committed on "Finish"; the preview shows the draft live.

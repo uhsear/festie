@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { fetchAdminEnv } from '@festie/shared/services/festivalAdmin';
@@ -20,6 +20,28 @@ interface AdminLayoutProps {
 export default function AdminLayout({ title, description, onTabChange, activeTab, tabs, headerAction, children }: AdminLayoutProps) {
   const navigate = useNavigate();
   const [envLabel, setEnvLabel] = useState<string | null>(null);
+
+  const sectionRef = useRef<HTMLElement>(null);
+  const firstRender = useRef(true);
+  // Arrow keys on the phone select only preview a section; Enter or blur applies it.
+  const arrowed = useRef(false);
+  const [pendingTab, setPendingTab] = useState(activeTab);
+  const activeLabel = tabs.find((t) => t.id === activeTab)?.label ?? '';
+
+  useEffect(() => {
+    setPendingTab(activeTab);
+    // The pathname never changes between sections, so move focus to the content ourselves.
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    sectionRef.current?.focus();
+  }, [activeTab]);
+
+  const commitPending = () => {
+    arrowed.current = false;
+    if (pendingTab !== activeTab) onTabChange(pendingTab);
+  };
 
   useEffect(() => {
     fetchAdminEnv()
@@ -61,8 +83,16 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
           </label>
           <select
             id="admin-section"
-            value={activeTab}
-            onChange={(e) => onTabChange(e.target.value)}
+            value={pendingTab}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowUp' || e.key === 'ArrowDown') arrowed.current = true;
+              else if (e.key === 'Enter') commitPending();
+            }}
+            onChange={(e) => {
+              setPendingTab(e.target.value);
+              if (!arrowed.current) onTabChange(e.target.value);
+            }}
+            onBlur={commitPending}
             className="w-full min-h-11 rounded-md border border-border-input bg-bg-primary px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
           >
             {tabs.map((tab) => (
@@ -109,7 +139,10 @@ export default function AdminLayout({ title, description, onTabChange, activeTab
         {/* Content area — <section> rather than <main> because AppShell's
             #main-content is already the page's <main>. Using two main
             landmarks violates `landmark-no-duplicate-main`. */}
-        <section className="flex-1 min-w-0" aria-label="Admin content">
+        <section ref={sectionRef} tabIndex={-1} className="flex-1 min-w-0 focus:outline-none" aria-label="Admin content">
+          <p aria-live="polite" className="sr-only">
+            {activeLabel && `${activeLabel} section`}
+          </p>
           <div className="px-4 py-6 md:px-6 max-w-6xl mx-auto">{children}</div>
         </section>
       </div>

@@ -57,3 +57,44 @@ describe('AdminLayout section picker', () => {
     await screen.findByText('body');
   });
 });
+
+describe('AdminLayout section change', () => {
+  const tabs = [
+    { id: 'dashboard', label: 'Dashboard' },
+    { id: 'analytics', label: 'Analytics' },
+  ];
+
+  it('moves focus to the content section when the tab changes', () => {
+    fetchAdminEnv.mockResolvedValue({ label: null });
+    const { rerender } = render(
+      <AdminLayout title="Admin" onTabChange={vi.fn()} activeTab="dashboard" tabs={tabs}>
+        <p>body</p>
+      </AdminLayout>,
+    );
+    const section = screen.getByLabelText('Admin content');
+    expect(section).not.toHaveFocus();
+    rerender(
+      <AdminLayout title="Admin" onTabChange={vi.fn()} activeTab="analytics" tabs={tabs}>
+        <p>body</p>
+      </AdminLayout>,
+    );
+    expect(section).toHaveFocus();
+    expect(section).toHaveTextContent('Analytics section');
+  });
+
+  it('previews arrow-key moves on the select and applies on Enter', () => {
+    fetchAdminEnv.mockResolvedValue({ label: null });
+    const onTabChange = vi.fn();
+    render(
+      <AdminLayout title="Admin" onTabChange={onTabChange} activeTab="dashboard" tabs={tabs}>
+        <p>body</p>
+      </AdminLayout>,
+    );
+    const select = screen.getByRole('combobox', { name: 'Admin section' });
+    fireEvent.keyDown(select, { key: 'ArrowDown' });
+    fireEvent.change(select, { target: { value: 'analytics' } });
+    expect(onTabChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(select, { key: 'Enter' });
+    expect(onTabChange).toHaveBeenCalledWith('analytics');
+  });
+});

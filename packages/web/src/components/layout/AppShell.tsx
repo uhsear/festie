@@ -199,11 +199,14 @@ export default function AppShell() {
             'bg-bg-primary text-accent-aqua px-4 py-2 underline font-semibold',
             'focus:left-[var(--space-4)] focus:top-[var(--space-4)]',
           )}
-          onClick={() => {
+          onClick={(e) => {
+            // No default jump: it would push a history entry and leave #main-content in the URL.
+            e.preventDefault();
             const main = document.getElementById('main-content');
             if (main) {
               main.setAttribute('tabindex', '-1');
               main.focus({ preventScroll: false });
+              main.scrollIntoView?.({ block: 'start' });
             }
           }}
         >
