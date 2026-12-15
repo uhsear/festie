@@ -791,8 +791,15 @@ export default function CrewMap({
 
   const footerBase = countCopy || (authoring ? 'Tap Set location, then tap the map.' : '');
   const footerCopy = !authoring && !hasStages && !hasAmenities
-    ? `${footerBase ? `${footerBase} · this` : 'This'} festival isn’t mapped yet`
+    ? `${footerBase ? `${footerBase} · no` : 'No'} stages or amenities mapped yet`
     : footerBase;
+  // Name the region for what it shows: the crew's points and people, else the festival, else just the map.
+  const mapLabel =
+    pins.length > 0 || peerCount > 0 || hasSos
+      ? 'Crew map with meeting points and live locations'
+      : festival?.name
+        ? `${festival.name} map with stages and amenities`
+        : 'Festival map';
 
   // Pursue is SOS-flavored (coral) only for the SOS target; peers + amenities
   // use the aqua selection accent.
@@ -841,7 +848,7 @@ export default function CrewMap({
           className={`festie-map-canvas ${fill ? 'h-full' : canvasClassName} w-full`}
           role="region"
           tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: focus enables arrow-key map pan/zoom (see aria-describedby help below); rule only exempts role=tabpanel
-          aria-label="Crew map with meeting points and live locations"
+          aria-label={mapLabel}
           aria-describedby="festie-map-help"
         />
         <p id="festie-map-help" className="sr-only">
@@ -858,7 +865,7 @@ export default function CrewMap({
         {status === 'error' && (
           <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center bg-bg-secondary">
             <AlertTriangle className="w-8 h-8 text-accent-amber" aria-hidden="true" />
-            <p className="text-sm text-text-secondary">Map needs signal to load.</p>
+            <p className="text-sm text-text-secondary">The map couldn’t load. Check your connection and try again.</p>
             <button
               type="button"
               onClick={() => {
@@ -891,7 +898,8 @@ export default function CrewMap({
 
         {/* ── Location status over the map, next to the button: below the canvas it sat
             behind the bottom nav on a phone, so a failed tap looked like nothing happened. */}
-        {interactive && status !== 'error' && (awaitingFix || farNoticeM !== null) && !wayBarSaysLocation && (
+        {/* A place card shares this corner on a short screen, so the notice waits until it closes. */}
+        {interactive && status !== 'error' && !showPlaceCard && (awaitingFix || farNoticeM !== null) && !wayBarSaysLocation && (
           <div
             role="status"
             className="absolute left-14 right-14 top-2 z-10 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-bg-elevated/95 px-3 py-2 text-xs text-text-secondary shadow-lg"
@@ -977,7 +985,11 @@ export default function CrewMap({
               <Navigation className="w-7 h-7 shrink-0 text-text-muted opacity-50" aria-hidden="true" />
             )}
             {/* basis-40 keeps the text column wide; the nudge and close buttons wrap to a second row on a phone. */}
-            <div className="min-w-[9rem] flex-1 basis-40" role="status" aria-live="polite">
+            <div className="min-w-[9rem] flex-1 basis-40">
+              {/* The distance changes every fix, so it is not a live region. Announce the target once, when the bar opens. */}
+              <span role="status" aria-live="polite" className="sr-only">
+                {`Showing the way to ${liveTarget.label}`}
+              </span>
               {selfCoord && pursuit ? (
                 // The name truncates; the distance, direction and time never do.
                 <p className="flex min-w-0 items-baseline gap-1 text-sm text-text-primary">

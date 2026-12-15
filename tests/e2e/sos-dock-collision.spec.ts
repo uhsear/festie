@@ -66,14 +66,14 @@ for (const viewport of [
     test('the map place card and way bar keep out of the dock', async ({ app, page }) => {
       await signedInWithCrew(page, app, 'sosmap');
       await page.goto(`${app.baseUrl}/map`);
-      await expect(page.getByRole('region', { name: 'Crew map with meeting points and live locations' })).toBeVisible();
+      await expect(page.getByRole('region', { name: /map with/i })).toBeVisible();
 
       await page.getByRole('button', { name: /Main Stage/ }).first().click();
       const showWay = page.getByRole('button', { name: 'Show the way' });
       await expectClearOfDock(page, showWay.locator('xpath=ancestor::div[contains(@class,"absolute")][1]'), 'the place card');
 
       await showWay.click();
-      await expectClearOfDock(page, page.locator('[aria-live="polite"]').locator('xpath=ancestor::div[contains(@class,"absolute")][1]'), 'the way bar');
+      await expectClearOfDock(page, page.getByRole('button', { name: 'Stop showing the way' }).locator('xpath=ancestor::div[contains(@class,"absolute")][1]'), 'the way bar');
     });
   });
 }

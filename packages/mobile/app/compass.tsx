@@ -17,7 +17,7 @@
  * "Looking for you" button (PeerNudge) uses the network.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text, ScrollView, AccessibilityInfo } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useLiveLocationStore } from '@festie/shared/stores';
@@ -131,7 +131,9 @@ export default function CompassScreen() {
   const peerGone = usePeer && !peerLive;
   const showChips = targets.length >= 2 || (peerGone && targets.length >= 1);
   const selectedKey = usePeer ? `peer:${peerId}` : mp ? `mp:${mp.id}` : hasExplicit ? undefined : targets[0]?.key;
-  const pick = (c: CompassTarget) =>
+  const pick = (c: CompassTarget) => {
+    // Only the chip's selected state changes, so say where the compass points now.
+    void AccessibilityInfo.announceForAccessibility(`Pointing to ${c.label}`);
     router.setParams({
       peer: c.kind === 'peer' ? c.id : undefined,
       mpId: c.kind === 'meeting-point' ? c.id : undefined,
@@ -139,6 +141,7 @@ export default function CompassScreen() {
       latitude: undefined,
       longitude: undefined,
     });
+  };
 
   return (
     <View style={styles.screen}>

@@ -215,6 +215,12 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
   useEffect(() => {
     if (sharing) void AccessibilityInfo.announceForAccessibility(bannerTitle);
   }, [sharing, bannerTitle]);
+  // The duration sheet opens below the switch, outside screen-reader focus, so say that it opened.
+  const chooserOpen = choosing && !sharing;
+  const chooserTitle = explainer.needed ? LIVE_SHARE_COPY.explainerTitle : LIVE_SHARE_COPY.chooserTitle;
+  useEffect(() => {
+    if (chooserOpen) void AccessibilityInfo.announceForAccessibility(chooserTitle);
+  }, [chooserOpen, chooserTitle]);
 
   const lockedSub = sharing
     ? shareIntent.background
@@ -266,7 +272,7 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
       {choosing && !sharing ? (
         <View style={styles.chooser}>
           <Text style={styles.chooserTitle} accessibilityRole="header">
-            {explainer.needed ? LIVE_SHARE_COPY.explainerTitle : LIVE_SHARE_COPY.chooserTitle}
+            {chooserTitle}
           </Text>
           {explainer.needed ? (
             <>
@@ -358,9 +364,9 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
         <View style={styles.banner}>
           <View style={[styles.bannerDot, paused && styles.bannerDotPaused]} />
           <View style={styles.bannerBody}>
-            <Text style={styles.bannerText}>{bannerTitle}</Text>
-            {sub ? <Text style={styles.bannerSub}>{sub}</Text> : null}
-            {lockedSub ? <Text style={styles.bannerSub}>{lockedSub}</Text> : null}
+            <Text style={styles.bannerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{bannerTitle}</Text>
+            {sub ? <Text style={styles.bannerSub} maxFontSizeMultiplier={MAX_FONT_SCALE}>{sub}</Text> : null}
+            {lockedSub ? <Text style={styles.bannerSub} maxFontSizeMultiplier={MAX_FONT_SCALE}>{lockedSub}</Text> : null}
           </View>
           <AppPressable
             onPress={togglePause}
@@ -369,7 +375,9 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
             accessibilityRole="button"
             accessibilityLabel={paused ? LIVE_SHARE_COPY.resumeA11y : LIVE_SHARE_COPY.pauseA11y}
           >
-            <Text style={styles.stopButtonText}>{paused ? LIVE_SHARE_COPY.resume : LIVE_SHARE_COPY.pause}</Text>
+            <Text style={styles.stopButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {paused ? LIVE_SHARE_COPY.resume : LIVE_SHARE_COPY.pause}
+            </Text>
           </AppPressable>
           <AppPressable
             onPress={disableSharing}
@@ -378,7 +386,7 @@ export default function CrewLiveLocation({ crewId }: CrewLiveLocationProps) {
             accessibilityRole="button"
             accessibilityLabel={LIVE_SHARE_COPY.stopA11y}
           >
-            <Text style={styles.stopButtonText}>{LIVE_SHARE_COPY.stop}</Text>
+            <Text style={styles.stopButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{LIVE_SHARE_COPY.stop}</Text>
           </AppPressable>
         </View>
       ) : null}
@@ -420,6 +428,8 @@ const useStyles = makeStyles((t) => ({
   },
   banner: {
     flexDirection: 'row',
+    // The buttons drop under the text when the text column would get narrower than its basis.
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: t.spacing[2],
     paddingHorizontal: t.spacing[3],
@@ -439,7 +449,9 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.text.muted,
   },
   bannerBody: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 160,
     gap: 2,
   },
   bannerText: {

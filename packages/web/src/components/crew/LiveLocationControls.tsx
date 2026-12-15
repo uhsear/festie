@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import React, { useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { AlertCircle, Navigation, ShieldCheck, MapPin } from 'lucide-react';
 import { clearCrewSos, sosErrorMessage } from '@festie/shared';
@@ -114,6 +114,11 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
 
   const clearMine = clearTarget?.userId === currentUserId;
   const showChooser = chooserOpen && !isSharingThisCrew && !lowPowerMode;
+  // The chooser opens below the switch, so move focus to its heading: a screen reader then hears that it opened.
+  const chooserHeadingRef = useRef<HTMLParagraphElement | null>(null);
+  useEffect(() => {
+    if (showChooser) chooserHeadingRef.current?.focus();
+  }, [showChooser]);
   // Duration buttons in ascending order; the default is marked, not moved.
   const durationChoices = showChooser
     ? liveShareOptions({
@@ -199,7 +204,7 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
             </p>
           </div>
           <Switch
-            checked={isSharingThisCrew}
+            checked={isSharingThisCrew || showChooser}
             onChange={() => toggleSharing()}
             label={LIVE_SHARE_COPY.switchA11y}
             describedBy="live-share-desc"
@@ -219,7 +224,12 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
             className="flex flex-col gap-2"
             data-testid="live-share-chooser"
           >
-            <p id={chooserHeadingId} className="text-sm font-semibold text-text-primary">
+            <p
+              id={chooserHeadingId}
+              ref={chooserHeadingRef}
+              tabIndex={-1}
+              className="text-sm font-semibold text-text-primary focus:outline-none"
+            >
               {explainer.needed ? LIVE_SHARE_COPY.explainerTitle : LIVE_SHARE_COPY.chooserTitle}
             </p>
             {explainer.needed ? (

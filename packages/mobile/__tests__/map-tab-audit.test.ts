@@ -48,14 +48,15 @@ describe('OfflineMap audit source guards', () => {
 
   it('offline list shows stages and amenities, each opening the compass', () => {
     expect(src).toContain('listedStages.map(');
-    expect(src).toContain('listedAmenities.map(');
+    expect(src).toContain('amenityGroups');
+    expect(src).toContain('group.map(');
     expect(src).toContain('compassHref(pin.label, { latitude: pin.latitude, longitude: pin.longitude })');
     expect(src).toContain('<EmptyState');
   });
 
-  it('pursue bar is one live-region stop and opens the compass for every target', () => {
+  it('pursue bar is one stop that is not a live region and opens the compass for every target', () => {
     const bar = src.slice(src.indexOf('style={[styles.pursueBar'), src.indexOf('styles.pursueClose'));
-    expect(bar).toContain('accessibilityLiveRegion="polite"');
+    expect(bar).not.toContain('accessibilityLiveRegion');
     expect(bar).toContain('compassHref(liveTarget.label, liveTarget.coord)');
     expect(src).not.toMatch(/hitSlop=\{\{ top: 1[02]/);
   });
@@ -103,7 +104,7 @@ describe('map GPS watch lifecycle', () => {
   it('says a festival has no map once: the banner carries only download advice, the body note owns the message', () => {
     expect(src).not.toContain('noMapYet');
     expect(src).not.toContain('has no offline map');
-    expect(src).toContain('{loadFailed || remotePmtilesUrl ? (');
+    expect(src).toContain('{loadFailed || remotePmtilesUrl || !canRenderMap ? (');
     expect(src).toContain("This festival isn't mapped yet.");
   });
 });

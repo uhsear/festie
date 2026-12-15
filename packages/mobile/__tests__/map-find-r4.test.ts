@@ -1,0 +1,74 @@
+// Source-level guards for the design-sweep round 4 map and find-friend fixes (no RN renderer in mobile vitest).
+import { describe, expect, it } from 'vitest';
+import { read } from './read-source';
+
+const map = read('components/OfflineMap.tsx');
+const find = read('components/crew/CrewFindTab.tsx');
+const live = read('components/CrewLiveLocation.tsx');
+const compass = read('components/MeetingPointCompass.tsx');
+const compassScreen = read('app/compass.tsx');
+const doc = read('lib/mapDocument.ts');
+
+describe('R4 map and find-friend', () => {
+  it('names the Open map row by its visible text and keeps the rest in the hint', () => {
+    expect(find).toContain('accessibilityLabel="Open map"');
+    expect(find).toContain('accessibilityHint="Shows your crew and meeting points"');
+    expect(find).not.toContain('TouchableOpacity');
+  });
+
+  it('announces the pursue target once instead of re-reading every fix', () => {
+    expect(map).toContain('`Showing the way to ${pursueName}`');
+    expect(map).toContain('<Text style={styles.pursueLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>');
+  });
+
+  it('closes the place card and pursue bar on Android back and returns screen-reader focus', () => {
+    expect(map).toContain("BackHandler.addEventListener('hardwareBackPress'");
+    expect(map).toContain('AccessibilityInfo.setAccessibilityFocus(node)');
+    expect(map).toContain('onClose={closePlace}');
+  });
+
+  it('gives loading and failure states a role, and the armed toggle an aqua fill', () => {
+    expect(map).toContain('accessibilityRole="progressbar"');
+    expect(map).toContain("accessibilityRole={loadFailed ? 'alert' : undefined}");
+    const armed = map.slice(map.indexOf('  dropPinButtonActive: {'), map.indexOf('  dropPinText: {'));
+    expect(armed).not.toContain('coral');
+  });
+
+  it('starts the FAB label with its visible text', () => {
+    expect(map).toContain("'Add meeting point'");
+    expect(map).not.toContain('Add a meeting point on the map');
+  });
+
+  it('explains the list fallback when offline and has no unused OFFLINE_MAP_COPY import', () => {
+    expect(map).toContain('The map needs signal.');
+    expect(map).not.toContain('OFFLINE_MAP_COPY');
+    expect(map).not.toContain('Showing your saved meeting points');
+  });
+
+  it('shows distance instead of raw coordinates and headers for every fallback group', () => {
+    expect(map).not.toContain('toFixed(5)');
+    for (const h of ["header('SOS')", "header('Crew live')", "header('Meeting points')", "header('Amenities')"]) {
+      expect(map).toContain(h);
+    }
+  });
+
+  it('wraps the live-share banner and caps its text', () => {
+    expect(live).toContain("flexWrap: 'wrap'");
+    expect(live).toContain('<Text style={styles.bannerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>');
+  });
+
+  it('keeps map stage and zone labels at the 12px caption floor', () => {
+    const stageTag = doc.slice(doc.indexOf('.festie-stage-tag {'), doc.indexOf('.festie-amenity {'));
+    const zoneLabel = doc.slice(doc.indexOf('.festie-zone-label {'));
+    expect(stageTag).toContain('px(12)');
+    expect(zoneLabel.slice(0, 400)).toContain('px(12)');
+    expect(stageTag).not.toContain('px(10)');
+    expect(zoneLabel.slice(0, 400)).not.toContain('px(10)');
+  });
+
+  it('caps the compass display text and announces a target change', () => {
+    expect(compass).toContain("maxFontSizeMultiplier={typeScaleCap('display-lg')}");
+    expect(compass).toContain('accessibilityRole="progressbar"');
+    expect(compassScreen).toContain('`Pointing to ${c.label}`');
+  });
+});

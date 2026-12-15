@@ -114,6 +114,19 @@ describe('LiveLocationControls — share toggle', () => {
     expect(localStorage.getItem(SHARE_EXPLAINER_SEEN_KEY)).toBe('1');
   });
 
+  it('turns the switch on and moves focus to the chooser heading while the chooser is open', async () => {
+    const user = userEvent.setup();
+    render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
+    const sw = screen.getByRole('switch');
+    await user.click(sw);
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    const chooser = screen.getByTestId('live-share-chooser');
+    expect(chooser).toContainElement(document.activeElement as HTMLElement);
+    await user.click(sw);
+    expect(screen.queryByTestId('live-share-chooser')).not.toBeInTheDocument();
+    expect(sw).toHaveAttribute('aria-checked', 'false');
+  });
+
   it('lists durations in ascending order and marks the default without moving it', async () => {
     const user = userEvent.setup();
     render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);

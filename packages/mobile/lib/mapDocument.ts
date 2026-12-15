@@ -284,7 +284,7 @@ export function buildMapHtml(
       position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%);
       white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis;
       background: ${withAlpha(ui.bg, 0.82)}; color: ${ui.text};
-      font: 700 ${px(10)}/1.4 -apple-system, system-ui, sans-serif;
+      font: 700 ${px(12)}/1.4 -apple-system, system-ui, sans-serif;
       padding: 1px 6px; border-radius: 8px;
     }
     .festie-amenity {
@@ -307,7 +307,7 @@ export function buildMapHtml(
     .festie-zone-label {
       white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis;
       background: ${withAlpha(ui.bg, 0.7)}; color: ${ui.text};
-      font: 700 ${px(10)}/1.3 -apple-system, system-ui, sans-serif;
+      font: 700 ${px(12)}/1.3 -apple-system, system-ui, sans-serif;
       letter-spacing: 0.02em; text-transform: uppercase;
       padding: 2px 7px; border-radius: 8px; border: 1px solid ${ui.zoneBorder};
       pointer-events: none;

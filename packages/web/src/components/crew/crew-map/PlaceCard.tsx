@@ -49,7 +49,11 @@ export default function PlaceCard({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      // Escape inside another dialog closes that dialog, not this card.
+      const dialog = e.target instanceof Element ? e.target.closest('[role="dialog"], [aria-modal="true"]') : null;
+      if (dialog && dialog !== cardRef.current) return;
+      onClose();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -92,7 +96,9 @@ export default function PlaceCard({
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-text-primary">{place.name}</p>
+          <p className="line-clamp-2 break-words text-sm font-semibold text-text-primary" title={place.name}>
+            {place.name}
+          </p>
           <p className="text-xs text-text-secondary">{place.kindLabel}</p>
           {walkLine ? (
             <p className="text-xs text-text-secondary">{walkLine}</p>
