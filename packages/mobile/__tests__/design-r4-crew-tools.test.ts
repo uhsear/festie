@@ -31,10 +31,13 @@ describe('meeting points', () => {
 });
 
 describe('crew form fields', () => {
-  it('CrewPolls takes its outline from the shared TextField', () => {
-    expect(read('components/CrewPolls.tsx')).toContain('<TextField');
-  });
-  it.each(['CrewExpenses', 'CrewMeetingPoints', 'CrewRides', 'CrewPacking'])(
+  it.each(['CrewPolls', 'CrewExpenses', 'CrewPacking', 'CrewHomeBase', 'CrewPhotoLink'])(
+    '%s takes its outline from the shared TextField',
+    (name) => {
+      expect(read(`components/${name}.tsx`)).toContain('<TextField');
+    },
+  );
+  it.each(['CrewMeetingPoints', 'CrewRides'])(
     '%s outlines its inputs with border.input',
     (name) => {
       const src = read(`components/${name}.tsx`);

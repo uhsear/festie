@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, AccessibilityInfo } from 'react-native';
+import { View, Text, AccessibilityInfo } from 'react-native';
+import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore } from '@festie/shared/stores';
 import { formatTime, QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
@@ -8,6 +9,7 @@ import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { CONCEPT_IONICON } from '../lib/conceptIcons';
 import { parseHomeBaseTime } from '../lib/homeBaseTime';
 import Button from './Button';
+import TextField from './TextField';
 
 interface CrewHomeBaseProps {
   crewId: string;
@@ -36,7 +38,6 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
   const [planB, setPlanB] = useState(storedPlanB);
   const [saving, setSaving] = useState(false);
   const [timeError, setTimeError] = useState<string | null>(null);
-  const [focusedField, setFocusedField] = useState<'location' | 'time' | 'planB' | null>(null);
 
   // Keep the form in sync when the crew's stored values change underneath us.
   useEffect(() => {
@@ -97,7 +98,7 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
         <View style={styles.editHeader}>
           <Ionicons name={CONCEPT_IONICON.homeBase} size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.editTitle}>{COPY.homeBase.set}</Text>
-          <TouchableOpacity
+          <AppPressable
             onPress={() => setEditing(false)}
             style={styles.iconButton}
             activeOpacity={0.7}
@@ -105,24 +106,20 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
             accessibilityLabel="Cancel editing Home Base"
           >
             <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-          </TouchableOpacity>
+          </AppPressable>
         </View>
         <Text style={styles.hint}>{COPY.homeBase.hint}</Text>
-        <TextInput
-          style={[styles.input, focusedField === 'location' && styles.inputFocused]}
+        <TextField
+          style={styles.fieldFlush}
           placeholder="Where should the crew meet?"
-          placeholderTextColor={t.colors.text.placeholder}
           value={loc}
           onChangeText={setLoc}
           maxLength={200}
-          onFocus={() => setFocusedField('location')}
-          onBlur={() => setFocusedField((f) => (f === 'location' ? null : f))}
           accessibilityLabel="Home Base location"
         />
-        <TextInput
-          style={[styles.input, focusedField === 'time' && styles.inputFocused]}
+        <TextField
+          style={styles.fieldFlush}
           placeholder="Time (optional, e.g. 6:00 PM)"
-          placeholderTextColor={t.colors.text.placeholder}
           value={timeValue}
           onChangeText={(v) => {
             setTimeValue(v);
@@ -131,21 +128,16 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
           maxLength={100}
           returnKeyType="done"
           onSubmitEditing={handleSave}
-          onFocus={() => setFocusedField('time')}
-          onBlur={() => setFocusedField((f) => (f === 'time' ? null : f))}
           accessibilityLabel="Home Base time"
         />
-        <TextInput
-          style={[styles.input, focusedField === 'planB' && styles.inputFocused]}
+        <TextField
+          style={styles.fieldFlush}
           placeholder={COPY.homeBase.planBPlaceholder}
-          placeholderTextColor={t.colors.text.placeholder}
           value={planB}
           onChangeText={setPlanB}
           maxLength={140}
           returnKeyType="done"
           onSubmitEditing={handleSave}
-          onFocus={() => setFocusedField('planB')}
-          onBlur={() => setFocusedField((f) => (f === 'planB' ? null : f))}
           accessibilityLabel={COPY.homeBase.planBLabel}
         />
         {timeError ? (
@@ -203,7 +195,7 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
   }
 
   return (
-    <TouchableOpacity
+    <AppPressable
       style={[styles.card, hasHomeBase ? styles.cardSet : styles.cardEmpty]}
       onPress={() => setEditing(true)}
       activeOpacity={0.8}
@@ -211,7 +203,7 @@ export default function CrewHomeBase({ crewId, location, time, isOwner }: CrewHo
       accessibilityLabel={hasHomeBase ? `Home Base ${location}${timeDisplay ? ` at ${timeDisplay}` : ''}` : 'Set crew Home Base'}
     >
       {body}
-    </TouchableOpacity>
+    </AppPressable>
   );
 }
 
@@ -289,18 +281,5 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  input: {
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
+  fieldFlush: { marginBottom: 0 },
 }));

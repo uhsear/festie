@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ElementType } from 'react';
-import { View, Text, TextInput, Pressable, AccessibilityInfo, Alert, BackHandler } from 'react-native';
+import { View, Text, Pressable, AccessibilityInfo, Alert, BackHandler } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore } from '@festie/shared/stores';
@@ -26,6 +26,7 @@ import EmptyState from './EmptyState';
 import Button from './Button';
 import CrewSyncMarker from './CrewSyncMarker';
 import Avatar from './Avatar';
+import TextField from './TextField';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -74,7 +75,6 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
   const [label, setLabel] = useState('');
   const [createBusy, setCreateBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [focused, setFocused] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const [templateBusy, setTemplateBusy] = useState(false);
@@ -187,15 +187,12 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
             </AppPressable>
           </View>
           <Text style={styles.fieldLabel}>Item</Text>
-          <TextInput
-            style={[styles.input, focused && styles.inputFocused]}
+          <TextField
+            style={styles.fieldFlush}
             placeholder="Tent, cooler, sunscreen…"
-            placeholderTextColor={t.colors.text.placeholder}
             value={label}
             onChangeText={setLabel}
             maxLength={200}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
             returnKeyType="done"
             onSubmitEditing={handleCreate}
             accessibilityLabel="Packing item label"
@@ -301,8 +298,8 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
               <View style={styles.itemBody}>
                 {editingId === item.id ? (
                   <View style={styles.editRow}>
-                    <TextInput
-                      style={[styles.input, styles.editInput]}
+                    <TextField
+                      style={[styles.fieldFlush, styles.editInput]}
                       value={editText}
                       onChangeText={setEditText}
                       maxLength={200}
@@ -476,20 +473,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.primary,
     flex: 1,
   },
-  input: {
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
+  fieldFlush: { marginBottom: 0 },
   fieldLabel: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
