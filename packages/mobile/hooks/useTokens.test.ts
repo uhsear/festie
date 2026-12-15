@@ -11,6 +11,7 @@ vi.mock('@festie/shared/stores', () => ({
 }));
 vi.mock('react', () => ({ useMemo: (fn: () => unknown) => fn() }));
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   StyleSheet: { create: <T>(s: T) => s },
   useWindowDimensions: () => ({ fontScale: 1 }),
 }));
@@ -41,6 +42,12 @@ describe('useTokens — theme-aware tokens', () => {
     const { colors: _s, ...stage } = tokensForTheme('stage');
     const { colors: _d, ...daylight } = tokensForTheme('daylight');
     expect(daylight).toEqual(stage);
+  });
+});
+
+describe('minTarget', () => {
+  it('is the 44pt iOS touch target under the iOS platform stub', () => {
+    expect(useTokens().minTarget).toBe(44);
   });
 });
 

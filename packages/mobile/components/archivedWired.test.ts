@@ -12,6 +12,8 @@ const writeControls = [
   'components/SetPickMenu.ios.tsx',
   'components/SetPickMenu.android.tsx',
   'app/(tabs)/picks.tsx',
+  'components/CrewCheckIn.tsx',
+  'components/CrewStatus.tsx',
 ].map((file) => [file, readFileSync(join(__dirname, '..', file), 'utf8')] as const);
 const layout = readFileSync(join(__dirname, '..', 'app/_layout.tsx'), 'utf8');
 
