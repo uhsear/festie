@@ -88,6 +88,14 @@ describe('ManageTeam', () => {
     expect(screen.getByText('Waiting to join (2)')).toBeInTheDocument();
   });
 
+  it('says beside the Select that a failed role change left the role as it was', async () => {
+    mockPut.mockRejectedValue(new Error('boom'));
+    render();
+    await userEvent.selectOptions(await screen.findByLabelText('Role of Sam'), 'viewer');
+    expect(await screen.findByText('Role not changed. It is still Editor.')).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalled();
+  });
+
   it('adds a member through the members route', async () => {
     mockPost.mockResolvedValue({ kind: 'pending', role: 'editor', emailed: true });
     render();
