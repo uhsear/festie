@@ -1,4 +1,4 @@
-import { View, Text, ScrollView, TouchableOpacity, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Linking, Alert } from 'react-native';
 import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, GUEST_LEGAL_COPY } from '@festie/shared/constants';
@@ -25,14 +25,16 @@ const PREVIOUS_POLICY_PATH = '/privacy-previous.html';
 const OPERATOR_NAME = 'Asir Khan';
 const CONTACT_EMAIL = 'privacy@festie.us';
 const SERVICE_URL = 'https://festie.us';
-const DELETE_ACCOUNT_URL = 'https://festie.us/delete-account';
+const DELETE_ACCOUNT_PATH = '/delete-account';
 
 const openEmail = () => {
-  void Linking.openURL(`mailto:${CONTACT_EMAIL}`);
+  Linking.openURL(`mailto:${CONTACT_EMAIL}`).catch(() =>
+    Alert.alert(ACCOUNT_COPY.contactSupport, ACCOUNT_COPY.contactSupportNoMail(CONTACT_EMAIL)),
+  );
 };
 
 const openService = () => {
-  void Linking.openURL(SERVICE_URL);
+  Linking.openURL(SERVICE_URL).catch((err) => console.warn('privacy: open service failed', err));
 };
 
 interface Subsection {
@@ -589,15 +591,20 @@ export default function PrivacyScreen() {
       >
         <Text style={styles.effective}>
           Effective {EFFECTIVE_DATE}.{' '}
-          <Text
-            style={styles.effectiveLink}
-            accessibilityRole="link"
-            onPress={() => void openPage(PREVIOUS_POLICY_PATH)}
-          >
-            The previous policy
-          </Text>{' '}
-          applies until {EFFECTIVE_DATE}.
+          The previous policy applies until {EFFECTIVE_DATE}.
         </Text>
+        <TouchableOpacity
+          style={styles.linkRow}
+          onPress={() => void openPage(PREVIOUS_POLICY_PATH)}
+          activeOpacity={0.7}
+          accessibilityRole="link"
+          accessibilityLabel="Read the previous policy"
+          accessibilityHint="Opens in a browser sheet"
+        >
+          <Ionicons name="time-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
+          <Text style={styles.linkText}>Read the previous policy</Text>
+          <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
+        </TouchableOpacity>
         <View style={styles.contactCard}>
           <Text style={styles.sectionTitle} accessibilityRole="header">
             In short
@@ -656,10 +663,11 @@ export default function PrivacyScreen() {
             {section.title === 'Other documents' ? (
               <TouchableOpacity
                 style={styles.linkRow}
-                onPress={() => void Linking.openURL(DELETE_ACCOUNT_URL)}
+                onPress={() => void openPage(DELETE_ACCOUNT_PATH)}
                 activeOpacity={0.7}
                 accessibilityRole="link"
-                accessibilityLabel="Open the account deletion page"
+                accessibilityLabel="Delete your account"
+                accessibilityHint="Opens in a browser sheet"
               >
                 <Ionicons name="trash-outline" size={t.iconSize.action} color={t.colors.accent.aqua} />
                 <Text style={styles.linkText}>Delete your account</Text>
@@ -692,10 +700,6 @@ const useStyles = makeStyles((t) => ({
   effective: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
-  },
-  effectiveLink: {
-    textDecorationLine: 'underline',
-    color: t.colors.accent.aqua,
   },
   section: {
     gap: t.spacing[3],
