@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import CompareCell from './CompareCell';
 
 // CompareCell renders a <td>, so we need a <table> wrapper.
@@ -14,6 +14,27 @@ function renderInTable(ui: React.ReactElement) {
 }
 
 describe('CompareCell', () => {
+  it('draws the row divider on the cell', () => {
+    renderInTable(<CompareCell priority="must" />);
+    expect(screen.getByRole('cell')).toHaveClass('border-t');
+  });
+
+  it('moves focus to the pick pill after Add lands', () => {
+    const onAdd = vi.fn();
+    const { rerender } = renderInTable(<CompareCell priority={undefined} onAdd={onAdd} label="Add X" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add X' }));
+    rerender(
+      <table>
+        <tbody>
+          <tr>
+            <CompareCell priority="must" />
+          </tr>
+        </tbody>
+      </table>,
+    );
+    expect(screen.getByText('Must')).toHaveFocus();
+  });
+
   it('renders "Must" label for must priority', () => {
     renderInTable(<CompareCell priority="must" />);
     expect(screen.getByText('Must')).toBeInTheDocument();

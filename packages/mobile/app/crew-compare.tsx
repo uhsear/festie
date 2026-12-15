@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
@@ -55,6 +55,8 @@ export default function CrewCompareScreen() {
   const { getDays, getStageColor, getStageName } = useFestival();
 
   const days = useMemo(() => getDays(), [getDays]);
+  // The column headers sit in a sticky row; the grid's horizontal scroll drives them.
+  const headerScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   // A failed refresh keeps a grid that already loaded; only an empty grid gets the full-screen error.
   useEffect(() => {
@@ -272,7 +274,7 @@ export default function CrewCompareScreen() {
         // Refreshable empty state (F41): a crewmate's picks may still be syncing,
         // so let the user pull to re-fetch without leaving the screen.
         <ScrollView
-          contentContainerStyle={styles.growFill}
+          contentContainerStyle={[styles.growFill, { paddingBottom: Math.max(t.spacing[4], insets.bottom + t.spacing[2]) }]}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -303,28 +305,48 @@ export default function CrewCompareScreen() {
               colors={[t.colors.accent.aqua]}
             />
           }
+          // Child 1 is the column header row; it pins while the sets scroll.
+          stickyHeaderIndices={[1]}
           contentContainerStyle={{
             paddingBottom: Math.max(t.spacing[4], insets.bottom + t.spacing[2]),
           }}
         >
           {listHeader}
+          <View style={styles.stickyHeader}>
+            <View style={[styles.rowHeaderCell, styles.cornerCell, styles.cornerPad]}>
+              <Text style={styles.cornerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                Set
+              </Text>
+            </View>
+            <ScrollView
+              ref={headerScrollRef}
+              horizontal
+              scrollEnabled={false}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.gridScroll}
+            >
+              <View style={styles.headerRow}>
+                {columns.map((col) => (
+                  <View key={col.profileId} style={styles.colHeader}>
+                    <Avatar name={col.name} size="xs" />
+                    <Text style={styles.colHeaderText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      {col.isMe ? 'You' : col.name}
+                    </Text>
+                    <View style={[styles.colBar, { backgroundColor: col.color }]} />
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
           <View style={styles.gridWrap}>
             <View style={styles.pinnedColumn}>
-              <View style={[styles.rowHeaderCell, styles.cornerCell]}>
-                <Text style={styles.cornerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  Set
-                </Text>
-              </View>
-              {rows.map(({ set, picks: rowPicks, pickers: pickedBy }) => {
+              {rows.map(({ set, pickers: pickedBy }) => {
                 const name = artistDisplayName(set, currentFestival?.b2bSeparator);
                 const stageName = getStageName(set.stageId);
                 const stageColor = ensureStageTextContrast(
                   safeStageColor(getStageColor(set.stageId), t.colors.text.muted),
                   t.colors.bg.primary,
                 );
-                const pickedNames = columns
-                  .filter((c) => rowPicks[c.profileId])
-                  .map((c) => (c.isMe ? 'You' : c.name));
                 const timeRange = set.startTime
                   ? set.endTime
                     ? `${formatTime(set.startTime)} – ${formatTime(set.endTime)}`
@@ -337,7 +359,8 @@ export default function CrewCompareScreen() {
                     onPress={() => router.push(`/set/${set.id}`)}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    accessibilityLabel={`Open ${name}. ${pickedBy} of ${columns.length} picked${pickedNames.length ? `: ${pickedNames.join(', ')}` : ''}`}
+                    // Each pick cell names its member, so the row label only counts.
+                    accessibilityLabel={`Open ${name}. ${pickedBy} of ${columns.length} picked`}
                     {...artistOpenActions(set, currentFestival?.b2bSeparator)}
                   >
                     <View style={styles.rowHeaderText}>
@@ -366,20 +389,14 @@ export default function CrewCompareScreen() {
                 );
               })}
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.gridScroll}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator
+              contentContainerStyle={styles.gridScroll}
+              scrollEventThrottle={16}
+              onScroll={(e) => headerScrollRef.current?.scrollTo({ x: e.nativeEvent.contentOffset.x, animated: false })}
+            >
               <View>
-                {/* Column headers */}
-                <View style={styles.headerRow}>
-                  {columns.map((col) => (
-                    <View key={col.profileId} style={styles.colHeader}>
-                      <Avatar name={col.name} size="xs" />
-                      <Text style={styles.colHeaderText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                        {col.isMe ? 'You' : col.name}
-                      </Text>
-                      <View style={[styles.colBar, { backgroundColor: col.color }]} />
-                    </View>
-                  ))}
-                </View>
                 {rows.map(({ set, picks, topPriority }) => (
                   <View key={set.id} style={[styles.gridRow, styles.gridRowHeight]}>
                     {columns.map((col) => {
@@ -423,21 +440,26 @@ export default function CrewCompareScreen() {
                               style={[
                                 styles.pill,
                                 {
+                                  // Filled coral is reserved for SOS, so Must is a coral outline (as on web).
                                   backgroundColor:
                                     p === 'must'
-                                      ? t.colors.priority.must
+                                      ? 'transparent'
                                       : p === 'want-to-see'
                                         ? t.colors.priority.want
                                         : t.colors.priority.maybe,
+                                  borderColor: p === 'must' ? t.colors.priority.must : 'transparent',
                                 },
                               ]}
                             >
                               <Ionicons
                                 name={priorityIconName(p)}
                                 size={t.iconSize.xs}
-                                color={t.colors.text.onLightAccent}
+                                color={p === 'must' ? t.colors.priority.must : t.colors.text.onLightAccent}
                               />
-                              <Text style={styles.pillText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                              <Text
+                                style={[styles.pillText, p === 'must' && { color: t.colors.text.primary }]}
+                                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                              >
                                 {PRIORITY_LABEL[p]}
                               </Text>
                             </View>
@@ -577,6 +599,13 @@ const useStyles = makeStyles((t) => ({
   gridScroll: {
     paddingRight: t.spacing[4],
   },
+  stickyHeader: {
+    flexDirection: 'row',
+    backgroundColor: t.colors.bg.primary,
+  },
+  cornerPad: {
+    marginLeft: t.spacing[4],
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -639,6 +668,8 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[1],
     borderRadius: t.radii.pill,
     minWidth: 52,
+    borderWidth: 1,
+    borderColor: 'transparent',
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'center',

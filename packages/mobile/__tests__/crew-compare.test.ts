@@ -75,3 +75,17 @@ describe('crew compare design sweep round 2', () => {
     expect(src).toContain('accessible={!!p}');
   });
 });
+
+describe('crew compare design round 3', () => {
+  it('pins the column header row and drives it from the grid scroll', () => {
+    const src = read('app/crew-compare.tsx');
+    expect(src).toContain('stickyHeaderIndices={[1]}');
+    expect(src).toContain('headerScrollRef.current?.scrollTo');
+  });
+  it('draws Must as an outline, not a coral fill', () => {
+    expect(read('app/crew-compare.tsx')).toMatch(/p === 'must'\s+\? 'transparent'/);
+  });
+  it('does not repeat each picker in the row label', () => {
+    expect(read('app/crew-compare.tsx')).not.toContain('pickedNames');
+  });
+});
