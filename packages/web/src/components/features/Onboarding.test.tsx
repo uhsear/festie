@@ -201,4 +201,14 @@ describe('Onboarding sequencing', () => {
     expect(document.activeElement).toBe(card);
     expect(card).toHaveAccessibleName('Going with friends?');
   });
+
+  it('caps the card height and scrolls the body so Next and Skip stay reachable', () => {
+    render(<Onboarding />);
+    const dialog = screen.getByRole('dialog');
+    const card = dialog.querySelector<HTMLElement>('[data-focus-sink]')!;
+    expect(dialog).toHaveClass('overflow-y-auto');
+    expect(card).toHaveClass('max-h-[calc(100dvh-2rem)]');
+    expect(card.querySelector('.overflow-y-auto')).toContainElement(screen.getByRole('heading', { level: 2 }));
+    expect(card.querySelector('.overflow-y-auto')).not.toContainElement(screen.getByRole('button', { name: 'Next' }));
+  });
 });

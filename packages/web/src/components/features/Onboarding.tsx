@@ -126,10 +126,17 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
     const next = nextIntroStep(steps, stepKey);
     if (next) {
       setStepKey(next);
-      // The focused Next button may unmount on the last step; the card keeps focus inside the dialog.
-      cardRef.current?.focus();
     }
   }, [advancing, stepKey, steps, selectedId, currentFestival?.id, selectFestival, toastError]);
+
+  // Focus the card after the step renders, so its label already names the new step.
+  // The focused Next button may unmount on the last step; the card keeps focus inside the dialog.
+  const shownStepRef = useRef(stepKey);
+  useEffect(() => {
+    if (shownStepRef.current === stepKey) return;
+    shownStepRef.current = stepKey;
+    cardRef.current?.focus();
+  }, [stepKey]);
 
   const handleCrewChoice = (choice: IntroCrewChoice) => {
     const { start, needsAccount } = introCrewAction(choice, !!user);
@@ -150,7 +157,7 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
 
   return (
     <div
-      className="fixed inset-0 flex items-center justify-center p-4"
+      className="fixed inset-0 flex overflow-y-auto p-4"
       style={{ zIndex: 'var(--z-modal)' }}
       role="dialog"
       aria-modal="true"
@@ -167,8 +174,8 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
         aria-label={stepTitle}
         data-focus-sink
         className={cn(
-          'relative w-full max-w-sm rounded-2xl border border-border-light',
-          'bg-bg-primary shadow-2xl p-6 flex flex-col items-center text-center',
+          'relative my-auto mx-auto w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-hidden rounded-2xl border border-border-light',
+          'bg-bg-primary shadow-2xl flex flex-col items-center text-center',
         )}
       >
         {/* Close button */}
@@ -176,6 +183,8 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
           <IconButton icon={<X className="w-5 h-5" />} label="Dismiss onboarding" onClick={dismiss} />
         </div>
 
+        {/* Scrolls on short viewports or large text; the actions row below stays visible. */}
+        <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto p-6 pb-0">
         {/* Step visual: the scripted lineup on the plan slide, a glyph on the others. */}
         {stepKey === 'plan' ? (
           <div className="mt-6 mb-4 flex w-full justify-center">
@@ -271,7 +280,10 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
           </>
         )}
 
+        </div>
+
         {/* Step indicators */}
+        <div className="flex w-full shrink-0 flex-col items-center p-6 pt-4">
         <div
           className="flex items-center gap-2 mb-6"
           role="progressbar"
@@ -305,6 +317,7 @@ export default function Onboarding({ suspended = false }: OnboardingProps) {
               </span>
             </Button>
           )}
+        </div>
         </div>
       </div>
     </div>
