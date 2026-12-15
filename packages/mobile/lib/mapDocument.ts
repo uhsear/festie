@@ -246,7 +246,7 @@ export function buildMapHtml(
     .festie-chip {
       position: absolute; top: 28px; left: 50%; transform: translateX(-50%);
       white-space: nowrap; background: ${withAlpha(ui.bg, 0.9)}; color: ${ui.chipText};
-      font: 600 ${px(10)} -apple-system, system-ui, sans-serif;
+      font: 600 ${px(12)} -apple-system, system-ui, sans-serif;
       padding: 1px 6px; border-radius: 8px; border: 1px solid ${ui.chipBorder};
     }
     /* Phase 4C: direction-of-travel caret pinned above the avatar, rotated inline

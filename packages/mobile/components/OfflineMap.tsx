@@ -59,6 +59,7 @@ import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, Amenity
 import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
 import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
 import { colors, elevation } from '@festie/shared/tokens';
+import { useAnnounceIos } from '../hooks/useAnnounce';
 import { useTokens, makeStyles, typeStyle, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import AppPressable from './AppPressable';
@@ -297,6 +298,8 @@ export default function OfflineMap({
   // that coord (replaces the unreliable long-press/contextmenu gesture). The
   // WebView confirms the actual on/off state back via the 'placement' message.
   const [placing, setPlacing] = useState(false);
+  // Chip bar geometry, to show a "more chips" cue while some sit off-screen.
+  const [chipBar, setChipBar] = useState({ viewW: 0, contentW: 0, x: 0 });
 
   // ── Pursue / filter / nearest state (Phase 2B) ─────────────────────────────
   // The user's own GPS fix (expo-location watch), powering pursuit + nearest-X.
@@ -731,19 +734,6 @@ export default function OfflineMap({
     setPursue(null);
     returnFocusToMap();
   }, [returnFocusToMap]);
-  // Android back closes the place card, then the pursue bar, before it leaves the tab.
-  const overlayOpen = !!place || pursue !== null;
-  useFocusEffect(
-    useCallback(() => {
-      if (!overlayOpen) return undefined;
-      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (place) closePlace();
-        else closePursue();
-        return true;
-      });
-      return () => sub.remove();
-    }, [overlayOpen, place, closePlace, closePursue]),
-  );
   const toggleAmenity = useCallback((type: AmenityType) => {
     setHiddenAmenities((prev) => {
       const next = new Set(prev);
@@ -1296,6 +1286,21 @@ export default function OfflineMap({
     );
   }, [phase, placing]);
 
+  // Android back cancels placement, then closes the place card, then the pursue bar, before it leaves the tab.
+  const overlayOpen = placing || !!place || pursue !== null;
+  useFocusEffect(
+    useCallback(() => {
+      if (!overlayOpen) return undefined;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (placing) togglePlacement();
+        else if (place) closePlace();
+        else closePursue();
+        return true;
+      });
+      return () => sub.remove();
+    }, [overlayOpen, placing, place, togglePlacement, closePlace, closePursue]),
+  );
+
   // "Find me": fly to the fix the shared watch already holds. With none yet, start
   // the watch and finish the tap when the first fix lands; denied or unavailable
   // shows the same location notice (with Try again) as Nearest.
@@ -1363,12 +1368,59 @@ export default function OfflineMap({
 
   const loadFailed = canRenderMap && phase === 'fallback' && hasAnythingToPlot;
 
+  // Amenity rows grouped by category, built once per list change (not on every GPS tick).
+  // The nearest-first order inside each group and between groups holds.
+  const amenityGroups = useMemo(() => {
+    const groups = new Map<string, Pin[]>();
+    for (const pin of listedAmenities) {
+      const key = pin.amenityType ? humanizeAmenityType(pin.amenityType) : 'Other';
+      const group = groups.get(key);
+      if (group) group.push(pin);
+      else groups.set(key, [pin]);
+    }
+    return groups;
+  }, [listedAmenities]);
+
+  // Say only what is true for THIS festival: the control that starts a download lives on
+  // Schedule, Map and My Picks (there is nothing to fetch once you are offline).
+  const fallbackBanner =
+    phase !== 'fallback' || !(loadFailed || remotePmtilesUrl || !canRenderMap)
+      ? null
+      : loadFailed
+        ? `The map didn't load. ${FALLBACK_LIST_NOTE}`
+        : remotePmtilesUrl
+          ? `Download this festival from the Schedule or Map screen while you still have signal to use the map offline. ${FALLBACK_LIST_NOTE}`
+          : `The map needs signal. ${FALLBACK_LIST_NOTE}`;
+  const locationRefused = geoState === 'denied' || geoState === 'unavailable';
+  // The map's top-slot notice; null whenever another card owns the slot.
+  const noticeBody =
+    interactive &&
+    !liveTarget &&
+    !peerGoneName &&
+    !place &&
+    (nearestNotice || pendingNearest || pendingRecenter || farNoticeM !== null)
+      ? nearestNotice
+        ? nearestMissingCopy(nearestNotice.type)
+        : locationRefused
+          ? locationPromptCopy(geoState)
+          : pendingNearest || pendingRecenter
+            ? locationPromptCopy('locating')
+            : farFromFestivalCopy(farNoticeM ?? 0, festival?.name)
+      : null;
+  // accessibilityLiveRegion is Android-only, so VoiceOver hears these through announcements.
+  useAnnounceIos(phase === 'loading' ? 'Loading map' : null);
+  useAnnounceIos(fallbackBanner);
+  useAnnounceIos(peerGoneName ? FIND_FRIEND_COPY.peerGoneTitle(peerGoneName) : null);
+  useAnnounceIos(noticeBody === locationPromptCopy('locating') ? null : noticeBody);
+  useAnnounceIos(phase === 'fallback' && locationRefused ? locationPromptCopy(geoState) : null);
+
   // ── Fallback list (offline-honest) ─────────────────────────────────────────
   if (phase === 'fallback') {
     const coorded = pins;
     const livePeerPins = livePins.filter((p) => p.kind === 'peer');
     const hasAny = coorded.length > 0 || uncoordedPoints.length > 0 || livePins.length > 0;
     const unmapped = !hasStages && !hasAmenities;
+    const hasPlaces = coorded.length + livePeerPins.length + listedStages.length + listedAmenities.length > 0;
     // A distance reads better than 5-decimal coordinates; with no fix the row shows no position line.
     const awayFrom = (c: Coord) => {
       if (!selfCoord) return null;
@@ -1380,12 +1432,6 @@ export default function OfflineMap({
         {label}
       </Text>
     );
-    // Group amenities by category; the nearest-first order inside each group and between groups holds.
-    const amenityGroups = new Map<string, Pin[]>();
-    for (const pin of listedAmenities) {
-      const key = pin.amenityType ? humanizeAmenityType(pin.amenityType) : 'Other';
-      amenityGroups.set(key, [...(amenityGroups.get(key) ?? []), pin]);
-    }
     // Stage and amenity rows open the offline compass at the pin, like meeting-point rows.
     const placeRow = (pin: Pin, sub: string | undefined, leading: ReactNode) => {
       const detail = [sub, awayFrom(pin)].filter(Boolean).join(' · ');
@@ -1411,21 +1457,50 @@ export default function OfflineMap({
       <ScrollView style={styles.screen} contentContainerStyle={[styles.fallbackContent, { paddingBottom: bottomPad + bottomInset }]}>
         {/* The banner carries offline-download advice only. A festival with no map archive says so once,
             in the "isn't mapped yet" note below. */}
-        {loadFailed || remotePmtilesUrl || !canRenderMap ? (
+        {fallbackBanner ? (
           <View style={styles.banner} accessibilityRole={loadFailed ? 'alert' : undefined} accessibilityLiveRegion="polite">
             <Ionicons name="cloud-offline-outline" size={iconSize.action} color={t.colors.accent.amber} />
-            {/* Say only what is true for THIS festival: the control that starts a download lives on
-                Schedule, Map and My Picks (there is nothing to fetch once you are offline). */}
-            <Text style={styles.bannerText}>
-              {loadFailed
-                ? `The map didn't load. ${FALLBACK_LIST_NOTE}`
-                : remotePmtilesUrl
-                  ? `Download this festival from the Schedule or Map screen while you still have signal to use the map offline. ${FALLBACK_LIST_NOTE}`
-                  : `The map needs signal. ${FALLBACK_LIST_NOTE}`}
-            </Text>
+            <Text style={styles.bannerText}>{fallbackBanner}</Text>
             {loadFailed ? (
               <Button label="Retry map" size="sm" variant="secondary" onPress={retryMap} maxFontSizeMultiplier={MAX_FONT_SCALE} />
             ) : null}
+          </View>
+        ) : null}
+
+        {/* Distances need a fix, and nothing else on this list asks for one. */}
+        {!selfCoord && hasPlaces ? (
+          <View style={styles.locateBlock}>
+            {geoState === 'locating' ? (
+              <View style={styles.locateRow} accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite">
+                <ActivityIndicator color={t.colors.accent.aqua} />
+                <Text style={styles.rowSub} maxFontSizeMultiplier={MAX_FONT_SCALE}>{locationPromptCopy('locating')}</Text>
+              </View>
+            ) : (
+              <>
+                {locationRefused ? (
+                  <Text style={styles.rowSub} accessibilityRole="alert" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    {locationPromptCopy(geoState)}
+                  </Text>
+                ) : null}
+                <Button
+                  label="Show distances"
+                  size="sm"
+                  variant="secondary"
+                  icon="locate-outline"
+                  onPress={locate}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                />
+                {geoState === 'denied' ? (
+                  <Button
+                    label={LIVE_SHARE_COPY.openSettings}
+                    size="sm"
+                    variant="secondary"
+                    onPress={openLocationSettings}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  />
+                ) : null}
+              </>
+            )}
           </View>
         ) : null}
 
@@ -1651,7 +1726,7 @@ export default function OfflineMap({
               <Ionicons
                 name={placing ? 'close' : 'add-circle-outline'}
                 size={t.iconSize.sm}
-                color={placing ? t.colors.text.onAccent : t.colors.accent.aqua}
+                color={placing ? t.colors.text.onLightAccent : t.colors.accent.aqua}
               />
               <Text
                 style={[styles.dropPinText, placing ? styles.dropPinTextActive : null]}
@@ -1688,6 +1763,10 @@ export default function OfflineMap({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.chipRow}
                 keyboardShouldPersistTaps="handled"
+                onLayout={(e) => setChipBar((b) => ({ ...b, viewW: e.nativeEvent.layout.width }))}
+                onContentSizeChange={(w) => setChipBar((b) => ({ ...b, contentW: w }))}
+                onScroll={(e) => setChipBar((b) => ({ ...b, x: e.nativeEvent.contentOffset.x }))}
+                scrollEventThrottle={64}
               >
                 {/* All three show whenever any amenity is mapped, so a miss can say so. */}
                 {NEAREST_AMENITY_TYPES.map((type) => {
@@ -1723,7 +1802,7 @@ export default function OfflineMap({
                       activeOpacity={0.85}
                       accessibilityRole="button"
                       accessibilityState={{ selected: on }}
-                      accessibilityLabel={`${on ? 'Hide' : 'Show'} ${name}`}
+                      accessibilityLabel={`Show ${name} on map`}
                     >
                       <Text
                         style={[styles.chipGlyph, on ? null : styles.chipGlyphOff]}
@@ -1741,6 +1820,12 @@ export default function OfflineMap({
                   );
                 })}
               </ScrollView>
+              {chipBar.contentW > chipBar.viewW + chipBar.x + 8 ? (
+                // Overflow cue: more chips sit off-screen to the right.
+                <View style={styles.chipMore} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                  <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
+                </View>
+              ) : null}
             </View>
           ) : null}
 
@@ -1866,20 +1951,10 @@ export default function OfflineMap({
                 <View style={styles.noticeRow}>
                   <Text
                     style={[styles.noticeText, styles.noticeBody]}
-                    accessibilityRole={
-                      nearestNotice || geoState === 'denied' || geoState === 'unavailable' || farNoticeM !== null
-                        ? 'alert'
-                        : 'text'
-                    }
+                    accessibilityRole={nearestNotice || locationRefused || farNoticeM !== null ? 'alert' : 'text'}
                     maxFontSizeMultiplier={MAX_FONT_SCALE}
                   >
-                    {nearestNotice
-                      ? nearestMissingCopy(nearestNotice.type)
-                      : geoState === 'denied' || geoState === 'unavailable'
-                        ? locationPromptCopy(geoState)
-                        : pendingNearest || pendingRecenter
-                          ? locationPromptCopy('locating')
-                          : farFromFestivalCopy(farNoticeM ?? 0, festival?.name)}
+                    {noticeBody}
                   </Text>
                   <AppPressable
                     onPress={() => {
@@ -2091,6 +2166,19 @@ const useStyles = makeStyles((t) => ({
     left: 0,
     right: 0,
   },
+  chipMore: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: t.colors.bg.secondary,
+    opacity: 0.92,
+    borderTopLeftRadius: t.radii.pill,
+    borderBottomLeftRadius: t.radii.pill,
+  },
   chipRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2187,7 +2275,17 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.accent.aqua,
   },
   dropPinTextActive: {
-    color: t.colors.text.onAccent,
+    // Ink for a filled aqua surface: onAccent (white) is under 3:1 on the Stage theme's aqua.
+    color: t.colors.text.onLightAccent,
+  },
+  locateBlock: {
+    alignItems: 'flex-start',
+    gap: t.spacing[2],
+  },
+  locateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
   },
   fallbackContent: {
     padding: t.spacing[4],

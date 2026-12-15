@@ -169,9 +169,10 @@ export default function CompassScreen() {
                     ) : (
                       <Ionicons name="location-outline" size={iconSize.md} color={t.colors.text.secondary} />
                     )}
-                    <Text style={styles.chipLabel} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                       {c.label}
                     </Text>
+                    {selected ? <Ionicons name="checkmark-circle" size={iconSize.md} color={t.colors.accent.aqua} /> : null}
                   </AppPressable>
                 );
               })}
@@ -241,8 +242,13 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
   },
+  // Not colour alone: a check icon (in the row), a heavier label and a 2px border mark the active target.
   chipSelected: {
+    borderWidth: 2,
     borderColor: t.colors.accent.aqua,
+  },
+  chipLabelSelected: {
+    ...typeStyle('body', 700),
   },
   chipLabel: {
     ...typeStyle('body'),

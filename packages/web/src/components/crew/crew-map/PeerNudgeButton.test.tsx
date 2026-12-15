@@ -36,6 +36,13 @@ describe('PeerNudgeButton', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button'));
     });
-    expect(screen.getByRole('status').textContent).toBe(FIND_FRIEND_COPY.nudgeLimited('Ana'));
+    expect(screen.getByRole('alert').textContent).toBe(FIND_FRIEND_COPY.nudgeLimited('Ana'));
+  });
+
+  it('prints the privacy hint as visible text and ties it to the button', () => {
+    render(<PeerNudgeButton crewId="c1" userId="u1" name="Ana" />);
+    const hint = screen.getByText(FIND_FRIEND_COPY.nudgeHint('Ana'));
+    expect(screen.getByRole('button').getAttribute('aria-describedby')).toBe(hint.id);
+    expect(screen.getByRole('button').getAttribute('title')).toBeNull();
   });
 });

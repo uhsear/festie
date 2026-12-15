@@ -104,7 +104,8 @@ describe('Compass states', () => {
   it('denied card has Open Settings and Try again', () => {
     const denied = between(src, "phase === 'denied'", "phase === 'no-fix'");
     expect(denied).toContain('LIVE_SHARE_COPY.openSettings');
-    expect(denied).toContain('Linking.openSettings()');
+    expect(denied).toContain('openLocationSettings');
+    expect(src).toContain('void Linking.openSettings()');
     expect(denied).toContain('setRetry((n) => n + 1)');
   });
 
