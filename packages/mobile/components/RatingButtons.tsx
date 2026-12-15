@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { AccessibilityInfo, View, Text, TextInput } from 'react-native';
+import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { clearSetRating, fetchFestivalRatings, mapErrorToUserMessage, rateSet } from '@festie/shared/services';
 import { RATING_SCALE_DATA, ratingCaption } from '@festie/shared/constants';
@@ -265,7 +266,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
                 onSubmitEditing={saveMemory}
               />
               <View style={styles.memoryActions}>
-                <TouchableOpacity
+                <AppPressable
                   onPress={saveMemory}
                   disabled={memoryBusy}
                   accessibilityRole="button"
@@ -274,8 +275,8 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
                   style={styles.memoryAction}
                 >
                   <Text style={styles.memoryLink} maxFontSizeMultiplier={MAX_FONT_SCALE}>Save</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                </AppPressable>
+                <AppPressable
                   onPress={() => {
                     setEditing(false);
                     setMemoryError(null);
@@ -286,7 +287,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
                   style={styles.memoryAction}
                 >
                   <Text style={styles.memoryCancel} maxFontSizeMultiplier={MAX_FONT_SCALE}>Cancel</Text>
-                </TouchableOpacity>
+                </AppPressable>
               </View>
             </>
           ) : (
@@ -296,7 +297,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
                   {`“${note}”`}
                 </Text>
               ) : null}
-              <TouchableOpacity
+              <AppPressable
                 onPress={() => {
                   setDraft(note);
                   setEditing(true);
@@ -309,7 +310,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
                 <Text style={styles.memoryLink} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {note ? 'Edit' : 'Add a memory'}
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
             </View>
           )}
           {memoryError ? (

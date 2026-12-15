@@ -34,6 +34,7 @@ import LiveBadge from './LiveBadge';
 import Button from '../ui/Button';
 import ReportSetDialog from './ReportSetDialog';
 import { CHIP_TINT_ALPHA, inactiveChipTextColor } from '../ui/StageBadge';
+import SectionLabel from './SectionLabel';
 
 interface DetailPanelProps {
   set: FestivalSet;
@@ -75,6 +76,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
     others,
     crewNotes,
     whoTitle,
+    whoTotal,
     savePick,
     saveReminder,
     getMyPick,
@@ -221,9 +223,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
   const ratingBlock =
     currentProfile && currentFestival && hasSetStarted(set, currentFestival, festivalDays) ? (
       <div className="mx-0 text-center">
-        <h2 className="m-0 mb-2 text-[length:var(--font-size-12)] font-normal uppercase tracking-wide text-text-muted">
-          Rate this set
-        </h2>
+        <SectionLabel as="h2">Rate this set</SectionLabel>
         <RatingButtons setId={set.id} festivalId={currentFestival.id} showCaption={false} />
       </div>
     ) : null;
@@ -461,6 +461,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
               title={whoTitle}
               others={others}
               crewNotes={crewNotes}
+              total={whoTotal}
               canViewAs={viewAs.canView}
               onViewAs={handleViewAs}
             />

@@ -20,11 +20,11 @@ describe('colour roles (DP-29)', () => {
     expect(src).not.toContain('accent.coral');
   });
 
-  it('the set sheet shows a neighbour pick with the shared priority colour, glyph and short label', () => {
+  it('the set sheet shows a neighbour pick with the shared priority colour, glyph and full label', () => {
     const src = read('components/SetContextSection.tsx');
     expect(src).toContain('priorityColor(t, pick)');
     expect(src).toContain('priorityIconName(pick)');
-    expect(src).toContain('PRIORITY_SYMBOLS[pick].short');
+    expect(src).toContain('PRIORITY_LABELS[pick]');
     expect(src).not.toContain('accent.aqua');
   });
 

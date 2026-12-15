@@ -87,7 +87,7 @@ export const useStyles = makeStyles((t) => ({
     color: t.colors.text.muted,
   },
   time: {
-    ...typeStyle('body'),
+    ...typeStyle('body', undefined, { tabular: true }),
     color: t.colors.text.secondary,
   },
   moved: {
@@ -226,6 +226,13 @@ export const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.overlay[3],
     borderWidth: 1,
     borderColor: t.colors.border.light,
+  },
+  // Locked controls (archived festival, save in flight) wear the token pair, never an opacity.
+  controlLocked: {
+    backgroundColor: t.colors.bg.disabled,
+  },
+  controlLockedText: {
+    color: t.colors.text.disabled,
   },
   priorityText: {
     // Bumped from the 10px micro role to 12px (caption) for legibility — the

@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { usePicks, useSetContext } from '@festie/shared/hooks';
-import { COPY, PRIORITY_LABELS, PRIORITY_SYMBOLS } from '@festie/shared/constants';
+import { COPY, PRIORITY_LABELS } from '@festie/shared/constants';
 import { artistDisplayName } from '@festie/shared/utils';
 import type { SetContextEntry } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
@@ -56,7 +56,7 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
           <View style={styles.pickChip}>
             <Ionicons name={priorityIconName(pick)} size={t.iconSize.xs} color={priorityColor(t, pick)} />
             <Text style={[styles.pick, { color: priorityColor(t, pick) }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {PRIORITY_SYMBOLS[pick].short}
+              {PRIORITY_LABELS[pick]}
             </Text>
           </View>
         ) : null}
@@ -106,7 +106,7 @@ const useStyles = makeStyles((t) => ({
   rowText: { flex: 1 },
   artist: { ...typeStyle('body', 600), color: t.colors.text.primary },
   lead: { ...typeStyle('body'), color: t.colors.text.muted },
-  meta: { ...typeStyle('caption'), color: t.colors.text.muted },
+  meta: { ...typeStyle('caption', undefined, { tabular: true }), color: t.colors.text.muted },
   pickChip: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1] },
   pick: { ...typeStyle('caption') },
   seeAll: { ...typeStyle('label'), color: t.colors.text.secondary },

@@ -58,6 +58,7 @@ import {
   stageCoord,
   getAvatarColor,
   viewAsButtonLabel,
+  whoGoingEmptyLine,
   setDetailStageName,
   nativeSharePayload,
   whoGoingTitle,
@@ -334,6 +335,11 @@ export default function SetDetailScreen() {
         note: p.notes['crew:' + set.id]!,
       }));
   }, [allProfiles, currentProfile?.id, set]);
+  const whoEmptyLine = whoGoingEmptyLine({
+    going: othersList.length,
+    notes: crewNotes.length,
+    total: activeCrew ? 0 : othersTotal,
+  });
 
   // ---- Notes (debounced save; flushed on unmount so closing the sheet keeps the text). ----
   const personal = useDebouncedNote({
@@ -475,7 +481,7 @@ export default function SetDetailScreen() {
             ? 'Set reminders are turned off in More.'
             : null;
   useAnnounce(deliveryMessage);
-  useAnnounce(reminderFailed ? 'Reminder not saved.' : null);
+  useAnnounce(reminderFailed ? SET_SHEET_COPY.status.reminderNotSaved : null);
 
   // Clash-prompt clear — demote one side of a clash to null, with an undo
   // toast. The write is offline-queued, so resolving a clash works on dead signal.
@@ -550,7 +556,7 @@ export default function SetDetailScreen() {
           icon="alert-circle-outline"
           title={SET_SHEET_COPY.setLink.gone.title}
           message={SET_SHEET_COPY.setLink.gone.message}
-          action={{ label: 'Back to schedule', onPress: dismiss }}
+          action={{ label: SET_SHEET_COPY.setLink.back, onPress: dismiss }}
         />
       </View>
     );
@@ -563,7 +569,7 @@ export default function SetDetailScreen() {
         <Text style={styles.sectionLabel} accessibilityRole="header">
           Rate this set
         </Text>
-        <RatingButtons setId={set.id} festivalId={currentFestival.id} />
+        <RatingButtons setId={set.id} festivalId={currentFestival.id} showCaption={false} />
       </View>
     ) : null;
   const ended = status?.status === 'past';
@@ -675,7 +681,7 @@ export default function SetDetailScreen() {
                 return (
                   <PressableScale
                     key={option.value}
-                    style={[styles.priorityButton, activeStyle]}
+                    style={[styles.priorityButton, activeStyle, disabled && !active && styles.controlLocked]}
                     onPress={() => handlePriority(active ? null : option.value)}
                     disabled={disabled}
                     accessibilityRole="button"
@@ -695,7 +701,11 @@ export default function SetDetailScreen() {
                       <Ionicons name="time-outline" size={t.iconSize.compact} color={activeInk} />
                     ) : null}
                     <Text
-                      style={[styles.priorityText, active && { color: activeInk }]}
+                      style={[
+                        styles.priorityText,
+                        active && { color: activeInk },
+                        disabled && !active && styles.controlLockedText,
+                      ]}
                       maxFontSizeMultiplier={MAX_FONT_SCALE}
                       textBreakStrategy="simple"
                     >
@@ -716,7 +726,7 @@ export default function SetDetailScreen() {
             ) : null}
             {pickSync?.state === 'failed' || retryingPick ? (
               <View style={styles.statusRow} accessibilityLiveRegion="polite">
-                <Text style={styles.statusWarn}>{retryingPick ? 'Saving…' : 'Pick not saved.'}</Text>
+                <Text style={styles.statusWarn}>{retryingPick ? 'Saving…' : SET_SHEET_COPY.status.pickNotSaved}</Text>
                 <AppPressable
                   style={styles.statusAction}
                   onPress={handleRetryPick}
@@ -724,7 +734,7 @@ export default function SetDetailScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Retry saving pick"
                 >
-                  <Text style={styles.statusActionText}>Retry</Text>
+                  <Text style={styles.statusActionText}>{SET_SHEET_COPY.status.retry}</Text>
                 </AppPressable>
               </View>
             ) : null}
@@ -825,6 +835,7 @@ export default function SetDetailScreen() {
                               key={minutes}
                               style={[
                                 styles.reminderChip,
+                                readOnly && !active && styles.controlLocked,
                                 active && {
                                   backgroundColor: t.colors.accent.aqua,
                                   borderColor: t.colors.accent.aqua,
@@ -853,7 +864,11 @@ export default function SetDetailScreen() {
                                 importantForAccessibility="no-hide-descendants"
                               />
                               <Text
-                                style={[styles.priorityText, active && { color: t.colors.text.onLightAccent }]}
+                                style={[
+                                  styles.priorityText,
+                                  active && { color: t.colors.text.onLightAccent },
+                                  readOnly && !active && styles.controlLockedText,
+                                ]}
                                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                               >
                                 {SET_SHEET_COPY.reminder.chipLabel(minutes)}
@@ -864,7 +879,7 @@ export default function SetDetailScreen() {
                       </View>
                       {reminderIsDefault ? (
                         <View style={styles.statusRow}>
-                          <Text style={styles.statusWarn}>
+                          <Text style={styles.statusText}>
                             Default for must-see picks. Pick another time to change it.
                           </Text>
                           <AppPressable
@@ -878,14 +893,14 @@ export default function SetDetailScreen() {
                       ) : null}
                       {reminderFailed ? (
                         <View style={styles.statusRow} accessibilityLiveRegion="polite">
-                          <Text style={styles.statusWarn}>Reminder not saved.</Text>
+                          <Text style={styles.statusWarn}>{SET_SHEET_COPY.status.reminderNotSaved}</Text>
                           <AppPressable
                             style={styles.statusAction}
                             onPress={() => handleReminder(reminderFailed.minutes)}
                             accessibilityRole="button"
                             accessibilityLabel="Retry saving reminder"
                           >
-                            <Text style={styles.statusActionText}>Retry</Text>
+                            <Text style={styles.statusActionText}>{SET_SHEET_COPY.status.retry}</Text>
                           </AppPressable>
                         </View>
                       ) : null}
@@ -978,7 +993,7 @@ export default function SetDetailScreen() {
                 }
               >
                 <Ionicons name="musical-note" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                <Text style={styles.spotifyText} numberOfLines={1}>
+                <Text style={styles.spotifyText} numberOfLines={largeText ? undefined : 1}>
                   Listen
                   {preview?.trackName ? <Text style={styles.spotifyTrack}>{`  ${preview.trackName}`}</Text> : null}
                 </Text>
@@ -1088,7 +1103,7 @@ export default function SetDetailScreen() {
             // F27: the priority tier must not be color-only. The dot keeps the
             // color; a label + matching icon carry the same signal for
             // color-blind users, and the row exposes it to screen readers.
-            const meta = { label: PRIORITY_SYMBOLS[o.priority].short, icon: priorityIconName(o.priority) };
+            const meta = { label: PRIORITY_SYMBOLS[o.priority].label, icon: priorityIconName(o.priority) };
             return (
               <View key={o.profileId} style={styles.crewRow}>
                 <View style={styles.crewInfo} accessible accessibilityLabel={`${o.name}, ${meta.label}`}>
@@ -1123,9 +1138,7 @@ export default function SetDetailScreen() {
               onPress={() => setShowAllWho((v) => !v)}
             />
           ) : null}
-          {othersList.length === 0 && othersTotal === 0 && crewNotes.length === 0 ? (
-            <Text style={styles.statusText}>When friends pick this set, they show up here.</Text>
-          ) : null}
+          {whoEmptyLine ? <Text style={styles.statusText}>{whoEmptyLine}</Text> : null}
           {crewNotes.length > 0 ? (
             <Text style={styles.sectionLabel} accessibilityRole="header">
               {SET_SHEET_COPY.crewNotes}

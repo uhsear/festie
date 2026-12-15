@@ -28,7 +28,7 @@ describe('T3 mobile set sheet', () => {
     expect(src).not.toMatch(/(savePick|saveReminder|saveNote)\([^)]*\)\.catch\(\(\) => \{\}\)/);
   });
   it('shows a failed reminder save inline, beside the chip that failed', () => {
-    expect(src).toContain('Reminder not saved.');
+    expect(src).toContain('SET_SHEET_COPY.status.reminderNotSaved');
     expect(src).toContain('setReminderFailed({ minutes })');
   });
   it('matches web note copy and uses amber, not danger, for save failures', () => {

@@ -1,5 +1,6 @@
 import { useFestivalReadOnly, type NoteSaveStatus } from '@festie/shared/hooks';
 import { NOTE_MAX_LENGTH, QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
+import SectionLabel from './SectionLabel';
 
 interface Props {
   crewNote: string;
@@ -35,9 +36,9 @@ export default function DetailNotesSection({ crewNote, onCrewChange, crewStatus 
   const readOnly = useFestivalReadOnly();
   return (
     <div>
-      <h2 className="m-0 text-xs font-bold text-accent-aqua mb-2.5 uppercase tracking-[1px]" id="crew-notes-label">
+      <SectionLabel as="h2" id="crew-notes-label" className="text-accent-aqua">
         Crew note (your crew sees this)
-      </h2>
+      </SectionLabel>
       <textarea
         placeholder="Share a note with your crew…"
         aria-labelledby="crew-notes-label"

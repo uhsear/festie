@@ -62,8 +62,8 @@ describe('picks and sharing UX source guards', () => {
   it('clash surfaces: mapped errors and two-line Keep buttons', () => {
     expect(read('components/ClashCards.tsx')).toContain('mapErrorToUserMessage(err, COPY.clash.failed)');
     const prompt = read('components/ClashPrompt.tsx');
-    expect(prompt).not.toMatch(/keepText\} numberOfLines=\{1\}/);
-    expect(prompt.match(/keepText\} numberOfLines=\{2\}/g)).toHaveLength(2);
+    expect(prompt).not.toMatch(/keepText[^}]*\} numberOfLines=\{1\}/);
+    expect(prompt.match(/keepText[^\]]*\]\} numberOfLines=\{2\}/g)).toHaveLength(2);
   });
 
   it('picks tab: a failed calendar subscribe toasts', () => {

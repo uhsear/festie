@@ -106,7 +106,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   rowButton: { minHeight: 44, justifyContent: 'center', flexShrink: 1 },
-  when: { ...typeStyle('body', 600), color: t.colors.text.primary },
+  when: { ...typeStyle('body', 600, { tabular: true }), color: t.colors.text.primary },
   stage: { ...typeStyle('caption'), color: t.colors.text.muted },
   chip: {
     minHeight: 44,

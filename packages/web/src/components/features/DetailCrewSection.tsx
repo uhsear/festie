@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { getAvatarColor, getInitials, viewAsButtonLabel } from '@festie/shared/utils';
+import { getAvatarColor, getInitials, viewAsButtonLabel, whoGoingEmptyLine } from '@festie/shared/utils';
 import { PRIORITY_LABELS, SET_SHEET_COPY } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import { avatarInk } from '../../lib/avatarInk';
+import SectionLabel from './SectionLabel';
 
 interface OtherPick {
   profileId: string;
@@ -21,6 +22,8 @@ interface Props {
   title: string;
   others: OtherPick[];
   crewNotes: CrewNote[];
+  /** Anonymous count of everyone going; non-zero with no rows means the picks are hidden from this user. */
+  total: number;
   canViewAs?: (profileId: string) => boolean;
   onViewAs?: (profileId: string) => void;
 }
@@ -33,16 +36,17 @@ const priColors: Record<string, string> = {
   maybe: 'var(--color-priority-maybe)',
 };
 
-export default function DetailCrewSection({ title, others, crewNotes, canViewAs, onViewAs }: Props) {
+export default function DetailCrewSection({ title, others, crewNotes, total, canViewAs, onViewAs }: Props) {
   const [showAll, setShowAll] = useState(false);
+  const emptyLine = whoGoingEmptyLine({ going: others.length, notes: crewNotes.length, total });
   const shown = showAll ? others : others.slice(0, COLLAPSED_ROWS);
   return (
     <div className="mb-6">
-      <h2 className="m-0 text-xs font-bold text-text-secondary mb-2.5 uppercase tracking-[1px]">{title}</h2>
-      {others.length === 0 && crewNotes.length === 0 && (
+      <SectionLabel as="h2">{title}</SectionLabel>
+      {emptyLine && (
         // Ends the sheet on a sentence, not a bare heading that reads as a list still loading.
         <p className="m-0 text-[length:var(--font-size-14)] text-text-muted">
-          When friends pick this set, they show up here.
+          {emptyLine}
         </p>
       )}
       <ul className="list-none m-0 p-0">
@@ -103,7 +107,7 @@ export default function DetailCrewSection({ title, others, crewNotes, canViewAs,
 
       {crewNotes.length > 0 && (
         <div className="border-t border-glass-border py-2">
-          <h3 className="m-0 mb-1.5 text-xs font-semibold text-accent-aqua">{SET_SHEET_COPY.crewNotes}</h3>
+          <SectionLabel as="h3" className="text-accent-aqua">{SET_SHEET_COPY.crewNotes}</SectionLabel>
           {crewNotes.map((cn) => (
             <div key={cn.profileId} className="py-1 text-[length:var(--font-size-14)] break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
               <strong className="text-text-secondary">{cn.name + ': '}</strong>

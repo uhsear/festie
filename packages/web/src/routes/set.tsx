@@ -91,7 +91,7 @@ export default function SetDeepLink() {
               setAttempt((n) => n + 1);
             },
           }}
-          secondaryCta={{ label: 'Back to schedule', onClick: () => void navigate({ to: '/', replace: true }) }}
+          secondaryCta={{ label: SET_SHEET_COPY.setLink.back, onClick: () => void navigate({ to: '/', replace: true }) }}
         />
       </div>
     );

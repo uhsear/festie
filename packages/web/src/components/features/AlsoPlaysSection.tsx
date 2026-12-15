@@ -8,6 +8,7 @@ import type { FestivalSet } from '@festie/shared/types';
 import Button from '../ui/Button';
 import { useNow } from '../../hooks/useSetStatus';
 import { useToast } from '../../lib/toastContext';
+import SectionLabel from './SectionLabel';
 
 /** "Also plays": other open slots of the same act, with a one-tap way to pick them too. */
 export default function AlsoPlaysSection({ set }: { set: FestivalSet }) {
@@ -41,12 +42,9 @@ export default function AlsoPlaysSection({ set }: { set: FestivalSet }) {
 
   return (
     <section aria-labelledby="also-plays-heading" className="mt-3">
-      <h3
-        id="also-plays-heading"
-        className="mb-2 text-[length:var(--font-size-12)] uppercase tracking-wide text-text-muted"
-      >
+      <SectionLabel id="also-plays-heading">
         {COPY.alsoPlays.heading}
-      </h3>
+      </SectionLabel>
       <ul className="space-y-1">
         {slots.map((slot) => {
           const stage = getStageName(slot.set.stageId) ?? slot.set.stageName ?? '';

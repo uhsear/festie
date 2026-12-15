@@ -23,3 +23,12 @@ export function whoGoingTitle(opts: { crewName?: string | null; going: number; t
   if (going > 0) return `Who's going (${going})`;
   return total > 0 ? `${total} going` : 'Nobody else going yet';
 }
+
+/**
+ * Sentence under the "who's going" heading when there is no row or note to list, else null.
+ * A non-zero `total` with no rows means the picks are anonymous counts, so say how to see who.
+ */
+export function whoGoingEmptyLine(opts: { going: number; notes: number; total: number }): string | null {
+  if (opts.going > 0 || opts.notes > 0) return null;
+  return opts.total > 0 ? 'Join a crew to see who.' : 'When friends pick this set, they show up here.';
+}
