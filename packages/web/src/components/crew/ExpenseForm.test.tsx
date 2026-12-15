@@ -52,12 +52,13 @@ describe('ExpenseForm by days attending', () => {
     await user.type(screen.getByLabelText('Description'), 'Gas');
     await user.type(screen.getByLabelText('Amount'), '40');
     await user.click(screen.getByRole('button', { name: 'Split unevenly' }));
+    expect(screen.getByRole('group', { name: 'Uneven split' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'By days attending' }));
-    expect(screen.getByLabelText('Me')).toHaveValue(30);
-    expect(screen.getByLabelText('Sam')).toHaveValue(10);
-    expect(screen.queryByLabelText('Alex')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Amount for Me')).toHaveValue(30);
+    expect(screen.getByLabelText('Amount for Sam')).toHaveValue(10);
+    expect(screen.queryByLabelText('Amount for Alex')).not.toBeInTheDocument();
     expect(screen.getByText('Alex not there any day, so not in this split.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
         splitWith: ['me', 'sam'],
@@ -84,17 +85,17 @@ describe('ExpenseForm', () => {
     await user.type(screen.getByLabelText('Description'), 'Gas');
     await user.type(screen.getByLabelText('Amount'), '60');
     await user.click(screen.getByRole('button', { name: 'Split unevenly' }));
-    const me = screen.getByLabelText('Me');
+    const me = screen.getByLabelText('Amount for Me');
     await user.clear(me);
     await user.type(me, '19');
-    await user.clear(screen.getByLabelText('Sam'));
-    await user.type(screen.getByLabelText('Sam'), '20');
-    await user.clear(screen.getByLabelText('Alex'));
-    await user.type(screen.getByLabelText('Alex'), '20');
+    await user.clear(screen.getByLabelText('Amount for Sam'));
+    await user.type(screen.getByLabelText('Amount for Sam'), '20');
+    await user.clear(screen.getByLabelText('Amount for Alex'));
+    await user.type(screen.getByLabelText('Amount for Alex'), '20');
     expect(screen.getByRole('alert')).toHaveTextContent(
       'These shares add up to $59.00. They need to add up to $60.00.',
     );
-    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add expense' })).toBeDisabled();
   });
 
   it('submits paidBy, splitWith and shares in cents', async () => {
@@ -108,10 +109,10 @@ describe('ExpenseForm', () => {
       ['Sam', '20'],
       ['Alex', '30'],
     ] as const) {
-      await user.clear(screen.getByLabelText(label));
-      await user.type(screen.getByLabelText(label), value);
+      await user.clear(screen.getByLabelText(`Amount for ${label}`));
+      await user.type(screen.getByLabelText(`Amount for ${label}`), value);
     }
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
         paidBy: 'sam',
@@ -131,7 +132,7 @@ describe('ExpenseForm', () => {
     expect(screen.getByLabelText('Paid by')).toHaveValue('me');
     await user.type(screen.getByLabelText('Description'), 'Tent');
     await user.type(screen.getByLabelText('Amount'), '30');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
     expect(onSubmit.mock.calls[0]?.[0]).not.toHaveProperty('shares');
   });
 
@@ -151,8 +152,8 @@ describe('ExpenseForm', () => {
     setup({ initial });
     expect(screen.getByText('Edit expense')).toBeInTheDocument();
     expect(screen.getByLabelText('Paid by')).toHaveValue('sam');
-    expect(screen.getByLabelText('Me')).toHaveValue(40);
-    expect(screen.getByLabelText('Sam')).toHaveValue(20);
+    expect(screen.getByLabelText('Amount for Me')).toHaveValue(40);
+    expect(screen.getByLabelText('Amount for Sam')).toHaveValue(20);
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
   });
 
@@ -205,7 +206,7 @@ describe('ExpenseForm amount validation', () => {
     await user.tab();
     expect(screen.getByText('Enter an amount of at least $0.01')).toBeInTheDocument();
     expect(screen.getByLabelText('Amount')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add expense' })).toBeDisabled();
   });
 
   it('explains an amount over the maximum and blocks submit', async () => {
@@ -214,7 +215,7 @@ describe('ExpenseForm amount validation', () => {
     await user.type(screen.getByLabelText('Amount'), '99999999999');
     await user.tab();
     expect(screen.getByText("Amount can't be more than $99,999,999.99")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add expense' })).toBeDisabled();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
@@ -233,11 +234,11 @@ describe('ExpenseForm double submit', () => {
     let finish: () => void = () => {};
     const onSubmit = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
     const user = await fill(onSubmit);
-    await user.dblClick(screen.getByRole('button', { name: 'Add' }));
+    await user.dblClick(screen.getByRole('button', { name: 'Add expense' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     finish();
     await waitFor(async () => {
-      await user.click(screen.getByRole('button', { name: 'Add' }));
+      await user.click(screen.getByRole('button', { name: 'Add expense' }));
       expect(onSubmit).toHaveBeenCalledTimes(2);
     });
   });
@@ -245,9 +246,9 @@ describe('ExpenseForm double submit', () => {
   it('allows a retry after a save that rejects without busy ever rendering', async () => {
     const onSubmit = vi.fn(() => Promise.reject(new Error('offline')));
     const user = await fill(onSubmit);
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
     await waitFor(async () => {
-      await user.click(screen.getByRole('button', { name: 'Add' }));
+      await user.click(screen.getByRole('button', { name: 'Add expense' }));
       expect(onSubmit.mock.calls.length).toBeGreaterThanOrEqual(2);
     });
   });

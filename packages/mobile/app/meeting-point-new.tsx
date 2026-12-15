@@ -86,6 +86,7 @@ export default function MeetingPointNewScreen() {
   if (status === 'joining') {
     return gate(
       <LoadErrorState
+        illustration="offline"
         title="Joining when you're back online"
         message="Your join is saved on this device. The crew opens once you reconnect."
       />,
