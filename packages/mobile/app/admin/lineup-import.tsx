@@ -23,6 +23,7 @@ import {
   toImportRows,
   withArtistChoice,
   updateOffBanner,
+  LINEUP_STATUS_LABEL,
   type LineupColumnMapping,
   type LineupGroupKey,
   type LineupImportCommitResult,
@@ -90,7 +91,6 @@ const FIELD_LABEL: Record<string, string> = {
   endTime: 'End',
   link: 'Link',
 };
-const STATUS_LABEL = { new: 'New', changed: 'Will change', unchanged: 'Unchanged', error: 'Error' } as const;
 const dateTime = (iso: string) => new Date(iso).toLocaleString();
 const errMessage = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
@@ -119,6 +119,10 @@ export default function LineupImportScreen() {
   // Rows where the admin chose "Create new" over a "Did you mean" suggestion.
   const [keepNew, setKeepNew] = useState<Set<number>>(new Set());
   const [filter, setFilter] = useState<Filter>('all');
+  const stepRef = useRef<Step>('source');
+  useEffect(() => {
+    stepRef.current = step;
+  }, [step]);
   const [result, setResult] = useState<LineupImportCommitResult | null>(null);
   const [working, setWorking] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
@@ -182,7 +186,13 @@ export default function LineupImportScreen() {
       setWorking(true);
       say(null);
       try {
-        setPlan(await lineupImportApi.preview(festivalId, request(rows, update, create, move)));
+        const checked = await lineupImportApi.preview(festivalId, request(rows, update, create, move));
+        // First arrival at the preview opens on the rows that need work, so Approve is not buried under unchanged rows.
+        if (stepRef.current !== 'preview') {
+          const open = groupPlanRows(checked).find((g) => (g.key === 'errors' || g.key === 'needsChoice') && g.rows.length > 0);
+          setFilter(open ? open.key : 'all');
+        }
+        setPlan(checked);
         setStep('preview');
       } catch (err: unknown) {
         say(errMessage(err, 'Preview failed. Try again.'), true);
@@ -669,7 +679,7 @@ export default function LineupImportScreen() {
             </View>
           ) : null}
           <View style={styles.chipRow}>
-            <Button label="All" size="sm" variant={filter === 'all' ? 'secondary' : 'ghost'} onPress={() => setFilter('all')} />
+            <Button label="All" size="sm" variant={filter === 'all' ? 'secondary' : 'ghost'} accessibilityState={{ selected: filter === 'all' }} onPress={() => setFilter('all')} />
             {groups
               .filter((g) => g.rows.length > 0)
               .map((g) => (
@@ -678,6 +688,7 @@ export default function LineupImportScreen() {
                   label={g.label}
                   size="sm"
                   variant={filter === g.key ? 'secondary' : 'ghost'}
+                  accessibilityState={{ selected: filter === g.key }}
                   onPress={() => setFilter(g.key)}
                 />
               ))}
@@ -734,10 +745,10 @@ export default function LineupImportScreen() {
     </View>
   );
 
-  const footer = (
-    <View style={styles.footer}>
-      {step === 'preview' && plan ? (
-        <>
+  // Pinned below the list so Approve stays reachable however many rows the preview holds.
+  const previewBar =
+    step === 'preview' && plan ? (
+      <View style={[styles.previewBar, { paddingBottom: Math.max(t.spacing[3], insets.bottom) }]}>
           {blocked ? (
             <Text style={styles.errorLine}>
               {plan.counts.error > 0
@@ -764,9 +775,11 @@ export default function LineupImportScreen() {
             />
           </View>
           <Button label="Back" variant="ghost" onPress={() => setStep(listMode ? 'source' : 'map')} />
-        </>
-      ) : null}
+      </View>
+    ) : null;
 
+  const footer = (
+    <View style={styles.footer}>
       <SectionLabel>Import history</SectionLabel>
       {history.length === 0 ? <Text style={styles.helpNote}>No imports yet.</Text> : null}
       {history.map((h) => (
@@ -868,7 +881,7 @@ export default function LineupImportScreen() {
                 </Text>
                 <View style={[styles.stagePill, isError && styles.statusPillError]}>
                   <Text style={[styles.stagePillText, isError && styles.errorLine]}>
-                    {STATUS_LABEL[item.status]}
+                    {LINEUP_STATUS_LABEL[item.status]}
                   </Text>
                 </View>
               </View>
@@ -949,6 +962,8 @@ export default function LineupImportScreen() {
           ) : undefined
         }
       />
+
+      {previewBar}
 
       {/* Confirm before the write. The import adds and updates; it never deletes. */}
       <ConfirmDialog
@@ -1101,6 +1116,17 @@ const useStyles = makeStyles((t) => ({
   stagePillText: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
+  },
+  previewBar: {
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
+    paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[3],
+    gap: t.spacing[2],
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border.default,
+    backgroundColor: t.colors.bg.primary,
   },
   footer: {
     marginTop: t.spacing[3],

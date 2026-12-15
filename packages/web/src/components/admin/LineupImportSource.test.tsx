@@ -39,4 +39,12 @@ describe('LineupImportSource', () => {
     await userEvent.upload(screen.getByLabelText('Lineup file'), file);
     expect(props.onChooseFile).toHaveBeenCalledWith(file);
   });
+
+  it('waits while a check runs', () => {
+    render(
+      <LineupImportSource text="a" onTextChange={vi.fn()} onChooseFile={vi.fn()} onExport={vi.fn()} onNext={vi.fn()} onCheckList={vi.fn()} loading />,
+    );
+    expect(screen.getByRole('button', { name: 'Next: match columns' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+  });
 });

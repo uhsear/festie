@@ -9,6 +9,8 @@ interface LineupImportSourceProps {
   onExport: () => void;
   onNext: () => void;
   onCheckList: () => void;
+  /** A server check is running: the buttons wait so a second click cannot start a second preview. */
+  loading?: boolean;
   /** An organizer reads the plain-language wording (plan-v3 5.8). */
   organizer?: boolean;
 }
@@ -20,6 +22,7 @@ export default function LineupImportSource({
   onExport,
   onNext,
   onCheckList,
+  loading = false,
   organizer = false,
 }: LineupImportSourceProps) {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -74,11 +77,11 @@ export default function LineupImportSource({
       </li>
     </ul>
     <div className="flex flex-wrap gap-3">
-      <button type="button" className={primaryButton} onClick={onNext}>
+      <button type="button" className={primaryButton} disabled={loading} onClick={onNext}>
         Next: match columns
       </button>
-      <button type="button" className={secondaryButton} onClick={onCheckList}>
-        Check as a list of names
+      <button type="button" className={secondaryButton} disabled={loading} onClick={onCheckList}>
+        {loading ? 'Checking…' : 'Check as a list of names'}
       </button>
     </div>
   </div>

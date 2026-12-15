@@ -4,7 +4,7 @@ import {
   mappingProblems,
   type LineupColumnMapping,
 } from '@festie/shared/utils/lineupImport';
-import { inputClass, primaryButton, secondaryButton } from './lineupImportShared';
+import { checkboxLabel, inputClass, primaryButton, secondaryButton } from './lineupImportShared';
 
 interface LineupImportMapProps {
   table: string[][];
@@ -43,7 +43,7 @@ export default function LineupImportMap({
   const problems = mappingProblems(mapping);
   return (
     <div className="space-y-4">
-      <label className="flex items-center gap-2 text-sm text-text-primary">
+      <label className={checkboxLabel}>
         <input type="checkbox" checked={hasHeader} onChange={(e) => onHeaderChange(e.target.checked)} />
         First row is a header
       </label>
@@ -87,7 +87,7 @@ export default function LineupImportMap({
           Back
         </button>
         <button type="button" className={primaryButton} disabled={loading || problems.length > 0} onClick={onCheck}>
-          Check rows
+          {loading ? 'Checking…' : 'Check rows'}
         </button>
       </div>
     </div>

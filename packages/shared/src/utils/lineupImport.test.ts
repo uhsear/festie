@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  LINEUP_STATUS_LABEL,
   parseLineupTable,
   daysAnnouncementSummary,
   announcementEmailNote,
@@ -425,5 +426,11 @@ describe('lineupAudienceSummary', () => {
     expect(lineupAudienceSummary({ followers: 3, priorAttendees: 0, matchedFestivalNames: ['Fest 2025', 'Fest 2024'] })).toBe(
       '3 followers get push and email. 0 people from earlier editions get push only. Matched editions: Fest 2025, Fest 2024.',
     );
+  });
+});
+
+describe('LINEUP_STATUS_LABEL', () => {
+  it('words every row status', () => {
+    expect(LINEUP_STATUS_LABEL).toEqual({ new: 'New', changed: 'Will change', unchanged: 'Unchanged', error: 'Error' });
   });
 });

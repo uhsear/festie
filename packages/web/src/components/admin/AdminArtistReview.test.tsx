@@ -132,6 +132,13 @@ describe('AdminArtistReview', () => {
     );
   });
 
+  it('gives a merge row with no candidate no hint about a link field it lacks', async () => {
+    svc.fetchArtistReview.mockResolvedValue({ items: [item({ kind: 'merge', candidates: [] })], total: 1 });
+    render();
+    await screen.findByText('Galactic Effect');
+    expect(screen.queryByText(/No candidate/)).not.toBeInTheDocument();
+  });
+
   it('cannot approve a link item that has no candidate until a link is typed', async () => {
     svc.fetchArtistReview.mockResolvedValue({ items: [item({ candidates: [] })], total: 1 });
     render();
@@ -171,7 +178,7 @@ describe('AdminArtistReview', () => {
       total: 1,
     });
     render();
-    expect(await screen.findByText('MODAL NODES -> Modal Nodes')).toBeInTheDocument();
+    expect(await screen.findByText('MODAL NODES to Modal Nodes')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Edit link/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Approve MODAL NODES' }));
     await waitFor(() => expect(svc.approveArtistReview).toHaveBeenCalledWith('rev-1', {}));

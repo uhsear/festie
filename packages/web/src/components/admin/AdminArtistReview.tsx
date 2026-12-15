@@ -4,6 +4,7 @@ import { SearchX } from 'lucide-react';
 import { ApiClientError, mapErrorToUserMessage } from '@festie/shared/services/api';
 import { withReauth } from '@festie/shared/services/admin';
 import {
+  ARTIST_REVIEW_KIND_LABEL,
   approveArtistReview,
   artistReviewApproveBody,
   describeBatchIssue,
@@ -35,8 +36,6 @@ const BADGE: Record<ArtistReviewCandidate['confidence'], string> = {
   medium: 'border-glass-border text-text-primary',
   low: 'border-accent-coral text-accent-coral',
 };
-
-const KIND_LABEL = { link: 'Link', merge: 'Merge', rename: 'Rename' } as const;
 
 function safeHref(url: string): string | null {
   try {
@@ -90,7 +89,7 @@ function ReviewRow({ item, busy, onApprove, onReject }: RowProps) {
         </p>
         {item.kind !== 'link' && item.proposed.to && (
           <p className="text-xs text-text-secondary break-words">
-            {item.proposed.from} {'->'} {item.proposed.to}
+            {item.proposed.from} to {item.proposed.to}
           </p>
         )}
         {item.note && <p className="text-xs text-text-muted break-words">{item.note}</p>}
@@ -112,26 +111,28 @@ function ReviewRow({ item, busy, onApprove, onReject }: RowProps) {
       </td>
       <td className="block md:table-cell md:p-3 text-sm text-text-primary">
         <span className="md:hidden text-text-muted">Kind: </span>
-        {KIND_LABEL[item.kind]}
+        {ARTIST_REVIEW_KIND_LABEL[item.kind]}
       </td>
       <td className="block md:table-cell md:p-3">
-        {item.candidates.length === 0 && <p className="text-sm text-text-muted">No candidate. Use Edit link to type one.</p>}
+        {item.candidates.length === 0 && needsLink && <p className="text-sm text-text-muted">No candidate. Use Edit link to type one.</p>}
         <ul className="list-none p-0 space-y-3">
           {item.candidates.map((candidate, index) => (
             <li key={`${candidate.spotifyUrl}-${index}`} className="space-y-1 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 {needsLink && (
-                  <input
-                    type="radio"
-                    name={`candidate-${item.id}`}
-                    className="h-5 w-5"
-                    checked={typed === null && selected === index}
-                    onChange={() => {
-                      setSelected(index);
-                      setTyped(null);
-                    }}
-                    aria-label={`Use candidate ${index + 1} for ${item.artistName}`}
-                  />
+                  <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
+                    <input
+                      type="radio"
+                      name={`candidate-${item.id}`}
+                      className="h-5 w-5"
+                      checked={typed === null && selected === index}
+                      onChange={() => {
+                        setSelected(index);
+                        setTyped(null);
+                      }}
+                      aria-label={`Use candidate ${index + 1} for ${item.artistName}`}
+                    />
+                  </label>
                 )}
                 <span className={`rounded-full border px-2 py-0.5 text-xs ${BADGE[candidate.confidence]}`}>{candidate.confidence} confidence</span>
               </div>
@@ -217,6 +218,7 @@ export default function AdminArtistReview() {
     setOffset(Math.floor((queue.data.total - 1) / PAGE_SIZE) * PAGE_SIZE);
   }
   const [text, setText] = useState('');
+  const [fileName, setFileName] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -227,6 +229,7 @@ export default function AdminArtistReview() {
   const readFile = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_BATCH_BYTES) return setImportError('That file is too large for one batch. Split it.');
+    setFileName(file.name);
     setText(await file.text());
     setImportError(null);
   };
@@ -303,6 +306,7 @@ export default function AdminArtistReview() {
       <button type="button" className={smallButton} onClick={() => fileInput.current?.click()}>
         Choose file
       </button>
+      {fileName && <p className="text-sm text-text-muted break-all">Loaded {fileName}</p>}
       <textarea
         className={`${INPUT_CLASS} min-h-32 font-mono`}
         value={text}
