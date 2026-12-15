@@ -112,6 +112,19 @@ describe('FestivalAnnouncements', () => {
     );
   });
 
+  it('a scheduled time within 5 minutes asks for the Send now confirmation', async () => {
+    const user = userEvent.setup();
+    renderIt();
+    await fill(user);
+    await user.click(screen.getByLabelText('Send at a set time'));
+    const input = screen.getByLabelText(/^Send at \(your time/) as HTMLInputElement;
+    expect(input.min).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    await user.type(input, input.min);
+    await user.click(screen.getByRole('button', { name: 'Schedule' }));
+    expect(api.create).not.toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: 'Send' })).toBeInTheDocument();
+  });
+
   it('shows status lines', async () => {
     api.adminList.mockResolvedValue({
       festivalName: 'Fest',

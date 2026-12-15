@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Plus, SearchX } from 'lucide-react';
+import { CalendarPlus, Plus } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import {
   organizerFestivalStatus,
@@ -85,7 +85,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
             </>
           )}
           {canDelete && (
-            <button type="button" onClick={() => onDelete(festival.id)} className={smallButton} aria-label={`Delete ${festival.name}`}>
+            <button type="button" onClick={() => onDelete(festival.id)} className={smallButton} aria-label={`Delete draft ${festival.name}`}>
               Delete draft
             </button>
           )}
@@ -129,7 +129,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
   } else if (festivals.length === 0) {
     body = (
       <EmptyState
-        icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
+        icon={<CalendarPlus className="w-9 h-9" aria-hidden="true" />}
         title="No festivals yet"
         description={canCreate ? 'Create a draft to get started. Only your team and Festie can see it.' : 'Your team has no festivals yet. An owner of your organization creates the first one.'}
       />

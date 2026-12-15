@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { announcementsApi } from '@festie/shared/services/announcements';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import type { FestivalScope } from '@festie/shared/services/festivalAdmin';
@@ -23,6 +23,14 @@ const TITLE_MAX = 80;
 const BODY_MAX = 200;
 const SEVERITIES: AnnouncementSeverity[] = ['info', 'urgent'];
 const BANNER_MS = 24 * 60 * 60 * 1000;
+// A scheduled time this close to now goes out almost at once, so it asks for the same confirmation as Send now.
+const SOON_MS = 5 * 60_000;
+
+/** The next whole minute of local time, in the value format of a datetime-local input. */
+const localMinValue = () => {
+  const d = new Date(Math.ceil(Date.now() / 60_000) * 60_000);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
 
 const fieldClass =
   'w-full px-3 py-2 rounded-md bg-bg-card border border-glass-border text-text-primary text-sm min-h-11';
@@ -36,6 +44,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
   const [recipients, setRecipients] = useState<number | null>(0);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [loaded, setLoaded] = useState(false);
+  const itemsRef = useRef<AdminAnnouncement[]>([]);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [severity, setSeverity] = useState<AnnouncementSeverity>('info');
@@ -51,11 +60,13 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
     try {
       setLoadError(null);
       const res = await announcementsApi.adminList(festivalId, scope);
-      setItems(res.announcements ?? []);
+      itemsRef.current = res.announcements ?? [];
+      setItems(itemsRef.current);
       setRecipients(res.recipients === undefined ? 0 : res.recipients);
     } catch (err: unknown) {
       setLoadError(err);
-      toastError(err, "Couldn't load announcements. Try again.");
+      // With no rows the inline EmptyState already says so; the toast covers a failed refresh over a shown list.
+      if (itemsRef.current.length > 0) toastError(err, "Couldn't load announcements. Try again.");
     } finally {
       setLoaded(true);
     }
@@ -115,7 +126,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    if (when === 'now') setConfirmSend(true);
+    if (when === 'now' || new Date(sendAtLocal).getTime() - Date.now() < SOON_MS) setConfirmSend(true);
     else void create();
   };
 
@@ -212,6 +223,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
             <input
               id="announce-send-at"
               type="datetime-local"
+              min={localMinValue()}
               className={fieldClass}
               value={sendAtLocal}
               onChange={(e) => setSendAtLocal(e.target.value)}

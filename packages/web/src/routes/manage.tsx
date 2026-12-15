@@ -69,11 +69,18 @@ function ManagePageInner() {
   } else if (me.data.organizations.length === 0) {
     // An unconfirmed email is why nothing shows yet; the banner above already says so.
     body = !me.data.emailConfirmed ? null : (
-      <EmptyState
-        title="You are not part of an organization on Festie yet."
-        description="If a venue added you, sign in with the email address they used."
-        cta={{ label: 'Contact us', onClick: () => window.location.assign('mailto:support@festie.us') }}
-      />
+      <>
+        <EmptyState
+          title="You are not part of an organization on Festie yet"
+          description="If a venue added you, sign in with the email address they used."
+        />
+        <p className="text-center text-sm text-text-secondary">
+          Questions?{' '}
+          <a href="mailto:support@festie.us" className="inline-flex min-h-11 items-center text-accent-aqua underline">
+            Contact us
+          </a>
+        </p>
+      </>
     );
   } else {
     const organizations = me.data.organizations;

@@ -57,16 +57,16 @@ describe('/manage', () => {
   it('does not add a second main landmark; the app shell owns it', async () => {
     mockGet.mockResolvedValue({ emailConfirmed: true, organizations: [] });
     render();
-    await screen.findByText('You are not part of an organization on Festie yet.');
+    await screen.findByText('You are not part of an organization on Festie yet');
     expect(screen.queryByRole('main')).not.toBeInTheDocument();
   });
 
   it('tells a person with no organization which email to use', async () => {
     mockGet.mockResolvedValue({ emailConfirmed: true, organizations: [] });
     render();
-    expect(await screen.findByText('You are not part of an organization on Festie yet.')).toBeInTheDocument();
+    expect(await screen.findByText('You are not part of an organization on Festie yet')).toBeInTheDocument();
     expect(screen.getByText('If a venue added you, sign in with the email address they used.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Contact us' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Contact us' })).toBeInTheDocument();
     expect(screen.queryByText(/festivals organizer/)).not.toBeInTheDocument();
   });
 
@@ -77,7 +77,7 @@ describe('/manage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Resend email' }));
     await waitFor(() => expect(resendVerification).toHaveBeenCalled());
     expect(toast).toHaveBeenCalledWith(expect.any(String), 'success');
-    expect(screen.queryByText('You are not part of an organization on Festie yet.')).not.toBeInTheDocument();
+    expect(screen.queryByText('You are not part of an organization on Festie yet')).not.toBeInTheDocument();
   });
 
   it('returns to the Festivals tab when the organization changes to one without Activity', async () => {
@@ -119,6 +119,6 @@ describe('/manage', () => {
     mockGet.mockResolvedValueOnce({ emailConfirmed: true, organizations: [] });
     render();
     await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('You are not part of an organization on Festie yet.')).toBeInTheDocument();
+    expect(await screen.findByText('You are not part of an organization on Festie yet')).toBeInTheDocument();
   });
 });

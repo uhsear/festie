@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { describeEngagementCount, fetchManageEngagement } from '@festie/shared/services/organizer';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -16,11 +16,14 @@ interface Props {
   days?: Array<{ sets?: SetLike[] }>;
 }
 
+const TOP_ROWS = 20;
+
 /**
  * How many people picked each set, for a verified organization's own live festival (plan-v3 6.6). The server
  * sends nothing until 20 people joined and hides every count below 5, so this shows no single person.
  */
 export default function ManageInterest({ festivalId, days }: Props) {
+  const [showAll, setShowAll] = useState(false);
   const interest = useQuery({
     queryKey: ['manage', 'engagement', festivalId],
     queryFn: () => fetchManageEngagement(festivalId),
@@ -54,31 +57,41 @@ export default function ManageInterest({ festivalId, days }: Props) {
         <p className="text-sm text-text-muted">Nobody has picked a set yet.</p>
       ) : (
         <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <caption className="sr-only">How many people picked each set</caption>
-          <thead>
-            <tr className="text-left text-text-muted">
-              <th scope="col" className="py-1 pr-2 font-medium">
-                Set
-              </th>
-              <th scope="col" className="py-1 pr-2 text-right font-medium">
-                Picks
-              </th>
-              <th scope="col" className="py-1 text-right font-medium">
-                Reminders
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(([setId, counts]) => (
-              <tr key={setId} className="border-t border-glass-border text-text-primary">
-                <td className="py-1 pr-2">{names.get(setId) ?? 'Removed set'}</td>
-                <td className="py-1 pr-2 text-right">{describeEngagementCount(counts.picks, minCount)}</td>
-                <td className="py-1 text-right">{describeEngagementCount(counts.reminders, minCount)}</td>
+          <table className="w-full text-sm">
+            <caption className="sr-only">How many people picked each set</caption>
+            <thead>
+              <tr className="text-left text-text-muted">
+                <th scope="col" className="py-1 pr-2 font-medium">
+                  Set
+                </th>
+                <th scope="col" className="py-1 pr-2 text-right font-medium">
+                  Picks
+                </th>
+                <th scope="col" className="py-1 text-right font-medium">
+                  Reminders
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {(showAll ? rows : rows.slice(0, TOP_ROWS)).map(([setId, counts]) => (
+                <tr key={setId} className="border-t border-glass-border text-text-primary">
+                  <td className="py-1 pr-2">{names.get(setId) ?? 'Removed set'}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{describeEngagementCount(counts.picks, minCount)}</td>
+                  <td className="py-1 text-right tabular-nums">{describeEngagementCount(counts.reminders, minCount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.length > TOP_ROWS && (
+            <button
+              type="button"
+              aria-expanded={showAll}
+              onClick={() => setShowAll((v) => !v)}
+              className="mt-2 inline-flex min-h-11 items-center text-sm text-accent-aqua underline"
+            >
+              {showAll ? `Show top ${TOP_ROWS}` : `Show all ${rows.length} sets`}
+            </button>
+          )}
         </div>
       )}
     </section>

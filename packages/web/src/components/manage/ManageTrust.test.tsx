@@ -1,6 +1,7 @@
 import React from 'react';
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import ManageActivity from './ManageActivity';
 import ManageInterest from './ManageInterest';
@@ -82,5 +83,34 @@ describe('ManageInterest', () => {
     // Most-picked first, hidden counts last.
     const names = screen.getAllByRole('row').slice(1).map((r) => r.querySelector('td')?.textContent);
     expect(names).toEqual(['DJ One', 'Removed set', 'DJ Two']);
+  });
+
+  it('caps the table at 20 rows until Show all', async () => {
+    const sets = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`x${i}`, { picks: 30 - i, reminders: 6 }]));
+    mockGet.mockResolvedValue({ available: true, minJoined: 20, minCount: 5, sets });
+    render(<ManageInterest festivalId="f1" days={days} />);
+    await screen.findByRole('table');
+    expect(screen.getAllByRole('row')).toHaveLength(21);
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 25 sets' }));
+    expect(screen.getAllByRole('row')).toHaveLength(26);
+  });
+});
+
+describe('ManageActivity grouping', () => {
+  it('groups by day heading and caps the list with Show older', async () => {
+    const now = Date.now();
+    const entry = (i: number, at: number) => ({ id: `a${i}`, action: 'festival.published', targetType: 'festival', targetId: 'f1', createdAt: new Date(at).toISOString(), actor: 'Alex', details: null });
+    mockGet.mockResolvedValue([
+      entry(0, now),
+      entry(1, now - 86_400_000),
+      ...Array.from({ length: 22 }, (_, i) => entry(i + 2, now - (3 + i) * 86_400_000)),
+    ]);
+    render(<ManageActivity organizationId="org-a" />);
+    expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Yesterday' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(20);
+    await userEvent.click(screen.getByRole('button', { name: /^Show older \(4\)/ }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(24);
+    expect(within(screen.getAllByRole('listitem')[0]!).getByText(/Alex · /)).toBeInTheDocument();
   });
 });
