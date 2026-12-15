@@ -1,7 +1,7 @@
 import { View, Text } from 'react-native';
 import AppPressable from '../AppPressable';
 import { type PicksOrder } from '@festie/shared/utils';
-import { MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useTokens, typeStyle, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useStyles } from './styles';
 
 interface PicksOrderRowProps {
@@ -14,9 +14,14 @@ export default function PicksOrderRow({
   setOrderHaptic,
 }: PicksOrderRowProps) {
   const styles = useStyles();
+  const t = useTokens();
   return (
+<View>
+<Text style={{ ...typeStyle('caption', 600), color: t.colors.text.secondary, marginBottom: t.spacing[1] }} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+  Order sets
+</Text>
 <View style={styles.controlsRow}>
-  <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel="Order sets">
+  <View style={styles.segment} accessibilityRole="radiogroup">
     {(['openers', 'headliners'] as const).map((value) => {
       const active = order === value;
       const label = value === 'openers' ? 'Openers first' : 'Headliners first';
@@ -40,6 +45,7 @@ export default function PicksOrderRow({
       );
     })}
   </View>
+</View>
 </View>
   );
 }

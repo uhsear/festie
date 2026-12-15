@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { selectMyPicks, useAuthStore, useCrewStore, useFestivalDataStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { inkOnFill } from '../lib/inkOnFill';
 import { COPY, PRIORITY_LABEL } from '@festie/shared/constants';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { fetchPrintableSchedule, mapErrorToUserMessage } from '@festie/shared/services';
 import { useCrewOverlapStatus } from '@festie/shared/hooks';
 import {
@@ -861,7 +862,7 @@ export default function PicksImageScreen() {
                   {"Couldn't load your crew's picks. Check your connection."}
                 </Text>
                 <View style={styles.sizeRow}>
-                  {linkButton('Retry', crew.retry)}
+                  {linkButton(RETRY_LABEL, crew.retry)}
                   {linkButton('Save without crew', () => setMode('picks'))}
                 </View>
               </View>
@@ -896,22 +897,22 @@ export default function PicksImageScreen() {
         {lockscreen ? (
           <>
             {heading('Made for')}
-            <SegmentedControl options={CANVAS_OPTIONS} value={canvas} onChange={setCanvas} accessibilityLabel="Image type" />
+            <SegmentedControl options={CANVAS_OPTIONS} value={canvas} onChange={setCanvas} accessibilityLabel="Image type" showHeading={false} />
             {canvas === 'lockscreen' ? (
               <>
                 {heading('Your lock screen')}
-                <SegmentedControl options={CLOCK_OPTIONS} value={clock} onChange={setClock} accessibilityLabel="Clock" />
+                <SegmentedControl options={CLOCK_OPTIONS} value={clock} onChange={setClock} accessibilityLabel="Clock" showHeading={false} />
                 <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   Pick Big clock or Clock + widgets if your clock is large or has widgets under it.
                 </Text>
               </>
             ) : null}
             {heading('Theme')}
-            <SegmentedControl options={THEME_OPTIONS} value={theme} onChange={setTheme} accessibilityLabel="Theme" />
+            <SegmentedControl options={THEME_OPTIONS} value={theme} onChange={setTheme} accessibilityLabel="Theme" showHeading={false} />
             {canvas === 'lockscreen' ? (
               <>
                 {heading('Look')}
-                <SegmentedControl options={LOOK_OPTIONS} value={lockStyle} onChange={setLockStyle} accessibilityLabel="Look" />
+                <SegmentedControl options={LOOK_OPTIONS} value={lockStyle} onChange={setLockStyle} accessibilityLabel="Look" showHeading={false} />
               </>
             ) : null}
           </>
@@ -952,7 +953,7 @@ export default function PicksImageScreen() {
               </>
             ) : null}
             {heading('Other formats')}
-            <SegmentedControl options={SHAPE_OPTIONS} value={shape} onChange={setShape} accessibilityLabel="Format" />
+            <SegmentedControl options={SHAPE_OPTIONS} value={shape} onChange={setShape} accessibilityLabel="Format" showHeading={false} />
             {profile ? (
               <>
                 <AppPressable

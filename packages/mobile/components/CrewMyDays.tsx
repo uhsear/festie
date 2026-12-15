@@ -66,6 +66,7 @@ export default function CrewMyDays({ crewId, myUserId, days }: CrewMyDaysProps) 
               value={current ?? 'none'}
               onChange={(v) => choose(dayIndex, current, v)}
               accessibilityLabel={`${chip.label}: are you going?`}
+              showHeading={false}
             />
           </View>
         );

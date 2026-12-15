@@ -1,0 +1,45 @@
+// Owner decision 2026-12-15: a control group whose only name was a hidden accessibilityLabel on a
+// non-accessible View gets a small visible heading (caption 600, text.secondary, role header).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
+
+const GROUPS: [string, string][] = [
+  ['app/(tabs)/account.tsx', 'ACCOUNT_COPY.themeTitle'],
+  ['app/crew-compare.tsx', '>Day</Text>'],
+  ['components/picks/PicksControlsRow.tsx', 'Group picks by'],
+  ['components/picks/PicksOrderRow.tsx', 'Order sets'],
+  ['components/schedule/ScheduleControls.tsx', 'DISCOVER_COPY.genres.groupA11y'],
+  ['components/TimelineView.tsx', 'COPY.grid.stagesLabel'],
+  ['components/SegmentedControl.tsx', '{accessibilityLabel}'],
+  ['components/RatingButtons.tsx', '{groupLabel}'],
+];
+
+describe('control group headings', () => {
+  it.each(GROUPS)('%s prints a visible header-role heading', (rel, text) => {
+    const src = read(rel);
+    expect(src).toContain(text);
+    expect(src).toMatch(/accessibilityRole="header"/);
+    expect(src).toMatch(/typeStyle\('caption', 600\)/);
+    expect(src).toMatch(/text\.secondary/);
+  });
+
+  it('SegmentedControl and RatingButtons take showHeading, default true', () => {
+    expect(read('components/SegmentedControl.tsx')).toMatch(/showHeading = true/);
+    expect(read('components/RatingButtons.tsx')).toMatch(/showHeading = true/);
+  });
+
+  it('callers that already print the group name turn the heading off', () => {
+    expect(read('app/picks-image.tsx').match(/showHeading=\{false\}/g)).toHaveLength(5);
+    expect(read('components/CrewMyDays.tsx')).toContain('showHeading={false}');
+    expect(read('components/schedule/ScheduleControls.tsx')).toContain('showHeading={false}');
+    expect(read('app/caught.tsx')).toContain('showHeading={false}');
+  });
+
+  it('picks-image retry uses the shared label', () => {
+    const src = read('app/picks-image.tsx');
+    expect(src).toContain('linkButton(RETRY_LABEL, crew.retry)');
+    expect(src).not.toContain("linkButton('Retry'");
+  });
+});

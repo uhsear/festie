@@ -268,7 +268,8 @@ export default function AccountScreen() {
     ),
     appearance: (
       <View style={styles.card}>
-        <View accessibilityRole="radiogroup" accessibilityLabel={ACCOUNT_COPY.themeTitle}>
+        <Text style={styles.groupHeading} accessibilityRole="header">{ACCOUNT_COPY.themeTitle}</Text>
+        <View accessibilityRole="radiogroup">
         {THEME_MODE_OPTIONS.filter((o) => o.value !== 'system' || canMatchSystem).map((o) => {
           // Without "Match system" the stored mode can still be 'system'; check the painted theme.
           const checked = (!canMatchSystem && themeMode === 'system' ? theme : themeMode) === o.value;
@@ -603,6 +604,12 @@ function LinkRow({
 }
 
 const useStyles = makeStyles((t) => ({
+  groupHeading: {
+    ...typeStyle('caption', 600),
+    color: t.colors.text.secondary,
+    paddingHorizontal: t.spacing[4],
+    paddingTop: t.spacing[3],
+  },
   container: {
     flex: 1,
     backgroundColor: t.colors.bg.primary,
