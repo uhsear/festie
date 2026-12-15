@@ -42,6 +42,8 @@ describe('boot overlay and error boundary', () => {
     expect(src).toContain('<ScrollView');
     expect(src).toContain('flexGrow: 1');
     expect(src).toContain("onEscape ? 'Back to the schedule' : 'Retry'");
+    expect(src).toContain('announceForAccessibility(`${heading}. ${action}`)');
+    expect(src).toContain('accessibilityViewIsModal');
   });
 });
 

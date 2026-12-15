@@ -46,11 +46,9 @@ describe('inbox offline and bell badge', () => {
     expect(inbox).toContain("[ago, item.festivalName].filter(Boolean).join(' · ')");
     expect(inbox).toContain('accessibilityLiveRegion="polite"');
   });
-  it('draws the bell count as a solid aqua pill with fill-matched ink and a ring', () => {
-    const bell = src('components/InboxBell.tsx');
-    expect(bell).toContain('backgroundColor: t.colors.accent.aqua');
-    expect(bell).toContain('color: inkOnFill(t.colors.accent.aqua');
-    expect(bell).toContain('borderColor: t.colors.bg.primary');
-    expect(bell).not.toContain('aquaAlpha');
+  it('draws the bell count with the shared aqua-tint CountBadge', () => {
+    expect(src('components/InboxBell.tsx')).toContain('<CountBadge');
+    expect(src('components/CountBadge.tsx')).toContain('backgroundColor: t.colors.aquaAlpha[20]');
+    expect(src('components/CrewTabBar.tsx')).toContain('<CountBadge>');
   });
 });

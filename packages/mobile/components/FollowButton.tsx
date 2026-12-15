@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Alert, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore, useFollowStore, useUIStore } from '@festie/shared/stores';
@@ -23,12 +23,14 @@ export default function FollowButton({ festivalId, festivalName, style }: Props)
   const user = useAuthStore((s) => s.user);
   const loaded = useFollowStore((s) => s.loaded);
   const following = useFollowStore((s) => s.festivalIds.includes(festivalId));
+  const [pending, setPending] = useState(false);
 
   useEffect(() => {
     if (user && !loaded) useFollowStore.getState().load().catch(() => {});
   }, [user, loaded]);
 
   const onPress = async () => {
+    if (pending) return;
     haptics.select();
     if (!user) {
       Alert.alert(GUEST_PROMPT_COPY.follow.title(festivalName), GUEST_PROMPT_COPY.follow.message, [
@@ -39,6 +41,7 @@ export default function FollowButton({ festivalId, festivalName, style }: Props)
       return;
     }
     const on = !following;
+    setPending(true);
     try {
       await useFollowStore.getState().setFollowing(festivalId, on);
       const message = on ? COPY.followedToast(festivalName) : COPY.unfollowedToast(festivalName);
@@ -46,6 +49,8 @@ export default function FollowButton({ festivalId, festivalName, style }: Props)
       AccessibilityInfo.announceForAccessibility(message);
     } catch {
       useUIStore.getState().showToast(COPY.error, { kind: 'error' });
+    } finally {
+      setPending(false);
     }
   };
 
@@ -54,8 +59,9 @@ export default function FollowButton({ festivalId, festivalName, style }: Props)
       style={[styles.button, following && styles.buttonOn, style]}
       onPress={onPress}
       accessibilityRole="switch"
-      accessibilityState={{ checked: following }}
-      accessibilityLabel={following ? COPY.unfollowA11y(festivalName) : COPY.followA11y(festivalName)}
+      accessibilityState={{ checked: following, busy: pending }}
+      // One stable label: the switch role and checked state already say whether it is on.
+      accessibilityLabel={COPY.followA11y(festivalName)}
     >
       <Text style={[styles.text, following && styles.textOn]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {following ? COPY.following : COPY.follow}

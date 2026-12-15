@@ -6,6 +6,7 @@ import { makeStyles, typeStyle, useTokens, useLargeText, MAX_FONT_SCALE } from '
 import EndFade, { useScrollMore } from './EndFade';
 import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
+import CountBadge from './CountBadge';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 
 export type { CrewTabKey };
@@ -113,11 +114,7 @@ export default function CrewTabBar({ activeTab, onTabChange, badges }: CrewTabBa
                 {tab.label + ' '}
               </Text>
               {typeof badge === 'number' && badge > 0 ? (
-                <View style={styles.countBadge}>
-                  <Text style={styles.countBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                    {badge}
-                  </Text>
-                </View>
+                <CountBadge>{badge}</CountBadge>
               ) : badge === true ? (
                 <View style={styles.dotBadge} />
               ) : null}
@@ -169,21 +166,6 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.secondary,
   },
   labelActive: {
-    color: t.colors.accent.aqua,
-  },
-  countBadge: {
-    minWidth: 18,
-    paddingHorizontal: t.spacing[1],
-    paddingVertical: 1,
-    borderRadius: t.radii.pill,
-    // Open-polls count is "attention, not alarm" — aqua per the accent rule
-    // (coral is reserved for danger/SOS only).
-    backgroundColor: t.colors.aquaAlpha[15],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  countBadgeText: {
-    ...typeStyle('caption', 700),
     color: t.colors.accent.aqua,
   },
   dotBadge: {

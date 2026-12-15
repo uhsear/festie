@@ -34,7 +34,7 @@ export default function DangerOutlineButton({
       {...rest}
     >
       {loading ? <ActivityIndicator size="small" color={t.colors.text.danger} /> : null}
-      <Text style={[styles.label, off && styles.labelOff]}>{label}</Text>
+      <Text style={[styles.label, loading && styles.labelLoading, off && styles.labelOff]}>{label}</Text>
     </AppPressable>
   );
 }
@@ -52,5 +52,6 @@ const useStyles = makeStyles((t) => ({
   },
   off: { borderColor: t.colors.border.default },
   label: { ...typeStyle('label'), color: t.colors.text.danger },
+  labelLoading: { marginLeft: t.spacing[2] },
   labelOff: { color: t.colors.text.disabled },
 }));
