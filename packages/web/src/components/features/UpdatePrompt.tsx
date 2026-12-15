@@ -73,7 +73,7 @@ export default function UpdatePrompt() {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="min-h-[44px] min-w-[44px] rounded-xl bg-accent-aqua px-3 font-semibold text-text-on-accent"
+          className="min-h-[44px] min-w-[44px] rounded-xl bg-accent-aqua px-3 font-semibold text-[var(--text-on-light-accent)] hover:bg-[var(--color-accent-aqua-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
         >
           Reload
         </button>

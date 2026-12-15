@@ -17,7 +17,7 @@ export default function ThemeSection() {
           htmlFor={`theme-mode-${o.value}`}
           className={cn(
             'flex items-center gap-3 rounded-xl border p-3 min-h-11 cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent-aqua',
-            mode === o.value ? 'border-accent-aqua' : 'border-border',
+            mode === o.value ? 'border-accent-aqua' : 'border-border-input',
           )}
         >
           <input
