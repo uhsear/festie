@@ -11,12 +11,13 @@ import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useKeyboardScrollInset } from '../../hooks/useKeyboardScrollInset';
 import SectionLabel from '../SectionLabel';
 import CrewExpenses from '../CrewExpenses';
-import { useRef, type ReactElement } from 'react';
+import { useRef, type ReactElement, type ReactNode } from 'react';
 import { useStyles } from './styles';
 
 interface CrewMoneyTabProps {
   crew: Crew;
   crewRefreshControl: ReactElement;
+  staleNote?: ReactNode;
   hasUnsettledBalance: boolean;
   members: CrewMember[];
   tabBodyStyle: StyleProp<ViewStyle>;
@@ -27,6 +28,7 @@ interface CrewMoneyTabProps {
 export default function CrewMoneyTab({
   crew,
   crewRefreshControl,
+  staleNote,
   hasUnsettledBalance,
   members,
   tabBodyStyle,
@@ -50,6 +52,7 @@ export default function CrewMoneyTab({
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
+      {staleNote}
       <View style={styles.sectionLabelRow}>
         <SectionLabel>Expenses</SectionLabel>
         {hasUnsettledBalance ? (

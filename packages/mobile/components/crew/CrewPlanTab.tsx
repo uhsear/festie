@@ -21,12 +21,13 @@ import SectionLabel from '../SectionLabel';
 import CrewPolls from '../CrewPolls';
 import CrewPacking from '../CrewPacking';
 import CrewRides from '../CrewRides';
-import { useRef, type ReactElement } from 'react';
+import { useRef, type ReactElement, type ReactNode } from 'react';
 import { useStyles } from './styles';
 
 interface CrewPlanTabProps {
   crew: Crew;
   crewRefreshControl: ReactElement;
+  staleNote?: ReactNode;
   handleToggleOverlap: (crewId: string) => Promise<void>;
   isOwner: boolean;
   readOnly: boolean;
@@ -47,6 +48,7 @@ interface CrewPlanTabProps {
 export default function CrewPlanTab({
   crew,
   crewRefreshControl,
+  staleNote,
   handleToggleOverlap,
   isOwner,
   readOnly,
@@ -103,6 +105,7 @@ export default function CrewPlanTab({
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
+      {staleNote}
       <View style={styles.planIndexRow}>
         {planIndex.map(({ key, testID, label, count }) => (
           <AppPressable
