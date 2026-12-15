@@ -32,9 +32,12 @@ describe('top banner tap targets (FU-P56)', () => {
   });
 });
 
-describe('native stack headers (FU-P56)', () => {
-  it('only ScreenHeader registers as padding below the overlay', () => {
-    expect(read('components/ScreenHeader.tsx')).toContain('useAddPaddedHeader()');
+describe('native stack headers', () => {
+  it('ScreenHeader takes the inset once and no longer pads by the banner height', () => {
+    const header = read('components/ScreenHeader.tsx');
+    expect(header).toContain('paddingTop: insets.top + t.spacing[4]');
+    expect(header).not.toContain('useTopBannerHeight');
+    expect(header).not.toContain('useAddPaddedHeader');
   });
 });
 
@@ -57,9 +60,8 @@ describe('native header routes sit below the banners (R5-279)', () => {
     expect(missing).toEqual([]);
   });
 
-  it('the root overlay scrolls instead of clipping its bars', () => {
+  it('the root banner stack scrolls instead of clipping its bars', () => {
     const layout = read('app/_layout.tsx');
-    expect(layout).toContain('isNativeHeaderRoute(segments[0])');
     expect(layout).toContain('<ScrollView');
     expect(layout).not.toMatch(/maxHeight: '40%',\s*overflow: 'hidden'/);
   });

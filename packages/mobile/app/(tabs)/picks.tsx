@@ -56,6 +56,7 @@ import { undoNotifier } from '../../lib/undoNotifier';
 import { setReturnTo } from '../../lib/returnTo';
 import { CONCEPT_IONICON } from '../../lib/conceptIcons';
 import ScreenHeader from '../../components/ScreenHeader';
+import StaleRow from '../../components/StaleRow';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import Button from '../../components/Button';
@@ -122,6 +123,7 @@ export default function PicksScreen() {
   const storeDays = useFestivalDataStore((s) => s.days);
   const isLoading = useFestivalDataStore((s) => s.isLoading);
   const error = useFestivalDataStore((s) => s.error);
+  const refreshFailed = useFestivalDataStore((s) => s.refreshFailed);
   const selectFestival = useFestivalDataStore((s) => s.selectFestival);
   const festivals = useFestivalDataStore((s) => s.festivals);
   const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
@@ -843,6 +845,7 @@ export default function PicksScreen() {
   return (
     <View style={styles.container} testID="picks-screen">
       <ScreenHeader title={COPY.picks.title} icon={CONCEPT_IONICON.picks} />
+      <StaleRow show={refreshFailed} onRetry={handleRefresh} />
       <View style={styles.body}>{body}</View>
       {showScrollTop ? (
         <Animated.View

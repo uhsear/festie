@@ -94,6 +94,7 @@ vi.mock('../lib/toastContext', () => ({
 
 import PicksView from './picks';
 import { useFestivalStore, useAuthStore, useCrewStore } from '@festie/shared/stores';
+import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { buildPicksIcsExport, describeIcsExport } from '@festie/shared/utils';
 
 const DAYS = [
@@ -137,6 +138,7 @@ function setStoreState(opts: StateOpts = {}) {
     isLoading: false,
     error: opts.error ?? null,
   });
+  useFestivalDataStore.setState({ refreshFailed: false });
 }
 
 const openFilters = () => fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
@@ -700,5 +702,21 @@ describe('PicksView', () => {
     render(<PicksView />);
     fireEvent.click(screen.getByRole('button', { name: 'Share and export' }));
     expect(await screen.findByRole('button', { name: 'Save image' })).toBeInTheDocument();
+  });
+
+  it('shows the quiet stale row over saved picks and retries the festival', () => {
+    const selectFestival = vi.fn(() => Promise.resolve());
+    setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
+    useFestivalDataStore.setState({ refreshFailed: true, selectFestival } as never);
+    render(<PicksView />);
+    expect(screen.getByText("Couldn't refresh. Showing saved data.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(selectFestival).toHaveBeenCalledWith('f1');
+  });
+
+  it('shows no stale row when the refresh worked', () => {
+    setStoreState({ sets: [makeSet('s1', 'Daft Punk')], profile: picksOf({ s1: 'must' }) });
+    render(<PicksView />);
+    expect(screen.queryByText("Couldn't refresh. Showing saved data.")).toBeNull();
   });
 });

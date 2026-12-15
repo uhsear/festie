@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { STATUS_ROW_COPY } from '@festie/shared/constants/statusRowCopy';
 import Button from '../ui/Button';
 
 /**
@@ -29,7 +30,7 @@ export default function StaleNote({ show, onRetry }: { show: boolean; onRetry: (
     <div role="status" className="empty:sr-only">
       {show && (
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-muted">
-          Couldn't refresh. Showing saved data.
+          {STATUS_ROW_COPY.staleRefresh}
           <Button variant="ghost" size="sm" type="button" className="min-h-11 underline" disabled={refreshing} onClick={retry}>
             {refreshing ? 'Refreshing…' : 'Retry'}
           </Button>
