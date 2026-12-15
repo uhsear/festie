@@ -12,6 +12,7 @@ import {
 } from '@festie/shared/utils';
 import { CircleCheck, CircleHelp, ClipboardList, Music, Tent, TriangleAlert, Users } from 'lucide-react';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import { cn } from '../../lib/utils';
 import { ADMIN_QUERY_OPTIONS, adminKeys, useOpenReportCount, usePendingArtistReviewCount, useReviewQueue } from './adminQueries';
 import { useAdminSearch } from './useAdminSearch';
@@ -46,13 +47,7 @@ export default function AdminDashboard() {
   const openReports = useOpenReportCount().data;
 
   if (isPending) {
-    return (
-      <div className="space-y-6">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-24 bg-bg-card/30 rounded-xl animate-pulse" />
-        ))}
-      </div>
-    );
+    return <LoadingState label="Loading dashboard…" />;
   }
 
   if (isError || !data) {

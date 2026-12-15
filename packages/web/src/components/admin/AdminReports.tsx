@@ -144,7 +144,7 @@ export default function AdminReports() {
   let body;
   if (reports.isPending) {
     body = <LoadingState label="Loading reports…" />;
-  } else if (reports.isError) {
+  } else if (reports.isError && items.length === 0) {
     body = (
       <EmptyState
         icon={<Flag className="h-9 w-9" aria-hidden="true" />}
@@ -187,6 +187,11 @@ export default function AdminReports() {
           </button>
         ))}
       </div>
+      {reports.isError && items.length > 0 && (
+        <p role="alert" className="text-sm text-[var(--color-text-danger)]">
+          {mapErrorToUserMessage(reports.error, "Couldn't load more reports. Try again.")} The reports below are still loaded.
+        </p>
+      )}
       {body}
       {reports.hasNextPage && (
         <Button

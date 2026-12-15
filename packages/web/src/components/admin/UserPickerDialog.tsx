@@ -20,6 +20,7 @@ export default function UserPickerDialog({ open, onOpenChange, title, existingUs
   const [query, setQuery] = useState('');
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [searched, setSearched] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
@@ -29,11 +30,13 @@ export default function UserPickerDialog({ open, onOpenChange, title, existingUs
       setQuery('');
       setUsers([]);
       setSearched(false);
+      setSearching(false);
       setError(null);
       return;
     }
     const q = query.trim();
     const id = ++requestId.current;
+    setSearching(true);
     const timer = setTimeout(async () => {
       try {
         const result = await fetchAdminUsers({ search: q, limit: 10 });
@@ -44,6 +47,8 @@ export default function UserPickerDialog({ open, onOpenChange, title, existingUs
       } catch (e) {
         if (id !== requestId.current) return;
         setError(mapErrorToUserMessage(e, "Couldn't search users. Try again."));
+      } finally {
+        if (id === requestId.current) setSearching(false);
       }
     }, 300);
     return () => clearTimeout(timer);
@@ -72,6 +77,11 @@ export default function UserPickerDialog({ open, onOpenChange, title, existingUs
           onChange={(e) => setQuery(e.target.value)}
           className={`${inputBase} min-h-11 min-w-0`}
         />
+        {searching && (
+          <p role="status" className="text-sm text-text-muted">
+            Searching…
+          </p>
+        )}
         {fullMessage && <p className="text-sm text-text-secondary">{fullMessage}</p>}
         {error && (
           <p role="alert" className="text-sm text-[var(--color-text-danger)]">
@@ -95,6 +105,7 @@ export default function UserPickerDialog({ open, onOpenChange, title, existingUs
                   variant="secondary"
                   type="button"
                   className="shrink-0"
+                  aria-label={`Add @${u.username}`}
                   disabled={!!fullMessage || addingId !== null}
                   onClick={() => add(u)}
                 >

@@ -99,6 +99,17 @@ describe('AdminReports', () => {
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
   });
 
+  it('keeps the loaded reports and offers a retry when the next page fails', async () => {
+    svc.fetchAdminReports
+      .mockResolvedValueOnce({ items: [report()], nextCursor: 'c2' })
+      .mockRejectedValueOnce(new Error('boom'));
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/still loaded/);
+    expect(screen.getByText(/Reported: bob/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
+  });
+
   it('links to the Crews tab', async () => {
     svc.fetchAdminReports.mockResolvedValue({ items: [report()], nextCursor: null });
     render();

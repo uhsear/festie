@@ -27,20 +27,28 @@ describe('UserPickerDialog', () => {
     setup({ existingUserIds: ['u1'] });
     expect(await screen.findByText('@alice')).toBeInTheDocument();
     expect(screen.getByText('Already in crew')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Add @/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Add @bob' })).toBeInTheDocument();
   });
 
   it('disables Add when the crew is full', async () => {
     setup({ fullMessage: 'This crew is full.' });
     await screen.findByText('@alice');
     expect(screen.getByText('This crew is full.')).toBeInTheDocument();
-    for (const b of screen.getAllByRole('button', { name: 'Add' })) expect(b).toBeDisabled();
+    for (const b of screen.getAllByRole('button', { name: /^Add @/ })) expect(b).toBeDisabled();
   });
 
   it('calls onPick with the user', async () => {
     const onPick = setup();
     await screen.findByText('@bob');
-    await userEvent.click(screen.getAllByRole('button', { name: 'Add' })[1]!);
+    await userEvent.click(screen.getAllByRole('button', { name: /^Add @/ })[1]!);
     expect(onPick).toHaveBeenCalledWith(bob);
+  });
+
+  it('shows a Searching status until the results arrive', async () => {
+    setup();
+    expect(screen.getByRole('status')).toHaveTextContent('Searching…');
+    await screen.findByText('@bob');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

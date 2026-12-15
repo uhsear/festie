@@ -436,13 +436,14 @@ export default function AdminOrganizationDetailScreen() {
           {org.members.length === 0 ? <Text style={styles.hint}>No members yet.</Text> : null}
           {org.members.map((m) => (
             <View key={m.userId} style={styles.memberRow}>
-              <Text style={styles.memberName} numberOfLines={1}>
-                @{m.username}
-              </Text>
-              <Text style={styles.hint}>
-                {labelCase(m.role)}
-                {m.active ? '' : ' · inactive'}
-              </Text>
+              <View style={styles.festivalBody}>
+                <Text style={styles.memberName}>@{m.username}</Text>
+                {m.email ? <Text style={styles.hint}>{m.email}</Text> : null}
+                <Text style={styles.hint}>
+                  {labelCase(m.role)}
+                  {m.active ? '' : ' · inactive'}
+                </Text>
+              </View>
               <Button
                 label="Remove"
                 variant="ghost"
@@ -462,13 +463,13 @@ export default function AdminOrganizationDetailScreen() {
             <View style={styles.card}>
               {org.pending.map((p) => (
                 <View key={p.email} style={styles.memberRow}>
-                  <Text style={styles.memberName} numberOfLines={1}>
-                    {p.email}
-                  </Text>
-                  <Text style={styles.hint}>
-                    {labelCase(p.role)}
-                    {p.expired ? ' · expired' : ''}
-                  </Text>
+                  <View style={styles.festivalBody}>
+                    <Text style={styles.memberName}>{p.email}</Text>
+                    <Text style={styles.hint}>
+                      {labelCase(p.role)}
+                      {p.expired ? ' · Expired: they can no longer join with this invitation. Add them again to send a new one.' : ''}
+                    </Text>
+                  </View>
                   <Button
                     label="Remove"
                     variant="ghost"
@@ -484,6 +485,7 @@ export default function AdminOrganizationDetailScreen() {
           </>
         ) : null}
 
+        <SectionLabel>Add a member</SectionLabel>
         <View style={styles.card}>
           <LabeledTextInput
             label="Member email"
@@ -494,15 +496,15 @@ export default function AdminOrganizationDetailScreen() {
             keyboardType="email-address"
             maxLength={254}
           />
-          <View style={styles.actions} accessibilityLabel="Role">
+          <View style={styles.actions} accessibilityRole="radiogroup" accessibilityLabel="Role">
             {ROLES.map((r) => (
               <TouchableOpacity
                 key={r.value}
                 style={[styles.chip, role === r.value && styles.chipActive]}
                 activeOpacity={0.7}
                 onPress={() => setRole(r.value)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: role === r.value }}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: role === r.value }}
                 accessibilityLabel={`Role: ${r.label}`}
               >
                 <Text style={[styles.chipText, role === r.value && styles.chipTextActive]}>{r.label}</Text>
@@ -558,7 +560,10 @@ export default function AdminOrganizationDetailScreen() {
               ) : (
                 movable.map((f) => (
                   <View key={f.id} style={styles.memberRow}>
-                    <Text style={[styles.memberName, styles.festivalBody]}>{f.name}</Text>
+                    <View style={styles.festivalBody}>
+                      <Text style={styles.memberName}>{f.name}</Text>
+                      <Text style={styles.hint}>{f.published ? 'Live. It stays live after the move.' : 'Draft.'}</Text>
+                    </View>
                     <Button
                       label="Move"
                       variant="ghost"
@@ -674,7 +679,7 @@ const useStyles = makeStyles((t) => ({
   chipActive: { borderColor: t.colors.accent.aqua },
   chipText: { ...typeStyle('label'), color: t.colors.text.secondary },
   chipTextActive: { color: t.colors.accent.aqua },
-  bannerFixed: { maxWidth: 600, alignSelf: 'stretch', marginHorizontal: t.spacing[4], marginBottom: t.spacing[2] },
+  bannerFixed: { maxWidth: 600, alignSelf: 'stretch', marginHorizontal: t.spacing[4], marginTop: t.spacing[2], marginBottom: t.spacing[2] },
   banner: {
     borderRadius: t.radii.default,
     borderWidth: 1,
