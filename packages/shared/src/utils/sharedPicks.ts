@@ -21,8 +21,8 @@ export function buildFriendPicksUrl(ref: string, opts?: { origin?: string; add?:
   return `${opts?.origin ?? FESTIE_ORIGIN}/friend-picks?from=${encodeURIComponent(ref)}${opts?.add ? '#add' : ''}`;
 }
 
-export function buildFriendPicksAppLink(ref: string): string {
-  return `festie://friend-picks?from=${encodeURIComponent(ref)}`;
+export function buildFriendPicksAppLink(ref: string, opts?: { add?: boolean }): string {
+  return `festie://friend-picks?from=${encodeURIComponent(ref)}${opts?.add ? '&add=1' : ''}`;
 }
 
 type CompareBucket = 'both' | 'theirs' | 'mine';

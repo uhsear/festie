@@ -23,7 +23,7 @@ const ROUTE_TITLES: Record<string, { page: string; festival: boolean }> = {
   '/caught': { page: 'What you caught', festival: true },
   '/inbox': { page: INBOX_COPY.title, festival: false },
   '/friend-picks': { page: 'Friend picks', festival: true },
-  '/p': { page: 'Shared plan', festival: false },
+  '/p': { page: 'Shared picks', festival: false },
   '/signup/finish': { page: 'Finish sign-up', festival: false },
   '/reset-password': { page: 'Reset password', festival: false },
   '/verify-email': { page: 'Confirm email', festival: false },
