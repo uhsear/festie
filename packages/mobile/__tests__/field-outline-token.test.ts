@@ -11,9 +11,31 @@ const FIELD_STYLES: Record<string, string[]> = {
   'components/CreateCrewForm.tsx': ['input'],
   'components/AccountDisplayNameSection.tsx': ['inputWrap'],
   'components/picks/styles.ts': ['searchRow'],
+  'components/CrewPolls.tsx': ['input'],
+  'components/CrewPacking.tsx': ['input'],
+  'components/AccountPasswordSection.tsx': ['input'],
+  'components/AccountPaymentHandlesSection.tsx': ['inputWrap'],
+  'components/AccountDangerSection.tsx': ['input'],
+  'components/AccountEmailSection.tsx': ['input'],
+  'app/reset-password.tsx': ['input', 'passwordRow'],
+  'app/caught.tsx': ['input'],
+  'app/admin/artists.tsx': ['search'],
+  'app/admin/audit.tsx': ['input'],
+  'app/admin/crews.tsx': ['search'],
+  'components/admin/ArtistMergePanel.tsx': ['input'],
+  'components/CrewExpenses.tsx': ['input'],
+  'components/CrewRides.tsx': ['input'],
+  'components/CrewMeetingPoints.tsx': ['input'],
+  'components/CrewHomeBase.tsx': ['input'],
+  'components/CrewPhotoLink.tsx': ['input'],
+  'components/CrewStatus.tsx': ['input', 'etaInput'],
+  'components/CrewSwitcherSheet.tsx': ['input'],
+  'components/RatingButtons.tsx': ['memoryInput'],
+  'components/SetReportSheet.tsx': ['input'],
+  'components/crew/MemberSafetySheet.tsx': ['input'],
 };
 
-describe('R3 text-field outlines', () => {
+describe('R3/R4 text-field outlines', () => {
   it.each(Object.entries(FIELD_STYLES))('%s outlines fields with border.input', (file, keys) => {
     const src = read(file);
     for (const key of keys) {

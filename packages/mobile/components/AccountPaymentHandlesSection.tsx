@@ -3,7 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { PAYMENT_COPY, PAYMENT_FIELDS } from '@festie/shared/constants';
+import { ACCOUNT_COPY, PAYMENT_COPY, PAYMENT_FIELDS } from '@festie/shared/constants';
 import { paymentProfileUrl } from '@festie/shared/utils';
 import AppPressable from './AppPressable';
 import Button from './Button';
@@ -180,8 +180,10 @@ export default function AccountPaymentHandlesSection() {
             loading={submitting}
             disabled={!dirty || offlineMode}
             accessibilityLabel="Save payment handles"
+            accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
             style={styles.submit}
           />
+          {offlineMode ? <Text style={styles.offlineNote}>{ACCOUNT_COPY.offlineHint}</Text> : null}
         </View>
       ) : null}
     </View>
@@ -326,7 +328,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.primary,
     borderRadius: t.radii.default,
     borderWidth: 1,
-    borderColor: t.colors.border.light,
+    borderColor: t.colors.border.input,
     paddingHorizontal: t.spacing[3],
     minHeight: 48,
   },
@@ -344,6 +346,10 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     color: t.colors.text.primary,
     paddingVertical: t.spacing[3],
+  },
+  offlineNote: {
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
   },
   testLink: {
     alignSelf: 'flex-start',

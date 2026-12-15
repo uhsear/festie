@@ -349,7 +349,7 @@ const useStyles = makeStyles((t) => ({
     alignSelf: 'stretch',
     color: t.colors.text.primary,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.input,
     borderRadius: t.radii.default,
     backgroundColor: t.colors.bg.card,
     paddingHorizontal: t.spacing[3],

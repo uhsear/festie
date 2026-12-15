@@ -121,7 +121,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[3],
     borderRadius: t.radii.default,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.input,
     backgroundColor: t.colors.bg.input,
     ...typeStyle('body'),
     color: t.colors.text.primary,

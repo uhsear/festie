@@ -784,7 +784,7 @@ const useStyles = makeStyles((t) => ({
   input: {
     backgroundColor: t.colors.bg.input,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.input,
     borderRadius: t.radii.default,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
