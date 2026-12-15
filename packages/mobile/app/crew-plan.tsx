@@ -4,7 +4,7 @@ import { Stack, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useFestivalCrew, useCrewHub, useFestival, usePicks } from '@festie/shared/hooks';
-import { artistDisplayName, crewPickAddedMessage, formatTime, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, whereaboutLine } from '@festie/shared/utils';
+import { artistDisplayName, crewPickAddedMessage, crewPlanTitle, formatTime, formatTimeOrRaw, memberCountLabel, formatSetTimeRange, memberSummary, meetingTimeDisplay, noFestivalCrewCopy, resolveFestivalTimeZone, whereaboutLine } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { COPY, GUEST_PROMPT_COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
 import type { FestivalSet, Priority } from '@festie/shared/types';
@@ -20,6 +20,7 @@ import EmptyState from '../components/EmptyState';
 import LoadErrorState from '../components/LoadErrorState';
 import LoadingState from '../components/LoadingState';
 import Button from '../components/Button';
+import CrewFacesRow from '../components/crew/CrewFacesRow';
 import { ArtistNameRuns, artistOpenActions } from '../components/ArtistName';
 
 // The plan renders from the persisted stores first (useCrewHub), then refreshes
@@ -47,7 +48,7 @@ export default function CrewPlanScreen() {
 
   const gate = (children: ReactNode) => (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: crew ? `${crew.name}'s plan` : 'Crew plan', headerShown: true }} />
+      <Stack.Screen options={{ title: crew ? crewPlanTitle(crew.name) : 'Crew plan', headerShown: true }} />
       {children}
     </View>
   );
@@ -156,9 +157,10 @@ export default function CrewPlanScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: `${crew.name}'s plan`, headerShown: true }} />
+      <Stack.Screen options={{ title: crewPlanTitle(crew.name), headerShown: true }} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
         <FreshnessChip surface="crew" />
+        <CrewFacesRow />
         <Text style={styles.secondaryLine}>{[hub.festivalName ?? festivalName, memberCountLabel(hub.memberCount)].filter(Boolean).join(' · ')}</Text>
 
         {/* Active meeting point */}
@@ -248,7 +250,7 @@ export default function CrewPlanScreen() {
               <View style={styles.slotList}>
                 {hub.upNext.map((slot) => (
                   <View key={slot.startMs} style={styles.slot}>
-                    <Text style={styles.slotTime}>{slot.startTime ? formatTime(slot.startTime) : 'Soon'}</Text>
+                    <Text style={styles.slotTime} accessibilityRole="header">{slot.startTime ? formatTime(slot.startTime) : 'Soon'}</Text>
                     {slot.groups.map((g) => {
                       const artist = artistDisplayName(g.set);
                       const names = memberSummary(g.names);
@@ -277,7 +279,12 @@ export default function CrewPlanScreen() {
                               {` · ${names}`}
                             </Text>
                           </TouchableOpacity>
-                          {hub.myPicks[g.set.id] ? null : (
+                          {hub.myPicks[g.set.id] ? (
+                            <View style={styles.addedChip} accessible accessibilityLiveRegion="polite" accessibilityLabel={`${artist} added to my picks`}>
+                              <Ionicons name="checkmark" size={iconSize.xs} color={t.colors.accent.aqua} />
+                              <Text style={styles.addedText} maxFontSizeMultiplier={MAX_FONT_SCALE}>Added</Text>
+                            </View>
+                          ) : (
                             <Button
                               label="Add"
                               variant="utility"
@@ -313,7 +320,8 @@ export default function CrewPlanScreen() {
               <Text style={styles.cardTitle} accessibilityRole="header">Where everyone is</Text>
             </View>
             {hub.whereabouts.map((w) => (
-              <Text key={w.userId} style={styles.secondaryLine}>
+              <Text key={w.userId} style={w.sos ? styles.sosLine : styles.secondaryLine}>
+                {w.sos ? '\u26A0 ' : ''}
                 {whereaboutLine(w)}
               </Text>
             ))}
@@ -379,6 +387,21 @@ const useStyles = makeStyles((t) => ({
   accentLine: {
     ...typeStyle('caption', 600),
     color: t.colors.accent.aqua,
+  },
+  sosLine: {
+    ...typeStyle('caption', 700),
+    color: t.colors.text.danger,
+  },
+  addedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[1],
+    paddingHorizontal: t.spacing[2],
+    minHeight: 44,
+  },
+  addedText: {
+    ...typeStyle('caption', 600),
+    color: t.colors.text.secondary,
   },
   emptyLine: {
     ...typeStyle('caption'),

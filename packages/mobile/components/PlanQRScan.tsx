@@ -2,7 +2,7 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, AppState, Linking } from 'react-native';
+import { View, Text, ScrollView, AppState, Linking, AccessibilityInfo } from 'react-native';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { selectMyPicks, useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
@@ -15,12 +15,13 @@ import {
   type PlanSnapshot,
   type PlanImportPreview,
 } from '@festie/shared/utils';
-import { PRIORITY_LABELS } from '@festie/shared/constants';
+import { PRIORITY_LABELS, planBLine } from '@festie/shared/constants';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import Button from './Button';
 import EmptyState from './EmptyState';
+import LoadingState from './LoadingState';
 import { ArtistNameRuns } from './ArtistName';
 
 // ── Untrusted import with preview (offline-native) ─────────────────────────
@@ -104,6 +105,9 @@ export default function PlanQRScan() {
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [phase, setPhase] = useState<Phase>('scanning');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Save, undo and meeting-point failures keep the screen and its Undo/Add button; only decode failures use the error phase.
+  const [notice, setNotice] = useState<string | null>(null);
+  const [torch, setTorch] = useState(false);
   const [scan, setScan] = useState<ScanPreview | null>(null);
   const [added, setAdded] = useState(0);
   const [undone, setUndone] = useState(false);
@@ -138,6 +142,8 @@ export default function PlanQRScan() {
   const reset = useCallback(() => {
     handledRef.current = false;
     setErrorMsg(null);
+    setNotice(null);
+    setTorch(false);
     setScan(null);
     setAdded(0);
     setUndone(false);
@@ -147,35 +153,36 @@ export default function PlanQRScan() {
 
   const onAdd = useCallback(async () => {
     if (!scan) return;
+    setNotice(null);
     setPhase('importing');
     try {
       setAdded(await applyPlanImport(scan.preview, useFestivalDataStore.getState().bulkSavePicks));
       setPhase('done');
     } catch {
-      setErrorMsg("Couldn't save the plan to this device. Try again.");
-      setPhase('error');
+      setNotice("Couldn't save the plan to this device. Try again.");
+      setPhase('preview');
     }
   }, [scan]);
 
   const onUndo = useCallback(async () => {
     if (!scan) return;
+    setNotice(null);
     try {
       await useFestivalDataStore.getState().restorePicks(scan.preview.previous);
       setUndone(true);
     } catch {
-      setErrorMsg("Couldn't undo. Your picks are unchanged from the import.");
-      setPhase('error');
+      setNotice("Couldn't undo. Your picks are unchanged from the import.");
     }
   }, [scan]);
 
   const onAddMeeting = useCallback(async () => {
     if (!scan?.meetingTarget) return;
+    setNotice(null);
     try {
       await addMeetingPoint(scan.snapshot, scan.meetingTarget.id);
       setMeetingAdded(true);
     } catch {
-      setErrorMsg("Couldn't save the meeting point. Try again.");
-      setPhase('error');
+      setNotice("Couldn't save the meeting point. Try again.");
     }
   }, [scan]);
 
@@ -186,9 +193,38 @@ export default function PlanQRScan() {
     return m;
   }, [days]);
 
+  const onSwitchFestival = useCallback(async () => {
+    if (!scan) return;
+    setNotice(null);
+    try {
+      await useFestivalDataStore.getState().selectFestival(scan.snapshot.festivalId);
+      setScan(buildPreview(scan.snapshot));
+    } catch {
+      setNotice("Couldn't switch festival. Try again.");
+    }
+  }, [scan]);
+
+  // VoiceOver/TalkBack: say what the scan produced, since the screen swaps silently.
+  useEffect(() => {
+    let msg: string | null = null;
+    if (phase === 'preview' && scan) msg = `Plan found for ${scan.snapshot.festivalName}`;
+    else if (phase === 'done') msg = `${added} pick${added === 1 ? '' : 's'} added`;
+    else if (phase === 'error') msg = errorMsg ?? "Couldn't read that code";
+    if (msg) AccessibilityInfo.announceForAccessibility(msg);
+  }, [phase, scan, added, errorMsg]);
+  useEffect(() => {
+    if (meetingAdded) AccessibilityInfo.announceForAccessibility('Meeting point added to your crew');
+  }, [meetingAdded]);
+  useEffect(() => {
+    if (undone) AccessibilityInfo.announceForAccessibility('Undone. Your plan is back to how it was.');
+  }, [undone]);
+  useEffect(() => {
+    if (notice) AccessibilityInfo.announceForAccessibility(notice);
+  }, [notice]);
+
   // Permission still loading.
   if (!permission) {
-    return <View style={styles.screen} />;
+    return <LoadingState label="Checking camera access" />;
   }
 
   // Permission not granted. Once the OS will no longer prompt, only Settings can fix it.
@@ -240,35 +276,21 @@ export default function PlanQRScan() {
         <EmptyState
           icon="alert-circle-outline"
           title="Different festival"
-          message={`This plan is for ${snapshot.festivalName}. Open that festival in Festie to add its picks.`}
-          action={{ label: 'Not now', onPress: reset }}
+          message={`This plan is for ${snapshot.festivalName}. Switch to it to add its picks.`}
+          action={{ label: `Switch to ${snapshot.festivalName}`, onPress: () => void onSwitchFestival() }}
+          secondaryAction={{ label: 'Not now', onPress: reset }}
         />
       );
     }
     const n = preview.toAdd.length;
+    const planB = 'planB' in snapshot ? snapshot.planB : undefined;
     return (
       <ScrollView contentContainerStyle={[styles.doneContent, { paddingBottom: bottomPad }]}>
-        <Text style={styles.doneTitle}>{`A friend's plan for ${snapshot.festivalName}`}</Text>
+        <Text accessibilityRole="header" style={styles.doneTitle}>{`A friend's plan for ${snapshot.festivalName}`}</Text>
         <Text style={styles.doneSub}>{`${preview.total} sets · ${n} you haven't picked`}</Text>
+        {notice ? <Text style={styles.errorLine}>{notice}</Text> : null}
 
-        {n > 0 ? (
-          <View style={styles.summaryCard}>
-            {preview.toAdd.map(({ setId, priority }) => {
-              const set = setById.get(setId);
-              const wasPicked = preview.previous[setId] !== undefined;
-              return (
-                <View key={setId} style={styles.summaryRow}>
-                  <Text style={styles.summaryText}>
-                    {set ? <ArtistNameRuns set={set} /> : setId}
-                    {wasPicked ? ` (upgrade to ${PRIORITY_LABELS[priority]})` : ''}
-                  </Text>
-                  <Text style={[styles.summaryText, styles.summaryMuted]}>{setLine(set, dayLabels)}</Text>
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
-
+        {/* Actions sit above the list: a plan can hold 50 rows. */}
         {n > 0 ? (
           <Button
             label={`Add ${n} to my plan`}
@@ -288,6 +310,29 @@ export default function PlanQRScan() {
         ) : null}
         {meetingAdded ? <SummaryRow icon="location" label="Meeting point added to your crew" /> : null}
         <Button label="Not now" variant="ghost" onPress={reset} />
+
+        {snapshot.meetingPoint ? <SummaryRow icon="location" label={`Meet at ${snapshot.meetingPoint.label}`} /> : null}
+        {planB ? <Text style={styles.honest}>{planBLine(planB)}</Text> : null}
+
+        {n > 0 ? (
+          <View style={styles.summaryCard}>
+            {preview.toAdd.map(({ setId, priority }) => {
+              const set = setById.get(setId);
+              const wasPicked = preview.previous[setId] !== undefined;
+              return (
+                <View key={setId} style={styles.summaryRow}>
+                  <View style={styles.summaryCol}>
+                    <Text style={styles.summaryText}>
+                      {set ? <ArtistNameRuns set={set} /> : setId}
+                      {wasPicked ? ` (upgrade to ${PRIORITY_LABELS[priority]})` : ''}
+                    </Text>
+                    <Text style={[styles.summaryText, styles.summaryMuted]}>{setLine(set, dayLabels)}</Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
       </ScrollView>
     );
   }
@@ -296,9 +341,10 @@ export default function PlanQRScan() {
     return (
       <ScrollView contentContainerStyle={[styles.doneContent, { paddingBottom: bottomPad }]}>
         <Ionicons name="checkmark-circle" size={t.iconSize.hero} color={t.colors.accent.aqua} />
-        <Text style={styles.doneTitle}>{`${added} pick${added === 1 ? '' : 's'} added`}</Text>
+        <Text accessibilityRole="header" style={styles.doneTitle}>{`${added} pick${added === 1 ? '' : 's'} added`}</Text>
         <Text style={styles.doneSub}>{scan.snapshot.festivalName}</Text>
 
+        {notice ? <Text style={styles.errorLine}>{notice}</Text> : null}
         {undone ? (
           <Text style={styles.honest}>Undone. Your plan is back to how it was.</Text>
         ) : (
@@ -335,11 +381,21 @@ export default function PlanQRScan() {
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={stillScanning ? (e) => handleScanned(e) : undefined}
         accessibilityLabel="QR code scanner"
-        accessibilityHint="Point your camera at a Festie plan QR code to scan and import picks"
+        accessibilityHint="Point your camera at a Festie plan QR code to scan and import picks. Or use the Link tab to open a friend's link instead."
+        enableTorch={torch}
       />
       <View style={styles.overlay} pointerEvents="none">
         <View style={styles.reticle} />
         <Text style={styles.hint}>Point at your friend's plan QR</Text>
+      </View>
+      <View style={styles.torchWrap}>
+        <Button
+          label={torch ? 'Light off' : 'Light on'}
+          icon={torch ? 'flashlight' : 'flashlight-outline'}
+          variant="secondary"
+          onPress={() => setTorch((v) => !v)}
+          accessibilityLabel={torch ? 'Turn the flashlight off' : 'Turn the flashlight on'}
+        />
       </View>
     </View>
   );
@@ -350,7 +406,7 @@ function SummaryRow({ icon, label, muted }: { icon: keyof typeof Ionicons.glyphM
   const styles = useStyles();
   return (
     <View style={styles.summaryRow}>
-      <Ionicons name={icon} size={t.iconSize.sm} color={muted ? t.colors.text.muted : t.colors.accent.coral} />
+      <Ionicons name={icon} size={t.iconSize.sm} color={muted ? t.colors.text.muted : t.colors.accent.aqua} />
       <Text style={[styles.summaryText, muted && styles.summaryMuted]}>{label}</Text>
     </View>
   );
@@ -433,6 +489,20 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
+  },
+  summaryCol: {
+    flex: 1,
+    gap: t.spacing[1],
+  },
+  errorLine: {
+    ...typeStyle('caption'),
+    color: t.colors.text.danger,
+    textAlign: 'center',
+  },
+  torchWrap: {
+    position: 'absolute',
+    bottom: t.spacing[6],
+    alignSelf: 'center',
   },
   summaryText: {
     ...typeStyle('body'),

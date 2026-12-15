@@ -71,14 +71,14 @@ export default function SmsHandoff() {
       // No recipients — let the user pick from their contacts in the composer.
       const { result } = await SMS.sendSMSAsync([], message);
       if (result === 'sent') {
-        setStatus('Opened in Messages. Delivery depends on whether you hit send.');
+        setStatus('Message sent from your Messages app.');
       } else if (result === 'cancelled') {
-        setStatus('Cancelled — nothing was sent.');
+        setStatus('Nothing was sent. Tap Open messages to try again.');
       } else {
-        setStatus('Composer closed.');
+        setStatus('Nothing was sent. Tap Open messages to try again.');
       }
     } catch {
-      setStatus("Couldn't open your messaging app.");
+      setStatus("Couldn't open your messaging app. Tap Open messages to try again.");
     }
   };
 
@@ -109,7 +109,7 @@ export default function SmsHandoff() {
           {/* Aqua, not coral: sharing a meeting point is a neutral navigation
               action; coral is reserved for danger/SOS (one-accent rule). */}
           <Ionicons name="navigate" size={t.iconSize.action} color={t.colors.accent.aqua} />
-          <Text style={styles.cardTitle}>Text the meeting point to your crew</Text>
+          <Text accessibilityRole="header" style={styles.cardTitle}>Text the meeting point to your crew</Text>
         </View>
         <Text style={styles.previewLabel}>Message preview:</Text>
         <View style={styles.preview}>
@@ -125,7 +125,7 @@ export default function SmsHandoff() {
         accessibilityLabel="Open the SMS composer prefilled with the meeting point"
       />
 
-      {status ? <Text style={styles.status}>{status}</Text> : null}
+      {status ? <Text style={styles.status} accessibilityLiveRegion="polite">{status}</Text> : null}
 
       <Text style={styles.disclaimer}>
         Opens your phone's Messages app with the meeting point prefilled. You choose who to send it to and hit send.
