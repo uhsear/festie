@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, formatTimeOrRaw, writeOutcomeOf, writeOutcomeMessage } from '@festie/shared';
 import { useToast } from '../../lib/toastContext';
@@ -37,6 +37,16 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
   const [time, setTime] = useState(currentTime && HHMM.test(currentTime) ? currentTime : '');
   const homeBasePlanB = useCrewStore((s) => (s.activeCrew?.id === crewId ? s.activeCrew.homeBasePlanB ?? null : null));
   const [planB, setPlanB] = useState(homeBasePlanB || '');
+  const locationRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+
+  // Move focus into the form on open and back to the card on close, so a keyboard user keeps their place.
+  useEffect(() => {
+    if (editing) locationRef.current?.focus();
+    else if (wasEditing.current) cardRef.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   // Keep form in sync if the parent-supplied values change (e.g. after another
   // user/tab saves a home base via socket).
@@ -80,14 +90,17 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
           </h3>
           <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={() => setEditing(false)} />
         </div>
-        <input
-          className={`${inputBase} min-h-11`}
-          placeholder="Where should the crew meet?"
-          aria-label="Location"
-          value={loc}
-          onChange={(e) => setLoc(e.target.value)}
-          maxLength={200}
-        />
+        <label className="block text-xs text-text-muted">
+          Location
+          <input
+            ref={locationRef}
+            className={`${inputBase} min-h-11 mt-1`}
+            placeholder="Where should the crew meet?"
+            value={loc}
+            onChange={(e) => setLoc(e.target.value)}
+            maxLength={200}
+          />
+        </label>
         <p className="text-xs text-text-muted -mt-1">{COPY.homeBase.hint}</p>
         <label className="block text-xs text-text-muted">
           Meet at (optional)
@@ -169,7 +182,7 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
   if (!isOwner) {
     return (
       <div className="w-full py-1.5 px-2 min-h-11 rounded-xl bg-bg-card border border-accent-aqua/40 text-left">
-        <span className="sr-only">Home base: </span>
+        <span className="sr-only">Home Base: </span>
         {body}
       </div>
     );
@@ -177,8 +190,10 @@ export default function HomeBaseCard({ crewId, currentLocation, currentTime, isO
 
   return (
     <button
+      ref={cardRef}
       type="button"
       onClick={() => setEditing(true)}
+      {...(hasHomeBase ? { 'aria-label': `Edit Home Base: ${currentLocation}` } : {})}
       className={`w-full py-1.5 px-2 min-h-11 rounded-xl bg-bg-card border text-left transition-colors cursor-pointer ${
         hasHomeBase ? 'border-accent-aqua/40' : 'border-dashed border-border hover:border-border-light'
       }`}

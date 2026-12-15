@@ -2,7 +2,9 @@ import React, { useEffect, useId, useMemo, useState } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import { useCreateCrew } from '@festie/shared/hooks';
-import { crewCapState, crewCopy, crewFestivalChoices, festivalLabel } from '@festie/shared/utils';
+import { ARCHIVE_COPY } from '@festie/shared/constants';
+import { mapErrorToUserMessage } from '@festie/shared/services/errors';
+import { crewCapState, crewCopy, crewFestivalChoices, festivalLabel, isFestivalArchived } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 import { inputBase } from '../../lib/styles';
@@ -26,11 +28,13 @@ export default function CreateCrewDialog({ open, onOpenChange }: CreateCrewDialo
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setName('');
     setPicked(null);
+    setError(null);
   }, [open]);
 
   useEffect(() => {
@@ -41,17 +45,21 @@ export default function CreateCrewDialog({ open, onOpenChange }: CreateCrewDialo
   const chosen = choices.find((f) => f.id === picked) ?? choices[0];
   const cap = crewCapState(crews, chosen?.id);
   const trimmed = name.trim();
-  const canCreate = !!chosen && !cap.atCap && trimmed.length > 0 && !busy;
+  const archived = isFestivalArchived(chosen);
+  const canCreate = !!chosen && !archived && !cap.atCap && trimmed.length > 0 && !busy;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!chosen || !canCreate) return;
     setBusy(true);
+    setError(null);
     try {
       await createCrew(trimmed, chosen.id);
       onOpenChange(false);
     } catch (err) {
-      toastError(err, useCrewStore.getState().error || "Couldn't create crew. Try again.");
+      const fallback = useCrewStore.getState().error || "Couldn't create crew. Try again.";
+      setError(mapErrorToUserMessage(err, fallback));
+      toastError(err, fallback);
     } finally {
       setBusy(false);
     }
@@ -100,6 +108,16 @@ export default function CreateCrewDialog({ open, onOpenChange }: CreateCrewDialo
           />
           <p className="text-xs text-text-muted">{crewCopy.createHelper}</p>
         </div>
+        {archived && (
+          <p role="status" className="text-sm text-text-secondary">
+            {ARCHIVE_COPY.readOnly}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-[var(--color-text-danger)]">
+            {error}
+          </p>
+        )}
         {cap.text && (
           <p role="status" className="text-sm text-text-secondary">
             {cap.text}

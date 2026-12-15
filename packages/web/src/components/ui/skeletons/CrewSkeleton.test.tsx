@@ -36,4 +36,16 @@ describe('CrewSkeleton', () => {
     const skeletons = container.querySelectorAll('.skeleton-shimmer');
     expect(skeletons.length).toBeGreaterThan(0);
   });
+
+  it('drops the selector placeholder when the real selector is already shown', () => {
+    render(<CrewSkeleton withSelector={false} />);
+    expect(screen.queryByTestId('crew-selector-skeleton')).not.toBeInTheDocument();
+  });
+
+  it('draws the tab row before the home-base card', () => {
+    const { container } = render(<CrewSkeleton />);
+    const tab = screen.getAllByTestId('crew-tab-chip')[0]!;
+    const homeBase = container.querySelector('.skeleton-shimmer.h-24')!;
+    expect(tab.compareDocumentPosition(homeBase) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

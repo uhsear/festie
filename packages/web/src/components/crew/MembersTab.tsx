@@ -27,6 +27,10 @@ export interface MembersTabProps {
   /** Opens the delete confirm (owner only). Omit to hide the Danger zone. */
   onDeleteCrew?: () => void;
   maxMembers?: number;
+  /** Archived festival: owner manage actions (make owner, remove) hide. */
+  readOnly?: boolean;
+  /** Rows between the member list and Membership (invite, totem, photos). */
+  tail?: React.ReactNode;
 }
 
 const NO_DAYS: FestivalDay[] = [];
@@ -44,6 +48,8 @@ export default function MembersTab({
   onLeaveCrew,
   onDeleteCrew,
   maxMembers,
+  readOnly = false,
+  tail,
 }: MembersTabProps) {
   const [managingId, setManagingId] = useState<string | null>(null);
   const crewFestivalId = useCrewStore((s) => s.activeCrew?.festivalId);
@@ -66,13 +72,13 @@ export default function MembersTab({
       {members.length > 0 ? (
         <>
         <div className="flex items-baseline justify-between pb-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Members</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Who is in</h3>
           <span className="text-xs text-text-secondary">{memberCountLabel(members.length, maxMembers)}</span>
         </div>
         <div className="space-y-0.5">
           {members.map((m, index) => {
             const rowIsOwner = memberIsOwner(m, ownerId);
-            const canManage = isOwner && !rowIsOwner && m.userId !== currentUserId;
+            const canManage = isOwner && !readOnly && !rowIsOwner && m.userId !== currentUserId;
             const canKick = canManage && !!onKick;
             const displayName = crewMemberLabel(m);
             const open = managingId === m.userId;
@@ -85,8 +91,9 @@ export default function MembersTab({
                 <div className="crew-member-row relative min-h-14 py-2 px-2.5 rounded-md bg-bg-card border border-glass-border flex flex-wrap items-center gap-2.5">
                   <Avatar name={displayName} image={memberAvatarUrl(m)} size="sm" decorative />
                   <div className="flex-1 min-w-[7rem]">
-                    <div className="font-semibold text-text-primary truncate">
-                      {m.userId === currentUserId ? `${displayName} (you)` : displayName}
+                    <div className="flex items-baseline gap-1 font-semibold text-text-primary" title={displayName}>
+                      <span className="min-w-0 line-clamp-2 break-words">{displayName}</span>
+                      {m.userId === currentUserId && <span className="shrink-0 font-normal text-text-secondary">(you)</span>}
                     </div>
                     <MemberDayChips userId={m.userId} name={displayName} days={festivalDays} />
                   </div>
@@ -145,6 +152,7 @@ export default function MembersTab({
           description="Share the invite link — friends appear here the moment they join."
         />
       )}
+      {tail}
       {onLeaveCrew && (
         <section aria-labelledby="crew-membership-heading" className="mt-6 pt-4 border-t border-border space-y-2">
           <h3 id="crew-membership-heading" className="text-xs font-semibold uppercase tracking-wide text-text-muted">

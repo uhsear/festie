@@ -73,4 +73,23 @@ describe('CreateCrewDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create crew' }));
     expect(h.create).toHaveBeenCalledWith('Farm Crew', 'f2');
   });
+
+  it('shows a failed create inline as an alert and keeps the dialog open', async () => {
+    h.create.mockRejectedValue(new Error('boom'));
+    const onOpenChange = vi.fn();
+    render(<CreateCrewDialog open onOpenChange={onOpenChange} />);
+    await userEvent.type(screen.getByLabelText('Crew name'), 'Sunset Squad');
+    await userEvent.click(screen.getByRole('button', { name: 'Create crew' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('boom');
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('blocks create for an archived festival and says so', async () => {
+    const archived = { ...edc, archivedAt: '2099-12-01T00:00:00Z' };
+    setState({ festivals: [archived], currentFestival: archived });
+    render(<CreateCrewDialog open onOpenChange={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('Crew name'), 'Late Squad');
+    expect(screen.getByText('This festival is archived and read-only.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create crew' })).toBeDisabled();
+  });
 });

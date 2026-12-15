@@ -94,7 +94,7 @@ describe('HomeBaseCard', () => {
   it('renders a readable non-interactive card for members', () => {
     render(<HomeBaseCard crewId="c1" currentLocation="Ferris wheel" currentTime="18:00" isOwner={false} />);
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByText('Home base:')).toBeInTheDocument();
+    expect(screen.getByText('Home Base:')).toBeInTheDocument();
     expect(screen.getByText('Ferris wheel')).toBeInTheDocument();
   });
 

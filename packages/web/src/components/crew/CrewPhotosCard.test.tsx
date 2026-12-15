@@ -27,16 +27,16 @@ describe('CrewPhotosCard', () => {
   it('Cancel throws away the half-typed link', () => {
     renderCard();
     fireEvent.click(screen.getByRole('button', { name: 'Edit crew photo album link' }));
-    fireEvent.change(screen.getByLabelText('Shared album URL'), { target: { value: 'https://half' } });
+    fireEvent.change(screen.getByLabelText('Shared album link'), { target: { value: 'https://half' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit crew photo album link' }));
-    expect(screen.getByLabelText('Shared album URL')).toHaveValue(SAVED);
+    expect(screen.getByLabelText('Shared album link')).toHaveValue(SAVED);
   });
 
   it('Save sends the trimmed URL through the crew store', async () => {
     renderCard();
     fireEvent.click(screen.getByRole('button', { name: 'Edit crew photo album link' }));
-    fireEvent.change(screen.getByLabelText('Shared album URL'), { target: { value: '  https://new.example/a  ' } });
+    fireEvent.change(screen.getByLabelText('Shared album link'), { target: { value: '  https://new.example/a  ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(updatePhotoAlbum).toHaveBeenCalledWith('c1', { photoAlbumUrl: 'https://new.example/a' }),
