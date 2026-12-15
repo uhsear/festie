@@ -11,8 +11,8 @@ describe('admin core r4', () => {
     expect(src).toMatch(/actions: \{[^}]*flexWrap: 'wrap'/);
     expect(src).toMatch(/flexBtn: \{[^}]*minWidth/);
   });
-  it.each(['crews', 'reports', 'organization-detail'])('%s keeps its banner off the header hairline', (name) => {
-    expect(admin(name)).toMatch(/bannerFixed: \{[^}]*marginTop: t\.spacing\[2\]/);
+  it('the shared banner keeps off the header hairline', () => {
+    expect(read('components/admin/NoticeBanner.tsx')).toMatch(/banner: \{[^}]*marginTop: t\.spacing\[2\]/);
   });
   it('user detail marks the title as a header and separates its rows', () => {
     const src = admin('user-detail');

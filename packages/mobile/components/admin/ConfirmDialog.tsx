@@ -23,9 +23,13 @@ export interface ConfirmDialogProps {
   confirmLabel: string;
   /** When true, the confirm button is styled as a danger action (coral). */
   destructive?: boolean;
+  /** While the action runs: both buttons disable, the confirm label reads "Working…" and a backdrop tap does nothing. */
+  busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
+
+const noop = () => {};
 
 export default function ConfirmDialog({
   visible,
@@ -33,13 +37,14 @@ export default function ConfirmDialog({
   message,
   confirmLabel,
   destructive = false,
+  busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const styles = useStyles();
 
   return (
-    <DialogShell visible={visible} onClose={onCancel} cardStyle={styles.card}>
+    <DialogShell visible={visible} onClose={busy ? noop : onCancel} cardStyle={styles.card}>
       <ScrollView
         contentContainerStyle={styles.cardContent}
         showsVerticalScrollIndicator={false}
@@ -54,22 +59,26 @@ export default function ConfirmDialog({
           <TouchableOpacity
             style={[styles.button, styles.cancelButton]}
             onPress={onCancel}
+            disabled={busy}
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel="Cancel"
+            accessibilityState={{ disabled: busy }}
           >
             <Text style={styles.cancelLabel}>Cancel</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.button, destructive ? styles.confirmDanger : styles.confirmPrimary]}
+            style={[styles.button, destructive ? styles.confirmDanger : styles.confirmPrimary, busy && styles.busy]}
             onPress={onConfirm}
+            disabled={busy}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel={confirmLabel}
+            accessibilityLabel={busy ? 'Working' : confirmLabel}
+            accessibilityState={{ disabled: busy, busy }}
           >
             <Text style={destructive ? styles.confirmDangerLabel : styles.confirmPrimaryLabel}>
-              {confirmLabel}
+              {busy ? 'Working…' : confirmLabel}
             </Text>
           </TouchableOpacity>
         </View>
@@ -116,6 +125,9 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.primary,
     borderWidth: 1,
     borderColor: t.colors.border.light,
+  },
+  busy: {
+    opacity: 0.6,
   },
   cancelLabel: {
     ...typeStyle('label', 600),

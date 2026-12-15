@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 type Scrollable = {
   scrollToOffset?: (params: { offset: number; animated?: boolean }) => void;
@@ -16,7 +16,8 @@ export function useNoticeScroll<T>(notice: { text: string } | null) {
   const ref = useRef<T>(null);
   useEffect(() => {
     if (!notice) return;
-    AccessibilityInfo.announceForAccessibility(notice.text);
+    // Android speaks the notice through its live region; announcing too would read it twice.
+    if (Platform.OS !== 'android') AccessibilityInfo.announceForAccessibility(notice.text);
     // FlatList has scrollToOffset, ScrollView has scrollTo; their instance types do not share a shape.
     const list = ref.current as Scrollable | null;
     list?.scrollToOffset?.({ offset: 0, animated: false });

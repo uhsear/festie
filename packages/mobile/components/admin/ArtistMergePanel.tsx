@@ -8,6 +8,7 @@ import {
   getArtistUse,
   mergeArtists,
   mergeFestivalCount,
+  mapErrorToUserMessage,
   mergePreviewText,
   searchArtists,
   withReauth,
@@ -112,7 +113,7 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
       onMerged();
       onClose();
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "Couldn't merge these artists. Try again.");
+      setError(mapErrorToUserMessage(err, "Couldn't merge these artists. Try again."));
       if (err instanceof ApiClientError && err.code === ARTIST_CHANGED) {
         // The tokens and counts are stale: reload the list and start the pair again.
         setOther(null);

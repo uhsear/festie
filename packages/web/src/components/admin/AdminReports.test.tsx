@@ -71,18 +71,47 @@ describe('AdminReports', () => {
     svc.resolveAdminReport.mockResolvedValue({ id: 'r1', status: 'actioned' });
     render();
     await userEvent.type(await screen.findByLabelText('Resolution note (optional)'), ' removed ');
-    await userEvent.click(screen.getByRole('button', { name: /Take action on report/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Mark report about bob as actioned/ }));
     expect(svc.resolveAdminReport).not.toHaveBeenCalled();
     await userEvent.click(await screen.findByRole('button', { name: 'Mark actioned' }));
     await waitFor(() => expect(svc.resolveAdminReport).toHaveBeenCalledWith('r1', 'actioned', 'removed'));
     expect(toast).toHaveBeenCalledWith('Report marked actioned.', 'success');
   });
 
+  it('moves focus to the next report after one is resolved', async () => {
+    let resolved = false;
+    svc.fetchAdminReports.mockImplementation(async () => ({
+      items: resolved ? [report({ id: 'r2', reportedUsername: 'carol' })] : [report(), report({ id: 'r2', reportedUsername: 'carol' })],
+      nextCursor: null,
+    }));
+    svc.resolveAdminReport.mockImplementation(async () => {
+      resolved = true;
+      return { id: 'r1', status: 'actioned' };
+    });
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: /Mark report about bob as actioned/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark actioned' }));
+    await waitFor(() => expect(document.getElementById('report-r2-title')).toHaveFocus());
+  });
+
+  it('moves focus to the heading when the last report is resolved', async () => {
+    let resolved = false;
+    svc.fetchAdminReports.mockImplementation(async () => ({ items: resolved ? [] : [report()], nextCursor: null }));
+    svc.resolveAdminReport.mockImplementation(async () => {
+      resolved = true;
+      return { id: 'r1', status: 'actioned' };
+    });
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: /Mark report about bob as actioned/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark actioned' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Member reports' })).toHaveFocus());
+  });
+
   it('refetches the list when a resolve fails', async () => {
     svc.fetchAdminReports.mockResolvedValue({ items: [report()], nextCursor: null });
     svc.resolveAdminReport.mockRejectedValue(new Error('already resolved'));
     render();
-    await userEvent.click(await screen.findByRole('button', { name: /Take action on report/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Mark report about bob as actioned/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Mark actioned' }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     await waitFor(() => expect(svc.fetchAdminReports).toHaveBeenCalledTimes(2));

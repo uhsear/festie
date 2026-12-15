@@ -16,6 +16,7 @@ import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
 import { ConfirmDialog, LabeledTextInput, useNoticeScroll } from '../../components/admin';
+import NoticeBanner from '../../components/admin/NoticeBanner';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -78,6 +79,7 @@ export default function AdminReportsScreen() {
   const [pending, setPending] = useState<{ report: UserReport; status: Resolution } | null>(null);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<{ text: string; error: boolean } | null>(null);
+  const dismissBanner = useCallback(() => setBanner(null), []);
 
   // Speaks each new banner on iOS too; the ref stays unattached so the list keeps its scroll position.
   useNoticeScroll<FlatList<UserReport>>(banner);
@@ -215,17 +217,7 @@ export default function AdminReportsScreen() {
 
   return (
     <View style={styles.screen}>
-      {banner ? (
-        <View style={[styles.banner, styles.bannerFixed, banner.error ? styles.bannerError : styles.bannerOk]}>
-          <Text
-            style={[styles.bannerText, banner.error && styles.bannerTextError]}
-            accessibilityLiveRegion="polite"
-            accessibilityRole={banner.error ? 'alert' : undefined}
-          >
-            {banner.text}
-          </Text>
-        </View>
-      ) : null}
+      {banner ? <NoticeBanner notice={banner} onDismiss={dismissBanner} /> : null}
       <View style={[styles.scroll, styles.headerBlock]}>{filterBar}</View>
       {loading ? <LoadingState label="Loading reports" /> : null}
       {loading ? null : (
@@ -287,12 +279,12 @@ export default function AdminReportsScreen() {
                       {report.status === 'open' ? (
                         <>
                           <Button
-                            label="Take action"
+                            label="Mark as actioned"
                             variant="secondary"
                             size="sm"
                             disabled={busy}
                             onPress={() => setPending({ report, status: 'actioned' })}
-                            accessibilityLabel={`Take action on report about ${subjectOf(report)}`}
+                            accessibilityLabel={`Mark report about ${subjectOf(report)} as actioned`}
                             style={styles.flexBtn}
                           />
                           <Button
@@ -357,7 +349,8 @@ export default function AdminReportsScreen() {
 
       {/* Resolving closes the report for every admin, so it is confirmed first. */}
       <ConfirmDialog
-        visible={!!pending && !busy}
+        visible={!!pending}
+        busy={busy}
         title={pending?.status === 'actioned' ? 'Mark as actioned?' : 'Dismiss this report?'}
         message={
           pending
@@ -440,33 +433,5 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: t.spacing[2],
-  },
-  banner: {
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-  },
-  bannerFixed: {
-    maxWidth: 600,
-    alignSelf: 'stretch',
-    marginHorizontal: t.spacing[4],
-    marginTop: t.spacing[2],
-    marginBottom: t.spacing[2],
-  },
-  bannerOk: {
-    backgroundColor: t.colors.bg.secondary,
-    borderColor: t.colors.accent.aqua,
-  },
-  bannerError: {
-    backgroundColor: t.colors.bg.secondary,
-    borderColor: t.colors.accent.coral,
-  },
-  bannerText: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  bannerTextError: {
-    color: t.colors.text.danger,
   },
 }));

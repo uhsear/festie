@@ -23,6 +23,7 @@ import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
 import { ConfirmDialog, UserPicker, useNoticeScroll, useReauthPrompt } from '../../components/admin';
+import NoticeBanner from '../../components/admin/NoticeBanner';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -93,9 +94,16 @@ export default function AdminCrewsScreen() {
   const [confirmTargetId, setConfirmTargetId] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<RemoveTarget | null>(null);
   const [busy, setBusy] = useState(false);
-  const { ask: askReauth, reauthDialog } = useReauthPrompt();
+  const { ask, reauthDialog } = useReauthPrompt();
+  // The password prompt is a second Modal, so the confirm dialog stays hidden for the rest of that action.
+  const [reauthed, setReauthed] = useState(false);
+  const askReauth = useCallback(() => {
+    setReauthed(true);
+    return ask();
+  }, [ask]);
 
   const [banner, setBanner] = useState<{ text: string; error: boolean } | null>(null);
+  const dismissBanner = useCallback(() => setBanner(null), []);
 
   // Speaks each new banner on iOS too; the ref stays unattached so a delete does not jump the list to the top.
   useNoticeScroll<FlatList<AdminCrewRow>>(banner);
@@ -245,6 +253,7 @@ export default function AdminCrewsScreen() {
     } catch (err: unknown) {
       setBanner({ text: mapErrorToUserMessage(err, "Couldn't finish that. Try again."), error: true });
     } finally {
+      setReauthed(false);
       setBusy(false);
     }
   }, [confirm, confirmTargetId, removeTarget, crews, expandedId, askReauth]);
@@ -297,17 +306,7 @@ export default function AdminCrewsScreen() {
 
   return (
     <View style={styles.screen}>
-      {banner ? (
-        <View style={[styles.banner, styles.bannerFixed, banner.error ? styles.bannerError : styles.bannerOk]}>
-          <Text
-            style={[styles.bannerText, banner.error && styles.bannerTextError]}
-            accessibilityLiveRegion="polite"
-            accessibilityRole={banner.error ? 'alert' : undefined}
-          >
-            {banner.text}
-          </Text>
-        </View>
-      ) : null}
+      {banner ? <NoticeBanner notice={banner} onDismiss={dismissBanner} /> : null}
 
       <FlatList
         data={filteredCrews}
@@ -461,7 +460,8 @@ export default function AdminCrewsScreen() {
 
       {/* Destructive confirm — gates delete-crew / remove-member. */}
       <ConfirmDialog
-        visible={!!confirm && !busy}
+        visible={!!confirm && !(busy && reauthed)}
+        busy={busy}
         title={confirm?.title || ''}
         message={confirm?.message || ''}
         confirmLabel={confirm?.confirmLabel || ''}
@@ -598,34 +598,5 @@ const useStyles = makeStyles((t) => ({
   },
   addBtn: {
     minHeight: 44,
-  },
-  // Banner ----------------------------------------------------------------
-  banner: {
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-  },
-  bannerFixed: {
-    maxWidth: 600,
-    alignSelf: 'stretch',
-    marginHorizontal: t.spacing[4],
-    marginTop: t.spacing[2],
-    marginBottom: t.spacing[2],
-  },
-  bannerOk: {
-    backgroundColor: t.colors.bg.secondary,
-    borderColor: t.colors.accent.aqua,
-  },
-  bannerError: {
-    backgroundColor: t.colors.bg.secondary,
-    borderColor: t.colors.accent.coral,
-  },
-  bannerText: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  bannerTextError: {
-    color: t.colors.text.danger,
   },
 }));

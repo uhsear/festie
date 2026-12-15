@@ -1,4 +1,5 @@
-import { View, Text } from 'react-native';
+import { useEffect } from 'react';
+import { AccessibilityInfo, Platform, View, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../Button';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
@@ -19,6 +20,10 @@ export interface SelectionBarProps {
 export default function SelectionBar({ count, actionLabel, onAction, onClear, busy = false, note }: SelectionBarProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  // Android speaks the count through its live region; iOS has no live regions, so announce it.
+  useEffect(() => {
+    if (count > 0 && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${count} selected`);
+  }, [count]);
   if (count === 0) return null;
 
   return (
@@ -28,7 +33,9 @@ export default function SelectionBar({ count, actionLabel, onAction, onClear, bu
       accessibilityLabel="Selection"
     >
       <View style={styles.row}>
-        <Text style={styles.count}>{count} selected</Text>
+        <Text style={styles.count} accessibilityLiveRegion="polite">
+          {count} selected
+        </Text>
         <Button label="Clear" variant="ghost" size="sm" onPress={onClear} disabled={busy} style={styles.touch} />
         <Button
           label={actionLabel}
