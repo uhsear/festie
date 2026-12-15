@@ -59,6 +59,8 @@ interface OngoingNotificationModelInput {
   meetingPoints?: CrewMeetingPoint[];
   /** Current time, injected for purity/testability. */
   now: number;
+  /** Show the start time ("at 9:00 PM") instead of a countdown. For Android, whose card cannot tick while the app is backgrounded. */
+  absoluteTime?: boolean;
   /**
    * Epoch-ms the meeting-point cache was last synced from the server, if known.
    * Used only to frame the meeting-point line as "last-synced" — never to imply
@@ -156,7 +158,7 @@ function fmtCountdown(ms: number): string {
  * the platform hook renders.
  */
 export function buildOngoingNotificationModel(input: OngoingNotificationModelInput): OngoingNotificationModel {
-  const { now, days = [], meetingPoints = [], timeZone } = input;
+  const { now, days = [], meetingPoints = [], timeZone, absoluteTime } = input;
   const timed = toTimedSets(input.sets, days, timeZone);
 
   const inactive: OngoingNotificationModel = {
@@ -200,7 +202,7 @@ export function buildOngoingNotificationModel(input: OngoingNotificationModelInp
     return {
       active: true,
       title: 'Now & Next',
-      body: mpLine ? `No more picks today.\n${mpLine}` : 'No more picks today.',
+      body: mpLine ? `Nothing else picked for now.\n${mpLine}` : 'Nothing else picked for now.',
       focusSet: null,
       meetingPointLabel,
     };
@@ -217,7 +219,8 @@ export function buildOngoingNotificationModel(input: OngoingNotificationModelInp
   } else {
     const inLabel = fmtCountdown(focus.startMs - now);
     // Sub-minute reads "starting now"; the widget strips this suffix to get the name.
-    title = inLabel === 'under 1m' ? `Next: ${focus.name}, starting now` : `Next: ${focus.name} in ${inLabel}`;
+    if (absoluteTime) title = `Next: ${focus.name} at ${fmtZonedClock(focus.startMs, timeZone)}`;
+    else title = inLabel === 'under 1m' ? `Next: ${focus.name}, starting now` : `Next: ${focus.name} in ${inLabel}`;
     // No "(in ...)" here: the title and the native timer already carry the countdown.
     setContext = `${setLine} · ${fmtZonedClock(focus.startMs, timeZone)}`;
   }

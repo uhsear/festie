@@ -36,7 +36,7 @@ export const NOTIFICATION_TYPE_ROWS: readonly NotificationTypeRow[] = [
   { key: 'crewRides', label: 'Rides', hint: 'Ride offers and changes in your crew.', onDevice: false, live: false },
   { key: 'lineupDrops', label: 'New lineups, days and set times', hint: 'A festival you follow or went to before posts its lineup, days or set times. By push and email.', onDevice: false, live: true },
   { key: 'crewReformed', label: 'Crew re-forms', hint: 'A past crew reunites for a new festival. By push and email.', onDevice: false, live: true },
-  { key: 'wrapReady', label: 'Wrap and rating nudges', hint: "A morning nudge to rate yesterday's sets, and your Festival Wrap when it is ready", onDevice: false, live: true },
+  { key: 'wrapReady', label: 'Wrap and rating nudges', hint: "A morning nudge to rate yesterday's sets, and your Festival Wrap when it is ready.", onDevice: false, live: true },
 ];
 
 export function visibleNotificationRows(): NotificationTypeRow[] {

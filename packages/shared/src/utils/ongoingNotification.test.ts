@@ -71,6 +71,12 @@ describe('buildOngoingNotificationModel', () => {
     expect(m.body).toBe('Anyma · Main · 8:00 PM');
   });
 
+  it('shows the absolute start time instead of a countdown when asked', () => {
+    const sets = [set('s1', '20:00', '21:00', 'Anyma')];
+    const m = buildOngoingNotificationModel({ sets, days, now: localMs(19, 35), absoluteTime: true });
+    expect(m.title).toBe('Next: Anyma at 8:00 PM');
+  });
+
   it('says "starting now" instead of "in now" inside the last minute', () => {
     const sets = [set('s1', '20:00', '21:00', 'Anyma')];
     const m = buildOngoingNotificationModel({ sets, days, now: localMs(19, 59) + 40_000 });
@@ -129,7 +135,7 @@ describe('buildOngoingNotificationModel between sets', () => {
     const m = buildOngoingNotificationModel({ sets, days, now: localMs(20, 45) });
     expect(m.active).toBe(true);
     expect(m.title).toBe('Now & Next');
-    expect(m.body).toBe('No more picks today.');
+    expect(m.body).toBe('Nothing else picked for now.');
   });
 });
 

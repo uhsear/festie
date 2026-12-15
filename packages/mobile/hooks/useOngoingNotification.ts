@@ -48,6 +48,7 @@ async function ensureOngoingChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Festival status',
+    description: 'One sticky card with your current or next picked set, and your crew meeting point.',
     importance: Notifications.AndroidImportance.LOW,
     // No sound/vibration: this is a sticky status card, not an alert.
     sound: null,
@@ -137,6 +138,8 @@ export function useOngoingNotification(enabled: boolean = true): void {
         meetingPointSyncedAt: meetingPointsSyncedAt ?? null,
         now,
         timeZone,
+        // Android's card cannot tick in the background; iOS has a native timer.
+        absoluteTime: Platform.OS === 'android',
       }),
     [ongoingSets, days, meetingPoints, meetingPointsSyncedAt, now, timeZone],
   );
