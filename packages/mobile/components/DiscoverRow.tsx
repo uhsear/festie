@@ -1,4 +1,4 @@
-import { FlatList, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { DISCOVER_COPY } from '@festie/shared/constants';
@@ -12,6 +12,7 @@ import {
 import type { FestivalSet } from '@festie/shared/types';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useNow } from '../hooks/useNow';
+import AppPressable from './AppPressable';
 import ArtistName, { artistOpenActions } from './ArtistName';
 
 interface Props {
@@ -63,7 +64,7 @@ export default function DiscoverRow({ hPad, hidden }: Props) {
           const stage = stages.find((st) => st.id === item.stageId)?.name;
           const name = artistDisplayName(item, festival?.b2bSeparator);
           return (
-            <TouchableOpacity
+            <AppPressable
               style={styles.card}
               onPress={() => router.push(`/set/${item.id}`)}
               activeOpacity={0.7}
@@ -80,7 +81,7 @@ export default function DiscoverRow({ hPad, hidden }: Props) {
                   {stage}
                 </Text>
               ) : null}
-            </TouchableOpacity>
+            </AppPressable>
           );
         }}
       />

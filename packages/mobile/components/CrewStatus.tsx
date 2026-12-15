@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert, Linking, AccessibilityInfo } from 'react-native';
+import { View, Text, Alert, Linking, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useCrewStore, useFestivalDataStore } from '@festie/shared/stores';
@@ -23,7 +23,9 @@ import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTo
 import { useHaptics } from '../hooks/useHaptics';
 import { useNow } from '../hooks/useNow';
 import Avatar from './Avatar';
+import AppPressable from './AppPressable';
 import Button from './Button';
+import TextField from './TextField';
 
 interface CrewStatusProps {
   crewId: string;
@@ -84,7 +86,6 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [focusedField, setFocusedField] = useState<'eta' | 'note' | null>(null);
 
   // Load once per crew. Offline this resolves from the persisted read-cache.
   useEffect(() => {
@@ -270,7 +271,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
           <Text style={styles.headerTitle}>Crew status</Text>
         </View>
         {!showForm && !showPresets ? (
-          <TouchableOpacity
+          <AppPressable
             style={styles.headerButton}
             onPress={() => setShowPresets(true)}
             activeOpacity={0.8}
@@ -278,7 +279,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
             accessibilityLabel="Share your status"
           >
             <Text style={styles.headerButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{mine ? 'Update mine' : 'Share status'}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         ) : null}
       </View>
 
@@ -289,7 +290,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
         <View style={styles.formBox}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>Share my status</Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={() => setShowPresets(false)}
               style={styles.iconButton}
               activeOpacity={0.7}
@@ -297,14 +298,14 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
               accessibilityLabel="Cancel status"
             >
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-            </TouchableOpacity>
+            </AppPressable>
           </View>
           <View style={styles.statusGrid}>
             {CREW_STATUS_PRESETS.map((preset) => {
               if (preset.key === 'at-stage' && !stageName) return null;
               const label = preset.key === 'at-stage' ? `At ${stageName}` : preset.label;
               return (
-                <TouchableOpacity
+                <AppPressable
                   key={preset.key}
                   style={styles.statusChip}
                   onPress={() => sendPreset(preset.key)}
@@ -315,7 +316,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
                 >
                   <Ionicons name={STATUS_ICON[preset.key]} size={t.iconSize.sm} color={t.colors.text.secondary} />
                   <Text style={styles.statusChipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{label}</Text>
-                </TouchableOpacity>
+                </AppPressable>
               );
             })}
           </View>
@@ -326,7 +327,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
         <View style={styles.formBox}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>On my way</Text>
-            <TouchableOpacity
+            <AppPressable
               onPress={reset}
               style={styles.iconButton}
               activeOpacity={0.7}
@@ -334,13 +335,13 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
               accessibilityLabel="Cancel status"
             >
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
-            </TouchableOpacity>
+            </AppPressable>
           </View>
 
           {/* ETA target: a meeting point. Coordless points still work (manual ETA). */}
           <Text style={styles.fieldLabel}>Heading to</Text>
           <View style={styles.typeGrid}>
-            <TouchableOpacity
+            <AppPressable
               style={[styles.targetChip, !targetId && styles.targetChipActive]}
               onPress={() => setTargetId('')}
               activeOpacity={0.8}
@@ -349,12 +350,12 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
               accessibilityLabel="No specific point"
             >
               <Text style={[styles.targetChipText, !targetId && styles.targetChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>No specific point</Text>
-            </TouchableOpacity>
+            </AppPressable>
             {openTargets.map((m) => {
               const active = targetId === m.id;
               const hasCoord = typeof m.latitude === 'number' && typeof m.longitude === 'number';
               return (
-                <TouchableOpacity
+                <AppPressable
                   key={m.id}
                   style={[styles.targetChip, active && styles.targetChipActive]}
                   onPress={() => setTargetId(m.id)}
@@ -367,7 +368,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
                     <Ionicons name="location" size={t.iconSize.xs} color={active ? t.colors.accent.aqua : t.colors.text.muted} />
                   ) : null}
                   <Text style={[styles.targetChipText, active && styles.targetChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{m.label}</Text>
-                </TouchableOpacity>
+                </AppPressable>
               );
             })}
           </View>
@@ -387,30 +388,26 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
             {computedEta != null ? (
               <Text style={styles.etaText}>ETA ~{computedEta} min</Text>
             ) : (
-              <TextInput
-                style={[styles.etaInput, focusedField === 'eta' && styles.inputFocused]}
+              <TextField
+                style={styles.etaInput}
                 placeholder="ETA min"
                 placeholderTextColor={t.colors.text.placeholder}
                 keyboardType="number-pad"
                 value={manualEta}
                 onChangeText={setManualEta}
                 maxLength={4}
-                onFocus={() => setFocusedField('eta')}
-                onBlur={() => setFocusedField((f) => (f === 'eta' ? null : f))}
                 accessibilityLabel="ETA in minutes"
               />
             )}
           </View>
 
-          <TextInput
-            style={[styles.input, focusedField === 'note' && styles.inputFocused]}
+          <TextField
+            style={styles.input}
             placeholder="Note (optional, e.g. grabbing water first)"
             placeholderTextColor={t.colors.text.placeholder}
             value={note}
             onChangeText={setNote}
             maxLength={280}
-            onFocus={() => setFocusedField('note')}
-            onBlur={() => setFocusedField((f) => (f === 'note' ? null : f))}
             accessibilityLabel="Status note"
           />
 
@@ -466,7 +463,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
                   {/* 055: last-known OFFLINE breadcrumb (NOT live). Staleness is
                       derived from location_captured_at, with an open-in-maps tap. */}
                   {typeof s.latitude === 'number' && typeof s.longitude === 'number' ? (
-                    <TouchableOpacity
+                    <AppPressable
                       style={styles.lastSeenRow}
                       onPress={() => openBreadcrumb(s.latitude as number, s.longitude as number)}
                       activeOpacity={0.7}
@@ -478,11 +475,11 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
                         Last seen {formatStaleness(s.location_captured_at ?? s.updated_at).replace(/^as of /, '~')}
                       </Text>
                       <Ionicons name="open-outline" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                    </TouchableOpacity>
+                    </AppPressable>
                   ) : null}
                 </View>
                 {isMe ? (
-                  <TouchableOpacity
+                  <AppPressable
                     onPress={clearMine}
                     disabled={busy}
                     hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }}
@@ -490,7 +487,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
                     accessibilityLabel="Clear my status"
                   >
                     <Text style={styles.clearText}>Clear</Text>
-                  </TouchableOpacity>
+                  </AppPressable>
                 ) : null}
               </View>
             );
@@ -647,29 +644,11 @@ const useStyles = makeStyles((t) => ({
   },
   etaInput: {
     width: 96,
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
+    marginBottom: 0,
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
   },
-  input: {
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
+  input: { marginBottom: 0 },
   sendHint: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
