@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View, ScrollView, StyleSheet, Appearance, Platform, useColorScheme } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Notifications from 'expo-notifications';
-import { Stack, useRouter, useSegments, usePathname, type Href, useRootNavigationState, router as globalRouter } from 'expo-router';
+import { Stack, useRouter, useSegments, useGlobalSearchParams, usePathname, type Href, useRootNavigationState, router as globalRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { configureApi, setAuthToken, drainQueue, refreshPendingCount } from '@festie/shared/services';
@@ -49,7 +49,7 @@ import { useOtaUpdatePrompt } from '../hooks/useOtaUpdatePrompt';
 import { ensureAndroidChannels, unregisterPushOnSignOut, usePushTokenRotation } from '../hooks/useMobilePush';
 import { headerTitleType, useTokens } from '../hooks/useTokens';
 import { onHydrated } from '../lib/hydrationGate';
-import { isGuestBlocked } from '../lib/authRoutes';
+import { isAdminRouteBlocked, isGuestBlocked } from '../lib/authRoutes';
 import { setReturnTo, takeReturnTo } from '../lib/returnTo';
 import { routeNotification } from '../lib/routeNotification';
 import ArtistSheetHost from '../components/ArtistSheetHost';
@@ -296,6 +296,7 @@ function AuthGate() {
   const sessionChecked = useAuthStore((s) => s.sessionChecked);
   const checkSession = useAuthStore((s) => s.checkSession);
   const segments = useSegments();
+  const { scope } = useGlobalSearchParams<{ scope?: string }>();
   const pathname = usePathname();
   const router = useRouter();
   const navState = useRootNavigationState();
@@ -510,7 +511,7 @@ function AuthGate() {
       // Which routes a guest may open is documented on isGuestBlocked.
       const seg = segments as string[];
       const guestBlocked = isGuestBlocked(seg);
-      const adminBlocked = seg[0] === 'admin' && !!user && !isAdmin;
+      const adminBlocked = isAdminRouteBlocked(seg, scope, isAdmin, !!user);
       if (!user && guestBlocked && !inAuthGroup) {
         // The account tab is the sign-in entry itself, so there is no page to return to.
         if (seg[1] !== 'account') setReturnTo(pathname);
@@ -522,7 +523,7 @@ function AuthGate() {
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [user, isAdmin, hydrated, segments, pathname, router, navState?.key]);
+  }, [user, isAdmin, hydrated, segments, scope, pathname, router, navState?.key]);
 
   // The navigator (Stack) MUST be mounted on the very first render so the
   // redirect effect above can navigate safely. So rather than swapping the
