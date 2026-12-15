@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Flag } from 'lucide-react';
 import { MODERATION_COPY } from '@festie/shared/constants';
@@ -42,7 +42,9 @@ function ReportRow({ report, busy, onResolve, onOpenCrews }: RowProps) {
     : MODERATION_COPY.reasonLabels[report.reason as ReportReason];
   return (
     <li className="rounded-xl border border-glass-border p-3 space-y-2">
-      <p className="font-semibold text-text-primary break-words">{reasonLabel ?? report.reason}</p>
+      <p id={`report-${report.id}-title`} tabIndex={-1} className="font-semibold text-text-primary break-words outline-none">
+        {reasonLabel ?? report.reason}
+      </p>
       <p className="text-sm text-text-secondary break-words">
         {isSet
           ? `Set: ${report.setLabel} · By: ${report.reporterUsername}`
@@ -79,9 +81,9 @@ function ReportRow({ report, busy, onResolve, onOpenCrews }: RowProps) {
               className={smallButton}
               disabled={busy}
               onClick={() => onResolve(report, 'actioned', note)}
-              aria-label={`Take action on report about ${subject}`}
+              aria-label={`Mark report about ${subject} as actioned`}
             >
-              Take action
+              Mark as actioned
             </button>
             <button
               type="button"
@@ -126,8 +128,25 @@ export default function AdminReports() {
   });
   const items = reports.data?.pages.flatMap((p) => p.items) ?? [];
 
+  // A resolved row unmounts and takes focus with it. Once the refetch drops it and the dialog has closed,
+  // focus the next report (or the heading). The timeout runs after the dialog's own return-focus step.
+  const focusPlan = useRef<{ resolvedId: string; nextId: string | null } | null>(null);
+  useEffect(() => {
+    const plan = focusPlan.current;
+    if (!plan || reports.isFetching || pending) return;
+    setTimeout(() => {
+      if (focusPlan.current !== plan) return;
+      focusPlan.current = null;
+      if (items.some((r) => r.id === plan.resolvedId)) return;
+      document.getElementById(plan.nextId ? `report-${plan.nextId}-title` : 'reports-heading')?.focus();
+    }, 0);
+  });
+
   const resolve = async (report: UserReport, status: 'actioned' | 'dismissed', note: string) => {
     setBusy(true);
+    const at = items.findIndex((r) => r.id === report.id);
+    const neighbour = items[at + 1] ?? items[at - 1];
+    focusPlan.current = { resolvedId: report.id, nextId: neighbour?.id ?? null };
     try {
       await resolveAdminReport(report.id, status, note.trim() || undefined);
       toast(status === 'actioned' ? 'Report marked actioned.' : 'Report dismissed.', 'success');
@@ -173,7 +192,9 @@ export default function AdminReports() {
 
   return (
     <section className="space-y-4">
-      <h2 className="type-heading text-text-primary">Member reports</h2>
+      <h2 id="reports-heading" tabIndex={-1} className="type-heading text-text-primary outline-none">
+        Member reports
+      </h2>
       <div role="group" aria-label="Report status" className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (
           <button

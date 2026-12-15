@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, FlatList } from 'react-native';
-import { fetchAdminUsers, type AdminUserRow } from '@festie/shared/services';
+import { fetchAdminUsers, mapErrorToUserMessage, type AdminUserRow } from '@festie/shared/services';
 import { maskEmail } from '@festie/shared/utils';
 import DialogShell from '../DialogShell';
 import { LabeledTextInput } from './AdminFields';
@@ -22,6 +22,7 @@ export interface UserPickerProps {
 }
 
 const SEARCH_DEBOUNCE_MS = 300;
+const PAGE_SIZE = 10;
 
 export default function UserPicker({
   visible,
@@ -35,6 +36,8 @@ export default function UserPicker({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AdminUserRow[]>([]);
   const [searched, setSearched] = useState('');
+  const [total, setTotal] = useState(0);
+  const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pickingId, setPickingId] = useState<string | null>(null);
   const requestId = useRef(0);
@@ -42,17 +45,23 @@ export default function UserPicker({
   useEffect(() => {
     if (!visible) return;
     const id = ++requestId.current;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- tied to the fetch lifecycle: the search starts when the query changes.
+    setSearching(true);
     const timer = setTimeout(() => {
-      fetchAdminUsers({ search: query.trim(), limit: 10 })
-        .then(({ users }) => {
+      fetchAdminUsers({ search: query.trim(), limit: PAGE_SIZE })
+        .then(({ users, total: all }) => {
           if (id !== requestId.current) return;
           setResults(users);
+          setTotal(all);
           setSearched(query.trim());
           setError(null);
         })
         .catch((err: unknown) => {
           if (id !== requestId.current) return;
-          setError(err instanceof Error ? err.message : "Couldn't search users. Try again.");
+          setError(mapErrorToUserMessage(err, "Couldn't search users. Try again."));
+        })
+        .finally(() => {
+          if (id === requestId.current) setSearching(false);
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
@@ -72,7 +81,7 @@ export default function UserPicker({
     try {
       await onPick(user);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Action failed. Try again.');
+      setError(mapErrorToUserMessage(err, "Couldn't add that user. Try again."));
     } finally {
       setPickingId(null);
     }
@@ -90,14 +99,28 @@ export default function UserPicker({
         autoCapitalize="none"
       />
       {fullMessage ? <Text style={styles.warn}>{fullMessage}</Text> : null}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {searching ? (
+        <Text style={styles.hint} accessibilityLiveRegion="polite">
+          Searching…
+        </Text>
+      ) : null}
+      {error ? (
+        <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
       <FlatList
         data={results}
         keyExtractor={(u) => u.id}
         keyboardShouldPersistTaps="handled"
         style={styles.list}
         ListEmptyComponent={
-          <Text style={styles.hint}>{searched ? `No users match "${searched}".` : ''}</Text>
+          <Text style={styles.hint}>{searched && !searching ? `No users match "${searched}".` : ''}</Text>
+        }
+        ListFooterComponent={
+          <Text style={styles.hint}>
+            {total > PAGE_SIZE ? `Showing ${PAGE_SIZE} of ${total}. Type more to narrow.` : ''}
+          </Text>
         }
         renderItem={({ item: user }) => {
           const isMember = existingUserIds.includes(user.id);

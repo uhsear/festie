@@ -6,6 +6,8 @@ import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
 import { inputBase } from '../../lib/styles';
 
+const PAGE_SIZE = 10;
+
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -19,6 +21,7 @@ interface Props {
 export default function UserPickerDialog({ open, onOpenChange, title, existingUserIds = [], fullMessage, onPick }: Props) {
   const [query, setQuery] = useState('');
   const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [total, setTotal] = useState(0);
   const [searched, setSearched] = useState(false);
   const [searching, setSearching] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
@@ -39,9 +42,10 @@ export default function UserPickerDialog({ open, onOpenChange, title, existingUs
     setSearching(true);
     const timer = setTimeout(async () => {
       try {
-        const result = await fetchAdminUsers({ search: q, limit: 10 });
+        const result = await fetchAdminUsers({ search: q, limit: PAGE_SIZE });
         if (id !== requestId.current) return;
         setUsers(result.users);
+        setTotal(result.total);
         setSearched(true);
         setError(null);
       } catch (e) {
@@ -115,6 +119,11 @@ export default function UserPickerDialog({ open, onOpenChange, title, existingUs
             </li>
           ))}
         </ul>
+        {total > PAGE_SIZE && (
+          <p className="text-xs text-text-muted">
+            Showing {PAGE_SIZE} of {total}. Type more to narrow.
+          </p>
+        )}
       </div>
     </Dialog>
   );

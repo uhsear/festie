@@ -117,7 +117,7 @@ describe('admin reports screen', () => {
   it('confirms before it resolves a report and names each button per report', () => {
     expect(src).toContain('<ConfirmDialog');
     expect(src).toContain('setPending({ report, status:');
-    expect(src).toContain('accessibilityLabel={`Take action on report about ${subjectOf(report)}`}');
+    expect(src).toContain('accessibilityLabel={`Mark report about ${subjectOf(report)} as actioned`}');
     expect(src).toContain('accessibilityLabel={`Dismiss report about ${subjectOf(report)}`}');
   });
 

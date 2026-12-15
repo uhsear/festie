@@ -8,8 +8,10 @@ const read = (f: string) => readFileSync(join(__dirname, '..', 'app', 'admin', f
 describe.each(['crews.tsx', 'reports.tsx', 'organization-detail.tsx'])('admin %s banner', (file) => {
   const src = read(file);
   it('announces the banner', () => {
-    expect(src).toContain('accessibilityLiveRegion="polite"');
-    expect(src).toContain("accessibilityRole={banner.error ? 'alert' : undefined}");
+    expect(src).toContain('<NoticeBanner notice={banner}');
+    const banner = readFileSync(join(__dirname, '..', 'components', 'admin', 'NoticeBanner.tsx'), 'utf8');
+    expect(banner).toContain('accessibilityLiveRegion="polite"');
+    expect(banner).toContain("accessibilityRole={error ? 'alert' : undefined}");
   });
   it('keeps the banner outside the scrolling list', () => expect(src).not.toMatch(/ListHeaderComponent=\{\s*<View style=\{styles\.headerBlock\}>\s*\{banner/));
 });

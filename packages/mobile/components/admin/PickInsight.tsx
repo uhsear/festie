@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { fetchAdminPickInsight } from '@festie/shared/services';
@@ -23,6 +23,7 @@ export default function PickInsight({ festivalId, refreshToken }: { festivalId: 
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +46,7 @@ export default function PickInsight({ festivalId, refreshToken }: { festivalId: 
   const handleExport = useCallback(async () => {
     if (exporting || !data) return;
     setExporting(true);
+    setExportError(null);
     try {
       const file = new File(Paths.cache, picksCsvFileName(festivalId));
       file.create({ overwrite: true });
@@ -55,12 +57,12 @@ export default function PickInsight({ festivalId, refreshToken }: { festivalId: 
           UTI: 'public.comma-separated-values-text',
           dialogTitle: 'Export picks per set',
         });
-        Alert.alert('Picks exported', `Exported ${data.sets.length} sets.`);
+        // The share sheet is its own confirmation, so a successful export says nothing more.
       } else {
-        Alert.alert('Sharing unavailable', 'File sharing is not available on this device.');
+        setExportError('Sharing unavailable. File sharing is not available on this device.');
       }
     } catch {
-      Alert.alert("Couldn't export picks. Try again.");
+      setExportError("Couldn't export picks. Try again.");
     } finally {
       setExporting(false);
     }
@@ -143,6 +145,11 @@ export default function PickInsight({ festivalId, refreshToken }: { festivalId: 
           {exporting ? 'Exporting…' : 'Export picks per set'}
         </Text>
       </TouchableOpacity>
+      {exportError ? (
+        <Text style={styles.exportError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {exportError}
+        </Text>
+      ) : null}
     </>
   );
 }
@@ -209,6 +216,10 @@ const useStyles = makeStyles((t) => ({
   },
   exportBtnDisabled: {
     opacity: 0.5,
+  },
+  exportError: {
+    ...typeStyle('caption'),
+    color: t.colors.text.danger,
   },
   exportText: {
     ...typeStyle('label', 600),

@@ -28,6 +28,7 @@ import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
 import { ConfirmDialog, LabeledTextInput, useNoticeScroll, useReauthPrompt } from '../../components/admin';
+import NoticeBanner from '../../components/admin/NoticeBanner';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -87,7 +88,14 @@ export default function AdminOrganizationDetailScreen() {
   const [moveOpen, setMoveOpen] = useState(false);
   const [allFestivals, setAllFestivals] = useState<AdminFestivalSummary[] | null>(null);
   const [removal, setRemoval] = useState<{ userId?: string; email?: string; label: string } | null>(null);
-  const { ask: askReauth, reauthDialog } = useReauthPrompt();
+  const dismissBanner = useCallback(() => setBanner(null), []);
+  const { ask, reauthDialog } = useReauthPrompt();
+  // The password prompt is a second Modal, so the confirm dialogs stay hidden for the rest of that action.
+  const [reauthed, setReauthed] = useState(false);
+  const askReauth = useCallback(() => {
+    setReauthed(true);
+    return ask();
+  }, [ask]);
 
   // Speaks each new banner on iOS too; the ref stays unattached because the banner is fixed above the scroll area.
   useNoticeScroll<ScrollViewInstance>(banner);
@@ -191,6 +199,7 @@ export default function AdminOrganizationDetailScreen() {
       setBanner({ text: mapErrorToUserMessage(err, "Couldn't remove it. Try again."), error: true });
     } finally {
       setRemoval(null);
+      setReauthed(false);
       setBusy(false);
     }
   }, [id, removal, askReauth, settle]);
@@ -226,6 +235,7 @@ export default function AdminOrganizationDetailScreen() {
     } catch (err) {
       setBanner({ text: mapErrorToUserMessage(err, "Couldn't add the member. Try again."), error: true });
     } finally {
+      setReauthed(false);
       setBusy(false);
     }
   }, [id, email, role, askReauth, settle]);
@@ -261,6 +271,7 @@ export default function AdminOrganizationDetailScreen() {
       setBanner({ text: mapErrorToUserMessage(err, "Couldn't finish that. Try again."), error: true });
     } finally {
       setFestivalAction(null);
+      setReauthed(false);
       setBusy(false);
     }
   }, [id, festivalAction, askReauth, settle]);
@@ -311,17 +322,7 @@ export default function AdminOrganizationDetailScreen() {
 
   return (
     <View style={styles.screen}>
-      {banner ? (
-        <View style={[styles.banner, styles.bannerFixed, banner.error ? styles.bannerError : styles.bannerOk]}>
-          <Text
-            style={[styles.bannerText, banner.error && styles.bannerTextError]}
-            accessibilityLiveRegion="polite"
-            accessibilityRole={banner.error ? 'alert' : undefined}
-          >
-            {banner.text}
-          </Text>
-        </View>
-      ) : null}
+      {banner ? <NoticeBanner notice={banner} onDismiss={dismissBanner} /> : null}
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) }]}
         keyboardShouldPersistTaps="handled"
@@ -583,7 +584,8 @@ export default function AdminOrganizationDetailScreen() {
       </ScrollView>
 
       <ConfirmDialog
-        visible={!!confirm && !busy}
+        visible={!!confirm}
+        busy={busy}
         title={confirm === 'suspend' ? `Suspend ${org.name}?` : `Activate ${org.name}?`}
         message={
           confirm === 'suspend'
@@ -596,7 +598,8 @@ export default function AdminOrganizationDetailScreen() {
         onCancel={() => setConfirm(null)}
       />
       <ConfirmDialog
-        visible={confirmVerify && !busy}
+        visible={confirmVerify}
+        busy={busy}
         title={verified ? `Remove verification from ${org.name}?` : `Verify ${org.name}?`}
         message={
           verified
@@ -609,7 +612,8 @@ export default function AdminOrganizationDetailScreen() {
         onCancel={() => setConfirmVerify(false)}
       />
       <ConfirmDialog
-        visible={!!festivalAction && !busy}
+        visible={!!festivalAction && !(busy && reauthed)}
+        busy={busy}
         title={
           festivalAction?.kind === 'handback'
             ? `Hand ${festivalAction.name} back to Festie?`
@@ -626,7 +630,8 @@ export default function AdminOrganizationDetailScreen() {
         onCancel={() => setFestivalAction(null)}
       />
       <ConfirmDialog
-        visible={!!removal && !busy}
+        visible={!!removal && !(busy && reauthed)}
+        busy={busy}
         title={`Remove ${removal?.label ?? ''}?`}
         message={`They lose access to ${org.name}. You can add them again below.`}
         confirmLabel="Remove"
@@ -680,16 +685,4 @@ const useStyles = makeStyles((t) => ({
   chipActive: { borderColor: t.colors.accent.aqua },
   chipText: { ...typeStyle('label'), color: t.colors.text.secondary },
   chipTextActive: { color: t.colors.accent.aqua },
-  bannerFixed: { maxWidth: 600, alignSelf: 'stretch', marginHorizontal: t.spacing[4], marginTop: t.spacing[2], marginBottom: t.spacing[2] },
-  banner: {
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    backgroundColor: t.colors.bg.secondary,
-  },
-  bannerOk: { borderColor: t.colors.accent.aqua },
-  bannerError: { borderColor: t.colors.accent.coral },
-  bannerText: { ...typeStyle('body'), color: t.colors.text.primary },
-  bannerTextError: { color: t.colors.text.danger },
 }));

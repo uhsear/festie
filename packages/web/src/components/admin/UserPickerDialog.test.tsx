@@ -45,6 +45,18 @@ describe('UserPickerDialog', () => {
     expect(onPick).toHaveBeenCalledWith(bob);
   });
 
+  it('says when more users match than the ten shown', async () => {
+    mockFetchUsers.mockResolvedValue({ users: [alice, bob], nextCursor: 'c', total: 42 });
+    setup();
+    expect(await screen.findByText('Showing 10 of 42. Type more to narrow.')).toBeInTheDocument();
+  });
+
+  it('stays quiet about the cap when everything fits', async () => {
+    setup();
+    await screen.findByText('@alice');
+    expect(screen.queryByText(/Type more to narrow/)).toBeNull();
+  });
+
   it('shows a Searching status until the results arrive', async () => {
     setup();
     expect(screen.getByRole('status')).toHaveTextContent('Searching…');

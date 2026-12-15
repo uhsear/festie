@@ -6,7 +6,6 @@ import {
   Text,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
   Linking,
   useWindowDimensions,
   type ScrollViewInstance,
@@ -49,11 +48,13 @@ import {
   summarizeBulkResults,
   SELECTION_LIMIT_MESSAGE,
 } from '@festie/shared/utils';
+import AppPressable from '../../components/AppPressable';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import { ConfirmDialog, LabeledTextInput, SelectionBar, useNoticeScroll, useReauthPrompt } from '../../components/admin';
+import NoticeBanner from '../../components/admin/NoticeBanner';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -93,9 +94,12 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  */
 
 const RECENT_ACTIVITY_ROWS = 5;
+// A long festival list pushes Recent activity, Stats and Health far down, so the list stops here until asked.
+const FESTIVAL_ROWS = 10;
 const WEB_ADMIN_URL = 'https://festie.us/admin';
 const LARGE_FONT_SCALE = 1.3;
 const REFRESH_FAILED = "Couldn't refresh admin data. Pull to refresh to try again.";
+const REFRESH_NOTICE = { text: REFRESH_FAILED, error: true };
 const HEALTH_DETAILS_HEADING = 'This server process. A restart resets these numbers.';
 const HEALTH_ICONS = {
   ok: 'checkmark-circle-outline',
@@ -128,8 +132,11 @@ export default function AdminScreen() {
   const [envLabel, setEnvLabel] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [archived, setArchived] = useState<ArchivedFestival[]>([]);
+  const [archivedState, setArchivedState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [showAllFestivals, setShowAllFestivals] = useState(false);
   // A fresh object per notice, so the same text twice is spoken twice.
-  const [restoreStatus, setRestoreStatus] = useState<{ text: string } | null>(null);
+  const [restoreStatus, setRestoreStatus] = useState<{ text: string; error?: boolean } | null>(null);
+  const dismissNotice = useCallback(() => setRestoreStatus(null), []);
   // The ref stays unattached: the notice is a fixed banner above the list, so there is nothing to scroll to.
   useNoticeScroll<ScrollViewInstance>(restoreStatus);
   const [restoringId, setRestoringId] = useState<string | null>(null);
@@ -141,7 +148,13 @@ export default function AdminScreen() {
   const [selectNote, setSelectNote] = useState<string | null>(null);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [archiving, setArchiving] = useState(false);
-  const { askPassword, reauthDialog } = useReauthPrompt();
+  const { askPassword: askReauthPassword, reauthDialog } = useReauthPrompt();
+  // The password prompt is a second Modal, so the confirm dialog stays hidden for the rest of that action.
+  const [reauthed, setReauthed] = useState(false);
+  const askPassword = useCallback(() => {
+    setReauthed(true);
+    return askReauthPassword();
+  }, [askReauthPassword]);
 
   const load = useCallback(async () => {
     setError(false);
@@ -172,11 +185,13 @@ export default function AdminScreen() {
   }, [organizerPlatform]);
 
   const loadArchived = useCallback(async () => {
+    setArchivedState('loading');
     try {
       const rows = await fetchArchivedFestivals();
       setArchived(Array.isArray(rows) ? rows : []);
+      setArchivedState('ready');
     } catch {
-      setRestoreStatus({ text: "Couldn't load archived festivals. Pull to refresh and try again." });
+      setArchivedState('error');
     }
   }, []);
 
@@ -194,7 +209,7 @@ export default function AdminScreen() {
         setRestoreStatus({ text: `Restored ${f.name}. It is back in the festival list.` });
         await Promise.all([load(), loadArchived()]);
       } catch {
-        setRestoreStatus({ text: `Couldn't restore ${f.name}. Try again.` });
+        setRestoreStatus({ text: `Couldn't restore ${f.name}. Try again.`, error: true });
       } finally {
         setRestoringId(null);
       }
@@ -232,8 +247,8 @@ export default function AdminScreen() {
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    void load().finally(() => setRefreshing(false));
-  }, [load]);
+    void Promise.all([load(), showArchived ? loadArchived() : null]).finally(() => setRefreshing(false));
+  }, [load, loadArchived, showArchived]);
 
   // Crews load once, on the first non-empty Find text; a failure is retried on the next keystroke.
   const onFindChange = useCallback(
@@ -297,7 +312,6 @@ export default function AdminScreen() {
   );
 
   const runArchive = useCallback(async () => {
-    setConfirmArchive(false);
     setArchiving(true);
     try {
       const ids = [...selected];
@@ -308,8 +322,10 @@ export default function AdminScreen() {
       setRestoreStatus({ text: summarizeBulkResults('archive', res.results) });
       exitSelectMode();
     } catch (err: unknown) {
-      setRestoreStatus({ text: mapErrorToUserMessage(err, 'Action failed. Try again.') });
+      setRestoreStatus({ text: mapErrorToUserMessage(err, 'Action failed. Try again.'), error: true });
     } finally {
+      setConfirmArchive(false);
+      setReauthed(false);
       setArchiving(false);
     }
   }, [selected, askPassword, exitSelectMode]);
@@ -335,6 +351,7 @@ export default function AdminScreen() {
     );
   }
 
+  const shownFestivals = showAllFestivals ? festivals : festivals.slice(0, FESTIVAL_ROWS);
   const statRows = stats ? dashboardStatRows(stats) : [];
   const statsSummary = stats
     ? `${stats.users} users · ${stats.festivals} festivals · ${stats.profiles} festival plans · ${stats.picks} picks`
@@ -389,10 +406,10 @@ export default function AdminScreen() {
         />
       ) : (
         <>
-        {refreshFailed || restoreStatus ? (
-          <View style={styles.notice} accessibilityRole="alert" accessibilityLiveRegion="polite">
-            <Text style={styles.noticeText}>{restoreStatus?.text ?? REFRESH_FAILED}</Text>
-          </View>
+        {restoreStatus ? (
+          <NoticeBanner notice={restoreStatus} onDismiss={dismissNotice} />
+        ) : refreshFailed ? (
+          <NoticeBanner notice={REFRESH_NOTICE} />
         ) : null}
         <ScrollView
           contentContainerStyle={[
@@ -430,7 +447,7 @@ export default function AdminScreen() {
           {findResults.length > 0 ? (
             <View style={styles.card}>
               {findResults.map((r, i) => (
-                <TouchableOpacity
+                <AppPressable
                   key={`${r.kind}:${r.id}`}
                   style={[styles.row, i < findResults.length - 1 && styles.rowDivider]}
                   activeOpacity={0.7}
@@ -449,7 +466,7 @@ export default function AdminScreen() {
                     ) : null}
                   </View>
                   <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
-                </TouchableOpacity>
+                </AppPressable>
               ))}
             </View>
           ) : null}
@@ -473,7 +490,7 @@ export default function AdminScreen() {
           <SectionLabel>Admin actions</SectionLabel>
           <View style={styles.card}>
             {adminActions.map((act, i) => (
-              <TouchableOpacity
+              <AppPressable
                 key={act.route}
                 style={[styles.row, i < adminActions.length - 1 && styles.rowDivider]}
                 activeOpacity={0.7}
@@ -488,13 +505,13 @@ export default function AdminScreen() {
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
-              </TouchableOpacity>
+              </AppPressable>
             ))}
           </View>
           <Text style={styles.webNote}>
             The Spotify picker and artist batch import are on the web admin.
           </Text>
-          <TouchableOpacity
+          <AppPressable
             style={styles.webNoteLink}
             activeOpacity={0.7}
             onPress={() => void Linking.openURL(WEB_ADMIN_URL)}
@@ -503,7 +520,7 @@ export default function AdminScreen() {
           >
             <Text style={styles.webNoteLinkText}>festie.us/admin</Text>
             <Ionicons name="open-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-          </TouchableOpacity>
+          </AppPressable>
 
           {/* Festivals — each row links to edit, lineup import, map, links and preview; Select mode bulk-archives. */}
           <View style={styles.sectionHeader}>
@@ -511,7 +528,7 @@ export default function AdminScreen() {
               <SectionLabel>Festivals</SectionLabel>
             </View>
             {festivals.length > 0 ? (
-              <TouchableOpacity
+              <AppPressable
                 style={styles.textBtn}
                 activeOpacity={0.7}
                 onPress={selectMode ? exitSelectMode : () => setSelectMode(true)}
@@ -519,11 +536,12 @@ export default function AdminScreen() {
                 accessibilityLabel={selectMode ? 'Done selecting festivals' : 'Select festivals'}
               >
                 <Text style={styles.textBtnLabel}>{selectMode ? 'Done' : 'Select'}</Text>
-              </TouchableOpacity>
+              </AppPressable>
             ) : null}
           </View>
+          {selectMode ? <Text style={styles.rowHint}>Tap festivals to choose them, then archive them.</Text> : null}
           <View style={styles.card}>
-            <TouchableOpacity
+            <AppPressable
               style={[styles.row, styles.rowDivider]}
               activeOpacity={0.7}
               onPress={() => router.push('/admin/festival-edit')}
@@ -535,11 +553,11 @@ export default function AdminScreen() {
                 <Text style={styles.rowTitle}>New festival</Text>
               </View>
               <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
-            </TouchableOpacity>
+            </AppPressable>
             {festivals.length > 0 ? (
-              festivals.map((f, i) => {
+              shownFestivals.map((f, i) => {
                 // Outside Select mode the row is a plain View: a tappable parent would hide the five action buttons from VoiceOver.
-                const rowStyle = [selectMode ? styles.row : styles.festivalRow, i < festivals.length - 1 && styles.rowDivider];
+                const rowStyle = [selectMode ? styles.row : styles.festivalRow, i < shownFestivals.length - 1 && styles.rowDivider];
                 const body = (
                   <>
                     {selectMode ? (
@@ -550,9 +568,7 @@ export default function AdminScreen() {
                       />
                     ) : null}
                     <View style={styles.rowBody}>
-                      <Text style={styles.rowTitle} numberOfLines={1}>
-                        {f.name}
-                      </Text>
+                      <Text style={styles.rowTitle}>{f.name}</Text>
                       {!f.published ? <Text style={styles.draftCaption}>Draft</Text> : null}
                       {f.location ? (
                         <Text style={styles.rowHint} numberOfLines={1}>
@@ -581,7 +597,7 @@ export default function AdminScreen() {
                             { label: 'Preview', icon: 'eye-outline', path: 'festival-preview', a11y: `Preview ${f.name}` },
                           ] as const
                         ).map((b) => (
-                          <TouchableOpacity
+                          <AppPressable
                             key={b.label}
                             style={styles.actionBtn}
                             activeOpacity={0.7}
@@ -591,14 +607,14 @@ export default function AdminScreen() {
                           >
                             <Ionicons name={b.icon} size={t.iconSize.md} color={t.colors.accent.aqua} />
                             <Text style={styles.actionText}>{b.label}</Text>
-                          </TouchableOpacity>
+                          </AppPressable>
                         ))}
                       </View>
                     )}
                   </>
                 );
                 return selectMode ? (
-                  <TouchableOpacity
+                  <AppPressable
                     key={f.id}
                     style={rowStyle}
                     activeOpacity={0.7}
@@ -608,7 +624,7 @@ export default function AdminScreen() {
                     accessibilityLabel={`Select ${f.name}`}
                   >
                     {body}
-                  </TouchableOpacity>
+                  </AppPressable>
                 ) : (
                   <View key={f.id} style={rowStyle}>
                     {body}
@@ -620,7 +636,23 @@ export default function AdminScreen() {
                 <Text style={styles.rowHint}>No festivals</Text>
               </View>
             )}
-            <TouchableOpacity
+            {festivals.length > FESTIVAL_ROWS ? (
+              <AppPressable
+                style={[styles.row, styles.rowTopDivider]}
+                activeOpacity={0.7}
+                onPress={() => setShowAllFestivals((v) => !v)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showAllFestivals }}
+                accessibilityLabel={showAllFestivals ? 'Show fewer festivals' : `Show all ${festivals.length} festivals`}
+              >
+                <View style={styles.rowBody}>
+                  <Text style={styles.rowTitle}>
+                    {showAllFestivals ? 'Show fewer' : `Show all (${festivals.length})`}
+                  </Text>
+                </View>
+              </AppPressable>
+            ) : null}
+            <AppPressable
               style={[styles.row, styles.rowTopDivider]}
               activeOpacity={0.7}
               onPress={toggleArchived}
@@ -630,12 +662,35 @@ export default function AdminScreen() {
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle}>{showArchived ? 'Hide archived' : 'Show archived'}</Text>
               </View>
-            </TouchableOpacity>
+            </AppPressable>
           </View>
 
           {showArchived ? (
             <View style={styles.card}>
-              {archived.length > 0 ? (
+              {archivedState === 'loading' ? (
+                <View style={styles.row}>
+                  <Text style={styles.rowHint} accessibilityLiveRegion="polite">
+                    Loading archived festivals…
+                  </Text>
+                </View>
+              ) : archivedState === 'error' ? (
+                <View style={styles.row}>
+                  <View style={styles.rowBody}>
+                    <Text style={[styles.rowHint, styles.failedText]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                      Couldn't load archived festivals.
+                    </Text>
+                  </View>
+                  <AppPressable
+                    style={styles.restoreBtn}
+                    activeOpacity={0.7}
+                    onPress={() => void loadArchived()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Retry loading archived festivals"
+                  >
+                    <Text style={styles.restoreText}>Retry</Text>
+                  </AppPressable>
+                </View>
+              ) : archived.length > 0 ? (
                 archived.map((f, i) => (
                   <View
                     key={f.id}
@@ -648,7 +703,7 @@ export default function AdminScreen() {
                       </Text>
                       <Text style={styles.rowHint}>Deleted {timeAgoFromIso(f.deletedAt)}</Text>
                     </View>
-                    <TouchableOpacity
+                    <AppPressable
                       style={styles.restoreBtn}
                       activeOpacity={0.7}
                       disabled={restoringId === f.id}
@@ -657,7 +712,7 @@ export default function AdminScreen() {
                       accessibilityLabel={`Restore ${f.name}`}
                     >
                       <Text style={styles.restoreText}>Restore</Text>
-                    </TouchableOpacity>
+                    </AppPressable>
                   </View>
                 ))
               ) : (
@@ -695,7 +750,7 @@ export default function AdminScreen() {
                 <Text style={styles.rowHint}>No recent activity</Text>
               </View>
             )}
-            <TouchableOpacity
+            <AppPressable
               style={styles.row}
               activeOpacity={0.7}
               onPress={() => router.push('/admin/audit')}
@@ -706,14 +761,14 @@ export default function AdminScreen() {
                 <Text style={styles.rowTitle}>See all</Text>
               </View>
               <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.secondary} />
-            </TouchableOpacity>
+            </AppPressable>
           </View>
 
           {/* Stats — one summary row that expands to the four counts */}
           <SectionLabel>Stats</SectionLabel>
           <View style={styles.card}>
             {stats ? (
-              <TouchableOpacity
+              <AppPressable
                 style={[styles.row, statsOpen && styles.rowDivider]}
                 activeOpacity={0.7}
                 onPress={() => setStatsOpen((v) => !v)}
@@ -729,7 +784,7 @@ export default function AdminScreen() {
                   size={t.iconSize.sm}
                   color={t.colors.text.secondary}
                 />
-              </TouchableOpacity>
+              </AppPressable>
             ) : (
               <View style={styles.row}>
                 <Text style={styles.rowHint}>No stats available</Text>
@@ -740,7 +795,7 @@ export default function AdminScreen() {
                   const route =
                     row.target === 'users' ? '/admin/users' : row.target === 'analytics' ? '/admin/analytics' : null;
                   return (
-                    <TouchableOpacity
+                    <AppPressable
                       key={row.key}
                       style={[
                         styles.row,
@@ -760,7 +815,7 @@ export default function AdminScreen() {
                       <View style={styles.statusPill}>
                         <Text style={styles.statusText}>{row.value}</Text>
                       </View>
-                    </TouchableOpacity>
+                    </AppPressable>
                   );
                 })
               : null}
@@ -784,7 +839,7 @@ export default function AdminScreen() {
               </View>
             </View>
             {healthRows.length > 0 ? (
-              <TouchableOpacity
+              <AppPressable
                 style={[styles.row, healthOpen && styles.rowDivider]}
                 activeOpacity={0.7}
                 onPress={() => setHealthOpen((v) => !v)}
@@ -800,7 +855,7 @@ export default function AdminScreen() {
                   size={t.iconSize.sm}
                   color={t.colors.text.secondary}
                 />
-              </TouchableOpacity>
+              </AppPressable>
             ) : null}
             {healthOpen ? (
               <>
@@ -841,7 +896,8 @@ export default function AdminScreen() {
         note={selectNote}
       />
       <ConfirmDialog
-        visible={confirmArchive}
+        visible={confirmArchive && !(archiving && reauthed)}
+        busy={archiving}
         {...bulkConfirmCopy('archive', selected.size)}
         destructive
         onConfirm={() => void runArchive()}
@@ -884,22 +940,6 @@ const useStyles = makeStyles((t) => ({
     paddingTop: t.spacing[4],
     paddingBottom: t.spacing[6],
     gap: t.spacing[2],
-  },
-  notice: {
-    width: '100%',
-    maxWidth: 600,
-    alignSelf: 'center',
-    marginTop: t.spacing[2],
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    backgroundColor: t.colors.bg.secondary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-  },
-  noticeText: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
   },
   card: {
     backgroundColor: t.colors.bg.secondary,

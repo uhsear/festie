@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, View, Text, ScrollView, RefreshControl, TouchableOpacity, Share, type ScrollViewInstance } from 'react-native';
+import { BackHandler, View, Text, ScrollView, RefreshControl, Share, type ScrollViewInstance } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,6 +24,7 @@ import {
   toggleSelection,
   SELECTION_LIMIT_MESSAGE,
 } from '@festie/shared/utils';
+import AppPressable from '../../components/AppPressable';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -95,6 +96,8 @@ export default function AdminUsersScreen() {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [busy, setBusy] = useState(false);
   const { askPassword: askReauthPassword, reauthDialog } = useReauthPrompt();
+  // The password prompt is a second Modal, so the confirm dialog stays hidden for the rest of that action.
+  const [reauthed, setReauthed] = useState(false);
 
   const leaveSelectMode = useCallback(() => {
     setSelectMode(false);
@@ -150,6 +153,7 @@ export default function AdminUsersScreen() {
     // withReauth returns null both on cancel and for an empty response, so track cancel here.
     let cancelled = false;
     const askPassword = async () => {
+      setReauthed(true);
       const password = await askReauthPassword();
       if (password === null) cancelled = true;
       return password;
@@ -205,6 +209,7 @@ export default function AdminUsersScreen() {
       setPending(null);
       setNotice({ text: mapErrorToUserMessage(err, "Couldn't finish that. Try again.") });
     } finally {
+      setReauthed(false);
       setBusy(false);
     }
   }, [pending, expandedId, askReauthPassword, patchUser, removeUser, selected, leaveSelectMode]);
@@ -275,14 +280,14 @@ export default function AdminUsersScreen() {
           headerShown: true,
           title: 'Users',
           headerRight: () => (
-            <TouchableOpacity
+            <AppPressable
               onPress={() => (selectMode ? leaveSelectMode() : setSelectMode(true))}
               style={styles.headerButton}
               accessibilityRole="button"
               accessibilityLabel={selectMode ? 'Done selecting' : 'Select users'}
             >
               <Text style={styles.headerButtonText}>{selectMode ? 'Done' : 'Select'}</Text>
-            </TouchableOpacity>
+            </AppPressable>
           ),
         }}
       />
@@ -323,6 +328,10 @@ export default function AdminUsersScreen() {
             </Text>
           )}
 
+          {selectMode ? (
+            <Text style={styles.rowHint}>Tap users to choose them, then sign them out everywhere.</Text>
+          ) : null}
+
           {notice ? (
             <Text style={styles.rowHint} accessibilityRole="text" accessibilityLiveRegion="polite">
               {notice.text}
@@ -359,7 +368,7 @@ export default function AdminUsersScreen() {
                   <View key={user.id} style={[i < users.length - 1 && styles.rowDivider]}>
                     <View style={styles.row}>
                       {selectMode ? (
-                        <TouchableOpacity
+                        <AppPressable
                           style={styles.rowBody}
                           disabled={isSelf}
                           onPress={() => onToggleSelect(user.id)}
@@ -377,29 +386,29 @@ export default function AdminUsersScreen() {
                             ) : null}
                             {renderIdentity(user, isUserAdmin, isSelf)}
                           </View>
-                        </TouchableOpacity>
+                        </AppPressable>
                       ) : (
-                        <TouchableOpacity
+                        <AppPressable
                           style={styles.rowBody}
                           onPress={() => router.push(`/admin/user-detail?id=${encodeURIComponent(user.id)}`)}
                           accessibilityRole="button"
                           accessibilityLabel={`Open details for ${user.username}${isUserAdmin ? ', admin' : ''}, ${user.emailVerified ? 'email verified' : 'email not verified'}`}
                         >
                           {renderIdentity(user, isUserAdmin, isSelf)}
-                        </TouchableOpacity>
+                        </AppPressable>
                       )}
                       {user.email && !selectMode ? (
-                        <TouchableOpacity
+                        <AppPressable
                           style={styles.showButton}
                           onPress={() => setRevealedId((prev) => (prev === user.id ? null : user.id))}
                           accessibilityRole="button"
                           accessibilityLabel={revealedId === user.id ? `Hide email for ${user.username}` : `Show email for ${user.username}`}
                         >
                           <Text style={styles.headerButtonText}>{revealedId === user.id ? 'Hide' : 'Show'}</Text>
-                        </TouchableOpacity>
+                        </AppPressable>
                       ) : null}
                       {!selectMode ? (
-                        <TouchableOpacity
+                        <AppPressable
                           style={styles.expandButton}
                           onPress={() => toggleExpanded(user.id)}
                           activeOpacity={0.7}
@@ -408,11 +417,11 @@ export default function AdminUsersScreen() {
                           accessibilityState={{ expanded }}
                         >
                           <Ionicons
-                            name={expanded ? 'chevron-up' : 'chevron-forward'}
+                            name={expanded ? 'chevron-up' : 'chevron-down'}
                             size={t.iconSize.action}
                             color={t.colors.text.placeholder}
                           />
-                        </TouchableOpacity>
+                        </AppPressable>
                       ) : null}
                     </View>
 
@@ -502,7 +511,8 @@ export default function AdminUsersScreen() {
         note={limited ? SELECTION_LIMIT_MESSAGE : null}
       />
       <ConfirmDialog
-        visible={!!pending && !busy}
+        visible={!!pending && !(busy && reauthed)}
+        busy={busy}
         title={confirm?.title ?? ''}
         message={confirm?.message ?? ''}
         confirmLabel={confirm?.confirmLabel ?? 'Confirm'}
