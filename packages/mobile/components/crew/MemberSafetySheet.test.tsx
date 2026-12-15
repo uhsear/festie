@@ -25,6 +25,7 @@ vi.mock('../../hooks/useTokens', () => ({
   useTokens: () => ({}),
   MAX_FONT_SCALE: 1,
 }));
+vi.mock('../AppPressable', () => ({ default: 'AppPressable' }));
 vi.mock('../Button', () => ({ default: 'Button' }));
 vi.mock('../SheetShell', () => ({ default: 'SheetShell' }));
 vi.mock('@festie/shared/services/moderation', () => ({

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   Keyboard,
   Alert,
   RefreshControl,
@@ -49,6 +48,7 @@ import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useListBottomInset } from '../../hooks/useListBottomInset';
 import Button from '../../components/Button';
+import AppPressable from '../../components/AppPressable';
 import ScreenHeader from '../../components/ScreenHeader';
 import CrewSwitcherSheet from '../../components/CrewSwitcherSheet';
 import SosControl, { SOS_CONTROL_CLEARANCE } from '../../components/SosControl';
@@ -680,17 +680,21 @@ export default function CrewScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the ids, not the whole objects
   }, [crewTab, activeCrew?.id, polls, expenseBalances, user?.id, markCrewBadgeSeen]);
 
-  if (!user) return <CrewGuestState />;
+  if (!user) return <CrewGuestState tabBodyStyle={tabBodyStyle} />;
 
   // Initial load — no crews fetched yet. Show a skeleton that matches the crew
   // chrome + member-row geometry instead of a bare spinner, so the layout
   // doesn't jump when data lands. (Cached crews render immediately and skip
   // this branch entirely — this is the cold-start case only.)
-  if (status === 'loading') return <CrewLoadingState tabletInset={tabletInset} />;
+  if (status === 'loading') return <CrewLoadingState tabletInset={tabletInset} tabBodyStyle={tabBodyStyle} />;
 
-  if (status === 'joining') return <CrewJoiningState />;
+  if (status === 'joining') return <CrewJoiningState tabBodyStyle={tabBodyStyle} />;
 
-  if (status === 'error') return <CrewLoadErrorState retry={retry} />;
+  if (status === 'error') return (
+      <View style={tabBodyStyle}>
+        <CrewLoadErrorState retry={retry} />
+      </View>
+    );
 
 
   // No crews: show create / join forms.
@@ -773,7 +777,7 @@ export default function CrewScreen() {
         subtitle={headerSubtitle}
         icon="people"
         right={
-          <TouchableOpacity
+          <AppPressable
             testID="crew-action-switcher"
             style={styles.switcherButton}
             onPress={() => {
@@ -788,7 +792,7 @@ export default function CrewScreen() {
               Crews
             </Text>
             <Ionicons name="chevron-down" size={t.iconSize.compact} color={t.colors.accent.aqua} />
-          </TouchableOpacity>
+          </AppPressable>
         }
       />
 
@@ -845,7 +849,7 @@ export default function CrewScreen() {
             >
               {error}
             </Text>
-            <Button label="Try again" variant="secondary" size="sm" onPress={retry} />
+            <Button label="Dismiss" variant="secondary" size="sm" onPress={() => useCrewStore.getState().setError(null)} />
           </>
         ) : null}
         {sectionLoadError ? (
@@ -866,10 +870,10 @@ export default function CrewScreen() {
           {/* Crew totem (rally marker) rides in the meta row so the pinned
               header stays one row tall. Renders only when set. */}
           {crew.totem_emoji || crew.totem_name ? (
-            <View style={styles.totemChip} accessible accessibilityLabel={`Crew totem ${crew.totem_name ?? ''}`.trim()}>
-              {crew.totem_emoji ? <Text style={styles.totemChipEmoji}>{crew.totem_emoji}</Text> : null}
+            <View style={styles.totemChip} accessible accessibilityLabel={`Crew totem: ${[crew.totem_emoji, crew.totem_name].filter(Boolean).join(' ')}`}>
+              {crew.totem_emoji ? <Text style={styles.totemChipEmoji} maxFontSizeMultiplier={MAX_FONT_SCALE}>{crew.totem_emoji}</Text> : null}
               {crew.totem_name ? (
-                <Text style={styles.totemChipName} numberOfLines={1}>
+                <Text style={styles.totemChipName} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                   {crew.totem_name}
                 </Text>
               ) : null}

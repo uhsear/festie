@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sentry from '@sentry/react-native';
 import { router } from 'expo-router';
@@ -12,6 +12,7 @@ import {
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
+import AppPressable from './AppPressable';
 import Avatar from './Avatar';
 import Button from './Button';
 import CreateCrewForm from './CreateCrewForm';
@@ -92,7 +93,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
                 {g.crews.map((c) => {
                   const selected = c.id === activeCrew?.id;
                   return (
-                    <Pressable
+                    <AppPressable
                       key={c.id}
                       style={[styles.row, selected && styles.rowSelected]}
                       onPress={() => pick(c.id)}
@@ -112,7 +113,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
                       {selected ? (
                         <Ionicons name="checkmark" size={t.iconSize.action} color={t.colors.accent.aqua} />
                       ) : null}
-                    </Pressable>
+                    </AppPressable>
                   );
                 })}
               </View>
@@ -130,6 +131,9 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
         </>
       ) : (
         <>
+          <Text style={styles.fieldLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            Invite code or link
+          </Text>
           <TextInput
             style={styles.input}
             value={code}
@@ -150,7 +154,7 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
             6-character code, or paste the invite link
           </Text>
           {codeError ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {codeError}
             </Text>
           ) : null}
@@ -226,6 +230,10 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[3],
     minHeight: 48,
+  },
+  fieldLabel: {
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
   },
   helper: {
     ...typeStyle('caption'),
