@@ -299,7 +299,7 @@ describe('RegisterPage', () => {
     });
     render(<RegisterPage />);
     expect(screen.getByText('Creating account…')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Creating account…' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: /^Creating account…/ })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('checkbox')).toBeDisabled();
   });
 

@@ -87,7 +87,7 @@ describe('ManageArtists', () => {
     render(org());
     expect(await screen.findByText('Searching…')).toBeInTheDocument();
     expect(screen.getByText('Loading your suggestions…')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Search' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: /^Search/ })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('creates an artist for the organization', async () => {

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Toast from './Toast';
+import Dialog from '../ui/Dialog';
 import { ApiClientError } from '@festie/shared/services/api';
 
 // Test Toast in isolation by mocking useToast
@@ -39,6 +40,19 @@ function setupMockToast(
 }
 
 describe('Toast', () => {
+  it('renders inside an open modal so its focus trap lets Tab reach Undo and Dismiss', async () => {
+    setupMockToast([{ id: '1', message: 'Removed', type: 'info', onUndo: vi.fn() }]);
+    render(
+      <Dialog open onOpenChange={vi.fn()} title="Edit">
+        <input aria-label="name" />
+        <Toast />
+      </Dialog>,
+    );
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog).toContainElement(screen.getByRole('button', { name: /^Undo:/ })));
+    expect(dialog).toContainElement(screen.getByRole('button', { name: /^Dismiss:/ }));
+  });
+
   it('renders no toast items when there are no toasts', () => {
     setupMockToast([]);
     render(<Toast />);

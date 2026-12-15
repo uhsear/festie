@@ -34,6 +34,7 @@ export default function Switch({
         onClick={() => onChange(!checked)}
         className={cn(
           'relative w-11 h-6 shrink-0 rounded-full after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[""] transition-colors duration-(--duration-med) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua disabled:opacity-60',
+          // eslint-disable-next-line no-restricted-syntax -- the switch track, not a CTA
           checked ? 'bg-accent-aqua' : 'bg-control-track-off',
         )}
       >
