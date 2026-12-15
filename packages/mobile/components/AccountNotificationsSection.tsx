@@ -3,11 +3,12 @@ import AppSwitch from './AppSwitch';
 import { Ionicons } from '@expo/vector-icons';
 import { useUIStore } from '@festie/shared/stores';
 import { NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
-import { useAnnounce } from '../hooks/useAnnounce';
+import { useAnnounceIos } from '../hooks/useAnnounce';
 import { useMobilePush } from '../hooks/useMobilePush';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useStatusCardPref, setStatusCardEnabled } from '../hooks/useStatusCardPref';
+import AppPressable from './AppPressable';
 import Button from './Button';
 
 /**
@@ -21,7 +22,7 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
   const haptics = useHaptics();
   const { registered, busy, error, register, unregister, permission, canAskAgain } = push;
   const offlineMode = useUIStore((s) => s.offlineMode);
-  useAnnounce(error);
+  useAnnounceIos(error);
   const statusCardOn = useStatusCardPref() !== false;
   const blocked = permission === 'denied' && !canAskAgain && !registered;
   // The first refusal resets the switch silently; say so and that it can be asked again.
@@ -54,9 +55,20 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
         ? 'Permission was declined. Turn this on to be asked again.'
         : NOTIFICATION_TOPIC_COPY.pushPitch;
 
+  const switchDisabled = busy || offlineMode;
+
   return (
     <View style={styles.card}>
-      <View style={styles.row}>
+      <AppPressable
+        style={styles.row}
+        disabled={blocked || switchDisabled}
+        onPress={() => void onToggle(!registered)}
+        accessible={!blocked}
+        accessibilityRole="switch"
+        accessibilityLabel="Push notifications"
+        accessibilityHint={hint}
+        accessibilityState={{ disabled: switchDisabled, checked: registered }}
+      >
         <View style={styles.rowIcon}>
           <Ionicons
             name={registered ? 'notifications' : 'notifications-outline'}
@@ -79,12 +91,13 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
         <AppSwitch
           value={registered}
           onValueChange={(v) => void onToggle(v)}
-          disabled={busy || offlineMode}
+          disabled={switchDisabled}
           accessibilityLabel="Push notifications"
-          accessibilityState={{ disabled: busy || offlineMode, checked: registered }}
+          accessibilityHint={hint}
+          accessibilityState={{ disabled: switchDisabled, checked: registered }}
         />
         )}
-      </View>
+      </AppPressable>
 
       <View style={styles.row}>
         <View style={styles.rowIcon}>

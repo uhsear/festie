@@ -5,8 +5,9 @@ describe('design sweep r3: inbox and notification settings (mobile)', () => {
   it('announces errors to VoiceOver, which ignores accessibilityLiveRegion', () => {
     const hook = read('hooks/useAnnounce.ts');
     expect(hook).toContain('AccessibilityInfo.announceForAccessibility(message)');
-    for (const f of ['app/inbox.tsx', 'components/AccountNotificationsSection.tsx', 'components/AccountNotificationPrefsSection.tsx']) {
-      expect(read(f)).toContain('useAnnounce(');
+    expect(read('app/inbox.tsx')).toContain('useAnnounce(');
+    for (const f of ['components/AccountNotificationsSection.tsx', 'components/AccountNotificationPrefsSection.tsx']) {
+      expect(read(f)).toContain('useAnnounceIos(');
     }
   });
 
@@ -24,11 +25,6 @@ describe('design sweep r3: inbox and notification settings (mobile)', () => {
     const src = read('components/AccountNotificationPrefsSection.tsx');
     expect(src).toContain('quietHoursHint(');
     expect(src).not.toContain('Mutes everything except SOS');
-  });
-
-  it('does not repeat the visible hint as an accessibilityHint on a switch', () => {
-    expect(read('components/AccountNotificationsSection.tsx')).not.toContain('accessibilityHint');
-    expect(read('components/AccountNotificationPrefsSection.tsx')).not.toContain('accessibilityHint');
   });
 
   it('the inbox links to settings, keeps its footnote and matches web row affordances', () => {

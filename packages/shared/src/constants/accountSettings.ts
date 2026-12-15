@@ -148,6 +148,7 @@ export const NOTIFICATION_TOPIC_COPY = {
   pushEnabled: 'Push notifications enabled.',
   pushDisabled: 'Push notifications disabled.',
   pushBlocked: "Notifications are blocked. Allow them in your browser's site settings.",
+  pushDismissed: 'You closed the prompt. Notifications are still off.',
   updateFailed: "Couldn't update notification setting. Try again.",
   updateFailedOffline: "You're offline. Connect to change this.",
   topicLabels: { crew: 'Crew picks', schedule: 'Schedule changes' },
