@@ -34,9 +34,6 @@ interface AccountDangerSectionProps {
   onOpened?: () => void;
 }
 
-// Shown while the crew list loads or after it fails; deleting waits so an owner always gets the handover choice.
-const CREWS_CHECKING = 'Checking your crews…';
-
 /**
  * Danger-zone (account deletion) for the Account screen.
  *
@@ -69,6 +66,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
 
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
+  const [reveal, setReveal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +86,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
 
   const reset = () => {
     setPassword('');
+    setReveal(false);
     setError(null);
     setChosenOwners({});
   };
@@ -137,7 +136,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
       ACCOUNT_COPY.deleteConfirmTitle,
       ACCOUNT_COPY.deleteConfirmBody,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: ACCOUNT_COPY.deleteCancel, style: 'cancel' },
         {
           text: ACCOUNT_COPY.deleteTitle,
           style: 'destructive',
@@ -236,6 +235,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
             disabled={downloading || submitting || offlineMode}
             activeOpacity={0.7}
             accessibilityRole="button"
+            accessibilityLabel={DATA_COPY.downloadFirst}
             accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
             accessibilityState={{ disabled: downloading || submitting || offlineMode, busy: downloading }}
           >
@@ -260,7 +260,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
               />
             </View>
           ) : crewsLoading ? (
-            <LiveText kind="status" style={styles.calloutText}>{CREWS_CHECKING}</LiveText>
+            <LiveText kind="status" style={styles.calloutText}>{ACCOUNT_COPY.crewsChecking}</LiveText>
           ) : null}
 
           {identitiesStatus === 'error' ? (
@@ -277,7 +277,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
             style={styles.input}
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
+            secureTextEntry={!reveal}
             autoCapitalize="none"
             autoComplete="current-password"
             textContentType="password"
@@ -286,6 +286,18 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
             onSubmitEditing={confirmDelete}
             accessibilityLabel={ACCOUNT_COPY.deletePasswordLabel}
           />
+          <AppPressable
+            onPress={() => setReveal((r) => !r)}
+            activeOpacity={0.7}
+            hitSlop={8}
+            accessibilityRole="switch"
+            accessibilityLabel={ACCOUNT_COPY.showPasswords}
+            accessibilityState={{ checked: reveal }}
+            style={styles.reveal}
+          >
+            <Ionicons name={reveal ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.sm} color={t.colors.text.secondary} style={styles.submitIcon} />
+            <Text style={styles.revealText}>{reveal ? 'Hide' : 'Show'}</Text>
+          </AppPressable>
           </>
           ) : null}
 
@@ -301,7 +313,7 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
               disabled={submitBlocked}
               onPress={confirmDelete}
               style={styles.actionDelete}
-              accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : crewsFailed ? ACCOUNT_COPY.crewsLoadFailed : crewsLoading ? CREWS_CHECKING : undefined}
+              accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : crewsFailed ? ACCOUNT_COPY.crewsLoadFailed : crewsLoading ? ACCOUNT_COPY.crewsChecking : undefined}
             />
           </View>
         </View>
@@ -437,6 +449,16 @@ const useStyles = makeStyles((t) => ({
   },
   actionDelete: {
     flex: 1,
+  },
+  reveal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    minHeight: 44,
+  },
+  revealText: {
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
   },
   submitDisabled: {
     opacity: 0.6,

@@ -63,6 +63,6 @@ describe('Account audit fixes', () => {
   });
 
   it('setting a password confirms with a toast', () => {
-    expect(read('components/AccountPasswordSection.tsx')).toContain("showToast('Password set.");
+    expect(read('components/AccountPasswordSection.tsx')).toContain('showToast(PROVIDER_COPY.passwordSetDone');
   });
 });

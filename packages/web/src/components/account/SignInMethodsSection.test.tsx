@@ -79,6 +79,15 @@ describe('SignInMethodsSection', () => {
     expect(screen.getByText('Add another way to sign in before you remove this one.')).toBeInTheDocument();
   });
 
+  it('disables unlink offline and points it at the offline note', async () => {
+    useUIStore.setState({ offlineMode: true });
+    mockList.mockResolvedValue({ hasPassword: true, identities: [google] });
+    renderSection();
+    const button = await screen.findByRole('button', { name: 'Unlink Google' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-describedby', 'account-offline-note');
+  });
+
   it('asks before unlinking and does nothing on cancel', async () => {
     const user = userEvent.setup();
     mockList.mockResolvedValue({ hasPassword: true, identities: [google] });

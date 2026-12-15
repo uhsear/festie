@@ -65,6 +65,7 @@ export default function AccountIdentityCard() {
         onClick={() => inputRef.current?.click()}
         disabled={offlineMode || busy !== null}
         aria-label={hasPhoto ? AVATAR_COPY.change : AVATAR_COPY.add}
+        aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
         className="relative shrink-0 rounded-full min-h-11 min-w-11 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
       >
         <Avatar name={identityLabel(user)} image={user.avatarUrl ?? undefined} size="lg" />
@@ -111,6 +112,7 @@ export default function AccountIdentityCard() {
               type="button"
               onClick={() => setConfirmRemove(true)}
               disabled={offlineMode || busy !== null}
+              aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
               className="text-accent-aqua hover:underline disabled:opacity-60 min-h-11"
             >
               {AVATAR_COPY.remove}

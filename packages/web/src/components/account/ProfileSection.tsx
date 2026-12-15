@@ -54,6 +54,7 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
           {ACCOUNT_COPY.displayNameLabel}
         </h3>
 
+        {/* mt-7 on Save = the Input label (20px line + 8px gap), so the button sits level with the field. */}
         <form onSubmit={handleDisplayNameChange} className="flex items-start gap-2">
           <Input
             value={displayName}
@@ -72,9 +73,9 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
             isLoading={savingDisplayName}
             disabled={offlineMode || !!markupError || !displayName.trim() || displayName.trim() === (user.name ?? '')}
             aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
-            className="min-h-[44px] min-w-[44px]"
+            className="mt-7 min-h-[44px] min-w-[44px]"
           >
-            Save
+            {ACCOUNT_COPY.save}
           </Button>
         </form>
         <p className="text-xs text-text-muted" data-testid="display-name-count">
@@ -87,7 +88,7 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
             <AtSign className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 break-words">
               <span className="text-text-primary font-medium">@{user.username}</span>
-              <span className="text-text-muted"> · username can’t be changed</span>
+              <span className="text-text-muted"> · {ACCOUNT_COPY.usernameLocked}</span>
             </span>
           </div>
         ) : null}

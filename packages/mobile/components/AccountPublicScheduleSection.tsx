@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Share, View, Text } from 'react-native';
-import { ACCOUNT_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, PRIVACY_COPY } from '@festie/shared/constants';
 import LiveText from './LiveText';
 import DangerOutlineButton from './DangerOutlineButton';
 import AppSwitch from './AppSwitch';
@@ -12,7 +12,7 @@ import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
 
-const RESET_LABEL = 'Reset my share links';
+const RESET_LABEL = PRIVACY_COPY.resetLinks.button;
 
 /**
  * Opt-in switch for the public schedule page (PUT /account/public-schedule).
@@ -30,22 +30,30 @@ export default function AccountPublicScheduleSection() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<SharingStatus | null>(null);
+  const [statusFailed, setStatusFailed] = useState(false);
+  const [statusTry, setStatusTry] = useState(0);
   const on = user?.publicSchedule === true;
 
   useEffect(() => {
     if (!on) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- resets sharing status when sharing is turned off
       setStatus(null);
+      setStatusFailed(false);
       return;
     }
     let live = true;
+    setStatusFailed(false);
     fetchSharingStatus()
       .then((s) => live && setStatus(s))
-      .catch(() => live && setStatus(null));
+      .catch(() => {
+        if (!live) return;
+        setStatus(null);
+        setStatusFailed(true);
+      });
     return () => {
       live = false;
     };
-  }, [on]);
+  }, [on, statusTry]);
 
   if (!user) return null;
 
@@ -56,7 +64,7 @@ export default function AccountPublicScheduleSection() {
     try {
       await setPublicSchedule(next);
     } catch {
-      setError("Couldn't update your public schedule page. Try again.");
+      setError(PRIVACY_COPY.publicPage.updateFailed);
     } finally {
       setSaving(false);
     }
@@ -70,22 +78,22 @@ export default function AccountPublicScheduleSection() {
       await resetShareLinks();
       useUIStore
         .getState()
-        .showToast('Done. Your old links no longer work. Share picks makes a new one.', { kind: 'success' });
+        .showToast(PRIVACY_COPY.resetLinks.done, { kind: 'success' });
     } catch {
       useUIStore
         .getState()
-        .showToast("Couldn't reset your links. Check your connection and try again.", { kind: 'error' });
+        .showToast(PRIVACY_COPY.resetLinks.failed, { kind: 'error' });
     }
   };
 
   const onReset = () => {
     haptics.warning();
     Alert.alert(
-      'Reset all your share links?',
-      "Every picks link and calendar subscription you've sent stops working right away. Anyone who has one will need a new link from you. Calendars you subscribed will stop updating; subscribe again from Picks › Add to calendar.",
+      PRIVACY_COPY.resetLinks.confirmTitle,
+      PRIVACY_COPY.resetLinks.confirmBody,
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Reset links', style: 'destructive', onPress: () => void doReset() },
+        { text: ACCOUNT_COPY.deleteCancel, style: 'cancel' },
+        { text: PRIVACY_COPY.resetLinks.confirmButton, style: 'destructive', onPress: () => void doReset() },
       ],
       { cancelable: true },
     );
@@ -98,14 +106,14 @@ export default function AccountPublicScheduleSection() {
           <Ionicons name="globe-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>Public schedule page</Text>
+          <Text style={styles.rowTitle}>{PRIVACY_COPY.publicPage.label}</Text>
           <Text style={styles.rowHint}>{ACCOUNT_COPY.publicScheduleHint}</Text>
         </View>
         <AppSwitch
           value={on}
           disabled={saving || offlineMode}
           onValueChange={(v) => void onChange(v)}
-          accessibilityLabel="Public schedule page"
+          accessibilityLabel={PRIVACY_COPY.publicPage.label}
           accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : ACCOUNT_COPY.publicScheduleHint}
           accessibilityState={{ checked: on, disabled: saving || offlineMode }}
           testID="public-schedule-switch"
@@ -118,10 +126,14 @@ export default function AccountPublicScheduleSection() {
           </Text>
           {status ? (
             <Text style={styles.note}>
-              {festivalName
-                ? `Shows your picks for ${festivalName}. To share another festival, use Share picks on that festival's Picks.`
-                : 'Join a festival and pick a set to fill this page.'}
+              {festivalName ? PRIVACY_COPY.publicPage.showsFestival(festivalName) : PRIVACY_COPY.publicPage.noFestival}
             </Text>
+          ) : null}
+          {statusFailed ? (
+            <View style={styles.retryRow}>
+              <LiveText style={[styles.error, styles.retryText]}>{ACCOUNT_COPY.publicFestivalFailed}</LiveText>
+              <Button label={ACCOUNT_COPY.tryAgain} variant="secondary" size="sm" onPress={() => setStatusTry((n) => n + 1)} />
+            </View>
           ) : null}
           <View style={styles.actions}>
             <Button
@@ -153,9 +165,7 @@ export default function AccountPublicScheduleSection() {
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>{RESET_LABEL}</Text>
-          <Text style={styles.rowHint}>
-            Stops every picks link and calendar subscription you've shared. Your public schedule page is not affected; turn it off above.
-          </Text>
+          <Text style={styles.rowHint}>{PRIVACY_COPY.resetLinks.hint}</Text>
         </View>
         <DangerOutlineButton
           label="Reset"
@@ -209,6 +219,15 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     paddingBottom: t.spacing[3],
   },
+  retryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: t.spacing[3],
+    paddingHorizontal: t.spacing[4],
+    paddingBottom: t.spacing[3],
+  },
+  retryText: { flex: 1, paddingHorizontal: 0, paddingBottom: 0 },
   error: {
     ...typeStyle('caption'),
     color: t.colors.text.danger,

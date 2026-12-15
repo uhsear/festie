@@ -194,6 +194,7 @@ export default function AccountIdentityCard() {
         activeOpacity={0.8}
         accessibilityRole="button"
         accessibilityLabel={avatarUrl ? AVATAR_COPY.change : AVATAR_COPY.add}
+        accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
         accessibilityState={{ disabled: locked }}
         style={styles.avatarTap}
       >
@@ -296,6 +297,7 @@ export default function AccountIdentityCard() {
             activeOpacity={0.8}
             accessibilityRole="button"
             accessibilityLabel={AVATAR_COPY.remove}
+            accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
             accessibilityState={{ disabled: locked }}
             style={styles.removeBtn}
           >

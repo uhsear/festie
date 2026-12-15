@@ -22,9 +22,6 @@ import { AlertTriangle, Download } from 'lucide-react';
 import { Card } from '../ui/Card';
 import Select from '../ui/Select';
 
-// Deleting waits for the crew list so an owner always gets the handover choice.
-const CREWS_CHECKING = 'Checking your crews…';
-
 export default function DangerZone() {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -117,19 +114,15 @@ export default function DangerZone() {
     <>
       {/* Delete account section */}
       <Card variant="section" className="space-y-3" role="region" aria-labelledby="danger-zone-heading">
-        <h3 id="danger-zone-heading" className="text-sm font-semibold text-text-danger flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-          {ACCOUNT_COPY.deleteTitle}
-        </h3>
-
         <div className="flex gap-2 rounded-xl border border-accent-coral/40 bg-accent-coral/10 p-3">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent-coral" aria-hidden="true" />
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-text-danger">{ACCOUNT_COPY.deletedAfter30Days}</p>
+            <h3 id="danger-zone-heading" className="text-sm font-semibold text-text-danger">
+              {ACCOUNT_COPY.deleteTitle}
+            </h3>
             <p className="text-sm text-text-muted">{ACCOUNT_DELETION_EXPLAINER}</p>
           </div>
         </div>
-        {offlineMode && <p className="text-xs text-text-muted">{ACCOUNT_COPY.offlineNote}</p>}
 
         {!showDeleteConfirm ? (
           <div ref={triggerRef}>
@@ -183,7 +176,7 @@ export default function DangerZone() {
               </div>
             )}
             {crewsLoading && (
-              <p role="status" className="text-sm text-text-muted">{CREWS_CHECKING}</p>
+              <p role="status" className="text-sm text-text-muted">{ACCOUNT_COPY.crewsChecking}</p>
             )}
             {identitiesFailed && !identities && (
               <div className="flex items-center justify-between gap-3">
@@ -217,6 +210,7 @@ export default function DangerZone() {
               fullWidth
               isLoading={downloading}
               disabled={deleting || offlineMode}
+              aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
               onClick={handleDownloadFirst}
               className="min-h-[44px]"
             >
@@ -244,6 +238,7 @@ export default function DangerZone() {
                 variant="danger"
                 isLoading={deleting}
                 disabled={offlineMode || crewsFailed || crewsLoading || identitiesPending || (!providerOnly && !deletePassword)}
+                aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
                 className="flex-1 min-h-[44px]"
               >
                 {ACCOUNT_COPY.deleteConfirm}

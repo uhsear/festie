@@ -110,6 +110,7 @@ export default function AccountEmailVerifySection() {
             disabled={disabled}
             accessibilityRole="button"
             accessibilityLabel={sent ? ACCOUNT_COPY.verifyResendA11y : ACCOUNT_COPY.verifySendA11y}
+            accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
             accessibilityValue={cooldown > 0 ? { text: ACCOUNT_COPY.verifyCooldownA11y(cooldown) } : undefined}
             accessibilityState={{ disabled }}
           >

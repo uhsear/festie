@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
+import { useUIStore } from '@festie/shared/stores';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import {
@@ -42,6 +43,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
+  const offlineMode = useUIStore((s) => s.offlineMode);
   const { ask, reauthDialog } = useReauthPrompt();
   const [cfg, setCfg] = useState<ProvidersConfig | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -121,7 +123,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
           <Ionicons name="key-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <Text style={styles.rowTitle}>{PROVIDER_COPY.password}</Text>
-        <Text style={styles.rowHint}>{state.hasPassword ? 'Set' : PROVIDER_COPY.passwordNotSet}</Text>
+        <Text style={styles.rowHint}>{state.hasPassword ? PROVIDER_COPY.passwordIsSet : PROVIDER_COPY.passwordNotSet}</Text>
       </View>
       {ROW_PROVIDERS.map((p) => {
         const identity = state.identities.find((i) => i.provider === p);
@@ -131,6 +133,7 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
         if (!identity && !offered.includes(p)) return null;
         if (identity) {
           const onlyMethod = methodCount <= 1;
+          const unlinkBlocked = onlyMethod || offlineMode;
           return (
             <View key={p} style={styles.row}>
               <View style={styles.rowBody}>
@@ -141,13 +144,14 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
                 {onlyMethod ? <Text style={styles.rowHint}>{PROVIDER_COPY.lastMethod}</Text> : null}
               </View>
               <AppPressable
-                style={[styles.action, onlyMethod && styles.actionDisabled]}
+                style={[styles.action, unlinkBlocked && styles.actionDisabled]}
                 onPress={() => confirmUnlink(p)}
-                disabled={onlyMethod}
+                disabled={unlinkBlocked}
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel={`${PROVIDER_COPY.unlink} ${label}`}
-                accessibilityState={{ disabled: onlyMethod }}
+                accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
+                accessibilityState={{ disabled: unlinkBlocked }}
               >
                 <Text style={styles.actionText}>{PROVIDER_COPY.unlink}</Text>
               </AppPressable>
@@ -157,7 +161,11 @@ export default function AccountSignInMethodsSection({ identities: state, loadFai
         return (
           <View key={p} style={styles.linkRow}>
             <Text style={styles.rowTitle}>{label}</Text>
-            <ProviderButtons mode="link" only={[p]} onCredential={link} />
+            {offlineMode ? (
+              <Text style={styles.rowHint}>{ACCOUNT_COPY.offlineHint}</Text>
+            ) : (
+              <ProviderButtons mode="link" only={[p]} onCredential={link} />
+            )}
           </View>
         );
       })}
