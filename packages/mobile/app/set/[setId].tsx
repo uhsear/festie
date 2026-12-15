@@ -941,7 +941,6 @@ export default function SetDetailScreen() {
                     placeholder='Private note, e.g. "meet at the rail"'
                     placeholderTextColor={t.colors.text.placeholder}
                     multiline
-                    editable={!readOnly}
                     accessibilityLabel="Personal note"
                     accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
                   />
@@ -1161,7 +1160,6 @@ export default function SetDetailScreen() {
               placeholder="Share a note with your crew…"
               placeholderTextColor={t.colors.text.placeholder}
               multiline
-              editable={!readOnly}
               accessibilityLabel="Crew note"
               accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
             />
