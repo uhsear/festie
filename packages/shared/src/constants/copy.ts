@@ -243,6 +243,7 @@ export const ARCHIVE_COPY = {
   pickerSection: 'Past festivals',
   pickerSectionHint: 'Older festivals, kept for good',
   pickerBack: 'Back to festivals',
+  searchPast: 'Search past festivals',
   pickerEmpty: 'No past festivals yet.',
   pickerError: "Couldn't load past festivals. Try again.",
   pickerLoading: 'Loading past festivals',

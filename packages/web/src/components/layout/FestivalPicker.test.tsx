@@ -354,7 +354,7 @@ describe('FestivalPicker past festivals', () => {
     expect(screen.queryByTestId('festival-option-a0')).not.toBeInTheDocument();
   });
 
-  it('offers Search Past festivals when a search matches nothing, keeping the query', () => {
+  it('offers Search past festivals when a search matches nothing, keeping the query', () => {
     state.festivals = Array.from({ length: 9 }, (_, i) => fest(`f${i}`, `Live Fest ${i}`, 10 + i, 12 + i));
     state.archivedFestivals = [fest('arch', 'Zebra Archive', -400, -398)];
     state.archivedLoaded = true;
@@ -362,7 +362,18 @@ describe('FestivalPicker past festivals', () => {
     fireEvent.click(screen.getByTestId('festival-select'));
     fireEvent.change(screen.getByLabelText('Search festivals'), { target: { value: 'zebra' } });
     expect(screen.getByTestId('festival-picker-live')).toHaveTextContent('No festival matches "zebra".');
-    fireEvent.click(screen.getByRole('button', { name: 'Search Past festivals' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search past festivals' }));
     expect(screen.getByTestId('festival-option-arch')).toBeInTheDocument();
+  });
+
+  it('keeps the past search field visible while a query is set, under the threshold', () => {
+    state.festivals = Array.from({ length: 9 }, (_, i) => fest(`f${i}`, `Live Fest ${i}`, 10 + i, 12 + i));
+    state.archivedFestivals = [fest('arch', 'Zebra Archive', -400, -398)];
+    state.archivedLoaded = true;
+    render(<FestivalPicker />);
+    fireEvent.click(screen.getByTestId('festival-select'));
+    fireEvent.change(screen.getByLabelText('Search festivals'), { target: { value: 'nomatch' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search past festivals' }));
+    expect(screen.getByLabelText('Search past festivals')).toHaveValue('nomatch');
   });
 });

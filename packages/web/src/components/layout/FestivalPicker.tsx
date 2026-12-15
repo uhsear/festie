@@ -51,7 +51,8 @@ export default function FestivalPicker() {
     (view === 'past' ? backRef : pastOpenRef).current?.focus();
   }, [view]);
 
-  const showSearch = (view === 'past' ? archivedFestivals : festivals).length > FESTIVAL_SEARCH_THRESHOLD;
+  // A carried-over query keeps the field visible so it can always be edited or cleared.
+  const showSearch = (view === 'past' ? archivedFestivals : festivals).length > FESTIVAL_SEARCH_THRESHOLD || query.trim() !== '';
   const groups = useMemo(
     () =>
       // Live and just-ended festivals have nothing left to follow.
@@ -138,7 +139,7 @@ export default function FestivalPicker() {
         )}
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-text-primary">{f.name}</span>
+          <span title={f.name} className="line-clamp-2 break-words text-sm font-semibold text-text-primary">{f.name}</span>
           {dates && <span className="block truncate text-xs text-text-muted">{dates}</span>}
           {f.location && <span className="block truncate text-xs text-text-muted">{f.location}</span>}
           {/* 'Set times' is the normal case and says nothing: only the exceptions get a chip. */}
@@ -239,8 +240,8 @@ export default function FestivalPicker() {
             {showSearch && (
               <Input
                 variant="search"
-                placeholder="Search past festivals"
-                aria-label="Search past festivals"
+                placeholder={ARCHIVE_COPY.searchPast}
+                aria-label={ARCHIVE_COPY.searchPast}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -301,7 +302,7 @@ export default function FestivalPicker() {
               <div className="space-y-2">
                 <p className="text-sm text-text-muted">{`No festival matches "${query.trim()}".`}</p>
                 <Button variant="secondary" size="sm" onClick={() => openPast(true)}>
-                  {`Search ${ARCHIVE_COPY.pickerSection}`}
+                  {ARCHIVE_COPY.searchPast}
                 </Button>
               </div>
             ) : (
