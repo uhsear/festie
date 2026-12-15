@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import RidesTab from './RidesTab';
 
@@ -75,6 +76,17 @@ describe('RidesTab', () => {
     expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(screen.getByRole('status')).toHaveAccessibleName('Loading');
     expect(screen.queryByText('No rides yet')).toBeNull();
+  });
+
+  it('shows the offline state when the load fails while offlineMode is on', async () => {
+    useUIStore.setState({ offlineMode: true });
+    try {
+      setup([], false, 'fest-1', vi.fn().mockRejectedValue(offlineError()));
+      expect(await screen.findByText("You're offline")).toBeTruthy();
+      expect(screen.queryByText("Couldn't load rides")).toBeNull();
+    } finally {
+      useUIStore.setState({ offlineMode: false });
+    }
   });
 
   it('shows the offline copy and a Retry, not "No rides yet", when the load fails offline', async () => {

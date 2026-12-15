@@ -8,6 +8,7 @@ import {
   memberDisplayName,
   PACKING_TEMPLATES,
 } from '@festie/shared';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useToast } from '../../lib/toastContext';
 import { useHaptics } from '../../hooks/useHaptics';
 import Button from '../ui/Button';
@@ -64,6 +65,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
   // aren't scoped per sub-resource (crewLoading never toggles for loadPacking, and
   // error is shared across every crew tab), so real isLoading/isError needs to be
   // tracked here rather than pulled from the store.
+  const offlineMode = useUIStore((s) => s.offlineMode);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   // Bumped by Retry so the load effect (and its cancelled flag) handles the retry too.
@@ -204,9 +206,9 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
         </SkeletonGroup>
       ) : loadError && visibleItems.length === 0 ? (
         <EmptyState
-          illustration="loadError"
-          title="Couldn't load packing list"
-          description={loadError}
+          illustration={offlineMode ? 'offline' : 'loadError'}
+          title={offlineMode ? "You're offline" : "Couldn't load packing list"}
+          description={offlineMode ? 'Packing list loads once you\'re back online.' : loadError}
           cta={{
             label: 'Retry',
             onClick: () => setReloadKey((k) => k + 1),

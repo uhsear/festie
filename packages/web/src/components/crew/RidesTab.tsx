@@ -15,6 +15,7 @@ import {
 import { useFestivalStore } from '@festie/shared/stores';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import type { CrewRideOffer, FestivalDay } from '@festie/shared';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useToast } from '../../lib/toastContext';
 import { useHaptics } from '../../hooks/useHaptics';
 import Button from '../ui/Button';
@@ -89,6 +90,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
   const visibleOffers = offers.filter((o) => !hiddenIds.has(o.id));
 
   // The store's error is shared across crew tabs, so the load state lives here (as in PackingTab).
+  const offlineMode = useUIStore((s) => s.offlineMode);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   // Bumped by Retry so the load effect (and its cancelled flag) handles the retry too.
@@ -340,9 +342,9 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
         </SkeletonGroup>
       ) : visibleOffers.length === 0 && loadError ? (
         <EmptyState
-          illustration="loadError"
-          title="Couldn't load rides"
-          description={loadError}
+          illustration={offlineMode ? 'offline' : 'loadError'}
+          title={offlineMode ? "You're offline" : "Couldn't load rides"}
+          description={offlineMode ? 'Rides loads once you\'re back online.' : loadError}
           cta={{
             label: 'Retry',
             onClick: () => setReloadKey((k) => k + 1),
