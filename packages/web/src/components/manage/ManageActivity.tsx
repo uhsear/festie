@@ -72,7 +72,7 @@ export default function ManageActivity({ organizationId }: Props) {
             {group.items.map(({ entry, ms }) => (
               <li key={entry.id} className="rounded-xl border border-glass-border p-3">
                 <p className="text-sm text-text-primary">{targetName(entry) ? `${auditActionLabel(entry.action)}: ${targetName(entry)}` : auditActionLabel(entry.action)}</p>
-                <p className="text-xs text-text-muted">{Number.isNaN(ms) ? entry.actor : `${entry.actor} · ${timeOf(ms)}`}</p>
+                <p className="text-xs text-text-muted">{Number.isNaN(ms) ? entry.actor : `${entry.actor} Â· ${timeOf(ms)}`}</p>
               </li>
             ))}
           </ul>

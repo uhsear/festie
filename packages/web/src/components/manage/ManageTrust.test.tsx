@@ -111,6 +111,6 @@ describe('ManageActivity grouping', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(20);
     await userEvent.click(screen.getByRole('button', { name: /^Show older \(4\)/ }));
     expect(screen.getAllByRole('listitem')).toHaveLength(24);
-    expect(within(screen.getAllByRole('listitem')[0]!).getByText(/Alex · /)).toBeInTheDocument();
+    expect(within(screen.getAllByRole('listitem')[0]!).getByText(/Alex Â· /)).toBeInTheDocument();
   });
 });
