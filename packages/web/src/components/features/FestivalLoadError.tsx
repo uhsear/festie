@@ -22,13 +22,27 @@ export default function FestivalLoadError({ headingLevel }: { headingLevel?: 1 |
     }
   };
 
+  const cta = { label: COPY.festivalLoad.retry, onClick: retry };
+
+  if (offlineMode) {
+    return (
+      <EmptyState
+        illustration="offline"
+        headingLevel={headingLevel}
+        title={COPY.festivalLoad.offlineTitle}
+        description={COPY.festivalLoad.offlineBody}
+        cta={cta}
+      />
+    );
+  }
+
   return (
     <EmptyState
-      illustration={offlineMode ? 'offline' : 'loadError'}
+      illustration="loadError"
       headingLevel={headingLevel}
-      title={offlineMode ? COPY.festivalLoad.offlineTitle : COPY.festivalLoad.errorTitle}
-      description={offlineMode ? COPY.festivalLoad.offlineBody : (error ?? COPY.festivalLoad.errorBody)}
-      cta={{ label: COPY.festivalLoad.retry, onClick: retry }}
+      title={COPY.festivalLoad.errorTitle}
+      description={error ?? COPY.festivalLoad.errorBody}
+      cta={cta}
     />
   );
 }
