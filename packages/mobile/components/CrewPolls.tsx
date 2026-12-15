@@ -6,6 +6,8 @@ import type { CrewPoll, FestivalDay, FestivalSet, PollSetRef, Stage } from '@fes
 import {
   artistDisplayName,
   formatTime,
+  questionAfterSlotChange,
+  scheduleSlotsEmptyReason,
   getSetTimeBounds,
   isPending,
   meetWherePollOptions,
@@ -86,6 +88,8 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
 
   const [showForm, setShowForm] = useState(false);
   const [question, setQuestion] = useState('');
+  // The last question we generated, so a slot change replaces it without clobbering the user's own text.
+  const [autoQuestion, setAutoQuestion] = useState<string | null>(null);
   const [options, setOptions] = useState<string[]>(['', '']);
   const [createBusy, setCreateBusy] = useState(false);
   const [endChoice, setEndChoice] = useState<PollEndChoice>('none');
@@ -121,7 +125,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
       next[set.id] = i < MAX_OPTIONS;
     });
     setPicked(next);
-    if (!question.trim()) setQuestion(`Which set at ${formatTime(slot.startTime)}?`);
+    const nextQuestion = questionAfterSlotChange(question, autoQuestion, slot.startTime);
+    if (nextQuestion !== question) setAutoQuestion(nextQuestion);
+    setQuestion(nextQuestion);
   };
 
   const toggleSet = (setId: string) =>
@@ -138,8 +144,14 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
   const atMaxOptions = chosenSets.length >= MAX_OPTIONS;
   const canCreateSchedule = !!question.trim() && chosenSets.length >= 2 && chosenSets.length <= MAX_OPTIONS;
 
+  const selectFestival = useFestivalDataStore((s) => s.selectFestival);
+  const openCrewFestival = () => {
+    if (activeCrew?.festivalId) selectFestival(activeCrew.festivalId).catch(() => {});
+  };
+
   const reset = () => {
     setQuestion('');
+    setAutoQuestion(null);
     setOptions(['', '']);
     setShowForm(false);
     setShowSchedule(false);
@@ -362,9 +374,16 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             </TouchableOpacity>
           </View>
           {slots.length === 0 ? (
-            <Text style={styles.empty}>
-              No clashing timeslots in this lineup yet — schedule polls need two sets at the same time.
-            </Text>
+            <>
+              <Text style={styles.empty}>{scheduleSlotsEmptyReason(!!crewFestival, storeSets.length)}</Text>
+              {!crewFestival && activeCrew?.festivalId ? (
+                <Button
+                  label="Open this crew's festival"
+                  variant="secondary"
+                  onPress={openCrewFestival}
+                />
+              ) : null}
+            </>
           ) : !selectedSlot ? (
             <>
               <Text style={styles.optionsLabel}>Pick a timeslot</Text>
@@ -408,9 +427,10 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                   {dayLabel(selectedSlot.dayIndex)} · {formatTime(selectedSlot.startTime)} — change
                 </Text>
               </TouchableOpacity>
+              <Text style={styles.optionsLabel}>Question</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Which set should we catch?"
+                placeholder="e.g. Which set should we catch?"
                 placeholderTextColor={t.colors.text.placeholder}
                 value={question}
                 onChangeText={setQuestion}
@@ -482,9 +502,10 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
             </TouchableOpacity>
           </View>
+          <Text style={styles.optionsLabel}>Question</Text>
           <TextInput
             style={styles.input}
-            placeholder="What should we decide?"
+            placeholder="e.g. What should we decide?"
             placeholderTextColor={t.colors.text.placeholder}
             value={question}
             onChangeText={setQuestion}
@@ -547,7 +568,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             disabled={pollState.atCap}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="Create a poll"
+            accessibilityLabel="Create poll"
             accessibilityState={{ disabled: pollState.atCap }}
           >
             <Ionicons name="bar-chart-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
@@ -560,7 +581,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             disabled={pollState.atCap}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="Create a schedule poll"
+            accessibilityLabel="Which set? (from the lineup): create a schedule poll"
             accessibilityState={{ disabled: pollState.atCap }}
           >
             <Ionicons name="calendar-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
@@ -573,7 +594,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             disabled={pollState.atCap}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="Create a meet where poll"
+            accessibilityLabel="Meet where?: create a poll"
             accessibilityState={{ disabled: pollState.atCap }}
           >
             <Ionicons name="location-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
@@ -589,14 +610,11 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
       )}
 
       {polls.length === 0 ? (
-        <EmptyState
-          illustration="emptyList"
-          title="No polls yet"
-          message="Ask the crew something."
-          action={{ label: 'Create poll', onPress: () => setShowForm(true) }}
-        />
+        // The create toggles above already lead the tab, so the empty state needs no second button.
+        <EmptyState illustration="emptyList" title="No polls yet" message="Ask the crew something." />
       ) : (
         <>
+          {open.length === 0 ? <Text style={styles.helperText}>No open polls.</Text> : null}
           {open.map(renderCard)}
           {decided.length > 0 ? (
             <>

@@ -57,6 +57,8 @@ describe('MeetingPointForm', () => {
   it('shows the time error in place of the Past hint and blocks Add', () => {
     setup({ meetAt: '2020-01-01T10:00', meetAtError: 'Pick a time in the future.' });
     expect(screen.getByRole('alert')).toHaveTextContent('Pick a time in the future.');
+    expect(screen.getByLabelText('Meet at (optional)')).toHaveAccessibleDescription('Pick a time in the future.');
+    expect(screen.getByLabelText('Meet at (optional)')).toBeInvalid();
     expect(screen.queryByText('Moves to Past 30 minutes after the meet time.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
   });

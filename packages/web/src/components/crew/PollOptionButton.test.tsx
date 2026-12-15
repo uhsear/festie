@@ -34,9 +34,26 @@ describe('PollOptionButton', () => {
     expect(onVote).toHaveBeenCalledWith('poll-1', 0);
   });
 
-  it('is disabled when isPending is true', () => {
-    render(<PollOptionButton {...defaultProps} isPending />);
+  it('uses aria-disabled while a vote is pending so focus stays, and ignores clicks', async () => {
+    const onVote = vi.fn();
+    render(<PollOptionButton {...defaultProps} isPending onVote={onVote} />);
+    const button = screen.getByRole('button');
+    expect(button).not.toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    button.focus();
+    await userEvent.click(button);
+    expect(onVote).not.toHaveBeenCalled();
+    expect(button).toHaveFocus();
+  });
+
+  it('is really disabled for a closed poll', () => {
+    render(<PollOptionButton {...defaultProps} disabled />);
     expect(screen.getByRole('button')).toBeDisabled();
+  });
+
+  it('names the leading option', () => {
+    render(<PollOptionButton {...defaultProps} isWinning />);
+    expect(screen.getByRole('button', { name: 'Option A, 60 percent, leading' })).toBeInTheDocument();
   });
 
   it('sets aria-pressed=true when isMine', () => {

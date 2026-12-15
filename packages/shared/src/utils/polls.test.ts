@@ -3,6 +3,9 @@ import type { CrewMember, CrewPoll, FestivalSet } from '../types/domain';
 import {
   tallyPoll,
   buildPollSlots,
+  schedulePollQuestion,
+  questionAfterSlotChange,
+  scheduleSlotsEmptyReason,
   isPollClosed,
   splitPolls,
   nextVoteIndexes,
@@ -177,5 +180,26 @@ describe('buildPollSlots', () => {
 
   it('drops single-set, untimed and dayless slots', () => {
     expect(buildPollSlots([set('a', 0, '20:00'), { id: 'b', dayIndex: 0 } as unknown as FestivalSet])).toEqual([]);
+  });
+});
+
+describe('schedule poll question helpers', () => {
+  it('replaces an empty or auto-generated question when the slot changes', () => {
+    const auto = schedulePollQuestion('21:00');
+    expect(questionAfterSlotChange('', null, '22:00')).toBe(schedulePollQuestion('22:00'));
+    expect(questionAfterSlotChange(auto, auto, '22:00')).toBe(schedulePollQuestion('22:00'));
+  });
+
+  it('keeps a question the user edited', () => {
+    expect(questionAfterSlotChange('Who is coming?', schedulePollQuestion('21:00'), '22:00')).toBe('Who is coming?');
+  });
+
+  it('tells the three empty cases apart', () => {
+    const reasons = new Set([
+      scheduleSlotsEmptyReason(false, 5),
+      scheduleSlotsEmptyReason(true, 0),
+      scheduleSlotsEmptyReason(true, 5),
+    ]);
+    expect(reasons.size).toBe(3);
   });
 });

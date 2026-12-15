@@ -1,8 +1,10 @@
+import { useRef } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   ScrollView,
+  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -12,6 +14,7 @@ import { useFestivalStore, useFestivalModeStore } from '@festie/shared/stores';
 import { LOW_POWER_COPY } from '@festie/shared/constants';
 import type { Crew, Festival, User } from '@festie/shared/types';
 import { useTokens } from '../../hooks/useTokens';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import Button from '../Button';
 import SectionLabel from '../SectionLabel';
 import CrewHomeBase from '../CrewHomeBase';
@@ -56,8 +59,12 @@ export default function CrewFindTab({
   const styles = useStyles();
   const t = useTokens();
   const router = useRouter();
+  const reduceMotion = useReduceMotion();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const meetingPointsY = useRef(0);
   return (
     <ScrollView
+      ref={scrollRef}
       style={tabBodyStyle}
       contentContainerStyle={tabScrollStyle}
       contentInsetAdjustmentBehavior="automatic"
@@ -88,13 +95,26 @@ export default function CrewFindTab({
 
       <SectionLabel>Meeting points</SectionLabel>
       <CrewHomeBase crewId={crew.id} location={crew.homeBaseLocation} time={crew.homeBaseTime} isOwner={isOwner} />
-      <CrewMeetingPoints
-        crewId={crew.id}
-        currentUserId={user.id}
-        isOwner={isOwner}
-        festival={crewFestival}
-        days={crewFestival ? festivalDays : undefined}
-      />
+      <View
+        onLayout={(e) => {
+          meetingPointsY.current = e.nativeEvent.layout.y;
+        }}
+      >
+        {/* The edit form opens above the list, so scroll it into view after a far-down Edit tap. */}
+        <CrewMeetingPoints
+          crewId={crew.id}
+          currentUserId={user.id}
+          isOwner={isOwner}
+          festival={crewFestival}
+          days={crewFestival ? festivalDays : undefined}
+          onFormShown={(y) =>
+            scrollRef.current?.scrollTo({
+              y: Math.max(0, meetingPointsY.current + y - t.spacing[2]),
+              animated: !reduceMotion,
+            })
+          }
+        />
+      </View>
 
       {/* In low-power mode the battery-hungry live-location share is paused
           (gated by the shared festival low-power flag); a chip explains why. */}

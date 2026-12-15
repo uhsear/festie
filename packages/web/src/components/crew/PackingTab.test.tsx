@@ -95,6 +95,11 @@ describe('PackingTab', () => {
     expect(container.querySelector('.line-through')).toBeNull();
   });
 
+  it('the rename button says when the item is packed', async () => {
+    setup([item({ claimed: true, brought_by: 'me', packed: true })]);
+    expect(await screen.findByRole('button', { name: 'Rename Tent (packed)' })).toBeTruthy();
+  });
+
   it('another member claim names them and hides release for a non-owner', async () => {
     setup([item({ claimed: true, brought_by: 'sam' })]);
     expect(await screen.findByText('Sam is bringing it')).toBeTruthy();

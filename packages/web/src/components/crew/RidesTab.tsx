@@ -395,7 +395,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
                     </Button>
                   ) : null}
                   {seatAction === 'full' ? (
-                    <Button variant="secondary" disabled className="mt-1.5 min-h-11">
+                    <Button variant="secondary" disabled aria-label={`Full: ${title}`} className="mt-1.5 min-h-11">
                       Full
                     </Button>
                   ) : null}

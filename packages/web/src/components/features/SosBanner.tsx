@@ -60,7 +60,8 @@ export default function SosBanner() {
   const seen = entries[0]!.userId === selfId ? sosSeenLabel(entries[0]!) : null;
 
   return (
-    <div className="relative h-0 shrink-0 z-[var(--z-sticky)]" data-testid="sos-banner">
+    // Compact pill: at narrow widths the slot reserves its height so the pill never covers a header action.
+    <div className={cn('relative h-0 shrink-0 z-[var(--z-sticky)]', compact && 'max-sm:h-12')} data-testid="sos-banner">
       {/* Announced once: the text holds no clock, so it changes only when the
           set of SOS raisers changes. */}
       <div role="alert" className="sr-only">

@@ -51,7 +51,7 @@ export default function SettleUpCard({
 }: SettleUpCardProps) {
   return (
   <div className="p-3 rounded-xl bg-bg-card border border-border space-y-3">
-    <div className="text-xs text-text-muted uppercase tracking-wide">Settle up</div>
+    <h3 className="text-xs text-text-muted uppercase tracking-wide">Settle up</h3>
     <SegmentedTablist
       label="Settle-up view"
       panelId="settle-view-panel"

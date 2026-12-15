@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 // --- Mocks ---
@@ -173,6 +173,8 @@ const { mockInvalidateQueries, createMutate, updateMutate, mockRefetch, rq } = v
 
 let queryState: { data: unknown; isLoading: boolean; isError: boolean; error?: unknown };
 let pastData: unknown[] = [];
+let pastIsError = false;
+const mockRefetchPast = vi.fn();
 
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => {
@@ -181,7 +183,7 @@ vi.mock('@tanstack/react-query', () => ({
   },
   useQuery: (opts: { queryKey: string[] }) =>
     opts.queryKey[0] === 'meeting-points-past'
-      ? { data: pastData, isLoading: false, isError: false }
+      ? { data: pastData, isLoading: false, isError: pastIsError, refetch: mockRefetchPast }
       : { ...queryState, refetch: mockRefetch },
   useMutation: () => {
     const mutate = rq.fns[rq.idx % rq.fns.length];
@@ -216,6 +218,7 @@ beforeEach(() => {
   festivalState.currentFestival = null;
   activeCrewState.activeCrew = null;
   pastData = [];
+  pastIsError = false;
   setQuery();
   // jsdom has no scrollIntoView; the form scrolls into view on a map click.
   Element.prototype.scrollIntoView = vi.fn();
@@ -289,7 +292,8 @@ describe('MeetingPointsTab', () => {
     const user = userEvent.setup();
     render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
     await user.click(screen.getAllByRole('button', { name: /add meeting point/i })[0]!);
-    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Meet-up', 'Emergency spot']);
+    const group = screen.getByRole('group', { name: 'Meeting point type' });
+    expect(within(group).getAllByRole('button').map((r) => r.textContent)).toEqual(['Meet-up', 'Emergency spot']);
   });
 
   it('shows a legacy pre-show point as Meet-up', () => {
@@ -413,6 +417,17 @@ describe('MeetingPointsTab', () => {
     expect(screen.getByText('Old Spot')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Edit meeting point/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Add meeting point/ })).toBeInTheDocument();
+    expect(screen.getByText('No meeting points right now.')).toBeInTheDocument();
+  });
+
+  it('says past points failed to load and retries them', async () => {
+    const user = userEvent.setup();
+    pastIsError = true;
+    setQuery({ data: [POINT] });
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    expect(screen.getByText(/Couldn't load past points/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mockRefetchPast).toHaveBeenCalledTimes(1);
   });
 
   it('shows the Past hint once a meet time is entered', async () => {

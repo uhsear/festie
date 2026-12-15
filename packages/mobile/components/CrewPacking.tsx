@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ElementType } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Pressable, AccessibilityInfo, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Pressable, AccessibilityInfo, Alert, BackHandler } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore } from '@festie/shared/stores';
@@ -107,7 +107,23 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
     }
   };
 
+  // The Android back key cancels a rename. The input's blur would otherwise save it.
+  const cancelEditRef = useRef(false);
+  useEffect(() => {
+    if (!editingId) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      cancelEditRef.current = true;
+      setEditingId(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [editingId]);
+
   const saveEdit = async (item: CrewPackingItem) => {
+    if (cancelEditRef.current) {
+      cancelEditRef.current = false;
+      return;
+    }
     const next = editText.trim();
     setEditingId(null);
     if (!next || next === item.label) return;
@@ -187,7 +203,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
           onPress={() => setShowForm(true)}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel="Add a packing item"
+          accessibilityLabel="Add packing item"
         >
           <Ionicons name="bag-add-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
           <Text style={styles.toggleText}>Add packing item</Text>
@@ -201,7 +217,6 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
             illustration="emptyList"
             title="Nothing on the list yet"
             message="Add what your crew needs to bring, like a tent, a cooler or sunscreen."
-            action={{ label: 'Add item', onPress: () => setShowForm(true) }}
           />
           <Text style={styles.templateHint}>Start from a list:</Text>
           <View style={styles.templateRow}>
@@ -275,6 +290,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                 ) : (
                   <TouchableOpacity
                     onPress={() => {
+                      cancelEditRef.current = false;
                       setEditText(item.label);
                       setEditingId(item.id);
                     }}
@@ -282,11 +298,14 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                     style={styles.renameTarget}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    accessibilityLabel={`Rename ${item.label}`}
+                    accessibilityLabel={`Rename ${item.label}${claim.state !== 'open' && claim.packed ? ' (packed)' : ''}`}
                   >
-                    <Text style={styles.itemLabel} numberOfLines={2}>
-                      {item.label}
-                    </Text>
+                    <View style={styles.renameRow}>
+                      <Text style={styles.itemLabel} numberOfLines={2}>
+                        {item.label}
+                      </Text>
+                      <Ionicons name="pencil-outline" size={t.iconSize.xs} color={t.colors.text.muted} />
+                    </View>
                   </TouchableOpacity>
                 )}
                 {claim.state !== 'open' ? (
@@ -335,7 +354,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                         style={styles.actionButton}
                         activeOpacity={0.8}
                         accessibilityRole="button"
-                        accessibilityLabel={`Not bringing ${item.label}`}
+                        accessibilityLabel={`Not bringing it: ${item.label}`}
                       >
                         <Text style={styles.actionTextMuted}>Not bringing it</Text>
                       </TouchableOpacity>
@@ -348,7 +367,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
                       style={styles.actionButton}
                       activeOpacity={0.8}
                       accessibilityRole="button"
-                      accessibilityLabel={`Remove claim on ${item.label}`}
+                      accessibilityLabel={`Remove claim: ${item.label}`}
                     >
                       <Text style={styles.actionTextMuted}>Remove claim</Text>
                     </TouchableOpacity>
@@ -475,7 +494,13 @@ const useStyles = makeStyles((t) => ({
     minHeight: 44,
     justifyContent: 'center',
   },
+  renameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[1],
+  },
   itemLabel: {
+    flexShrink: 1,
     ...typeStyle('body'),
     color: t.colors.text.primary,
   },

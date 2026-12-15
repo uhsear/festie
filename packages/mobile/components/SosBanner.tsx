@@ -16,7 +16,7 @@ import { useAuthStore } from '@festie/shared/stores';
 import { useActiveSos, useLiveLocationCrewSync } from '@festie/shared/hooks';
 import { sosHeadline, sosSeenLabel, sosWhen } from '@festie/shared/utils';
 import { duration, durationEffects, durationSpatial } from '@festie/shared/tokens';
-import { makeStyles, typeStyle, useTokens, iconSize } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useNow } from '../hooks/useNow';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { sosBannerHref } from '../lib/dayOfRoutes';
@@ -107,14 +107,14 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
       >
         <Ionicons name="alert-circle" size={compact ? iconSize.compact : iconSize.md} color={t.colors.text.onAccent} />
         {compact ? (
-          <Text style={s.stripText}>{headline}</Text>
+          <Text style={s.stripText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{headline}</Text>
         ) : (
           <>
             <View style={s.body}>
-              <Text style={s.headline}>{headline}</Text>
-              <Text style={s.when}>{when}</Text>
+              <Text style={s.headline} maxFontSizeMultiplier={MAX_FONT_SCALE}>{headline}</Text>
+              <Text style={s.when} maxFontSizeMultiplier={MAX_FONT_SCALE}>{when}</Text>
             </View>
-            <Text style={s.cta}>Find</Text>
+            <Text style={s.cta} maxFontSizeMultiplier={MAX_FONT_SCALE}>Find</Text>
             <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.text.onAccent} />
           </>
         )}

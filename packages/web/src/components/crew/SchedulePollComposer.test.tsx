@@ -40,6 +40,25 @@ describe('SchedulePollComposer', () => {
     expect(screen.getByText(/no lineup yet/i)).toBeInTheDocument();
   });
 
+  it('re-prefills the question when the slot changes but keeps an edited one', () => {
+    mockSets.value = [set('a'), set('b'), { ...set('c'), startTime: '22:00' }, { ...set('d'), startTime: '22:00' }];
+    renderComposer();
+    fireEvent.change(screen.getByLabelText('Timeslot'), { target: { value: '0|21:00' } });
+    expect(screen.getByLabelText('Question')).toHaveValue('Which set at 9:00 PM?');
+    fireEvent.change(screen.getByLabelText('Timeslot'), { target: { value: '0|22:00' } });
+    expect(screen.getByLabelText('Question')).toHaveValue('Which set at 10:00 PM?');
+    fireEvent.change(screen.getByLabelText('Question'), { target: { value: 'Who is up?' } });
+    fireEvent.change(screen.getByLabelText('Timeslot'), { target: { value: '0|21:00' } });
+    expect(screen.getByLabelText('Question')).toHaveValue('Who is up?');
+  });
+
+  it('offers an allow-more-than-one-answer checkbox', () => {
+    mockSets.value = [set('a'), set('b')];
+    renderComposer();
+    fireEvent.change(screen.getByLabelText('Timeslot'), { target: { value: '0|21:00' } });
+    expect(screen.getByLabelText('Allow more than one answer')).not.toBeChecked();
+  });
+
   it('disables the unchecked boxes at the 4-option cap and says why', () => {
     mockSets.value = ['a', 'b', 'c', 'd', 'e'].map(set);
     renderComposer();

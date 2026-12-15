@@ -245,9 +245,10 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
             </TouchableOpacity>
           </View>
+          <Text style={styles.fieldLabel}>Driver</Text>
           <TextInput
             style={[styles.input, focusedField === 'driver' && styles.inputFocused]}
-            placeholder="Who's driving?"
+            placeholder="e.g. Sam"
             placeholderTextColor={t.colors.text.placeholder}
             value={driver}
             onChangeText={setDriver}
@@ -271,9 +272,10 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
               </TouchableOpacity>
             ))}
           </View>
+          <Text style={styles.fieldLabel}>Open seats</Text>
           <TextInput
             style={[styles.input, focusedField === 'seats' && styles.inputFocused]}
-            placeholder="Open seats"
+            placeholder="e.g. 3"
             placeholderTextColor={t.colors.text.placeholder}
             value={seats}
             onChangeText={(text) => setSeats(text.replace(/[^0-9]/g, ''))}
@@ -283,9 +285,10 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
             onBlur={() => setFocusedField((f) => (f === 'seats' ? null : f))}
             accessibilityLabel="Open seats"
           />
+          <Text style={styles.fieldLabel}>Leaving from</Text>
           <TextInput
             style={[styles.input, focusedField === 'from' && styles.inputFocused]}
-            placeholder="Leaving from"
+            placeholder="e.g. North parking lot"
             placeholderTextColor={t.colors.text.placeholder}
             value={departFrom}
             onChangeText={setDepartFrom}
@@ -320,6 +323,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
               >
                 <Text style={time ? styles.timeText : styles.timePlaceholder}>{time ? formatClockTime(time) : 'Time'}</Text>
               </TouchableOpacity>
+              {dayDate && !time ? <Text style={styles.fieldLabel}>Add a time to save the day.</Text> : null}
               {Platform.OS === 'ios' && showIosTime ? (
                 <DateTimePicker
                   value={timeToDate(time || '12:00')}
@@ -332,9 +336,11 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
               ) : null}
             </>
           ) : (
+            <>
+            <Text style={styles.fieldLabel}>When</Text>
             <TextInput
               style={[styles.input, focusedField === 'at' && styles.inputFocused]}
-              placeholder="When (Fri 2pm)"
+              placeholder="e.g. Fri 2pm"
               placeholderTextColor={t.colors.text.placeholder}
               value={departAt}
               onChangeText={setDepartAt}
@@ -343,10 +349,12 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
               onBlur={() => setFocusedField((f) => (f === 'at' ? null : f))}
               accessibilityLabel="Depart time"
             />
+            </>
           )}
+          <Text style={styles.fieldLabel}>Note</Text>
           <TextInput
             style={[styles.input, focusedField === 'note' && styles.inputFocused]}
-            placeholder="Note"
+            placeholder="e.g. Back seat fits two"
             placeholderTextColor={t.colors.text.placeholder}
             value={note}
             onChangeText={setNote}
@@ -437,7 +445,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
                         ? `Take a seat: ${title}`
                         : seatAction === 'leave'
                           ? `Leave ride: ${title}`
-                          : 'Full'
+                          : `Full: ${title}`
                     }
                   >
                     <Text style={seatAction === 'full' ? styles.actionTextMuted : styles.actionText}>
@@ -572,6 +580,10 @@ const useStyles = makeStyles((t) => ({
   itemNote: {
     ...typeStyle('caption'),
     color: t.colors.text.muted,
+  },
+  fieldLabel: {
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
   },
   chipRow: {
     flexDirection: 'row',
