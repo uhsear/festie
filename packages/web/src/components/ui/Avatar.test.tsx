@@ -92,7 +92,7 @@ describe('Avatar', () => {
 
     it('shows offline dot when showOnline is true and isOnline is false', () => {
       const { container } = render(<Avatar name="Jane" showOnline isOnline={false} />);
-      const dot = container.querySelector('.bg-text-muted');
+      const dot = container.querySelector('[title="Offline"]');
       expect(dot).toBeInTheDocument();
     });
   });
@@ -109,6 +109,18 @@ describe('Avatar', () => {
       const el = container.querySelector('.w-14');
       expect(el).toBeInTheDocument();
     });
+  });
+
+  it('drops initials at xxs, as mobile does', () => {
+    render(<Avatar name="Jane Doe" size="xxs" />);
+    expect(screen.getByRole('img')).toBeEmptyDOMElement();
+  });
+
+  it('draws the offline dot as a hollow ring, not a filled dot', () => {
+    const { container } = render(<Avatar name="A" showOnline isOnline={false} />);
+    const dot = container.querySelector('[title="Offline"]');
+    expect(dot).toHaveClass('bg-bg-primary');
+    expect(dot).not.toHaveClass('bg-accent-aqua');
   });
 
   it('applies custom className to wrapper', () => {

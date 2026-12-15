@@ -121,8 +121,12 @@ describe('map document theme', () => {
     expect(stage).toContain(`border: 2px solid ${colors.text.onAccent}; box-shadow`);
   });
 
-  it('keeps stale-peer initials at 4.5:1 or better', () => {
-    expect(buildMapHtml(CENTER, RASTER_STYLE, null, false, null)).toContain('background: #8a8aa0; color: #0c0c12;');
+  it('paints the stale peer from theme tokens, not fixed hex or a grayscale filter', () => {
+    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
+    const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
+    expect(stage).toContain(`background: ${colors.text.muted}; color: ${colors.bg.primary};`);
+    expect(day).toContain(`background: ${colorsDaylight.text.muted}; color: ${colorsDaylight.bg.primary};`);
+    expect(stage).not.toContain('grayscale(1)');
   });
 });
 
