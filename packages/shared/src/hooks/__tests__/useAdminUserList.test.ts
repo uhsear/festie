@@ -64,6 +64,26 @@ describe('useAdminUserList', () => {
     expect(result.current.hasMore).toBe(false);
   });
 
+  it('a successful Load more retry clears the earlier Load more error', async () => {
+    getEnvelope
+      .mockResolvedValueOnce(page(['a'], 'c1'))
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce(page(['b'], null));
+    const { result } = renderHook(() => useAdminUserList());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    expect(result.current.error).not.toBeNull();
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    expect(result.current.error).toBeNull();
+    expect(result.current.users.map((u) => u.id)).toEqual(['a', 'b']);
+  });
+
   it('a new search resets the list', async () => {
     getEnvelope.mockResolvedValueOnce(page(['a', 'b'], 'c1')).mockResolvedValueOnce(page(['z'], null, 1));
     const { result } = renderHook(() => useAdminUserList());

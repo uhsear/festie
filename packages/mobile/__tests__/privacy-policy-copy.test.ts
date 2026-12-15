@@ -70,7 +70,7 @@ describe('T33 privacy policy copy (source-level guards)', () => {
     expect(WEB).toContain('<a href="/privacy-previous.html">The previous policy</a> applies until');
     expect(MOBILE).toContain("const PREVIOUS_POLICY_PATH = '/privacy-previous.html';");
     expect(MOBILE).toContain('openPage(PREVIOUS_POLICY_PATH)');
-    expect(MOBILE).toContain('applies until {EFFECTIVE_DATE}.');
+    expect(MOBILE).toContain('Until then the previous policy applies.');
   });
 
   it.each([

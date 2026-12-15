@@ -29,7 +29,7 @@ describe('THEME_MODE_OPTIONS', () => {
 
 describe('NOTIFICATION_TOPIC_COPY', () => {
   it('holds the labels web and mobile both render', () => {
-    expect(NOTIFICATION_TOPIC_COPY.mustSeeTitle).toBe('Must-see reminders');
+    expect(NOTIFICATION_TOPIC_COPY.mustSeeTitle).toBe('Must See reminders');
     expect(NOTIFICATION_TOPIC_COPY.topicLabels).toEqual({ crew: 'Crew picks', schedule: 'Schedule changes' });
   });
 });

@@ -53,6 +53,7 @@ export function useAdminUserList({ enabled = true, pageSize = 50 }: { enabled?: 
     if (!nextCursor || loadingMore || loading) return;
     const id = ++requestId.current;
     setLoadingMore(true);
+    setError(null);
     try {
       const page = await fetchAdminUsers({ search, cursor: nextCursor, limit: pageSize });
       if (id !== requestId.current) return;

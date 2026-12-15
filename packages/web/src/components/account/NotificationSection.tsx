@@ -17,6 +17,7 @@ import {
 } from '@festie/shared/utils';
 import { useNotificationTopics } from '@festie/shared/hooks';
 import { NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { isApiClientError } from '@festie/shared/services/api';
 import { useToast } from '../../lib/toastContext';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
@@ -83,7 +84,7 @@ function usePrefsUpdater() {
   return (patch: Parameters<typeof updatePrefs>[0]) =>
     updatePrefs(patch).catch((err) => {
       console.warn('Notification prefs update failed', err);
-      toast("Couldn't update notification setting. Try again.", 'error');
+      toast(useUIStore.getState().offlineMode ? NOTIFICATION_TOPIC_COPY.updateFailedOffline : NOTIFICATION_TOPIC_COPY.updateFailed, 'error');
     });
 }
 
@@ -144,7 +145,7 @@ function FestivalTopicsSubsection({ onRetry }: { onRetry: () => void }) {
               checked={!globalOff && subs[topic]}
               disabled={globalOff}
               onChange={(v) =>
-                setTopic(topic, v).catch(() => toast("Couldn't update notification setting. Try again.", 'error'))
+                setTopic(topic, v).catch(() => toast(useUIStore.getState().offlineMode ? NOTIFICATION_TOPIC_COPY.updateFailedOffline : NOTIFICATION_TOPIC_COPY.updateFailed, 'error'))
               }
             />
           );
@@ -267,7 +268,7 @@ function PushSubsection({ push }: { push: PushState }) {
       if (push.unsupportedReason === 'ios-needs-install') {
         toast('Add Festie to your Home Screen first. iOS needs the installed PWA to allow notifications.', 'info');
       } else {
-        toast('Push notifications not supported on this browser', 'error');
+        toast(NOTIFICATION_TOPIC_COPY.pushUnsupported, 'error');
       }
       return;
     }
@@ -276,9 +277,9 @@ function PushSubsection({ push }: { push: PushState }) {
       const res = await push.requestPermission();
       if (res === 'granted') {
         await push.registerToken();
-        toast('Push notifications enabled', 'success');
+        toast(NOTIFICATION_TOPIC_COPY.pushEnabled, 'success');
       } else if (res === 'denied') {
-        toast('Permission denied. Enable in browser settings to turn on.', 'error');
+        toast(NOTIFICATION_TOPIC_COPY.pushBlocked, 'error');
       } else {
         toast('Permission prompt dismissed.', 'info');
       }
@@ -294,7 +295,7 @@ function PushSubsection({ push }: { push: PushState }) {
     setPushBusy(true);
     try {
       await push.registerToken();
-      toast('Push notifications enabled', 'success');
+      toast(NOTIFICATION_TOPIC_COPY.pushEnabled, 'success');
     } catch (e) {
       toastPushError(e, "Couldn't turn on notifications. Try again.");
     } finally {
@@ -306,7 +307,7 @@ function PushSubsection({ push }: { push: PushState }) {
     setPushBusy(true);
     try {
       await push.unregisterToken();
-      toast('Push notifications disabled', 'success');
+      toast(NOTIFICATION_TOPIC_COPY.pushDisabled, 'success');
     } catch (e) {
       toastPushError(e, "Couldn't turn off notifications. Try again.");
     } finally {
@@ -342,7 +343,7 @@ function PushSubsection({ push }: { push: PushState }) {
           </p>
         ) : (
           <p className="text-sm text-text-muted">
-            Not supported on this browser. Try Chrome, Edge, or Safari 16+ (iOS requires Add-to-Home-Screen install).
+            {NOTIFICATION_TOPIC_COPY.pushUnsupported}
           </p>
         )
       ) : push.permission === 'granted' ? (
@@ -350,7 +351,7 @@ function PushSubsection({ push }: { push: PushState }) {
           {push.subscribed ? (
             <>
               <p className="text-sm text-text-muted">
-                You'll get notified when your crew picks sets, sends polls, or updates the meeting point.
+                {NOTIFICATION_TOPIC_COPY.pushPitch}
               </p>
               <p className="text-sm text-text-muted">
                 SOS alerts from your crew always come through, even when other alerts are muted.
@@ -377,7 +378,7 @@ function PushSubsection({ push }: { push: PushState }) {
       ) : (
         <>
           <p className="text-sm text-text-muted">
-            Get notified when your crew picks sets, sends polls, or updates the meeting point.
+            {NOTIFICATION_TOPIC_COPY.pushPitch}
           </p>
           <Button variant="primary" fullWidth isLoading={pushBusy} onClick={handleEnablePush} className="min-h-[44px]">
             Turn on notifications

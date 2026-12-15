@@ -49,7 +49,7 @@ describe('verify banner error state and toast role', () => {
   it('marks a failed send as danger and offers Try again', () => {
     const src = read('components/VerifyEmailBanner.tsx');
     expect(src).toContain('t.colors.text.danger');
-    expect(src).toContain("error ? 'Try again'");
+    expect(src).toContain('error ? ACCOUNT_COPY.tryAgain');
   });
   it('gives the toast message a button role', () => {
     const toast = read('components/Toaster.tsx');

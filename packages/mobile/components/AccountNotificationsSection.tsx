@@ -2,6 +2,7 @@ import { View, Text, Linking } from 'react-native';
 import AppSwitch from './AppSwitch';
 import { Ionicons } from '@expo/vector-icons';
 import { useUIStore } from '@festie/shared/stores';
+import { NOTIFICATION_TOPIC_COPY } from '@festie/shared/constants';
 import { useAnnounce } from '../hooks/useAnnounce';
 import { useMobilePush } from '../hooks/useMobilePush';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -49,7 +50,7 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
       ? 'Active on this device'
       : declined
         ? 'Permission was declined. Turn this on to be asked again.'
-        : 'Get set reminders and crew updates on this device';
+        : NOTIFICATION_TOPIC_COPY.pushPitch;
 
   return (
     <View style={styles.card}>
