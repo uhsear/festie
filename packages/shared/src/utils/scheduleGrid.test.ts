@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { makeFestivalSet } from '../test-fixtures/festivalSet';
 import {
   GRID_ZOOM_LEVELS, buildClashMarks, defaultZoomIndex, gridNeighbour, groupUntimedByStage,
-  gridTimesOff, nextPickInCycle, twoUpColumnWidth,
+  gridTimesOff, gridTileHeightPx, nextPickInCycle, twoUpColumnWidth,
 } from './scheduleGrid';
 import type { ConflictGroup, ConflictPick } from './pickConflicts';
 import type { FestivalSet, Stage } from '../types/domain';
@@ -117,5 +117,18 @@ describe('gridNeighbour', () => {
     expect(gridNeighbour(cells, 'c1', 'ArrowRight')).toBeNull();
     expect(gridNeighbour(cells, 'a1', 'ArrowLeft')).toBeNull();
     expect(gridNeighbour(cells, 'a1', 'Home')).toBeNull();
+  });
+});
+
+describe('gridTileHeightPx', () => {
+  it('floors a short block at 44px', () => {
+    expect(gridTileHeightPx(27)).toBe(44);
+    expect(gridTileHeightPx(40)).toBe(44);
+  });
+  it('keeps a tall block at its inset height', () => {
+    expect(gridTileHeightPx(144)).toBe(142);
+  });
+  it('clips to the next set on the stage', () => {
+    expect(gridTileHeightPx(27, 30)).toBe(30);
   });
 });

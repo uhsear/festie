@@ -1,4 +1,4 @@
-import { Users } from 'lucide-react';
+import { ChevronDown, Users } from 'lucide-react';
 import { COPY, clashMinutes } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
 import PriorityIcon from '../ui/PriorityIcon';
@@ -13,9 +13,8 @@ export default function TimelineLegend() {
       className={cn(
         'text-xs text-[var(--color-text-secondary)]',
         'mx-3 my-[2px_12px_4px] mt-0.5 mb-1',
-        'timeline-legend',
+        'timeline-legend group',
       )}
-      aria-label={COPY.grid.legendLabel}
     >
       <summary
         className={cn(
@@ -29,6 +28,7 @@ export default function TimelineLegend() {
         )}
       >
         {COPY.grid.legendSummary}
+        <ChevronDown className="w-3.5 h-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- list-none drops list semantics in Safari/VoiceOver */}
       <ul

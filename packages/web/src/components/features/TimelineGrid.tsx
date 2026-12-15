@@ -326,6 +326,13 @@ export default function TimelineGrid({
           const nowOffsetPx =
             nowSlot !== null && nowSlot >= topSlot && nowSlot < topSlot + spanSlots ? (nowSlot - topSlot) * rowHeight - 1 : undefined;
 
+          // The 44px tap floor must not run into the set that starts next on this stage.
+          const nextStart = stageSets.reduce((m, o) => {
+            const os = setMinuteRange(o)?.start ?? Infinity;
+            return os > startMin && os < m ? os : m;
+          }, Infinity);
+          const maxHeightPx = nextStart === Infinity ? undefined : ((nextStart - startMin) / SLOT_MINUTES) * rowHeight - 2;
+
           return (
             <TimelineGridCell
               key={s.id}
@@ -336,6 +343,7 @@ export default function TimelineGrid({
               topSlot={topSlot}
               spanSlots={spanSlots}
               rowHeight={rowHeight}
+              maxHeightPx={maxHeightPx}
               myPick={getMyPick(s.id)}
               crew={crewBySet.get(s.id)}
               clash={clashMarks.get(s.id)}

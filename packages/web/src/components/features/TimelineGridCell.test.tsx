@@ -338,3 +338,40 @@ describe('TimelineGridCell base', () => {
     expect(el.className).not.toMatch(/(^|\s)opacity-/);
   });
 });
+
+describe('TimelineGridCell tap target and focus ring', () => {
+  it('floors a short tile at 44px', () => {
+    expect(renderCell('s1', 0, 1).style.height).toBe('44px');
+  });
+
+  it('clips the floor before the next set on the stage', () => {
+    const { container } = render(
+      <TimelineGridCell
+        set={makeSet('s2')}
+        stageName="Main"
+        stageColor="#ff3366"
+        columnIndex={0}
+        topSlot={0}
+        spanSlots={1}
+        rowHeight={ROW_HEIGHT}
+        maxHeightPx={34}
+        myPick={null}
+        crew={undefined}
+        compact={false}
+        tabbable
+        canPick
+        festival={null}
+        onNavKey={vi.fn()}
+        onActivate={vi.fn()}
+        onSetClick={vi.fn()}
+        onSavePick={vi.fn()}
+      />,
+    );
+    expect(container.querySelector<HTMLElement>('[data-set-id="s2"]')!.style.height).toBe('34px');
+  });
+
+  it('draws the open button focus ring inside the clipped tile', () => {
+    const open = renderCell('s3', 0, 4).querySelector('[data-open]')!;
+    expect(open.className).toContain('focus-visible:outline-offset-[-2px]');
+  });
+});

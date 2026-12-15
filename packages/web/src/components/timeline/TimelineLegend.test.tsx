@@ -17,3 +17,11 @@ describe('TimelineLegend', () => {
     expect(container.querySelector('ul')).toHaveAttribute('role', 'list');
   });
 });
+
+describe('TimelineLegend disclosure', () => {
+  it('shows a hidden chevron and puts no aria-label on details', () => {
+    const { container } = render(<TimelineLegend />);
+    expect(container.querySelector('details')!.hasAttribute('aria-label')).toBe(false);
+    expect(container.querySelector('summary svg[aria-hidden="true"]')).not.toBeNull();
+  });
+});

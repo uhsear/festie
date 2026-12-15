@@ -1,6 +1,6 @@
 import React from 'react';
 import { FestivalSet, Priority, Festival } from '@festie/shared/types';
-import { fmtShort, artistDisplayName, type ClashMark, type GridCrewAvatars } from '@festie/shared/utils';
+import { fmtShort, artistDisplayName, gridTileHeightPx, type ClashMark, type GridCrewAvatars } from '@festie/shared/utils';
 import { clashMinutes } from '@festie/shared/constants';
 import { staggerDelay } from '@festie/shared/tokens';
 import { Users } from 'lucide-react';
@@ -32,6 +32,8 @@ interface TimelineGridCellProps {
   topSlot: number;
   spanSlots: number;
   rowHeight: number;
+  /** Tallest the tile may draw: ends before the next set on the same stage. */
+  maxHeightPx?: number;
   myPick: Priority | null | undefined;
   /** Crew-scoped members who picked this set (undefined when none). */
   crew: GridCrewAvatars | undefined;
@@ -58,6 +60,7 @@ function TimelineGridCell({
   topSlot,
   spanSlots,
   rowHeight,
+  maxHeightPx,
   myPick,
   crew,
   clash,
@@ -125,7 +128,7 @@ function TimelineGridCell({
         {
           gridRow: `${rowStart + 2} / ${rowEnd + 2}`,
           marginTop: `${(topSlot - rowStart) * rowHeight}px`,
-          height: `${Math.max(1, blockPx - 2)}px`,
+          height: `${gridTileHeightPx(blockPx, maxHeightPx)}px`,
           gridColumn: columnIndex + 2,
           // Tint over an opaque base: the now line runs behind the blocks and must show only in the gaps between them.
           backgroundColor: 'var(--color-bg-primary)',
@@ -161,7 +164,7 @@ function TimelineGridCell({
         type="button"
         className={cn(
           'absolute inset-0 cursor-pointer border-0 bg-transparent p-0 m-0 text-left',
-          'focus-visible:outline-2 focus-visible:outline-[var(--color-accent-aqua)] focus-visible:outline-offset-1',
+          'focus-visible:outline-2 focus-visible:outline-[var(--color-accent-aqua)] focus-visible:outline-offset-[-2px]',
         )}
         onClick={() => {
           // Safari and Firefox on macOS do not focus a button on click, so onFocus alone misses it.
