@@ -20,6 +20,10 @@ import {
   distanceFromFestivalM,
   farFromFestivalCopy,
   placeWalkLine,
+  meetingPointPrefillSearch,
+  parseMeetingPointPrefillSearch,
+  placeFromMeetingPointPrefill,
+  parseMeetingPointFocusId,
 } from './mapPlace';
 import { buildPursuit } from './geo';
 import type { MapPin } from './mapPins';
@@ -173,6 +177,49 @@ describe('meetingPointPrefill', () => {
     const p = meetingPointPrefill(long);
     expect(p.label).toHaveLength(100);
     expect(p.stageReference).toHaveLength(100);
+  });
+});
+
+describe('meeting-point prefill search', () => {
+  const at = { latitude: 28.5, longitude: -81.4 };
+  it('round-trips a stage and an amenity through the search', () => {
+    const stage = placeFromPin({ id: 's', kind: 'stage', label: 'Main', ...at });
+    const search = meetingPointPrefillSearch(stage);
+    expect(search).toEqual({ mpLat: 28.5, mpLng: -81.4, mpLabel: 'Meet at Main', mpLocation: 'Main', mpStage: 'Main' });
+    const back = placeFromMeetingPointPrefill(parseMeetingPointPrefillSearch({ ...search })!);
+    expect(meetingPointPrefill(back)).toEqual(meetingPointPrefill(stage));
+    expect(back.coord).toEqual(at);
+    const amenity = placeFromPin({ id: 'w', kind: 'amenity', label: 'Tap', amenityType: 'water', ...at });
+    expect(meetingPointPrefillSearch(amenity)).not.toHaveProperty('mpStage');
+    expect(meetingPointPrefill(placeFromMeetingPointPrefill(meetingPointPrefillSearch(amenity))).stageReference).toBe('');
+  });
+
+  it('drops a search with a bad coordinate or no location', () => {
+    const ok = { mpLat: 1, mpLng: 2, mpLocation: 'Gate' };
+    expect(parseMeetingPointPrefillSearch(ok)).not.toBeNull();
+    expect(parseMeetingPointPrefillSearch({ ...ok, mpLat: 91 })).toBeNull();
+    expect(parseMeetingPointPrefillSearch({ ...ok, mpLng: -181 })).toBeNull();
+    expect(parseMeetingPointPrefillSearch({ ...ok, mpLat: Number.NaN })).toBeNull();
+    expect(parseMeetingPointPrefillSearch({ ...ok, mpLng: 'abc' })).toBeNull();
+    expect(parseMeetingPointPrefillSearch({ ...ok, mpLocation: '   ' })).toBeNull();
+    expect(parseMeetingPointPrefillSearch({ mpLng: 2, mpLocation: 'Gate' })).toBeNull();
+  });
+
+  it('trims and caps strings, and reads a numeric stage name', () => {
+    const p = parseMeetingPointPrefillSearch({
+      mpLat: '10', mpLng: 20, mpLocation: `  ${'x'.repeat(300)} `, mpLabel: 'y'.repeat(300), mpStage: 5,
+    })!;
+    expect(p.mpLat).toBe(10);
+    expect(p.mpLocation).toHaveLength(200);
+    expect(p.mpLabel).toHaveLength(100);
+    expect(p.mpStage).toBe('5');
+  });
+
+  it('reads a meeting-point focus id, trimmed and capped', () => {
+    expect(parseMeetingPointFocusId(' mp1 ')).toBe('mp1');
+    expect(parseMeetingPointFocusId('')).toBeNull();
+    expect(parseMeetingPointFocusId({})).toBeNull();
+    expect(parseMeetingPointFocusId('z'.repeat(150))).toHaveLength(100);
   });
 });
 

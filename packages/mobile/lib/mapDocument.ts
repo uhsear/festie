@@ -27,7 +27,7 @@
 // MapLibre 6 is ESM-only — the UMD bundle this document used to inline as one
 // <script> no longer exists — so the runtime is now stitched
 // together from three vendored chunks at the bottom of the bootstrap script.
-// The APIs this document uses (Map, Marker, Popup, LngLatBounds, addProtocol)
+// The APIs this document uses (Map, Marker, LngLatBounds, addProtocol)
 // are unchanged across 5 -> 6, but this document's exact behaviour on a device
 // is NOT verified here — the mobile test harness is node-only and cannot render
 // a WebView. Needs a device smoke test.
@@ -139,7 +139,7 @@ export function buildMapHtml(
    * this is null and the CSP is byte-for-byte as before.
    */
   siteplanOrigin: string | null = null,
-  /** The app theme: Daylight swaps the document ground and the chip/popup chrome to the light palette. */
+  /** The app theme: Daylight swaps the document ground and the chip chrome to the light palette. */
   theme: ThemePreference = 'stage',
   /**
    * The saved PMTiles archive: the URL the style's `pmtiles://` source names.
@@ -149,7 +149,7 @@ export function buildMapHtml(
    * sent whole, and no CSP or file access is widened for it.
    */
   savedArchive: { url: string } | null = null,
-  /** The system font scale, already capped by the caller (MAX_FONT_SCALE). Marker, chip and popup text multiplies by it. */
+  /** The system font scale, already capped by the caller (MAX_FONT_SCALE). Marker and chip text multiplies by it. */
   fontScale: number = 1,
 ): string {
   const scale = Number.isFinite(fontScale) ? Math.max(fontScale, 1) : 1;
@@ -338,7 +338,6 @@ export function buildMapHtml(
       pointer-events: none;
       z-index: 3; /* above stage and amenity markers, which are re-added after it */
     }
-    .maplibregl-popup-content { font-family: -apple-system, system-ui, sans-serif; font-size: ${px(13)}; }
   </style>
 </head>
 <body>
@@ -514,16 +513,8 @@ export function buildMapHtml(
             post({ type: 'pursue-select', id: pin.id, label: pin.label, latitude: pin.latitude, longitude: pin.longitude });
           });
         })(p);
-        var popupHtml = '<strong>' + escapeHtml(p.label) + '</strong>' +
-          (p.sublabel ? '<br/>' + escapeHtml(p.sublabel) : '') +
-          // Phase 4C popup chips (escaped; RN supplies the formatted strings).
-          (p.headingArrow ? '<br/>Heading ' + escapeHtml(p.headingArrow) : '') +
-          (p.batteryLabel ? '<br/>Battery ' + escapeHtml(p.batteryLabel) : '') +
-          (p.lowPower ? '<br/>Low power' : '') +
-          (p.windowLabel ? '<br/>' + escapeHtml(p.windowLabel) : '');
         var marker = new maplibregl.Marker({ element: el })
           .setLngLat([p.longitude, p.latitude])
-          .setPopup(new maplibregl.Popup({ offset: 16 }).setHTML(popupHtml))
           .addTo(map);
         LIVE_MARKERS.push(marker);
         if (!bounds) {
@@ -687,12 +678,6 @@ export function buildMapHtml(
           else map.addLayer(layer);
         }
       } catch (e) {}
-    }
-
-    function escapeHtml(s) {
-      return String(s == null ? '' : s)
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
     }
 
     function init(mod) {

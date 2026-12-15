@@ -117,7 +117,7 @@ interface LivePin {
   age?: string;
   /** Phase 4C: GPS course (deg) — rotates the direction-of-travel caret. */
   heading?: number;
-  /** Phase 4C: 8-wind arrow glyph for the popup ("Heading ↗"); absent when no heading. */
+  /** Phase 4C: 8-wind arrow glyph for the pursue bar ("Heading ↗"); absent when no heading. */
   headingArrow?: string;
   /** Phase 4C: battery chip text ("8% — regroup"); absent when no battery data. */
   batteryLabel?: string;
@@ -546,6 +546,18 @@ export default function OfflineMap({
     ? (peers ?? []).find((x) => `peer:${x.userId}` === liveTarget.id)
     : undefined;
   const staleNote = pursuedPeer && isPeerStale(pursuedPeer.serverAt, now) ? formatStaleness(pursuedPeer.serverAt) : '';
+  // The peer detail the marker popup used to carry. The pins already leave these out for a stale peer.
+  const pursuedPin = pursuedPeer ? livePins.find((x) => x.id === liveTarget?.id) : undefined;
+  const peerDetail = pursuedPin
+    ? [
+        pursuedPin.headingArrow ? `Heading ${pursuedPin.headingArrow}` : '',
+        pursuedPin.batteryLabel ? `Battery ${pursuedPin.batteryLabel}` : '',
+        pursuedPin.lowPower ? 'Low power' : '',
+        pursuedPin.windowLabel ?? '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
 
   // Continuous GPS watch (expo-location) keeping `selfCoord` fresh as the user
   // moves so the arrow + ETA recompute live. Permission denial is non-destructive.
@@ -1945,7 +1957,9 @@ export default function OfflineMap({
                   accessible={!!pursuit}
                   accessibilityRole={pursuit ? 'text' : undefined}
                   accessibilityLabel={
-                    pursuit ? `${showingWayLabel(liveTarget.label, pursuit)}${staleNote ? `, ${staleNote}` : ''}` : undefined
+                    pursuit
+                      ? `${showingWayLabel(liveTarget.label, pursuit)}${staleNote ? `, ${staleNote}` : ''}${peerDetail ? `, ${peerDetail}` : ''}`
+                      : undefined
                   }
                 >
                 {selfCoord && pursuit && Number.isFinite(pursuit.bearingDeg) ? (
@@ -1970,6 +1984,11 @@ export default function OfflineMap({
                       <Text style={styles.pursueLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {`${pursuit.distanceLabel}${pursuit.compass ? ' ' + pursuit.compass : ''}${pursuit.etaLabel !== '—' ? ' · ~' + pursuit.etaLabel : ''}${staleNote ? ' · ' + staleNote : ''}`}
                       </Text>
+                      {peerDetail ? (
+                        <Text style={styles.pursueLabel} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                          {peerDetail}
+                        </Text>
+                      ) : null}
                     </>
                   ) : (
                     <AppPressable

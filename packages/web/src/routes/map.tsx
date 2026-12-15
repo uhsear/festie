@@ -8,7 +8,7 @@ import { useMapCrew } from '@festie/shared/hooks';
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { Map as MapIcon } from 'lucide-react';
 import { COPY } from '@festie/shared/constants';
-import { festivalLoadState, mapCrewHintCopy, MAP_COPY } from '@festie/shared/utils';
+import { festivalLoadState, mapCrewHintCopy, meetingPointPrefillSearch, MAP_COPY, type MapPlace } from '@festie/shared/utils';
 import EmptyState from '../components/ui/EmptyState';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import FestivalLoadError from '../components/features/FestivalLoadError';
@@ -77,6 +77,10 @@ function MapViewInner() {
     enabled: hasCrew,
   });
 
+  // Setting a point reuses the Meet tab form: hand it the place and let it open prefilled.
+  const setMeetingPointAt = (place: MapPlace) =>
+    navigate({ to: '/crew', search: { tab: 'find', ...meetingPointPrefillSearch(place) } });
+
   const loadState = useFestivalStore((s) => festivalLoadState(s));
   // Every state shows the page heading, as the mobile Map tab does.
   const pageHeading = <h1 className="text-xl font-display font-bold text-text-primary">Map</h1>;
@@ -140,10 +144,11 @@ function MapViewInner() {
           festival={mapFestival}
           focusPinId={focusStage ?? null}
           onFocusHandled={() => navigate({ to: '/map', search: {}, replace: true })}
+          onSetMeetingPoint={hasCrew ? setMeetingPointAt : undefined}
           fill
         />
       </Suspense>
-      {/* Setting a point reuses the Meet tab form and its map; the full-page map stays read-only. */}
+      {/* Points are saved on the Meet tab; the full-page map hands over the place and stays read-only. */}
       {hasCrew && (
         <Link
           to="/crew"

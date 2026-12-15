@@ -48,7 +48,13 @@ vi.mock('lucide-react', () => ({
   Maximize2: () => <span data-testid="maximize-icon" />,
 }));
 
+const { routeSearch, mockNavigate } = vi.hoisted(() => ({
+  routeSearch: { value: {} as Record<string, unknown> },
+  mockNavigate: vi.fn(),
+}));
 vi.mock('@tanstack/react-router', () => ({
+  useSearch: () => routeSearch.value,
+  useNavigate: () => mockNavigate,
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
     <a href={to} {...rest}>
       {children}
@@ -215,6 +221,7 @@ function setQuery(overrides: Partial<typeof queryState> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   festivalZone.value = undefined;
+  routeSearch.value = {};
   festivalState.currentFestival = null;
   activeCrewState.activeCrew = null;
   pastData = [];
@@ -500,6 +507,53 @@ describe('MeetingPointsTab', () => {
     expect(screen.getByDisplayValue('Meet at Mainstage')).toBeInTheDocument();
     expect(screen.getAllByDisplayValue('Mainstage')).toHaveLength(2);
     expect(screen.getByText(/3\.0000, 4\.0000/)).toBeInTheDocument();
+  });
+
+  it('opens the form once from a map prefill, then clears the params', () => {
+    routeSearch.value = { tab: 'find', mpLat: 3, mpLng: 4, mpLabel: 'Meet at Mainstage', mpLocation: 'Mainstage', mpStage: 'Mainstage' };
+    const { rerender } = render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    expect(screen.getByText('New meeting point')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Meet at Mainstage')).toBeInTheDocument();
+    expect(screen.getAllByDisplayValue('Mainstage')).toHaveLength(2);
+    expect(screen.getByText(/3\.0000, 4\.0000/)).toBeInTheDocument();
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'find' }, replace: true });
+    rerender(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a prefill with a bad coordinate', () => {
+    routeSearch.value = { mpLat: 99, mpLng: 4, mpLocation: 'Mainstage' };
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    expect(screen.queryByText('New meeting point')).not.toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('does not open the form on a read-only crew, but still clears the params', () => {
+    routeSearch.value = { mpLat: 3, mpLng: 4, mpLocation: 'Mainstage' };
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" readOnly />);
+    expect(screen.queryByText('New meeting point')).not.toBeInTheDocument();
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'find' }, replace: true });
+  });
+
+  it('focuses and highlights the meeting point named by mp, then clears it', () => {
+    setQuery({ data: [POINT, { ...POINT, id: 'mp2', label: 'Back Gate' }] });
+    routeSearch.value = { tab: 'find', mp: 'mp2' };
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    const row = document.getElementById('meeting-point-mp2')!;
+    expect(row).toHaveClass('ring-2');
+    expect(row).toHaveFocus();
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(document.getElementById('meeting-point-mp1')).not.toHaveClass('ring-2');
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'find' }, replace: true });
+  });
+
+  it('clears mp without highlighting when that point is gone', () => {
+    setQuery({ data: [POINT] });
+    routeSearch.value = { mp: 'gone' };
+    render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    expect(document.querySelector('.ring-2')).toBeNull();
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'find' }, replace: true });
   });
 
   it('scopes the live-location store to the open crew so peer guards filter', () => {
