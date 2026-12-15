@@ -119,7 +119,7 @@ const OFFLINE_ELIGIBLE_PATTERNS: RegExp[] = [
   // Rate / un-rate a set: POST (upsert, last write wins) and DELETE (no-op when absent)
   // on /ratings/:setId. Both replay safely; the call site sets clientId rate-<setId>.
   /^\/ratings\/[^/]+$/,
-  // DELIBERATELY ABSENT: /crews/:id/sos, /sos/clear, /sos/seen and
+  // DELIBERATELY ABSENT: /crews/:id/sos, /sos/location, /sos/clear, /sos/seen and
   // /crews/:id/checkin (start and done), and /crews/:id/live-location (a queued
   // fix would replay a stale position hours later). An SOS must be ONLINE-ONLY, and so
   // must a check-in timer. Queuing it would let a "rescue" replay hours later when signal

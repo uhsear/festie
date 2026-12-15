@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { clearCrewSos, sosErrorMessage, toSosPosition } from './sos';
+import { clearCrewSos, sosErrorMessage, toSosPosition, updateSosLocation } from './sos';
 import { api, ApiClientError } from './api';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import type { SosEntry } from '../types';
@@ -88,5 +88,14 @@ describe('toSosPosition', () => {
   it('drops a null accuracy', () => {
     const out = toSosPosition({ coords: { latitude: 0, longitude: 0, accuracy: null }, timestamp: 0 });
     expect(out.accuracy).toBeUndefined();
+  });
+});
+
+describe('updateSosLocation', () => {
+  it('posts the late fix to the location route', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce({});
+    const position = { lat: 1, lng: 2, capturedAt: '2026-06-06T12:00:00.000Z' };
+    await updateSosLocation('c1', position);
+    expect(api.post).toHaveBeenCalledWith('/crews/c1/sos/location', { position });
   });
 });

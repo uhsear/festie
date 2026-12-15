@@ -20,6 +20,24 @@ interface SosPositionBudgets {
 const timeout = (ms: number) => new Promise<null>((resolve) => setTimeout(() => resolve(null), ms));
 const bounded = <T>(p: Promise<T | null>, ms: number) => Promise.race([p.catch(() => null), timeout(ms)]);
 
+function toPosition(pos: Fix): SosPosition {
+  return {
+    lat: pos.coords.latitude,
+    lng: pos.coords.longitude,
+    accuracy: pos.coords.accuracy ?? undefined,
+    capturedAt: new Date(pos.timestamp).toISOString(),
+  };
+}
+
+/**
+ * The cached last-known fix only, for an SOS that must go out now. Resolves
+ * undefined when there is none, no permission yet, or it takes longer than `ms`.
+ */
+export async function resolveSeedPosition(api: Pick<SosLocationApi, 'getLastKnown'>, ms: number): Promise<SosPosition | undefined> {
+  const seed = await bounded(api.getLastKnown(), ms);
+  return seed ? toPosition(seed) : undefined;
+}
+
 /**
  * Best available fix for an SOS. The permission prompt, the cached seed and the
  * fresh read each get their own budget, so a hung fresh read (no GPS fix
@@ -35,11 +53,5 @@ export async function resolveSosPosition(
   const seed = await bounded(api.getLastKnown(), budgets.seedMs);
   const fresh = await bounded(api.getCurrent(), budgets.freshMs);
   const pos = fresh ?? seed;
-  if (!pos) return undefined;
-  return {
-    lat: pos.coords.latitude,
-    lng: pos.coords.longitude,
-    accuracy: pos.coords.accuracy ?? undefined,
-    capturedAt: new Date(pos.timestamp).toISOString(),
-  };
+  return pos ? toPosition(pos) : undefined;
 }

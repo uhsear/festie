@@ -7,9 +7,10 @@ vi.mock('lucide-react', () => {
   return { AlertCircle: Icon, X: Icon, Loader: Icon };
 });
 
-const { raiseSosSpy } = vi.hoisted(() => ({ raiseSosSpy: vi.fn() }));
+const { raiseSosSpy, updateSosLocationSpy } = vi.hoisted(() => ({ raiseSosSpy: vi.fn(), updateSosLocationSpy: vi.fn() }));
 vi.mock('@festie/shared', () => ({
   raiseSos: raiseSosSpy,
+  updateSosLocation: updateSosLocationSpy,
   // Same copy as services/sos.ts for the two cases under test.
   sosErrorMessage: (err: { status?: number }) =>
     err.status === 429
@@ -128,7 +129,9 @@ describe('SosRaiseButton', () => {
     await user.click(screen.getByRole('button', { name: 'Send SOS' }));
 
     expect(raiseSosSpy).toHaveBeenCalledWith('c1', { message: 'Lost near Main Stage' });
-    expect(toastSpy).toHaveBeenCalledWith(expect.stringContaining('without your location'), 'warning');
+    expect(toastSpy).toHaveBeenCalledWith('SOS sent. Adding your location…', 'success');
+    await waitFor(() => expect(toastSpy).toHaveBeenCalledWith(expect.stringContaining('without your location'), 'warning'));
+    expect(updateSosLocationSpy).not.toHaveBeenCalled();
   });
 
   it('counts the characters left in the message', async () => {
@@ -139,6 +142,45 @@ describe('SosRaiseButton', () => {
     expect(box).toHaveAccessibleDescription('280 characters left');
     await user.type(box, 'Lost');
     expect(box).toHaveAccessibleDescription('276 characters left');
+  });
+
+  it('sends the SOS before the location resolves, then adds the location', async () => {
+    let deliverFix!: PositionCallback;
+    Object.defineProperty(global.navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: vi.fn((ok: PositionCallback) => (deliverFix = ok)) },
+    });
+    raiseSosSpy.mockResolvedValueOnce({});
+    updateSosLocationSpy.mockResolvedValueOnce({});
+    const user = userEvent.setup();
+    render(<SosRaiseButton crewId="c1" />);
+    await openWithKeyboard(user);
+    await user.click(screen.getByRole('button', { name: 'Send SOS' }));
+    await waitFor(() => expect(raiseSosSpy).toHaveBeenCalledWith('c1', {}));
+    expect(updateSosLocationSpy).not.toHaveBeenCalled();
+    act(() => deliverFix({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 10 }, timestamp: 0 } as GeolocationPosition));
+    await waitFor(() =>
+      expect(updateSosLocationSpy).toHaveBeenCalledWith('c1', expect.objectContaining({ lat: 28.5, lng: -81.4 })),
+    );
+    expect(raiseSosSpy.mock.invocationCallOrder[0]).toBeLessThan(updateSosLocationSpy.mock.invocationCallOrder[0]!);
+  });
+
+  it('warns that the SOS has no location when the late update fails', async () => {
+    Object.defineProperty(global.navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: vi.fn((ok: PositionCallback) =>
+          ok({ coords: { latitude: 28.5, longitude: -81.4, accuracy: 10 }, timestamp: 0 } as GeolocationPosition),
+        ),
+      },
+    });
+    raiseSosSpy.mockResolvedValueOnce({});
+    updateSosLocationSpy.mockRejectedValueOnce({ status: 0 });
+    const user = userEvent.setup();
+    render(<SosRaiseButton crewId="c1" />);
+    await openWithKeyboard(user);
+    await user.click(screen.getByRole('button', { name: 'Send SOS' }));
+    await waitFor(() => expect(toastSpy).toHaveBeenCalledWith(expect.stringContaining('without your location'), 'warning'));
   });
 
   it('toasts plain success when a position was attached', async () => {
@@ -155,10 +197,10 @@ describe('SosRaiseButton', () => {
     render(<SosRaiseButton crewId="c1" />);
     await openWithKeyboard(user);
     await user.click(screen.getByRole('button', { name: 'Send SOS' }));
-    await waitFor(() => expect(toastSpy).toHaveBeenCalledWith('SOS sent to your crew', 'success'));
+    await waitFor(() => expect(toastSpy).toHaveBeenCalledWith('Location added to your SOS', 'success'));
   });
 
-  it('sends without a position when the permission prompt is never answered', async () => {
+  it('sends at once when the permission prompt is never answered', async () => {
     Object.defineProperty(global.navigator, 'geolocation', {
       configurable: true,
       value: { getCurrentPosition: vi.fn() },
@@ -168,9 +210,8 @@ describe('SosRaiseButton', () => {
     render(<SosRaiseButton crewId="c1" />);
     await openWithKeyboard(user);
     await user.click(screen.getByRole('button', { name: 'Send SOS' }));
-    expect(raiseSosSpy).not.toHaveBeenCalled();
-    await waitFor(() => expect(raiseSosSpy).toHaveBeenCalledWith('c1', {}), { timeout: 6_000 });
-  }, 10_000);
+    await waitFor(() => expect(raiseSosSpy).toHaveBeenCalledWith('c1', {}));
+  });
 
   it('on 429 shows the already-active line and closes the dialog', async () => {
     const user = userEvent.setup();
