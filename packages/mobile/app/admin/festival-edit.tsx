@@ -5,21 +5,36 @@ import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter }
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  api,
+  ApiClientError,
+  canEditOrgFestival,
   checklistFromError,
+  createAdminFestival,
+  createManageFestival,
+  deleteAdminFestival,
   describeRemovals,
+  describeStaleSave,
   fetchAdminFestival,
   fetchDeleteImpact,
+  fetchManageFestivals,
+  fetchManageMe,
   getSetEngagement,
+  isOrgOwner,
   issuesFromError,
   mapErrorToUserMessage,
+  organizerFestivalStatus,
   publishFestival,
   removalFromError,
+  submitForReview,
+  updateAdminFestival,
+  withdrawReview,
   withReauth,
+  type FestivalScope,
+  type ManageOrganization,
   type RemovalSummary,
   type SetEngagementMap,
 } from '@festie/shared/services';
 import { MAX_ARTISTS_PER_SET } from '@festie/shared/constants';
+import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
 import { useAuthStore } from '@festie/shared/stores';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -75,7 +90,6 @@ import {
   type ChecklistItem,
   type DeleteImpact,
   type FestivalIssue,
-  type ScheduleNotice,
 } from '@festie/shared/utils';
 import type { Artist, FestivalMapConfig, LineupEntry } from '@festie/shared/types';
 import FestivalStatusCard from '../../components/admin/festival-edit/FestivalStatusCard';
@@ -97,6 +111,8 @@ import { useStyles } from '../../components/admin/festival-edit/styles';
  *
  *   ?id=<festivalId> → edit (loads via GET /admin/festivals/:id, drafts included)
  *   no id            → create; on success it opens the new draft's editor (?created=1)
+ *   ?scope=manage&orgId=<organizationId> → the organizer editor (web AdminFestivals scope 'manage'): every call
+ *   goes to /manage/festivals, a viewer reads only, and Publish becomes Submit for review / Withdraw request.
  *
  * Save: POST /admin/festivals (create) or PUT /admin/festivals/:id (edit) with
  *       { name, location, timeZone, stages[], days[].sets[] }. The festival's
@@ -123,6 +139,9 @@ interface FestivalDetail {
   id: string;
   publishedAt?: string | null;
   updatedByUsername?: string | null;
+  /** A member's festival reads: the review request and the decline note. */
+  publishRequestedAt?: string | null;
+  publishReviewNote?: string | null;
   checklist?: ChecklistItem[];
   name?: string;
   location?: string;
@@ -191,8 +210,28 @@ export default function FestivalEditScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const isAdmin = useAuthStore((s) => s.isAdmin);
-  const { id, created } = useLocalSearchParams<{ id?: string; created?: string }>();
+  const { id, created, scope: scopeParam, orgId } = useLocalSearchParams<{
+    id?: string;
+    created?: string;
+    scope?: string;
+    orgId?: string;
+  }>();
   const editingId = typeof id === 'string' && id.length > 0 ? id : null;
+  // 'manage' is the organizer editor: the same screen over /manage/festivals (web AdminFestivals scope 'manage').
+  const scope: FestivalScope = scopeParam === 'manage' ? 'manage' : 'admin';
+  const manage = scope === 'manage';
+  // The member's organization, from GET /manage/me. The server enforces access whatever the screen shows.
+  const [org, setOrg] = useState<ManageOrganization | null>(null);
+  const [orgLoaded, setOrgLoaded] = useState(!manage);
+  const [orgError, setOrgError] = useState(false);
+  // The server refused the festival (403 or 404): shown as "No access", not as a load failure.
+  const [forbidden, setForbidden] = useState(false);
+  const orgRole = org?.role ?? (isAdmin ? 'admin' : undefined);
+  // A new festival needs an owner (web eligibleOrgs). A viewer or a suspended organization reads only.
+  const noAccess =
+    manage && orgLoaded && !orgError && ((!org && !isAdmin) || (!editingId && !isOrgOwner(orgRole)));
+  const readOnly = manage && !(canEditOrgFestival(orgRole) && org?.status !== 'suspended');
+  const allowed = manage ? orgLoaded && !orgError && !noAccess : isAdmin;
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [loading, setLoading] = useState(!!editingId);
@@ -230,9 +269,13 @@ export default function FestivalEditScreen() {
   } | null>(null);
   // What the server last returned: the loaded form (for change counts), the status line and the checklist.
   const [original, setOriginal] = useState<FormState | null>(null);
-  const [meta, setMeta] = useState<{ publishedAt: string | null; updatedAt?: string; updatedByUsername: string | null } | null>(
-    null,
-  );
+  const [meta, setMeta] = useState<{
+    publishedAt: string | null;
+    updatedAt?: string;
+    updatedByUsername: string | null;
+    publishRequestedAt: string | null;
+    publishReviewNote: string | null;
+  } | null>(null);
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
   const [announcedLine, setAnnouncedLine] = useState<string | null>(null);
   const [issues, setIssues] = useState<FestivalIssue[]>(NO_ISSUES);
@@ -280,7 +323,7 @@ export default function FestivalEditScreen() {
     if (!editingId) return true;
     setLoadError(false);
     try {
-      const full = (await fetchAdminFestival(editingId)) as unknown as FestivalDetail;
+      const full = (await fetchAdminFestival(editingId, scope)) as unknown as FestivalDetail;
       const stages: StageRow[] = (full.stages || []).map((s) => ({
         id: s.id || uid('stage'),
         name: s.name || '',
@@ -325,6 +368,8 @@ export default function FestivalEditScreen() {
         publishedAt: full.publishedAt ?? null,
         updatedAt: full.updatedAt,
         updatedByUsername: full.updatedByUsername ?? null,
+        publishRequestedAt: full.publishRequestedAt ?? null,
+        publishReviewNote: full.publishReviewNote ?? null,
       });
       setChecklist(full.checklist ?? []);
       setAnnouncedLine(announcedActsLine(full.lineup));
@@ -339,10 +384,13 @@ export default function FestivalEditScreen() {
         resetExpandedDays.current = false;
       }
       hasLoaded.current = true;
-    } catch {
-      if (!hasLoaded.current) setLoadError(true);
+    } catch (err: unknown) {
+      if (manage && err instanceof ApiClientError && (err.status === 403 || err.status === 404)) setForbidden(true);
+      else if (!hasLoaded.current) setLoadError(true);
       return false;
     }
+    // Pick counts are an admin route; an organizer's editor shows none.
+    if (manage) return true;
     try {
       setEngagement(await getSetEngagement(editingId));
       setEngagementError(false);
@@ -350,10 +398,30 @@ export default function FestivalEditScreen() {
       setEngagementError(true);
     }
     return true;
-  }, [editingId]);
+  }, [editingId, scope, manage]);
+
+  const loadOrg = useCallback(async () => {
+    setOrgError(false);
+    try {
+      const me = await fetchManageMe();
+      const wanted =
+        (typeof orgId === 'string' && orgId ? orgId : undefined) ??
+        (editingId ? (await fetchManageFestivals()).find((f) => f.id === editingId)?.organizationId : undefined) ??
+        (me.organizations.length === 1 ? me.organizations[0]!.id : undefined);
+      setOrg(me.organizations.find((o) => o.id === wanted) ?? null);
+    } catch {
+      setOrgError(true);
+    }
+    setOrgLoaded(true);
+  }, [orgId, editingId]);
 
   useEffect(() => {
-    if (!isAdmin || !editingId) {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch lifecycle: the organizer's role loads once per festival before the form shows.
+    if (manage) void loadOrg();
+  }, [manage, loadOrg]);
+
+  useEffect(() => {
+    if (!allowed || !editingId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- load-once guard: non-admins and the create path have nothing to fetch, so clear the initial loading flag. Tied to the fetch lifecycle, not derivable from render inputs.
       setLoading(false);
       return;
@@ -366,7 +434,7 @@ export default function FestivalEditScreen() {
     return () => {
       cancelled = true;
     };
-  }, [isAdmin, editingId, load]);
+  }, [allowed, editingId, load]);
 
   // Coming back from the map editor, pick up the pins it saved. Skipped while the
   // form has unsaved edits (reloading would discard them) and on first mount.
@@ -397,12 +465,12 @@ export default function FestivalEditScreen() {
         seenFirstFocus.current = true;
         return;
       }
-      if (isAdmin && editingId && !touchedRef.current) {
+      if (allowed && editingId && !touchedRef.current) {
         void load().then((ok) => {
           if (!ok) setBanner({ text: "Couldn't refresh. What you see may be out of date.", error: true });
         });
       }
-    }, [isAdmin, editingId, load]),
+    }, [allowed, editingId, load]),
   );
 
   // ── Navigation ────────────────────────────────────────────────────────────
@@ -671,17 +739,26 @@ export default function FestivalEditScreen() {
     try {
       if (editingId) {
         const body = { ...payload, notify: notifyPickers, ...(confirmRemovals ? { confirmRemovals: true } : {}) };
-        const run = () =>
-          api.put<{ scheduleNotice?: ScheduleNotice } | undefined>(`/admin/festivals/${editingId}`, body);
+        const run = () => updateAdminFestival(editingId, body, scope);
         const res = confirmRemovals ? await withReauth(run, askReauthPassword) : await run();
         if (confirmRemovals && res === null) return; // password prompt cancelled
         // Saved changes confirm in the banner (scrolled into view and announced); a schedule notice joins that text.
         if (res?.scheduleNotice) scheduleText = describeScheduleNotice(res.scheduleNotice);
       } else {
-        const createdFestival = await api.post<{ id: string }>('/admin/festivals', payload);
+        const createdFestival = manage
+          ? await createManageFestival({ ...payload, organizationId: org?.id })
+          : await createAdminFestival(payload);
+        if (!createdFestival.id) throw new Error('The server did not return the new festival.');
         setTouched(false);
         allowLeave.current = true;
-        router.replace({ pathname: '/admin/festival-edit', params: { id: createdFestival.id, created: '1' } });
+        router.replace({
+          pathname: '/admin/festival-edit',
+          params: {
+            id: createdFestival.id,
+            created: '1',
+            ...(manage ? { scope, ...(org ? { orgId: org.id } : {}) } : {}),
+          },
+        });
         return;
       }
       setTouched(false);
@@ -695,7 +772,12 @@ export default function FestivalEditScreen() {
       );
     } catch (err: unknown) {
       const summary = removalFromError(err);
-      if (summary) {
+      if (manage && editingId && err instanceof ApiClientError && err.code === 'FESTIVAL_CHANGED') {
+        // The form keeps its values; the member reloads when ready (plan-v3 5.9).
+        setFormError(describeStaleSave(err.details));
+      } else if (summary && manage && orgRole !== 'owner' && orgRole !== 'admin') {
+        setFormError(MANAGE_EDIT_COPY.ownerMustConfirm(org?.name ?? 'your organization'));
+      } else if (summary) {
         setPendingRemoval({ summary, payload });
       } else {
         const found = issuesFromError(err);
@@ -727,7 +809,7 @@ export default function FestivalEditScreen() {
     setBusy(true);
     setFormError(null);
     try {
-      await publishFestival(editingId);
+      await publishFestival(editingId, scope);
       const refreshed = await load();
       setBanner(
         refreshed
@@ -738,6 +820,48 @@ export default function FestivalEditScreen() {
       const blocked = checklistFromError(err);
       if (blocked) setChecklist(blocked);
       setFormError(mapErrorToUserMessage(err, "Couldn't publish festival. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ── Submit for review (organizer) ─────────────────────────────────────────
+  const doSubmit = async () => {
+    if (!editingId) return;
+    setConfirmPublish(false);
+    setBusy(true);
+    setFormError(null);
+    try {
+      await submitForReview(editingId);
+      const refreshed = await load();
+      setBanner(
+        refreshed
+          ? { text: MANAGE_EDIT_COPY.submitted }
+          : { text: `${MANAGE_EDIT_COPY.submitted} Couldn't refresh the form. Close and reopen it to see the new status.`, error: true },
+      );
+    } catch (err: unknown) {
+      const blocked = checklistFromError(err);
+      if (blocked) setChecklist(blocked);
+      setFormError(mapErrorToUserMessage(err, MANAGE_EDIT_COPY.submitFailed));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doWithdraw = async () => {
+    if (!editingId) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      await withdrawReview(editingId);
+      const refreshed = await load();
+      setBanner(
+        refreshed
+          ? { text: MANAGE_EDIT_COPY.withdrawn }
+          : { text: `${MANAGE_EDIT_COPY.withdrawn} Couldn't refresh the form. Close and reopen it to see the new status.`, error: true },
+      );
+    } catch (err: unknown) {
+      setFormError(mapErrorToUserMessage(err, MANAGE_EDIT_COPY.withdrawFailed));
     } finally {
       setBusy(false);
     }
@@ -764,7 +888,7 @@ export default function FestivalEditScreen() {
     setImpact(null);
     setConfirm('delete');
     // No counts is fine: the dialog falls back to copy that does not need them.
-    fetchDeleteImpact(editingId).then(setImpact, () => setImpact(null));
+    fetchDeleteImpact(editingId, scope).then(setImpact, () => setImpact(null));
   };
 
   const doDelete = async () => {
@@ -773,7 +897,7 @@ export default function FestivalEditScreen() {
     try {
       setConfirm(null);
       const done = await withReauth(async () => {
-        await api.delete<void>(`/admin/festivals/${editingId}`);
+        await deleteAdminFestival(editingId, scope);
         return true;
       }, askReauthPassword);
       if (done) {
@@ -790,13 +914,35 @@ export default function FestivalEditScreen() {
 
   const headerTitle = editingId ? 'Edit festival' : 'Create festival';
   const status = festivalStatusLine(meta ?? {});
-  const bannerText = banner?.text ?? (created === '1' ? 'Festival created as a draft. Only admins can see it.' : null);
+  const bannerText =
+    banner?.text ??
+    (created === '1' ? (manage ? MANAGE_EDIT_COPY.createdBanner : 'Festival created as a draft. Only admins can see it.') : null);
   const dirty = touched || changes.total > 0;
-  const canPublish = !busy && !dirty && !isPublishBlocked(checklist);
-  const publishHint = dirty ? 'Save your changes first.' : isPublishBlocked(checklist) ? 'Finish the open items first.' : null;
+  // An unverified organization submits for review; a verified one publishes itself (web FestivalStatusPanel).
+  const submitsForReview = manage && !org?.verified;
+  const orgView = manage ? organizerFestivalStatus({ ...meta, published: !!meta?.publishedAt }) : null;
+  // Submitting ignores the days and sets items: the server decides the rest of the gate.
+  const gateBlocked = isPublishBlocked(
+    submitsForReview ? checklist.filter((c) => c.key !== 'days' && c.key !== 'sets') : checklist,
+  );
+  const orgActive = !manage || org?.status === 'active' || (!org && isAdmin);
+  const canPublish = !busy && !dirty && !gateBlocked && orgActive;
+  const publishHint = manage && !orgActive
+    ? org?.status === 'suspended'
+      ? MANAGE_EDIT_COPY.suspendedNote
+      : MANAGE_EDIT_COPY.pendingNote
+    : dirty
+      ? 'Save your changes first.'
+      : gateBlocked
+        ? 'Finish the open items first.'
+        : null;
+  // Only an owner deletes, and only a draft (plan-v3 5.5); an admin always can.
+  const canDelete = !manage || (isOrgOwner(orgRole) && org?.status !== 'suspended' && !meta?.publishedAt);
   const warnings = checklist.filter((c) => c.status === 'warn').map((c) => c.label);
   const publishMessage =
-    "Everyone can find this festival and join it. You can't turn it back into a draft." +
+    (submitsForReview
+      ? MANAGE_EDIT_COPY.submitConfirmMessage
+      : "Everyone can find this festival and join it. You can't turn it back into a draft.") +
     (warnings.length ? ` Warnings: ${warnings.join(' ')}` : '');
   const saveLabel = !editingId
     ? 'Create festival'
@@ -862,8 +1008,44 @@ export default function FestivalEditScreen() {
       }),
     );
 
-  // Non-admins never reach the editor (AuthGate also blocks the route).
-  if (!isAdmin) {
+  if (manage && !orgLoaded) {
+    return (
+      <View style={styles.screen}>
+        <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
+        <LoadingState label="Loading festival" />
+      </View>
+    );
+  }
+
+  if (manage && orgError) {
+    return (
+      <View style={styles.screen}>
+        <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
+        <LoadErrorState
+          title="Couldn't load festival"
+          message="Something went wrong reaching the server."
+          action={{ label: 'Try again', onPress: () => void loadOrg() }}
+        />
+      </View>
+    );
+  }
+
+  // The server said no, or the member does not belong to this festival's organization.
+  if (manage && (noAccess || forbidden)) {
+    return (
+      <View style={styles.screen}>
+        <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
+        <EmptyState
+          icon="lock-closed-outline"
+          title={MANAGE_EDIT_COPY.noAccessTitle}
+          message={MANAGE_EDIT_COPY.noAccessMessage}
+        />
+      </View>
+    );
+  }
+
+  // Non-admins never reach the admin editor (AuthGate also blocks the route).
+  if (!manage && !isAdmin) {
     return (
       <View style={styles.screen}>
         <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
@@ -918,6 +1100,14 @@ export default function FestivalEditScreen() {
             </Text>
           ) : null}
 
+          {manage && org ? (
+            <Text style={styles.emptyHint}>
+              {MANAGE_EDIT_COPY.role(org.name, org.role)}
+              {org.role === 'viewer' ? ` ${MANAGE_EDIT_COPY.viewerNote}` : ''}
+              {org.status === 'suspended' ? ` ${MANAGE_EDIT_COPY.suspendedNote}` : ''}
+            </Text>
+          ) : null}
+
           {/* Status + publish checklist (edit only) */}
           {editingId && meta ? (
             <FestivalStatusCard
@@ -928,9 +1118,22 @@ export default function FestivalEditScreen() {
               publishHint={publishHint}
               setConfirmPublish={setConfirmPublish}
               status={status}
+              organizer={
+                orgView
+                  ? {
+                      view: orgView,
+                      isOwner: isOrgOwner(orgRole),
+                      submitsForReview,
+                      busy,
+                      onWithdraw: () => void doWithdraw(),
+                    }
+                  : undefined
+              }
             />
           ) : null}
 
+          {/* A viewer reads: the fields stay on screen but take no touch. */}
+          <View pointerEvents={readOnly ? 'none' : 'auto'}>
           {/* Festival fields */}
           <FestivalFieldsSection
             blockRef={blockRef}
@@ -945,7 +1148,7 @@ export default function FestivalEditScreen() {
           <FestivalStagesSection
             addStage={addStage}
             blockRef={blockRef}
-            editingId={editingId}
+            editingId={manage ? null : editingId}
             fieldIssuesOf={fieldIssuesOf}
             form={form}
             goToMapEditor={goToMapEditor}
@@ -981,6 +1184,7 @@ export default function FestivalEditScreen() {
             stageOptions={stageOptions}
             toggleDay={toggleDay}
           />
+          </View>
 
           {issues.length > 0 ? (
             <View style={[styles.card, styles.blockError]}>
@@ -1002,7 +1206,7 @@ export default function FestivalEditScreen() {
             </View>
           ) : null}
 
-          {editingId ? (
+          {editingId && !readOnly && (!manage || org?.verified) ? (
             <View style={styles.notifyRow}>
               <View style={styles.notifyBody}>
                 <Text style={styles.notifyTitle}>Tell people whose picks changed</Text>
@@ -1021,7 +1225,7 @@ export default function FestivalEditScreen() {
 
 
           {/* Destructive: delete (edit only) */}
-          {editingId ? (
+          {editingId && canDelete ? (
             <AppPressable
               onPress={openDelete}
               style={styles.deleteBtn}
@@ -1036,8 +1240,8 @@ export default function FestivalEditScreen() {
           ) : null}
         </ScrollView>
       </View>
-      {/* Save stays on screen however long the form gets. */}
-      <View
+      {/* Save stays on screen however long the form gets. A viewer has nothing to save. */}
+      {readOnly ? null : <View
         style={[
           styles.actions,
           {
@@ -1073,12 +1277,12 @@ export default function FestivalEditScreen() {
             {saving ? 'Saving…' : saveLabel}
           </Text>
         </AppPressable>
-      </View>
+      </View>}
 
       <ConfirmDialog
         visible={confirm === 'delete' && !busy}
         title={`Delete ${form.name.trim() || 'this festival'}?`}
-        message={describeDeleteImpact(impact)}
+        message={describeDeleteImpact(impact, scope)}
         confirmLabel={busy ? 'Deleting…' : 'Delete'}
         destructive
         onConfirm={() => void doDelete()}
@@ -1111,10 +1315,14 @@ export default function FestivalEditScreen() {
       />
       <ConfirmDialog
         visible={confirmPublish}
-        title={`Publish ${form.name.trim() || 'this festival'}?`}
+        title={
+          submitsForReview
+            ? MANAGE_EDIT_COPY.submitConfirmTitle(form.name.trim() || 'this festival')
+            : `Publish ${form.name.trim() || 'this festival'}?`
+        }
         message={publishMessage}
-        confirmLabel="Publish"
-        onConfirm={() => void doPublish()}
+        confirmLabel={submitsForReview ? MANAGE_EDIT_COPY.submitConfirmLabel : 'Publish'}
+        onConfirm={() => void (submitsForReview ? doSubmit() : doPublish())}
         onCancel={() => setConfirmPublish(false)}
       />
       <ShiftTimesDialog

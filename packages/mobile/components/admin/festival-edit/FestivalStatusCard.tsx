@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTokens } from '../../../hooks/useTokens';
 import { type ChecklistItem } from '@festie/shared/utils';
+import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
 import type { Dispatch, SetStateAction } from 'react';
 import { useStyles } from './styles';
 
@@ -16,12 +17,22 @@ const TOOLS = [
   { label: 'All artists', pathname: '/admin/artists', withId: false },
 ] as const;
 
+/** Organizer mode: the status text of organizerFestivalStatus replaces the admin chip, and Submit for review replaces Publish. */
+interface OrganizerStatusProps {
+  view: { state: 'draft' | 'review' | 'changes' | 'live'; chip: string; text: string };
+  isOwner: boolean;
+  submitsForReview: boolean;
+  busy: boolean;
+  onWithdraw: () => void;
+}
+
 interface FestivalStatusCardProps {
   canPublish: boolean;
   checklist: ChecklistItem[];
   editingId: string | null;
   goToMapEditor: (stageId?: string) => void;
-  publishHint: "Save your changes first." | "Finish the open items first." | null;
+  publishHint: string | null;
+  organizer?: OrganizerStatusProps;
   setConfirmPublish: Dispatch<SetStateAction<boolean>>;
   status: { state: "draft" | "published"; chip: "Draft" | "Published"; edited: string; };
 }
@@ -32,28 +43,50 @@ export default function FestivalStatusCard({
   editingId,
   goToMapEditor,
   publishHint,
+  organizer,
   setConfirmPublish,
   status,
 }: FestivalStatusCardProps) {
   const styles = useStyles();
   const t = useTokens();
   const router = useRouter();
+  const isDraft = organizer ? organizer.view.state !== 'live' : status.state === 'draft';
+  const inReview = organizer?.view.state === 'review';
+  const publishLabel = !organizer?.submitsForReview
+    ? 'Publish festival'
+    : organizer.view.state === 'changes'
+      ? MANAGE_EDIT_COPY.submitAgain
+      : MANAGE_EDIT_COPY.submit;
   return (
     <View style={styles.card}>
       <View style={styles.statusRow}>
-        <View style={[styles.chip, status.state === 'draft' ? styles.chipDraft : styles.chipLive]}>
-          <Text style={[styles.chipText, status.state === 'draft' ? styles.chipTextDraft : styles.chipTextLive]}>
-            {status.chip}
+        <View style={[styles.chip, isDraft ? styles.chipDraft : styles.chipLive]}>
+          <Text style={[styles.chipText, isDraft ? styles.chipTextDraft : styles.chipTextLive]}>
+            {organizer ? organizer.view.chip : status.chip}
           </Text>
         </View>
         {status.edited ? <Text style={styles.statusEdited}>{status.edited}</Text> : null}
       </View>
-      {status.state === 'draft' ? (
+      {organizer ? <Text style={styles.emptyHint}>{organizer.view.text}</Text> : null}
+      {inReview ? <Text style={styles.emptyHint}>{MANAGE_EDIT_COPY.reviewWait}</Text> : null}
+      {inReview && organizer?.isOwner ? (
+        <AppPressable
+          onPress={organizer.onWithdraw}
+          disabled={organizer.busy}
+          style={styles.locationBtn}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={MANAGE_EDIT_COPY.withdraw}
+        >
+          <Text style={styles.locationBtnText}>{MANAGE_EDIT_COPY.withdraw}</Text>
+        </AppPressable>
+      ) : null}
+      {isDraft ? (
         <>
-          <Text style={styles.emptyHint}>This festival is a draft. Only admins can see it.</Text>
+          {organizer ? null : <Text style={styles.emptyHint}>This festival is a draft. Only admins can see it.</Text>}
           <View>
             <Text style={styles.checklistTitle} accessibilityRole="header">
-              Before you publish
+              {organizer ? MANAGE_EDIT_COPY.checklistTitle : 'Before you publish'}
             </Text>
             <Text style={styles.emptyHint}>Based on the last save.</Text>
           </View>
@@ -73,7 +106,7 @@ export default function FestivalStatusCard({
               <Text style={styles.checkText} accessibilityLabel={`${CHECK_PREFIX[item.status]}: ${item.label}`}>
                 {item.label}
               </Text>
-              {item.key === 'sets' && item.status !== 'done' ? (
+              {!organizer && item.key === 'sets' && item.status !== 'done' ? (
                 <AppPressable
                   onPress={() => router.push({ pathname: '/admin/lineup-import', params: { id: editingId } })}
                   style={styles.locationBtn}
@@ -84,7 +117,7 @@ export default function FestivalStatusCard({
                   <Text style={styles.locationBtnText}>Import lineup</Text>
                 </AppPressable>
               ) : null}
-              {item.key === 'pins' && item.status === 'warn' ? (
+              {!organizer && item.key === 'pins' && item.status === 'warn' ? (
                 <AppPressable
                   onPress={() => goToMapEditor()}
                   style={styles.locationBtn}
@@ -97,24 +130,26 @@ export default function FestivalStatusCard({
               ) : null}
             </View>
           ))}
-          <AppPressable
-            onPress={() => setConfirmPublish(true)}
-            style={[styles.actionBtn, styles.saveBtn, !canPublish && styles.btnDisabled]}
-            activeOpacity={0.7}
-            disabled={!canPublish}
-            accessibilityRole="button"
-            accessibilityLabel="Publish festival"
-            accessibilityState={{ disabled: !canPublish }}
-          >
-            <Text style={styles.saveBtnText} maxFontSizeMultiplier={1.4}>
-              Publish festival
-            </Text>
-          </AppPressable>
+          {!organizer || organizer.isOwner ? (
+            <AppPressable
+              onPress={() => setConfirmPublish(true)}
+              style={[styles.actionBtn, styles.saveBtn, !canPublish && styles.btnDisabled]}
+              activeOpacity={0.7}
+              disabled={!canPublish}
+              accessibilityRole="button"
+              accessibilityLabel={publishLabel}
+              accessibilityState={{ disabled: !canPublish }}
+            >
+              <Text style={styles.saveBtnText} maxFontSizeMultiplier={1.4}>
+                {publishLabel}
+              </Text>
+            </AppPressable>
+          ) : null}
           {publishHint ? <Text style={styles.emptyHint}>{publishHint}</Text> : null}
         </>
       ) : null}
       {/* Always available, draft or published: the checklist's Import lineup button disappears once sets are done. */}
-      {editingId ? (
+      {editingId && !organizer ? (
         <View style={{ gap: t.spacing[2] }}>
           <Text style={styles.checklistTitle} accessibilityRole="header">
             Tools
