@@ -964,6 +964,7 @@ describe('notifications/send: web push, channels and recipients', () => {
       body: 'Sahara',
       url: 'https://festie.us/set/s1',
       tag: 'set_reminder',
+      urgent: true,
     });
     assert.deepEqual(opts, { ttl: 3600, urgency: 'high' });
     const [inbox, logged] = stores.notificationLog.insert.mock.calls.map((c: any) => c.arguments[0]);
@@ -973,13 +974,21 @@ describe('notifications/send: web push, channels and recipients', () => {
     assert.equal(logged.status, 'sent');
   });
 
-  it('a non-urgent type gets normal urgency, a day of TTL and the threadId as tag', async () => {
+  it('a non-urgent type gets normal urgency, a day of TTL and a per-event tag under the crew thread', async () => {
     const stores = makeStores({ tokens: { u1: [{ token: webToken, platform: 'web' }] } });
     const { svc, webPush } = build(stores);
     await svc.send({ ...reminder, type: 'crew_update', threadId: 'crew-f1' });
     const [, payload, opts] = webPush.send.mock.calls[0]!.arguments;
-    assert.equal(payload.tag, 'crew-f1');
+    assert.match(payload.tag, /^crew-f1:[0-9a-z]+$/);
+    assert.equal(payload.urgent, false);
     assert.deepEqual(opts, { ttl: 86400, urgency: 'normal' });
+  });
+
+  it('a schedule_change tag includes the set id so a second moved set does not replace the first', async () => {
+    const stores = makeStores({ tokens: { u1: [{ token: webToken, platform: 'web' }] } });
+    const { svc, webPush } = build(stores);
+    await svc.send({ ...reminder, type: 'schedule_change', threadId: 'schedule-f1', data: { festivalId: 'f1', setId: 's9' } });
+    assert.equal(webPush.send.mock.calls[0]!.arguments[1].tag, 'schedule-f1:s9');
   });
 
   it('a deepLink off our origin opens the home page instead', async () => {
@@ -1248,7 +1257,8 @@ describe('notifications/send: batched fan-out reads', () => {
       result,
       fcm: calls(messaging.sendEach),
       apns: calls(apnsProvider.send),
-      web: calls(webPush.send),
+      // The crew tag carries a per-push suffix, so two runs differ in it.
+      web: calls(webPush.send).map(([token, payload, opts]: any[]) => [token, { ...payload, tag: payload.tag.replace(/:[0-9a-z]+$/, '') }, opts]),
       logged: stores.notificationLog.insert.mock.calls.map(({ arguments: [{ id: _id, ...row }] }: any) => row),
       increments: calls(stores.notificationCounts.increment),
     };

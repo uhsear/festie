@@ -57,7 +57,7 @@ describe('lib/checkin — scheduler tick', () => {
     assert.equal(push.userId, 'user-1');
     assert.equal(push.type, 'crew_sos');
     assert.equal(push.title, 'Check in with your crew');
-    assert.equal(push.body, "Your check-in timer ends in 5 min. Open Festie and tap I'm OK.");
+    assert.equal(push.body, "Your check-in ends in 5 min. Tap I'm OK or your crew gets an SOS.");
     assert.equal(push.data.crewId, 'crew-1');
     assert.equal(push.data.deepLink, 'https://festie.us/crew?tab=find');
     assert.equal(push.threadId, 'checkin-crew-1');

@@ -121,7 +121,7 @@ describe('bulk shift save', () => {
     );
     assert.deepEqual(
       pushes.map((p) => ({ userId: p.userId, title: p.title })),
-      [{ userId: 'A', title: 'Sahara: 3 of your picks moved +30 min' }],
+      [{ userId: 'A', title: 'Sahara: 3 of your picks moved 30 min later' }],
     );
   });
 });

@@ -41,6 +41,8 @@ interface WebPushPayload {
   body: string;
   url: string;
   tag: string;
+  /** The service worker keeps the notification on screen until the person acts on it. */
+  urgent?: boolean;
 }
 
 interface WebPushSendOpts {
