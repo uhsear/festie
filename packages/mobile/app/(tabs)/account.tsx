@@ -74,8 +74,6 @@ const WEB_MANAGE_URL = 'https://festie.us/manage';
  * Help and legal replays the first-run intro in a modal, opens a support mail
  * draft with the app version, update id and device, and links Terms, Privacy
  * and the third-party notices. The footer shows the version and OTA update id.
- *
- * Theme / display is intentionally not built — it's not a web feature either.
  */
 export default function AccountScreen() {
   const t = useTokens();
@@ -244,7 +242,7 @@ export default function AccountScreen() {
     ),
     appearance: (
       <View style={styles.card}>
-        <View accessibilityRole="radiogroup">
+        <View accessibilityRole="radiogroup" accessibilityLabel="Theme">
         {THEME_MODE_OPTIONS.filter((o) => o.value !== 'system' || canMatchSystem).map((o) => {
           const checked = themeMode === o.value;
           return (
