@@ -116,7 +116,7 @@ describe('PlanSnapshotPage', () => {
       'https://www.google.com/maps/search/?api=1&query=1.5,2.5',
     );
     expect(apiGet).toHaveBeenCalledWith('/festivals/fest-1');
-    expect(document.title).toBe('Live Fest plan \u00b7 Festie');
+    await waitFor(() => expect(document.title).toBe('Live Fest plan \u00b7 Festie'));
   });
 
   it.each(['', 'garbage!!', 'a'.repeat(5000)])('shows the unreadable state for hash %#', (hash) => {
