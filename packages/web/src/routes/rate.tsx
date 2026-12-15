@@ -248,7 +248,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
       </p>
       <div
         role="progressbar"
-        aria-label="Progress through sets"
+        aria-label="Rating progress"
         aria-valuemin={1}
         aria-valuemax={queue.length}
         aria-valuenow={index + 1}
