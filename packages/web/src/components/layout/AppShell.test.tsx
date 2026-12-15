@@ -186,6 +186,17 @@ describe('AppShell', () => {
     expect(document.getElementById('main-content')).toBeInTheDocument();
   });
 
+  it.each(['/', '/login'])('makes #main-content a focus sink on %s so route changes can land in it', (path) => {
+    mockPathname = path;
+    render(<AppShell />);
+    const main = document.getElementById('main-content');
+    expect(main?.tagName).toBe('MAIN');
+    expect(main).toHaveAttribute('tabindex', '-1');
+    expect(main).toHaveAttribute('data-focus-sink');
+    main?.focus();
+    expect(document.activeElement).toBe(main);
+  });
+
   // The guest banner was removed: guests get the full nav (parity with mobile)
   // and in-place GuestTeasers on /picks + /crew, so no banner renders for anyone.
   it('renders no guest banner regardless of auth state', () => {

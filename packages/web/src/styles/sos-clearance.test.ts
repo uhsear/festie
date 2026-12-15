@@ -51,7 +51,8 @@ describe('every route keeps its last row clear of the SOS dock', () => {
     for (const body of blocks) {
       for (const m of body.matchAll(/min-height:\s*([^;]+);/g)) expect(m[1]!.trim()).toMatch(/^0(px)?( !important)?$/);
     }
-    const main = /<main\s+id="main-content"[\s\S]*?>/.exec(shell)![0];
+    // The auth branch also has id="main-content" and is allowed min-h-dvh; check the shell one.
+    const main = /<main\s+id="main-content"[^>]*?content-area[\s\S]*?>/.exec(shell)![0];
     expect(main).not.toMatch(/min-h-/);
   });
 });

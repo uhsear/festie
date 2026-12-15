@@ -158,6 +158,9 @@ export default function AppShell() {
   if (isAuthRoute) {
     return (
       <main
+        id="main-content"
+        tabIndex={-1}
+        data-focus-sink
         className={cn(
           'auth-screen',
           /* min-h-dvh (not min-h-full): the parent chain has no explicit height,
@@ -230,6 +233,8 @@ export default function AppShell() {
 
           <main
             id="main-content"
+            tabIndex={-1}
+            data-focus-sink
             className={cn(
               'content-area',
               'flex-1 overflow-auto px-6 py-4',
