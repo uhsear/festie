@@ -1,0 +1,139 @@
+import { useState, type Ref } from 'react';
+import { Text, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type TextStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { AUTH_COPY } from '@festie/shared/constants';
+import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import AppPressable from './AppPressable';
+
+const useStyles = makeStyles((t) => ({
+  label: { ...typeStyle('label', 600), color: t.colors.text.primary, marginBottom: t.spacing[1] },
+  input: {
+    backgroundColor: t.colors.bg.input,
+    borderWidth: 1,
+    borderColor: t.colors.border.input,
+    borderRadius: t.radii.default,
+    paddingHorizontal: t.spacing[4],
+    paddingVertical: t.spacing[3],
+    ...typeStyle('body'),
+    color: t.colors.text.primary,
+    marginBottom: t.spacing[3],
+  },
+  row: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    backgroundColor: t.colors.bg.input,
+    borderWidth: 1,
+    borderColor: t.colors.border.input,
+    borderRadius: t.radii.default,
+    marginBottom: t.spacing[3],
+    paddingRight: t.spacing[2],
+  },
+  rowInput: {
+    flex: 1,
+    paddingHorizontal: t.spacing[4],
+    paddingVertical: t.spacing[3],
+    ...typeStyle('body'),
+    color: t.colors.text.primary,
+  },
+  multiline: { minHeight: 96, textAlignVertical: 'top' as const },
+  invalid: { borderColor: t.colors.text.danger },
+  // iOS has no input ripple, so mark the focused field with an accent border and aqua ring.
+  focused: { borderColor: t.colors.accent.aqua, backgroundColor: t.colors.ring.aqua },
+  eyeButton: { padding: t.spacing[2], minWidth: 44, minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const },
+  error: { ...typeStyle('label'), color: t.colors.text.danger, marginTop: t.spacing[1], marginBottom: t.spacing[2] },
+}));
+
+interface Props extends Omit<TextInputProps, 'secureTextEntry' | 'style'> {
+  /** Visible label. The input carries it as accessibilityLabel unless one is given. Omit it when the screen draws its own. */
+  label?: string;
+  /** Message shown under the field; it also turns the border red and becomes the hint. */
+  error?: string;
+  /** Red border without an error line, for screens that show the message elsewhere. */
+  invalid?: boolean;
+  /** Password field with a show/hide toggle. */
+  reveal?: boolean;
+  inputRef?: Ref<TextInputInstance>;
+  toggleTestID?: string;
+  /** Layout override for the input, applied after the field styles (e.g. `{ flex: 1, marginBottom: 0 }`). */
+  style?: StyleProp<TextStyle>;
+}
+
+/** The shared mobile text field: optional label, input, focus and invalid states, error line, multiline, reveal toggle. */
+export default function TextField({
+  label,
+  error,
+  invalid,
+  reveal,
+  inputRef,
+  toggleTestID,
+  style,
+  multiline,
+  onFocus,
+  onBlur,
+  accessibilityLabel,
+  accessibilityHint,
+  ...rest
+}: Props) {
+  const styles = useStyles();
+  const t = useTokens();
+  const [focused, setFocused] = useState(false);
+  const [showPw, setShowPw] = useState(false);
+  const isInvalid = invalid || !!error;
+  // Invalid last: the field is usually focused right after its error is set, and red must win.
+  const stateStyle = [focused && styles.focused, isInvalid && styles.invalid];
+
+  const input = (
+    <TextInput
+      ref={inputRef}
+      placeholder={label}
+      placeholderTextColor={t.colors.text.placeholder}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint ?? error}
+      {...rest}
+      multiline={multiline}
+      style={reveal ? styles.rowInput : [styles.input, multiline && styles.multiline, ...stateStyle, style]}
+      secureTextEntry={reveal ? !showPw : undefined}
+      onFocus={(e) => {
+        setFocused(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        onBlur?.(e);
+      }}
+    />
+  );
+
+  return (
+    <>
+      {/* Visible only: the input carries the same accessibilityLabel, so a screen reader sees one field. */}
+      {label ? (
+        <Text style={styles.label} accessible={false} importantForAccessibility="no">
+          {label}
+        </Text>
+      ) : null}
+      {reveal ? (
+        <View style={[styles.row, ...stateStyle]}>
+          {input}
+          <AppPressable
+            testID={toggleTestID}
+            onPress={() => setShowPw((v) => !v)}
+            style={styles.eyeButton}
+            borderless
+            accessibilityRole="button"
+            accessibilityLabel={showPw ? AUTH_COPY.hidePassword : AUTH_COPY.showPassword}
+          >
+            <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.md} color={t.colors.text.secondary} />
+          </AppPressable>
+        </View>
+      ) : (
+        input
+      )}
+      {error ? (
+        <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+          {error}
+        </Text>
+      ) : null}
+    </>
+  );
+}

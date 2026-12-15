@@ -56,7 +56,7 @@ describe('guest legal footer (source-level guards)', () => {
   });
 
   it('shows the aqua focus state on every auth input, as login does', () => {
-    const field = read('components/AuthField.tsx');
+    const field = read('components/TextField.tsx');
     expect(field).toContain('styles.focused');
     expect(field).toContain('onFocus={');
     expect(field).toContain('onBlur={');

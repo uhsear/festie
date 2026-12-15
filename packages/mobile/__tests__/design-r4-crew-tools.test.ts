@@ -31,7 +31,10 @@ describe('meeting points', () => {
 });
 
 describe('crew form fields', () => {
-  it.each(['CrewExpenses', 'CrewMeetingPoints', 'CrewRides', 'CrewPacking', 'CrewPolls'])(
+  it('CrewPolls takes its outline from the shared TextField', () => {
+    expect(read('components/CrewPolls.tsx')).toContain('<TextField');
+  });
+  it.each(['CrewExpenses', 'CrewMeetingPoints', 'CrewRides', 'CrewPacking'])(
     '%s outlines its inputs with border.input',
     (name) => {
       const src = read(`components/${name}.tsx`);

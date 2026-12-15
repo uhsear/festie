@@ -10,12 +10,15 @@ import AppPressable, { type AppPressableProps } from './AppPressable';
 interface DangerOutlineButtonProps extends Omit<AppPressableProps, 'style' | 'children'> {
   label: string;
   loading?: boolean;
+  /** Spoken name and visible copy while `loading`. Defaults to `label`. */
+  loadingLabel?: string;
   style?: StyleProp<ViewStyle>;
 }
 
 export default function DangerOutlineButton({
   label,
   loading = false,
+  loadingLabel,
   disabled = false,
   style,
   accessibilityLabel,
@@ -26,15 +29,15 @@ export default function DangerOutlineButton({
   const off = disabled || loading;
   return (
     <AppPressable
+      {...rest}
       style={[styles.base, off && styles.off, style]}
       disabled={off}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: off, busy: loading }}
-      {...rest}
+      accessibilityLabel={loading ? (loadingLabel ?? label) : (accessibilityLabel ?? label)}
+      accessibilityState={{ ...rest.accessibilityState, disabled: off, busy: loading }}
     >
       {loading ? <ActivityIndicator size="small" color={t.colors.text.danger} /> : null}
-      <Text style={[styles.label, loading && styles.labelLoading, off && styles.labelOff]}>{label}</Text>
+      <Text style={[styles.label, loading && styles.labelLoading, off && styles.labelOff]}>{loading ? (loadingLabel ?? label) : label}</Text>
     </AppPressable>
   );
 }

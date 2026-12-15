@@ -293,24 +293,16 @@ export default function AccountDangerSection({ onDeleted, hasPassword, identitie
 
           <View style={styles.actions}>
             <Button label={ACCOUNT_COPY.deleteCancel} variant="ghost" onPress={toggle} disabled={submitting} style={styles.actionCancel} />
-            <AppPressable
-              style={[styles.submit, styles.actionDelete, submitBlocked && styles.submitDisabled]}
-              onPress={confirmDelete}
+            <Button
+              label={ACCOUNT_COPY.deleteButton}
+              variant="danger"
+              icon="trash"
+              loading={submitting}
               disabled={submitBlocked}
-              activeOpacity={0.8}
-              accessibilityRole="button"
+              onPress={confirmDelete}
+              style={styles.actionDelete}
               accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : crewsFailed ? ACCOUNT_COPY.crewsLoadFailed : crewsLoading ? CREWS_CHECKING : undefined}
-              accessibilityState={{ disabled: submitBlocked, busy: submitting }}
-            >
-              {submitting ? (
-                <ActivityIndicator size="small" color={t.colors.text.onAccent} />
-              ) : (
-                <>
-                  <Ionicons name="trash" size={t.iconSize.sm} color={t.colors.text.onAccent} style={styles.submitIcon} />
-                  <Text style={styles.submitText}>{ACCOUNT_COPY.deleteButton}</Text>
-                </>
-              )}
-            </AppPressable>
+            />
           </View>
         </View>
       ) : null}
@@ -413,15 +405,6 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.danger,
   },
-  submit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: t.colors.accent.coralStrong,
-    borderRadius: t.radii.default,
-    minHeight: 48,
-    paddingHorizontal: t.spacing[4],
-  },
   download: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -460,9 +443,5 @@ const useStyles = makeStyles((t) => ({
   },
   submitIcon: {
     marginRight: t.spacing[2],
-  },
-  submitText: {
-    ...typeStyle('label'),
-    color: t.colors.text.onAccent,
   },
 }));

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, type TextInputInstance, Alert, AccessibilityInfo } from 'react-native';
+import { View, Text, type TextInputInstance, Alert, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import type { CrewPoll, FestivalDay, FestivalSet, PollSetRef, Stage } from '@festie/shared/types';
@@ -31,6 +31,7 @@ import { useFormShown } from '../hooks/useFormShown';
 import AppSwitch from './AppSwitch';
 import AppPressable from './AppPressable';
 import Button from './Button';
+import TextField from './TextField';
 import EmptyState from './EmptyState';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewPollCard from './CrewPollCard';
@@ -452,10 +453,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                 </Text>
               </AppPressable>
               <Text style={styles.optionsLabel}>Question</Text>
-              <TextInput
-                style={styles.input}
+              <TextField
+                style={styles.fieldFlush}
                 placeholder="e.g. Which set should we catch?"
-                placeholderTextColor={t.colors.text.placeholder}
                 value={question}
                 onChangeText={setQuestion}
                 maxLength={500}
@@ -528,10 +528,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             </AppPressable>
           </View>
           <Text style={styles.optionsLabel}>Question</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            style={styles.fieldFlush}
             placeholder="e.g. What should we decide?"
-            placeholderTextColor={t.colors.text.placeholder}
             value={question}
             onChangeText={setQuestion}
             maxLength={500}
@@ -545,13 +544,12 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
             <View key={`opt-${i}`} style={styles.optionBlock}>
             <Text style={styles.optionsLabel}>{`Option ${i + 1}`}</Text>
             <View style={styles.optionInputRow}>
-              <TextInput
-                ref={(el) => {
+              <TextField
+                inputRef={(el) => {
                   optionRefs.current[i] = el;
                 }}
-                style={[styles.input, styles.optionInput]}
+                style={[styles.fieldFlush, styles.optionInput]}
                 placeholder={`Option ${i + 1}`}
-                placeholderTextColor={t.colors.text.placeholder}
                 value={o}
                 onChangeText={(v) => updateOption(i, v)}
                 maxLength={200}
@@ -744,16 +742,8 @@ const useStyles = makeStyles((t) => ({
   optionInput: {
     flex: 1,
   },
-  input: {
-    backgroundColor: t.colors.bg.input,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    borderRadius: t.radii.default,
-    paddingHorizontal: t.spacing[4],
-    paddingVertical: t.spacing[3],
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-  },
+  // TextField adds a bottom margin for stacked forms; these fields sit under their own labels.
+  fieldFlush: { marginBottom: 0 },
   addOptionRow: {
     flexDirection: 'row',
     alignItems: 'center',
