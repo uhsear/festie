@@ -321,7 +321,8 @@ const useStyles = makeStyles((t) => ({
   },
   pickRow: {
     flexDirection: 'row',
-    gap: t.spacing[1],
+    // 12 = 2 x hitSlop(6): neighbouring 44pt targets touch without overlapping.
+    gap: t.spacing[3],
   },
   pickButton: {
     width: 32,

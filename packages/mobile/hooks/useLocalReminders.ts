@@ -173,6 +173,12 @@ const REMINDER_CATEGORY = 'set-reminder';
 const SNOOZE_ACTION = 'snooze-5';
 const SNOOZE_MS = 5 * 60_000;
 
+/** One title for the first reminder and its snooze, so the copy cannot drift. */
+export function reminderTitle(name: string, minutes: number, startLabel?: string): string {
+  if (minutes > 0) return `${name} in ${minutes} min`;
+  return startLabel ? `${name} started at ${startLabel}` : `${name} has started`;
+}
+
 /** Register the "Snooze 5 min" button for reminder notifications. */
 function ensureReminderCategory(): Promise<unknown> {
   // shortcut: snooze opens the app, because a background action needs a task registered with expo-task-manager, which this file does not use yet; upgrade by registering one.
@@ -183,7 +189,7 @@ function ensureReminderCategory(): Promise<unknown> {
 
 /** Re-fire a tapped reminder five minutes later. The `festie-snooze-` id stays out of the reconcile cancel list. */
 export async function snoozeReminder(content: Notifications.NotificationContent): Promise<void> {
-  const data = (content.data ?? {}) as { setId?: unknown; startMs?: unknown; name?: unknown };
+  const data = (content.data ?? {}) as { setId?: unknown; startMs?: unknown; name?: unknown; startLabel?: unknown };
   if (typeof data.setId !== 'string') return;
   const fireAt = Date.now() + SNOOZE_MS;
   const name = typeof data.name === 'string' && data.name ? data.name : 'Your set';
@@ -192,7 +198,7 @@ export async function snoozeReminder(content: Notifications.NotificationContent)
     await Notifications.scheduleNotificationAsync({
       identifier: `festie-snooze-${data.setId}`,
       content: {
-        title: minutes > 0 ? `${name} starts in ${minutes} min` : `${name} is starting now`,
+        title: reminderTitle(name, minutes, typeof data.startLabel === 'string' ? data.startLabel : undefined),
         body: content.body ?? '',
         sound: true,
         categoryIdentifier: REMINDER_CATEGORY,
@@ -230,11 +236,11 @@ async function scheduleReminder(entry: ReminderPlanEntry, b2bSeparator?: string,
     await Notifications.scheduleNotificationAsync({
       identifier: entry.identifier,
       content: {
-        title: `${name} in ${entry.leadMinutes} min`,
+        title: reminderTitle(name, entry.leadMinutes),
         body: stageName ? `${startLabel} at ${stageName}` : `Starts at ${startLabel}`,
         sound: true,
         categoryIdentifier: REMINDER_CATEGORY,
-        data: { kind: 'local-set-reminder', setId: entry.setId, startMs: entry.startMs, name },
+        data: { kind: 'local-set-reminder', setId: entry.setId, startMs: entry.startMs, name, startLabel },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
