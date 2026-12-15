@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, type TextInputInstance } from 'react-native';
+import { View, Text, TextInput, type TextInputInstance } from 'react-native';
 import AppPressable from './AppPressable';
 import LiveText from './LiveText';
 import { Ionicons } from '@expo/vector-icons';
@@ -235,7 +235,7 @@ function ChangePasswordForm() {
   };
 
   const matchState: 'none' | 'match' | 'mismatch' =
-    confirm.length === 0 ? 'none' : confirm === next ? 'match' : 'mismatch';
+    confirm.length === 0 ? 'none' : confirm === next ? 'match' : confirm.length >= next.length ? 'mismatch' : 'none';
 
   return (
     <View style={styles.card}>
@@ -323,28 +323,28 @@ function ChangePasswordForm() {
             {matchState === 'match' ? (
               <View style={styles.matchPill}>
                 <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.matchIcon} />
-                <Text style={[styles.matchText, { color: t.colors.status.verified }]}>Passwords match</Text>
+                <LiveText kind="status" style={[styles.matchText, { color: t.colors.status.verified }]}>Passwords match</LiveText>
               </View>
             ) : matchState === 'mismatch' ? (
               <View style={styles.matchPill}>
                 <Ionicons name="close-circle" size={t.iconSize.compact} color={t.colors.text.danger} style={styles.matchIcon} />
-                <Text style={[styles.matchText, { color: t.colors.text.danger }]}>Doesn’t match</Text>
+                <LiveText style={[styles.matchText, { color: t.colors.text.danger }]}>Doesn’t match</LiveText>
               </View>
             ) : (
               <View />
             )}
-            <TouchableOpacity
+            <AppPressable
               onPress={() => setReveal((r) => !r)}
               activeOpacity={0.7}
               hitSlop={8}
               accessibilityRole="switch"
-              accessibilityLabel={reveal ? 'Hide passwords' : 'Show passwords'}
+              accessibilityLabel="Show passwords"
               accessibilityState={{ checked: reveal }}
               style={styles.reveal}
             >
               <Ionicons name={reveal ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.sm} color={t.colors.text.secondary} style={styles.revealIcon} />
               <Text style={styles.revealText}>{reveal ? 'Hide' : 'Show'}</Text>
-            </TouchableOpacity>
+            </AppPressable>
           </View>
 
           {error ? <LiveText style={styles.error}>{error}</LiveText> : null}

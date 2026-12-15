@@ -118,7 +118,7 @@ describe('NotificationSection', () => {
   it('says so when the browser is unsupported', () => {
     push.isSupported = false;
     render(<NotificationSection />);
-    expect(screen.getByText(/Not supported on this browser/)).toBeInTheDocument();
+    expect(screen.getByText(/can't show push notifications/)).toBeInTheDocument();
   });
 
   it('tells the user how to unblock a denied permission', () => {
@@ -132,7 +132,7 @@ describe('NotificationSection', () => {
     registerToken.mockResolvedValue(undefined);
     render(<NotificationSection />);
     await userEvent.click(screen.getByRole('button', { name: 'Turn on notifications' }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('Push notifications enabled', 'success'));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Push notifications enabled.', 'success'));
     expect(registerToken).toHaveBeenCalled();
   });
 
@@ -140,7 +140,7 @@ describe('NotificationSection', () => {
     requestPermission.mockResolvedValue('denied');
     render(<NotificationSection />);
     await userEvent.click(screen.getByRole('button', { name: 'Turn on notifications' }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/Permission denied/), 'error'));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/Notifications are blocked/), 'error'));
     expect(registerToken).not.toHaveBeenCalled();
   });
 
@@ -175,7 +175,7 @@ describe('NotificationSection', () => {
     unregisterToken.mockResolvedValue(undefined);
     render(<NotificationSection />);
     await userEvent.click(screen.getByRole('button', { name: 'Turn off notifications' }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('Push notifications disabled', 'success'));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Push notifications disabled.', 'success'));
   });
 
   it('has no structural accessibility violations', async () => {
@@ -241,7 +241,7 @@ describe('NotificationSection preferences', () => {
   it('shows quiet hours OFF when no DND window is set', () => {
     render(<NotificationSection />);
     expect(screen.getByRole('switch', { name: 'Quiet hours' })).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByText('Mutes alerts 11:00 PM–8:00 AM, except SOS and nudges from your crew')).toBeInTheDocument();
+    expect(screen.getByText('Mutes alerts 11:00 PM–8:00 AM, except SOS and nudges from your crew.')).toBeInTheDocument();
   });
 
   it('shows quiet hours ON when a DND window is set', () => {
@@ -270,7 +270,7 @@ describe('NotificationSection preferences', () => {
       },
     });
     render(<NotificationSection />);
-    expect(screen.getByText('Mutes alerts 11:00 PM–8:00 AM (Los Angeles time), except SOS and nudges from your crew')).toBeInTheDocument();
+    expect(screen.getByText('Mutes alerts 11:00 PM–8:00 AM (Los Angeles time), except SOS and nudges from your crew.')).toBeInTheDocument();
   });
 
   it('enabling quiet hours sends a DND start/end window to updatePrefs', async () => {
@@ -450,7 +450,7 @@ describe('NotificationSection preferences', () => {
   it('saves the must-see lead time through updatePrefs', async () => {
     const user = userEvent.setup();
     render(<NotificationSection />);
-    await user.selectOptions(screen.getByLabelText(/Must-see reminders/), '15');
+    await user.selectOptions(screen.getByLabelText(/Must See reminders/), '15');
     expect(mockUpdatePrefs).toHaveBeenCalledWith({ mustSeeReminderMinutes: 15 });
   });
 

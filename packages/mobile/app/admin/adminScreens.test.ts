@@ -136,7 +136,7 @@ describe('admin audit, organizations and analytics parity', () => {
 
   it('audit marks failed rows in the hint line and the accessibility label', () => {
     const src = read('audit.tsx');
-    expect(src).toContain("entry.status !== 'success' ? <Text style={styles.failedText}>{' · Failed'}</Text> : null");
+    expect(src).toContain("entry.status !== 'success' ? <Text style={[styles.rowHint, styles.failedText]}>Failed</Text> : null");
     expect(src).toContain("entry.status !== 'success' ? ' (failed)' : ''");
   });
 

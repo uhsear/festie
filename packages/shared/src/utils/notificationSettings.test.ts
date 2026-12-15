@@ -15,10 +15,10 @@ import { NOTIFICATION_TOPIC_COPY } from '../constants/accountSettings';
 describe('notificationSettings', () => {
   it('words the quiet-hours hint once, with the SOS and nudge exceptions the server applies', () => {
     expect(quietHoursHint('11 PM–8 AM', 'Denver')).toBe(
-      'Mutes alerts 11 PM–8 AM (Denver time), except SOS and nudges from your crew',
+      'Mutes alerts 11 PM–8 AM (Denver time), except SOS and nudges from your crew.',
     );
-    expect(quietHoursHint('11 PM–8 AM')).toBe('Mutes alerts 11 PM–8 AM, except SOS and nudges from your crew');
-    expect(quietHoursHint(null)).toBe('Mutes alerts during your chosen window, except SOS and nudges from your crew');
+    expect(quietHoursHint('11 PM–8 AM')).toBe('Mutes alerts 11 PM–8 AM, except SOS and nudges from your crew.');
+    expect(quietHoursHint(null)).toBe('Mutes alerts during your chosen window, except SOS and nudges from your crew.');
   });
 
   it('names the global crew and schedule rows from the per-festival topic labels', () => {

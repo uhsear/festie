@@ -86,7 +86,7 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
   const onTopic = (topic: 'crew' | 'schedule', value: boolean) => {
     haptics.select();
     setTopic(topic, value).catch(() => {
-      useUIStore.getState().showToast("Couldn't update notification setting. Try again.", { kind: 'error' });
+      useUIStore.getState().showToast(useUIStore.getState().offlineMode ? NOTIFICATION_TOPIC_COPY.updateFailedOffline : NOTIFICATION_TOPIC_COPY.updateFailed, { kind: 'error' });
     });
   };
 
@@ -204,7 +204,7 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
   const set = (patch: Parameters<typeof updatePrefs>[0]) => {
     haptics.select();
     updatePrefs(patch).catch(() => {
-      useUIStore.getState().showToast("Couldn't update notification setting. Try again.", { kind: 'error' });
+      useUIStore.getState().showToast(useUIStore.getState().offlineMode ? NOTIFICATION_TOPIC_COPY.updateFailedOffline : NOTIFICATION_TOPIC_COPY.updateFailed, { kind: 'error' });
     });
   };
 

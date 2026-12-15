@@ -10,7 +10,7 @@ describe('T6 mobile notification settings', () => {
     expect(prefs).not.toContain('opacity: 0.5');
   });
   it('toasts a failed save, keeps quiet-hour chips at 44pt and picks quiet-hour times from 15-minute steps instead of free text', () => {
-    expect(prefs).toContain("Couldn't update notification setting. Try again.");
+    expect(prefs).toContain('NOTIFICATION_TOPIC_COPY.updateFailed');
     expect(prefs).toContain('minHeight: 44');
     expect(prefs).toContain('options={timeOptions(startText)}');
     expect(prefs).not.toContain('TimeField');

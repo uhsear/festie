@@ -434,9 +434,9 @@ export default function AdminAuditScreen() {
                           <Text style={styles.rowTitle} numberOfLines={isExpanded ? undefined : 1}>
                             {auditActionLabel(entry.action)}
                           </Text>
-                          <Text style={styles.rowHint} numberOfLines={1}>
+                          {entry.status !== 'success' ? <Text style={[styles.rowHint, styles.failedText]}>Failed</Text> : null}
+                          <Text style={styles.rowHint} numberOfLines={2}>
                             {`${entry.actorUsername ?? 'System'}${entry.targetLabel ? ` · ${entry.targetLabel}` : ''} · ${timeAgoFromIso(entry.createdAt)}`}
-                            {entry.status !== 'success' ? <Text style={styles.failedText}>{' · Failed'}</Text> : null}
                           </Text>
                           {isExpanded ? (
                             <View style={styles.detailBox}>
