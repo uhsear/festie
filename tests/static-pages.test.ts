@@ -59,7 +59,14 @@ describe('static page design', () => {
     const html = read('offline.html');
     assert.match(html, /<svg[^>]*aria-label="Festie"/);
     assert.doesNotMatch(html, /(?:src|href)="https?:/);
-    assert.match(html, /<a class="ds-cta" href="">Retry<\/a>/);
+    assert.match(html, /<a class="ds-cta" href="\?retry=1#still-offline">Retry<\/a>/);
+    assert.match(html, /<p id="still-offline" role="status">Still offline\./);
+  });
+
+  it('export template has a main landmark and no sub-12px text', () => {
+    const html = read('export-template.html');
+    assert.match(html, /<main>[\s\S]*__SECTIONS__[\s\S]*<\/main>/);
+    assert.doesNotMatch(html, /font-size:(?:8|9|10|11)px/);
   });
 
   it('export template uses Clash Display and the token ground', () => {
