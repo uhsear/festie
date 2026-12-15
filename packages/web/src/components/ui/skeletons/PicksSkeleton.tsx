@@ -5,14 +5,13 @@
 export default function PicksSkeleton() {
   return (
     <div className="pb-5" aria-busy="true" aria-label="Loading picks" role="status" aria-live="polite">
-      <span className="sr-only">Loading picks…</span>
       {[
         { label: 'Must See', count: 3, dot: 'var(--color-priority-must)' },
         { label: 'Want to See', count: 2, dot: 'var(--color-priority-want)' },
         { label: 'Maybe', count: 2, dot: 'var(--color-priority-maybe)' },
       ].map((section) => (
-        <div key={section.label} className="mb-4 md:grid md:grid-cols-2 md:gap-x-4">
-          <div className="relative overflow-hidden col-span-full font-display text-[length:var(--font-size-12)] font-bold uppercase tracking-[3px] mb-3.5 pb-2.5 border-b border-border-light flex items-center gap-[var(--space-5)]">
+        <div key={section.label} className="mb-4">
+          <div className="relative overflow-hidden font-display text-[length:var(--font-size-12)] font-bold uppercase tracking-[3px] mb-3.5 pb-2.5 border-b border-border-light flex items-center gap-[var(--space-5)]">
             <div className="w-2.5 h-2.5 rounded-full" style={{ background: section.dot }} />
             <span>{section.label}</span>
           </div>

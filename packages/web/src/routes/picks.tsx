@@ -180,7 +180,7 @@ function PicksViewInner() {
           type="button"
           onClick={() => {
             toast('Sign in to share your picks.', 'info');
-            void navigate({ to: '/login' });
+            void navigate({ to: '/login', search: { next: '/picks' } });
           }}
         >
           <Share2 className="w-4 h-4" aria-hidden="true" />
@@ -226,7 +226,13 @@ function PicksViewInner() {
     );
   }
 
-  if (user && !currentProfile && isLoading) return <PicksSkeleton />;
+  if (user && !currentProfile && isLoading) {
+    return (
+      <div className="pb-5 max-w-[600px] mx-auto w-full">
+        <PicksSkeleton />
+      </div>
+    );
+  }
 
   if (user && !currentProfile && storeError) {
     return (
@@ -588,11 +594,11 @@ function PicksViewInner() {
           );
           if (row.kind === 'subgroup') {
             return (
-              <h2 key={row.key} className="flex items-center gap-2 mb-2 pb-2 border-b border-border">
+              <h3 key={row.key} className="flex items-center gap-2 mb-2 pb-2 border-b border-border">
                 {dot}
                 <span className="text-sm font-medium text-text-secondary">{row.label}</span>
                 {badge}
-              </h2>
+              </h3>
             );
           }
           return (

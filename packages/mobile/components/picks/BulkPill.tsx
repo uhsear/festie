@@ -31,20 +31,16 @@ export default function BulkPill({
       disabled={disabled}
       activeOpacity={0.8}
       accessibilityRole="button"
+      accessibilityState={{ disabled, busy }}
       accessibilityLabel={`Add all ${count} ${label} sets, ${BULK_SCOPE_LABEL}`}
     >
-      {busy ? (
-        <ActivityIndicator size="small" color={t.colors.accent.aqua} />
-      ) : (
-        <>
-          <Text style={styles.bulkActionPillText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {label}
-          </Text>
-          <View style={styles.bulkActionCount}>
-            <Text style={styles.bulkActionCountText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{count}</Text>
-          </View>
-        </>
-      )}
+      <Text style={styles.bulkActionPillText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {label}
+      </Text>
+      <View style={styles.bulkActionCount}>
+        <Text style={styles.bulkActionCountText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{count}</Text>
+      </View>
+      {busy ? <ActivityIndicator size="small" color={t.colors.accent.aqua} /> : null}
     </TouchableOpacity>
   );
 }

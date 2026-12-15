@@ -75,7 +75,7 @@ describe('CalendarDialog', () => {
     festivalState.guestPicks = { f1: { s9: 'want' } };
     render(<CalendarDialog />);
     expect(screen.queryByRole('button', { name: 'Add picks to calendar' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Download picks as a calendar file' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download .ics calendar file of your picks' }));
     expect(mockBuild).toHaveBeenCalledWith(expect.objectContaining({ picks: { s9: 'want' } }));
     expect(mockFetchCalendarLinks).not.toHaveBeenCalled();
     expect(mockToast).toHaveBeenCalledWith('Added 1 set to your calendar file.', 'success');

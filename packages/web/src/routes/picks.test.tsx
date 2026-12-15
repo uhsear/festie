@@ -184,14 +184,14 @@ describe('PicksView', () => {
     render(<PicksView />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Share and export' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Download picks as a calendar file' }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Download .ics calendar file of your picks' }, { timeout: 5000 }));
     expect(buildPicksIcsExport).toHaveBeenCalledWith(expect.objectContaining({ picks: { s1: 'must' } }));
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Save image' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Share picks' }));
     expect(mockToast).toHaveBeenCalledWith('Sign in to share your picks.', 'info');
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/login' });
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', search: { next: '/picks' } });
     clickSpy.mockRestore();
   });
 

@@ -8,6 +8,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { useStyles } from './styles';
 
 interface PicksControlsRowProps {
+  activePlanList: 'reminders' | 'notes' | null;
   groupMode: PicksGroupMode;
   myDayMode: boolean;
   search: string;
@@ -18,6 +19,7 @@ interface PicksControlsRowProps {
 }
 
 export default function PicksControlsRow({
+  activePlanList,
   groupMode,
   myDayMode,
   search,
@@ -33,7 +35,7 @@ export default function PicksControlsRow({
 <View style={styles.controlsRow}>
   <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel="Group picks by">
     {(['day', 'priority', 'myday'] as const).map((mode) => {
-      const activeMode = mode === 'myday' ? myDayMode : !myDayMode && groupMode === mode;
+      const activeMode = activePlanList ? false : mode === 'myday' ? myDayMode : !myDayMode && groupMode === mode;
       return (
         <TouchableOpacity
           key={mode}

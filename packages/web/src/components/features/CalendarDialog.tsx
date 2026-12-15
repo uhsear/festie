@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { CalendarPlus } from 'lucide-react';
 import { selectMyPicks, useFestivalStore } from '@festie/shared/stores';
@@ -25,12 +25,15 @@ export default function CalendarDialog() {
   const [links, setLinks] = useState<CalendarLinks | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { toast } = useToast();
   const currentFestival = useFestivalStore((s) => s.currentFestival);
   const currentProfile = useFestivalStore((s) => s.currentProfile);
   const myPicks = useFestivalStore(selectMyPicks);
   const sets = useFestivalStore((s) => s.sets);
   const stages = useFestivalStore((s) => s.stages);
+
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
   const subscribe = async () => {
     if (!currentFestival) return;
@@ -48,7 +51,8 @@ export default function CalendarDialog() {
     try {
       await navigator.clipboard.writeText(httpsUrl);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       toast("Couldn't copy the link. Try again.", 'error');
     }
@@ -78,7 +82,7 @@ export default function CalendarDialog() {
   // Subscribe needs an account (the feed is keyed to a profile); the file export works from the picks on this device.
   if (!currentProfile) {
     return (
-      <Button variant="secondary" size="sm" type="button" aria-label="Download picks as a calendar file" onClick={download}>
+      <Button variant="secondary" size="sm" type="button" aria-label="Download .ics calendar file of your picks" onClick={download}>
         <CalendarPlus className="w-4 h-4" aria-hidden="true" />
         Download .ics
       </Button>
@@ -100,7 +104,11 @@ export default function CalendarDialog() {
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next) setLinks(null);
+          if (!next) {
+            setLinks(null);
+            setCopied(false);
+            clearTimeout(copiedTimer.current);
+          }
         }}
         title="Add to calendar"
         description="Subscribe keeps your calendar up to date when set times change. Download once saves a file that does not update."
@@ -128,6 +136,9 @@ export default function CalendarDialog() {
             <Button variant="secondary" size="sm" type="button" onClick={() => copyLink(links.httpsUrl)}>
               {copied ? 'Copied' : 'Copy calendar link'}
             </Button>
+            <span role="status" className="sr-only">
+              {copied ? 'Calendar link copied' : ''}
+            </span>
             <p className="text-xs text-text-muted">{CALENDAR_LINK_COPY.privacy}</p>
             <RadixDialog.Close asChild>
               <Button variant="ghost" size="sm" type="button">

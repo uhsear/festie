@@ -27,6 +27,7 @@ interface PicksHeaderProps {
   noPicks: boolean;
   orderRow: ReactElement | null;
   pickCount: number;
+  refreshErrorBanner: ReactElement | null;
   searchField: ReactElement | null;
   setClashY: Dispatch<SetStateAction<number | null>>;
   summaryRow: ReactElement | null;
@@ -45,6 +46,7 @@ export default function PicksHeader({
   noPicks,
   orderRow,
   pickCount,
+  refreshErrorBanner,
   searchField,
   setClashY,
   summaryRow,
@@ -56,6 +58,7 @@ export default function PicksHeader({
   const largeText = useLargeText();
   return (
 <View>
+  {refreshErrorBanner}
   {!user ? <GuestPicksBanner pickCount={pickCount} /> : null}
   <View style={[styles.headerActions, largeText && styles.headerActionsLarge]}>
     {calendarButton}
@@ -66,6 +69,8 @@ export default function PicksHeader({
       activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityState={{ disabled: noPicks }}
+      accessibilityLabel={COPY.picks.saveImage}
+      accessibilityHint={noPicks ? 'Pick a set first' : undefined}
     >
       <Ionicons name="image-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
       <Text style={styles.calendarButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>

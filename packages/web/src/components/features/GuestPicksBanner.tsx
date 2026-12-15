@@ -16,10 +16,10 @@ export default function GuestPicksBanner({ pickCount }: { pickCount: number }) {
       <p className="font-display text-lg font-bold text-text-primary">{COPY.title(pickCount)}</p>
       <p className="mt-1 text-[length:var(--font-size-14)] text-text-secondary">{COPY.body}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="primary" type="button" onClick={() => navigate({ to: '/register' })}>
+        <Button variant="primary" type="button" onClick={() => navigate({ to: '/register', search: { next: '/picks' } })}>
           {COPY.cta}
         </Button>
-        <Button variant="ghost" type="button" onClick={() => navigate({ to: '/login' })}>
+        <Button variant="ghost" type="button" onClick={() => navigate({ to: '/login', search: { next: '/picks' } })}>
           {COPY.signIn}
         </Button>
       </div>
