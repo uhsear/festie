@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import CompareSummary from './CompareSummary';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -74,5 +74,22 @@ describe('CompareSummary', () => {
     expect(screen.getByRole('button', { name: 'Open Bea Set' }).closest('li')).toHaveTextContent('Bea Set: Bob');
     expect(screen.getByText('Together')).toBeInTheDocument();
     expect(screen.getByText(/10:00 PM · You, Bob/)).toBeInTheDocument();
+  });
+
+  it('caps a long together list at 3 and expands on request', () => {
+    const together = Array.from({ length: 5 }, (_, i) => ({ set: set(`s${i}`, `Act ${i}`), startMs: at(12 + i), memberIds: ['p1'] }));
+    render(<CompareSummary columns={columns} freeTogether={[]} split={[]} together={together} timeZone={TZ} />);
+    expect(screen.getAllByRole('button', { name: /^Open Act/ })).toHaveLength(3);
+    const toggle = screen.getByRole('button', { name: 'Show all 5 sets' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(screen.getAllByRole('button', { name: /^Open Act/ })).toHaveLength(5);
+    expect(screen.getByRole('button', { name: 'Show fewer sets' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('shows no disclosure for a short list', () => {
+    const together = [{ set: set('c', 'Cal Set'), startMs: at(22), memberIds: ['p1'] }];
+    render(<CompareSummary columns={columns} freeTogether={[]} split={[]} together={together} timeZone={TZ} />);
+    expect(screen.queryByRole('button', { name: /Show/ })).not.toBeInTheDocument();
   });
 });

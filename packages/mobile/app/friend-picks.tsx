@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, findNodeHandle, View, Text, FlatList, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -70,6 +70,7 @@ export default function FriendPicksScreen() {
   const [userTicks, setUserTicks] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const addHeadingRef = useRef<ComponentRef<typeof Text>>(null);
 
   useEffect(() => {
     if (!ref) return;
@@ -136,6 +137,9 @@ export default function FriendPicksScreen() {
         added += await store.bulkSavePicks(plan.byPriority[priority] ?? [], priority);
       }
       setUserTicks(new Set());
+      // The add bar and checkboxes unmount once nothing is addable; hand screen-reader focus to the section heading.
+      const heading = findNodeHandle(addHeadingRef.current);
+      if (heading) AccessibilityInfo.setAccessibilityFocus(heading);
       haptics.success();
       useUIStore.getState().showToast(`Added ${added} ${added === 1 ? 'pick' : 'picks'} to your plan.`, {
         kind: 'success',
@@ -170,7 +174,7 @@ export default function FriendPicksScreen() {
   // A cold deep link has no back stack, so every dead end offers a way into the app.
   const openFestie = { label: 'Open Festie', onPress: () => router.replace('/(tabs)') };
 
-  const screen = <Stack.Screen options={{ title: "Friend's picks", headerShown: true }} />;
+  const screen = <Stack.Screen options={{ title: 'Friend picks', headerShown: true }} />;
 
   if (!ref) {
     return (
@@ -184,7 +188,7 @@ export default function FriendPicksScreen() {
     return (
       <>
         {screen}
-        <LoadingState label="Loading picks" />
+        <LoadingState label="Loading picks…" />
       </>
     );
   }
@@ -270,6 +274,12 @@ export default function FriendPicksScreen() {
           {`${comparison.counts.both} in common · ${comparison.counts.theirsOnly} only ${username} · ${comparison.counts.mineOnly} only you`}
         </Text>
       ) : null}
+      {canAdd && addableCount > 0 ? (
+        <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          Their Must See picks are ticked. Nothing changes until you tap Add. A pick you already rated higher stays as it
+          is.
+        </Text>
+      ) : null}
       {banner}
       {items.length === 0 ? (
         <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -288,21 +298,19 @@ export default function FriendPicksScreen() {
       ) : null}
       {canAdd ? (
         <View style={styles.addSection}>
-          <Text style={styles.sectionTitle} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
+          <Text
+            ref={addHeadingRef}
+            style={styles.sectionTitle}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            accessibilityRole="header"
+          >
             Add their picks to your plan
           </Text>
           {addableCount === 0 ? (
-            <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityLiveRegion="polite">
               You already have all of their picks.
             </Text>
-          ) : (
-            <>
-              <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                Their Must See picks are ticked. Nothing changes until you tap Add. A pick you already rated higher
-                stays as it is.
-              </Text>
-            </>
-          )}
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -322,7 +330,7 @@ export default function FriendPicksScreen() {
     const stageColor = safeStageColor(row.stageColor ?? undefined, t.colors.text.secondary);
     const stageTextColor = ensureStageTextContrast(stageColor, t.colors.bg.card);
     const marks: { label: string; priority: Priority }[] = [];
-    if (row.theirs) marks.push({ label: 'Them', priority: row.theirs });
+    if (row.theirs) marks.push({ label: username, priority: row.theirs });
     if (row.mine) marks.push({ label: 'You', priority: row.mine });
     return (
       <View style={styles.row}>

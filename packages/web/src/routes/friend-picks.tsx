@@ -62,15 +62,19 @@ function Row({
   row,
   username,
   check,
+  reserveSlot,
 }: {
   row: ComparedSet;
   username: string;
   check?: { ticked: boolean; onToggle: () => void };
+  /** Keeps the checkbox column's width on rows with no box, so times line up. */
+  reserveSlot?: boolean;
 }) {
   const mark = row.bucket === 'both' ? 'Both' : row.bucket === 'theirs' ? `Only ${username}` : 'Only you';
   return (
     <li className="flex flex-col gap-1 py-2 border-b border-border-subtle">
       <div className="flex items-center gap-2 flex-wrap">
+        {!check && reserveSlot && <span className="min-w-11 shrink-0" aria-hidden="true" />}
         {check && (
           <Checkbox
             label={<span className="sr-only">{`${row.artist}, ${row.time}`}</span>}
@@ -92,7 +96,7 @@ function Row({
         <span className="type-meta font-semibold ml-auto">{mark}</span>
       </div>
       <div className="flex gap-3 flex-wrap">
-        <PriorityMark label="Them" priority={row.theirs} />
+        <PriorityMark label={username} priority={row.theirs} />
         <PriorityMark label="You" priority={row.mine} />
       </div>
     </li>
@@ -227,6 +231,8 @@ function FriendPicksInner() {
         added += await store.bulkSavePicks(ids, priority);
       }
       setUserTicks(new Set());
+      // The Add bar and checkboxes unmount once nothing is addable; hand focus to the section heading.
+      document.getElementById('add-heading')?.focus();
       toastUndo(`Added ${plural(added)} to your plan.`, () => {
         void useFestivalStore
           .getState()
@@ -248,6 +254,12 @@ function FriendPicksInner() {
         {mine !== undefined && (
           <p className="type-meta text-text-secondary">
             {`${comparison.counts.both} in common · ${comparison.counts.theirsOnly} only ${username} · ${comparison.counts.mineOnly} only you`}
+          </p>
+        )}
+        {canTick && addableCount > 0 && (
+          <p className="type-meta text-text-secondary mt-1">
+            Their Must See picks are ticked. Nothing changes until you tap Add. A pick you already rated higher stays as
+            it is.
           </p>
         )}
       </header>
@@ -294,7 +306,7 @@ function FriendPicksInner() {
         <p className="text-sm">{`${username} has no picks for ${festivalName} yet.`}</p>
       )}
       {comparison.days.map((day) => (
-        <section key={day.dayIndex} aria-label={day.label}>
+        <section key={day.dayIndex}>
           <h2 className="type-heading mb-1">{day.label}</h2>
           <ul>
             {day.rows.map((row) => (
@@ -302,6 +314,7 @@ function FriendPicksInner() {
                 key={row.setId}
                 row={row}
                 username={username}
+                reserveSlot={canTick}
                 check={canTick && row.addable ? { ticked: ticked.has(row.setId), onToggle: () => toggle(row.setId) } : undefined}
               />
             ))}
@@ -314,16 +327,13 @@ function FriendPicksInner() {
 
       {canTick && (
         <section id="add" className="flex flex-col gap-2">
-          <h2 className="type-heading">Add their picks to your plan</h2>
-          {addableCount === 0 ? (
-            <p className="text-sm">You already have all of their picks.</p>
-          ) : (
-            <>
-              <p className="type-meta text-text-secondary">
-                Their Must See picks are ticked. Nothing changes until you tap Add. A pick you already rated higher stays
-                as it is.
-              </p>
-            </>
+          <h2 id="add-heading" tabIndex={-1} className="type-heading focus-visible:outline-2 focus-visible:outline-accent-aqua">
+            Add their picks to your plan
+          </h2>
+          {addableCount === 0 && (
+            <p role="status" className="text-sm">
+              You already have all of their picks.
+            </p>
           )}
         </section>
       )}

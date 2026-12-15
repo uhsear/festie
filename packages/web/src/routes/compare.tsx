@@ -229,46 +229,55 @@ function CompareViewInner() {
             <EmptyState
               icon={<Users className="w-12 h-12" aria-hidden="true" />}
               title="No picks on this day yet"
-              description="Once you or your crew pick a set, it'll show up here for side-by-side comparison."
+              description="Switch days or have your crew add picks to see the overlap."
+              cta={{ label: 'Refresh', onClick: () => void refresh() }}
             />
           </div>
         ) : (
-          <div
-            className="max-w-6xl mx-auto mt-2 overflow-x-auto"
-            role="region"
-            aria-label="Crew picks by set"
-            tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: keeps this overflow-x-auto table keyboard-scrollable; rule only exempts role=tabpanel
-          >
-            <table className="w-full border-separate border-spacing-0">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-muted">
-                  <th scope="col" className="sticky left-0 top-0 bg-bg-primary z-30 py-2 pr-3 min-w-[132px] sm:min-w-[180px]">
-                    Set
-                  </th>
-                  {columns.map((c) => (
-                    <CompareColumn key={c.profileId} id={c.profileId} name={c.name} isMe={c.isMe} color={c.color} />
+          <>
+            {columns.length > 2 && (
+              <p className="max-w-6xl mx-auto mt-2 text-sm text-text-secondary sm:hidden">
+                Swipe the grid sideways for more members.
+              </p>
+            )}
+            {/* Own scroller on both axes: sticky header cells pin against the nearest scroller, which overflow-x-auto alone made a non-scrolling box. */}
+            <div
+              className="max-w-6xl mx-auto mt-2 overflow-auto max-h-[calc(100dvh-8rem)]"
+              role="region"
+              aria-label="Crew picks by set"
+              tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: keeps this overflow-x-auto table keyboard-scrollable; rule only exempts role=tabpanel
+            >
+              <table className="w-full border-separate border-spacing-0">
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-muted">
+                    <th scope="col" className="sticky left-0 top-0 bg-bg-primary z-30 py-2 pr-3 min-w-[132px] sm:min-w-[180px]">
+                      Set
+                    </th>
+                    {columns.map((c) => (
+                      <CompareColumn key={c.profileId} id={c.profileId} name={c.name} isMe={c.isMe} color={c.color} />
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(({ set, picks, mine, topPriority, pickers }) => (
+                    <CompareRow
+                      key={set.id}
+                      set={set}
+                      mine={mine}
+                      picks={picks}
+                      topPriority={topPriority}
+                      columns={columns.map((c) => ({ id: c.profileId, isMe: c.isMe }))}
+                      stageColor={getStageColor(set.stageId)}
+                      stageName={getStageName(set.stageId) ?? ''}
+                      isConsensus={pickers === columns.length && columns.length > 1}
+                      b2bSeparator={b2bSeparator}
+                      onAdd={handleAdd}
+                    />
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ set, picks, mine, topPriority, pickers }) => (
-                  <CompareRow
-                    key={set.id}
-                    set={set}
-                    mine={mine}
-                    picks={picks}
-                    topPriority={topPriority}
-                    columns={columns.map((c) => ({ id: c.profileId, isMe: c.isMe }))}
-                    stageColor={getStageColor(set.stageId)}
-                    stageName={getStageName(set.stageId) ?? ''}
-                    isConsensus={pickers === columns.length && columns.length > 1}
-                    b2bSeparator={b2bSeparator}
-                    onAdd={handleAdd}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>

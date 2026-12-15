@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, RefreshControl, useWindowDimensions } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  findNodeHandle,
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,6 +51,9 @@ export default function CrewCompareScreen() {
   const router = useRouter();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
+  // Pick cells widen with the user's font scale (capped like the text) so a pill never spills into its neighbour.
+  const { fontScale } = useWindowDimensions();
+  const cellW = Math.round(CELL_W * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
 
   const user = useAuthStore((s) => s.user);
   const { status, crew: activeCrew, festivalName, hasCrews, retry: retryCrew } = useFestivalCrew();
@@ -62,8 +75,23 @@ export default function CrewCompareScreen() {
   const { getDays, getStageColor, getStageName } = useFestival();
 
   const days = useMemo(() => getDays(), [getDays]);
-  // The column headers sit in a sticky row; the grid's horizontal scroll drives them.
-  const headerScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // The column headers sit in a sticky row; the grid's horizontal offset drives them on the native thread, so they never lag the cells.
+  const [scrollX] = useState(() => new Animated.Value(0));
+  const onGridScroll = useMemo(
+    () => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true }),
+    [scrollX],
+  );
+  // The Add cell unmounts once the pick lands; the new pick cell takes screen-reader focus.
+  const pickCellRefs = useRef(new Map<string, ComponentRef<typeof View>>());
+  const pendingFocus = useRef<string | null>(null);
+  useEffect(() => {
+    const key = pendingFocus.current;
+    const node = key ? pickCellRefs.current.get(key) : undefined;
+    if (!key || !node) return;
+    pendingFocus.current = null;
+    const handle = findNodeHandle(node);
+    if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
+  }, [rows]);
 
   // A failed refresh keeps a grid that already loaded; only an empty grid gets the full-screen error.
   useEffect(() => {
@@ -73,8 +101,9 @@ export default function CrewCompareScreen() {
   }, [error]);
 
   const handleAdd = useCallback(
-    (setId: string, artist: string, priority: Parameters<typeof savePick>[2]) => {
+    (setId: string, artist: string, priority: Parameters<typeof savePick>[2], cellKey: string) => {
       if (!festivalId) return;
+      pendingFocus.current = cellKey;
       // The Add cell unmounts once the pick lands, so the toast is what tells the user it worked.
       savePick(festivalId, setId, priority)
         .then(() => {
@@ -82,6 +111,7 @@ export default function CrewCompareScreen() {
           useUIStore.getState().showToast(`Added ${artist} as ${priority ? PRIORITY_LABEL[priority] : 'a pick'}.`, { kind: 'success' });
         })
         .catch((err) => {
+          pendingFocus.current = null;
           useUIStore
             .getState()
             .showToast(mapErrorToUserMessage(err, "Couldn't save your pick. Try again."), { kind: 'error' });
@@ -333,16 +363,10 @@ export default function CrewCompareScreen() {
                 Set
               </Text>
             </View>
-            <ScrollView
-              ref={headerScrollRef}
-              horizontal
-              scrollEnabled={false}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.gridScroll}
-            >
-              <View style={styles.headerRow}>
+            <View style={styles.headerClip}>
+              <Animated.View style={[styles.headerRow, { transform: [{ translateX: Animated.multiply(scrollX, -1) }] }]}>
                 {columns.map((col) => (
-                  <View key={col.profileId} style={styles.colHeader}>
+                  <View key={col.profileId} style={[styles.colHeader, { width: cellW }]}>
                     <Avatar name={col.name} size="xs" />
                     <Text style={styles.colHeaderText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                       {col.isMe ? 'You' : col.name}
@@ -350,8 +374,8 @@ export default function CrewCompareScreen() {
                     <View style={[styles.colBar, { backgroundColor: col.color }]} />
                   </View>
                 ))}
-              </View>
-            </ScrollView>
+              </Animated.View>
+            </View>
           </View>
           <View style={styles.gridWrap}>
             <View style={styles.pinnedColumn}>
@@ -404,12 +428,12 @@ export default function CrewCompareScreen() {
                 );
               })}
             </View>
-            <ScrollView
+            <Animated.ScrollView
               horizontal
               showsHorizontalScrollIndicator
               contentContainerStyle={styles.gridScroll}
               scrollEventThrottle={16}
-              onScroll={(e) => headerScrollRef.current?.scrollTo({ x: e.nativeEvent.contentOffset.x, animated: false })}
+              onScroll={onGridScroll}
             >
               <View>
                 {rows.map(({ set, picks, topPriority }) => (
@@ -421,8 +445,8 @@ export default function CrewCompareScreen() {
                         return (
                           <TouchableOpacity
                             key={col.profileId}
-                            style={[styles.cell, styles.addCell, { height: rowHeight }]}
-                            onPress={() => handleAdd(set.id, artist, topPriority)}
+                            style={[styles.cell, styles.addCell, { width: cellW, height: rowHeight }]}
+                            onPress={() => handleAdd(set.id, artist, topPriority, `${set.id}:${col.profileId}`)}
                             activeOpacity={0.7}
                             accessibilityRole="button"
                             accessibilityLabel={`Add ${artist} as ${PRIORITY_LABEL[topPriority]}`}
@@ -437,7 +461,12 @@ export default function CrewCompareScreen() {
                       return (
                         <View
                           key={col.profileId}
-                          style={styles.cell}
+                          ref={(node) => {
+                            const key = `${set.id}:${col.profileId}`;
+                            if (node && p) pickCellRefs.current.set(key, node);
+                            else pickCellRefs.current.delete(key);
+                          }}
+                          style={[styles.cell, { width: cellW }]}
                           // Empty cells are not swipe stops: the row label already lists who picked.
                           accessible={!!p}
                           importantForAccessibility={p ? 'yes' : 'no-hide-descendants'}
@@ -473,6 +502,7 @@ export default function CrewCompareScreen() {
                               />
                               <Text
                                 style={[styles.pillText, p === 'must' && { color: t.colors.text.primary }]}
+                                numberOfLines={1}
                                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                               >
                                 {PRIORITY_LABEL[p]}
@@ -493,7 +523,7 @@ export default function CrewCompareScreen() {
                   </View>
                 ))}
               </View>
-            </ScrollView>
+            </Animated.ScrollView>
           </View>
         </ScrollView>
       )}
@@ -617,6 +647,10 @@ const useStyles = makeStyles((t) => ({
   },
   cornerPad: {
     marginLeft: t.spacing[4],
+  },
+  headerClip: {
+    flex: 1,
+    overflow: 'hidden',
   },
   headerRow: {
     flexDirection: 'row',

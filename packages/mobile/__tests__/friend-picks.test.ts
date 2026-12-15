@@ -45,3 +45,21 @@ describe('friend picks design sweep round 2', () => {
     expect(screen).toContain('has no picks for');
   });
 });
+
+describe('friend picks design sweep round 5', () => {
+  it('hands focus to the add heading after a successful add', () => {
+    expect(screen).toContain('AccessibilityInfo.setAccessibilityFocus');
+    expect(screen).toContain('addHeadingRef');
+  });
+  it('explains the pre-ticked picks in the header, before the list', () => {
+    const header = screen.slice(screen.indexOf('const header ='), screen.indexOf('const footer ='));
+    expect(header).toContain('Their Must See picks are ticked');
+    expect(screen.slice(screen.indexOf('const footer ='), screen.indexOf('const renderItem'))).not.toContain('Their Must See');
+  });
+  it('names the friend in the row marks and matches the web copy', () => {
+    expect(screen).toContain('label: username');
+    expect(screen).not.toContain("label: 'Them'");
+    expect(screen).toContain('label="Loading picks…"');
+    expect(screen).toContain("title: 'Friend picks'");
+  });
+});
