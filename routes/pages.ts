@@ -7,7 +7,7 @@ import path from 'path';
 
 import sharp from 'sharp';
 
-import { festivalDateRange, renderFestivalNotFoundPage, renderFestivalPage } from '../lib/festival-page.js';
+import { festivalDateRange, festivalEnded, renderFestivalErrorPage, renderFestivalNotFoundPage, renderFestivalPage } from '../lib/festival-page.js';
 import { buildFestivalOgSvg } from '../lib/helpers/share-og-image.js';
 import { renderInviteJoinPage, renderInviteErrorPage, renderInviteIcs, INVITE_ERROR_MESSAGES } from '../lib/invite-pages.js';
 import { loadInvitePreview } from '../lib/invite-preview.js';
@@ -41,7 +41,7 @@ export default function createPageRoutes(deps: RouteDeps) {
     const origin = requestOrigin(req);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=60');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'");
     // The URL carries a join code, so keep invite pages out of search results.
     res.setHeader('X-Robots-Tag', 'noindex');
     try {
@@ -85,7 +85,7 @@ export default function createPageRoutes(deps: RouteDeps) {
     }
   });
 
-  // The festival behind a public slug: published and not archived, else null.
+  // The festival behind a public slug: published (archived ones too, they render the ended page), else null.
   // Never look up by id first: getFestivalById alone also returns drafts.
   async function loadPublicFestival(slug: string) {
     if (!isFestivalSlug(slug)) return null;
@@ -99,7 +99,7 @@ export default function createPageRoutes(deps: RouteDeps) {
     const slug = String(req.params.slug || '');
     const origin = config.PUBLIC_ORIGIN || `${req.protocol}://${req.get('host')}`;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'");
     res.setHeader('X-Robots-Tag', 'noindex');
     try {
       const festival = await loadPublicFestival(slug);
@@ -112,7 +112,7 @@ export default function createPageRoutes(deps: RouteDeps) {
     } catch (error: any) {
       log.error('festival page failed', { error: error.message, slug });
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(500).send(renderFestivalNotFoundPage(origin));
+      return res.status(500).send(renderFestivalErrorPage(slug));
     }
   });
 
@@ -129,7 +129,8 @@ export default function createPageRoutes(deps: RouteDeps) {
       const festival = await loadPublicFestival(slug);
       // Crawlers need no HTML error page.
       if (!festival) return res.status(404).end();
-      const version = String(festival.updatedAt ?? '');
+      const ended = festivalEnded(festival);
+      const version = `${festival.updatedAt ?? ''}|${ended ? 'ended' : 'live'}`;
       const cached = ogCache.get(slug);
       let png = cached && cached.expires > Date.now() && cached.version === version ? cached.png : undefined;
       if (!png) {
@@ -141,6 +142,7 @@ export default function createPageRoutes(deps: RouteDeps) {
           setCount: days.reduce((sum: number, day: any) => sum + (day?.sets?.length || 0), 0),
           stageCount: (festival.stages || []).length,
           announcedCount: actsDayCoverage(festival).actsTotal,
+          ended,
         });
         png = await sharp(Buffer.from(svg)).png().toBuffer();
         ogCache.delete(slug);

@@ -209,7 +209,7 @@ describe('share routes (public surface)', { skip, concurrency: 1 }, () => {
     assert.ok(order[0]! < order[1]! && order[1]! < order[2]!, `expected 20:00, 23:30, 01:00 order, got ${order}`);
   });
 
-  test('share HTML sets restrictive CSP (no scripts, frame-ancestors none)', async () => {
+  test('share HTML sets restrictive CSP (same-origin scripts only, frame-ancestors none)', async () => {
     if (!createFestivalPlanner) return;
     const server = (await startServer())!;
     servers.push(server);

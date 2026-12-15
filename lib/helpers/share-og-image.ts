@@ -43,8 +43,21 @@ function truncate(value: string, max: number) {
   return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
 }
 
-const text = (x: number, y: number, size: number, fill: string, value: string, weight = 400, anchor = 'start') =>
-  `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="sans-serif" font-size="${size}" font-weight="${weight}" fill="${fill}">${escapeHtml(value)}</text>`;
+const text = (x: number, y: number, size: number, fill: string, value: string, weight = 400, anchor = 'start', squeezeTo?: number) =>
+  `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="sans-serif" font-size="${size}" font-weight="${weight}" fill="${fill}"${squeezeTo ? ` textLength="${squeezeTo}" lengthAdjust="spacingAndGlyphs"` : ''}>${escapeHtml(value)}</text>`;
+
+/** Room for text between the margins. */
+const USABLE_WIDTH = OG_WIDTH - 2 * MARGIN;
+
+/**
+ * The width to squeeze `value` into when a rough bold-sans estimate says it would run past the
+ * margins, else undefined. Capitals and wide glyphs count heavier than lower case.
+ * shortcut: an estimate, not a measurement (no font file on the server); bundle a font to measure.
+ */
+function fitWidth(value: string, size: number): number | undefined {
+  const em = [...value].reduce((sum, ch) => sum + (/[A-Z0-9WM@%&]|[^\u0020-\u024f]/.test(ch) ? 0.76 : ch === ' ' ? 0.3 : 0.58), 0);
+  return em * size > USABLE_WIDTH ? USABLE_WIDTH : undefined;
+}
 
 /** Horizontal lockup (the Trail F mark, then "ESTIE") from the shared path data, drawn `height` px tall. */
 const lockup = (x: number, y: number, height: number) =>
@@ -90,7 +103,7 @@ export function buildShareOgSvg(input: ShareOgInput): string {
   });
   if (input.total === 0) lines.push(text(MARGIN, 296, 40, colors.text.secondary, 'No picks yet', 500));
   lines.push(
-    text(MARGIN, 592, 26, colors.text.secondary, input.total === 0 ? 'Picks to come' : `${plural(input.total, 'set')} · ${input.must} Must See`),
+    text(MARGIN, 592, 26, colors.text.secondary, input.total === 0 ? 'Picks to come' : `${plural(input.total, 'set')}${input.must > 0 ? ` · ${input.must} Must See` : ''}`),
   );
   if (input.location) lines.push(text(OG_WIDTH - MARGIN, 592, 26, colors.text.secondary, truncate(input.location, 40), 400, 'end'));
 
@@ -105,6 +118,8 @@ interface FestivalOgInput {
   stageCount: number;
   /** Announced acts with no sets yet. With zero sets the image counts these instead of "0 sets". */
   announcedCount?: number;
+  /** The festival is archived or past its last day. */
+  ended?: boolean;
 }
 
 /**
@@ -117,18 +132,23 @@ export function buildFestivalOgSvg(input: FestivalOgInput): string {
   const lines = [
     `<rect x="0" y="0" width="${OG_WIDTH}" height="${BAND_HEIGHT}" fill="${posterBand(input.festivalName).colour}"/>`,
     lockup(MARGIN, 76, 56),
-    text(MARGIN, 280, headlineSize(festivalName), colors.text.primary, festivalName, 700),
+    text(MARGIN, 280, headlineSize(festivalName), colors.text.primary, festivalName, 700, 'start', fitWidth(festivalName, headlineSize(festivalName))),
   ];
-  if (input.dateRange) lines.push(text(MARGIN, 366, 52, colors.accent.aqua, input.dateRange, 700));
+  // Aqua marks a live festival; an ended one reads in the secondary colour and says so below.
+  if (input.dateRange) {
+    const dateLine = truncate(input.dateRange, 30);
+    lines.push(text(MARGIN, 366, 52, input.ended ? colors.text.secondary : colors.accent.aqua, dateLine, 700, 'start', fitWidth(dateLine, 52)));
+  }
   const stages = plural(input.stageCount, 'stage');
   const stagesPart = input.stageCount > 0 ? ` · ${stages}` : '';
   const announced = input.setCount === 0 ? (input.announcedCount ?? 0) : 0;
-  const summary =
+  const counts =
     announced > 0
       ? `${plural(announced, 'act')} announced${stagesPart}`
       : input.setCount === 0
-        ? `Lineup to come${stagesPart}`
+        ? `${input.ended ? 'No lineup recorded' : 'Lineup to come'}${stagesPart}`
         : `${plural(input.setCount, 'set')}${stagesPart}`;
+  const summary = input.ended ? `Ended · ${counts}` : counts;
   lines.push(text(MARGIN, 440, 38, colors.text.primary, summary, 500));
   if (input.location) lines.push(text(MARGIN, 592, 28, colors.text.secondary, truncate(input.location, 48)));
   return svgDocument(lines);

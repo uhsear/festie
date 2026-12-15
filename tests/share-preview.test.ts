@@ -353,3 +353,43 @@ describe('pickOgArtists', () => {
     assert.deepEqual(pickOgArtists(festival, { s1: 'must' }, 'x'), ['A x B']);
   });
 });
+
+describe('share page: round 4 sparse data and errors', () => {
+  test('counts only picks whose set still exists, and shows the empty state when none do', async () => {
+    const stale = { 'set-a': 'must', 'gone-1': 'must', 'gone-2': 'want-to-see' };
+    const res = await request(await buildApp({ picks: stale })).get('/s/tok123');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('1 Must</span>'));
+    assert.ok(res.text.includes('0 Want</span>'));
+    assert.ok(res.text.includes('content="1 Must See, 0 Want to See, 0 Maybe - 1 total pick"'));
+
+    const none = await request(await buildApp({ picks: { 'gone-1': 'must' } })).get('/s/tok123');
+    assert.ok(none.text.includes('No picks saved yet.'));
+    assert.ok(none.text.includes('0 total picks'));
+  });
+
+  test('allows same-origin scripts and loads the theme script', async () => {
+    const res = await request(await buildApp()).get('/s/tok123');
+    assert.match(res.headers['content-security-policy']!, /script-src 'self'/);
+    assert.ok(res.text.includes('<script src="/page-theme.js"></script>'));
+  });
+
+  test('answers an unexpected failure with the HTML error page, not JSON', async () => {
+    const deps: any = makeDeps();
+    deps.stores.shareLinks.findProfileId = mock.fn(async () => { throw new Error('db down'); });
+    const { default: createShareRoutes } = await import('../routes/share.js');
+    const app = express();
+    app.use('/s', createShareRoutes(deps));
+    const res = await request(app).get('/s/tok123');
+    assert.equal(res.status, 500);
+    assert.match(res.headers['content-type']!, /text\/html/);
+    assert.ok(res.text.includes('We cannot load this schedule'));
+    assert.ok(!res.text.startsWith('{'));
+  });
+
+  test('OG card drops the Must clause when nothing is a Must pick', () => {
+    const svg = buildShareOgSvg({ username: 'sam', festivalName: 'Fest', location: '', artists: [], total: 3, must: 0 });
+    assert.ok(svg.includes('>3 sets<'));
+    assert.ok(!svg.includes('Must See'));
+  });
+});

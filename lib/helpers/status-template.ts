@@ -27,6 +27,7 @@ export function renderStatusPage(data: any) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Festie - Admin Status</title>
   ${headSnippet}
+  <script src="/page-theme.js"></script>
   <style${nonceAttr}>
     ${designCss}
     ${brandCss}

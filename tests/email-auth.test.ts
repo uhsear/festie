@@ -182,7 +182,7 @@ describe('email-auth: verify-email', { concurrency: 1 }, () => {
     servers.push(server);
     const res = await server.request.get('/api/v1/auth/verify-email?token=not-hex');
     assert.equal(res.status, 400);
-    assert.match(res.text, /Invalid verification link/);
+    assert.match(res.text, /This verification link is not valid\. Sign in to Festie/);
     assert.match(res.text, /Link not valid/);
     assert.match(res.text, /href="\/"/);
     // The result page is built from lib/design-css.ts: tokens, the lockup, the pill CTA and a danger icon.
@@ -669,7 +669,7 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     assert.equal(res.status, 200);
     assert.match(res.text, /<form method="post" action="\/api\/v1\/auth\/unsubscribe\?token=[^"]+&amp;from=page">/);
     assert.match(res.text, /Turn off Festie lineup, crew and Wrap messages\?/);
-    assert.match(res.text, /<a href="\/account">Keep them<\/a>/);
+    assert.match(res.text, /<a class="keep" href="\/account">Keep them<\/a>/);
     assert.doesNotMatch(res.text, /You are unsubscribed/);
     assert.equal(await prefs(userId), undefined, 'no prefs row was written');
   });

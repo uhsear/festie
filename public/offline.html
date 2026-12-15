@@ -11,6 +11,7 @@
 <meta name="theme-color" content="#f4f4f7" media="(prefers-color-scheme: light)">
 <title>Offline — Festie</title>
 <link rel="manifest" href="/manifest.webmanifest">
+<script src="/page-theme.js"></script>
 <style>
 /* design-css:begin */
 :root { color-scheme: dark light; --ds-bg: #0a0a0a; --ds-card: rgba(26, 26, 26, 0.65); --ds-border: rgba(255, 255, 255, 0.06); --ds-text: #eaeaf2; --ds-text-secondary: #9999bb; --ds-text-muted: #8787a8; --ds-trail-mid: #9999bb; --ds-trail-old: #6c6c90; --ds-danger: #f87171; --ds-accent: #00e8d0; --ds-accent-ink: #0a0a0a; }
@@ -45,8 +46,6 @@ p{color:var(--ds-text-secondary);margin:0 0 1.5rem;font-size:.95rem}
 .ds-cta{min-width:120px;transition:transform .15s ease,opacity .15s ease}
 .ds-cta:hover{opacity:.9}
 .ds-cta:active{transform:scale(.97)}
-#still-offline{display:none;color:var(--ds-text);font-size:.95rem;margin:1rem 0 0}
-#still-offline:target{display:block}
 @media(prefers-reduced-motion:reduce){.ds-cta{transition:none}}
 </style>
 </head>
@@ -60,9 +59,8 @@ p{color:var(--ds-text-secondary);margin:0 0 1.5rem;font-size:.95rem}
 <h1>You're offline</h1>
 <p>We couldn't reach Festie. Once you're back online, the app will load your schedule automatically.</p>
 <!-- A plain link: the CSP (script-src-attr none) blocks an inline onclick handler.
-     The changed query forces a real reload; if it lands here again, #still-offline:target shows the notice. -->
-<a class="ds-cta" href="?retry=1#still-offline">Retry</a>
-<p id="still-offline" role="status">Still offline. Try again when you have a signal.</p>
+     It opens the app, so a restored connection loads it and a dead one shows the browser's own offline page. -->
+<a class="ds-cta" href="/?retry=1">Retry</a>
 </main>
 </body>
 </html>
