@@ -63,9 +63,9 @@ export default function AccountDisplayNameSection() {
   const trimmed = value.trim();
 
   const validate = (): string | null => {
-    if (!trimmed) return 'Enter a display name.';
+    if (!trimmed) return ACCOUNT_COPY.displayNameRequired;
     if (trimmed.length > MAX_LEN) return ACCOUNT_COPY.displayNameTooLong;
-    if (trimmed === currentName) return 'That is already your display name.';
+    if (trimmed === currentName) return ACCOUNT_COPY.displayNameUnchanged;
     const markup = displayNameError(trimmed);
     if (markup) return markup;
     return null;
@@ -184,6 +184,7 @@ export default function AccountDisplayNameSection() {
             disabled={offlineMode}
             accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
           />
+          {offlineMode ? <Text style={styles.rowHint}>{ACCOUNT_COPY.offlineHint}</Text> : null}
         </View>
       ) : null}
     </View>

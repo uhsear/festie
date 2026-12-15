@@ -22,11 +22,13 @@ import AppPressable, { type AppPressableProps } from './AppPressable';
  *   - ghost     — borderless muted text
  *   - danger    — coralStrong fill + white text
  *   - utility   — bordered input-bg tonal button (e.g. "Use my location")
+ *   - dangerOutline — coral ring + danger text, for an action that only opens a confirm
+ *     dialog; the filled coral button stays for SOS and the confirm inside the dialog
  */
-type ButtonVariant = SharedButtonVariant;
+type ButtonVariant = SharedButtonVariant | 'dangerOutline';
 type ButtonSize = 'md' | 'sm';
 
-interface ButtonProps extends Omit<AppPressableProps, 'style'> {
+export interface ButtonProps extends Omit<AppPressableProps, 'style'> {
   label: string;
   onPress?: (e: GestureResponderEvent) => void;
   variant?: ButtonVariant;
@@ -78,7 +80,7 @@ export default function Button({
         size === 'sm' && styles.sizeSm,
         icon && !loading && (size === 'sm' ? styles.iconPadSm : styles.iconPad),
         VARIANT_CONTAINER[variant](styles),
-        isDisabled && variant !== 'ghost' && styles.disabled,
+        isDisabled && variant !== 'ghost' && (variant === 'dangerOutline' ? styles.disabledOutline : styles.disabled),
         style,
       ]}
       onPress={onPress}
@@ -120,6 +122,7 @@ const VARIANT_CONTAINER: Record<ButtonVariant, (s: Styles) => Styles[keyof Style
   ghost: (s) => s.ghost,
   danger: (s) => s.danger,
   utility: (s) => s.utility,
+  dangerOutline: (s) => s.dangerOutline,
 };
 
 const VARIANT_TEXT: Record<ButtonVariant, (s: Styles) => Styles[keyof Styles]> = {
@@ -128,6 +131,7 @@ const VARIANT_TEXT: Record<ButtonVariant, (s: Styles) => Styles[keyof Styles]> =
   ghost: (s) => s.labelGhost,
   danger: (s) => s.labelDanger,
   utility: (s) => s.labelUtility,
+  dangerOutline: (s) => s.labelDangerOutline,
 };
 
 // Aqua is a light fill on Stage and a dark one on Daylight; pick the ink that clears AA on it.
@@ -139,6 +143,7 @@ const ICON_COLOR: Record<ButtonVariant, (t: Tokens) => string> = {
   ghost: (t) => t.colors.text.secondary,
   danger: (t) => t.colors.text.onAccent,
   utility: (t) => t.colors.accent.aqua,
+  dangerOutline: (t) => t.colors.text.danger,
 };
 
 const useStyles = makeStyles((t) => ({
@@ -185,6 +190,10 @@ const useStyles = makeStyles((t) => ({
   danger: {
     backgroundColor: t.colors.accent.coralStrong,
   },
+  dangerOutline: {
+    borderWidth: 1,
+    borderColor: t.colors.ring.coral,
+  },
   utility: {
     borderWidth: 1,
     borderColor: t.colors.border.default,
@@ -194,6 +203,9 @@ const useStyles = makeStyles((t) => ({
   // so a dimmed primary does not mint a third teal.
   disabled: {
     backgroundColor: t.colors.bg.disabled,
+    borderColor: t.colors.border.default,
+  },
+  disabledOutline: {
     borderColor: t.colors.border.default,
   },
   labelDisabled: {
@@ -223,6 +235,9 @@ const useStyles = makeStyles((t) => ({
   },
   labelDanger: {
     color: t.colors.text.onAccent,
+  },
+  labelDangerOutline: {
+    color: t.colors.text.danger,
   },
   labelUtility: {
     color: t.colors.text.primary,

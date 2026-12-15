@@ -144,6 +144,10 @@ export default function DangerZone() {
               if ((providerOnly || deletePassword) && !deleting) handleDelete();
             }}
           >
+            <div className="rounded-xl border border-accent-coral/40 p-3">
+              <p className="text-sm font-semibold text-text-danger">{ACCOUNT_COPY.deletedAfter30Days}</p>
+              <p className="text-sm text-text-muted">{ACCOUNT_COPY.deleteConfirmBody}</p>
+            </div>
             {handover.length > 0 && (
               <div className="space-y-2">
                 <h4 className="text-sm font-semibold text-text-primary">{crewCopy.deleteOwnedTitle}</h4>

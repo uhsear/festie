@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, Image } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
+import { AVATAR_SIZE_PX } from '@festie/shared/constants';
 import { durationCelebration } from '@festie/shared/tokens';
 import { avatarInk, getAvatarColor, getInitials, normalizeIdentityName } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 
-/** Avatar diameters (px) -- mirror the web Avatar's sizes; lg is the Account identity card. */
-const SIZE_PX = { xxs: 16, xs: 24, sm: 32, md: 40, lg: 56 } as const;
+/** Avatar diameters (px), shared with the web Avatar; lg is the Account identity card. */
+const SIZE_PX = AVATAR_SIZE_PX;
 
 /** Status dot diameter per avatar size. */
 const DOT_PX = { xxs: 4, xs: 6, sm: 8, md: 10, lg: 14 } as const;

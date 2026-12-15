@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiClientError } from '@festie/shared/services/api';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { ACCOUNT_COPY } from '@festie/shared/constants';
 import PasswordSection from './PasswordSection';
 
 // --- Mocks ---
@@ -206,6 +207,7 @@ describe('PasswordSection', () => {
     await user.type(screen.getByLabelText(/New password/), 'newpass123');
     await user.type(screen.getByLabelText('Confirm new password'), 'newpass123');
     expect(screen.getByText('Update password').closest('button')).toBeDisabled();
+    expect(screen.getByText(ACCOUNT_COPY.offlineHint)).toBeInTheDocument();
   });
 
   it('shows warning toast and does not call API when new password is under 8 chars', async () => {

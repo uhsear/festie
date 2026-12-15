@@ -18,9 +18,11 @@ describe('design sweep r6 mobile controls', () => {
     expect(src).toContain('const submitBlocked');
   });
   it('DangerOutlineButton cannot be overridden by caller state and names itself while busy', () => {
-    const src = norm('components/DangerOutlineButton.tsx');
-    expect(src.indexOf('{...rest}')).toBeLessThan(src.indexOf('disabled={off}'));
+    expect(norm('components/DangerOutlineButton.tsx')).toContain('variant="dangerOutline"');
+    const src = norm('components/Button.tsx');
+    expect(src.indexOf('{...rest}')).toBeLessThan(src.indexOf('accessibilityRole="button"'));
     expect(src).toContain('loadingLabel ?? label');
+    expect(src).toContain("dangerOutline: (s) => s.labelDangerOutline");
   });
   it('TouchableOpacity is linted, and the legacy list only names files that still import it', () => {
     expect(read('eslint.config.js')).toContain("importNames: ['TouchableOpacity']");
