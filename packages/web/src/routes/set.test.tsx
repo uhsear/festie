@@ -7,6 +7,7 @@ const mockNavigate = vi.fn();
 const mockToast = vi.fn();
 const mockSetDetailSet = vi.fn();
 const mockApiGet = vi.fn();
+const params = { setId: 's1' };
 const festivalState = {
   festivals: [{ id: 'f1' }],
   sets: [] as Array<{ id: string }>,
@@ -19,7 +20,7 @@ const festivalState = {
 };
 
 vi.mock('@tanstack/react-router', () => ({
-  useParams: () => ({ setId: 's1' }),
+  useParams: () => params,
   useNavigate: () => mockNavigate,
 }));
 vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: mockToast }) }));
@@ -43,6 +44,7 @@ vi.mock('../components/ui/skeletons/CardsSkeleton', () => ({ default: () => null
 describe('SetDeepLink', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    params.setId = 's1';
     festivalState.sets = [];
     festivalState.currentFestival = null;
     festivalState.days = [];
@@ -69,6 +71,19 @@ describe('SetDeepLink', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/', replace: true }));
     expect(mockSetDetailSet).toHaveBeenCalledWith({ id: 's1' });
+  });
+
+  it('resolves a new set id after a failure on the previous one', async () => {
+    mockApiGet.mockRejectedValueOnce({ isNetworkError: true, status: 0 });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { rerender } = render(<SetDeepLink />);
+    expect(await screen.findByText(/You're offline/)).toBeInTheDocument();
+
+    festivalState.sets = [{ id: 's2' }];
+    params.setId = 's2';
+    rerender(<SetDeepLink />);
+    await waitFor(() => expect(mockSetDetailSet).toHaveBeenCalledWith({ id: 's2' }));
+    expect(screen.queryByText(/You're offline/)).not.toBeInTheDocument();
   });
 
   it('offers a retry, and does not call the set gone, on a 5xx', async () => {

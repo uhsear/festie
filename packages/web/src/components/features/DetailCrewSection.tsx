@@ -107,7 +107,7 @@ export default function DetailCrewSection({ title, others, crewNotes, total, can
 
       {crewNotes.length > 0 && (
         <div className="border-t border-glass-border py-2">
-          <SectionLabel as="h3" className="text-accent-aqua">{SET_SHEET_COPY.crewNotes}</SectionLabel>
+          <SectionLabel as="h3">{SET_SHEET_COPY.crewNotes}</SectionLabel>
           {crewNotes.map((cn) => (
             <div key={cn.profileId} className="py-1 text-[length:var(--font-size-14)] break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
               <strong className="text-text-secondary">{cn.name + ': '}</strong>

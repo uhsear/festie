@@ -2,9 +2,12 @@ import { useId, useState } from 'react';
 import { Bell, StickyNote } from 'lucide-react';
 import { useFestivalReadOnly, type NoteSaveStatus } from '@festie/shared/hooks';
 import { NOTE_MAX_LENGTH, reminderNoteSummary } from '@festie/shared/utils';
+import { SET_SHEET_COPY } from '@festie/shared/constants';
 import Button from '../ui/Button';
 import DetailReminderPicker from './DetailReminderPicker';
-import { NoteStatusLine } from './DetailNotesSection';
+import { cn } from '../../lib/utils';
+import Textarea from '../ui/Textarea';
+import { NoteStatusLine, READ_ONLY_FIELD } from './DetailNotesSection';
 import SectionLabel from './SectionLabel';
 
 interface Props {
@@ -68,16 +71,18 @@ export default function DetailReminderNotePanel({
             <SectionLabel as="label" htmlFor={`${panelId}-note`} className="block">
               Your note
             </SectionLabel>
-            <textarea
+            <Textarea
               id={`${panelId}-note`}
-              placeholder='Private note, e.g. "meet at the rail"'
-              className="w-full min-h-[80px] resize-y text-sm p-3 rounded-sm bg-bg-input border border-border-input text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+              placeholder={readOnly ? undefined : 'Private note, e.g. "meet at the rail"'}
+              aria-describedby={readOnly ? `${panelId}-note-readonly` : undefined}
+              className={cn('min-h-[80px] resize-y', readOnly && READ_ONLY_FIELD)}
               value={personalNote}
               maxLength={NOTE_MAX_LENGTH}
               readOnly={readOnly}
               onFocus={onExpand}
               onChange={(e) => onPersonalChange(e.target.value)}
             />
+            {readOnly && <span id={`${panelId}-note-readonly`} className="sr-only">{SET_SHEET_COPY.readOnlyNote}</span>}
             <NoteStatusLine status={personalStatus} onRetry={onRetryPersonal} />
           </div>
         </div>

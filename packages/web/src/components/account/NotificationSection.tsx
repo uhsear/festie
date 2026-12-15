@@ -284,7 +284,7 @@ function PushSubsection({ push }: { push: PushState }) {
   const handleEnablePush = async () => {
     if (!push.isSupported) {
       if (push.unsupportedReason === 'ios-needs-install') {
-        toast('Add Festie to your Home Screen first. iOS needs the installed PWA to allow notifications.', 'info');
+        toast('Add Festie to your Home Screen first. iPhone only allows notifications for installed apps.', 'info');
       } else {
         toast(NOTIFICATION_TOPIC_COPY.pushUnsupported, 'error');
       }
@@ -463,9 +463,15 @@ function PrefsSubsection({ push }: { push: PushState }) {
         <SkeletonRows count={4} />
       ) : !loaded && error ? (
         // The server's real values never arrived; default switches would show settings the user never chose.
-        <Button variant="secondary" size="sm" onClick={() => loadPrefs().catch((err) => console.warn('Notification prefs load failed', err))}>
-          Try again
-        </Button>
+        <>
+          {/* The reason comes first, then the control that fixes it. */}
+          <p role="alert" className="text-xs text-[var(--color-text-danger)] mb-2">
+            {error}
+          </p>
+          <Button variant="secondary" size="sm" className="min-h-11" onClick={() => loadPrefs().catch((err) => console.warn('Notification prefs load failed', err))}>
+            Try again
+          </Button>
+        </>
       ) : (
         <>
           {offlineMode ? <p className="text-xs text-text-muted mb-1">{NOTIFICATION_TOPIC_COPY.updateFailedOffline}</p> : null}
@@ -508,7 +514,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
           ))}
           <div className="flex items-center justify-between gap-3 py-2">
             <span className="block text-sm text-text-primary">SOS from your crew</span>
-            <span className="text-xs text-text-muted">{push.subscribed ? 'Always on' : 'Needs notifications on in this browser'}</span>
+            <span className="text-xs text-text-muted">{push.checking ? '' : push.subscribed ? 'Always on' : 'Needs notifications on in this browser'}</span>
           </div>
           <Toggle
             label="Quiet hours"
@@ -522,12 +528,6 @@ function PrefsSubsection({ push }: { push: PushState }) {
           {quietOn ? <QuietHoursEditor start={win.start} end={win.end} disabled={offlineMode} /> : null}
         </>
       )}
-      {/* A failed save is toasted by usePrefsUpdater; the inline line is only for a load that never arrived. */}
-      {!loaded && error ? (
-        <p role="alert" className="text-xs text-[var(--color-text-danger)] mt-2">
-          {error}
-        </p>
-      ) : null}
       {loaded ? <FestivalTopicsSubsection key={topicsAttempt} onRetry={() => setTopicsAttempt((n) => n + 1)} /> : null}
     </div>
   );
