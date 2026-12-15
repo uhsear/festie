@@ -27,11 +27,13 @@ interface Props {
   showMemory?: boolean;
   /** Print the caption under the meter. A list prints it once for the page and passes false. */
   showCaption?: boolean;
+  /** The artist, when a list shows many rows, so each group names its row. */
+  name?: string;
 }
 
 const MEMORY_MAX = 140;
 
-export default function RatingButtons({ setId, festivalId, compact = false, onRated, showMemory = true, showCaption = true }: Props) {
+export default function RatingButtons({ setId, festivalId, compact = false, onRated, showMemory = true, showCaption = true, name }: Props) {
   const { toast, toastError } = useToast();
   const qc = useQueryClient();
   const { select } = useHaptics();
@@ -127,7 +129,7 @@ export default function RatingButtons({ setId, festivalId, compact = false, onRa
       <div
         className="flex items-start justify-center gap-2"
         role="group"
-        aria-label="Rate this set"
+        aria-label={name ? `Rate ${name}` : 'Rate this set'}
       >
         {RATINGS.map((r) => {
           const active = current === r.n;

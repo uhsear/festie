@@ -53,3 +53,10 @@ describe('FestivalLoadError', () => {
     expect(state.selectFestival).not.toHaveBeenCalled();
   });
 });
+
+describe('FestivalLoadError heading level', () => {
+  it('renders an h1 when the page has no other heading', () => {
+    render(<FestivalLoadError headingLevel={1} />);
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+  });
+});
