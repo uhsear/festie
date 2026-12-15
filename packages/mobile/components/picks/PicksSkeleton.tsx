@@ -11,7 +11,7 @@ export default function PicksSkeleton() {
   const t = useTokens();
   const styles = useStyles();
   return (
-    <View style={styles.listContent} accessibilityRole="progressbar" accessibilityLabel="Loading your picks">
+    <View style={styles.listContent} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading your picks">
       <Skeleton width="40%" height={20} radius={t.radii.xs} style={styles.skeletonDay} />
       {[0, 1, 2, 3].map((i) => (
         <View key={i} style={styles.skeletonCard}>

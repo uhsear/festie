@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { crewWrapShareText, gridShareText, nativeSharePayload, withLink, wrapCardShareText } from './shareText';
+import { crewWrapShareText, gridShareText, picksShareText, nativeSharePayload, withLink, wrapCardShareText } from './shareText';
+
+describe('picksShareText', () => {
+  it('names the festival', () => {
+    expect(picksShareText('Fest')).toBe('My Fest picks on Festie');
+  });
+});
 
 describe('gridShareText', () => {
   it('pluralises and names the picks', () => {
@@ -7,7 +13,11 @@ describe('gridShareText', () => {
     expect(gridShareText('Fest', 1, 3)).toBe('My Fest picks 🎪\n1 pick · 3 stages');
   });
   it('skips the pick count when there are no picks', () => {
-    expect(gridShareText('Fest', 0, 2)).toBe('My Fest picks 🎪\n2 stages');
+    expect(gridShareText('Fest', 0, 2)).toBe('My Fest schedule 🎪\n2 stages');
+  });
+  it('leaves out a zero stage count', () => {
+    expect(gridShareText('Fest', 4, 0)).toBe('My Fest picks 🎪\n4 picks');
+    expect(gridShareText('Fest', 0, 0)).toBe('My Fest schedule 🎪');
   });
 });
 

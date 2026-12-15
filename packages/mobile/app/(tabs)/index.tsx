@@ -683,7 +683,7 @@ export default function TimelineScreen() {
   const errorScheduleState = (
     <LoadErrorState
       title={COPY.grid.scheduleErrorTitle}
-      message={scheduleLoadError ?? ''}
+      message={scheduleLoadError || undefined}
       action={{
         label: COPY.festivalLoad.retry,
         onPress: () => {

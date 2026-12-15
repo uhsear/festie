@@ -59,7 +59,7 @@ export default function CrewInviteBar({ inviteCode, crewId, crewName, isOwner, e
     const nav = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
     if (typeof nav.share === 'function') {
       try {
-        await nav.share({ title: `Join ${crewName} on Festie`, text: inviteShareMessage(crewName), url });
+        await nav.share({ text: inviteShareMessage(crewName), url });
         return;
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;

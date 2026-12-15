@@ -151,7 +151,7 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
   if (dedupedActivity.length === 0) {
     if (loadState === 'loading') {
       return (
-        <View style={styles.container} accessibilityRole="progressbar" accessibilityLabel="Loading activity">
+        <View style={styles.container} accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessibilityLabel="Loading activity">
           <Skeleton card height={56} />
           <Skeleton card height={56} />
           <Skeleton card height={56} />

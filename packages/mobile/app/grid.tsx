@@ -1047,7 +1047,7 @@ const useStyles = makeStyles((t: Tokens) => ({
   hourLabel: {
     position: 'absolute',
     right: t.spacing[2],
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
   headerRow: {
@@ -1140,7 +1140,7 @@ const useStyles = makeStyles((t: Tokens) => ({
     color: t.colors.text.primary,
   },
   cellTime: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.secondary,
   },
   overlapBadge: {

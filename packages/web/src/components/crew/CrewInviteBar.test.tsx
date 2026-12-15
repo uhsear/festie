@@ -90,7 +90,6 @@ describe('CrewInviteBar', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Share invite link' }));
     expect(share).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: 'Join Sunset Squad on Festie',
         text: expect.stringContaining('Sunset Squad'),
         url: expect.stringContaining('/join/K7XQ2M'),
       }),

@@ -16,6 +16,7 @@ import EmptyState from '../EmptyState';
 import { useRef, type RefObject } from 'react';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { useStyles } from './styles';
+import LiveText from '../LiveText';
 
 interface CrewNoCrewViewProps {
   error: string | null;
@@ -73,20 +74,15 @@ export default function CrewNoCrewView({
 
       {/* Leaving the only crew lands here, so its notice must show here too. */}
       {notice ? (
-        <Text style={styles.notice} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        <LiveText kind="status" style={styles.notice} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {notice}
-        </Text>
+        </LiveText>
       ) : null}
 
       {error ? (
-        <Text
-          style={styles.error}
-          accessibilityRole="alert"
-          accessibilityLiveRegion="assertive"
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-        >
+        <LiveText style={styles.error} accessibilityLiveRegion="assertive" maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {error}
-        </Text>
+        </LiveText>
       ) : null}
 
       <CreateCrewForm autoFocus={pendingStart === 'create'} />
@@ -113,14 +109,9 @@ export default function CrewNoCrewView({
           accessibilityLabel="Join with code"
         />
         {joinError ? (
-          <Text
-            style={styles.error}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-          >
+          <LiveText style={styles.error} accessibilityLiveRegion="assertive" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {joinError}
-          </Text>
+          </LiveText>
         ) : null}
         <Button label="Join with code" variant="secondary" onPress={handleJoin} disabled={!inviteCode.trim()} />
       </View>

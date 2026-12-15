@@ -46,7 +46,7 @@ import {
   spotifyAttributionFor,
 } from '@festie/shared/utils';
 import { mapErrorToUserMessage } from '@festie/shared/services';
-import { COPY, clashCount } from '@festie/shared/constants';
+import { COPY, SHARE_FAILED_COPY, clashCount } from '@festie/shared/constants';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useHaptics } from '../../hooks/useHaptics';
@@ -611,7 +611,9 @@ export default function PicksScreen() {
   const handleShareListenList = useCallback(() => {
     if (!currentFestival) return;
     haptics.tap();
-    Share.share({ message: listenListText(currentFestival.name, listenList) }).catch(() => {});
+    Share.share({ message: listenListText(currentFestival.name, listenList) }).catch(() =>
+      useUIStore.getState().showToast(SHARE_FAILED_COPY, { kind: 'error' }),
+    );
   }, [currentFestival, listenList, haptics]);
 
   const listenSection =

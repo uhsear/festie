@@ -400,7 +400,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
   },
   optionLabel: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.primary,
     textAlign: 'center',
     minHeight: 16,

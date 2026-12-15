@@ -19,10 +19,16 @@ export function nativeSharePayload(text: string, url: string, isIos: boolean): {
   return isIos ? { message: text, url } : { message: withLink(text, url) };
 }
 
-/** The viewer's grid: festival name, their pick count when they have picks, and the stage count. */
+/** The one sentence every picks share starts from. */
+export function picksShareText(festivalName: string): string {
+  return `My ${festivalName} picks on Festie`;
+}
+
+/** The viewer's grid: festival name, then the pick and stage counts. A count of 0 is left out. */
 export function gridShareText(festivalName: string, pickCount: number, stageCount: number): string {
-  const counts = [pickCount > 0 ? pluralize(pickCount, 'pick') : null, pluralize(stageCount, 'stage')];
-  return `My ${festivalName} picks 🎪\n${counts.filter(Boolean).join(' · ')}`;
+  const counts = [pickCount > 0 ? pluralize(pickCount, 'pick') : null, stageCount > 0 ? pluralize(stageCount, 'stage') : null].filter(Boolean);
+  const title = `My ${festivalName} ${pickCount > 0 ? 'picks' : 'schedule'} 🎪`;
+  return counts.length > 0 ? `${title}\n${counts.join(' · ')}` : title;
 }
 
 /** One personal Festival Wrap card. Only an all-caps kicker is sentence-cased, so a mixed-case name survives. */

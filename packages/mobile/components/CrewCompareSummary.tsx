@@ -59,7 +59,7 @@ export default function CrewCompareSummary({ columns, freeTogether, split, toget
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.key} accessibilityLabel="Crew colour key">
+      <View style={styles.key} accessible accessibilityLabel={`Crew colour key: ${columns.map((c) => (c.isMe ? "You" : c.name)).join(", ")}`}>
         {columns.map((col) => (
           <View key={col.profileId} style={styles.keyItem}>
             <View style={[styles.dot, { backgroundColor: col.color }]} importantForAccessibility="no" />

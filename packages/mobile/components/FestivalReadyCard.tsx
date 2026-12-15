@@ -58,6 +58,7 @@ export default function FestivalReadyCard({ ready }: Props) {
 
       <View
         style={styles.barTrack}
+        accessible
         accessibilityRole="progressbar"
         accessibilityLabel={progressLabel}
         accessibilityValue={{ min: 0, max: total, now: doneCount }}
@@ -102,7 +103,7 @@ export default function FestivalReadyCard({ ready }: Props) {
               {body}
             </AppPressable>
           ) : (
-            <View key={item.key} style={styles.row} accessibilityLabel={item.a11y}>
+            <View key={item.key} style={styles.row} accessible accessibilityLabel={item.a11y}>
               {body}
             </View>
           );

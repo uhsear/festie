@@ -17,6 +17,7 @@ import Avatar from './Avatar';
 import Button from './Button';
 import CreateCrewForm from './CreateCrewForm';
 import SheetShell from './SheetShell';
+import LiveText from './LiveText';
 
 type Mode = 'list' | 'create' | 'join';
 
@@ -154,9 +155,9 @@ export default function CrewSwitcherSheet({ visible, onClose, initialMode = 'lis
             6-character code, or paste the invite link
           </Text>
           {codeError ? (
-            <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            <LiveText style={styles.error} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {codeError}
-            </Text>
+            </LiveText>
           ) : null}
           <Button label="Join" onPress={join} disabled={!code.trim()} />
           <Button label="Back" variant="ghost" onPress={() => setMode('list')} />

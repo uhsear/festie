@@ -244,8 +244,11 @@ export function meetingPointKind(type: string) {
 /** The calendar subscription link is a bearer link: web and mobile show the same warning. */
 export const CALENDAR_LINK_COPY = {
   privacy: 'Anyone with this calendar link can see your picks. If it leaks, reset your links in More.',
-  shareMessage: 'My Festie picks',
+  shareMessage: (festivalName: string) => `Add my ${festivalName} picks to your calendar`,
 } as const;
+
+/** One failure line for every share sheet that throws. A dismissed sheet is not a failure. */
+export const SHARE_FAILED_COPY = "Couldn't share that. Try again.";
 
 /** Share a festival's public page (T50), shared by the web picker and the mobile festival card. */
 export const FESTIVAL_SHARE_COPY = {

@@ -10,6 +10,7 @@ import type { InvitePreview } from '@festie/shared/types';
 import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
 import InviteCard from '../../components/InviteCard';
+import LiveText from '../../components/LiveText';
 import DisplayWords from '../../components/DisplayWords';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { useHaptics } from '../../hooks/useHaptics';
@@ -152,9 +153,7 @@ export default function JoinInviteScreen() {
         ) : null}
 
         {error ? (
-          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            {error}
-          </Text>
+          <LiveText style={styles.error}>{error}</LiveText>
         ) : null}
 
         {inviteUsable && user ? (
@@ -191,7 +190,33 @@ export default function JoinInviteScreen() {
           />
         ) : null}
 
-        {inviteUsable && !user ? (
+        {inviteUsable && !user && full ? (
+          <>
+            <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              This crew is full. Ask the owner for room, or create an account to plan on your own.
+            </Text>
+            <Button
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              label="Create account"
+              onPress={() => {
+                setPendingInvite(null);
+                router.push('/(auth)/register');
+              }}
+            />
+            <Button
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              label="Sign in"
+              variant="secondary"
+              onPress={() => {
+                setPendingInvite(null);
+                router.push('/(auth)/login');
+              }}
+              style={styles.secondary}
+            />
+          </>
+        ) : null}
+
+        {inviteUsable && !user && !full ? (
           <>
             <Button
               maxFontSizeMultiplier={MAX_FONT_SCALE}

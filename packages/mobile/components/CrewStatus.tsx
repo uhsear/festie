@@ -500,6 +500,7 @@ export default function CrewStatus({ crewId, currentUserId }: CrewStatusProps) {
         // C3 — nobody has shared a status: a compact roster beats an empty block.
         <View
           style={styles.emptyRow}
+          accessible
           accessibilityRole="text"
           accessibilityLabel={`No one has shared a status yet, ${members.length} member${members.length === 1 ? '' : 's'}`}
         >
@@ -670,7 +671,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.ring.aqua,
   },
   sendHint: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
     textAlign: 'center',
   },
@@ -746,7 +747,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.secondary,
   },
   staleness: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
   lastSeenRow: {
@@ -756,12 +757,12 @@ const useStyles = makeStyles((t) => ({
     minHeight: 44, // WCAG 2.5.5 / Apple HIG tap target for the open-in-maps affordance
   },
   lastSeenText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.accent.aqua,
     flexShrink: 1,
   },
   clearText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
 }));

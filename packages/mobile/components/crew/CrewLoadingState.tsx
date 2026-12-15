@@ -22,7 +22,7 @@ export default function CrewLoadingState({
     <ScreenHeader title="Crew" icon="people" />
     <View
       style={[styles.crewChrome, tabletInset]}
-      accessibilityRole="progressbar"
+      accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }}
       accessibilityLabel="Loading your crews"
     >
       <Skeleton height={44} radius={t.radii.default} />

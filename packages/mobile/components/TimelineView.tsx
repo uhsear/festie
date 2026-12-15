@@ -645,6 +645,7 @@ export default function TimelineView({
         {nextPickLabel ? (
           <View
             style={styles.countdownRow}
+            accessible
             accessibilityRole="text"
             accessibilityLabel={COPY.scheduleLabels.upNextA11y(nextPickLabel.eta, nextPickLabel.name)}
           >
@@ -714,7 +715,7 @@ export default function TimelineView({
             })}
           </View>
         ) : (
-          <View style={styles.dotsRow} accessibilityRole="text" accessibilityLabel={COPY.scheduleLabels.stagePosition(activePage + 1, visibleStages.length)}>
+          <View style={styles.dotsRow} accessible accessibilityRole="text" accessibilityLabel={COPY.scheduleLabels.stagePosition(activePage + 1, visibleStages.length)}>
             <Text style={styles.pageLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {activePage + 1} / {visibleStages.length}
             </Text>
@@ -753,7 +754,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
   },
   hintText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
   countdownRow: {
@@ -763,18 +764,18 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
   },
   countdownText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.secondary,
     flexShrink: 1,
   },
   // Re-spread at the heavier weight so the proper font cut loads (a bare
   // fontWeight over the weighted base family fake-bolds and clips on Android).
   countdownEta: {
-    ...typeStyle('micro', 700),
+    ...typeStyle('caption', 700),
     color: t.colors.accent.coral,
   },
   countdownName: {
-    ...typeStyle('micro', 600),
+    ...typeStyle('caption', 600),
     color: t.colors.text.primary,
   },
   carouselList: {
@@ -858,7 +859,7 @@ const useStyles = makeStyles((t) => ({
     paddingLeft: t.spacing[1],
   },
   timeLabel: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.muted,
   },
   setBlock: {
@@ -892,11 +893,11 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text.muted,
   },
   clashText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption'),
     color: t.colors.text.secondary,
   },
   clashMinutes: {
-    ...typeStyle('micro', 700),
+    ...typeStyle('caption', 700),
     color: t.colors.clash.mark,
   },
   titleRow: {

@@ -4,10 +4,10 @@
 import { useEffect, useState } from 'react';
 import { Text, ScrollView, Share, Linking, Platform } from 'react-native';
 import { router } from 'expo-router';
-import { useFestivalDataStore, useAuthStore } from '@festie/shared/stores';
+import { useFestivalDataStore, useAuthStore, useUIStore } from '@festie/shared/stores';
 import { fetchShareLink, mapErrorToUserMessage } from '@festie/shared/services';
-import { nativeSharePayload } from '@festie/shared/utils';
-import { COPY, GUEST_PROMPT_COPY } from '@festie/shared/constants';
+import { nativeSharePayload, picksShareText } from '@festie/shared/utils';
+import { COPY, GUEST_PROMPT_COPY, SHARE_FAILED_COPY } from '@festie/shared/constants';
 import { setReturnTo } from '../lib/returnTo';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
@@ -131,7 +131,9 @@ export default function PlanLinkPanel() {
             label="Share"
             icon="share-outline"
             onPress={() =>
-              void Share.share(nativeSharePayload(`My ${festival.name} picks on Festie`, view.url, Platform.OS === 'ios'))
+              void Share.share(nativeSharePayload(picksShareText(festival.name), view.url, Platform.OS === 'ios')).catch(() =>
+                useUIStore.getState().showToast(SHARE_FAILED_COPY, { kind: 'error' }),
+              )
             }
           />
           <Button label="Open" icon="open-outline" variant="secondary" onPress={() => void Linking.openURL(view.url)} />
