@@ -39,7 +39,6 @@
     "components/FestivalList.tsx",
     "components/FirstRunIntro.tsx",
     "components/OfflineReadinessCard.tsx",
-    "components/OfflineStatusChip.tsx",
     "components/OtherDayMatches.tsx",
     "components/PhaseHomeActions.tsx",
     "components/ScheduleResultsRow.tsx",

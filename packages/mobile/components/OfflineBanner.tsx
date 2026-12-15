@@ -34,7 +34,11 @@ async function retryItems(items: FailedSyncItem[]): Promise<void> {
     'info',
   );
   try {
-    for (const item of items) await offlineQueue.retryFailed(item);
+    for (const item of items) {
+      // Dismissed while an earlier row was re-queuing: the user discarded it, so do not bring it back.
+      if (!useUIStore.getState().failedSync.some((f) => f.clientId === item.clientId)) continue;
+      await offlineQueue.retryFailed(item);
+    }
   } catch (e) {
     Sentry.captureException(e);
     toast("Couldn't queue the retry. It stays in the list. Try again.", 'error');
@@ -187,6 +191,14 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
   };
 
   const failedText = failedBarText(failedCount, offlineMode, pendingSync);
+  // Count-free words for screen readers, so a drain of N writes is not N announcements. They change only with the state.
+  const stateText = showFailed
+    ? `${failedCount} change${failedCount === 1 ? '' : 's'} couldn't sync`
+    : showOffline
+      ? "You're offline. Changes send when you reconnect."
+      : showSyncing
+        ? 'Syncing changes…'
+        : SOCKET_DOWN_COPY;
   const barText = showFailed
     ? failedText
     : showOffline
@@ -196,16 +208,16 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
         : SOCKET_DOWN_COPY;
   // accessibilityLiveRegion is Android-only; VoiceOver is told when the bar appears or its words change.
   useEffect(() => {
-    if (active && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(barText);
-  }, [active, barText]);
+    if (active && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(stateText);
+  }, [active, stateText]);
 
   // Offline or syncing ended with nothing failed: the bar vanishes silently, so confirm it in words.
   const waiting = showOffline || showSyncing;
   const wasWaiting = useRef(false);
   useEffect(() => {
     if (wasWaiting.current && !waiting && !showFailed) {
+      // The toast announces itself on iOS, so no explicit announcement here.
       toast(offlineQueue.SYNC_RECOVERED_COPY, 'info');
-      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(offlineQueue.SYNC_RECOVERED_COPY);
     }
     wasWaiting.current = waiting;
   }, [waiting, showFailed]);
@@ -219,7 +231,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
           onPress={() => setSheetOpen(true)}
           accessibilityRole="button"
           accessibilityLiveRegion="polite"
-          accessibilityLabel={`${failedText}. Review`}
+          accessibilityLabel={`${stateText}. Review`}
         >
           <Ionicons name="warning" size={t.iconSize.compact} color={t.colors.bg.primary} />
           <Text style={styles.text}>
@@ -235,6 +247,8 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
       return (
         <View
           style={[styles.statusRow, { paddingTop: insets.top }]}
+          accessible
+          accessibilityLabel={stateText}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
@@ -256,6 +270,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
       return (
         <View
           style={[styles.banner, styles.bannerSyncing, { paddingTop: insets.top, minHeight: insets.top + 44 }]}
+          accessibilityLabel={stateText}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
@@ -308,8 +323,8 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
                   disabled={retrying}
                   style={[styles.retryBtn, retrying && styles.disabledBtn]}
                   accessibilityRole="button"
-                  accessibilityState={{ disabled: retrying }}
-                  accessibilityLabel={`Retry ${item.label}`}
+                  accessibilityState={{ disabled: retrying, busy: retryingIds.has(item.clientId) }}
+                  accessibilityLabel={`${retryingIds.has(item.clientId) ? 'Retrying' : 'Retry'} ${item.label}`}
                 >
                   <Text style={styles.retryText}>{retryingIds.has(item.clientId) ? 'Retrying…' : 'Retry'}</Text>
                 </AppPressable>
@@ -331,8 +346,10 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
         <View style={styles.sheetFooter}>
           <AppPressable
             onPress={confirmDismissAll}
-            style={styles.dismissBtn}
+            disabled={retrying}
+            style={[styles.dismissBtn, retrying && styles.disabledBtn]}
             accessibilityRole="button"
+            accessibilityState={{ disabled: retrying }}
             accessibilityLabel="Dismiss all"
           >
             <Text style={styles.dismissText}>Dismiss all</Text>
@@ -342,8 +359,8 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
             disabled={retrying}
             style={[styles.retryBtn, retrying && styles.disabledBtn]}
             accessibilityRole="button"
-            accessibilityState={{ disabled: retrying }}
-            accessibilityLabel="Retry all"
+            accessibilityState={{ disabled: retrying, busy: retryingAll }}
+            accessibilityLabel={retryingAll ? 'Retrying all' : 'Retry all'}
           >
             <Text style={styles.retryText}>{retryingAll ? 'Retrying…' : 'Retry all'}</Text>
           </AppPressable>

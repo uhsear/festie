@@ -267,6 +267,27 @@ describe('useOfflineQueue — localStorage fallback', () => {
     expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toHaveLength(0);
   });
 
+  it('reports busy to a drain that finds one already running', async () => {
+    const { result } = renderHook(() => useOfflineQueue());
+    await act(async () => {
+      await result.current.queueMutation({ clientId: 'busy-1', type: 'api', url: '/crews/abc/polls', method: 'POST', body: {} });
+    });
+    let release: (v: unknown) => void = () => {};
+    const slow = vi.fn(() => new Promise((res) => (release = res)));
+    let first: Promise<unknown> = Promise.resolve();
+    let second: unknown;
+    await act(async () => {
+      first = result.current.processQueue(slow);
+      await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 20));
+      second = await result.current.processQueue(vi.fn());
+      release({ ok: true });
+      await first;
+    });
+    expect(second).toEqual({ busy: true, deferredUntil: null });
+    expect(await first).toEqual({ busy: false, deferredUntil: null });
+  });
+
   it('draining twice does NOT re-send a successfully replayed entry', async () => {
     const { result } = renderHook(() => useOfflineQueue());
 

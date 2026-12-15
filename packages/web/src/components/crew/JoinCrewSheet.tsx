@@ -14,6 +14,8 @@ import Button from '../ui/Button';
 interface JoinCrewSheetProps {
   code: string | null;
   onClose: () => void;
+  /** The control that started the join flow, refocused on close when the prompt that led here is gone. */
+  returnFocusTo?: () => HTMLElement | null;
 }
 
 /**
@@ -21,7 +23,7 @@ interface JoinCrewSheetProps {
  * Join tap. Opens while `code` is set; reached by ?joinCrew= links and the
  * join-by-code prompt on /crew.
  */
-export default function JoinCrewSheet({ code, onClose }: JoinCrewSheetProps) {
+export default function JoinCrewSheet({ code, onClose, returnFocusTo }: JoinCrewSheetProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { status, preview } = useInvitePreview(code);
@@ -96,6 +98,7 @@ export default function JoinCrewSheet({ code, onClose }: JoinCrewSheetProps) {
               className="flex-1"
               disabled={full || checking}
               isLoading={busy}
+              loadingLabel="Joining…"
               onClick={handleJoin}
             >
               {full ? 'Crew is full' : 'Join crew'}
@@ -109,13 +112,13 @@ export default function JoinCrewSheet({ code, onClose }: JoinCrewSheetProps) {
   // A centred dialog on desktop like the SOS, QR and confirm dialogs; a draggable bottom sheet on phones.
   if (isDesktop) {
     return (
-      <Dialog open={!!code} onOpenChange={onOpenChange} title={title} description={lines?.stateLine}>
+      <Dialog open={!!code} onOpenChange={onOpenChange} title={title} description={lines?.stateLine} returnFocusTo={returnFocusTo}>
         {body}
       </Dialog>
     );
   }
   return (
-    <Sheet open={!!code} onOpenChange={onOpenChange} title={title} description={lines?.stateLine}>
+    <Sheet open={!!code} onOpenChange={onOpenChange} title={title} description={lines?.stateLine} returnFocusTo={returnFocusTo}>
       {body}
     </Sheet>
   );

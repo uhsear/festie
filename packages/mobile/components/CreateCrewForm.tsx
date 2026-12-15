@@ -3,7 +3,8 @@ import { Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { useCreateCrew } from '@festie/shared/hooks';
 import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import type { Crew } from '@festie/shared/types';
-import { crewCapState, crewCopy, crewFestivalChoices, festivalLabel } from '@festie/shared/utils';
+import { canCreateCrew, crewCapState, crewCopy, crewFestivalChoices, festivalLabel, isFestivalArchived } from '@festie/shared/utils';
+import { ARCHIVE_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
@@ -52,7 +53,8 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
   const chosen = choices.find((f) => f.id === pickedId) ?? choices[0];
   const cap = crewCapState(crews, chosen?.id);
   const trimmed = name.trim();
-  const canSubmit = !!chosen && !cap.atCap && !!trimmed && !busy;
+  const archived = isFestivalArchived(chosen);
+  const canSubmit = canCreateCrew(chosen, cap, trimmed) && !busy;
 
 
   const submit = async () => {
@@ -125,6 +127,11 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
       <Text style={styles.helper} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {crewCopy.createHelper}
       </Text>
+      {archived ? (
+        <LiveText kind="status" style={styles.helper} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {ARCHIVE_COPY.readOnly}
+        </LiveText>
+      ) : null}
       {error ? (
         <LiveText style={styles.warn} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {error}

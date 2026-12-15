@@ -26,6 +26,7 @@ import Button from '../ui/Button';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
 import Switch from '../ui/Switch';
 import { Card } from '../ui/Card';
+import Select from '../ui/Select';
 
 function Toggle({
   label,
@@ -491,7 +492,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
                     <span className="block text-sm text-text-primary">{NOTIFICATION_TOPIC_COPY.mustSeeTitle}</span>
                     <span className="block text-xs text-text-muted">{NOTIFICATION_TOPIC_COPY.mustSeeHint}</span>
                   </label>
-                  <select
+                  <Select
                     id="must-see-reminder"
                     value={prefs.mustSeeReminderMinutes ?? ''}
                     disabled={offlineMode}
@@ -500,14 +501,14 @@ function PrefsSubsection({ push }: { push: PushState }) {
                         mustSeeReminderMinutes: e.target.value === '' ? null : (Number(e.target.value) as MustSeeMinutes),
                       })
                     }
-                    className="min-h-11 px-2 rounded border border-border-input focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua bg-bg-card text-sm text-text-primary disabled:opacity-60"
+                    className="w-auto px-2 disabled:opacity-60"
                   >
                     {MUST_SEE_REMINDER_OPTIONS.map((v) => (
                       <option key={v ?? 'off'} value={v ?? ''}>
                         {mustSeeOptionLabel(v)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               ) : null}
             </div>

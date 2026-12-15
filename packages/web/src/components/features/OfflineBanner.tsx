@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CloudOff } from 'lucide-react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { SYNC_RECOVERED_COPY, syncNowCopy } from '@festie/shared/services';
+import type { DrainResult } from '@festie/shared/services';
 import { failedBarText, offlineBarText } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
@@ -43,15 +44,16 @@ export default function OfflineBanner() {
     setFlushing(true);
     const before = useUIStore.getState().pendingSync;
     let failed = false;
+    let result: DrainResult | null = null;
     try {
-      await queue?.processQueue();
+      result = (await queue?.processQueue()) ?? null;
     } catch {
       failed = true;
     } finally {
       setFlushing(false);
     }
     if (failed || useUIStore.getState().pendingSync >= before) {
-      toast(syncNowCopy(null), 'info', 5000);
+      toast(syncNowCopy(result), 'info', 5000);
     }
   };
 
@@ -85,19 +87,25 @@ export default function OfflineBanner() {
   const showRecovered = recovered && !active;
   let tone = '';
   let message = '';
+  // Count-free words for the live region, so a drain of N writes is not N announcements. They change only with the state.
+  let spoken = '';
   if (showRecovered) {
     tone = 'bg-bg-secondary border-b border-border text-text-secondary';
     message = SYNC_RECOVERED_COPY;
+    spoken = SYNC_RECOVERED_COPY;
   } else if (showFailed) {
     tone = 'bg-delivery-failed border-b border-delivery-failed/60 text-[var(--text-on-light-accent)]';
     // Offline too: keep that state and the waiting count, or Retry looks like it should work.
     message = failedBarText(failedCount, offlineMode, pendingSync);
+    spoken = `${failedCount} change${failedCount === 1 ? '' : 's'} couldn't sync. Review them.`;
   } else if (showOffline) {
     tone = 'bg-bg-secondary border-b border-border text-text-secondary';
     message = offlineBarText(pendingSync);
+    spoken = 'No connection. Changes send when you reconnect.';
   } else if (showSyncing) {
     tone = 'bg-accent-aqua/90 border-b border-accent-aqua/20 text-[var(--text-on-light-accent)]';
     message = `Syncing ${pendingSync} pending change${pendingSync === 1 ? '' : 's'}…`;
+    spoken = 'Syncing changes…';
   }
 
   return (
@@ -121,7 +129,8 @@ export default function OfflineBanner() {
           ) : (
             <div aria-hidden="true" className="w-2 h-2 rounded-full bg-bg-primary animate-pulse motion-reduce:animate-none flex-shrink-0" />
           )}
-          <span className="font-medium text-sm">{message}</span>
+          <span className="font-medium text-sm" aria-hidden="true">{message}</span>
+          <span className="sr-only">{spoken}</span>
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -137,9 +146,9 @@ export default function OfflineBanner() {
           {!showFailed && showSyncing && (
             <button
               onClick={() => void handleFlush()}
-              disabled={flushing}
+              aria-disabled={flushing}
               aria-busy={flushing}
-              className="text-xs font-bold text-inherit px-2 py-1 rounded bg-bg-primary/10 hover:bg-bg-primary/20 min-h-[44px] disabled:opacity-60"
+              className="text-xs font-bold text-inherit px-2 py-1 rounded bg-bg-primary/10 hover:bg-bg-primary/20 min-h-[44px] aria-disabled:opacity-60"
             >
               {flushing ? 'Syncing…' : 'Sync now'}
             </button>

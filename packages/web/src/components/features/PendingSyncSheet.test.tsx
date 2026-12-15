@@ -235,7 +235,12 @@ describe('PendingSyncSheet', () => {
     setStoreState([item({ clientId: 'a', label: 'Add poll' }), item({ clientId: 'b', label: 'Add note' })]);
     renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, queue);
     await user.click(screen.getByRole('button', { name: 'Retry Add poll' }));
-    expect(screen.getByRole('button', { name: 'Retry Add poll' })).toHaveTextContent('Retrying…');
+    const busy = screen.getByRole('button', { name: 'Retrying Add poll' });
+    expect(busy).toHaveTextContent('Retrying…');
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    // One of two rows: the footer must not claim every change is retrying.
+    expect(screen.getByRole('button', { name: 'Retry all' })).toHaveTextContent('Retry all');
+    expect(screen.getByRole('button', { name: 'Dismiss all' })).toHaveAttribute('aria-disabled', 'true');
     const other = screen.getByRole('button', { name: 'Retry Add note' });
     expect(other).toHaveTextContent('Retry');
     expect(other).not.toHaveTextContent('Retrying');

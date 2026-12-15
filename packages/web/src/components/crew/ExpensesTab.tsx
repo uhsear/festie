@@ -46,9 +46,9 @@ import PaymentsList from './PaymentsList';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { DollarSign, Plus } from 'lucide-react';
 import SegmentedTablist from '@/components/ui/SegmentedTablist';
-import { inputBase } from '../../lib/styles';
 import { invalidateCrewMoney } from '../../lib/queryPersist';
 import { useRevealForm } from '../../hooks/useRevealForm';
+import Select from '../ui/Select';
 
 type RawExpense = CrewExpense;
 
@@ -394,19 +394,19 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
           <label htmlFor="expense-currency" className="block text-xs text-text-muted uppercase tracking-wide">
             Currency
           </label>
-          <select
+          <Select
             id="expense-currency"
             value={currency}
             disabled={changeCurrency.isPending}
             onChange={(e) => changeCurrency.mutate(e.target.value)}
-            className={cn(inputBase, 'min-h-11')}
+            className="min-h-11"
           >
             {[currency, ...CREW_CURRENCIES.filter((c) => c !== currency)].map((code) => (
               <option key={code} value={code}>
                 {code}
               </option>
             ))}
-          </select>
+          </Select>
           <p className="text-xs text-text-secondary">Changing the currency does not convert amounts.</p>
         </div>
       )}

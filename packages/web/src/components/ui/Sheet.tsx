@@ -26,6 +26,8 @@ interface SheetProps {
   onCloseClick?: () => void;
   /** Extra classes on the sheet panel, for example a desktop layout. */
   className?: string;
+  /** Where focus lands on close when the opener is gone. Defaults to the page's main region. */
+  returnFocusTo?: () => HTMLElement | null;
 }
 
 /**
@@ -43,8 +45,9 @@ export default function Sheet({
   modal = true,
   onCloseClick,
   className,
+  returnFocusTo,
 }: SheetProps) {
-  const returnFocus = useReturnFocus(mainRegion);
+  const returnFocus = useReturnFocus(returnFocusTo ?? mainRegion);
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible modal={modal}>
       <Drawer.Portal>
@@ -75,7 +78,8 @@ export default function Sheet({
           {/* Drag handle: visual affordance, vaul does the physics. Hidden on desktop. */}
           <div aria-hidden="true" className="mx-auto -mt-2 mb-2 h-1.5 w-12 rounded-full bg-text-muted/30 flex-shrink-0 lg:hidden" />
 
-          <div className="flex items-start justify-between gap-3">
+          {/* Sticky so Close stays in view when the body scrolls. */}
+          <div className="sticky top-0 z-10 -mx-5 flex items-start justify-between gap-3 bg-inherit px-5 pb-2">
             <div className="flex items-center gap-3 min-w-0">
               {icon}
               <div className="min-w-0">

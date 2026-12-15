@@ -9,6 +9,8 @@ interface DialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
+  /** Id for the description, so a field inside the dialog can reference it with aria-describedby. */
+  descriptionId?: string;
   /** Keep the description for screen readers only. */
   hideDescription?: boolean;
   /** Icon shown before the title. */
@@ -17,6 +19,8 @@ interface DialogProps {
   closeDisabled?: boolean;
   /** A two-pane dialog: wide from md up, still full width on a phone. */
   wide?: boolean;
+  /** Where focus lands on close when the opener is gone. */
+  returnFocusTo?: () => HTMLElement | null;
   children: ReactNode;
 }
 
@@ -32,13 +36,15 @@ export default function Dialog({
   onOpenChange,
   title,
   description,
+  descriptionId,
   hideDescription = false,
   icon,
   closeDisabled = false,
   wide = false,
+  returnFocusTo,
   children,
 }: DialogProps) {
-  const returnFocus = useReturnFocus();
+  const returnFocus = useReturnFocus(returnFocusTo);
   const contentRef = useRef<HTMLDivElement>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={(o) => { if (o || !closeDisabled) onOpenChange(o); }}>
@@ -59,7 +65,8 @@ export default function Dialog({
           className={`fixed left-1/2 top-1/2 z-[var(--z-modal)] w-[92vw] ${wide ? 'max-w-sm md:max-w-3xl' : 'max-w-sm'} max-h-[90dvh] overflow-y-auto -translate-x-1/2 -translate-y-1/2
                      rounded-2xl bg-bg-secondary [:root[data-theme=daylight]_&]:bg-bg-card border border-border-light shadow-2xl p-5 space-y-4 dialog-content`}
         >
-          <div className="flex items-start justify-between gap-3">
+          {/* Sticky so Close stays in view when the body scrolls (long lists, 200% zoom, landscape phones). */}
+          <div className="sticky top-0 z-10 -mx-5 -mt-5 flex items-start justify-between gap-3 bg-inherit px-5 pb-2 pt-5">
             <div className="min-w-0">
               <RadixDialog.Title
                 className={`break-words text-base font-bold text-text-primary${icon ? ' flex items-center gap-2' : ''}`}
@@ -68,7 +75,7 @@ export default function Dialog({
                 {title}
               </RadixDialog.Title>
               {description && (
-                <RadixDialog.Description className={hideDescription ? 'sr-only' : 'mt-1 break-words text-sm text-text-secondary'}>
+                <RadixDialog.Description id={descriptionId} className={hideDescription ? 'sr-only' : 'mt-1 break-words text-sm text-text-secondary'}>
                   {description}
                 </RadixDialog.Description>
               )}

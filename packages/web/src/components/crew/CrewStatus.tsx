@@ -43,6 +43,7 @@ import {
   LifeBuoy,
 } from 'lucide-react';
 import { inputBase } from '../../lib/styles';
+import Select from '../ui/Select';
 
 interface Props {
   crewId: string;
@@ -364,8 +365,8 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
           {/* ETA target: a meeting point. Coordless points still work (manual ETA). */}
           <label className="block text-xs text-text-secondary">
             Heading to
-            <select
-              className={`${inputBase} min-h-11 mt-1`}
+            <Select
+              className="mt-1"
               value={targetId}
               onChange={(e) => setTargetId(e.target.value)}
               aria-label="Target meeting point"
@@ -377,7 +378,7 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
                   {typeof m.latitude === 'number' && typeof m.longitude === 'number' ? ' (pinned)' : ''}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
 
           <div className="flex items-center gap-2">

@@ -453,16 +453,16 @@ export default function LockscreenPanel({ initialMode, lead }: { initialMode: Lo
 
       <label className="flex items-center gap-2 text-sm text-text-secondary">
         Phone size
-        <select
+        <Select
           value={presetId}
           onChange={(e) => setPresetId(e.target.value)}
-          className="min-h-11 min-w-0 rounded-xl border border-border-input bg-bg-card px-2 text-sm text-text-primary"
+          className="min-w-0 w-auto px-2"
         >
           <option value="auto">{`This phone${deviceEstimated ? ' (estimated)' : ''} (${device.width} × ${device.height})`}</option>
           {LOCKSCREEN_PRESETS.map((p) => (
             <option key={p.id} value={p.id}>{`${p.label} (${p.width} × ${p.height})`}</option>
           ))}
-        </select>
+        </Select>
       </label>
 
       {isIos && <p className="text-xs text-text-muted">{HINT_IOS}</p>}

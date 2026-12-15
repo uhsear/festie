@@ -20,11 +20,11 @@ import { useCrewDaysIndex } from '@festie/shared/hooks';
 import { useFestivalStore } from '@festie/shared/stores';
 import { ExpenseIcon } from '../../lib/expenseIcon';
 import { cn } from '@/lib/utils';
-import { inputBase } from '../../lib/styles';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Checkbox from '../ui/Checkbox';
 import IconButton from '../ui/IconButton';
+import Select from '../ui/Select';
 
 interface FormMember {
   userId: string;
@@ -177,13 +177,13 @@ export default function ExpenseForm({
         <label htmlFor="expense-paid-by" className="block text-sm font-medium text-text-primary mb-2">
           Paid by
         </label>
-        <select
+        <Select
           id="expense-paid-by"
           value={paidBy}
           onChange={(e) => setPaidBy(e.target.value)}
           disabled={payerLocked}
           aria-describedby={payerLocked ? 'expense-paid-by-hint' : undefined}
-          className={cn(inputBase, 'min-h-11')}
+          className="min-h-11"
         >
           <option value={currentUserId}>You</option>
           {members
@@ -193,7 +193,7 @@ export default function ExpenseForm({
                 {nameOf(m)}
               </option>
             ))}
-        </select>
+        </Select>
         {payerLocked && (
           <p id="expense-paid-by-hint" className="mt-1 text-xs text-text-muted">
             Only the payer, the person who added this, or the crew owner can change who paid.

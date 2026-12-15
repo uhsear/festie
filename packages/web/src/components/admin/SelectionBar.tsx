@@ -25,7 +25,7 @@ export default function SelectionBar({ count, actionLabel, onAction, onClear, bu
         </div>
         {note && <div className="text-xs text-text-muted">{note}</div>}
       </div>
-      <Button type="button" variant="danger" isLoading={busy} disabled={busy} onClick={onAction} className="min-h-11">
+      <Button type="button" variant="danger" isLoading={busy} loadingLabel="Working…" onClick={onAction} className="min-h-11">
         {actionLabel}
       </Button>
       <Button type="button" variant="secondary" disabled={busy} onClick={onClear} className="min-h-11">
