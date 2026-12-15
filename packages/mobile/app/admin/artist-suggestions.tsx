@@ -258,7 +258,8 @@ export default function AdminArtistSuggestionsScreen() {
       <PromptDialog
         visible={action?.kind === 'reject'}
         title={target ? `Reject the change to ${artistTitle(target.artist)}?` : ''}
-        message={`${rejectError ? `${rejectError} Your note is kept. ` : ''}The organization reads your note, so write why. Reject stays off until you write one.`}
+        message="The organization reads your note, so write why. Reject stays off until you write one."
+        error={rejectError}
         label="Reject note"
         placeholder="Why is it rejected?"
         confirmLabel="Reject"

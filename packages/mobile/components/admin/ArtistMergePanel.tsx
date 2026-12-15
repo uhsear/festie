@@ -142,7 +142,7 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
   );
 
   return (
-    <View style={styles.panel} accessibilityLabel={`Merge ${artist.name}`}>
+    <View style={styles.panel}>
       <View style={styles.headRow}>
         <Text style={styles.title}>{`Merge ${artistTitle(artist)} with…`}</Text>
         <AppPressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Cancel merge" style={styles.textBtn}>
@@ -182,7 +182,7 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
       {other && uses && winner && loser && loserUse ? (
         <>
           <Text style={styles.legend}>Which artist stays?</Text>
-          <View accessibilityRole="radiogroup" accessibilityLabel="Which artist stays?">
+          <View accessibilityRole="radiogroup">
             {(['this', 'other'] as const).map((side) => {
               const row = side === 'this' ? artist : other;
               return radio(
@@ -194,7 +194,7 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
             })}
           </View>
           {options.map((option) => (
-            <View key={option.field} style={styles.group} accessibilityRole="radiogroup" accessibilityLabel={option.label}>
+            <View key={option.field} style={styles.group} accessibilityRole="radiogroup">
               <Text style={styles.legend}>{option.label}</Text>
               {(['this', 'other'] as const).map((side) =>
                 radio(

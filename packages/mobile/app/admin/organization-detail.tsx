@@ -504,7 +504,7 @@ export default function AdminOrganizationDetailScreen() {
             keyboardType="email-address"
             maxLength={254}
           />
-          <View style={styles.actions} accessibilityRole="radiogroup" accessibilityLabel="Role">
+          <View style={styles.actions} accessibilityRole="radiogroup">
             {ROLES.map((r) => (
               <AppPressable
                 key={r.value}

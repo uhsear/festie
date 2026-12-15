@@ -408,7 +408,7 @@ export default function AdminAuditScreen() {
           <Ionicons name={typeOpen ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.muted} />
         </AppPressable>
         {typeOpen ? (
-        <View style={styles.chipWrap} accessibilityLabel="Filter by action type">
+        <View style={styles.chipWrap}>
           {AUDIT_ACTION_FILTERS.map((chip) => {
             const active = (parsed.filters.action ?? '') === chip.prefix;
             return (

@@ -33,4 +33,14 @@ describe('admin artists round 5', () => {
     expect(src).not.toContain('Write why to reject');
     expect(src).not.toContain('LabeledTextInput');
   });
+
+  it('shows the reject failure under the note field, not inside the dialog message', () => {
+    const src = read('app/admin/artist-suggestions.tsx');
+    expect(src).toContain('error={rejectError}');
+    expect(src).not.toContain('Your note is kept');
+    const dialog = read('components/admin/PromptDialog.tsx');
+    expect(dialog).toContain('error?: string | null;');
+    expect(dialog).toContain('error={error}');
+    expect(dialog).toContain("if (visible) setValue('');");
+  });
 });

@@ -310,7 +310,7 @@ export default function AdminOrganizationsScreen() {
           <Text style={styles.rowTitle}>Create an organization</Text>
           <LabeledTextInput label="Organization name" value={name} onChangeText={setName} maxLength={80} error={nameError} />
           <Text style={styles.kindLabel}>Kind</Text>
-          <View style={styles.filters} accessibilityRole="radiogroup" accessibilityLabel="Kind">
+          <View style={styles.filters} accessibilityRole="radiogroup">
             {KINDS.map((k) => (
               <AppPressable
                 key={k.value}

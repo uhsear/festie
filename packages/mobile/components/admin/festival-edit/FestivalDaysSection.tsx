@@ -127,6 +127,7 @@ export default function FestivalDaysSection({
                 {isExpanded ? (
                   <View style={styles.dayBody}>
                     <LabeledTextInput
+                      fieldRef={blockRef(`day:${day.id}:label`)}
                       label="Label"
                       accessibilityLabel={`Label for ${dayName}`}
                       value={day.label}
@@ -135,6 +136,7 @@ export default function FestivalDaysSection({
                       autoCapitalize="words"
                     />
                     <DateField
+                      fieldRef={blockRef(`day:${day.id}:date`)}
                       label="Date"
                       accessibilityLabel={`Date for ${dayName}`}
                       value={day.date}
@@ -200,6 +202,7 @@ export default function FestivalDaysSection({
                           <View style={styles.datePair}>
                             <View style={styles.flex}>
                               <TimeField
+                                fieldRef={blockRef(`set:${s.id}:startTime`)}
                                 label="Start"
                                 accessibilityLabel={`Start time for ${setName}`}
                                 value={s.startTime}
@@ -213,6 +216,7 @@ export default function FestivalDaysSection({
                             </View>
                             <View style={styles.flex}>
                               <TimeField
+                                fieldRef={blockRef(`set:${s.id}:endTime`)}
                                 label="End"
                                 accessibilityLabel={`End time for ${setName}`}
                                 value={s.endTime}

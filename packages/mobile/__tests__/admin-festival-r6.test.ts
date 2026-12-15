@@ -66,6 +66,17 @@ describe('festival editor focuses the field an error names', () => {
     expect(src).toContain('<View ref={fieldRef} style={styles.field}>');
   });
 
+  it('forwards a field ref through DateField and TimeField to the picker input', () => {
+    const src = readOne('components/admin/AdminFields.tsx');
+    expect(src.match(/\bref=\{fieldRef\}/g)).toHaveLength(2);
+    expect(src.match(/inputRef=\{fieldRef as Ref<ComponentRef<typeof TextInput>>\}/g)).toHaveLength(2);
+    expect(src.match(/fieldRef=\{fieldRef\}/g)).toHaveLength(2);
+    const days = readOne('components/admin/festival-edit/FestivalDaysSection.tsx');
+    for (const key of ['day:${day.id}:label', 'day:${day.id}:date', 'set:${s.id}:startTime', 'set:${s.id}:endTime']) {
+      expect(days).toContain('blockRef(`' + key + '`)');
+    }
+  });
+
   it('registers the field refs and focuses the first problem on save and on an issue row', () => {
     const edit = readOne('app/admin/festival-edit.tsx');
     expect(edit).toContain("blockRef(`set:${s.id}:artist`)");

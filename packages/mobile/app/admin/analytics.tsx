@@ -62,6 +62,7 @@ function PickBar({
     <View
       style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', marginTop: t.spacing[2] }}
       accessibilityLabel={`Pick distribution: must ${Math.round(mustW * 100)}%, want ${Math.round(wantW * 100)}%, maybe ${Math.round(maybeW * 100)}%`}
+      accessible
       accessibilityRole="image"
     >
       {mustW > 0 ? (
@@ -252,6 +253,7 @@ export default function AdminAnalyticsScreen() {
                   <View
                     key={q.id}
                     style={[styles.row, i < arr.length - 1 && styles.rowDivider]}
+                    accessible
                     accessibilityRole="text"
                     accessibilityLabel={`${q.question} ${q.answer}`}
                   >
@@ -274,6 +276,7 @@ export default function AdminAnalyticsScreen() {
                   <View
                     key={step.label}
                     style={[styles.section, i < arr.length - 1 && styles.rowDivider]}
+                    accessible
                     accessibilityRole="text"
                     accessibilityLabel={`${step.label}: ${step.count}, ${step.pctOfStart} of sign-ups`}
                   >
@@ -314,6 +317,7 @@ export default function AdminAnalyticsScreen() {
                       <View
                         key={`${s.artist}-${s.festivalId}-${i}`}
                         style={[styles.row, i < arr.length - 1 && styles.rowDivider]}
+                        accessible
                         accessibilityRole="text"
                         accessibilityLabel={`${s.artist}, ${s.festivalName}${s.dayLabel ? `, ${s.dayLabel}` : ''}: ${s.pickCount} picks`}
                       >
@@ -380,6 +384,7 @@ export default function AdminAnalyticsScreen() {
                       <View
                         key={u.id}
                         style={[styles.row, i < arr.length - 1 && styles.rowDivider]}
+                        accessible
                         accessibilityRole="text"
                         accessibilityLabel={`${u.username}: ${u.totalPicks} picks, last active ${timeAgoFromIso(u.lastActive)}`}
                       >
@@ -406,6 +411,7 @@ export default function AdminAnalyticsScreen() {
                       <View
                         key={c.id}
                         style={[styles.row, i < data.crews.length - 1 && styles.rowDivider]}
+                        accessible
                         accessibilityRole="text"
                         accessibilityLabel={`${c.name}: ${c.memberCount} members`}
                       >
@@ -455,7 +461,7 @@ function GrowthList({ title, rows, empty }: { title: string; rows: GrowthTotal[]
           <Text style={styles.rowHint}>{empty}</Text>
         ) : (
           rows.map((row) => (
-            <View key={row.key} style={styles.growthRow} accessibilityRole="text" accessibilityLabel={`${row.label}: ${row.total}`}>
+            <View key={row.key} style={styles.growthRow} accessible accessibilityRole="text" accessibilityLabel={`${row.label}: ${row.total}`}>
               <Text style={[styles.rowHint, styles.growthLabel]}>
                 {row.label}
               </Text>
@@ -528,7 +534,7 @@ function GrowthSection({ refreshToken }: { refreshToken: number }) {
 function LegendDot({ color, label }: { color: string; label: string }) {
   const styles = useLegendStyles();
   return (
-    <View style={styles.item} accessibilityRole="text" accessibilityLabel={label}>
+    <View style={styles.item} accessible accessibilityRole="text" accessibilityLabel={label}>
       <View style={[styles.dot, { backgroundColor: color }]} />
       <Text style={styles.label} numberOfLines={1}>
         {label}
