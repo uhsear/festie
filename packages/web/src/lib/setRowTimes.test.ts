@@ -30,6 +30,7 @@ vi.mock('@festie/shared/stores/festivalDataStore', () => ({ useFestivalDataStore
 vi.mock('@festie/shared/services/api', () => ({ api: { get: vi.fn() } }));
 vi.mock('@festie/shared/hooks/useInterest', () => ({ useInterest: () => ({ priority: null, setPriority: vi.fn() }) }));
 vi.mock('@festie/shared/hooks', () => ({
+  useFestivalReadOnly: () => false,
   useFestivalCrew: () => activeCrew,
   useCrewHub: () => hubState.value,
   usePicks: () => ({ getMyPick: () => null, savePick: vi.fn(), getMyNote: () => '' }),

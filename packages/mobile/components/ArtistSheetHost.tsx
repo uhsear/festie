@@ -3,11 +3,12 @@ import { useSegments } from 'expo-router';
 import { Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useInterest } from '@festie/shared/hooks/useInterest';
 import { useInterestClear } from '@festie/shared/hooks/usePickClear';
 import { artistLinkEntries, spotifyAttributionFor } from '@festie/shared/utils';
 import { enrichArtistTarget } from '@festie/shared/utils/artistSheet';
-import { genreChipLabel } from '@festie/shared/constants';
+import { ARCHIVE_COPY, genreChipLabel } from '@festie/shared/constants';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import Avatar from './Avatar';
 import SheetShell from './SheetShell';
@@ -19,14 +20,17 @@ import { undoNotifier } from '../lib/undoNotifier';
 export function InterestToggle({ entryId, name }: { entryId: string; name: string }) {
   const styles = useStyles();
   const { marked, toggle } = useInterest(entryId);
+  const readOnly = useFestivalReadOnly();
   return (
     <TouchableOpacity
+      disabled={readOnly}
       style={[styles.interestToggle, marked && styles.interestToggleOn]}
       // toggleInterest rolls the mark back and sets the store error when the write fails, so the toggle already shows the truth.
       onPress={() => toggle().catch(() => {})}
       activeOpacity={0.7}
       accessibilityRole="button"
-      accessibilityState={{ selected: marked }}
+      accessibilityState={{ selected: marked, disabled: readOnly }}
+      accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
       accessibilityLabel={`Interested in ${name}`}
     >
       <Text style={[styles.interestText, marked && styles.interestTextOn]} maxFontSizeMultiplier={MAX_FONT_SCALE}>

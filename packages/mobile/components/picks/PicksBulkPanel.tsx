@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { Priority } from '@festie/shared/types';
 import { BULK_SCOPE_LABEL, type BulkPickGroup } from '@festie/shared/utils';
 import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
 import { priorityColor } from '../../lib/priorityColor';
@@ -44,6 +45,9 @@ export default function PicksBulkPanel({
   const styles = useStyles();
   const t = useTokens();
   const haptics = useHaptics();
+  // Archived festivals are read-only: bulk add would only fail, so the panel hides.
+  const readOnly = useFestivalReadOnly();
+  if (readOnly) return null;
   return (
 <View style={styles.bulkPanel}>
   <TouchableOpacity

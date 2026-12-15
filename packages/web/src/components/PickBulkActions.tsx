@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import RovingGroup from './ui/RovingGroup';
 import { useFestivalStore } from '@festie/shared/stores';
-import { useFestival, useBulkAddPicks } from '@festie/shared/hooks';
+import { useFestival, useBulkAddPicks, useFestivalReadOnly } from '@festie/shared/hooks';
 import type { Priority } from '@festie/shared/types';
 import { PRIORITY_OPTIONS } from '@festie/shared/constants';
 import { buildBulkPickGroups, BULK_SCOPE_LABEL, spotifyAttributionFor } from '@festie/shared/utils';
@@ -29,6 +29,7 @@ export default function PickBulkActions() {
   const stages = useFestivalStore((s) => s.stages);
   const { getStageName } = useFestival();
   const { busyKey, add } = useBulkAddPicks(useUndoNotifier());
+  const readOnly = useFestivalReadOnly();
 
   const [open, setOpen] = useState(false);
   const [priority, setPriority] = useState<Priority>('must');
@@ -42,7 +43,8 @@ export default function PickBulkActions() {
   const genreAttribution = useMemo(() => spotifyAttributionFor(sets.flatMap((set) => set.artists ?? [])), [sets]);
 
   const hasGroups = stageGroups.length > 0 || genreGroups.length > 0;
-  if (!hasGroups) return null;
+  // Archived festivals are read-only: bulk add would only fail, so the panel hides.
+  if (!hasGroups || readOnly) return null;
 
   return (
     <div className="mb-3 rounded-lg border border-border bg-bg-card">

@@ -7,6 +7,7 @@ import type { SetStatusResult } from '@festie/shared/utils';
 
 // Mock dependencies
 const clearPickMock = vi.fn();
+const readOnly = vi.hoisted(() => ({ value: false }));
 const clearInterestMock = vi.fn();
 const moveMock = vi.hoisted(() => ({ value: null as null | { chip: string; line: string; a11y: string } }));
 const pickSyncMock = { sync: undefined as { state: string; priority: string | null } | undefined, retry: vi.fn(() => Promise.resolve()) };
@@ -18,6 +19,7 @@ vi.mock('@festie/shared/hooks', () => {
   }));
   return {
     usePickSync: () => pickSyncMock,
+    useFestivalReadOnly: () => readOnly.value,
     usePickClear: () => clearPickMock,
     useInterestClear: () => clearInterestMock,
     useSetMove: () => moveMock.value,
@@ -105,6 +107,7 @@ describe('SetCard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    readOnly.value = false;
     moveMock.value = null;
     pickSyncMock.sync = undefined;
     festivalStoreState.allProfiles = [];
@@ -315,6 +318,12 @@ describe('SetCard', () => {
       expect(screen.getByText('Must')).toBeInTheDocument();
       expect(screen.getByText('Want')).toBeInTheDocument();
       expect(screen.getByText('Maybe')).toBeInTheDocument();
+    });
+
+    it('disables the priority buttons for an archived festival', () => {
+      readOnly.value = true;
+      render(<SetCard {...defaultProps} showPicks />);
+      expect(screen.getByRole('button', { name: 'Must See: Daft Punk' })).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('names the priority group after the artist', () => {

@@ -25,7 +25,7 @@ describe('DP-35 set card spine (source-level guards)', () => {
 
   it('shows one pick control that expands the trio on tap and collapses after a pick', () => {
     expect(card).toContain('<PickControl');
-    expect(card).toContain('accessibilityState={{ expanded: false }}');
+    expect(card).toContain('accessibilityState={{ expanded: false, disabled: readOnly }}');
     expect(card).toContain('setExpanded(false)');
   });
 });

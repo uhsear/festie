@@ -21,7 +21,7 @@ import {
   useUIStore,
   selectMyPicks,
 } from '@festie/shared/stores';
-import { usePicks, useFestival, usePicksPlan, usePickClear, useBulkAddPicks } from '@festie/shared/hooks';
+import { usePicks, useFestival, usePicksPlan, usePickClear, useBulkAddPicks, useFestivalReadOnly } from '@festie/shared/hooks';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import {
   artistDisplayName,
@@ -332,9 +332,12 @@ export default function PicksScreen() {
   ]);
 
 
+  // Archived festivals are read-only: the controls below are disabled, and this stops any other route in.
+  const readOnly = useFestivalReadOnly();
+
   const handlePickChange = useCallback(
     (set: FestivalSet, priority: Priority | null) => {
-      if (!currentFestival) return;
+      if (!currentFestival || readOnly) return;
       if (priority === null) {
         haptics.select();
         clearPick(set.id, artistDisplayName(set, currentFestival.b2bSeparator));
@@ -345,7 +348,7 @@ export default function PicksScreen() {
         });
       }
     },
-    [currentFestival, savePick, clearPick, haptics],
+    [currentFestival, readOnly, savePick, clearPick, haptics],
   );
 
   const toggleCollapse = useCallback(
@@ -636,7 +639,7 @@ export default function PicksScreen() {
       />
     ) : null;
 
-  const bulkPanel = hasBulkGroups ? (
+  const bulkPanel = hasBulkGroups && !readOnly ? (
     <PicksBulkPanel
       bulkBusyKey={bulkBusyKey}
       bulkOpen={bulkOpen}

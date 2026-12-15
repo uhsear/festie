@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, AccessibilityInfo, Platform } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { ClashSwatch } from './ClashHatch';
 import { useRouter } from 'expo-router';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { useFestivalDataStore } from '@festie/shared/stores';
-import { useClashResolver, type ClashResolution } from '@festie/shared/hooks';
+import { useClashResolver, useFestivalReadOnly, type ClashResolution } from '@festie/shared/hooks';
 import { artistDisplayName, fmtDurationMinutes, formatTime } from '@festie/shared/utils';
 import type { ConflictGroup } from '@festie/shared/utils';
 import { duration as motionDuration } from '@festie/shared/tokens';
@@ -44,6 +44,8 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
   const resolver = useClashResolver();
   const [bar, setBar] = useState<{ message: string; undo: (() => Promise<void>) | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Archived festivals are read-only: the resolution buttons stay visible but disabled.
+  const readOnly = useFestivalReadOnly();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearTimer = useCallback(() => {
@@ -51,6 +53,12 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
     timer.current = null;
   }, []);
   useEffect(() => clearTimer, [clearTimer]);
+
+  // accessibilityLiveRegion is Android-only, so iOS VoiceOver needs an explicit announcement.
+  const barMessage = bar?.message;
+  useEffect(() => {
+    if (barMessage && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(barMessage);
+  }, [barMessage]);
 
   const run = useCallback(
     async (action: () => Promise<ClashResolution>) => {
@@ -126,7 +134,7 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
           key={group.picks.map((p) => p.set.id).join('|')}
           group={group}
           days={days}
-          busy={busy}
+          busy={busy || readOnly}
           run={run}
           resolver={resolver}
         />

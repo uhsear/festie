@@ -3,6 +3,7 @@ import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import type { FestivalSet } from '@festie/shared/types';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 
+const readOnly = vi.hoisted(() => ({ value: false }));
 const festivalState: Record<string, unknown> = {};
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) => sel(festivalState)),
@@ -12,6 +13,7 @@ const add = vi.fn();
 vi.mock('@festie/shared/hooks', () => ({
   useFestival: () => ({ getStageName: (id: string) => (id === 'st1' ? 'Main Stage' : 'Sahara') }),
   useBulkAddPicks: () => ({ busyKey: null, add }),
+  useFestivalReadOnly: () => readOnly.value,
 }));
 
 vi.mock('../hooks/useUndoNotifier', () => ({ useUndoNotifier: () => ({}) }));
@@ -33,6 +35,7 @@ const makeSet = (id: string, stageId: string, dayIndex: number, genres: string[]
 describe('PickBulkActions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    readOnly.value = false;
     Object.keys(festivalState).forEach((k) => delete festivalState[k]);
     Object.assign(festivalState, {
       sets: [makeSet('s1', 'st1', 0, ['House']), makeSet('s2', 'st1', 1, ['house']), makeSet('s3', 'st2', 1, [])],
@@ -43,6 +46,12 @@ describe('PickBulkActions', () => {
       days: [{ date: '2026-06-10' }, { date: '2026-06-11' }],
       selectedDay: 1,
     });
+  });
+
+  it('hides the panel for an archived festival', () => {
+    readOnly.value = true;
+    const { container } = render(<PickBulkActions />);
+    expect(container.firstChild).toBeNull();
   });
 
   it('says "all days" in the header', () => {

@@ -4,6 +4,15 @@ import { join } from 'node:path';
 // Source-level guards: mobile tests run in plain node with no RN render harness.
 const list = readFileSync(join(__dirname, 'FestivalList.tsx'), 'utf8');
 const banner = readFileSync(join(__dirname, 'ArchivedBanner.tsx'), 'utf8');
+const writeControls = [
+  'components/SetCardMobile.tsx',
+  'components/ClashCards.tsx',
+  'components/ArtistSheetHost.tsx',
+  'components/picks/PicksBulkPanel.tsx',
+  'components/SetPickMenu.ios.tsx',
+  'components/SetPickMenu.android.tsx',
+  'app/(tabs)/picks.tsx',
+].map((file) => [file, readFileSync(join(__dirname, '..', file), 'utf8')] as const);
 const layout = readFileSync(join(__dirname, '..', 'app/_layout.tsx'), 'utf8');
 
 describe('mobile archived festivals', () => {
@@ -35,6 +44,10 @@ describe('mobile archived festivals', () => {
   it('announces the banner to screen readers on both platforms', () => {
     expect(banner).toContain('accessibilityLiveRegion="polite"');
     expect(banner).toContain('announceForAccessibility');
+  });
+
+  it.each(writeControls)('gates the write controls in %s on the shared hook', (_file, source) => {
+    expect(source).toMatch(/useFestivalReadOnly/);
   });
 
   it('imports only @festie/shared subpaths and its own deps', () => {

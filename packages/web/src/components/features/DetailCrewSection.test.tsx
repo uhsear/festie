@@ -4,6 +4,14 @@ import userEvent from '@testing-library/user-event';
 import DetailCrewSection from './DetailCrewSection';
 
 describe('DetailCrewSection', () => {
+  it('collapses a long crew list behind Show all', async () => {
+    const others = Array.from({ length: 12 }, (_, i) => ({ profileId: `p${i}`, name: `Friend ${i}`, priority: 'must' }));
+    render(<DetailCrewSection title="Who's Going (12)" others={others} crewNotes={[]} />);
+    expect(screen.getAllByRole('listitem')).toHaveLength(8);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Show all 12' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(12);
+  });
+
   it('closes the empty state with a sentence under the heading', () => {
     render(<DetailCrewSection title="Nobody else going yet" others={[]} crewNotes={[]} />);
     expect(screen.getByText('When friends pick this set, they show up here.')).toBeInTheDocument();

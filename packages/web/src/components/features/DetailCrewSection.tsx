@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { getAvatarColor, getInitials, viewAsButtonLabel } from '@festie/shared/utils';
 import { PRIORITY_LABELS } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
@@ -23,6 +24,8 @@ interface Props {
   onViewAs?: (profileId: string) => void;
 }
 
+const COLLAPSED_ROWS = 8;
+
 const priColors: Record<string, string> = {
   must: 'var(--color-priority-must)',
   'want-to-see': 'var(--color-priority-want)',
@@ -30,6 +33,8 @@ const priColors: Record<string, string> = {
 };
 
 export default function DetailCrewSection({ title, others, crewNotes, canViewAs, onViewAs }: Props) {
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? others : others.slice(0, COLLAPSED_ROWS);
   return (
     <div className="mb-6">
       <h2 className="m-0 text-xs font-bold text-text-secondary mb-2.5 uppercase tracking-[1px]">{title}</h2>
@@ -40,14 +45,14 @@ export default function DetailCrewSection({ title, others, crewNotes, canViewAs,
         </p>
       )}
       <ul className="list-none m-0 p-0">
-        {others.map((o) => {
+        {shown.map((o) => {
           const ink = avatarInk(getAvatarColor(o.name));
           const initials = getInitials(o.name);
           const viewable = !!onViewAs && !!canViewAs && canViewAs(o.profileId);
           return (
             <li
               key={o.profileId}
-              className="flex items-center gap-5 py-2 border-b border-glass-border text-sm last:border-b-0"
+              className="flex flex-wrap items-center gap-x-5 gap-y-1 py-2 border-b border-glass-border text-sm last:border-b-0"
             >
               {o.avatar ? (
                 <img
@@ -67,7 +72,7 @@ export default function DetailCrewSection({ title, others, crewNotes, canViewAs,
                   {initials}
                 </div>
               )}
-              <span>{o.name}</span>
+              <span className="min-w-0 break-words [overflow-wrap:anywhere]">{o.name}</span>
               {viewable && (
                 <button
                   type="button"
@@ -84,12 +89,22 @@ export default function DetailCrewSection({ title, others, crewNotes, canViewAs,
           );
         })}
       </ul>
+      {others.length > COLLAPSED_ROWS && (
+        <button
+          type="button"
+          aria-expanded={showAll}
+          className="min-h-11 px-2 text-xs font-semibold text-accent-aqua cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2"
+          onClick={() => setShowAll((v) => !v)}
+        >
+          {showAll ? 'Show fewer' : `Show all ${others.length}`}
+        </button>
+      )}
 
       {crewNotes.length > 0 && (
         <div className="border-t border-glass-border py-2">
           <h3 className="m-0 mb-1.5 text-xs font-semibold text-accent-aqua">Crew Notes</h3>
           {crewNotes.map((cn) => (
-            <div key={cn.name} className="py-1 text-[length:var(--font-size-14)]">
+            <div key={cn.name} className="py-1 text-[length:var(--font-size-14)] break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
               <strong className="text-text-secondary">{cn.name + ': '}</strong>
               {cn.note}
             </div>

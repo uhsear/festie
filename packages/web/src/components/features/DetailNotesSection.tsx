@@ -1,5 +1,5 @@
-import type { NoteSaveStatus } from '@festie/shared/hooks';
-import { QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
+import { useFestivalReadOnly, type NoteSaveStatus } from '@festie/shared/hooks';
+import { NOTE_MAX_LENGTH, QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
 
 interface Props {
   crewNote: string;
@@ -32,6 +32,7 @@ export function NoteStatusLine({ status, onRetry }: { status: NoteSaveStatus; on
 }
 
 export default function DetailNotesSection({ crewNote, onCrewChange, crewStatus = 'idle', onRetryCrew }: Props) {
+  const readOnly = useFestivalReadOnly();
   return (
     <div>
       <h2 className="m-0 text-xs font-bold text-accent-aqua mb-2.5 uppercase tracking-[1px]" id="crew-notes-label">
@@ -40,8 +41,10 @@ export default function DetailNotesSection({ crewNote, onCrewChange, crewStatus 
       <textarea
         placeholder="Share a note with your crew…"
         aria-labelledby="crew-notes-label"
-        className="w-full min-h-[80px] resize-y text-sm p-3 rounded-sm bg-bg-input border border-accent-aqua text-text-primary"
+        className="w-full min-h-[80px] resize-y text-sm p-3 rounded-sm bg-bg-input border border-border-input text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
         value={crewNote}
+        maxLength={NOTE_MAX_LENGTH}
+        readOnly={readOnly}
         onChange={(e) => onCrewChange(e.target.value)}
       />
       <NoteStatusLine status={crewStatus} onRetry={onRetryCrew} />
