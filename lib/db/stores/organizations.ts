@@ -636,7 +636,9 @@ export function createOrganizationsStore(pool: Pool) {
     (deleted_at IS NOT NULL) AS deleted,
     publish_requested_at AS "publishRequestedAt",
     publish_review_note AS "publishReviewNote",
-    updated_at AS "updatedAt"
+    updated_at AS "updatedAt",
+    (SELECT MIN(d.date) FROM festival_days d WHERE d.festival_id = festivals.id AND d.date <> '') AS "startDate",
+    (SELECT MAX(d.date) FROM festival_days d WHERE d.festival_id = festivals.id AND d.date <> '') AS "endDate"
   FROM
     festivals
   WHERE
