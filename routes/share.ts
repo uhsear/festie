@@ -248,7 +248,7 @@ export default function createShareRoutes(deps: RouteDeps) {
     const user = await getUserById(profile.userId);
     const picks = profile.picks || {};
     const { totalPicks, mustCount } = buildPickStats(festival, picks);
-    const svg = buildShareOgSvg({
+    const svg = await buildShareOgSvg({
       username: user?.username || profile.name || 'Anonymous',
       festivalName: festival.name,
       location: festival.location || '',
