@@ -10,6 +10,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { useStatusCardPref, setStatusCardEnabled } from '../hooks/useStatusCardPref';
 import AppPressable from './AppPressable';
 import Button from './Button';
+import ToggleRow from './ToggleRow';
 
 /**
  * Push-notification toggle for the Account screen. Flips FCM registration on/off
@@ -56,6 +57,10 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
         : NOTIFICATION_TOPIC_COPY.pushPitch;
 
   const switchDisabled = busy || offlineMode;
+  const statusCardHint =
+    Platform.OS === 'ios'
+      ? 'Shows your current or next set on the lock screen. This device only.'
+      : 'Keeps your current or next set in a pinned notification. This device only.';
 
   return (
     <View style={styles.card}>
@@ -99,7 +104,16 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
         )}
       </AppPressable>
 
-      <View style={styles.row}>
+      <ToggleRow
+        label="Festival status card"
+        hint={statusCardHint}
+        value={statusCardOn}
+        onValueChange={(v) => {
+          haptics.select();
+          setStatusCardEnabled(v);
+        }}
+        style={styles.row}
+      >
         <View style={styles.rowIcon}>
           <Ionicons
             name={statusCardOn ? 'albums' : 'albums-outline'}
@@ -109,22 +123,9 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>Festival status card</Text>
-          <Text style={styles.rowHint}>
-            {Platform.OS === 'ios'
-              ? 'Shows your current or next set on the lock screen. This device only.'
-              : 'Keeps your current or next set in a pinned notification. This device only.'}
-          </Text>
+          <Text style={styles.rowHint}>{statusCardHint}</Text>
         </View>
-        <AppSwitch
-          value={statusCardOn}
-          onValueChange={(v) => {
-            haptics.select();
-            setStatusCardEnabled(v);
-          }}
-          accessibilityLabel="Festival status card"
-          accessibilityState={{ checked: statusCardOn }}
-        />
-      </View>
+      </ToggleRow>
 
       {error ? (
         <View style={styles.errorRow} accessibilityLiveRegion="polite">

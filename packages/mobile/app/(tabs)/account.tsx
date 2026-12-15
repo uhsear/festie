@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Updates from 'expo-updates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useMobilePush, unregisterPushOnSignOut } from '../../hooks/useMobilePush';
 import { useAuth } from '@festie/shared/hooks';
@@ -110,14 +110,28 @@ export default function AccountScreen() {
   // Section tops inside the scroll content (filled by onLayout) so the jump row can scroll to them.
   const sectionTops = useRef<Record<string, number>>({});
   const sectionHeads = useRef<Record<string, HostInstance | null>>({});
-  const jumpTo = (id: string) => {
-    haptics.tap();
+  const scrollToSection = useCallback((id: string) => {
     scrollRef.current?.scrollTo({ y: sectionTops.current[id] ?? 0 });
     // Scrolling alone leaves the screen reader on the jump chip; move it to the heading.
     const node = sectionHeads.current[id];
     const handle = node ? findNodeHandle(node) : null;
     if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
+  }, []);
+  const jumpTo = (id: string) => {
+    haptics.tap();
+    scrollToSection(id);
   };
+  // Other screens link here with ?section=<id> ("Turn on in More"). Scroll once the section has a measured top, then drop the param.
+  const { section: sectionParam } = useLocalSearchParams<{ section?: string }>();
+  const pendingSection = useRef<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!sectionParam) return;
+      if (sectionTops.current[sectionParam] !== undefined) scrollToSection(sectionParam);
+      else pendingSection.current = sectionParam;
+      router.setParams({ section: undefined });
+    }, [sectionParam, scrollToSection, router]),
+  );
   // Pull-to-refresh: a bump signal re-pulls the History card, and we reload
   // notification prefs in parallel so a swipe refreshes everything live.
   const [refreshing, setRefreshing] = useState(false);
@@ -512,6 +526,10 @@ export default function AccountScreen() {
             style={styles.sectionGroup}
             onLayout={(e) => {
               sectionTops.current[s.id] = e.nativeEvent.layout.y;
+              if (pendingSection.current === s.id) {
+                pendingSection.current = null;
+                scrollToSection(s.id);
+              }
             }}
           >
             {s.label ? (

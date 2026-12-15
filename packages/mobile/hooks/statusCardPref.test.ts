@@ -8,7 +8,7 @@ describe('festival status card switch', () => {
   });
   it('account section exposes the switch', () => {
     const src = read('components/AccountNotificationsSection.tsx');
-    expect(src).toContain('accessibilityLabel="Festival status card"');
+    expect(src).toContain('label="Festival status card"');
     expect(src).toContain('setStatusCardEnabled(v)');
   });
   it('meeting point form title is a header', () => {

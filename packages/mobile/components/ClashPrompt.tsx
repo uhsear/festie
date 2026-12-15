@@ -11,6 +11,7 @@ import { duration as motionDuration } from '@festie/shared/tokens';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import ArtistName from './ArtistName';
+import { MIN_TARGET } from './set-detail/styles';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 
 interface Props {
@@ -43,6 +44,9 @@ interface Props {
   readOnly?: boolean;
 }
 
+/** Pairs the user resolved or kept, for the app session: reopening the sheet must not bring the full card back (web keeps this in sessionStorage). */
+const dismissedPairs = new Set<string>();
+
 /** Stable, order-independent key so a resolved/dismissed pair never re-nags. */
 function pairKey(a: string, b: string): string {
   return [a, b].sort().join('|');
@@ -60,7 +64,7 @@ function overlapStartLabel(a: FestivalSet, b: FestivalSet): string {
  * Inline clash prompt (M1, mobile parity of the web ClashPrompt). For each
  * overlapping PICKED pair through the open set, names both acts and lets the
  * user keep one — clearing the other via savePick(...,null). Shows once per
- * pair (in-memory for the screen's lifetime); after "Keep both" one quiet
+ * pair (remembered for the app session); after "Keep both" one quiet
  * "Clashes with" line stays as the lasting signal so we don't double-nag.
  */
 export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days, timeZone, stages, getPriority, onClear, readOnly = false }: Props) {
@@ -68,12 +72,13 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
   const styles = useStyles();
   const haptics = useHaptics();
   const reduceMotion = useReduceMotion();
-  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set(dismissedPairs));
   // Pair keys we've already buzzed for, so a re-render (or another conflict
   // appearing) never re-fires the warning for a clash the user already felt.
-  const warnedKeys = useRef<Set<string>>(new Set());
+  const warnedKeys = useRef<Set<string>>(new Set(dismissedPairs));
 
   const dismissPair = useCallback((key: string) => {
+    dismissedPairs.add(key);
     setDismissed((prev) => {
       const next = new Set(prev);
       next.add(key);
@@ -280,7 +285,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[1],
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     borderRadius: t.radii.pill,
     borderWidth: 1,
     borderColor: t.colors.accent.aqua,
@@ -299,7 +304,7 @@ const useStyles = makeStyles((t) => ({
   dismissButton: {
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     justifyContent: 'center',
     borderRadius: t.radii.pill,
   },

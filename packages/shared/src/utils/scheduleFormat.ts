@@ -4,6 +4,7 @@ import { logicalDayIndexAt } from './dayOf';
 import { createDateInLocalFrame, festivalStartMinutes, getSetTimeBounds } from './setStatus';
 import type { SetStatusResult } from './setStatus';
 import { primarySpotifyArtist } from './links';
+import { SET_SHEET_COPY } from '../constants/setSheetCopy';
 
 /**
  * Schedule-display helpers shared by both the mobile festival surfaces
@@ -165,7 +166,7 @@ export function splitCardsByNow(
 /** Button text for the Reminder & note panel. */
 export function reminderNoteSummary(minutes: number | null | undefined, hasNote: boolean, canRemind: boolean): string {
   const parts: string[] = [];
-  if (canRemind) parts.push(minutes ? `Reminder ${minutes === 60 ? '1h' : `${minutes}m`} before` : 'Remind me');
+  if (canRemind) parts.push(minutes ? `Reminder ${SET_SHEET_COPY.reminder.chipLabel(minutes)} before` : 'Remind me');
   parts.push(hasNote ? 'Note added' : 'Add a note');
   return parts.join(' · ');
 }

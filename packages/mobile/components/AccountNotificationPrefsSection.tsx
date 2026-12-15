@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, AppState, Linking, Platform } from 'react-native';
-import AppSwitch from './AppSwitch';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,6 +24,7 @@ import {
 import { Skeleton } from './Skeleton';
 import { ModalSelect } from './admin/AdminFields';
 import AppPressable from './AppPressable';
+import ToggleRow from './ToggleRow';
 import Button from './Button';
 import { formatQuietHours } from '../lib/accountFormat';
 import { mutedPrefKeys } from '../lib/notificationChannels';
@@ -70,49 +70,6 @@ const TOPIC_ROWS = [
 ] as const;
 
 /**
- * A settings row whose whole surface toggles its switch, and whose hint is read with the switch.
- * `children` is the icon and text block; the switch sits at the end.
- */
-function ToggleRow({
-  label,
-  hint,
-  value,
-  disabled,
-  onValueChange,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  value: boolean;
-  disabled?: boolean;
-  onValueChange: (v: boolean) => void;
-  children: ReactNode;
-}) {
-  const styles = useStyles();
-  return (
-    <AppPressable
-      style={styles.row}
-      disabled={disabled}
-      onPress={() => onValueChange(!value)}
-      accessibilityRole="switch"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-      accessibilityState={{ checked: value, disabled: !!disabled }}
-    >
-      {children}
-      <AppSwitch
-        value={value}
-        disabled={disabled}
-        onValueChange={onValueChange}
-        accessibilityLabel={label}
-        accessibilityHint={hint}
-        accessibilityState={{ checked: value, disabled: !!disabled }}
-      />
-    </AppPressable>
-  );
-}
-
-/**
  * Per-festival mute for the current festival (GET/PUT /notifications/topics/:festivalId).
  * Renders nothing unless the user joined the current festival.
  */
@@ -151,7 +108,13 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
               <Button label="Try again" variant="ghost" onPress={onRetry} />
             </>
           ) : (
-            <View style={styles.skeleton}>
+            <View
+              style={styles.skeleton}
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityState={{ busy: true }}
+              accessibilityLabel="Loading festival settings"
+            >
               {[0, 1].map((i) => (
                 <View key={i} style={styles.skelRow}>
                   <Skeleton width={140} height={14} radius={t.radii.xs} />
@@ -295,7 +258,13 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
       <>
         <SectionLabel>Notification types</SectionLabel>
         <View style={styles.card}>
-          <View style={styles.skeleton}>
+          <View
+            style={styles.skeleton}
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityState={{ busy: true }}
+            accessibilityLabel="Loading notification settings"
+          >
             {[0, 1, 2, 3].map((i) => (
               <View key={i} style={styles.skelRow}>
                 <Skeleton width={140} height={14} radius={t.radii.xs} />
@@ -516,7 +485,8 @@ const useStyles = makeStyles((t) => ({
   },
   chip: {
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    // border.input (3:1) so an unselected chip reads as a control; border.default is near invisible.
+    borderColor: t.colors.border.input,
     borderRadius: t.radii.pill,
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],

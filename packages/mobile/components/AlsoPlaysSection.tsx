@@ -10,6 +10,7 @@ import type { FestivalSet } from '@festie/shared/types';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import AppPressable from './AppPressable';
+import { MIN_TARGET } from './set-detail/styles';
 
 /** Other upcoming slots of the same act. Renders nothing when there are none. */
 export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; nowMs: number }) {
@@ -58,7 +59,7 @@ export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; now
           <View key={slot.set.id} style={styles.row}>
             <AppPressable
               style={styles.rowButton}
-              onPress={() => router.push(`/set/${slot.set.id}`)}
+              onPress={() => router.replace(`/set/${slot.set.id}`)}
               accessibilityRole="button"
               accessibilityLabel={`${COPY.alsoPlays.row(slot.when)}${stage ? `, ${stage}` : ''}. Open this set.`}
             >
@@ -80,7 +81,10 @@ export default function AlsoPlaysSection({ set, nowMs }: { set: FestivalSet; now
                 accessibilityLabel={COPY.alsoPlays.pickTooA11y(artist, slot.when)}
                 accessibilityState={{ disabled: savingId !== null || readOnly }}
               >
-                <Text style={styles.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                <Text
+                  style={[styles.chipText, (savingId === slot.set.id || readOnly) && styles.chipTextDisabled]}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                >
                   {COPY.alsoPlays.pickToo}
                 </Text>
               </AppPressable>
@@ -105,11 +109,11 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing[2],
   },
-  rowButton: { minHeight: 44, justifyContent: 'center', flexShrink: 1 },
+  rowButton: { minHeight: MIN_TARGET, justifyContent: 'center', flexShrink: 1 },
   when: { ...typeStyle('body', 600, { tabular: true }), color: t.colors.text.primary },
   stage: { ...typeStyle('caption'), color: t.colors.text.muted },
   chip: {
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[2],
     alignItems: 'center',
@@ -119,7 +123,9 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border.light,
   },
-  chipDisabled: { opacity: 0.5 },
+  // Disabled is a token pair, never an opacity.
+  chipDisabled: { backgroundColor: t.colors.bg.disabled },
+  chipTextDisabled: { color: t.colors.text.disabled },
   chipText: { ...typeStyle('label'), color: t.colors.accent.aqua },
   picked: { ...typeStyle('caption'), color: t.colors.text.muted },
 }));

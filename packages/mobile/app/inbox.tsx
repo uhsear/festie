@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
@@ -7,7 +7,7 @@ import { useFestivalDataStore, useInboxStore, isInboxItemUnread, INBOX_SAVED_NOT
 import { INBOX_COPY, inboxRowLabel } from '@festie/shared/constants';
 import { NOTIFICATION_SETTINGS_LABEL, timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
-import { useAnnounce } from '../hooks/useAnnounce';
+import { useAnnounce, useAnnounceIos } from '../hooks/useAnnounce';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { hasNotificationTarget, routeNotification } from '../lib/routeNotification';
 import AppPressable from '../components/AppPressable';
@@ -57,11 +57,24 @@ export default function InboxScreen() {
     }, []),
   );
 
-  useAnnounce(error ? (items.length > 0 ? INBOX_SAVED_NOTICE : error) : null);
+  // The header block has a live region (TalkBack reads it), so iOS alone speaks it. The empty-list error state has none.
+  useAnnounceIos(error && items.length > 0 ? INBOX_SAVED_NOTICE : null);
+  useAnnounce(error && items.length === 0 ? error : null);
+
+  // Only a pull gesture shows the spinner; the focus reload stays silent.
+  const [pulling, setPulling] = useState(false);
+  const onPull = useCallback(async () => {
+    setPulling(true);
+    try {
+      await load();
+    } finally {
+      setPulling(false);
+    }
+  }, [load]);
 
   const retry = <Button label={INBOX_COPY.retry} variant="ghost" onPress={() => void load()} />;
 
-  const settingsAction = { label: NOTIFICATION_SETTINGS_LABEL, onPress: () => router.push('/(tabs)/account') };
+  const settingsAction = { label: NOTIFICATION_SETTINGS_LABEL, onPress: () => router.push({ pathname: '/(tabs)/account', params: { section: 'notifications' } }) };
 
   const renderItem = ({ item }: { item: InboxItem }) => {
     const unread = isInboxItemUnread(item, prevSeenAt.current);
@@ -125,8 +138,8 @@ export default function InboxScreen() {
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
-        refreshing={loading}
-        onRefresh={() => void load()}
+        refreshing={pulling}
+        onRefresh={() => void onPull()}
         contentContainerStyle={[{ paddingBottom: bottomPad }, items.length === 0 && styles.emptyGrow]}
         ListHeaderComponent={
           error ? (
@@ -174,7 +187,8 @@ const useStyles = makeStyles((t) => ({
   rowTitle: { ...typeStyle('body', 600), color: t.colors.text.primary },
   rowTitleRead: { ...typeStyle('body', 500) },
   chevron: { marginTop: t.spacing[1] },
-  rowBody: { ...typeStyle('caption'), color: t.colors.text.secondary },
+  // 14px like web text-sm: the message is the row's main content.
+  rowBody: { ...typeStyle('label', 400), color: t.colors.text.secondary },
   rowTime: { ...typeStyle('caption'), color: t.colors.text.secondary },
   artistLine: { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing[1], paddingHorizontal: t.spacing[4], paddingBottom: t.spacing[3], paddingLeft: t.spacing[4] + 8 + t.spacing[3] },
   artistPrefix: { ...typeStyle('caption'), color: t.colors.text.secondary },

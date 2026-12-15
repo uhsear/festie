@@ -38,7 +38,7 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
       <AppPressable
         key={e.set.id}
         style={styles.row}
-        onPress={() => router.push(`/set/${e.set.id}`)}
+        onPress={() => router.replace(`/set/${e.set.id}`)}
         accessibilityRole="button"
         accessibilityLabel={`${COPY.setContext.openA11y(artist, stage, e.time)}${pick ? ` ${PRIORITY_LABELS[pick]}.` : ''}`}
         {...artistOpenActions(e.set, separator)}

@@ -19,11 +19,17 @@ export default function DetailArtistHeader({ artistName, subtitle, primaryArtist
   return (
     <div className="flex items-center gap-3 my-2">
       {primaryArtist && primaryArtist.photo && !photoFailed && (
-        <div className="flex-shrink-0 rounded-full" style={{ background: stageColor + '18' }}>
+        <div className="relative flex-shrink-0 rounded-full">
+          {/* tint layer — safe with any CSS color format (hex, rgb, var()) */}
+          <span
+            className="absolute inset-0 rounded-full"
+            style={{ background: stageColor, opacity: 0.1 }}
+            aria-hidden="true"
+          />
           <img
             src={primaryArtist.photo}
             alt=""
-            className="w-14 h-14 rounded-full object-cover img-outline block"
+            className="relative w-14 h-14 rounded-full object-cover img-outline block"
             width={300}
             height={300}
             loading="lazy"

@@ -32,6 +32,7 @@ import { useUndoNotifier } from '../../hooks/useUndoNotifier';
 import { Flag, MapPin, Share2, X } from 'lucide-react';
 import LiveBadge from './LiveBadge';
 import Button from '../ui/Button';
+import IconButton from '../ui/IconButton';
 import ReportSetDialog from './ReportSetDialog';
 import { CHIP_TINT_ALPHA, inactiveChipTextColor } from '../ui/StageBadge';
 import SectionLabel from './SectionLabel';
@@ -41,6 +42,10 @@ interface DetailPanelProps {
   onClose: () => void;
   autoOpenSpotify?: boolean;
 }
+
+// Share and Close float over the sheet corner; IconButton owns the 44px target, label and focus ring.
+const overlayButtonClass =
+  'transition-[background-color,color,border-color] duration-(--duration-med) ease-(--ease-standard) absolute top-4 rounded-full bg-bg-card border border-border-light text-text-secondary hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:border-accent-aqua z-10';
 
 export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: DetailPanelProps) {
   const theme = useUIStore((s) => s.theme);
@@ -285,23 +290,19 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
           <Drawer.Description className="sr-only">
             Set details, schedule, and crew info for {artistDisplayName(set, b2bSeparator)}
           </Drawer.Description>
-          <button
-              className="absolute top-4 right-[68px] w-11 h-11 min-w-11 min-h-11 rounded-full bg-bg-card border border-border-light flex items-center justify-center text-text-secondary cursor-pointer transition-[background-color,color,border-color] duration-(--duration-med) ease-(--ease-standard) hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2 focus-visible:border-accent-aqua z-10"
-              type="button"
-              aria-label="Share this set"
-              onClick={handleShare}
-            >
-              <Share2 className="w-5 h-5" aria-hidden="true" />
-            </button>
-          <button
-            className="absolute top-4 right-4 w-11 h-11 min-w-11 min-h-11 rounded-full bg-bg-card border border-border-light flex items-center justify-center text-text-secondary cursor-pointer transition-[background-color,color,border-color] duration-(--duration-med) ease-(--ease-standard) hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2 focus-visible:border-accent-aqua z-10"
-            type="button"
-            aria-label="Close detail panel"
+          <IconButton
+            className={overlayButtonClass + ' right-[68px]'}
+            label="Share this set"
+            icon={<Share2 className="w-5 h-5" aria-hidden="true" />}
+            onClick={handleShare}
+          />
+          <IconButton
+            className={overlayButtonClass + ' right-4'}
+            label="Close detail panel"
+            icon={<X className="w-5 h-5" aria-hidden="true" />}
             onClick={onClose}
             ref={closeBtnRef}
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
+          />
           <div
             className={`min-h-0 flex flex-col gap-[var(--space-4)] ${isLg || snap === 1 ? 'overflow-y-auto' : 'overflow-hidden'} overscroll-contain p-7 pt-3 lg:pt-[72px] pb-[max(12px,env(safe-area-inset-bottom))]`}
             ref={panelRef}
@@ -449,6 +450,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                   spotifyUrl={spotifyArtist.url}
                   visible={spotifyVisible}
                   onToggle={() => setSpotifyVisible((v) => !v)}
+                  artistName={spotifyArtist.name}
                 />
               </>
             )}

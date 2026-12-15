@@ -1,5 +1,6 @@
 import { ChevronUp, Play } from 'lucide-react';
 import type { SpotifyPreview, SpotifyPreviewStatus } from '@festie/shared/hooks';
+import { SPOTIFY_LINK_COPY } from '@festie/shared/constants';
 import Button from '../ui/Button';
 
 interface Props {
@@ -7,13 +8,15 @@ interface Props {
   preview: (SpotifyPreview & { label?: string }) | null;
   spotifyUrl: string;
   visible: boolean;
+  /** Names the link for screen readers. */
+  artistName?: string;
   onToggle: () => void;
 }
 
 const linkClass =
   'inline-flex items-center min-h-11 text-[length:var(--font-size-14)] text-accent-aqua no-underline hover:underline';
 
-export default function DetailSpotifySection({ status, preview, spotifyUrl, visible, onToggle }: Props) {
+export default function DetailSpotifySection({ status, preview, spotifyUrl, visible, onToggle, artistName }: Props) {
   const ready = status === 'ready';
   const open = ready && visible;
   return (
@@ -59,8 +62,9 @@ export default function DetailSpotifySection({ status, preview, spotifyUrl, visi
             target="_blank"
             rel="noopener noreferrer"
             className={linkClass}
+            aria-label={`${SPOTIFY_LINK_COPY.a11y(artistName || 'this artist')}, opens in new tab`}
           >
-            Open Spotify <span aria-hidden="true">↗</span>
+            {SPOTIFY_LINK_COPY.open} <span aria-hidden="true">↗</span>
           </a>
         </div>
       )}
