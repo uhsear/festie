@@ -136,6 +136,37 @@ export function timeReleasePrompts(panel: TimeReleasePanelData): string[] {
     .map((d) => `${d.label}: ${d.timed} of ${d.total} sets timed. Alert not sent.`);
 }
 
+/** Plain copy for each 409 reason of a send, so a panel never shows a raw server code. */
+const TIME_RELEASE_REFUSAL: Record<string, string> = {
+  DRAFT: 'Publish the festival before you send its set times.',
+  FESTIVAL_OVER: 'This festival is over, so it cannot send set times.',
+  PARTIAL_RELEASE: 'Not every set on that day has a time. Tick "Send anyway" to release it as it is.',
+  ALREADY_RELEASED: 'That day was already released. To correct a time, send a festival announcement.',
+};
+
+/** The copy for a refused send, or null when the error code is not one of the four 409 reasons. */
+export function timeReleaseRefusalText(code: string | undefined): string | null {
+  return (code && TIME_RELEASE_REFUSAL[code]) || null;
+}
+
+/** The send body for one date. A retry keeps the first note; a partial date needs the confirm flag. */
+export function timeReleaseSendBody(row: Pick<TimeReleaseDate, 'date' | 'timed' | 'total'>, isRetry: boolean, note: string): TimeReleaseSendBody {
+  const trimmed = note.trim();
+  return {
+    dates: [row.date],
+    ...(!isRetry && trimmed ? { note: trimmed } : {}),
+    ...(row.timed < row.total ? { confirmPartial: true } : {}),
+  };
+}
+
+/** True when the Send button shows for a row: a sendable festival, a timed set and a date not sent or sending. */
+export function timeReleaseCanPress(panel: Pick<TimeReleasePanelData, 'canSend'>, row: TimeReleaseDate, nowMs: number): boolean {
+  const state = timeReleaseState(row, nowMs);
+  return panel.canSend && row.timed > 0 && (state === 'unsent' || state === 'stuck');
+}
+
+export const timeReleaseQueuedText = (recipients: number) => `Set-times alert queued for up to ${recipients} people.`;
+
 export function timeReleaseOrphanText(orphan: TimeReleaseOrphan): string {
   return `An alert went out for ${shortDate(orphan.date)}, which no day uses now.`;
 }

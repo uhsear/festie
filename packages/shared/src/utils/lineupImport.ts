@@ -211,6 +211,9 @@ export function daysAnnouncementSummary(count: DaysAnnouncementCount) {
   };
 }
 
+/** The confirmation after "Announce days" queued. */
+export const daysAnnounceQueuedText = (recipients: number) => `Days announcement queued for ${recipients} people.`;
+
 export interface LineupImportHistoryItem {
   id: string;
   createdAt: string;

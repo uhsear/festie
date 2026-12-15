@@ -44,6 +44,8 @@ import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import Button from '../../components/Button';
 import { ConfirmDialog, LabeledTextInput, ModalSelect, useNoticeScroll, type SelectOption } from '../../components/admin';
+import AnnounceDaysPanel from '../../components/admin/AnnounceDaysPanel';
+import SetTimeAlertsPanel from '../../components/admin/SetTimeAlertsPanel';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -159,6 +161,8 @@ export default function LineupImportScreen() {
   const [discardVisible, setDiscardVisible] = useState(false);
   const [undoTarget, setUndoTarget] = useState<LineupImportHistoryItem | null>(null);
   const [announceVisible, setAnnounceVisible] = useState(false);
+  // Bumped after an import or an undo so the two panels reload their counts.
+  const [panelsKey, setPanelsKey] = useState(0);
   const [undoKept, setUndoKept] = useState<LineupImportUndoResult['kept']>([]);
 
   const say = useCallback((text: string | null, isError = false) => {
@@ -408,6 +412,7 @@ export default function LineupImportScreen() {
       if (res.committed) {
         setResult(res.result);
         setStep('result');
+        setPanelsKey((k) => k + 1);
         void loadSide();
       } else {
         say('The lineup changed since your preview. Check the rows again.', true);
@@ -477,6 +482,7 @@ export default function LineupImportScreen() {
             : '') +
           (res.kept.length ? ` ${res.kept.length} sets stayed.` : ''),
       );
+      setPanelsKey((k) => k + 1);
       void loadSide();
     } catch (err: unknown) {
       say(errMessage(err, "Couldn't undo the import. Try again."), true);
@@ -926,6 +932,9 @@ export default function LineupImportScreen() {
         onPress={() => setAnnounceVisible(true)}
       />
       {historyState === 'ready' && recipients === 0 ? <Text style={styles.helpNote}>No one to notify right now.</Text> : null}
+
+      <AnnounceDaysPanel festivalId={festivalId} festivalName={festivalName} refreshKey={panelsKey} />
+      {isAdmin ? <SetTimeAlertsPanel festivalId={festivalId} refreshKey={panelsKey} /> : null}
     </View>
   );
 

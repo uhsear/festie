@@ -1,11 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import {
   shortDate,
+  timeReleaseCanPress,
   timeReleaseConfirmText,
   timeReleaseEmailNote,
   timeReleaseOrphanText,
   timeReleasePartialText,
   timeReleasePrompts,
+  timeReleaseQueuedText,
+  timeReleaseRefusalText,
+  timeReleaseSendBody,
   timeReleaseRetryText,
   timeReleaseRowText,
   timeReleaseState,
@@ -121,5 +125,34 @@ describe('retry and email text', () => {
     expect(timeReleaseEmailNote({ emailOff: 'no_postal_address', emailCut: 5 })).toBe('Email off: no postal address.');
     expect(timeReleaseEmailNote({ emailOff: null, emailCut: 1 })).toMatch(/^1 person get no email because of the daily email limit/);
     expect(timeReleaseEmailNote({ emailOff: null, emailCut: 0 })).toBeNull();
+  });
+});
+
+describe('send helpers', () => {
+  it('maps the four 409 codes to copy and nothing else', () => {
+    for (const code of ['DRAFT', 'FESTIVAL_OVER', 'PARTIAL_RELEASE', 'ALREADY_RELEASED']) {
+      expect(timeReleaseRefusalText(code)).toMatch(/\.$/);
+    }
+    expect(timeReleaseRefusalText('NOT_FOUND')).toBeNull();
+    expect(timeReleaseRefusalText(undefined)).toBeNull();
+  });
+
+  it('builds the send body: trimmed note, none on a retry, confirmPartial only for a partial date', () => {
+    expect(timeReleaseSendBody(row(), false, '  Doors at 4  ')).toEqual({ dates: ['2027-02-05'], note: 'Doors at 4' });
+    expect(timeReleaseSendBody(row(), false, '   ')).toEqual({ dates: ['2027-02-05'] });
+    expect(timeReleaseSendBody(row({ timed: 3 }), true, 'ignored')).toEqual({ dates: ['2027-02-05'], confirmPartial: true });
+  });
+
+  it('shows the button only for an unsent or stuck, timed date of a sendable festival', () => {
+    expect(timeReleaseCanPress({ canSend: true }, row(), NOW)).toBe(true);
+    expect(timeReleaseCanPress({ canSend: false }, row(), NOW)).toBe(false);
+    expect(timeReleaseCanPress({ canSend: true }, row({ timed: 0 }), NOW)).toBe(false);
+    expect(timeReleaseCanPress({ canSend: true }, row({ sentAt: '2027-01-20T10:00:00Z' }), NOW)).toBe(false);
+    expect(timeReleaseCanPress({ canSend: true }, row({ claimedAt: '2027-01-20T11:55:00Z' }), NOW)).toBe(false);
+    expect(timeReleaseCanPress({ canSend: true }, row({ claimedAt: '2027-01-20T11:00:00Z' }), NOW)).toBe(true);
+  });
+
+  it('words the queued confirmation', () => {
+    expect(timeReleaseQueuedText(5)).toBe('Set-times alert queued for up to 5 people.');
   });
 });
