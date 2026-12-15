@@ -1,5 +1,5 @@
 import { COPY } from '../constants/copy';
-import { formatTime, pluralize } from './format';
+import { pluralize } from './format';
 
 /**
  * Share-sheet wording for web and mobile, so the same share reads the same on
@@ -9,13 +9,6 @@ import { formatTime, pluralize } from './format';
 /** Put the link on its own last line, where a messaging app makes it tappable. */
 export function withLink(text: string, url: string): string {
   return `${text}\n${url}`;
-}
-
-/** "Catch Artist — Festival at 9:00 PM 🎶". The time is left out when unknown. */
-export function setShareText(artistName: string, festivalName?: string | null, startTime?: string | null): string {
-  const fest = festivalName ? ` — ${festivalName}` : '';
-  const time = startTime ? ` at ${formatTime(startTime)}` : '';
-  return `Catch ${artistName}${fest}${time} 🎶`;
 }
 
 /** The viewer's grid: festival name, their pick count when they have picks, and the stage count. */

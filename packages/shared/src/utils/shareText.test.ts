@@ -1,14 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { crewWrapShareText, gridShareText, setShareText, withLink, wrapCardShareText } from './shareText';
-
-describe('setShareText', () => {
-  it('writes artist, festival and time', () => {
-    expect(setShareText('Artist', 'Fest', '21:00')).toBe('Catch Artist — Fest at 9:00 PM 🎶');
-  });
-  it('leaves out a missing festival and time', () => {
-    expect(setShareText('Artist')).toBe('Catch Artist 🎶');
-  });
-});
+import { crewWrapShareText, gridShareText, withLink, wrapCardShareText } from './shareText';
 
 describe('gridShareText', () => {
   it('pluralises and names the picks', () => {

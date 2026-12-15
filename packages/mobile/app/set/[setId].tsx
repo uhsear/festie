@@ -59,7 +59,6 @@ import {
   stageCoord,
   getAvatarColor,
   viewAsButtonLabel,
-  setShareText,
   setDetailStageName,
   whoGoingTitle,
   NAMELESS_CREW_MEMBER,
