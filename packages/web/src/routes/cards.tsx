@@ -30,6 +30,7 @@ import OtherDayMatches from '../components/features/OtherDayMatches';
 import ScheduleEmptyState from '../components/features/ScheduleEmptyState';
 import SetTimesBanner from '../components/features/SetTimesBanner';
 import DiscoverRow from '../components/features/DiscoverRow';
+import EmptyState from '../components/ui/EmptyState';
 import FestivalLoadError from '../components/features/FestivalLoadError';
 import { useOfflineDownload } from '../hooks/useOfflineDownload';
 import CardsSkeleton from '../components/ui/skeletons/CardsSkeleton';
@@ -69,6 +70,8 @@ function CardsViewInner() {
   const selectedDay = useFestivalStore((state) => state.selectedDay);
   const stages = useFestivalStore((state) => state.stages);
   const lineupLoading = useFestivalStore((state) => state.isLoading);
+  const lineupError = useFestivalStore((state) => state.error);
+  const selectFestival = useFestivalStore((state) => state.selectFestival);
   const setSelectedDay = useFestivalStore((state) => state.setSelectedDay);
   const searchQuery = useFestivalStore((state) => state.searchQuery);
   const dismissedPhase = useFestivalStore((state) => state.dismissedPhase);
@@ -123,7 +126,7 @@ function CardsViewInner() {
   const groups = useMemo(() => {
     const setGroups = groupScheduleSets(visibleSets, groupBy, stages, currentFestival?.b2bSeparator);
     if (entryCards.length === 0) return setGroups;
-    return [...setGroups, { key: 'lineup-tba', label: COPY.tba.group, sets: entryCards.map((card) => card.set) }];
+    return [...setGroups, { key: 'lineup-tba', label: stages.length === 0 ? COPY.tba.time : COPY.tba.group, sets: entryCards.map((card) => card.set) }];
   }, [visibleSets, groupBy, stages, currentFestival?.b2bSeparator, entryCards]);
   const openArtistSheet = useArtistSheetStore((s) => s.open);
   const columnCounts = stageColumnCounts(groups.length);
@@ -201,6 +204,13 @@ function CardsViewInner() {
       {/* Card grid */}
       {filteredSets.length === 0 && entryCards.length === 0 && lineupLoading && sets.length === 0 ? (
         <CardsSkeleton />
+      ) : filteredSets.length === 0 && entryCards.length === 0 && sets.length === 0 && lineupError ? (
+        <EmptyState
+          illustration="loadError"
+          title={COPY.festivalLoad.errorTitle}
+          description={lineupError}
+          cta={{ label: COPY.festivalLoad.retry, onClick: () => void selectFestival(currentFestival.id).catch(() => {}) }}
+        />
       ) : filteredSets.length === 0 && entryCards.length === 0 ? (
         <ScheduleEmptyState
             dayLabel={dayLabels[selectedDay] ?? 'this day'}
