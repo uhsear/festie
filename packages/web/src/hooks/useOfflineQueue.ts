@@ -11,6 +11,8 @@ import {
   hydrateFailedSync,
   surfaceFailedSync,
   failedSyncReason,
+  isFestivalArchivedError,
+  noticeArchivedDrops,
   EXPIRED_REASON,
   readQueueRaw,
   OFFLINE_QUEUE_KEY,
@@ -18,6 +20,8 @@ import {
 } from '@festie/shared/services';
 import type { DrainResult } from '@festie/shared/services';
 import { describeMutation } from '@festie/shared/utils';
+import { useToast } from '../lib/toastContext';
+import { archivedFestivalId, type ArchivedDrop } from '@festie/shared/utils/archivedSyncNotice';
 
 const DB_NAME = 'festie-offline-queue';
 const DB_VERSION = 1;
@@ -392,6 +396,7 @@ export async function clearOfflineQueue(): Promise<void> {
  * Hook for managing offline mutation queue with IndexedDB persistence
  */
 export function useOfflineQueue(): UseOfflineQueueReturn {
+  const { toast } = useToast();
   const [pendingCount, setPendingCount] = useState(0);
   const setPendingSync = useUIStore((state) => state.setPendingSync);
 
@@ -526,6 +531,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
         // Entries left queued after a transient or rate-limited failure. Children that still
         // carry their temp id are held for the next drain: sent now they would 404 permanently.
         const unsent = new Set<string>();
+        const archivedDrops: ArchivedDrop[] = [];
 
         for (const mutation of pending) {
           for (const [fromId, toId] of realIds) {
@@ -637,7 +643,16 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
             }
             const retries = (mutation.retries || 0) + 1;
 
-            if (outcome === 'permanent') {
+            if (outcome === 'permanent' && isFestivalArchivedError(err)) {
+              // The festival is read-only now, so Retry could never work: drop the write, not failedSync.
+              // The notice below says how many changes were not saved.
+              if (mutation.id) {
+                await removeMutation(mutation.id);
+              } else {
+                removeMutationByClientId(mutation.clientId);
+              }
+              archivedDrops.push({ clientId: mutation.clientId, festivalId: archivedFestivalId(mutation, err) });
+            } else if (outcome === 'permanent') {
               // Permanent failure (conflict, other 4xx, or retries exhausted):
               // surface it to the user as a FailedSyncItem BEFORE removing it
               // from IndexedDB, so an offline write is never silently dropped —
@@ -682,6 +697,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
             }
           }
         }
+        await noticeArchivedDrops(archivedDrops, (message) => toast(message, 'warning'));
       } catch (err) {
         console.error('Queue processing error:', err);
       } finally {
@@ -690,7 +706,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
       }
       return { busy: false, deferredUntil };
     },
-    [updatePendingCount],
+    [updatePendingCount, toast],
   );
 
   // Cross-tab guard: tabs share one IndexedDB, so only the tab holding the lock drains.
