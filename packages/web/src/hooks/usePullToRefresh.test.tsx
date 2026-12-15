@@ -47,6 +47,23 @@ describe('usePullToRefresh', () => {
     expect(success).toHaveBeenCalledTimes(1);
   });
 
+  it('calls onRefresh instead of invalidating everything when no query keys are given', () => {
+    const onRefresh = vi.fn().mockResolvedValue(undefined);
+    const queryClient = createTestQueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => usePullToRefresh({ threshold: 80, onRefresh }), {
+      wrapper: queryClientWrapper(queryClient),
+    });
+    const outer = document.createElement('div');
+    const touch = (y: number) =>
+      ({ target: outer, currentTarget: outer, touches: [{ clientX: 100, clientY: y }] }) as unknown as React.TouchEvent;
+    act(() => result.current.bind.onTouchStart(touch(100)));
+    act(() => result.current.bind.onTouchMove(touch(200)));
+    act(() => result.current.bind.onTouchEnd(touch(0)));
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
   it('does not refresh when released below the threshold', () => {
     const { result, invalidate, start, move, end } = setup();
     start();

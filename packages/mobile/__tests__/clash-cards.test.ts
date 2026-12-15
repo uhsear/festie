@@ -17,4 +17,9 @@ describe('ClashCards (source-level guards)', () => {
     expect(src).not.toContain('socket.io-client');
     expect(src).not.toContain("'Tap to decide'");
   });
+
+  it('pauses the undo timer while Undo has focus and restarts it on blur', () => {
+    expect(src).toContain('onFocus={clearTimer}');
+    expect(src).toMatch(/onBlur=\{\(\) => \{\s*clearTimer\(\);\s*hideBarLater\(\);/);
+  });
 });

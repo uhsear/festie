@@ -29,6 +29,11 @@ interface UsePullToRefreshProps {
    * Query keys to invalidate on refresh
    */
   queryKeys?: readonly unknown[][];
+  /**
+   * Runs on refresh for data that lives outside react-query (zustand stores).
+   * When set and no queryKeys are given, the invalidate-everything default is skipped.
+   */
+  onRefresh?: () => void | Promise<unknown>;
 }
 
 /**
@@ -57,6 +62,7 @@ export function usePullToRefresh({
   threshold = 80,
   resetDelay = 1500,
   queryKeys = [],
+  onRefresh,
 }: UsePullToRefreshProps = {}): UsePullToRefreshReturn {
   const queryClient = useQueryClient();
   const { success } = useHaptics();
@@ -137,12 +143,14 @@ export function usePullToRefresh({
       setPullProgress(1);
       success(); // Haptic feedback
 
+      if (onRefresh) void Promise.resolve(onRefresh()).catch(() => {});
+
       // Invalidate queries
       if (queryKeys.length > 0) {
         queryKeys.forEach((key) => {
           queryClient.invalidateQueries({ queryKey: key });
         });
-      } else {
+      } else if (!onRefresh) {
         // Invalidate all queries if no specific keys provided
         queryClient.invalidateQueries();
       }
@@ -157,7 +165,7 @@ export function usePullToRefresh({
       // Reset if threshold not met
       publishProgress(0);
     }
-  }, [threshold, queryKeys, queryClient, success, resetDelay, publishProgress]);
+  }, [threshold, queryKeys, onRefresh, queryClient, success, resetDelay, publishProgress]);
 
   // Cleanup timeout on unmount
   useEffect(() => {

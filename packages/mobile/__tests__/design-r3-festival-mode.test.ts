@@ -46,9 +46,10 @@ describe('design sweep r3: Now & Next', () => {
     expect(screen).toContain('COPY.festivalLoad.noneBody');
   });
 
-  it('weather card matches the other cards and has no dead label', () => {
+  it('weather card matches the other cards and is one named group', () => {
     const weather = read('components/WeatherStrip.tsx');
-    expect(weather).not.toContain('accessibilityLabel="Weather"');
+    expect(weather).toContain('accessibilityRole="summary" accessibilityLabel="Weather"');
+    expect(weather).not.toContain('`Weather, ');
     expect(weather).toContain('borderWidth: 1');
     expect(weather).toContain('t.radii.default');
   });

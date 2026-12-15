@@ -133,6 +133,12 @@ export default function ClashCards({ groups, days }: { groups: ConflictGroup[]; 
             <TouchableOpacity
               style={styles.undoButton}
               onPress={onUndo}
+              // Keep the bar while Undo has focus (keyboard or switch control); restart the timer on blur.
+              onFocus={clearTimer}
+              onBlur={() => {
+                clearTimer();
+                hideBarLater();
+              }}
               accessibilityRole="button"
               accessibilityLabel={COPY.clash.undo}
             >
