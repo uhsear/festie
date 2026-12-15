@@ -16,6 +16,14 @@ describe('R5 offline map, compass and nudge', () => {
     expect(active).not.toContain('onAccent,');
   });
 
+  it('explains hidden amenities with a polite, non-blocking zoom cue', () => {
+    expect(map).toContain("msg.type === 'amenity-zoom'");
+    expect(map).toContain('hasAmenities && authoringMode === \'off\' && amenitiesZoomHidden');
+    const cue = map.slice(map.indexOf('styles.zoomCue, {'), map.indexOf('{OFFLINE_MAP_COPY.zoomForAmenities}'));
+    expect(cue).toContain('pointerEvents="none"');
+    expect(cue).toContain('accessibilityLiveRegion="polite"');
+  });
+
   it('lets the offline list ask for a fix, with Settings after a refusal', () => {
     expect(map).toContain('label="Show distances"');
     expect(map).toContain('!selfCoord && hasPlaces');

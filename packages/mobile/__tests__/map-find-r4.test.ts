@@ -39,9 +39,10 @@ describe('R4 map and find-friend', () => {
     expect(map).not.toContain('Add a meeting point on the map');
   });
 
-  it('explains the list fallback when offline and has no unused OFFLINE_MAP_COPY import', () => {
+  it('explains the list fallback when offline and imports OFFLINE_MAP_COPY only for the zoom cue', () => {
     expect(map).toContain('The map needs signal.');
-    expect(map).not.toContain('OFFLINE_MAP_COPY');
+    expect(map.match(/OFFLINE_MAP_COPY/g)).toHaveLength(2);
+    expect(map).toContain('OFFLINE_MAP_COPY.zoomForAmenities');
     expect(map).not.toContain('Showing your saved meeting points');
   });
 

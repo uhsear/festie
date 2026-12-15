@@ -13,5 +13,7 @@ export const OFFLINE_MAP_COPY = {
   // Any failure that is not a space refusal: 404, network, HTTP error.
   downloadFailed: "Couldn't save the map. Check your connection and try again.",
   basemapNotSaved: 'Base map not saved. Download it on the Picks tab while you have signal.',
+  // Shown on the map while zoomed out far enough that toilets, water and other amenity markers are hidden.
+  zoomForAmenities: 'Zoom in to see amenities',
   siteplanNeedsConnection: 'The site plan needs a connection. The base map still works offline.',
 } as const;

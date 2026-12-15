@@ -548,9 +548,15 @@ export function buildMapHtml(
     var MAPDATA_MARKERS = [];
     // Amenity markers hide below this zoom (shared AMENITY_MIN_ZOOM); stages never do.
     var AMENITY_MIN_ZOOM = ${AMENITY_MIN_ZOOM};
+    var AMENITY_ZOOM_POSTED = null;
     function applyAmenityZoom(map) {
       var zoom = map.getZoom();
       var hidden = !AUTHORING_ON && isFinite(zoom) && zoom < AMENITY_MIN_ZOOM;
+      // Tell RN only when the state flips (and once on first call) so it can explain why amenities vanished.
+      if (hidden !== AMENITY_ZOOM_POSTED) {
+        AMENITY_ZOOM_POSTED = hidden;
+        post({ type: 'amenity-zoom', hidden: hidden });
+      }
       MAPDATA_MARKERS.forEach(function (m) {
         var el = m.getElement();
         if (el.classList.contains('festie-amenity')) el.classList.toggle('festie-amenity-hidden', hidden);

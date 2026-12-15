@@ -58,7 +58,7 @@ import {
 } from '@festie/shared/utils';
 import type { CrewMeetingPoint, PeerLocation, SosEntry, Festival, Stage, AmenityType } from '@festie/shared/types';
 import { useFestivalModeStore, useUIStore } from '@festie/shared/stores';
-import { FIND_FRIEND_COPY, LIVE_SHARE_COPY } from '@festie/shared/constants';
+import { FIND_FRIEND_COPY, LIVE_SHARE_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { useNudge } from '@festie/shared/hooks';
 import { colors, elevation } from '@festie/shared/tokens';
 import { useAnnounceIos } from '../hooks/useAnnounce';
@@ -351,6 +351,8 @@ export default function OfflineMap({
   // The open place card. It shares the top slot with the pursue bar: opening one clears the other.
   const [place, setPlace] = useState<MapPlace | null>(null);
   // A Nearest tap waiting for the first GPS fix, and the "none mapped" notice.
+  // The WebView reports whether amenity markers are hidden by zoom, so the map can say why they vanished.
+  const [amenitiesZoomHidden, setAmenitiesZoomHidden] = useState(false);
   const [pendingNearest, setPendingNearest] = useState<AmenityType | null>(null);
   const [nearestNotice, setNearestNotice] = useState<{ kind: 'missing'; type: AmenityType } | null>(null);
   // Place cards and Nearest are crew-map only: never while authoring or placing,
@@ -999,6 +1001,7 @@ export default function OfflineMap({
         latitude?: number;
         longitude?: number;
         on?: boolean;
+        hidden?: boolean;
         id?: string | number;
         label?: string;
         kind?: string;
@@ -1047,6 +1050,8 @@ export default function OfflineMap({
         if (kind !== 'meeting-point' && kind !== 'stage' && kind !== 'amenity') return;
         const pin = findMapPin(kind, id, allPins);
         if (pin) selectPin(pin);
+      } else if (msg.type === 'amenity-zoom') {
+        setAmenitiesZoomHidden(msg.hidden === true);
       } else if (msg.type === 'placement') {
         // The WebView confirms the true placement state (it auto-exits after a
         // drop) — mirror it so the toggle button reflects reality.
@@ -1927,6 +1932,19 @@ export default function OfflineMap({
             </View>
           ) : null}
 
+          {/* Why amenities vanished: they hide below AMENITY_MIN_ZOOM. Only while the crew map shows them. */}
+          {hasAmenities && authoringMode === 'off' && amenitiesZoomHidden ? (
+            <View
+              style={[styles.zoomCue, { bottom: styles.zoomCue.bottom + fabInset }]}
+              pointerEvents="none"
+              accessibilityLiveRegion="polite"
+            >
+              <Text style={styles.zoomCueText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {OFFLINE_MAP_COPY.zoomForAmenities}
+              </Text>
+            </View>
+          ) : null}
+
           {/* One top slot under the chip bar. Priority: pursue bar, place card,
               Nearest notice, placement hint. */}
           <View
@@ -2348,6 +2366,19 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.pill,
     backgroundColor: t.colors.shade[10],
+  },
+  zoomCue: {
+    position: 'absolute',
+    left: t.spacing[3],
+    bottom: t.spacing[3],
+    paddingHorizontal: t.spacing[3],
+    paddingVertical: t.spacing[2],
+    borderRadius: t.radii.pill,
+    backgroundColor: t.colors.shade[10],
+  },
+  zoomCueText: {
+    ...typeStyle('caption'),
+    color: t.colors.text.onAccent,
   },
   mapHintText: {
     ...typeStyle('caption'),

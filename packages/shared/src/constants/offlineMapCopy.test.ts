@@ -27,6 +27,10 @@ describe('offlineMapCopy', () => {
     expect(OFFLINE_MAP_COPY.siteplanNeedsConnection).toContain('base map still works offline');
   });
 
+  it('tells the user how to bring hidden amenities back', () => {
+    expect(OFFLINE_MAP_COPY.zoomForAmenities).toBe('Zoom in to see amenities');
+  });
+
   it('has a plain message for a failed download', () => {
     expect(OFFLINE_MAP_COPY.downloadFailed).toBe("Couldn't save the map. Check your connection and try again.");
   });
