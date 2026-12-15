@@ -104,7 +104,8 @@ describe('map GPS watch lifecycle', () => {
   it('says a festival has no map once: the banner carries only download advice, the body note owns the message', () => {
     expect(src).not.toContain('noMapYet');
     expect(src).not.toContain('has no offline map');
-    expect(src).toContain('{loadFailed || remotePmtilesUrl || !canRenderMap ? (');
+    expect(src).toContain('{fallbackBanner ? (');
+    expect(src).toContain('phase !== \'fallback\' || !(loadFailed || remotePmtilesUrl || !canRenderMap)');
     expect(src).toContain("This festival isn't mapped yet.");
   });
 });
