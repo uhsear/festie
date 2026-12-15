@@ -67,6 +67,15 @@ describe('buildOngoingNotificationModel', () => {
     expect(m.focusSet).toEqual({ id: 's1', name: 'Anyma', kind: 'next' });
     expect(m.title).toContain('Next: Anyma');
     expect(m.title).toContain('25m');
+    // The native timer and title carry the countdown; the body does not repeat it.
+    expect(m.body).toBe('Anyma · Main · 8:00 PM');
+  });
+
+  it('says "starting now" instead of "in now" inside the last minute', () => {
+    const sets = [set('s1', '20:00', '21:00', 'Anyma')];
+    const m = buildOngoingNotificationModel({ sets, days, now: localMs(19, 59) + 40_000 });
+    expect(m.title).toBe('Next: Anyma, starting now');
+    expect(m.body).not.toContain('in now');
   });
 
   it('shows the NOW set while it is playing, with until-clock', () => {
@@ -77,7 +86,7 @@ describe('buildOngoingNotificationModel', () => {
     expect(m.body).toContain('until 9:00 PM');
   });
 
-  it('appends an offline-honest last-synced meeting-point line', () => {
+  it('appends an offline-honest meeting-point line with an updated time', () => {
     const sets = [set('s1', '20:00', '21:00', 'Anyma')];
     const m = buildOngoingNotificationModel({
       sets,
@@ -87,7 +96,8 @@ describe('buildOngoingNotificationModel', () => {
     });
     expect(m.meetingPointLabel).toBe('Tower');
     expect(m.body).toContain('Meet: Tower');
-    expect(m.body).toContain('last-synced');
+    expect(m.body).toMatch(/Meet: Tower \(NE corner\) · updated \d{1,2}:\d{2}/);
+    expect(m.body).not.toContain('last-synced');
     // NEVER implies live/real-time.
     expect(m.body?.toLowerCase()).not.toContain('live');
   });
@@ -110,6 +120,16 @@ describe('buildOngoingNotificationModel', () => {
     expect(m.active).toBe(true);
     // s2 is the next set, so it focuses s2 rather than going meeting-point-only.
     expect(m.focusSet?.id).toBe('s2');
+  });
+});
+
+describe('buildOngoingNotificationModel between sets', () => {
+  it('uses the Now & Next title when nothing is left to show', () => {
+    const sets = [set('s1', '20:00', '20:30', 'A')];
+    const m = buildOngoingNotificationModel({ sets, days, now: localMs(20, 45) });
+    expect(m.active).toBe(true);
+    expect(m.title).toBe('Now & Next');
+    expect(m.body).toBe('No more picks today.');
   });
 });
 

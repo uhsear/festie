@@ -18,4 +18,7 @@ describe('Now & Next widget source (DP-69)', () => {
     expect(src).toContain('dateStyle="timer"');
     expect(src).toContain('monospacedDigit()');
   });
+  it('strips the "starting now" suffix from the set name in both layouts', () => {
+    expect(src.match(/const startingNow = ', starting now'/g)).toHaveLength(2);
+  });
 });
