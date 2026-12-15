@@ -94,4 +94,16 @@ describe('backend ↔ shared ICS builder parity', () => {
     assert.deepStrictEqual(vevents(backend), vevents(shared));
     assert.ok(backend.includes('DTSTART:20260605T140000Z'));
   });
+
+  it('alarms match: 60 reads "1 hour" and the Must See lead fills must picks without a reminder', () => {
+    const festival = { id: 'fest-1', name: 'Fest', stages, days: [{ date: '2026-06-05', label: 'Friday', sets: daySets }] };
+    const sets = festival.days.flatMap((d) => d.sets.map((s) => ({ ...s, date: d.date })));
+    const rem = { rem: 60 };
+    const backend = buildVCalendar(buildIcsEventsFromPicks(festival, { picks, reminders: rem, mustSeeLead: 10 }, 'festie.us'), { calendarName: 'x' });
+    const shared = buildPicksIcsExport({ festival, sets: sets as any, stages: stages as any, picks: picks as any, reminders: rem, mustSeeLead: 10, origin: 'festie.us' }).ics;
+    assert.deepStrictEqual(vevents(backend), vevents(shared));
+    assert.ok(backend.includes('DESCRIPTION:Rem starts in 1 hour'));
+    assert.ok(backend.includes('DESCRIPTION:Timed starts in 10 minutes'));
+    assert.ok(!backend.includes('DESCRIPTION:Tba starts in'));
+  });
 });
