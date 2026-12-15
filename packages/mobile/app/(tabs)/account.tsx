@@ -48,9 +48,7 @@ import AccountDangerSection from '../../components/AccountDangerSection';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
 
-const WEB_MANAGE_URL = 'https://festie.us/manage';
 const JUMP_TO_LABEL = 'Jump to';
-const MANAGE_OPEN_FAILED = 'Could not open the browser. Go to festie.us/manage.';
 
 /**
  * Account screen — mirrors packages/web/src/routes/account.tsx.
@@ -225,7 +223,7 @@ export default function AccountScreen() {
     }
   };
 
-  const go = (path: '/wrap' | '/privacy' | '/admin') => {
+  const go = (path: '/wrap' | '/privacy' | '/admin' | '/manage') => {
     haptics.tap();
     router.push(path);
   };
@@ -338,17 +336,12 @@ export default function AccountScreen() {
             hint={COPY.wrap.hint}
             onPress={() => go('/wrap')}
           />
-          {/* Organizers build and review festivals on the web; mobile only points there. */}
-          {user?.organizations?.length ? (
+          {user?.organizations?.length && user.organizerPlatform !== false ? (
             <LinkRow
               icon="business-outline"
               title={ACCOUNT_COPY.manageTitle}
-              hint={`${ACCOUNT_COPY.manageHint}. Open festie.us/manage in a browser.`}
-              external
-              onPress={() => {
-                haptics.tap();
-                Linking.openURL(WEB_MANAGE_URL).catch(() => Alert.alert(ACCOUNT_COPY.manageTitle, MANAGE_OPEN_FAILED));
-              }}
+              hint={ACCOUNT_COPY.manageHint}
+              onPress={() => go('/manage')}
             />
           ) : null}
         </View>

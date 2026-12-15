@@ -4,6 +4,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { CalendarPlus, Plus } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import {
+  organizerFestivalDates,
   organizerFestivalStatus,
   organizerPublicLink,
   type ManageFestival,
@@ -92,6 +93,7 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
           </button>
           <span className={cn('px-2 py-0.5 rounded-full text-xs font-semibold', CHIP_CLASS[status.state])}>{status.chip}</span>
         </div>
+        <p className="text-sm text-text-muted">{organizerFestivalDates(festival)}</p>
         {(festival.location || editedOn(festival.updatedAt)) && (
           <p className="text-sm text-text-muted">
             {[festival.location, editedOn(festival.updatedAt) && `Edited ${editedOn(festival.updatedAt)}`].filter(Boolean).join(' · ')}
