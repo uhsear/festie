@@ -29,6 +29,10 @@ import {
   registerCreateReconciler,
   clearQueue,
   dismissFailed,
+  dismissAllFailed,
+  forgetFailed,
+  failedSyncReason,
+  retryIdempotencyKey,
   hydrateFailedSync,
   surfaceFailedSync,
   MAX_RETRIES,
@@ -39,6 +43,7 @@ import {
   type QueuedMutation,
 } from '../offlineQueue';
 import { useUIStore } from '../../stores/uiStore';
+import { useCrewStore } from '../../stores/crewStore';
 import { getStorage, configureStorage } from '../../platform/storage';
 
 const QUEUE_KEY = 'festie-offline-queue';
@@ -254,7 +259,7 @@ describe('offlineQueue', () => {
       expect(failed).toHaveLength(1);
       expect(failed[0]!.clientId).toBe('a');
       expect(failed[0]!.label).toBe('Update picks');
-      expect(failed[0]!.error).toBe('Bad request');
+      expect(failed[0]!.error).toBe('Bad request. Retry it, or dismiss it.');
     });
 
     it('treats a 409 conflict as a permanent failure', async () => {
@@ -732,5 +737,64 @@ describe('queue core helpers', () => {
   it('isQueueEntryExpired is true at the age cap and false just under it', () => {
     expect(isQueueEntryExpired(1000, 1000 + MAX_QUEUE_AGE_MS)).toBe(true);
     expect(isQueueEntryExpired(1000, 1000 + MAX_QUEUE_AGE_MS - 1)).toBe(false);
+  });
+
+  describe('failedSyncReason', () => {
+    it('gives a next step for conflicts and lost access', () => {
+      expect(failedSyncReason(new ApiClientError('Conflict', 409))).toBe('Someone changed this first. Dismiss it, or Retry to send it again.');
+      expect(failedSyncReason(new ApiClientError('Forbidden', 403))).toBe('You no longer have access to this. Dismiss it.');
+      expect(failedSyncReason(new ApiClientError('Not found', 404))).toBe('You no longer have access to this. Dismiss it.');
+    });
+
+    it('ends other messages as a sentence and adds the next step', () => {
+      expect(failedSyncReason(new ApiClientError('Name is too long.', 400))).toBe('Name is too long. Retry it, or dismiss it.');
+      expect(failedSyncReason(undefined)).toBe('Sync failed. Retry it, or dismiss it.');
+    });
+  });
+
+  describe('retryIdempotencyKey', () => {
+    it('keeps the old key only when the earlier attempt may have reached the server', () => {
+      expect(retryIdempotencyKey({ maybeSent: true, idempotencyKey: 'old' })).toBe('old');
+      expect(retryIdempotencyKey({ maybeSent: false, idempotencyKey: 'old' })).not.toBe('old');
+      expect(retryIdempotencyKey({ idempotencyKey: 'old' })).toBeTruthy();
+    });
+  });
+
+  describe('discarding a failed create', () => {
+    const placeholder = (id: string, over: object = {}) => ({ id, _optimistic: true, question: 'q', ...over });
+    const failedItem = (clientId: string) => ({ clientId, label: 'Add poll', method: 'POST', url: '/p', error: 'x', at: 1 });
+
+    beforeEach(() => {
+      useUIStore.setState({ failedSync: [] });
+      getStorage().removeItem(FAILED_KEY);
+      useCrewStore.setState({ polls: [placeholder('c1'), placeholder('c2'), { id: 'real', question: 'q' }] as never });
+      surfaceFailedSync(failedItem('c1'));
+      surfaceFailedSync(failedItem('c2'));
+    });
+
+    it('dismissFailed drops that optimistic row and keeps the others', async () => {
+      await dismissFailed('c1');
+      expect(useCrewStore.getState().polls.map((p) => p.id)).toEqual(['c2', 'real']);
+      expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['c2']);
+    });
+
+    it('dismissAllFailed drops every failed placeholder and clears the list and storage', async () => {
+      await dismissAllFailed();
+      expect(useCrewStore.getState().polls.map((p) => p.id)).toEqual(['real']);
+      expect(useUIStore.getState().failedSync).toEqual([]);
+      expect(getStorage().getItem(FAILED_KEY)).toBeNull();
+    });
+
+    it('forgetFailed (the retry path) keeps the optimistic row', async () => {
+      await forgetFailed('c1');
+      expect(useCrewStore.getState().polls.map((p) => p.id)).toEqual(['c1', 'c2', 'real']);
+      expect(useUIStore.getState().failedSync.map((f) => f.clientId)).toEqual(['c2']);
+    });
+
+    it('never touches a row that was already confirmed', async () => {
+      useCrewStore.setState({ polls: [{ id: 'c1', _optimistic: false, question: 'q' }] as never });
+      await dismissFailed('c1');
+      expect(useCrewStore.getState().polls).toHaveLength(1);
+    });
   });
 });

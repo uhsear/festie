@@ -2,6 +2,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   QUEUED_WRITE_MESSAGE,
   UNDO_WINDOW_MS,
+  FAILED_ROW_LABEL,
+  failedBarText,
+  offlineBarText,
   exitBalanceNotice,
   createSettleUpFlow,
   payOptionsFor,
@@ -176,5 +179,27 @@ describe('leaveCrewConfirmMessage', () => {
     const msg = leaveCrewConfirmMessage('Alpha');
     expect(msg).toContain('Your picks and notes stay with you.');
     expect(msg.indexOf('stay with you')).toBeLessThan(msg.indexOf('To rejoin'));
+  });
+});
+
+describe('offline and failed bar copy', () => {
+  it('puts the waiting count in the offline sentence', () => {
+    expect(offlineBarText(3)).toBe('Offline, 3 changes waiting. They send when you reconnect.');
+    expect(offlineBarText(1)).toBe('Offline, 1 change waiting. They send when you reconnect.');
+    expect(offlineBarText(0)).toBe('Offline, showing your saved schedule. Changes sync when you reconnect.');
+  });
+
+  it('keeps the offline state on the failed bar', () => {
+    expect(failedBarText(1, false, 4)).toBe("1 change couldn't sync");
+    expect(failedBarText(2, true, 3)).toBe("2 changes couldn't sync. You're offline, 3 waiting");
+    expect(failedBarText(2, true, 0)).toBe("2 changes couldn't sync. You're offline");
+  });
+
+  it('uses a platform-neutral failed row label', () => {
+    expect(FAILED_ROW_LABEL).not.toMatch(/tap|—/);
+  });
+
+  it('gives a keyboard or screen-reader user at least 15 s to undo', () => {
+    expect(UNDO_WINDOW_MS).toBeGreaterThanOrEqual(15_000);
   });
 });

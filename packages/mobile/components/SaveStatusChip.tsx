@@ -1,4 +1,5 @@
-import { View, Text } from 'react-native';
+import { useEffect } from 'react';
+import { View, Text, AccessibilityInfo, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSaveStatus } from '@festie/shared/hooks';
 import type { SaveStatusKind } from '@festie/shared/utils';
@@ -17,6 +18,11 @@ export default function SaveStatusChip() {
   const status = useSaveStatus();
   const t = useTokens();
   const styles = useStyles();
+  const label = status?.label;
+  // accessibilityLiveRegion is Android-only; tell VoiceOver when the state changes (e.g. "Not saved").
+  useEffect(() => {
+    if (label && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(label);
+  }, [label]);
   if (!status) return null;
 
   // Amber for offline and failed; coral is reserved for danger and SOS.

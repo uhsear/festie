@@ -361,7 +361,8 @@ describe('useOfflineQueue — localStorage fallback', () => {
 
     expect(apiFn).toHaveBeenCalledTimes(1);
     expect(apiFn).toHaveBeenCalledWith('/crews/abc/expenses', expect.objectContaining({ idempotencyKey: 'net-1' }));
-    expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toEqual(before);
+    // Untouched except that the attempt may have reached the origin, so a later Retry keeps its Idempotency-Key.
+    expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toEqual(before.map((m: object, i: number) => (i === 0 ? { ...m, maybeSent: true } : m)));
     expect(ui.offlineMode).toBe(true);
     expect(ui.failedSync).toEqual([]);
   });
@@ -441,7 +442,7 @@ describe('useOfflineQueue — localStorage fallback', () => {
     }
     expect(apiFn).toHaveBeenCalledTimes(MAX_RETRIES);
     expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toHaveLength(0);
-    expect(ui.failedSync).toEqual([expect.objectContaining({ clientId: 'srv-1', error: 'Server error' })]);
+    expect(ui.failedSync).toEqual([expect.objectContaining({ clientId: 'srv-1', error: 'Server error. Retry it, or dismiss it.', maybeSent: undefined })]);
   });
 
   it('a surfaced failure uses the queued label, else a plain-words name with the meeting point label', async () => {
@@ -478,7 +479,7 @@ describe('useOfflineQueue — localStorage fallback', () => {
     ui.dismissFailedSync('bad-1');
     expect(ui.failedSync).toEqual([]);
     renderHook(() => useOfflineQueue());
-    await vi.waitFor(() => expect(ui.failedSync).toEqual([expect.objectContaining({ clientId: 'bad-1', error: 'Bad request' })]));
+    await vi.waitFor(() => expect(ui.failedSync).toEqual([expect.objectContaining({ clientId: 'bad-1', error: 'Bad request. Retry it, or dismiss it.', maybeSent: false })]));
   });
 
   it('after a POST replay returns { id: real-1 }, a queued child URL that contains the parent clientId is sent with real-1', async () => {

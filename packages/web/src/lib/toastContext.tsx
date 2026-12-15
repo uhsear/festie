@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { onSignedOutNotice } from '@festie/shared/services';
+import { UNDO_WINDOW_MS } from '@festie/shared/utils';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -23,6 +24,15 @@ interface ToastContextType {
   removeToast: (id: string) => void;
   pauseToast: (id: string) => void;
   resumeToast: (id: string) => void;
+}
+
+/** Spoken after an undo toast's message so a keyboard or screen-reader user knows how to undo it. */
+const UNDO_SHORTCUT_HINT = 'Press Control or Command Z to undo.';
+
+/** True when Ctrl/Cmd+Z should stay with the focused control (text undo, editable regions). */
+function isTextEditingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 }
 
 /** Matches the .toast-leave animation length (--duration-fast) in animations.css. */
@@ -108,12 +118,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toastUndo = useCallback(
-    (message: string, onUndo: () => void, duration = 5000) => {
+    (message: string, onUndo: () => void, duration = UNDO_WINDOW_MS) => {
       const id = `${Date.now()}-${Math.random()}`;
       const newToast: Toast = { id, message, type: 'info', duration, onUndo };
 
       setToasts((prev) => [...prev.slice(-2), newToast]);
-      announce(message, 'info');
+      announce(`${message}. ${UNDO_SHORTCUT_HINT}`, 'info');
 
       if (duration > 0) {
         scheduleRemoval(id, duration);
@@ -128,6 +138,26 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => onSignedOutNotice((message) => toast(message, 'info', 6000)), [toast]);
+
+  // Ctrl/Cmd+Z fires the newest Undo toast, so a keyboard user need not Tab to a toast that is the
+  // last stop in the page. Text fields keep their own undo.
+  const toastsRef = useRef(toasts);
+  useEffect(() => {
+    toastsRef.current = toasts;
+  }, [toasts]);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+      if (isTextEditingTarget(e.target)) return;
+      const latest = [...toastsRef.current].reverse().find((t) => t.onUndo && !t.leaving);
+      if (!latest) return;
+      e.preventDefault();
+      latest.onUndo?.();
+      removeToast(latest.id);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [removeToast]);
 
   const value = useMemo(
     () => ({ toasts, toast, toastUndo, toastError, removeToast, pauseToast, resumeToast }),

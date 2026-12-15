@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { FullWindowOverlay } from 'react-native-screens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUIStore, type Toast } from '@festie/shared/stores';
 import { durationEffects, durationSpatial } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -20,7 +21,18 @@ const TOAST_ICON = {
 // Clears the tab bar.
 const TAB_BAR_CLEARANCE = 72;
 
-function ToastCard({ toast, reduceMotion }: { toast: Toast; reduceMotion: boolean }) {
+// Android: an RN Modal is its own window above the root view, so the root host is hidden while a
+// sheet or dialog is open. Each open SheetShell/DialogShell mounts a ModalToastHost; the root host
+// then drops its live region so the same toast is not announced twice.
+let openModalHosts = 0;
+const modalHostListeners = new Set<() => void>();
+const subscribeModalHosts = (listener: () => void) => {
+  modalHostListeners.add(listener);
+  return () => modalHostListeners.delete(listener);
+};
+const getOpenModalHosts = () => openModalHosts;
+
+function ToastCard({ toast, reduceMotion, passive = false }: { toast: Toast; reduceMotion: boolean; passive?: boolean }) {
   const t = useTokens();
   const styles = useStyles();
   const dismissToast = useUIStore((s) => s.dismissToast);
@@ -34,16 +46,18 @@ function ToastCard({ toast, reduceMotion }: { toast: Toast; reduceMotion: boolea
 
   // Mount-only: announce and buzz once when the toast appears.
   useEffect(() => {
+    if (passive) return;
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(toast.message);
     if (toast.kind === 'error' || toast.kind === 'warning' || toast.kind === 'success') haptic(toast.kind);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only: announce and buzz once when the toast appears
   }, []);
 
-  // The Toaster owns the timer. Never paused: an undo toast must not outlive its delete timer.
+  // The root Toaster owns the timer (a modal host only mirrors it). Never paused: an undo toast must not outlive its delete timer.
   useEffect(() => {
+    if (passive) return;
     const id = setTimeout(() => dismissToast(toast.id), toast.durationMs);
     return () => clearTimeout(id);
-  }, [toast.id, toast.durationMs, dismissToast]);
+  }, [toast.id, toast.durationMs, dismissToast, passive]);
 
   const { onUndo } = toast;
   return (
@@ -57,7 +71,8 @@ function ToastCard({ toast, reduceMotion }: { toast: Toast; reduceMotion: boolea
       <Pressable
         onPress={() => dismissToast(toast.id)}
         style={styles.messageHit}
-        accessibilityHint="Dismisses this message"
+        accessibilityRole="button"
+        accessibilityLabel={`${toast.message}. Dismiss`}
       >
         <Text style={styles.message}>{toast.message}</Text>
       </Pressable>
@@ -78,29 +93,55 @@ function ToastCard({ toast, reduceMotion }: { toast: Toast; reduceMotion: boolea
   );
 }
 
-/** App-wide toast host: renders the last 3 entries of the shared uiStore toast list. */
-export default function Toaster() {
+function ToastHost({ modal }: { modal: boolean }) {
   const toasts = useUIStore((s) => s.toasts);
+  const modalHosts = useSyncExternalStore(subscribeModalHosts, getOpenModalHosts);
   const bottom = useListBottomInset({ base: TAB_BAR_CLEARANCE });
+  const t = useTokens();
+  const insets = useSafeAreaInsets();
   const styles = useStyles();
   const reduceMotion = useReduceMotion();
   const visible = toasts.slice(-MAX_VISIBLE);
   const host = (
     <View
       pointerEvents="box-none"
-      accessibilityLiveRegion="polite"
-      style={[styles.container, { bottom }]}
+      accessibilityLiveRegion={!modal && modalHosts > 0 ? 'none' : 'polite'}
+      // In a modal the bottom holds the sheet's actions, so the toast sits at the top.
+      style={[styles.container, modal ? { top: insets.top + t.spacing[2] } : { bottom }]}
     >
       {visible.map((toast) => (
-        <ToastCard key={toast.id} toast={toast} reduceMotion={reduceMotion} />
+        <ToastCard key={toast.id} toast={toast} reduceMotion={reduceMotion} passive={modal} />
       ))}
     </View>
   );
+  if (modal) return host;
   // iOS native sheets (the formSheet set screen) cover the root view, so an
   // Undo toast fired from a sheet would sit hidden behind it. The overlay window
   // floats above them and passes touches outside the toasts through.
   // Mounted only while a toast shows: an empty overlay window hides the whole app from iOS accessibility.
   return Platform.OS === 'ios' && visible.length > 0 ? <FullWindowOverlay>{host}</FullWindowOverlay> : host;
+}
+
+/** App-wide toast host: renders the last 3 entries of the shared uiStore toast list. */
+export default function Toaster() {
+  return <ToastHost modal={false} />;
+}
+
+/**
+ * Toast host for inside an RN Modal (SheetShell, DialogShell). Android only: iOS covers sheets
+ * with FullWindowOverlay. Without it a failure toast fired while a sheet stays open is invisible.
+ */
+export function ModalToastHost() {
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    openModalHosts += 1;
+    modalHostListeners.forEach((l) => l());
+    return () => {
+      openModalHosts -= 1;
+      modalHostListeners.forEach((l) => l());
+    };
+  }, []);
+  return Platform.OS === 'android' ? <ToastHost modal /> : null;
 }
 
 const useStyles = makeStyles((t) => ({

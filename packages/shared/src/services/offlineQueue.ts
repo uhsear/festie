@@ -1,6 +1,6 @@
 import { api, randomId } from './api';
 import { ApiClientError } from './apiError';
-import { classifyReplayFailure, parseRetryAfterMs, MAX_RETRIES, MAX_EDGE_RETRIES } from './errors';
+import { classifyReplayFailure, mapErrorToUserMessage, parseRetryAfterMs, MAX_RETRIES, MAX_EDGE_RETRIES } from './errors';
 import { getStorage } from '../platform/storage';
 import { useUIStore, type FailedSyncItem } from '../stores/uiStore';
 
@@ -27,12 +27,32 @@ export const OFFLINE_QUEUE_CORRUPT_KEY = 'festie-offline-queue-corrupt';
 const MAX_FAILED_PERSISTED = 50;
 
 /** A failed item plus the replay state retryFailed must hand back to the queue. */
-type FailedSyncRecord = FailedSyncItem & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent'>;
+export type FailedSyncRecord = FailedSyncItem & Pick<QueuedMutation, 'idempotencyKey' | 'maybeSent'>;
 
 /** Drop queued mutations older than this on read (mirrors the web queue policy). */
 export const MAX_QUEUE_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days: outlasts a multi-day festival with patchy signal
 
 export { MAX_RETRIES, MAX_EDGE_RETRIES, classifyReplayFailure };
+
+/** Failure reason for a write dropped after MAX_QUEUE_AGE_MS; the web and mobile queues share it. */
+export const EXPIRED_REASON = 'Expired before it could sync (offline more than 7 days). Dismiss it and make the change again.';
+
+/**
+ * Plain-sentence reason a queued write failed, with the next step. Shared by both queues so a
+ * 409 or 403 reads the same on web and mobile (copy-voice: say what failed and what to do).
+ */
+export function failedSyncReason(err: unknown): string {
+  const status = (err as { status?: number } | null)?.status;
+  if (status === 409) return 'Someone changed this first. Dismiss it, or Retry to send it again.';
+  if (status === 403 || status === 404) return 'You no longer have access to this. Dismiss it.';
+  const message = mapErrorToUserMessage(err, 'Sync failed.').trim();
+  return `${/[.!?]$/.test(message) ? message : `${message}.`} Retry it, or dismiss it.`;
+}
+
+/** Idempotency-Key for a user retry: keep the old key only when an earlier attempt may have reached the server. */
+export function retryIdempotencyKey(item: Pick<FailedSyncRecord, 'idempotencyKey' | 'maybeSent'>): string | undefined {
+  return item.maybeSent ? item.idempotencyKey : freshIdempotencyKey();
+}
 
 /** True once an entry has outlived MAX_QUEUE_AGE_MS; the web and shared queues both prune with this. */
 export function isQueueEntryExpired(createdAt: number | undefined, now = Date.now()): boolean {
@@ -106,7 +126,7 @@ async function readQueue(): Promise<QueuedMutation[]> {
   }
   if (stale.length > 0) {
     for (const m of stale) {
-      recordFailed(m, 'Expired before it could sync (offline more than 7 days)');
+      recordFailed(m, EXPIRED_REASON);
     }
     await writeQueue(fresh);
   }
@@ -159,7 +179,7 @@ function recordFailed(m: QueuedMutation, error: string): void {
 }
 
 /** Show a failed item in uiStore.failedSync and persist it so it survives a restart or reload. */
-export function surfaceFailedSync(item: FailedSyncItem): void {
+export function surfaceFailedSync(item: FailedSyncRecord): void {
   try {
     useUIStore.getState().addFailedSync(item);
   } catch {
@@ -168,14 +188,57 @@ export function surfaceFailedSync(item: FailedSyncItem): void {
   void persistFailedSync(item);
 }
 
-/** Dismiss a failed item from the store AND storage, so hydrate does not bring it back. Never throws. */
-export async function dismissFailed(clientId: string): Promise<void> {
+/** Remove a failed item from the store AND storage, so hydrate does not bring it back. Keeps any optimistic row. Never throws. */
+export async function forgetFailed(clientId: string): Promise<void> {
   try {
     useUIStore.getState().dismissFailedSync(clientId);
   } catch {
     /* store not ready */
   }
   await removePersistedFailed(clientId);
+}
+
+/**
+ * Drop the optimistic placeholder of a create that was discarded. Its id is the clientId, so a row
+ * left behind would show "Not sent yet" for a write that will never sync. Imported lazily because
+ * crewStore imports this module.
+ */
+async function dropOptimisticRows(clientIds: ReadonlySet<string>): Promise<void> {
+  if (clientIds.size === 0) return;
+  try {
+    const { useCrewStore } = await import('../stores/crewStore');
+    useCrewStore.setState((state) => {
+      const patch: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(state)) {
+        if (!Array.isArray(value)) continue;
+        const kept = value.filter((row) => !(row && (row as { _optimistic?: boolean })._optimistic === true && clientIds.has((row as { id?: string }).id ?? '')));
+        if (kept.length !== value.length) patch[key] = kept;
+      }
+      return patch;
+    });
+  } catch {
+    /* store not ready */
+  }
+}
+
+/** Dismiss a failed item the user chose to discard: forget it and drop its optimistic row. Never throws. */
+export async function dismissFailed(clientId: string): Promise<void> {
+  await forgetFailed(clientId);
+  await dropOptimisticRows(new Set([clientId]));
+}
+
+/** Dismiss every failed item (the "Dismiss all" action) and drop their optimistic rows. Never throws. */
+export async function dismissAllFailed(): Promise<void> {
+  let ids: string[] = [];
+  try {
+    const state = useUIStore.getState();
+    ids = state.failedSync.map((f) => f.clientId);
+    state.clearFailedSync();
+  } catch {
+    /* store not ready */
+  }
+  await clearPersistedFailed();
+  await dropOptimisticRows(new Set(ids));
 }
 
 function persistFailedSync(item: FailedSyncItem): Promise<void> {
@@ -283,13 +346,6 @@ function patchQueued(clientId: string, patch: Partial<QueuedMutation>): Promise<
       await writeQueue(queue);
     }
   });
-}
-
-/** Short user-facing reason from a thrown error. */
-function shortError(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message;
-  const status = (err as { status?: number } | null)?.status;
-  return status ? `Request failed (${status})` : 'Request failed';
 }
 
 /**
@@ -485,7 +541,7 @@ export async function drainQueue(): Promise<void> {
           // maybeSent then only stays set for ambiguous outcomes (edge or retry exhaustion).
           const status = (err as { status?: number } | null)?.status;
           const definite = typeof status === 'number' && status >= 400 && status < 500;
-          recordFailed(definite ? { ...m, maybeSent: false } : m, shortError(err));
+          recordFailed(definite ? { ...m, maybeSent: false } : m, failedSyncReason(err));
           // Children keep the temp id: hold them so Retry of this parent can still remap them.
           unsent.add(m.clientId);
         } else {
@@ -522,7 +578,7 @@ export async function retryFailed(item: FailedSyncRecord): Promise<void> {
   const held = (await withQueueLock(() => readQueue())).filter((q) => referencesClientId(q, new Set([item.clientId])));
   await enqueueMutation({
     clientId: item.clientId,
-    idempotencyKey: item.maybeSent ? item.idempotencyKey : freshIdempotencyKey(),
+    idempotencyKey: retryIdempotencyKey(item),
     maybeSent: item.maybeSent,
     url: item.url,
     method,

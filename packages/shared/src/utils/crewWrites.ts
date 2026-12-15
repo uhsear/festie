@@ -35,8 +35,26 @@ export function writeOutcomeMessage(outcome: WriteOutcome, sentMessage: string):
   return outcome === 'queued' ? QUEUED_WRITE_MESSAGE : sentMessage;
 }
 
-/** Row marker for a queued write that permanently failed (it sits in uiStore.failedSync). */
-export const FAILED_ROW_LABEL = "Couldn't send — tap the \"couldn't sync\" banner at the top to retry";
+/** Row marker for a queued write that permanently failed (it sits in uiStore.failedSync). Same words on web and mobile. */
+export const FAILED_ROW_LABEL = "Couldn't send. Review it in the banner above.";
+/** Short screen-reader name for the failed row marker; the banner above carries the instruction. */
+export const FAILED_ROW_SHORT_LABEL = "Couldn't send";
+
+const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+/** Words for the offline status row, with the queued count in the sentence (not a bare number). */
+export function offlineBarText(pending: number): string {
+  return pending > 0
+    ? `Offline, ${plural(pending, 'change')} waiting. They send when you reconnect.`
+    : 'Offline, showing your saved schedule. Changes sync when you reconnect.';
+}
+
+/** Words for the failed bar. While offline it keeps the offline state and the waiting count, so Retry is not misleading. */
+export function failedBarText(failed: number, offline: boolean, pending: number): string {
+  const base = `${plural(failed, 'change')} couldn't sync`;
+  if (!offline) return base;
+  return pending > 0 ? `${base}. You're offline, ${pending} waiting` : `${base}. You're offline`;
+}
 
 /** True while an entity is a local placeholder whose create has not reached the server. */
 export function isPending(item: { _optimistic?: boolean } | null | undefined): boolean {
@@ -113,8 +131,11 @@ export function exitBalanceNotice({
 
 // ── Undoable delete ─────────────────────────────────────────────────────────
 
-/** How long a delete stays undoable before the API call is made. */
-export const UNDO_WINDOW_MS = 5000;
+/**
+ * How long a delete stays undoable before the API call is made. Long enough for a keyboard or
+ * screen-reader user to reach the Undo control (WCAG 2.2.1); the pending delete waits the same time.
+ */
+export const UNDO_WINDOW_MS = 15_000;
 
 interface UndoableAction {
   /** Cancel the pending commit. Returns false if it already ran. */

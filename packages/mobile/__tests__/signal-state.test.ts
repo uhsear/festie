@@ -9,7 +9,8 @@ describe('signal as a state of the surface (DP-42)', () => {
     expect(src).toMatch(/statusRow: \{[^}]*backgroundColor: t\.colors\.bg\.secondary/s);
     expect(src).not.toMatch(/banner: \{[^}]*accent\.amber/s);
     expect(src).toContain('color={t.colors.accent.amber}');
-    expect(src).toContain('`Offline, ${pendingSync} change');
+    // The count sits in the sentence, from the words shared with web.
+    expect(src).toContain('offlineBarText(pendingSync)');
   });
 
   it('the freshness chip derives its dot from the shared signal state and glows only while live', () => {
