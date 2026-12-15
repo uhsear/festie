@@ -97,7 +97,7 @@ describe('PlaceCard', () => {
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('uses navigator.share when present', async () => {

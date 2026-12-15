@@ -25,8 +25,16 @@ import {
   type PursueTarget,
 } from './mapDom';
 
+interface PeerEntry {
+  marker: GlMarker;
+  el: HTMLElement;
+  popup: ReturnType<GlMarker['getPopup']>;
+  target: PursueTarget;
+}
+
 /**
- * Live peer markers (rebuilt per tick — small N; keeps staleness honest). The
+ * Live peer markers (one persistent marker per peer, relabelled per tick so
+ * staleness stays honest). The
  * peers array is read through a ref so the effect deps stay honest
  * (`[status, peersKey, selectPursue]`) without an exhaustive-deps suppression.
  */
@@ -45,14 +53,28 @@ export function usePeerMarkers(
   peersRef.current = peers;
   const stagePinsRef = useRef(stagePins);
   stagePinsRef.current = stagePins;
+  const entriesRef = useRef(new Map<string, PeerEntry>());
+  const entriesMapRef = useRef<unknown>(null);
 
   useEffect(() => {
     const map = mapRef.current;
     const gl = glRef.current;
     if (status !== 'ready' || !map || !gl) return;
 
-    for (const m of markersRef.current) m.remove();
-    markersRef.current = [];
+    // A rebuilt map (theme change) drops its markers, so start the entries over.
+    if (entriesMapRef.current !== map) {
+      entriesRef.current.clear();
+      entriesMapRef.current = map;
+    }
+    // Markers persist per userId: a new fix moves and relabels the same element, so
+    // keyboard focus and an open popup survive a friend walking. Only a vanished
+    // peer removes its marker.
+    const live = new Set(peersRef.current.map((p) => p.userId));
+    for (const [userId, entry] of entriesRef.current) {
+      if (live.has(userId)) continue;
+      entry.marker.remove();
+      entriesRef.current.delete(userId);
+    }
 
     const now = Date.now();
     for (const peer of peersRef.current) {
@@ -61,17 +83,43 @@ export function usePeerMarkers(
       const near = nearStageName({ latitude: peer.lat, longitude: peer.lng }, stagePinsRef.current);
       const nearCopy = near ? FIND_FRIEND_COPY.nearStage(near) : null;
       const initials = getInitials(peer.username || 'User') || '?';
-      const el = document.createElement('div');
+      const target: PursueTarget = {
+        id: `peer:${peer.userId}`,
+        label: peer.username || 'Crew member',
+        coord: { latitude: peer.lat, longitude: peer.lng },
+      };
+      let entry = entriesRef.current.get(peer.userId);
+      if (!entry) {
+        const el = document.createElement('div');
+        el.setAttribute('role', 'button');
+        el.setAttribute('tabindex', '0');
+        const popup = new gl.Popup({ offset: 16, closeButton: false });
+        const marker = new gl.Marker({ element: el }).setLngLat([peer.lng, peer.lat]).setPopup(popup).addTo(map);
+        const created: PeerEntry = { marker, el, popup, target };
+        entry = created;
+        // Click/Enter selects this peer as the pursue target (arrow + ETA toward
+        // them). Tapping the same target again clears it (handled in selectPursue).
+        el.addEventListener('click', () => selectPursue(created.target));
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            marker.togglePopup();
+            selectPursue(created.target);
+          }
+        });
+        entriesRef.current.set(peer.userId, entry);
+      }
+      entry.target = target;
+      entry.marker.setLngLat([peer.lng, peer.lat]);
+      const el = entry.el;
       // Stale (Snap Map-style): desaturated, no pulse, "last seen N ago" chip.
       el.className = stale ? 'festie-peer-marker festie-peer-marker--stale' : 'festie-peer-marker';
-      el.setAttribute('role', 'button');
-      el.setAttribute('tabindex', '0');
       el.setAttribute('aria-label', `${peer.username} — ${stale ? `last seen ${rel}` : `live location, ${rel}`}${nearCopy ? `, ${nearCopy}` : ''}`);
       // Pulsing ring (CSS ::before) + initials, then a chip for stale peers. All
       // text via textContent keeps it injection-safe.
       const iniEl = document.createElement('span');
       iniEl.textContent = initials;
-      el.appendChild(iniEl);
+      const children: HTMLElement[] = [iniEl];
       // Phase 4C: direction-of-travel pointer — a caret rotated by the GPS course.
       // Only for live peers with a real heading (a stationary fix reports none).
       const arrowGlyph = stale ? null : headingToArrow(peer.heading);
@@ -81,14 +129,15 @@ export function usePeerMarkers(
         dir.setAttribute('aria-hidden', 'true');
         dir.textContent = '▲';
         dir.style.transform = `translateX(-50%) rotate(${peer.heading}deg)`;
-        el.appendChild(dir);
+        children.push(dir);
       }
       if (stale) {
         const chip = document.createElement('span');
         chip.className = 'festie-peer-chip';
         chip.textContent = rel;
-        el.appendChild(chip);
+        children.push(chip);
       }
+      el.replaceChildren(...children);
       const acc =
         typeof peer.accuracy === 'number' && peer.accuracy > 0 ? subEl(`±${Math.round(peer.accuracy)} m`) : null;
       // Phase 4C popup chips: heading arrow, battery ("8% — regroup"), and the
@@ -102,36 +151,19 @@ export function usePeerMarkers(
       const lowPowerEl = !stale && peer.lowPower === true ? subEl('Low power') : null;
       const windowLabel = !stale ? formatShareWindow(peer.expiresAt, now) : null;
       const windowEl = windowLabel ? subEl(windowLabel) : null;
-      const popupEl = popupContent([
-        titleEl(peer.username),
-        subEl(stale ? `Last seen ${rel}` : `Live · ${rel}`),
-        nearCopy ? subEl(nearCopy) : null,
-        headingLabel,
-        batteryEl,
-        lowPowerEl,
-        windowEl,
-        acc,
-      ]);
-      const marker = new gl.Marker({ element: el })
-        .setLngLat([peer.lng, peer.lat])
-        .setPopup(new gl.Popup({ offset: 16, closeButton: false }).setDOMContent(popupEl))
-        .addTo(map);
-      // Click/Enter selects this peer as the pursue target (arrow + ETA toward
-      // them). Tapping the same target again clears it (handled in selectPursue).
-      const target: PursueTarget = {
-        id: `peer:${peer.userId}`,
-        label: peer.username || 'Crew member',
-        coord: { latitude: peer.lat, longitude: peer.lng },
-      };
-      el.addEventListener('click', () => selectPursue(target));
-      el.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          marker.togglePopup();
-          selectPursue(target);
-        }
-      });
-      markersRef.current.push(marker);
+      entry.popup.setDOMContent(
+        popupContent([
+          titleEl(peer.username),
+          subEl(stale ? `Last seen ${rel}` : `Live · ${rel}`),
+          nearCopy ? subEl(nearCopy) : null,
+          headingLabel,
+          batteryEl,
+          lowPowerEl,
+          windowEl,
+          acc,
+        ]),
+      );
     }
+    markersRef.current = [...entriesRef.current.values()].map((e) => e.marker);
   }, [status, peersKey, stagesKey, selectPursue, mapRef, glRef, markersRef]);
 }

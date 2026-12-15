@@ -246,7 +246,7 @@ describe('MapView', () => {
     expect(h.crewMapProps.mock.calls[0]![0].meetingPoints).toHaveLength(1);
   });
 
-  it('shows the freshness chip for a crew member and the offline chip for any signed-in user', async () => {
+  it('shows the freshness chip for a crew member and the offline chip for everyone, with a visible heading', async () => {
     h.user = { id: 'u1' };
     h.crew = { id: 'c1', festivalId: 'f1' };
     const { unmount } = render(<MapView />);
@@ -258,6 +258,7 @@ describe('MapView', () => {
     render(<MapView />);
     await screen.findByTestId('crew-map');
     expect(screen.queryByText('freshness-chip')).not.toBeInTheDocument();
-    expect(screen.queryByText('offline-chip')).not.toBeInTheDocument();
+    expect(screen.getByText('offline-chip')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Map', level: 1 })).not.toHaveClass('sr-only');
   });
 });

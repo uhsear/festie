@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { View, Text, Platform } from 'react-native';
 import AppPressable from '../../components/AppPressable';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore, useCrewStore, useLiveLocationStore, useFestivalDataStore } from '@festie/shared/stores';
-import { COPY, FIND_FRIEND_COPY, LIVE_LOCATION } from '@festie/shared/constants';
-import { festivalLoadState, isPeerStale, mapCrewHintCopy } from '@festie/shared/utils';
+import { COPY, FIND_FRIEND_COPY, LIVE_LOCATION, LIVE_SHARE_COPY } from '@festie/shared/constants';
+import { festivalLoadState, formatCountdown, isPeerStale, mapCrewHintCopy } from '@festie/shared/utils';
 import { useMapCrew } from '@festie/shared/hooks';
 import type { CrewMeetingPoint } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -116,6 +116,16 @@ export default function MapScreen() {
   const crewLayers = Boolean(user && mapCrew);
   const hasCompassPoint = crewLayers && (meetingPoints ?? []).some((p) => p && p.active !== false && hasCoords(p));
   const now = useNow();
+  // Name the way out of the no-crew state: sign in, switch festival on Lineup, or open Crew.
+  const hintAction: { label: string; href: Href } = !user
+    ? { label: 'Sign in', href: '/(auth)/login' }
+    : otherFestivalName
+      ? { label: 'Open Lineup', href: SCHEDULE_HREF }
+      : { label: 'Open Crew', href: '/(tabs)/crew' };
+  const shareIntent = useLiveLocationStore((s) => s.shareIntent);
+  const sharingHere = !!shareIntent && shareIntent.crewId === activeCrew?.id;
+  const sharePaused = sharingHere && shareIntent.paused;
+  const shareExpiresMs = sharingHere ? Date.parse(shareIntent.expiresAt) : NaN;
   const hasLivePeer = peers.some((p) => p.userId !== user?.id && !isPeerStale(p.serverAt, now, LIVE_LOCATION.STALE_MS));
   const compassButton = crewLayers && (hasCompassPoint || hasLivePeer) ? (
     <AppPressable
@@ -165,16 +175,51 @@ export default function MapScreen() {
             degradation (see OfflineMap's watchPositionAsync) is visible, not silent. */}
         <LowPowerIndicator />
       </View>
+      {/* Sharing is app-wide, so say so here too and let the user pause or stop without leaving the map. */}
+      {sharingHere ? (
+        <View style={styles.shareBar} testID="map-sharing-bar">
+          <View style={styles.shareText}>
+            <Text
+              style={styles.shareTitle}
+              accessibilityRole="header"
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+            >
+              {sharePaused ? LIVE_SHARE_COPY.pausedTitle : LIVE_SHARE_COPY.sharingTitle}
+            </Text>
+            {Number.isFinite(shareExpiresMs) ? (
+              <Text style={styles.crewHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {`Ends in ${formatCountdown(shareExpiresMs - now)}`}
+              </Text>
+            ) : null}
+          </View>
+          <Button
+            label={sharePaused ? LIVE_SHARE_COPY.resume : LIVE_SHARE_COPY.pause}
+            accessibilityLabel={sharePaused ? LIVE_SHARE_COPY.resumeA11y : LIVE_SHARE_COPY.pauseA11y}
+            size="sm"
+            variant="secondary"
+            onPress={() => useLiveLocationStore.getState().setSharePaused(!sharePaused)}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          />
+          <Button
+            label={LIVE_SHARE_COPY.stop}
+            accessibilityLabel={LIVE_SHARE_COPY.stopA11y}
+            size="sm"
+            variant="secondary"
+            onPress={() => useLiveLocationStore.getState().endShare('user')}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          />
+        </View>
+      ) : null}
       {!crewLayers ? (
         <View style={styles.crewHintBlock}>
           <Text style={styles.crewHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {mapCrewHintCopy(!!user, otherFestivalName)}
           </Text>
           <Button
-            label="Open Crew"
+            label={hintAction.label}
             size="sm"
             variant="secondary"
-            onPress={() => router.navigate('/(tabs)/crew')}
+            onPress={() => router.navigate(hintAction.href)}
             maxFontSizeMultiplier={MAX_FONT_SCALE}
           />
         </View>
@@ -212,6 +257,23 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     paddingHorizontal: t.spacing[4],
     paddingVertical: t.spacing[2],
+  },
+  shareBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: t.spacing[2],
+    paddingHorizontal: t.spacing[4],
+    paddingBottom: t.spacing[2],
+  },
+  shareText: {
+    flex: 1,
+    minWidth: 140,
+  },
+  shareTitle: {
+    ...typeStyle('caption'),
+    color: t.colors.text.primary,
+    fontWeight: '600',
   },
   crewHintBlock: {
     alignItems: 'flex-start',

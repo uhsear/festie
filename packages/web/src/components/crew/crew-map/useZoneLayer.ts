@@ -67,7 +67,6 @@ export function useZoneLayer(
       const el = document.createElement('div');
       el.className = 'festie-zone-label';
       el.style.setProperty('--zone-color', z.color);
-      el.setAttribute('aria-hidden', 'true');
       el.textContent = z.label;
       const marker = new gl.Marker({ element: el }).setLngLat([z.longitude, z.latitude]).addTo(map);
       labelMarkersRef.current.push(marker);
