@@ -17,6 +17,7 @@ import {
 import { useToast } from '../lib/toastContext';
 import { ArtistNameButton } from '../components/features/ArtistName';
 import EmptyState from '../components/ui/EmptyState';
+import Skeleton from '../components/ui/Skeleton';
 
 /** Shape returned by GET /festivals/:id (after envelope unwrap). */
 interface FestivalDetailResponse extends Festival {
@@ -194,7 +195,7 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
   } else {
     body = (
       <>
-        <p className="text-[length:var(--font-size-13)] text-text-secondary">
+        <p className="text-[length:var(--font-size-12)] text-text-secondary">
           Nothing changes until you tap Add. A pick you already rated higher stays as it is.
         </p>
         <button type="button" aria-disabled={busy} aria-busy={busy} onClick={add} className={`${PRIMARY} aria-disabled:opacity-50`}>
@@ -254,7 +255,7 @@ function DayGroup({ group }: { group: { label: string; rows: Row[] } }) {
             <span className="text-text-primary font-semibold">
               <ArtistNameButton name={r.artist} />
             </span>
-            <span className="text-[length:var(--font-size-13)] text-text-secondary">
+            <span className="text-[length:var(--font-size-12)] text-text-secondary">
               {[r.time, r.stage, r.priority].filter(Boolean).join(' · ')}
             </span>
           </li>
@@ -329,6 +330,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
   useEffect(() => {
     if (festivalName) document.title = `${festivalName} plan · Festie`;
     else if (!snapshot) document.title = "Plan code can't be read · Festie";
+    else document.title = 'Shared plan · Festie';
   }, [festivalName, snapshot]);
 
   if (!snapshot) {
@@ -393,9 +395,9 @@ function PlanSnapshotView({ hash }: { hash: string }) {
         <div ref={statusRef} tabIndex={-1} role="status" className="flex flex-col gap-3 outline-none" data-testid="plan-snapshot-loading">
           <span className="sr-only">Loading the lineup…</span>
           {[0, 1, 2].map((n) => (
-            <div key={n} aria-hidden="true" className="flex flex-col gap-1.5 animate-pulse">
-              <div className="h-4 w-2/3 rounded bg-bg-secondary" />
-              <div className="h-3 w-1/2 rounded bg-bg-secondary" />
+            <div key={n} aria-hidden="true" className="flex flex-col gap-1.5">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-3 w-1/2" />
             </div>
           ))}
         </div>
@@ -448,7 +450,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
       )}
 
       {missing > 0 && (
-        <p className="text-[length:var(--font-size-13)] text-text-secondary">
+        <p className="text-[length:var(--font-size-12)] text-text-secondary">
           {missing} {missing === 1 ? 'pick is' : 'picks are'} no longer in the lineup.
         </p>
       )}
@@ -459,7 +461,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
             Plan your own picks
           </Link>
         )}
-        <p className="text-[length:var(--font-size-13)] text-text-secondary">
+        <p className="text-[length:var(--font-size-12)] text-text-secondary">
           Have Festie? Open {COPY.picks.share} › Scan QR and scan the code instead.
         </p>
       </div>

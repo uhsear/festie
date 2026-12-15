@@ -42,9 +42,11 @@ async function retryItem(item: FailedSyncItem, q: OfflineQueueBridge | null): Pr
 }
 
 /** Drop a failed item the user discarded: from the list, storage and the optimistic row. */
-function dismissItem(clientId: string): void {
-  dismissFailed(clientId).catch((err) => console.warn('PendingSyncSheet: dismiss failed', err));
+function dismissItem(clientId: string, onDone: () => void): void {
+  dismissFailed(clientId).then(onDone, (err) => console.warn('PendingSyncSheet: dismiss failed', err));
 }
+
+const DISCARDED_COPY = 'Change discarded';
 
 interface PendingSyncSheetProps {
   onClose: () => void;
@@ -141,9 +143,12 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
                 {retryingIds.has(item.clientId) ? 'Retrying…' : 'Retry'}
               </button>
               <button
-                onClick={() => setConfirmingItem(item)}
+                onClick={() => {
+                  if (!retryingIds.has(item.clientId)) setConfirmingItem(item);
+                }}
+                aria-disabled={retryingIds.has(item.clientId)}
                 aria-label={`Dismiss ${item.label}`}
-                className="text-xs font-medium px-3 rounded text-text-secondary hover:text-text-primary min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+                className="text-xs font-medium px-3 rounded text-text-secondary hover:text-text-primary min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua aria-disabled:opacity-50"
               >
                 Dismiss
               </button>
@@ -180,7 +185,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
       destructive
       onConfirm={() => {
         setConfirmingDismissAll(false);
-        void dismissAllFailed();
+        void dismissAllFailed().then(() => toast(DISCARDED_COPY, 'info'));
       }}
     />
     <ConfirmDialog
@@ -193,7 +198,7 @@ export default function PendingSyncSheet({ onClose }: PendingSyncSheetProps) {
       confirmLabel="Dismiss"
       destructive
       onConfirm={() => {
-        if (confirmingItem) dismissItem(confirmingItem.clientId);
+        if (confirmingItem) dismissItem(confirmingItem.clientId, () => toast(DISCARDED_COPY, 'info'));
         setConfirmingItem(null);
       }}
     />

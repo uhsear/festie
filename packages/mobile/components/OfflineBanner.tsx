@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Alert, AccessibilityInfo, AppState, Platform, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, Text, ScrollView, Alert, AccessibilityInfo, AppState, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -10,6 +10,7 @@ import * as offlineQueue from '@festie/shared/services/offlineQueue';
 import { useSocketDownCue, SOCKET_DOWN_COPY } from '@festie/shared/hooks/useSocketDownCue';
 import { failedBarText, offlineBarText, timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import AppPressable from './AppPressable';
 import SheetShell from './SheetShell';
 
 // Sheet rows only (not a top bar): room for the failure reason and its next step.
@@ -46,19 +47,22 @@ async function retryItems(items: FailedSyncItem[]): Promise<void> {
  */
 async function syncNow(): Promise<void> {
   const before = useUIStore.getState().pendingSync;
+  let result: offlineQueue.DrainResult | null = null;
   try {
-    await offlineQueue.drainQueue();
+    result = await offlineQueue.drainQueue();
   } catch (e) {
     Sentry.captureException(e);
   }
-  if (useUIStore.getState().pendingSync >= before) {
-    toast("Still can't reach the server. Your changes are safe.", 'info');
+  if (result?.busy || useUIStore.getState().pendingSync >= before) {
+    toast(offlineQueue.syncNowCopy(result), 'info');
   }
 }
 
 /** Dismiss a failed mutation from the sheet, storage and its optimistic row, so it stays gone after a restart. */
 function dismissFailed(clientId: string): void {
-  offlineQueue.dismissFailed(clientId).catch((e) => Sentry.captureException(e));
+  offlineQueue
+    .dismissFailed(clientId)
+    .then(() => toast('Change discarded', 'info'), (e) => Sentry.captureException(e));
 }
 
 /** Discarding an unsynced edit cannot be undone, so every dismiss asks first. */
@@ -111,7 +115,9 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
   const pendingSync = useUIStore((s) => s.pendingSync);
   const failedSync = useUIStore((s) => s.failedSync);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [retrying, setRetrying] = useState(false);
+  // Which rows are in flight, so only those read "Retrying…".
+  const [retryingIds, setRetryingIds] = useState<ReadonlySet<string>>(new Set());
+  const retrying = retryingIds.size > 0;
   const [flushing, setFlushing] = useState(false);
   const connected = useUIStore((s) => s.connected);
   const hasUser = useAuthStore((s) => !!s.userToken);
@@ -149,7 +155,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
       'Dismiss all?',
       `These ${failedCount} change${failedCount === 1 ? '' : 's'} will be discarded and will not sync.`,
       'Dismiss all',
-      () => void offlineQueue.dismissAllFailed(),
+      () => void offlineQueue.dismissAllFailed().then(() => toast('Changes discarded', 'info')),
     );
 
   const confirmDismissOne = (item: FailedSyncItem) =>
@@ -160,11 +166,11 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
   // One at a time: a second tap while the first is re-queuing would enqueue the same write twice.
   const retry = async (items: FailedSyncItem[]) => {
     if (retrying) return;
-    setRetrying(true);
+    setRetryingIds(new Set(items.map((item) => item.clientId)));
     try {
       await retryItems(items);
     } finally {
-      setRetrying(false);
+      setRetryingIds(new Set());
     }
   };
 
@@ -192,10 +198,21 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
     if (active && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(barText);
   }, [active, barText]);
 
+  // Offline or syncing ended with nothing failed: the bar vanishes silently, so confirm it in words.
+  const waiting = showOffline || showSyncing;
+  const wasWaiting = useRef(false);
+  useEffect(() => {
+    if (wasWaiting.current && !waiting && !showFailed) {
+      toast(offlineQueue.SYNC_RECOVERED_COPY, 'info');
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(offlineQueue.SYNC_RECOVERED_COPY);
+    }
+    wasWaiting.current = waiting;
+  }, [waiting, showFailed]);
+
   const renderBar = () => {
     if (showFailed) {
       return (
-        <TouchableOpacity
+        <AppPressable
           // A 44 pt target under the status-bar inset on every screen, whatever header sits below.
           style={[styles.banner, styles.bannerFailed, { paddingTop: insets.top, minHeight: insets.top + 44 }]}
           onPress={() => setSheetOpen(true)}
@@ -210,7 +227,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
           {/* Its own element, so large text truncates the count and never the tap cue. */}
           <Text style={styles.reviewCue}>Review</Text>
           <Ionicons name="chevron-forward" size={t.iconSize.compact} color={t.colors.bg.primary} />
-        </TouchableOpacity>
+        </AppPressable>
       );
     }
     if (showOffline || showSocketDown) {
@@ -245,7 +262,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
           <Text style={styles.text}>
             Syncing {pendingSync} change{pendingSync === 1 ? '' : 's'}…
           </Text>
-          <TouchableOpacity
+          <AppPressable
             onPress={() => void flush()}
             disabled={flushing}
             style={[styles.syncNow, flushing && styles.disabledBtn]}
@@ -254,7 +271,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
             accessibilityLabel={flushing ? 'Syncing' : 'Sync now'}
           >
             <Text style={styles.syncNowText}>{flushing ? 'Syncing…' : 'Sync now'}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       );
     }
@@ -285,7 +302,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
                 </Text>
               </View>
               <View style={styles.rowActions}>
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => void retry([item])}
                   disabled={retrying}
                   style={[styles.retryBtn, retrying && styles.disabledBtn]}
@@ -293,31 +310,33 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
                   accessibilityState={{ disabled: retrying }}
                   accessibilityLabel={`Retry ${item.label}`}
                 >
-                  <Text style={styles.retryText}>{retrying ? 'Retrying…' : 'Retry'}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                  <Text style={styles.retryText}>{retryingIds.has(item.clientId) ? 'Retrying…' : 'Retry'}</Text>
+                </AppPressable>
+                <AppPressable
                   onPress={() => confirmDismissOne(item)}
-                  style={styles.dismissBtn}
+                  disabled={retryingIds.has(item.clientId)}
+                  style={[styles.dismissBtn, retryingIds.has(item.clientId) && styles.disabledBtn]}
                   accessibilityRole="button"
+                  accessibilityState={{ disabled: retryingIds.has(item.clientId) }}
                   accessibilityLabel={`Dismiss ${item.label}`}
                 >
                   <Text style={styles.dismissText}>Dismiss</Text>
-                </TouchableOpacity>
+                </AppPressable>
               </View>
             </View>
           ))}
         </ScrollView>
 
         <View style={styles.sheetFooter}>
-          <TouchableOpacity
+          <AppPressable
             onPress={confirmDismissAll}
             style={styles.dismissBtn}
             accessibilityRole="button"
             accessibilityLabel="Dismiss all"
           >
             <Text style={styles.dismissText}>Dismiss all</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+          </AppPressable>
+          <AppPressable
             onPress={() => void retry([...failedSync])}
             disabled={retrying}
             style={[styles.retryBtn, retrying && styles.disabledBtn]}
@@ -326,7 +345,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
             accessibilityLabel="Retry all"
           >
             <Text style={styles.retryText}>{retrying ? 'Retrying…' : 'Retry all'}</Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       </SheetShell>
     </>

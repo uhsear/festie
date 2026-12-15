@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CloudOff } from 'lucide-react';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { SYNC_RECOVERED_COPY, syncNowCopy } from '@festie/shared/services';
 import { failedBarText, offlineBarText } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 import { useOfflineQueueContext } from '../../hooks/useOfflineQueueBridge';
 import { useToast } from '../../lib/toastContext';
 import PendingSyncSheet from './PendingSyncSheet';
+
+const RECOVERED_MS = 3000;
 
 /**
  * Banner surfacing the offline-sync state. Three states, in priority order:
@@ -34,7 +37,7 @@ export default function OfflineBanner() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [flushing, setFlushing] = useState(false);
 
-  // One drain at a time. If the count did not drop, the link is still bad: say so, and that nothing is lost.
+  // One drain at a time. If the count did not drop, say why and that nothing is lost.
   const handleFlush = async () => {
     if (flushing) return;
     setFlushing(true);
@@ -48,7 +51,7 @@ export default function OfflineBanner() {
       setFlushing(false);
     }
     if (failed || useUIStore.getState().pendingSync >= before) {
-      toast("Still can't reach the server. Your changes are safe.", 'info', 5000);
+      toast(syncNowCopy(null), 'info', 5000);
     }
   };
 
@@ -59,13 +62,33 @@ export default function OfflineBanner() {
 
   const active = showFailed || showOffline || showSyncing;
 
+  // Offline or syncing ended with nothing failed: say so, since an emptied bar is silent to a screen reader.
+  const [recovered, setRecovered] = useState(false);
+  const wasWaiting = useRef(false);
+  const waiting = showOffline || showSyncing;
+  useEffect(() => {
+    const ended = wasWaiting.current && !waiting && !showFailed;
+    wasWaiting.current = waiting;
+    if (!ended) {
+      if (waiting || showFailed) setRecovered(false);
+      return undefined;
+    }
+    setRecovered(true);
+    const timer = setTimeout(() => setRecovered(false), RECOVERED_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, showFailed]);
+
   // The status region stays mounted while idle (empty), so a screen reader has it registered
   // before the first message lands and announces it. The failed sheet can open with no bar active.
   // FAILED takes the bar; offline/syncing render only when there's no failure.
   const isOfflineRow = showOffline && !showFailed;
+  const showRecovered = recovered && !active;
   let tone = '';
   let message = '';
-  if (showFailed) {
+  if (showRecovered) {
+    tone = 'bg-bg-secondary border-b border-border text-text-secondary';
+    message = SYNC_RECOVERED_COPY;
+  } else if (showFailed) {
     tone = 'bg-delivery-failed border-b border-delivery-failed/60 text-[var(--text-on-light-accent)]';
     // Offline too: keep that state and the waiting count, or Retry looks like it should work.
     message = failedBarText(failedCount, offlineMode, pendingSync);
@@ -82,21 +105,21 @@ export default function OfflineBanner() {
       <div
         className={cn(
           'shrink-0',
-          active && 'relative z-40 px-4 flex items-center justify-between gap-3',
-          active && (isOfflineRow ? 'py-1' : 'py-2 backdrop-blur-xl'),
+          (active || showRecovered) && 'relative z-40 px-4 flex items-center justify-between gap-3',
+          (active || showRecovered) && (isOfflineRow || showRecovered ? 'py-1' : 'py-2 backdrop-blur-xl'),
           tone,
         )}
         role="status"
         aria-live="polite"
       >
-        {active && (<>
+        {(active || showRecovered) && (<>
         <div className="flex items-center gap-3 min-w-0">
-          {isOfflineRow ? (
+          {showRecovered ? null : isOfflineRow ? (
             <CloudOff className="w-4 h-4 text-accent-amber flex-shrink-0" aria-hidden="true" />
           ) : showFailed ? (
             <AlertTriangle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
           ) : (
-            <div className="w-2 h-2 rounded-full bg-bg-primary animate-pulse flex-shrink-0" />
+            <div aria-hidden="true" className="w-2 h-2 rounded-full bg-bg-primary animate-pulse motion-reduce:animate-none flex-shrink-0" />
           )}
           <span className="font-medium text-sm">{message}</span>
         </div>

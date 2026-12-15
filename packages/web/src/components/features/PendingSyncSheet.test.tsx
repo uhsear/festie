@@ -241,4 +241,27 @@ describe('PendingSyncSheet', () => {
     expect(other).not.toHaveTextContent('Retrying');
     expect(other).toHaveAttribute('aria-disabled', 'true');
   });
+  it('blocks Dismiss on the row being retried and leaves other rows dismissible', async () => {
+    const user = userEvent.setup();
+    const processQueue = vi.fn(() => new Promise<void>(() => {}));
+    const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue };
+    setStoreState([item({ clientId: 'a', label: 'Add poll' }), item({ clientId: 'b', label: 'Add note' })]);
+    renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, queue);
+    await user.click(screen.getByRole('button', { name: 'Retry Add poll' }));
+    const busy = screen.getByRole('button', { name: 'Dismiss Add poll' });
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    await user.click(busy);
+    expect(screen.queryByText('Dismiss this change?')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Dismiss Add note' })).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  it('confirms a discard with a toast', async () => {
+    const user = userEvent.setup();
+    dismissFailed.mockResolvedValue(undefined);
+    setStoreState([item({ clientId: 'a', label: 'Add poll' })]);
+    renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, { queueMutation: vi.fn(), processQueue: vi.fn() });
+    await user.click(screen.getByRole('button', { name: 'Dismiss Add poll' }));
+    await user.click(screen.getAllByRole('button', { name: 'Dismiss' }).at(-1)!);
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('Change discarded', 'info'));
+  });
 });

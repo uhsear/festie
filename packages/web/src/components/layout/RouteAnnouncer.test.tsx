@@ -57,6 +57,14 @@ describe('RouteAnnouncer', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^Page not found$/));
   });
 
+  it('leaves the title alone on routes that set their own', () => {
+    mockPathname = '/friend-picks';
+    document.title = "ana's Test Fest picks · Festie";
+    const { rerender } = render(<RouteAnnouncer />);
+    rerender(<RouteAnnouncer />);
+    expect(document.title).toBe("ana's Test Fest picks · Festie");
+  });
+
   it('announces again when the next route has the same page name, and names the festival', async () => {
     mockPathname = '/cards';
     const { rerender } = render(<RouteAnnouncer />);
