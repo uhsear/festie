@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   View,
   Text,
   ScrollView,
@@ -21,6 +22,7 @@ import {
   moveZone,
   setZoneLabel as renameZone,
   parseLatLng,
+  LAT_LNG_ERROR,
   stageCoordFromTap,
   buildZoneFeature,
   appendZone,
@@ -154,6 +156,18 @@ export default function FestivalMapEditorScreen() {
   const [venueDirty, setVenueDirty] = useState(false);
   const [venueText, setVenueText] = useState('');
   const [venueError, setVenueError] = useState<string | null>(null);
+  const [stageText, setStageTextState] = useState<Record<string, string>>({});
+  const [stageErrors, setStageErrors] = useState<Record<string, string>>({});
+  // Shrink the map while the keyboard is up so the field being edited keeps room.
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   const armedFromRoute = useRef(false);
   const setVenue = useCallback((next: { latitude: number; longitude: number }) => {
     setTouched(true);
@@ -392,7 +406,7 @@ export default function FestivalMapEditorScreen() {
   const applyVenueText = () => {
     const parsed = parseLatLng(venueText);
     if (!parsed) {
-      setVenueError('Use latitude, longitude. For example: 28.53834, -81.37923');
+      setVenueError(LAT_LNG_ERROR);
       return;
     }
     setVenueError(null);
@@ -400,6 +414,19 @@ export default function FestivalMapEditorScreen() {
     setVenueText('');
   };
 
+  const setStageText = (stageId: string, text: string) => {
+    setStageTextState((prev) => ({ ...prev, [stageId]: text }));
+    setStageErrors((prev) => ({ ...prev, [stageId]: '' }));
+  };
+  const applyStageText = (stageId: string) => {
+    const parsed = parseLatLng(stageText[stageId] ?? '');
+    if (!parsed) {
+      setStageErrors((prev) => ({ ...prev, [stageId]: LAT_LNG_ERROR }));
+      return;
+    }
+    setStageTextState((prev) => ({ ...prev, [stageId]: '' }));
+    updateStages((prev) => prev.map((st) => (st.id === stageId ? { ...st, ...parsed } : st)));
+  };
   const clearStagePin = (stageId: string) =>
     updateStages((prev) => prev.map((s) => (s.id === stageId ? { ...s, latitude: null, longitude: null } : s)));
   const renameAmenityById = (amenityId: string, label: string) =>
@@ -617,6 +644,7 @@ export default function FestivalMapEditorScreen() {
       <MapAuthoringPane
         amenityFeatures={amenityFeatures}
         armed={armed}
+        compact={keyboardOpen}
         authoringMode={authoringMode}
         draftCorners={draftCorners}
         draftPoints={draftPoints}
@@ -632,7 +660,7 @@ export default function FestivalMapEditorScreen() {
           ref={scrollRef}
           contentContainerStyle={[
             styles.scroll,
-            { paddingBottom: Math.max(t.spacing[8], insets.bottom + t.spacing[6]) },
+            { paddingBottom: t.spacing[8] },
           ]}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
@@ -658,12 +686,16 @@ export default function FestivalMapEditorScreen() {
 
           {/* Stage locations */}
           <StageLocationsSection
+            applyStageText={applyStageText}
             armStage={armStage}
             armed={armed}
             clearStagePin={clearStagePin}
             goToFestivalEditor={goToFestivalEditor}
             setShowLeaveConfirm={setShowLeaveConfirm}
+            setStageText={setStageText}
+            stageErrors={stageErrors}
             stages={stages}
+            stageText={stageText}
             touched={touched}
           />
 
@@ -718,32 +750,45 @@ export default function FestivalMapEditorScreen() {
             renameAmenityById={renameAmenityById}
             setAmenityLabel={setAmenityLabel}
           />
-
-          <View style={styles.actions}>
-            <TouchableOpacity
-              onPress={() => (dirty ? setShowCancelConfirm(true) : goBack())}
-              style={[styles.actionBtn, styles.cancelBtn]}
-              activeOpacity={0.7}
-              disabled={saving}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel"
-            >
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => void handleSave()}
-              style={[styles.actionBtn, styles.saveBtn, saving && styles.btnDisabled]}
-              activeOpacity={0.7}
-              disabled={saving}
-              accessibilityRole="button"
-              accessibilityLabel="Save map"
-            >
-              <Text style={styles.saveBtnText} maxFontSizeMultiplier={1.4}>
-                {saving ? 'Saving…' : 'Save map'}
-              </Text>
-            </TouchableOpacity>
-          </View>
         </ScrollView>
+      </View>
+      {/* Save stays on screen however long the form gets. */}
+      <View
+        style={[
+          styles.actions,
+          {
+            marginTop: 0,
+            paddingHorizontal: t.spacing[4],
+            paddingTop: t.spacing[3],
+            paddingBottom: Math.max(t.spacing[3], insets.bottom),
+            borderTopWidth: 1,
+            borderTopColor: t.colors.border.default,
+            backgroundColor: t.colors.bg.primary,
+          },
+        ]}
+      >
+        <TouchableOpacity
+          onPress={() => (dirty ? setShowCancelConfirm(true) : goBack())}
+          style={[styles.actionBtn, styles.cancelBtn]}
+          activeOpacity={0.7}
+          disabled={saving}
+          accessibilityRole="button"
+          accessibilityLabel="Cancel"
+        >
+          <Text style={styles.cancelBtnText}>Cancel</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => void handleSave()}
+          style={[styles.actionBtn, styles.saveBtn, saving && styles.btnDisabled]}
+          activeOpacity={0.7}
+          disabled={saving}
+          accessibilityRole="button"
+          accessibilityLabel="Save map"
+        >
+          <Text style={styles.saveBtnText} maxFontSizeMultiplier={1.4}>
+            {saving ? 'Saving…' : 'Save map'}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       <ConfirmDialog

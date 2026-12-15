@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@festie/shared/services/api';
 import { colors } from '@festie/shared/tokens';
 import { uploadSiteplanImage } from '@festie/shared/services';
@@ -12,6 +12,7 @@ import {
   setAmenityLabel as renameAmenity,
   setZoneLabel as renameZone,
   parseLatLng,
+  LAT_LNG_ERROR,
   stageCoordFromTap,
   humanizeAmenityType,
   buildZoneFeature,
@@ -116,6 +117,16 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [armed, setArmed] = useState<ArmedTarget>(null);
+  const [stageText, setStageText] = useState<Record<string, string>>({});
+  const [stageErrors, setStageErrors] = useState<Record<string, string>>({});
+  const mapRef = useRef<HTMLDivElement>(null);
+  // The Set/Move buttons sit far below the map on a phone, so bring the map into view once armed.
+  useEffect(() => {
+    const el = mapRef.current;
+    if (!armed || !el || typeof el.scrollIntoView !== 'function') return;
+    const { top, bottom } = el.getBoundingClientRect();
+    if (top < 0 || bottom > window.innerHeight) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [armed]);
   const [amenityLabel, setAmenityLabel] = useState('');
   // Zone drawing (Phase 4A): the in-progress polygon vertices + the chosen
   // color/label. Committed on "Finish"; the preview shows the draft live.
@@ -302,7 +313,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
   const applyVenueText = () => {
     const parsed = parseLatLng(venueText);
     if (!parsed) {
-      setVenueError('Use latitude, longitude. For example: 28.53834, -81.37923');
+      setVenueError(LAT_LNG_ERROR);
       return;
     }
     setVenueError(null);
@@ -310,6 +321,16 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
     applyVenue(parsed);
   };
 
+  const applyStageText = (stageId: string) => {
+    const parsed = parseLatLng(stageText[stageId] ?? '');
+    if (!parsed) {
+      setStageErrors((prev) => ({ ...prev, [stageId]: LAT_LNG_ERROR }));
+      return;
+    }
+    setStageErrors((prev) => ({ ...prev, [stageId]: '' }));
+    setStageText((prev) => ({ ...prev, [stageId]: '' }));
+    editStages((prev) => prev.map((s) => (s.id === stageId ? { ...s, ...parsed } : s)));
+  };
   const clearStagePin = (stageId: string) =>
     editStages((prev) => prev.map((s) => (s.id === stageId ? { ...s, latitude: null, longitude: null } : s)));
   const removeAmenityById = (amenityId: string) => editMapConfig((prev) => removeAmenity(prev, amenityId));
@@ -484,7 +505,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
       </div>
 
       {/* Live map preview. Clicking the map applies to the armed target. */}
-      <div className="relative">
+      <div className="relative" ref={mapRef}>
         <Suspense fallback={<div className="h-72 flex-center text-text-muted">Loading map…</div>}>
           <CrewMap
             meetingPoints={[]}
@@ -576,7 +597,8 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
               const pinned = typeof stage.latitude === 'number' && typeof stage.longitude === 'number';
               const isArmed = armed?.kind === 'stage' && armed.stageId === stage.id;
               return (
-                <div key={stage.id} className="flex items-center gap-3">
+                <div key={stage.id} className="space-y-2">
+                <div className="flex items-center gap-3">
                   <span
                     className="w-4 h-4 rounded-full border border-glass-border shrink-0"
                     style={{ backgroundColor: stage.color }}
@@ -609,6 +631,31 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
                   >
                     {isArmed ? 'Cancel' : pinned ? 'Move' : 'Set location'}
                   </button>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    aria-label={`${stage.name || 'Stage'} coordinates`}
+                    placeholder="Latitude, longitude"
+                    value={stageText[stage.id] ?? ''}
+                    onChange={(e) => {
+                      setStageText((prev) => ({ ...prev, [stage.id]: e.target.value }));
+                      setStageErrors((prev) => ({ ...prev, [stage.id]: '' }));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') applyStageText(stage.id);
+                    }}
+                    className="flex-1 min-w-0 min-h-11 px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+                  />
+                  <Button size="sm" onClick={() => applyStageText(stage.id)} aria-label={`Use these coordinates for ${stage.name || 'stage'}`}>
+                    Apply
+                  </Button>
+                </div>
+                {stageErrors[stage.id] && (
+                  <p className="text-xs text-[var(--color-text-danger)]" role="alert">
+                    {stageErrors[stage.id]}
+                  </p>
+                )}
                 </div>
               );
             })}
