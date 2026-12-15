@@ -125,8 +125,9 @@ describe('Onboarding sequencing', () => {
     const user = userEvent.setup();
     render(<Onboarding />);
     await toStep(user, 'Which festival?');
-    expect(screen.getByRole('button', { name: /Alpha/ })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: /Bravo/ }));
+    expect(screen.getByRole('radiogroup', { name: 'Which festival?' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Alpha/ })).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('radio', { name: /Bravo/ }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(h.selectFestival).toHaveBeenCalledWith('b');
     expect(screen.getByRole('heading', { name: 'Going with friends?' })).toBeInTheDocument();

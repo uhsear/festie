@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { router } from './router';
 
 const validateCrewSearch = (search: Record<string, unknown>) => {
@@ -57,5 +57,15 @@ describe('index route redirect', () => {
     await memoryRouter.load();
     expect(memoryRouter.state.location.pathname).toBe('/cards');
     expect(memoryRouter.state.location.search).toMatchObject({ festival: 'fk-2026', ref: 'share-picks' });
+  });
+});
+
+describe('route-change focus', () => {
+  it('moves focus to the page h1 inside main, not main itself', async () => {
+    document.body.innerHTML = '<main id="main-content"><h1>Sign in</h1></main>';
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => (cb(0), 0));
+    await router.navigate({ to: '/login' });
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('h1')));
+    vi.unstubAllGlobals();
   });
 });

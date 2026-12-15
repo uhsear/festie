@@ -175,7 +175,6 @@ export default function AppShell() {
              behavior on short/mobile heights. */
           'lg:[@media(min-height:720px)]:justify-center',
         )}
-        aria-label="Authentication"
       >
         <RouteAnnouncer />
         <Suspense fallback={<RouteFallback />}>

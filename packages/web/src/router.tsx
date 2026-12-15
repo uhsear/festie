@@ -467,7 +467,7 @@ export const router = new Router({
 });
 
 // ── Route-change focus management (WCAG 2.4.3) ─────────────────────
-// After each navigation, move focus to #main-content so screen-reader
+// After each navigation, move focus to the page h1 (else #main-content) so screen-reader
 // users land at the start of the new page instead of staying on the
 // link/button they clicked. Uses two rAFs to let lazy-loaded route
 // components mount before focusing (mirrors AppShell scroll-reset).
@@ -491,9 +491,11 @@ router.subscribe('onResolved', () => {
       const placed = document.activeElement;
       if (main && placed !== before && placed !== document.body && main.contains(placed)) return;
       if (main) {
+        // The page's h1 names the new page; <main> has no accessible name. Fall back to <main> before the route mounts.
+        const target = main.querySelector<HTMLElement>('h1') ?? main;
         // tabIndex=-1 allows focus without adding to tab order
-        if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
-        main.focus({ preventScroll: true });
+        if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
       }
     });
   });

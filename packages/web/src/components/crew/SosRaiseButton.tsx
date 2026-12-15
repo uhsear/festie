@@ -51,7 +51,8 @@ function oneShotPosition(): Promise<SosPosition | undefined> {
 /**
  * The one SOS raise control: a round press-and-hold button + confirm dialog + optional message.
  * A pointer press fills the ring and opens the dialog after SOS_CONTROL.holdMs. A click that
- * the keyboard or a screen reader makes (detail 0) opens the same dialog at once.
+ * the keyboard or a screen reader makes (detail 0), or a short press by a pointer that is
+ * not a mouse or touch (voice, switch), opens the same dialog at once.
  * SOS is HTTP and online-only (never queued), so a failed raise tells the user
  * to reach their crew another way instead of silently queueing a stale rescue.
  */
@@ -67,6 +68,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
   const [hint, setHint] = useState(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const opened = useRef(false);
+  const pressType = useRef('');
   const describedBy = useId();
   const messageCountId = useId();
 
@@ -80,6 +82,7 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
   function startHold(e: PointerEvent<HTMLButtonElement>) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     opened.current = false;
+    pressType.current = e.pointerType;
     setHolding(true);
     holdTimer.current = setTimeout(() => {
       opened.current = true;
@@ -96,7 +99,12 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
   function onTriggerClick(e: MouseEvent<HTMLButtonElement>) {
     // Keyboard and screen-reader activation click with detail 0: no hold needed.
     if (e.detail === 0) return setOpen(true);
-    // A pointer press that was released early only explains the hold.
+    // Voice, switch and dictation clicks fire pointerdown and click together, so a press
+    // released before holdMs by a pointer that is not a mouse or touch opens the dialog (WCAG 2.5.1).
+    if (!opened.current && pressType.current !== 'mouse' && pressType.current !== 'touch') {
+      return setOpen(true);
+    }
+    // A mouse or touch press released early only explains the hold.
     if (!opened.current) setHint(true);
     opened.current = false;
   }
@@ -127,14 +135,17 @@ export default function SosRaiseButton({ crewId, alerting = false }: Props) {
   return (
     <>
       <span className="relative inline-flex flex-col items-end gap-2">
-        {hint && (
-          <span
-            role="status"
-            className="absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-lg bg-bg-elevated px-3 py-1.5 type-caption text-text-primary shadow-lg"
-          >
-            {SOS_CONTROL.tapHint}
-          </span>
-        )}
+        {/* Always mounted so screen readers register the live region before the text arrives. */}
+        <span
+          role="status"
+          className={
+            hint
+              ? 'absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-lg bg-bg-elevated px-3 py-1.5 type-caption text-text-primary shadow-lg'
+              : 'sr-only'
+          }
+        >
+          {hint ? SOS_CONTROL.tapHint : ''}
+        </span>
         <button
           type="button"
           data-testid="sos-control"

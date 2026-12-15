@@ -99,6 +99,15 @@ describe('SosRaiseButton', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('opens the dialog on a short press by a non-mouse, non-touch pointer', () => {
+    render(<SosRaiseButton crewId="c1" />);
+    const control = screen.getByRole('button', { name: 'Send SOS' });
+    fireEvent.pointerDown(control, { button: 0, pointerType: 'pen' });
+    fireEvent.pointerUp(control);
+    fireEvent.click(control, { detail: 1 });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('does not promise a compass: the web has none', async () => {
     const user = userEvent.setup();
     render(<SosRaiseButton crewId="c1" />);
