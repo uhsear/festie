@@ -23,6 +23,8 @@
  */
 
 import type { Coord } from './geo';
+import type { ThemePreference } from '../stores/uiStore';
+import { shadeForDaylight } from './mapPins';
 import type { FestivalMapConfig } from '../types/domain';
 
 /** A single zone Feature inside a map-config's `zones` collection. */
@@ -121,10 +123,14 @@ function readStringProp(props: Record<string, unknown> | undefined, key: string)
  * Polygon Feature whose OUTER ring has ≥3 finite positions becomes a MapZone
  * carrying its rings (GeoJSON order), a resolved color (`properties.color` when a
  * valid hex, else the neutral default), a label (`properties.label`/`name`), and
- * a centroid for label placement. Invalid/degenerate features are dropped.
+ * a centroid for label placement. With `theme` 'daylight' the color is shaded to
+ * stay 3:1 against the light basemap. Invalid/degenerate features are dropped.
  * Null/absent config or zones → [].
  */
-export function extractZones(mapConfig: FestivalMapConfig | null | undefined): MapZone[] {
+export function extractZones(
+  mapConfig: FestivalMapConfig | null | undefined,
+  theme: ThemePreference = 'stage',
+): MapZone[] {
   const features = mapConfig?.zones?.features;
   if (!Array.isArray(features)) return [];
   const zones: MapZone[] = [];
@@ -144,7 +150,9 @@ export function extractZones(mapConfig: FestivalMapConfig | null | undefined): M
     zones.push({
       id,
       label,
-      color: isHexColor(rawColor) ? rawColor : ZONE_DEFAULT_COLOR,
+      color: ((c) => (theme === 'daylight' ? shadeForDaylight(c) : c))(
+        isHexColor(rawColor) ? rawColor : ZONE_DEFAULT_COLOR,
+      ),
       rings,
       centroid: ringCentroid(outerRing),
     });

@@ -220,3 +220,19 @@ describe('appendZone / removeZone / zoneCount', () => {
     expect(zoneCount({ version: 1 })).toBe(0);
   });
 });
+
+describe('extractZones theme', () => {
+  it('shades zone colours on daylight only', () => {
+    const cfg = {
+      version: 1,
+      zones: {
+        type: 'FeatureCollection',
+        features: [
+          { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] }, properties: { color: '#ffd23a' } },
+        ],
+      },
+    } as unknown as FestivalMapConfig;
+    expect(extractZones(cfg)[0]!.color).toBe('#ffd23a');
+    expect(extractZones(cfg, 'daylight')[0]!.color).toBe('#997e23');
+  });
+});

@@ -11,6 +11,8 @@ import {
   amenitiesVisibleAt,
   AMENITY_MIN_ZOOM,
   type MapPin,
+  amenityGlyph,
+  shadeForDaylight,
 } from './mapPins';
 import type { CrewMeetingPoint, Stage, Festival, FestivalMapConfig } from '../types/domain';
 
@@ -288,5 +290,34 @@ describe('EDC-shaped camera fit and amenity zoom gate', () => {
     expect(amenitiesVisibleAt(AMENITY_MIN_ZOOM - 0.01)).toBe(false);
     expect(amenitiesVisibleAt(AMENITY_MIN_ZOOM)).toBe(true);
     expect(amenitiesVisibleAt(Number.NaN)).toBe(true);
+  });
+});
+
+describe('amenityGlyph on the Daylight map', () => {
+  const lum = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    const f = (v: number) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+  };
+  const ratio = (a: string, b: string) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi! + 0.05) / (lo! + 0.05);
+  };
+
+  it('keeps the stage colours and shades the daylight ones to 3:1 on #f2f0eb', () => {
+    for (const t of ['water', 'medical', 'toilet', 'food', 'atm', 'entrance', 'exit', 'info', 'charging']) {
+      const dark = amenityGlyph(t);
+      const day = amenityGlyph(t, 'daylight');
+      expect(day.glyph).toBe(dark.glyph);
+      expect(ratio(day.color, '#f2f0eb')).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('leaves non-hex colours alone', () => {
+    expect(shadeForDaylight('var(--x)')).toBe('var(--x)');
+    expect(shadeForDaylight('#fff')).toBe('#999999');
   });
 });

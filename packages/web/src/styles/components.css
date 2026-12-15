@@ -604,6 +604,16 @@ button[aria-label='Back to app'] {
   line-height: 1;
   cursor: pointer;
 }
+/* Daylight map (light ground): the amenity fills are tuned for the dark basemap and
+   the white ring vanishes. Shade the fill to 3:1 (same 0.6 factor as shared
+   DAYLIGHT_SHADE) and use a dark ring. */
+:root[data-theme='daylight'] .festie-amenity-marker {
+  background: color-mix(in srgb, var(--amenity-color, var(--color-text-muted)) 60%, black);
+  border-color: var(--color-text-primary);
+}
+:root[data-theme='daylight'] .festie-stage-marker {
+  border-color: var(--color-text-primary);
+}
 /* Zone label (Phase 4A): a small chip at the zone centroid, tinted with the
    zone's color. Non-interactive — the polygon fill (a GL layer) sits beneath
    every marker; this tag just names the area. */

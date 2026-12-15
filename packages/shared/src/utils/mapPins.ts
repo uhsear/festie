@@ -26,6 +26,7 @@
 
 import { colors } from '../tokens/colors';
 import type { Coord } from './geo';
+import type { ThemePreference } from '../stores/uiStore';
 import type { CrewMeetingPoint, Stage, Festival, FestivalMapConfig, AmenityType } from '../types/domain';
 
 /**
@@ -162,7 +163,9 @@ export function extractAmenityPins(mapConfig: FestivalMapConfig | null | undefin
  *
  * Colors are literal hex (not CSS vars) because the native WebView document can't
  * read the web theme tokens; the values are picked to read on the dark basemap
- * and are consistent with the app's accent palette.
+ * and are consistent with the app's accent palette. On the Daylight basemap
+ * (#f2f0eb) those fills fall to 1.3-1.9:1, so `amenityGlyph(type, 'daylight')`
+ * returns the same hue shaded by `shadeForDaylight`.
  */
 interface AmenityGlyph {
   /** Single-grapheme emoji rendered inside the marker disc. */
@@ -186,15 +189,43 @@ const AMENITY_GLYPHS: Record<AmenityType, AmenityGlyph> = {
 const AMENITY_FALLBACK: AmenityGlyph = AMENITY_GLYPHS.info;
 
 /**
+ * Channel scale that takes every palette colour (the brightest is #ffd23a) to at
+ * least 3:1 against the Daylight basemap #f2f0eb. Mobile's WebView document
+ * inlines this same factor, so keep both in step.
+ */
+export const DAYLIGHT_SHADE = 0.6;
+
+/**
+ * Darken a #rgb / #rrggbb colour for the Daylight map. Hue is kept; anything
+ * that is not a hex colour is returned unchanged. Pale colours (near white) stay
+ * under 3:1 — a shortcut, upgrade to a contrast solve if organisers need them.
+ */
+export function shadeForDaylight(color: string): string {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color);
+  if (!m) return color;
+  const h = m[1]!.length === 3 ? m[1]!.replace(/./g, (c) => c + c) : m[1]!;
+  const n = parseInt(h, 16);
+  const ch = (shift: number) =>
+    Math.round(((n >> shift) & 255) * DAYLIGHT_SHADE)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
+}
+
+/**
  * Glyph + color for an amenity category. Total: unknown/undefined → the neutral
  * "info" treatment, so a marker is always renderable even for a future type the
  * client doesn't know yet.
  */
-export function amenityGlyph(amenityType: AmenityType | string | null | undefined): AmenityGlyph {
-  if (amenityType && Object.prototype.hasOwnProperty.call(AMENITY_GLYPHS, amenityType)) {
-    return AMENITY_GLYPHS[amenityType as AmenityType];
-  }
-  return AMENITY_FALLBACK;
+export function amenityGlyph(
+  amenityType: AmenityType | string | null | undefined,
+  theme: ThemePreference = 'stage',
+): AmenityGlyph {
+  const base =
+    amenityType && Object.prototype.hasOwnProperty.call(AMENITY_GLYPHS, amenityType)
+      ? AMENITY_GLYPHS[amenityType as AmenityType]
+      : AMENITY_FALLBACK;
+  return theme === 'daylight' ? { glyph: base.glyph, color: shadeForDaylight(base.color) } : base;
 }
 
 /** Geographic centre of a set of pins, for an initial map camera. Null if none. */

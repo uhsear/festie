@@ -38,7 +38,7 @@
 
 import { colors, colorsDaylight, durationSpatial } from '@festie/shared/tokens';
 import type { ThemePreference } from '@festie/shared/stores';
-import { AMENITY_MIN_ZOOM, OPENFREEMAP_HOST } from '@festie/shared/utils';
+import { AMENITY_MIN_ZOOM, DAYLIGHT_SHADE, OPENFREEMAP_HOST } from '@festie/shared/utils';
 import { safeJsonForScript } from './webviewBridge';
 import {
   MAPLIBRE_CSS_SRC,
@@ -76,6 +76,7 @@ const DARK_CHROME = {
   chipText: '#cfcfe0',
   chipBorder: 'rgba(255,255,255,0.14)',
   zoneBorder: 'rgba(255,255,255,0.25)',
+  ring: colors.text.onAccent,
 };
 
 /** Brand colours the document paints, read from the theme's tokens and injected as CSS variables. */
@@ -99,6 +100,7 @@ function documentChrome(theme: ThemePreference) {
     chipText: colorsDaylight.text.secondary,
     chipBorder: 'rgba(0,0,0,0.14)',
     zoneBorder: 'rgba(0,0,0,0.25)',
+    ring: colorsDaylight.text.primary,
   };
 }
 
@@ -278,7 +280,7 @@ export function buildMapHtml(
        per-marker from the shared amenityGlyph/stage-color source on the RN side. */
     .festie-stage {
       width: 14px; height: 14px; border-radius: 50%;
-      border: 2px solid var(--festie-ink); box-shadow: 0 0 6px rgba(0,0,0,0.5);
+      border: 2px solid ${ui.ring}; box-shadow: 0 0 6px rgba(0,0,0,0.5);
     }
     .festie-stage-tag {
       position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%);
@@ -290,7 +292,7 @@ export function buildMapHtml(
     .festie-amenity {
       display: flex; align-items: center; justify-content: center;
       width: 24px; height: 24px; border-radius: 50%;
-      border: 2px solid var(--festie-ink); box-shadow: 0 0 6px rgba(0,0,0,0.5);
+      border: 2px solid ${ui.ring}; box-shadow: 0 0 6px rgba(0,0,0,0.5);
       font-size: ${px(13)}; line-height: 1;
     }
     .festie-amenity.festie-amenity-hidden { display: none; }
@@ -547,6 +549,16 @@ export function buildMapHtml(
         if (el.classList.contains('festie-amenity')) el.classList.toggle('festie-amenity-hidden', hidden);
       });
     }
+    // Daylight basemap: darken the amenity and zone colours (same factor as the
+    // shared shadeForDaylight) so they hold 3:1 on the light ground. Non-hex passes through.
+    var DAYLIGHT = ${theme === 'daylight'};
+    function shade(c) {
+      if (!DAYLIGHT || typeof c !== 'string' || c.length !== 7 || c.charAt(0) !== '#') return c;
+      var n = parseInt(c.slice(1), 16);
+      if (isNaN(n)) return c;
+      function ch(v) { var h = Math.round(v * ${DAYLIGHT_SHADE}).toString(16); return h.length < 2 ? '0' + h : h; }
+      return '#' + ch((n >> 16) & 255) + ch((n >> 8) & 255) + ch(n & 255);
+    }
     function renderMapData(map, markers) {
       MAPDATA_MARKERS.forEach(function (m) { try { m.remove(); } catch (e) {} });
       MAPDATA_MARKERS = [];
@@ -562,7 +574,7 @@ export function buildMapHtml(
           el.appendChild(tag);
         } else {
           el.className = 'festie-amenity';
-          el.style.background = p.color || 'var(--festie-fallback)';
+          el.style.background = shade(p.color) || 'var(--festie-fallback)';
           el.textContent = p.glyph || '';
         }
         var aLabel = (p.kind === 'stage' ? 'Stage: ' : 'Amenity: ') + p.label;
@@ -594,6 +606,10 @@ export function buildMapHtml(
       var collection = (payload && payload.collection) || { type: 'FeatureCollection', features: [] };
       var labels = (payload && payload.labels) || [];
       try {
+        collection = { type: 'FeatureCollection', features: (collection.features || []).map(function (f) {
+          var props = Object.assign({}, f.properties, { color: shade(f.properties && f.properties.color) });
+          return Object.assign({}, f, { properties: props });
+        }) };
         var src = map.getSource('festie-zones');
         if (src) {
           src.setData(collection);
@@ -610,7 +626,7 @@ export function buildMapHtml(
       labels.forEach(function (z) {
         var el = document.createElement('div');
         el.className = 'festie-zone-label';
-        el.style.borderColor = z.color || '${ui.zoneBorder}';
+        el.style.borderColor = shade(z.color) || '${ui.zoneBorder}';
         el.textContent = z.label || '';
         var marker = new maplibregl.Marker({ element: el }).setLngLat([z.longitude, z.latitude]).addTo(map);
         ZONE_LABEL_MARKERS.push(marker);
