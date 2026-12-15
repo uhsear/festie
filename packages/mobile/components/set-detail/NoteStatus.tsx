@@ -1,11 +1,27 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { useEffect } from 'react';
+import { AccessibilityInfo, Platform, View, Text, TouchableOpacity } from 'react-native';
 import { QUEUED_WRITE_MESSAGE } from '@festie/shared/utils';
 import type { NoteSaveStatus } from '@festie/shared/hooks';
 import { useStyles } from './styles';
 
 /** Save-state line under a note input. Renders nothing while idle. */
-export default function NoteStatus({ status, onRetry }: { status: NoteSaveStatus; onRetry: () => void }) {
+export default function NoteStatus({
+  status,
+  onRetry,
+  noteLabel,
+}: {
+  status: NoteSaveStatus;
+  onRetry: () => void;
+  noteLabel: 'personal' | 'crew';
+}) {
   const styles = useStyles();
+  // accessibilityLiveRegion is Android-only; VoiceOver needs an explicit announcement.
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || status === 'idle' || status === 'saving') return;
+    AccessibilityInfo.announceForAccessibility(
+      status === 'failed' ? 'Not saved.' : status === 'queued' ? QUEUED_WRITE_MESSAGE : 'Saved',
+    );
+  }, [status]);
   if (status === 'idle') return null;
   if (status === 'failed') {
     return (
@@ -15,7 +31,7 @@ export default function NoteStatus({ status, onRetry }: { status: NoteSaveStatus
           style={styles.statusAction}
           onPress={onRetry}
           accessibilityRole="button"
-          accessibilityLabel="Retry saving note"
+          accessibilityLabel={`Retry saving ${noteLabel} note`}
         >
           <Text style={styles.statusActionText}>Retry</Text>
         </TouchableOpacity>
