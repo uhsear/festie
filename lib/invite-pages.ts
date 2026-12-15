@@ -46,7 +46,7 @@ h1 { margin: 0 0 0.5rem; font-size: 2rem; line-height: 1.1; overflow-wrap: anywh
 .iv-when { margin: 0 0 0.5rem; font: 700 1.5rem ${fontFamily.displayWeb}; letter-spacing: ${letterSpacing.displaySmall}em; word-spacing: ${wordSpacing.display}em; }
 .iv p { margin: 0 0 0.25rem; color: var(--ds-text-secondary); }
 .iv p.iv-when { color: var(--ds-text); }
-.iv .ds-cta { width: 100%; margin-top: 1.5rem; }
+.iv .ds-cta { width: 100%; margin-top: 1.5rem; text-align: center; padding-block: 0.5rem; border-radius: 1.5rem; }
 .iv-link { display: flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; }
 .iv .iv-small { margin-top: 0.5rem; font-size: 0.8125rem; }`;
 
@@ -97,7 +97,7 @@ export function renderInviteJoinPage({
   const lines = [
     countdown && `<p class="iv-when">${escapeHtml(countdown)}</p>`,
     dates && `<p>${escapeHtml(dates)}</p>`,
-    festivalName && `<p>${escapeHtml(crewName)}</p>`,
+    festivalName && `<p>Crew: ${escapeHtml(crewName)}</p>`,
     ownerName && `<p>Led by ${escapeHtml(ownerName)}</p>`,
   ]
     .filter(Boolean)
@@ -120,7 +120,10 @@ export function renderInviteJoinPage({
   <meta property="og:image" content="${imageUrl}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${escapeHtml(`Join the ${crewName} crew${festivalName ? ` at ${festivalName}` : ''} on Festie`)}">
+  <meta property="og:site_name" content="Festie">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="${imageUrl}">
   <style>${SHARED_CSS}${PAGE_STYLE}
   </style>
 </head>
@@ -170,7 +173,7 @@ export function renderInviteErrorPage(message: string) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>This invite doesn't work</title>
+  <title>This invite doesn't work · Festie</title>
   <meta name="robots" content="noindex">
   ${headSnippet}
   <style>${designCss}${brandCss}${PAGE_STYLE}

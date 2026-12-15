@@ -136,6 +136,11 @@ describe('formatInviteDateRange', () => {
     assert.equal(formatInviteDateRange('2026-11-06', '2026-11-08'), 'Nov 6 – Nov 8, 2026');
   });
 
+  it('shows one date for a single-day festival and both years across a year change', () => {
+    assert.equal(formatInviteDateRange('2026-07-17', '2026-07-17'), 'Jul 17, 2026');
+    assert.equal(formatInviteDateRange('2026-12-30', '2027-01-02'), 'Dec 30, 2026 – Jan 2, 2027');
+  });
+
   it('returns null when either end is missing or invalid', () => {
     assert.equal(formatInviteDateRange(null, '2026-11-08'), null);
     assert.equal(formatInviteDateRange('2026-11-06', null), null);

@@ -34,7 +34,7 @@ import {
   shareTimeText,
 } from '../lib/helpers/public-page.js';
 import { validateUsername } from '../lib/helpers/validation.js';
-import { buildShareOgSvg, pickOgArtists } from '../lib/helpers/share-og-image.js';
+import { buildShareOgSvg, pickOgArtists, plural } from '../lib/helpers/share-og-image.js';
 import { festivalStartMinutes } from '../lib/time-zone.js';
 
 export default function createShareRoutes(deps: RouteDeps) {
@@ -332,7 +332,7 @@ export default function createShareRoutes(deps: RouteDeps) {
 // ── Helpers ──────────────────────────────────────────────────────────
 
 function shareDescription({ mustCount, wantCount, maybeCount, totalPicks }: any) {
-  return `${mustCount} must-see, ${wantCount} want-to-see, ${maybeCount} maybe - ${totalPicks} total picks`;
+  return `${mustCount} Must See, ${wantCount} Want to See, ${maybeCount} Maybe - ${plural(totalPicks, 'total pick')}`;
 }
 
 function priorityLabel(priority: any) {
@@ -436,8 +436,8 @@ export function renderSharePage({ username, avatarUrl, festivalName, festivalLoc
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${username}'s ${festivalName} Schedule</title>
-  <meta name="description" content="${username}'s picks for ${festivalName} - ${totalPicks} sets selected">
+  <title>${username}'s ${festivalName} picks</title>
+  <meta name="description" content="${username}'s picks for ${festivalName} - ${plural(totalPicks, 'set')} selected">
   <meta property="og:title" content="${username}'s ${festivalName} picks">
   <meta property="og:description" content="${shareDescription({ mustCount, wantCount, maybeCount, totalPicks })}">
   <meta property="og:url" content="${shareUrl}">

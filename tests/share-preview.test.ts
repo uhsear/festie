@@ -241,8 +241,16 @@ describe('buildShareOgSvg', () => {
     assert.ok(svg.includes('&lt;/text&gt;&lt;script&gt;'));
     assert.ok(svg.includes('&lt;u&gt;&amp;&#39;s picks'));
     assert.ok(svg.includes('A &quot;B&quot;'));
-    assert.ok(svg.includes('3 sets · 1 must-see'));
+    assert.ok(svg.includes('3 sets · 1 Must See'));
     assert.ok(!svg.includes('>FESTIE<'), 'the wordmark is outlined, not live text');
+  });
+
+  test('pluralises the count line, truncates the username and draws a zero-pick card', () => {
+    assert.ok(buildShareOgSvg({ ...base, total: 1, must: 1 }).includes('1 set · 1 Must See'));
+    assert.ok(buildShareOgSvg({ ...base, username: 'u'.repeat(30) }).includes(`>${'u'.repeat(24)}…&#39;s picks<`));
+    const empty = buildShareOgSvg({ ...base, artists: [], total: 0, must: 0 });
+    assert.ok(empty.includes('>No picks yet<'));
+    assert.ok(!empty.includes('0 sets'));
   });
 
   test('truncates the festival name at 32 and artists at 28 characters, and shows at most 5 artists', () => {

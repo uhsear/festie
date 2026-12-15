@@ -99,7 +99,11 @@ export function formatInviteDateRange(startDate: string | null, endDate: string 
   const end = new Date(`${endDate}T00:00:00Z`);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
   const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone: 'UTC' };
-  return `${start.toLocaleDateString('en-US', opts)} – ${end.toLocaleDateString('en-US', { ...opts, year: 'numeric' })}`;
+  const withYear = { ...opts, year: 'numeric' } as const;
+  if (startDate === endDate) return start.toLocaleDateString('en-US', withYear);
+  // Only a range that crosses a year shows the year on both ends.
+  const startOpts = start.getUTCFullYear() === end.getUTCFullYear() ? opts : withYear;
+  return `${start.toLocaleDateString('en-US', startOpts)} – ${end.toLocaleDateString('en-US', withYear)}`;
 }
 
 const MS_PER_DAY = 86_400_000;

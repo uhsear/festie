@@ -138,7 +138,7 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(html.includes('<title>EDC Orlando lineup and set times · Festie</title>'));
     assert.ok(html.includes('og:title" content="EDC Orlando lineup and set times"'));
     assert.ok(html.includes('og:image" content="https://festie.us/f/edc-orlando-2026/og.png"'));
-    assert.ok(html.includes('og:image:alt" content="EDC Orlando on Festie"'));
+    assert.ok(html.includes('og:image:alt" content="EDC Orlando, Nov 6 – Nov 7, 2026, 4 sets, 2 stages"'));
     assert.ok(html.includes('<link rel="canonical" href="https://festie.us/f/edc-orlando-2026">'));
     assert.ok(html.includes('application/ld+json'));
     assert.ok(
@@ -427,8 +427,9 @@ describe('festival page: GET /f/:slug/og.png', () => {
     assert.ok(buildFestivalOgSvg({ ...base, announcedCount: 1 }).includes('>1 act announced<'));
     assert.ok(buildFestivalOgSvg({ ...base, announcedCount: 42, stageCount: 2 }).includes('>42 acts announced · 2 stages<'));
     // No announced acts keeps the old line; sets win over announced acts.
-    assert.ok(buildFestivalOgSvg(base).includes('>0 sets · 0 stages<'));
-    assert.ok(buildFestivalOgSvg({ ...base, setCount: 3, announcedCount: 42 }).includes('>3 sets · 0 stages<'));
+    assert.ok(buildFestivalOgSvg(base).includes('>Lineup to come<'));
+    assert.ok(buildFestivalOgSvg({ ...base, setCount: 3, announcedCount: 42 }).includes('>3 sets<'));
+    assert.ok(buildFestivalOgSvg({ ...base, setCount: 1, stageCount: 1 }).includes('>1 set · 1 stage<'));
   });
 
   it('buildFestivalOgSvg counts in the singular, drops an empty date line and escapes text', () => {

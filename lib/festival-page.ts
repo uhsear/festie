@@ -19,7 +19,7 @@ import {
   shareTimeText,
 } from './helpers/public-page.js';
 import { escapeHtml } from './helpers/sanitize.js';
-import { CLOCK_TIME_RE } from './helpers/share-og-image.js';
+import { CLOCK_TIME_RE, plural } from './helpers/share-og-image.js';
 import { formatInviteDateRange } from './invite-preview.js';
 import { coverLineup } from './lineup.js';
 import { artistDisplayName } from './schemas.js';
@@ -140,7 +140,7 @@ const PAGE_STYLE = `
     .fp-line { font-size: 1rem; color: var(--ds-text-secondary); margin-top: 0.5rem; }
     .fp-header .ds-cta { margin-top: 1.25rem; }
     .fp-hint { font-size: 0.875rem; color: var(--ds-text-secondary); margin-top: 0.5rem; }
-    .fp-ended { font-size: 1rem; font-weight: 600; color: var(--ds-text-primary); margin: 1rem 0; }
+    .fp-ended { font-size: 1rem; font-weight: 600; color: var(--ds-text); margin: 1rem 0; }
     .fp-section { margin-bottom: 1.5rem; }
     h2 { font-size: 1.125rem; line-height: 1.3; margin-bottom: 0.75rem; }
     .fp-date { font-weight: 500; color: var(--ds-text-secondary); font-size: 0.875rem; margin-left: 0.5rem; }
@@ -237,6 +237,11 @@ export function renderFestivalPage({
   const followUrl = `/?festival=${encodeURIComponent(festival.id)}&ref=${festivalPageRef(ref, 'festival-page-follow')}`;
   const hasSets = (festival.days || []).some((day: any) => (day?.sets || []).length > 0);
   const description = `${hasSets ? 'Lineup and set times' : 'Lineup'} for ${name}${dateRange ? ` · ${dateRange}` : ''}${location ? ` · ${location}` : ''}. Plan your days with Festie.`;
+  const stageCount = ((festival.stages || []) as any[]).length;
+  const setCount = (festival.days || []).reduce((n: number, day: any) => n + (day?.sets || []).length, 0);
+  const ogAlt = [name, dateRange, setCount > 0 && plural(setCount, 'set'), stageCount > 0 && plural(stageCount, 'stage')]
+    .filter(Boolean)
+    .join(', ');
   const placeLine = [dateRange, location].filter(Boolean).join(' · ');
   // Archived festivals keep their public page as a read-only record (owner decision 2026-12-14).
   const archived = Boolean(festival.archivedAt);
@@ -289,7 +294,7 @@ export function renderFestivalPage({
   <meta property="og:image" content="${escapeHtml(ogUrl)}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="${escapeHtml(`${name} on Festie`)}">
+  <meta property="og:image:alt" content="${escapeHtml(ogAlt)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="${escapeHtml(ogUrl)}">
   <link rel="canonical" href="${escapeHtml(pageUrl)}">
@@ -306,7 +311,7 @@ ${PAGE_STYLE}
       <h1>${escapeHtml(name)}</h1>
 ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
   archived
-    ? `      <p class="fp-ended" role="status">This festival has ended. The lineup stays here as a record.</p>
+    ? `      <p class="fp-ended">This festival has ended. The lineup stays here as a record.</p>
       <a class="ds-cta" href="${escapeHtml(appUrl)}">See it in Festie</a>
 `
     : `      <a class="ds-cta" href="${escapeHtml(appUrl)}">Plan your days in Festie</a>
@@ -329,7 +334,7 @@ export function renderFestivalNotFoundPage(_origin: string) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Festival not found</title>
+  <title>Festival not found · Festie</title>
   <meta name="robots" content="noindex">
   ${headSnippet}
   <style>${designCss}

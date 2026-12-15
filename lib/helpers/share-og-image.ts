@@ -35,6 +35,9 @@ interface ShareOgInput {
   must: number;
 }
 
+/** "1 set", "2 sets". */
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 function truncate(value: string, max: number) {
   const chars = [...String(value ?? '')];
   return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
@@ -73,7 +76,7 @@ export function buildShareOgSvg(input: ShareOgInput): string {
     lockup(MARGIN, 52, 56),
     `<rect x="0" y="0" width="8" height="${OG_HEIGHT}" fill="${colors.accent.aqua}"/>`,
     text(MARGIN, 172, 54, colors.text.primary, truncate(input.festivalName, 32), 700),
-    text(MARGIN, 220, 30, colors.text.secondary, `${input.username}'s picks`),
+    text(MARGIN, 220, 30, colors.text.secondary, `${truncate(input.username, 24)}'s picks`),
   ];
   // pickOgArtists lists Must See first, so the first `must` rows are the Must picks.
   let y = 296;
@@ -85,7 +88,10 @@ export function buildShareOgSvg(input: ShareOgInput): string {
     lines.push(text(MARGIN + 36, y, size, isMust ? colors.text.primary : colors.text.secondary, truncate(artist, 28), isMust ? 700 : 500));
     y += isMust ? 58 : 46;
   });
-  lines.push(text(MARGIN, 592, 26, colors.text.secondary, `${input.total} sets · ${input.must} must-see`));
+  if (input.total === 0) lines.push(text(MARGIN, 296, 40, colors.text.secondary, 'No picks yet', 500));
+  lines.push(
+    text(MARGIN, 592, 26, colors.text.secondary, input.total === 0 ? 'Picks to come' : `${plural(input.total, 'set')} · ${input.must} Must See`),
+  );
   if (input.location) lines.push(text(OG_WIDTH - MARGIN, 592, 26, colors.text.secondary, truncate(input.location, 40), 400, 'end'));
 
   return svgDocument(lines);
@@ -107,7 +113,6 @@ interface FestivalOgInput {
  * `posterBand` swaps in the neutral stage colour when the hue is near coral or aqua or too dark.
  */
 export function buildFestivalOgSvg(input: FestivalOgInput): string {
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const festivalName = truncate(input.festivalName, 32);
   const lines = [
     `<rect x="0" y="0" width="${OG_WIDTH}" height="${BAND_HEIGHT}" fill="${posterBand(input.festivalName).colour}"/>`,
@@ -116,11 +121,14 @@ export function buildFestivalOgSvg(input: FestivalOgInput): string {
   ];
   if (input.dateRange) lines.push(text(MARGIN, 366, 52, colors.accent.aqua, input.dateRange, 700));
   const stages = plural(input.stageCount, 'stage');
+  const stagesPart = input.stageCount > 0 ? ` · ${stages}` : '';
   const announced = input.setCount === 0 ? (input.announcedCount ?? 0) : 0;
   const summary =
     announced > 0
-      ? `${plural(announced, 'act')} announced${input.stageCount > 0 ? ` · ${stages}` : ''}`
-      : `${plural(input.setCount, 'set')} · ${stages}`;
+      ? `${plural(announced, 'act')} announced${stagesPart}`
+      : input.setCount === 0
+        ? `Lineup to come${stagesPart}`
+        : `${plural(input.setCount, 'set')}${stagesPart}`;
   lines.push(text(MARGIN, 440, 38, colors.text.primary, summary, 500));
   if (input.location) lines.push(text(MARGIN, 592, 28, colors.text.secondary, truncate(input.location, 48)));
   return svgDocument(lines);
