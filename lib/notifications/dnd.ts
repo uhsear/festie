@@ -34,7 +34,7 @@ export function isInDndWindow(
   const hhmm = wallClockHhmm(now, prefs.dndTimeZone);
   if (prefs.dndStart <= prefs.dndEnd) {
     if (prefs.dndStart === prefs.dndEnd) return false;
-    return hhmm >= prefs.dndStart && hhmm <= prefs.dndEnd;
+    return hhmm >= prefs.dndStart && hhmm < prefs.dndEnd;
   }
   // Wraps midnight (e.g., 22:00 - 08:00)
   return hhmm >= prefs.dndStart || hhmm < prefs.dndEnd;

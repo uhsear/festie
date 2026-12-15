@@ -37,7 +37,7 @@ function inQuietHours(ms: number, q: QuietHours): boolean {
   const { dndStart: start, dndEnd: end } = q;
   if (!start || !end || start === end) return false;
   const hhmm = wallClockHhmm(ms, q.dndTimeZone);
-  return start < end ? hhmm >= start && hhmm <= end : hhmm >= start || hhmm < end;
+  return start < end ? hhmm >= start && hhmm < end : hhmm >= start || hhmm < end;
 }
 
 const MINUTE_MS = 60_000;
@@ -48,7 +48,7 @@ function quietHoursEnd(ms: number, q: QuietHours): number {
   const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
   const untilEnd = (toMinutes(q.dndEnd!) - toMinutes(wallClockHhmm(ms, q.dndTimeZone)) + 1440) % 1440;
   let at = ms + untilEnd * MINUTE_MS;
-  // The window's end minute can itself be inside it (same-day windows are inclusive), and a DST change can shift the wall clock.
+  // A DST change can shift the wall clock, so step on until the window is left.
   for (let i = 0; i < 180 && inQuietHours(at, q); i++) at += MINUTE_MS;
   return at;
 }

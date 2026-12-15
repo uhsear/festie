@@ -668,6 +668,8 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     const res = await server.request.get(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`);
     assert.equal(res.status, 200);
     assert.match(res.text, /<form method="post" action="\/api\/v1\/auth\/unsubscribe\?token=[^"]+&amp;from=page">/);
+    assert.match(res.text, /Turn off Festie lineup, crew and Wrap messages\?/);
+    assert.match(res.text, /<a href="\/account">Keep them<\/a>/);
     assert.doesNotMatch(res.text, /You are unsubscribed/);
     assert.equal(await prefs(userId), undefined, 'no prefs row was written');
   });
