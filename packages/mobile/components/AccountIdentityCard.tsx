@@ -212,7 +212,7 @@ export default function AccountIdentityCard() {
         accessible
         accessibilityRole="summary"
         accessibilityLabel={`Signed in as ${displayName}${user?.username ? `, at ${user.username}` : ''}${
-          hasEmail ? `, email ${emailVerified ? 'verified' : 'not verified'}` : ''
+          hasEmail ? `, ${user?.email}, ${emailVerified ? 'verified' : 'not verified'}` : ''
         }`}
       >
         <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>

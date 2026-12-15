@@ -15,8 +15,8 @@ describe('T48 mobile Account: your data and who sees it', () => {
 
   it('Privacy and sharing renders AccountPrivacySection before the public page section', () => {
     const src = read('app/(tabs)/account.tsx');
-    expect(src).toContain('<AccountPrivacySection />');
-    expect(src.indexOf('<AccountPrivacySection />')).toBeLessThan(src.indexOf('<AccountPublicScheduleSection />'));
+    expect(src).toContain('<AccountPrivacySection refreshSignal={historyReload} />');
+    expect(src.indexOf('<AccountPrivacySection refreshSignal={historyReload} />')).toBeLessThan(src.indexOf('<AccountPublicScheduleSection refreshSignal={historyReload} />'));
   });
 
   it('the public schedule hint is the short one', () => {
