@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useFestivalDataStore } from '@festie/shared/stores';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
@@ -35,7 +36,7 @@ export default function SchedulePickerView({
       icon="musical-notes"
       right={
         pickingFestival && currentFestival ? (
-          <TouchableOpacity
+          <AppPressable
             style={styles.headerIconButton}
             onPress={() => setPickingFestival(false)}
             activeOpacity={0.7}
@@ -43,7 +44,7 @@ export default function SchedulePickerView({
             accessibilityLabel={`Back to ${currentFestival.name}`}
           >
             <Ionicons name="close" size={t.iconSize.md} color={t.colors.text.secondary} />
-          </TouchableOpacity>
+          </AppPressable>
         ) : undefined
       }
     />
