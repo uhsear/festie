@@ -40,7 +40,7 @@ export default function InviteBanner() {
   return (
     <div className={box} role="status">
       <p className="text-[length:var(--font-size-12)] font-medium uppercase tracking-wide text-text-muted">
-        You're invited
+        {AUTH_COPY.inviteEyebrow}
       </p>
       <p className="mt-1 break-words font-display text-xl font-bold text-text-primary">{title}</p>
       <p className={line}>{stateLine}</p>
@@ -55,13 +55,13 @@ export default function InviteBanner() {
             try {
               await useFestivalStore.getState().selectFestival(preview.festivalId!);
             } catch (err) {
-              toast(mapErrorToUserMessage(err, "Couldn't open that lineup. Try again."), 'error');
+              toast(mapErrorToUserMessage(err, AUTH_COPY.inviteOpenFailed), 'error');
               return;
             }
             navigate({ to: '/cards' });
           }}
         >
-          See the lineup first
+          {AUTH_COPY.inviteSeeLineup}
         </Button>
       )}
       <p className="mt-2 text-[length:var(--font-size-14)] text-text-secondary">

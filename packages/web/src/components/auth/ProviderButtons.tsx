@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@festie/shared';
 import { getNonce, getProviders, availableProviders } from '@festie/shared/services/oauth';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { COPY, PROVIDER_COPY } from '@festie/shared/constants';
+import { AUTH_COPY, COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { ACCOUNT_REACTIVATED_MESSAGE } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { ProviderCredentialBody, ProviderName } from '@festie/shared/types';
@@ -40,7 +40,7 @@ interface ProviderButtonsProps {
   next?: string;
 }
 
-const FALLBACK_ERROR = 'That sign-in did not work. Try again.';
+const FALLBACK_ERROR = AUTH_COPY.signInFailed;
 
 const isPopupClosed = (err: unknown) =>
   typeof err === 'object' && err !== null && (err as { error?: string }).error === 'popup_closed_by_user';

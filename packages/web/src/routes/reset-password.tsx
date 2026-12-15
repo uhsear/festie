@@ -29,20 +29,12 @@ function ResetPasswordPageInner() {
   const [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(false);
   const deadRef = useRef<HTMLParagraphElement>(null);
-  const refocusNewPassword = useRef(false);
   const dead = !token || expired;
 
   // The form unmounts (or never mounts) in the dead state, so move focus to the explanation.
   useEffect(() => {
     if (dead) deadRef.current?.focus();
   }, [dead]);
-
-  // The field is disabled while busy, so focus it only after the re-enable commits.
-  useEffect(() => {
-    if (busy || !refocusNewPassword.current) return;
-    refocusNewPassword.current = false;
-    document.getElementById('reset-new-password')?.focus();
-  }, [busy]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,8 +54,9 @@ function ResetPasswordPageInner() {
     } catch (err) {
       if (isResetLinkExpired(err)) setExpired(true);
       else {
-        setPasswordError(mapErrorToUserMessage(err, "Couldn't reset your password. Try again."));
-        refocusNewPassword.current = true;
+        setPasswordError(mapErrorToUserMessage(err, AUTH_COPY.resetFailed));
+        // The field is read-only while busy, not disabled, so it can take focus straight away.
+        document.getElementById('reset-new-password')?.focus();
       }
     } finally {
       setBusy(false);
@@ -103,8 +96,9 @@ function ResetPasswordPageInner() {
                 setPasswordError('');
               }}
               error={passwordError}
+              keepHelper
               helperText={AUTH_COPY.passwordHint}
-              disabled={busy}
+              readOnly={busy}
             />
             <PasswordStrengthMeter password={password} />
             <Input
@@ -118,7 +112,7 @@ function ResetPasswordPageInner() {
                 setConfirmError('');
               }}
               error={confirmError}
-              disabled={busy}
+              readOnly={busy}
             />
             <Button type="submit" variant="primary" fullWidth isLoading={busy}>
               {AUTH_COPY.resetPasswordButton}

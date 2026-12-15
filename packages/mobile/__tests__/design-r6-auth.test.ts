@@ -1,0 +1,95 @@
+// Design sweep r6, mobile auth cluster: field-level errors, repeat announcements, shared copy, ripple.
+import { describe, it, expect } from 'vitest';
+import { read } from './read-source';
+
+const norm = (p: string) => read(p).replace(/\r\n/g, '\n');
+const screens = [
+  'app/(auth)/login.tsx',
+  'app/(auth)/register.tsx',
+  'app/(auth)/forgot-password.tsx',
+  'app/(auth)/complete-signup.tsx',
+  'app/reset-password.tsx',
+  'components/GuestLegalFooter.tsx',
+];
+
+describe('r6 auth', () => {
+  it.each(screens)('%s uses AppPressable, not TouchableOpacity', (p) => {
+    const src = norm(p);
+    expect(src).not.toContain('TouchableOpacity');
+    expect(src).toContain('AppPressable');
+  });
+
+  it('login and reset show validation under the field and keep the banner for server errors', () => {
+    const login = norm('app/(auth)/login.tsx');
+    expect(login).toContain("error={fieldError?.field === 'username' ? fieldError.message : undefined}");
+    expect(login).toContain("error={fieldError?.field === 'password' ? fieldError.message : undefined}");
+    const reset = norm('app/reset-password.tsx');
+    expect(reset).toContain("error={fieldError?.field === 'new' ? fieldError.message : undefined}");
+    expect(reset).toContain("error={fieldError?.field === 'confirm' ? fieldError.message : undefined}");
+  });
+
+  it('login and register dismiss the keyboard only after validation passes', () => {
+    for (const p of ['app/(auth)/login.tsx', 'app/(auth)/register.tsx']) {
+      const src = norm(p);
+      expect(src.indexOf('Keyboard.dismiss();', src.indexOf('const handle'))).toBeGreaterThan(src.indexOf('focus', src.indexOf('const handle')));
+    }
+  });
+
+  it('useAnnounceIos takes an attempt counter so a repeated message is spoken again', () => {
+    expect(norm('hooks/useAnnounce.ts')).toContain('[message, attempt]');
+    for (const p of ['app/(auth)/login.tsx', 'app/(auth)/forgot-password.tsx', 'app/reset-password.tsx']) {
+      expect(norm(p)).toMatch(/useAnnounceIos\([^;]*attempt\)/);
+    }
+  });
+
+  it('register scrolls to a DOB or Terms error', () => {
+    const src = norm('app/(auth)/register.tsx');
+    expect(src).toContain('scrollRef.current?.scrollTo');
+    expect(src).toContain('rowY.current.dob = e.nativeEvent.layout.y');
+    expect(src).toContain('rowY.current.tos = e.nativeEvent.layout.y');
+  });
+
+  it('visible labels are contained in accessible names', () => {
+    expect(norm('app/(auth)/register.tsx')).toContain('accessibilityLabel={`${AUTH_COPY.haveAccountPrompt} ${AUTH_COPY.signIn}`}');
+    expect(norm('app/reset-password.tsx')).not.toContain('Go to sign in');
+  });
+
+  it('Terms and Privacy open from the same helper in separate 44pt links', () => {
+    for (const p of ['app/(auth)/register.tsx', 'app/(auth)/complete-signup.tsx']) {
+      const src = norm(p);
+      expect(src).toContain('openPage(GUEST_LEGAL_COPY.termsPath)');
+      expect(src).toContain('openPage(GUEST_LEGAL_COPY.privacyPath)');
+      expect(src).not.toContain("router.push('/privacy')");
+      expect(src).not.toContain('opens in browser');
+      expect(src).toContain('legalLink: { minHeight: 44');
+    }
+  });
+
+  it('the iOS picker keeps Done off until a date is picked', () => {
+    for (const p of ['app/(auth)/register.tsx', 'app/(auth)/complete-signup.tsx']) {
+      const src = norm(p);
+      expect(src).toContain('disabled={!dob}');
+      expect(src).toContain('AUTH_COPY.pickDate');
+    }
+  });
+
+  it('complete-signup checks the username on blur and toasts an expired signup', () => {
+    const src = norm('app/(auth)/complete-signup.tsx');
+    expect(src).toContain('onBlur={() => {');
+    expect(src).toContain('showToast(message');
+    expect(src).not.toContain('Alert.alert');
+  });
+
+  it('reset-password carries the brand block in all three states', () => {
+    const src = norm('app/reset-password.tsx');
+    expect(src.match(/<BrandWordmark \/>/g)?.length).toBe(3);
+  });
+
+  it('InviteCard offers the lineup to guests and shares copy through AUTH_COPY', () => {
+    const src = norm('components/InviteCard.tsx');
+    expect(src).toContain('AUTH_COPY.inviteSeeLineup');
+    expect(src).toContain('AUTH_COPY.inviteEyebrow');
+    expect(src).not.toContain('Crew invitation');
+    expect(norm('components/ProviderButtons.tsx')).toContain('AUTH_COPY.signInFailed');
+  });
+});

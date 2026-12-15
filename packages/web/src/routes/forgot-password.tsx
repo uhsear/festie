@@ -75,7 +75,7 @@ function ForgotPasswordPageInner() {
     } catch (err) {
       // Read the thrown error, not the hook's `error`, which is still the value
       // from before the request failed.
-      const msg = mapErrorToUserMessage(err, "We couldn't send the reset link right now. Please try again in a moment.");
+      const msg = mapErrorToUserMessage(err, AUTH_COPY.forgotFailed);
       setServerError(msg);
       // Return focus to the field so the error is read in context.
       document.getElementById('forgot-email')?.focus();
@@ -137,8 +137,8 @@ function ForgotPasswordPageInner() {
 
             <div>
               <h2 ref={successHeadingRef} tabIndex={-1} className="text-lg font-semibold text-text-primary mb-2 focus:outline-none">{AUTH_COPY.checkYourEmail}</h2>
-              <p className="text-text-muted text-sm mb-4">{AUTH_COPY.forgotSent(email)}</p>
-              <p className="text-text-muted text-xs">{AUTH_COPY.forgotSentHint}</p>
+              <p className="text-text-secondary text-[length:var(--font-size-14)] mb-4">{AUTH_COPY.forgotSent(email)}</p>
+              <p className="text-text-secondary text-[length:var(--font-size-14)]">{AUTH_COPY.forgotSentHint}</p>
             </div>
 
             <Button variant="secondary" fullWidth onClick={() => {

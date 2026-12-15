@@ -58,7 +58,7 @@ describe('share and invite copy', () => {
     const join = read('app/join/[code].tsx');
     expect(join).toContain('inviteUsable && !user && full');
     expect(join).toContain('inviteUsable && !user && !full');
-    expect(read('components/InviteCard.tsx')).toContain('label="Try again"');
+    expect(read('components/InviteCard.tsx')).toContain('label={AUTH_COPY.tryAgain}');
   });
 
   it('uses LiveText for crew and invite errors so iOS announces them', () => {

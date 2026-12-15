@@ -9,7 +9,7 @@ describe('r5 auth', () => {
     expect(norm('components/TextField.tsx')).toContain('[focused && styles.focused, isInvalid && styles.invalid]');
   });
   it('register announces field errors on iOS', () => {
-    expect(norm('app/(auth)/register.tsx')).toMatch(/useAnnounceIos\(error \?\? errors\.username[^)]*errors\.tosAccepted\)/);
+    expect(norm('app/(auth)/register.tsx')).toMatch(/useAnnounceIos\(error \?\? errors\.username[^)]*errors\.tosAccepted, attempt\)/);
   });
   it('login marks and focuses the password field after a failed sign-in', () => {
     const src = norm('app/(auth)/login.tsx');
