@@ -217,7 +217,7 @@ const useStyles = makeStyles((t) => ({
   // iOS modal overlay + picker card
   iosModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: t.colors.shade[9],
     justifyContent: 'flex-end' as const,
   },
   iosPickerCard: {
@@ -687,16 +687,18 @@ export default function RegisterScreen() {
           transparent
           animationType="slide"
           onRequestClose={() => setShowIosPicker(false)}
-          accessibilityViewIsModal
         >
-          <Pressable style={styles.iosModalOverlay} onPress={closeIosPicker}>
+          {/* accessible={false}: an accessible Pressable would group Done and the spinner into one VoiceOver element. */}
+          <Pressable style={styles.iosModalOverlay} onPress={closeIosPicker} accessible={false}>
             <Pressable
+              accessible={false}
+              accessibilityViewIsModal
               style={[styles.iosPickerCard, { paddingBottom: t.spacing[6] + insets.bottom }]}
               // Prevent overlay tap-through closing when tapping the card itself.
               onPress={(e) => e.stopPropagation()}
             >
               <View style={styles.iosPickerHeader}>
-                <Text style={styles.iosPickerLabel}>Date of birth</Text>
+                <Text style={styles.iosPickerLabel} accessibilityRole="header">Date of birth</Text>
                 <TouchableOpacity
                   style={styles.iosPickerDoneButton}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}

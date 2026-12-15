@@ -20,9 +20,6 @@ interface AccountHistorySectionProps {
   refreshSignal?: number;
 }
 
-/** Medal tint for the top-three all-time artists (gold / silver / bronze). */
-const MEDAL = ['#ffd24a', '#c8c8d6', '#cd8c5a'] as const;
-
 /**
  * History surface for the mobile Account screen (M3). Fetches GET
  * /ratings/lifetime and renders lifetime totals, a per-festival timeline, and
@@ -32,6 +29,8 @@ const MEDAL = ['#ffd24a', '#c8c8d6', '#cd8c5a'] as const;
 export default function AccountHistorySection({ refreshSignal = 0 }: AccountHistorySectionProps) {
   const t = useTokens();
   const styles = useStyles();
+  // Theme tokens keep the top-three ring visible on Daylight (fixed pastels were 1.5:1).
+  const medal = [t.colors.accent.amber, t.colors.text.secondary, t.colors.text.muted] as const;
   const reduceMotion = useReduceMotion();
   const router = useRouter();
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
@@ -220,7 +219,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
           </View>
           {topArtists.map((a, i) => (
             <View key={a.artist} style={[styles.artistRow, i === topArtists.length - 1 && styles.lastRow]}>
-              <View style={[styles.rank, i < 3 && { borderColor: MEDAL[i] }]}>
+              <View style={[styles.rank, i < 3 && { borderColor: medal[i] }]}>
                 <Text style={styles.rankText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{i + 1}</Text>
               </View>
               <ArtistNameButton name={a.artist} textStyle={styles.artistName} numberOfLines={2} />
