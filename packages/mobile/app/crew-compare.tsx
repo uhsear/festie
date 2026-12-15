@@ -295,7 +295,7 @@ export default function CrewCompareScreen() {
           Swipe the grid sideways for more members.
         </Text>
       ) : null}
-      <View style={styles.sortRow} accessibilityRole="radiogroup" accessibilityLabel="Sort by">
+      <View style={styles.sortRow} accessibilityRole="radiogroup">
         <Text style={styles.sortLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           Sort by
         </Text>

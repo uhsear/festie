@@ -55,18 +55,10 @@ const UNREACHABLE_VIEW_ALLOWLIST: Record<string, number> = {
   'app/admin/index.tsx': 5,
   'app/admin/organization-detail.tsx': 1,
   'app/admin/organizations.tsx': 1,
-  'app/crew-compare.tsx': 2,
-  'app/picks-image.tsx': 3,
+  'app/crew-compare.tsx': 1,
   'components/admin/AdminFields.tsx': 1,
   'components/admin/ArtistMergePanel.tsx': 3,
   'components/admin/SelectionBar.tsx': 1,
-  'components/BeaconModal.tsx': 1,
-  'components/ClashChip.tsx': 1,
-  'components/CrewMeetingPoints.tsx': 2,
-  'components/CrewSuggestionStrip.tsx': 1,
-  'components/OfflineBanner.tsx': 1,
-  'components/PhaseHomeActions.tsx': 1,
-  'components/picks/PicksBulkPanel.tsx': 1,
   'components/picks/PicksControlsRow.tsx': 1,
   'components/picks/PicksOrderRow.tsx': 1,
   'components/RatingButtons.tsx': 1,
@@ -75,7 +67,7 @@ const UNREACHABLE_VIEW_ALLOWLIST: Record<string, number> = {
   'components/TimelineView.tsx': 1,
 };
 
-const MICRO_BASELINE = 27;
+const MICRO_BASELINE = 25;
 const microCount = (src: string) => (src.match(/typeStyle\('micro'|fontSize:\s*10\b/g) ?? []).length;
 
 describe('a11y view ratchet', () => {

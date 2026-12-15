@@ -381,7 +381,7 @@ export default function CrewMeetingPoints({
             </Text>
             <Text style={styles.pointType} numberOfLines={1}>{meetingPointKind(point.type).label}</Text>
             {point.recurs_daily ? (
-              <View style={styles.recurBadge} accessibilityLabel="Repeats daily">
+              <View style={styles.recurBadge} accessible accessibilityLabel="Repeats daily">
                 <Ionicons name="repeat" size={t.iconSize.xs} color={t.colors.accent.aqua} />
                 <Text style={styles.recurBadgeText}>Daily</Text>
               </View>
@@ -650,9 +650,9 @@ export default function CrewMeetingPoints({
               onPress={captureLocation}
             />
             {coords ? (
-              <View style={styles.coordChip} accessibilityLabel="Captured location">
+              <View style={styles.coordChip}>
                 <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                <Text style={styles.coordChipText}>
+                <Text style={styles.coordChipText} accessibilityLabel={`Captured location ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`}>
                   {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}
                 </Text>
                 <AppPressable

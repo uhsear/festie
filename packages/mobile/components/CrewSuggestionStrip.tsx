@@ -116,7 +116,7 @@ export default function CrewSuggestionStrip({ title = 'Your crew is seeing these
       </Text>
       {/* RN's AccessibilityRole has no 'listitem', so the rows stay unroled and
           the named list carries the grouping (OfflineReadinessCard's pattern). */}
-      <View style={styles.list} accessibilityRole="list" accessibilityLabel="Crew suggestions">
+      <View style={styles.list} accessibilityRole="list">
         {visible.map((nudge) => {
           const set = nudge.set;
           const name = artistDisplayName(set, festival?.b2bSeparator);
@@ -272,7 +272,7 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.pill,
   },
   stageText: {
-    ...typeStyle('micro'),
+    ...typeStyle('caption', 600),
     color: t.colors.text.onAccent,
   },
   metaRow: {

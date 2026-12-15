@@ -807,7 +807,7 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.accent.aqua,
   },
   pageLabel: {
-    ...typeStyle('micro', 600),
+    ...typeStyle('caption', 600),
     color: t.colors.text.muted,
   },
   carousel: {
