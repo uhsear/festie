@@ -85,7 +85,7 @@ describe('OfflineMap audit source guards', () => {
   });
 
   it('the Nearest notice can be dismissed', () => {
-    expect(src).toContain('accessibilityLabel="Dismiss"');
+    expect(src).toContain('accessibilityLabel={MAP_COPY.dismiss}');
   });
 
   it('FABs use the same platform inset rule as the SOS FAB', () => {

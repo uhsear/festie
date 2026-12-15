@@ -249,3 +249,14 @@ describe('placeWalkLine far away', () => {
     expect(placeWalkLine(null, place)).toBeNull();
   });
 });
+
+describe('MAP_COPY map labels', () => {
+  it('names the crew map region for what it shows', () => {
+    expect(MAP_COPY.crewMapLabel(false, false)).toBe('Crew map with meeting points');
+    expect(MAP_COPY.crewMapLabel(true, true)).toBe('Crew map with meeting points and live locations');
+    expect(MAP_COPY.crewMapLabel(false, true)).toBe('Crew map with meeting points and last seen locations');
+  });
+  it('names the nearest-amenity control in lower case', () => {
+    expect(MAP_COPY.nearestWayLabel('Water')).toBe('Show the way to the nearest water');
+  });
+});

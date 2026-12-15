@@ -47,7 +47,7 @@ describe('R4 map and find-friend', () => {
 
   it('shows distance instead of raw coordinates and headers for every fallback group', () => {
     expect(map).not.toContain('toFixed(5)');
-    for (const h of ["header('SOS')", "header('Crew locations')", "header('Meeting points')", "header('Amenities')"]) {
+    for (const h of ["add('SOS'", "add('Crew locations'", "add('Meeting points'", 'add(`Amenities · ${category}`']) {
       expect(map).toContain(h);
     }
   });

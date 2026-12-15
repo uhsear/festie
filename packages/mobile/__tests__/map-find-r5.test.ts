@@ -72,4 +72,13 @@ describe('R5 offline map, compass and nudge', () => {
     expect(nudge).toContain('{!crewId ?');
     expect(doc).toMatch(/\.festie-chip \{[\s\S]*?font: 600 \$\{px\(12\)\}/);
   });
+
+  it('renders the offline fallback as a virtualized SectionList with a zones text alternative and a pursue nudge', () => {
+    expect(map).toContain('<SectionList');
+    expect(map).not.toContain('<ScrollView style={styles.screen} contentContainerStyle={[styles.fallbackContent');
+    expect(map).toContain('MAP_COPY.zonesHeading');
+    expect(map).toContain('<PursueNudge');
+    expect(map).toContain("useNudge(crewId, userId, name)");
+    expect(map).toContain('accessibilityLabel={MAP_COPY.showMyLocation}');
+  });
 });
