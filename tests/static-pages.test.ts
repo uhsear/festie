@@ -92,11 +92,22 @@ describe('static page design', () => {
 });
 
 describe('tab titles', () => {
-  for (const file of ['offline.html', 'index.html', 'support.html']) {
+  for (const file of ['offline.html', 'index.html', ...LEGAL_PAGES]) {
     it(`${file} title uses the middle-dot separator`, () => {
-      assert.match(read(file), /<title>[^<\u2014-]+ \u00b7 [^<\u2014-]+<\/title>/);
+      const html = read(file);
+      assert.match(html, /<title>[^<\u2014-]+ \u00b7 [^<\u2014-]+<\/title>/);
+      for (const [, title] of html.matchAll(/property="og:title" content="([^"]*)"/g)) assert.match(title, / \u00b7 /);
     });
   }
+
+  it('SPA shell title uses the middle-dot separator', () => {
+    const html = fs.readFileSync(path.join(import.meta.dirname, '..', 'packages', 'web', 'index.html'), 'utf8');
+    assert.match(html, /<title>[^<\u2014-]+ \u00b7 [^<\u2014-]+<\/title>/);
+  });
+
+  it('legal.css removes the browser marker from the typed-number contents list', () => {
+    assert.match(read('legal.css'), /\.toc ol \{[^}]*list-style: none/);
+  });
 });
 
 describe('legal page structure, targets and meta', () => {
