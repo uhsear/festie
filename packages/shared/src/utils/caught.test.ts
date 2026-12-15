@@ -12,6 +12,7 @@ import {
   findSetsToAdd,
   lineupFromDays,
   selectCatchable,
+  caughtDayLabel,
 } from './caught';
 
 const TZ = 'America/Los_Angeles';
@@ -285,5 +286,14 @@ describe('caughtFor', () => {
     expect(caughtFor(w, new Map([['a', false]]), 'a')).toBe(false);
     expect(caughtFor(undefined, new Map(), 'q')).toBeNull();
     expect(caughtFor(undefined, new Map([['q', true]]), 'q')).toBe(true);
+  });
+});
+
+describe('caughtDayLabel', () => {
+  it('falls back from a missing or empty label to Day N', () => {
+    expect(caughtDayLabel({ label: 'Friday' }, 0)).toBe('Friday');
+    expect(caughtDayLabel({ label: '' }, 0)).toBe('Day 1');
+    expect(caughtDayLabel({ label: null }, 2)).toBe('Day 3');
+    expect(caughtDayLabel(undefined, 1)).toBe('Day 2');
   });
 });

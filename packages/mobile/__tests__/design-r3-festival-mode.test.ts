@@ -14,7 +14,7 @@ describe('design sweep r3: Now & Next', () => {
 
   it('shows no crew prompt after the festival ends', () => {
     expect(screen).toContain('!user && after ? null');
-    expect(screen).toContain(') : after ? null : (');
+    expect(screen).toContain(") : after ? null : crewStatus === 'loading' ? (");
   });
 
   it('caps Dynamic Type on the lead roles', () => {

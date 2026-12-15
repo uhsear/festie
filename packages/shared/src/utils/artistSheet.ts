@@ -24,6 +24,20 @@ export function artistTargetFromName(name: string): ArtistSheetTarget {
 }
 
 /**
+ * The tappable pieces of a billed name that only exists as a string, such as a caught row. A name joined with
+ * the B2B separator splits into one piece per artist; any other name stays one piece.
+ */
+export function billedNameSegments(name: string, separator?: string): ArtistNameSegment[] {
+  const sep = (separator || 'b2b').trim();
+  const parts = name
+    .split(new RegExp(`\\s+${sep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`, 'i'))
+    .map(trim)
+    .filter(Boolean);
+  const labels = parts.length > 1 ? parts : [name];
+  return labels.map((label) => ({ label, target: artistTargetFromName(label) }));
+}
+
+/**
  * The tappable pieces of a set's name. A B2B set whose shown name is just its artists joined splits into one
  * piece per artist, each with its own sheet. A billed name (displayName or a differing set.artist) stays one
  * piece that opens a sheet listing every artist.

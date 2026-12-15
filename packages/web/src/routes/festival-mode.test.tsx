@@ -24,7 +24,7 @@ vi.mock('@festie/shared/stores/uiStore', () => ({
   useUIStore: Object.assign((selector: (s: Record<string, unknown>) => unknown) => selector({ setDetailSet: vi.fn() }), { subscribe: vi.fn() }),
 }));
 
-let crewDayOf: CrewDayOf = { crew: null, whereabouts: [], meet: null };
+let crewDayOf: CrewDayOf = { crew: null, whereabouts: [], meet: null, crewStatus: 'ready', retryCrews: vi.fn() };
 vi.mock('@festie/shared/hooks', () => ({
   useFestival: () => ({ getStageName: () => 'Main Stage', getStageColor: () => '#112233' }),
   useCrewDayOf: () => crewDayOf,
@@ -86,7 +86,7 @@ describe('FestivalModeView (Now surface)', () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-06-12T17:30:00Z'));
-    crewDayOf = { crew: null, whereabouts: [], meet: null };
+    crewDayOf = { crew: null, whereabouts: [], meet: null, crewStatus: 'ready', retryCrews: vi.fn() };
     balances = [];
   });
   afterEach(() => vi.useRealTimers());
@@ -152,6 +152,21 @@ describe('FestivalModeView (Now surface)', () => {
     expect(screen.getByText('Start a crew for Bonnaroo 2026')).toBeInTheDocument();
   });
 
+  it('does not offer to start a crew while crews load, and offers a retry when the load fails', () => {
+    setup({ user: true, sets: [SETS[0]] });
+    crewDayOf = { ...crewDayOf, crewStatus: 'loading' };
+    const { unmount } = render(<FestivalModeView />);
+    expect(screen.getByText('Finding your crew')).toBeInTheDocument();
+    expect(screen.queryByText('Start a crew for Bonnaroo 2026')).toBeNull();
+    unmount();
+    const retryCrews = vi.fn();
+    crewDayOf = { ...crewDayOf, crewStatus: 'failed', retryCrews };
+    render(<FestivalModeView />);
+    expect(screen.queryByText('Start a crew for Bonnaroo 2026')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retryCrews).toHaveBeenCalled();
+  });
+
   it('hides the wrapper of a section that renders nothing, so it adds no gap under the hero', () => {
     setup({ user: false, sets: [SETS[0]] });
     render(<FestivalModeView />);
@@ -209,6 +224,8 @@ describe('FestivalModeView (Now surface)', () => {
         { userId: 'a', name: 'Ana', statusLabel: 'Here · Big tree', statusAt: null, live: 'live', liveAt: null, battery: null, lostAt: null, sos: false },
       ],
       meet: { kind: 'meeting-point', id: 'mp1', label: 'Big tree', location: 'Left of Main', atMs: null, timeText: null },
+      crewStatus: 'ready',
+      retryCrews: vi.fn(),
     };
     render(<FestivalModeView />);
     expect(screen.getByTestId('fm-crew')).toHaveTextContent('Ana');
@@ -225,6 +242,8 @@ describe('FestivalModeView (Now surface)', () => {
       crew: { id: 'c1', name: 'Night Owls', owner: 'me', members: [], createdAt: '', updatedAt: '' },
       whereabouts: [],
       meet: null,
+      crewStatus: 'ready',
+      retryCrews: vi.fn(),
     };
     balances = [{ userId: 'me', username: 'me', balance: -24 }];
     render(<FestivalModeView />);
@@ -246,6 +265,8 @@ describe('FestivalModeView (Now surface)', () => {
         crew: { id: 'c1', name: 'Night Owls', owner: 'me', members: [], createdAt: '', updatedAt: '' },
         whereabouts: [],
         meet: null,
+        crewStatus: 'ready',
+        retryCrews: vi.fn(),
       };
     };
 
