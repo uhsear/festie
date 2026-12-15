@@ -62,21 +62,20 @@ export default function PicksHeader({
   {!user ? <GuestPicksBanner pickCount={pickCount} /> : null}
   <View style={[styles.headerActions, largeText && styles.headerActionsLarge]}>
     {calendarButton}
+    {noPicks ? null : (
     <TouchableOpacity
-      style={[styles.calendarButton, largeText && styles.calendarButtonLarge, noPicks && styles.calendarButtonDisabled]}
+      style={[styles.calendarButton, largeText && styles.calendarButtonLarge]}
       onPress={() => router.push('/picks-image')}
-      disabled={noPicks}
       activeOpacity={0.8}
       accessibilityRole="button"
-      accessibilityState={{ disabled: noPicks }}
       accessibilityLabel={COPY.picks.saveImage}
-      accessibilityHint={noPicks ? 'Pick a set first' : undefined}
     >
       <Ionicons name="image-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
       <Text style={styles.calendarButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
         {COPY.picks.saveImage}
       </Text>
     </TouchableOpacity>
+    )}
     <TouchableOpacity
       style={[styles.calendarButton, largeText && styles.calendarButtonLarge, !currentFestival && styles.calendarButtonDisabled]}
       onPress={handleSharePicks}

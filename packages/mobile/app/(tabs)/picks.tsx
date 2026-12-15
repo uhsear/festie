@@ -7,6 +7,7 @@ import {
   BackHandler,
   RefreshControl,
   TouchableOpacity,
+  Platform,
   Share,
   type NativeSyntheticEvent,
   type NativeScrollEvent,
@@ -135,6 +136,8 @@ export default function PicksScreen() {
 
   const { exportBusy, handleAddToCalendar } = usePicksCalendar();
   const [bulkOpen, setBulkOpen] = useState(false);
+  // The error string is store-wide and lingers until the next load, so a dismissal is keyed to the text.
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
   const [bulkPriority, setBulkPriority] = useState<Priority>('must');
 
   // ── Organize / focus controls (shared with web) ─────────────────────────
@@ -296,13 +299,10 @@ export default function PicksScreen() {
         });
         for (const item of section.items) {
           if (item.kind === 'set') {
-            if (item.walkFromPrev) {
-              out.push({
-                kind: 'walk',
-                key: `walk-${item.key}`,
-                minutes: item.walkFromPrev.minutes,
-                fromStage: getStageName(item.walkFromPrev.fromStageId) || 'Unknown',
-              });
+            // "6 min walk from Unknown" says nothing, so a walk from an unnamed stage is left out.
+            const fromStage = item.walkFromPrev ? getStageName(item.walkFromPrev.fromStageId) : '';
+            if (item.walkFromPrev && fromStage) {
+              out.push({ kind: 'walk', key: `walk-${item.key}`, minutes: item.walkFromPrev.minutes, fromStage });
             }
             out.push({ kind: 'set', key: item.key, set: item.set, priority: visiblePicks[item.set.id]! });
           } else if (item.kind === 'gap') {
@@ -507,7 +507,7 @@ export default function PicksScreen() {
           <PlanListRow
             item={item.item}
             listKind={item.listKind}
-            stageName={getStageName(item.item.set.stageId) || 'Unknown'}
+            stageName={getStageName(item.item.set.stageId) || 'Stage'}
             b2bSeparator={separator}
             onPress={() => router.push(`/set/${item.item.set.id}`)}
           />
@@ -519,7 +519,7 @@ export default function PicksScreen() {
       return (
         <SetCardMobile
           set={item.set}
-          stageName={getStageName(item.set.stageId) || 'Unknown'}
+          stageName={getStageName(item.set.stageId) || 'Stage'}
           stageColor={safeStageColor(getStageColor(item.set.stageId), t.colors.text.muted)}
           myPick={getMyPick(item.set.id)}
           onPickChange={(priority) => handlePickChange(item.set, priority)}
@@ -684,7 +684,7 @@ export default function PicksScreen() {
   ) : null;
 
   const refreshErrorBanner =
-    error && stats.total > 0 ? (
+    error && error !== dismissedError && stats.total > 0 ? (
       <View
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
@@ -706,8 +706,24 @@ export default function PicksScreen() {
           {`Couldn’t refresh your picks. ${error}`}
         </Text>
         <Button label="Try again" variant="secondary" size="sm" onPress={handleRefresh} />
+        <TouchableOpacity
+          onPress={() => setDismissedError(error)}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+          style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Ionicons name="close" size={t.iconSize.sm} color={t.colors.text.muted} />
+        </TouchableOpacity>
       </View>
     ) : null;
+
+  const refreshErrorText = error && error !== dismissedError && stats.total > 0 ? error : null;
+  useEffect(() => {
+    // accessibilityLiveRegion is Android-only; announce the same text on iOS.
+    if (refreshErrorText && Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(`Couldn’t refresh your picks. ${refreshErrorText}`);
+    }
+  }, [refreshErrorText]);
 
   const picksHeader = <PicksHeader
     bulkPanel={bulkPanel}
@@ -744,7 +760,7 @@ export default function PicksScreen() {
     activePlanList ? (
       <EmptyState
         icon="search-outline"
-        title="No matching picks"
+        title={`No matching ${activePlanList}`}
         message={`Nothing matches “${search.trim()}”.`}
         action={{ label: 'Clear filters', onPress: clearFilters }}
       />

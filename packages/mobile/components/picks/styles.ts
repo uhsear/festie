@@ -233,6 +233,22 @@ export const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     backgroundColor: t.colors.bg.secondary,
   },
+  segmentGroup: {
+    flex: 2,
+    flexDirection: 'row',
+    gap: t.spacing[1],
+  },
+  // Large text: the three modes stack, so "By priority" keeps one line.
+  segmentLarge: {
+    flexDirection: 'column',
+  },
+  segmentGroupLarge: {
+    flexDirection: 'column',
+    flex: 0,
+  },
+  segmentBtnLarge: {
+    flex: 0,
+  },
   segmentBtn: {
     flex: 1,
     flexDirection: 'row',
@@ -274,6 +290,7 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
+    minHeight: 44,
     marginBottom: t.spacing[2],
     borderRadius: t.radii.default,
     borderWidth: 1,

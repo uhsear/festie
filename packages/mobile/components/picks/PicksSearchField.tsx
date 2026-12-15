@@ -1,4 +1,5 @@
-import { View, TouchableOpacity, TextInput } from 'react-native';
+import { useRef } from 'react';
+import { Pressable, TouchableOpacity, TextInput, type TextInputInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTokens } from '../../hooks/useTokens';
 import { useStyles } from './styles';
@@ -14,10 +15,13 @@ export default function PicksSearchField({
 }: PicksSearchFieldProps) {
   const styles = useStyles();
   const t = useTokens();
+  const inputRef = useRef<TextInputInstance>(null);
   return (
-<View style={styles.searchRow}>
+// The padded row focuses the field too, so the whole 44pt strip is the target, not only the text line.
+<Pressable style={styles.searchRow} accessible={false} onPress={() => inputRef.current?.focus()}>
   <Ionicons name="search" size={t.iconSize.sm} color={t.colors.text.placeholder} />
   <TextInput
+    ref={inputRef}
     style={styles.searchInput}
     value={search}
     onChangeText={setSearch}
@@ -39,6 +43,6 @@ export default function PicksSearchField({
       <Ionicons name="close-circle" size={t.iconSize.action} color={t.colors.text.muted} />
     </TouchableOpacity>
   ) : null}
-</View>
+</Pressable>
   );
 }

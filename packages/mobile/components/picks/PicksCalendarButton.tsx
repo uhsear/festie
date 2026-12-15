@@ -17,16 +17,17 @@ export default function PicksCalendarButton({
   const styles = useStyles();
   const t = useTokens();
   const largeText = useLargeText();
+  // Web hides Calendar with no picks; a dimmed button gave sighted users no reason.
+  if (noPicks) return null;
   return (
 <TouchableOpacity
-  style={[styles.calendarButton, largeText && styles.calendarButtonLarge, (exportBusy || noPicks) && styles.calendarButtonDisabled]}
+  style={[styles.calendarButton, largeText && styles.calendarButtonLarge, exportBusy && styles.calendarButtonDisabled]}
   onPress={handleAddToCalendar}
-  disabled={exportBusy || noPicks}
+  disabled={exportBusy}
   activeOpacity={0.8}
   accessibilityRole="button"
-  accessibilityState={{ disabled: exportBusy || noPicks }}
+  accessibilityState={{ disabled: exportBusy }}
   accessibilityLabel="Add picks to calendar"
-  accessibilityHint={noPicks ? 'Pick a set first' : undefined}
 >
   {exportBusy ? (
     <ActivityIndicator size="small" color={t.colors.accent.aqua} />

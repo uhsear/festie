@@ -58,3 +58,17 @@ describe('CrewSuggestionStrip Add', () => {
     expect(toastError).toHaveBeenCalledWith(err, "Couldn't add the pick. Try again.");
   });
 });
+
+describe('CrewSuggestionStrip dismissal', () => {
+  it('hides a suggestion dismissed earlier in the session even when nudges arrive after mount', () => {
+    sessionStorage.setItem('festie-crew-nudge:b', '1');
+    const { container } = render(<CrewSuggestionStrip />);
+    expect(container).toBeEmptyDOMElement();
+    sessionStorage.clear();
+  });
+
+  it('keeps the Add button at the 44px touch target', () => {
+    render(<CrewSuggestionStrip />);
+    expect(screen.getByRole('button', { name: /^Add Beta to my picks/ }).className).toContain('min-h-11');
+  });
+});

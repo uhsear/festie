@@ -3,6 +3,7 @@ import { useFestivalStore } from '../stores/festivalStore';
 import { useCrewStore } from '../stores/crewStore';
 import { buildCrewNudges, CrewNudge } from '../utils/crewNudges';
 import { useUnblockedProfiles } from './useCrew';
+import { useFestivalReadOnly } from './useFestivalReadOnly';
 
 /**
  * React binding over the pure `buildCrewNudges` aggregation: surfaces sets the
@@ -12,7 +13,10 @@ import { useUnblockedProfiles } from './useCrew';
  * Keyed on `currentProfile?.id` (NOT the whole profile object) so toggling your
  * OWN pick — which flips the profile's object identity but not its id — doesn't
  * thrash the memo; it recomputes on `currentProfile?.picks` (your pick set),
- * the roster, and the day. The crew's picks live in `allProfiles`, so that's a
+ * the roster, and the day.
+ *
+ * Returns [] on an archived festival: the suggestion's Add would write a pick the
+ * server rejects with a 409. The crew's picks live in `allProfiles`, so that's a
  * dependency too.
  */
 export function useCrewNudges(): CrewNudge[] {
@@ -23,6 +27,7 @@ export function useCrewNudges(): CrewNudge[] {
   const allProfiles = useUnblockedProfiles();
   const currentFestival = useFestivalStore((state) => state.currentFestival);
 
+  const readOnly = useFestivalReadOnly();
   const activeCrew = useCrewStore((state) => state.activeCrew);
   const crewMembers = useCrewStore((state) => state.crewMembers);
 
@@ -33,7 +38,7 @@ export function useCrewNudges(): CrewNudge[] {
 
   return useMemo(() => {
     // No active crew or no profile → nothing to nudge.
-    if (!activeCrew || !currentProfileId || !myUserId) return [];
+    if (readOnly || !activeCrew || !currentProfileId || !myUserId) return [];
 
     const crewMemberUserIds = new Set(crewMembers.map((m) => m.userId));
 
@@ -51,5 +56,5 @@ export function useCrewNudges(): CrewNudge[] {
      
     // stands in for currentProfile to avoid memo thrash on self pick-toggle;
     // myPicks captures the pick changes that DO matter.
-  }, [sets, days, selectedDay, currentProfileId, myUserId, myPicks, allProfiles, crewMembers, activeCrew, timeZone]);
+  }, [sets, days, selectedDay, currentProfileId, myUserId, myPicks, allProfiles, crewMembers, activeCrew, timeZone, readOnly]);
 }

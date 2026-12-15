@@ -59,6 +59,11 @@ export default function ScheduleImageDialog({ initialMode }: { initialMode?: Loc
     () => new Set(sets.filter((s) => picks?.[s.id] && HAS_TIME.test(s.startTime ?? '')).map((s) => s.dayIndex ?? 0)),
     [sets, picks],
   );
+  // Picks with a TBA time cannot be drawn; say how many were left off.
+  const untimedCount = useMemo(
+    () => sets.filter((s) => picks?.[s.id] && !HAS_TIME.test(s.startTime ?? '')).length,
+    [sets, picks],
+  );
   const defaultDay = defaultScheduleImageDay({ sets, picks, selectedDay });
   const dayIndex = dayChoice !== null && timedDays.has(dayChoice) ? dayChoice : defaultDay;
 
@@ -178,76 +183,80 @@ export default function ScheduleImageDialog({ initialMode }: { initialMode?: Loc
         }
         wide
       >
-        {format === 'lockscreen' || (model && dayIndex !== null) ? (
-          shapeGroup && format === 'lockscreen' ? (
-            <LockscreenPanel initialMode="picks" lead={shapeGroup} />
-          ) : model && dayIndex !== null ? (
-            // Phones: preview and Save first, options below. From md up: options left, preview right.
-            <div className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_240px] md:gap-6">
-              <div className="order-2 space-y-4 md:order-1">
-                {shapeGroup}
-                <label className="flex items-center gap-2 text-sm text-text-secondary">
-                  Day
-                  <select
-                    value={dayIndex}
-                    onChange={(e) => setDayChoice(Number(e.target.value))}
-                    className="min-h-11 rounded-xl border border-border-input bg-bg-card pl-2 pr-8 text-sm text-text-primary"
-                  >
-                    {Array.from({ length: dayCount }, (_, i) => (
-                      <option key={i} value={i} disabled={!timedDays.has(i)}>
-                        {dayLabels[i] ?? `Day ${i + 1}`}
-                        {timedDays.has(i) ? '' : ' (no timed picks)'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <div className="order-1 space-y-4 md:order-2 md:sticky md:top-0 md:self-start">
-                {/* One fixed-height box for every shape, so the Save button does not jump when Story and Print differ in height. */}
-                <div className="flex items-start justify-center" style={{ minHeight: PREVIEW_BOX_HEIGHT }}>
+        {format === 'lockscreen' ? (
+          <LockscreenPanel initialMode="picks" lead={shapeGroup} />
+        ) : model && dayIndex !== null ? (
+          // Phones: preview and Save first, options below. From md up: options left, preview right.
+          <div className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_240px] md:gap-6">
+            <div className="order-2 space-y-4 md:order-1">
+              {shapeGroup}
+              <label className="flex items-center gap-2 text-sm text-text-secondary">
+                Day
+                <select
+                  value={dayIndex}
+                  onChange={(e) => setDayChoice(Number(e.target.value))}
+                  className="min-h-11 rounded-xl border border-border-input bg-bg-card pl-2 pr-8 text-sm text-text-primary"
+                >
+                  {Array.from({ length: dayCount }, (_, i) => (
+                    <option key={i} value={i} disabled={!timedDays.has(i)}>
+                      {dayLabels[i] ?? `Day ${i + 1}`}
+                      {timedDays.has(i) ? '' : ' (no timed picks)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {untimedCount > 0 && (
+                <p className="text-xs text-text-muted">
+                  {untimedCount === 1
+                    ? '1 pick has no set time yet and is not drawn.'
+                    : `${untimedCount} picks have no set time yet and are not drawn.`}
+                </p>
+              )}
+            </div>
+            <div className="order-1 space-y-4 md:order-2 md:sticky md:top-0 md:self-start">
+              {/* One fixed-height box for every shape, so the Save button does not jump when Story and Print differ in height. */}
+              <div className="flex items-start justify-center" style={{ minHeight: PREVIEW_BOX_HEIGHT }}>
+                <div
+                  aria-hidden="true"
+                  className="overflow-hidden rounded-lg border border-border pointer-events-none"
+                  style={{ width: PREVIEW_WIDTH, height: layout.height * scale }}
+                >
                   <div
-                    aria-hidden="true"
-                    className="overflow-hidden rounded-lg border border-border pointer-events-none"
-                    style={{ width: PREVIEW_WIDTH, height: layout.height * scale }}
+                    style={{ width: layout.width, height: layout.height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
                   >
-                    <div
-                      style={{ width: layout.width, height: layout.height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
-                    >
-                      <div ref={posterRef}>
-                        <ScheduleImagePoster model={model} format={format} />
-                      </div>
+                    <div ref={posterRef}>
+                      <ScheduleImagePoster model={model} format={format} />
                     </div>
                   </div>
                 </div>
-                {format === 'print' ? (
-                  <>
-                    <Button variant="primary" size="sm" type="button" fullWidth onClick={() => window.print()}>
-                      Print
-                    </Button>
-                    <style>{PRINT_CSS}</style>
-                    {createPortal(
-                      <div className="festie-print-poster" aria-hidden="true">
-                        <ScheduleImagePoster model={model} format="print" />
-                      </div>,
-                      document.body,
-                    )}
-                  </>
-                ) : (
-                  <Button variant="primary" size="sm" type="button" fullWidth onClick={save} disabled={busy}>
-                    {busy ? 'Making image…' : 'Save image'}
-                  </Button>
-                )}
               </div>
+              {format === 'print' ? (
+                <>
+                  <Button variant="primary" size="sm" type="button" fullWidth onClick={() => window.print()}>
+                    Print
+                  </Button>
+                  <style>{PRINT_CSS}</style>
+                  {createPortal(
+                    <div className="festie-print-poster" aria-hidden="true">
+                      <ScheduleImagePoster model={model} format="print" />
+                    </div>,
+                    document.body,
+                  )}
+                </>
+              ) : (
+                <Button variant="primary" size="sm" type="button" fullWidth onClick={save} disabled={busy}>
+                  {busy ? 'Making image…' : 'Save image'}
+                </Button>
+              )}
             </div>
-          ) : (
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {shapeGroup}
             <p className="text-sm text-text-secondary">
               None of your picks have a set time yet, so there is nothing to draw.
             </p>
-          )
-        ) : (
-          <p className="text-sm text-text-secondary">
-            None of your picks have a set time yet, so there is nothing to draw.
-          </p>
+          </div>
         )}
         {profile && (
           <div className="space-y-2">

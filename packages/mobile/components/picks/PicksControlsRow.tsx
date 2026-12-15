@@ -2,7 +2,7 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { type PicksGroupMode } from '@festie/shared/utils';
 import { COPY } from '@festie/shared/constants';
-import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { useTokens, useLargeText, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useHaptics } from '../../hooks/useHaptics';
 import type { Dispatch, SetStateAction } from 'react';
 import { useStyles } from './styles';
@@ -31,18 +31,16 @@ export default function PicksControlsRow({
   const styles = useStyles();
   const t = useTokens();
   const haptics = useHaptics();
-  return (
-<View style={styles.controlsRow}>
-  <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel="Group picks by">
-    {(['day', 'priority', 'myday'] as const).map((mode) => {
-      const activeMode = activePlanList ? false : mode === 'myday' ? myDayMode : !myDayMode && groupMode === mode;
-      return (
+  const largeText = useLargeText();
+  const renderMode = (mode: 'day' | 'priority' | 'myday') => {
+    const activeMode = activePlanList ? false : mode === 'myday' ? myDayMode : !myDayMode && groupMode === mode;
+    return (
         <TouchableOpacity
           key={mode}
-          style={[styles.segmentBtn, activeMode && styles.segmentBtnActive]}
+          style={[styles.segmentBtn, largeText && styles.segmentBtnLarge, activeMode && styles.segmentBtnActive]}
           onPress={() => setGroupModeHaptic(mode)}
           activeOpacity={0.8}
-          accessibilityRole="radio"
+          accessibilityRole={mode === 'myday' ? 'button' : 'radio'}
           accessibilityState={{ selected: activeMode }}
           accessibilityLabel={
             mode === 'day' ? 'Group by day' : mode === 'priority' ? 'Group by priority' : 'Show my day'
@@ -60,8 +58,20 @@ export default function PicksControlsRow({
             {mode === 'day' ? 'By day' : mode === 'priority' ? 'By priority' : COPY.myDay.name}
           </Text>
         </TouchableOpacity>
-      );
-    })}
+    );
+  };
+  return (
+<View style={styles.controlsRow}>
+  <View style={[styles.segment, largeText && styles.segmentLarge]}>
+    {/* My day is a view, not a grouping, so only By day and By priority form the radio group. */}
+    <View
+      style={[styles.segmentGroup, largeText && styles.segmentGroupLarge]}
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Group picks by"
+    >
+      {(['day', 'priority'] as const).map(renderMode)}
+    </View>
+    {renderMode('myday')}
   </View>
   <TouchableOpacity
     style={[styles.iconControl, (searchOpen || search.length > 0) && styles.iconControlActive]}

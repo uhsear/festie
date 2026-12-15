@@ -74,7 +74,7 @@ export function PlanListRow({
   const t = useTokens();
   const styles = useStyles();
   const name = artistDisplayName(item.set, b2bSeparator);
-  const time = formatTime(item.set.startTime);
+  const time = item.set.startTime ? formatTime(item.set.startTime) : 'TBA';
   const detail =
     listKind === 'reminders' && item.reminderMinutes != null ? reminderBeforeLabel(item.reminderMinutes) : item.note;
   const a11yDetail =

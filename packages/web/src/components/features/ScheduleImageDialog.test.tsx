@@ -153,7 +153,19 @@ describe('ScheduleImageDialog', () => {
       screen.getByText('None of your picks have a set time yet, so there is nothing to draw.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save image' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Shape' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download printable page' })).toBeInTheDocument();
+  });
+
+  it('keeps the shape choice on screen in the nothing-to-draw state, so the user can go back', () => {
+    setup([set('s1', 0, '')], { s1: 'must' });
+    fireEvent.click(screen.getByRole('button', { name: 'Lock screen' }));
+    expect(screen.getByRole('group', { name: 'Show' })).toBeInTheDocument();
+  });
+
+  it('says how many picks have no set time and are not drawn', () => {
+    setup([set('s1', 0, '20:00'), set('s2', 0, ''), set('s3', 1, '')], { s1: 'must', s2: 'must', s3: 'must' });
+    expect(screen.getByText('2 picks have no set time yet and are not drawn.')).toBeInTheDocument();
   });
 
   it('opens the lock-screen options on Full day from the schedule entry, even with no picks', () => {
