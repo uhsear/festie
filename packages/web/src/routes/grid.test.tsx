@@ -41,6 +41,7 @@ const noClashes = { count: 0, marks: new Map(), groups: [] as ConflictGroup[], p
 vi.mock('@festie/shared/hooks', async () => {
   const { filterScheduleSets } = await import('@festie/shared/utils');
   return {
+    useFestivalReadOnly: () => false,
     usePickClear: () => vi.fn(),
     useCanPick: () => storeState.canPick !== false,
     useCrew: () => ({ getCrewScopedOtherPicks: () => [] }),
