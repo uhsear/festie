@@ -726,7 +726,7 @@ export default function CrewMap({
   const onSelectPlace = interactive ? selectPlace : undefined;
   useMeetingPointMarkers(mapRef, glRef, status, pins, pinsKey, mpMarkersRef, onSelectPlace);
   useStageMarkers(mapRef, glRef, status, stagePins, stagesKey, stageMarkersRef, onSelectPlace);
-  useAmenityMarkers(mapRef, glRef, status, visibleAmenityPins, amenitiesKey, amenityMarkersRef, onSelectPlace);
+  const amenitiesZoomHidden = useAmenityMarkers(mapRef, glRef, status, visibleAmenityPins, amenitiesKey, amenityMarkersRef, onSelectPlace);
   usePeerMarkers(mapRef, glRef, status, peers, peersKey, stagePins, stagesKey, peerMarkersRef, selectPursue);
   useSosMarkers(mapRef, glRef, status, sosList, sosIdsKey, sosCoordsKey, sosMarkersRef, sosFramedRef, selectPursue);
   useSelfMarker(mapRef, glRef, status, selfCoord, accuracyM, interactive);
@@ -917,6 +917,16 @@ export default function CrewMap({
               {MAP_COPY.tryAgain}
             </button>
           </div>
+        )}
+
+        {hasAmenities && amenitiesZoomHidden && status === 'ready' && (
+          <p
+            role="status"
+            data-testid="amenity-zoom-cue"
+            className="pointer-events-none absolute bottom-2 left-2 z-10 rounded-full bg-bg-elevated/95 px-3 py-1.5 text-xs text-text-secondary shadow-lg"
+          >
+            {OFFLINE_MAP_COPY.zoomForAmenities}
+          </p>
         )}
 
         {interactive && status === 'ready' && (
