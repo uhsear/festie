@@ -79,7 +79,6 @@ export default function PicksBulkPanel({
         <View
           style={styles.bulkPriorityRow}
           accessibilityRole="radiogroup"
-          accessibilityLabel="Priority for bulk add"
         >
         {PRIORITY_CHOICES.map((p) => {
           const active = bulkPriority === p.value;

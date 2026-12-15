@@ -270,7 +270,6 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
       return (
         <View
           style={[styles.banner, styles.bannerSyncing, { paddingTop: insets.top, minHeight: insets.top + 44 }]}
-          accessibilityLabel={stateText}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >

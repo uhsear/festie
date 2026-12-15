@@ -20,7 +20,7 @@ export default function ClashChip({ count, picked }: ClashChipProps) {
     // View as shows someone else's sets, so "No clashes" would mislead.
     if (picked === 0 || target !== null) return null;
     return (
-      <View style={styles.none} accessibilityRole="text">
+      <View style={styles.none} accessible accessibilityRole="text">
         <Text style={styles.noneText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {COPY.clash.none}
         </Text>

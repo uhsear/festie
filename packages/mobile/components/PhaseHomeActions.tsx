@@ -52,7 +52,7 @@ export default function PhaseHomeActions({ actions, onDismiss, compact, inline }
       {actions.map((a) => {
         if (a.kind === 'hint' || a.key === 'first-pick') {
           return (
-            <View key={a.key} testID={`phase-action-${a.key}`} style={compact ? styles.chipCompact : styles.chip} accessibilityLabel={a.a11y}>
+            <View key={a.key} testID={`phase-action-${a.key}`} style={compact ? styles.chipCompact : styles.chip} accessible accessibilityLabel={a.a11y}>
               <Ionicons name="star-outline" size={t.iconSize.sm} color={t.colors.text.secondary} />
               <Text style={styles.chipText} numberOfLines={1}>
                 {a.label + '\u00A0'}

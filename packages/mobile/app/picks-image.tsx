@@ -822,7 +822,7 @@ export default function PicksImageScreen() {
         {lockscreen ? (
           <>
             {heading('Show')}
-            <View accessibilityRole="radiogroup" accessibilityLabel="Show">
+            <View accessibilityRole="radiogroup">
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
               {modeOptions.map((o) => chip(o.value, o.label, lockMode === o.value, () => setMode(o.value), true, 'radio'))}
             </ScrollView>
@@ -872,7 +872,7 @@ export default function PicksImageScreen() {
         {ready || lockscreen ? (
           <>
             {heading('Day')}
-            <View accessibilityRole="radiogroup" accessibilityLabel="Day">
+            <View accessibilityRole="radiogroup">
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
               {dayChips.map((c) =>
                 chip(
@@ -943,7 +943,7 @@ export default function PicksImageScreen() {
                     ? `${preset.label} (${size.width} × ${size.height})`
                     : `This phone${sizeEstimated ? ' (estimated)' : ''} (${size.width} × ${size.height})`}
                 </Text>
-                <View accessibilityRole="radiogroup" accessibilityLabel="Phone size">
+                <View accessibilityRole="radiogroup">
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
                     {chip('auto', 'This phone', presetId == null, () => setPresetId(null), true, 'radio')}
                     {LOCKSCREEN_PRESETS.map((p) => chip(p.id, p.label, presetId === p.id, () => setPresetId(p.id), true, 'radio'))}

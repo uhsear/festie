@@ -76,11 +76,12 @@ function BeaconScreen({ onClose }: { onClose: () => void }) {
   const fg = phase ? primary : alternate;
 
   return (
-    <View style={[styles.root, { backgroundColor: bg }]} accessibilityViewIsModal accessibilityLabel={BEACON_COPY.a11y}>
+    <View style={[styles.root, { backgroundColor: bg }]} accessibilityViewIsModal>
       <StatusBar hidden />
       {screenControl && <ScreenAwakeAndBright {...screenControl} />}
       <Text
         style={[styles.initials, { color: fg, transform: [{ scale: INITIALS_SCALE }] }]}
+        accessibilityLabel={BEACON_COPY.a11y}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
       >
         {displayInitials(user)}
