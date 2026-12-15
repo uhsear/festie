@@ -145,7 +145,7 @@ export function createCheckinScheduler({
       // The safety type: bypasses quiet hours and the per-type opt-out.
       type: 'crew_sos',
       title: 'Check in with your crew',
-      body: "Your check-in ends in 5 min. Tap I'm OK or your crew gets an SOS.",
+      body: "Your check-in ends in 5 min. Open Festie and choose I'm OK, or your crew gets an SOS.",
       data: { crewId: stored.crewId, deepLink: appLink(config, '/crew?tab=find') },
       threadId: `checkin-${stored.crewId}`,
     });

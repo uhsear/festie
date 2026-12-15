@@ -173,7 +173,7 @@ function enforcePayloadSize(msg: { notification?: { body?: string } }, log: Log,
   if (serialized.length > 4096) {
     log.warn(`FCM payload exceeds 4KB${context ? ' in ' + context : ''}`, { size: serialized.length });
     if (msg.notification?.body) {
-      msg.notification.body = msg.notification.body.slice(0, 200) + '...';
+      msg.notification.body = truncate(msg.notification.body, 200);
     }
   }
 }
@@ -253,6 +253,7 @@ const TYPE_CHANNEL_MAP: Record<string, string> = {
   // Exists on every build since DC7 (useMobilePush.ts); 'updates' was the legacy fallback.
   set_reminder: 'set-reminders',
   schedule_change: 'schedule',
+  festival_announcement: 'announcements',
   lineup_drop: 'news',
   days_out: 'news',
   set_times_out: 'news',
@@ -639,7 +640,8 @@ export function createSendService({
     // so schedule alerts get one tag per set and crew pushes one per event, else the first alert vanishes unread.
     const baseTag = threadId || type;
     const setId = type === 'schedule_change' && typeof safeData.setId === 'string' ? safeData.setId : '';
-    const tag = setId ? `${baseTag}:${setId}` : type.startsWith('crew_') ? `${baseTag}:${Date.now().toString(36)}` : baseTag;
+    const announcementId = type === 'festival_announcement' && typeof safeData.announcementId === 'string' ? safeData.announcementId : '';
+    const tag = setId || announcementId ? `${baseTag}:${setId || announcementId}` : type.startsWith('crew_') ? `${baseTag}:${Date.now().toString(36)}` : baseTag;
     const sendOnce = () =>
       // Callers route a device here only when webPush is configured.
       (webPush as WebPushSender).send(

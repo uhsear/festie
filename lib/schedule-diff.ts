@@ -209,7 +209,7 @@ export function buildSchedulePushes(
       title: shift
         ? `${shift.stageName}: ${userChanges.length} of your picks moved ${formatShiftDelta(shift.delta)}`
         : `${userChanges.length} of your picks changed`,
-      body: truncate(`${festivalName}: tap to see the new times. ${names}.`, MAX_BODY_LENGTH),
+      body: truncate(`${festivalName}: open to see the new times. ${names}.`, MAX_BODY_LENGTH),
     });
   }
   return [...pushes, ...buildCancelPushes(festivalName, changes, interestedByEntry, changesByUser)];

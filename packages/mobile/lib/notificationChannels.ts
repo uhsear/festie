@@ -6,7 +6,8 @@ const CHANNEL_PREF_KEYS: Record<string, NotificationBoolKey[]> = {
   crew: ['crewUpdates', 'crewReformed', 'crewMeetingPoints', 'crewPolls', 'crewMoney', 'crewRides', 'crewNudges'],
   schedule: ['scheduleChanges'],
   news: ['lineupDrops', 'wrapReady'],
-  updates: ['scheduleChanges', 'lineupDrops', 'wrapReady'],
+  announcements: ['scheduleChanges'],
+  updates: [],
 };
 
 /** Preference keys whose Android channel the user muted (importance equals `noneImportance`). */

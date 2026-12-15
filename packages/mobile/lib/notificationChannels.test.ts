@@ -16,4 +16,8 @@ describe('mutedPrefKeys', () => {
     expect([...mutedPrefKeys([{ id: 'news', importance: NONE }], NONE)].sort()).toEqual(['lineupDrops', 'wrapReady']);
     expect([...mutedPrefKeys([{ id: 'schedule', importance: NONE }], NONE)]).toEqual(['scheduleChanges']);
   });
+  it('maps announcements to scheduleChanges only and leaves the updates fallback empty', () => {
+    expect([...mutedPrefKeys([{ id: 'announcements', importance: NONE }], NONE)]).toEqual(['scheduleChanges']);
+    expect(mutedPrefKeys([{ id: 'updates', importance: NONE }], NONE).size).toBe(0);
+  });
 });
