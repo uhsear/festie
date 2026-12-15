@@ -108,6 +108,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   // Set by every edit handler, never by the load, so leaving can warn about unsaved changes.
   // Venue: the festival latitude/longitude the map camera and weather use.
   const [venue, setVenue] = useState<Vertex | null>(null);
@@ -475,7 +476,14 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
       setVenueDirty(false);
       setDraftVertices([]);
       setDraftCorners([]);
-      onClose();
+      setArmed(null);
+      setJustSaved(true);
+      // Stay on the map. A fresh updatedAt keeps the next save from failing the stale-version check.
+      try {
+        setDetail(await api.get<FestivalDetail>(`/${scope}/festivals/${festivalId}`));
+      } catch (err: unknown) {
+        toastError(err, 'The map saved, but it could not refresh. Reopen the map before you save again.');
+      }
     } catch (err: unknown) {
       toastError(err, "Couldn't save the map. Try again.");
     } finally {
@@ -504,7 +512,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
         </Button>
       </div>
 
-      {/* Live map preview. Clicking the map applies to the armed target. */}
+      {/* Live map preview. Tapping or clicking the map applies to the armed target. */}
       <div className="relative" ref={mapRef}>
         <Suspense fallback={<div className="h-72 flex-center text-text-muted">Loading map…</div>}>
           <CrewMap
@@ -520,22 +528,22 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
         {armed && (
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent-aqua text-[var(--text-on-light-accent)] text-xs font-medium shadow-lg">
             {armed.kind === 'venue'
-              ? 'Click the map at the venue'
+              ? 'Tap or click the map at the venue'
               : armed.kind === 'move-amenity'
-                ? `Click the map where ${amenityFeatures.find((f) => f.properties.id === armed.id)?.properties.label || 'this amenity'} should go`
+                ? `Tap or click the map where ${amenityFeatures.find((f) => f.properties.id === armed.id)?.properties.label || 'this amenity'} should go`
                 : armed.kind === 'move-zone'
-                  ? `Click the map where the center of ${placedZones.find((z) => z.id === armed.id)?.label || 'this zone'} should go`
+                  ? `Tap or click the map where the center of ${placedZones.find((z) => z.id === armed.id)?.label || 'this zone'} should go`
                   : armed.kind === 'stage'
-                    ? 'Click the map to set this stage’s location'
+                    ? 'Tap or click the map to set this stage’s location'
                     : armed.kind === 'amenity'
-                      ? `Click the map to drop a ${humanizeAmenityType(armed.amenityType)} marker`
+                      ? `Tap or click the map to drop a ${humanizeAmenityType(armed.amenityType)} marker`
                       : armed.kind === 'siteplan'
                         ? draftCorners.length >= SITEPLAN_CORNER_COUNT
                           ? 'All 4 corners set — apply them below'
-                          : `Click the ${SITEPLAN_CORNER_LABELS[draftCorners.length]} corner (${draftCorners.length}/${SITEPLAN_CORNER_COUNT})`
+                          : `Tap or click the ${SITEPLAN_CORNER_LABELS[draftCorners.length]} corner (${draftCorners.length}/${SITEPLAN_CORNER_COUNT})`
                         : draftVertices.length >= 3
-                          ? `Finish the zone, or click the map to add more points (${draftVertices.length} added)`
-                          : `Click the map to add zone points (${draftVertices.length} added — need 3+)`}
+                          ? `Finish the zone, or tap or click the map to add more points (${draftVertices.length} added)`
+                          : `Tap or click the map to add zone points (${draftVertices.length} added — need 3+)`}
           </div>
         )}
         </div>
@@ -552,10 +560,15 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
         <Button variant="secondary" size="sm" aria-pressed={armed?.kind === 'venue'} onClick={armVenue}>
           {armed?.kind === 'venue' ? 'Cancel' : 'Set on map'}
         </Button>
+        <label htmlFor="venue-coordinates" className="block text-xs text-text-secondary">
+          Venue coordinates
+        </label>
         <div className="flex gap-2">
           <input
+            id="venue-coordinates"
             type="text"
-            aria-label="Venue coordinates"
+            aria-invalid={venueError ? true : undefined}
+            aria-describedby={venueError ? 'venue-coordinates-error' : undefined}
             placeholder="Paste coordinates, e.g. 28.53834, -81.37923"
             value={venueText}
             onChange={(e) => setVenueText(e.target.value)}
@@ -569,7 +582,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
           </Button>
         </div>
         {venueError && (
-          <p className="text-xs text-[var(--color-text-danger)]" role="alert">
+          <p id="venue-coordinates-error" className="text-xs text-[var(--color-text-danger)]" role="alert">
             {venueError}
           </p>
         )}
@@ -622,6 +635,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
                   <button
                     onClick={() => armStage(stage.id)}
                     aria-pressed={isArmed}
+                    aria-label={`${isArmed ? 'Cancel placing' : pinned ? 'Move' : 'Set'} ${stage.name || 'stage'} location`}
                     className={cn(
                       'px-3 py-1.5 min-h-11 rounded-md text-xs font-medium transition-colors border',
                       isArmed
@@ -632,10 +646,15 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
                     {isArmed ? 'Cancel' : pinned ? 'Move' : 'Set location'}
                   </button>
                 </div>
+                <label htmlFor={`stage-coordinates-${stage.id}`} className="block text-xs text-text-secondary">
+                  {stage.name || 'Stage'} coordinates
+                </label>
                 <div className="flex gap-2">
                   <input
+                    id={`stage-coordinates-${stage.id}`}
                     type="text"
-                    aria-label={`${stage.name || 'Stage'} coordinates`}
+                    aria-invalid={stageErrors[stage.id] ? true : undefined}
+                    aria-describedby={stageErrors[stage.id] ? `stage-coordinates-${stage.id}-error` : undefined}
                     placeholder="Latitude, longitude"
                     value={stageText[stage.id] ?? ''}
                     onChange={(e) => {
@@ -652,7 +671,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
                   </Button>
                 </div>
                 {stageErrors[stage.id] && (
-                  <p className="text-xs text-[var(--color-text-danger)]" role="alert">
+                  <p id={`stage-coordinates-${stage.id}-error`} className="text-xs text-[var(--color-text-danger)]" role="alert">
                     {stageErrors[stage.id]}
                   </p>
                 )}
@@ -681,6 +700,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
         onRename={renameZoneById}
         onArmMove={armMoveZone}
         onRemove={removeZoneById}
+        onApplyCoordinate={handleMapClick}
       />
 
       {/* Site plan overlay. Organizations cannot upload site plans yet (master plan C17). */}
@@ -700,6 +720,7 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
         onApplyCorners={applySiteplanCorners}
         onCancelCorners={cancelSiteplanCorners}
         onRemoveOverlay={removeSiteplanOverlay}
+        onApplyCoordinate={handleMapClick}
       />}
 
       {/* Offline map. Organizations cannot set it: the server only accepts files Festie hosts for admins. */}
@@ -716,11 +737,17 @@ export default function FestivalMapEditor({ festivalId, onClose, onEditFestival,
         onRename={renameAmenityById}
         onArmMove={armMoveAmenity}
         onRemove={removeAmenityById}
+        onApplyCoordinate={handleMapClick}
       />
 
       <div className="sticky bottom-0 z-10 flex gap-2 justify-end border-t border-glass-border bg-bg-primary px-2 pb-2 pt-4">
+        {justSaved && !dirty && (
+          <p role="status" className="mr-auto self-center text-sm text-text-secondary">
+            Saved
+          </p>
+        )}
         <Button variant="secondary" onClick={() => confirmLeave(onClose)} disabled={saving}>
-          Cancel
+          {dirty ? 'Cancel' : 'Done'}
         </Button>
         <Button onClick={() => void handleSave()} disabled={saving || basemapInvalid}>
           {saving ? 'Saving…' : 'Save map'}

@@ -11,11 +11,13 @@ import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
 import { useTokens } from '../../../hooks/useTokens';
 import type { Dispatch, SetStateAction } from 'react';
+import CoordinateField from './CoordinateField';
 import NameInput from './NameInput';
 import { useStyles } from './styles';
 import type { ArmedTarget } from './types';
 
 interface AmenitiesSectionProps {
+  applyCoordinate: (coord: { latitude: number; longitude: number }) => void;
   amenityFeatures: { type: "Feature"; geometry: { type: "Point"; coordinates: [number, number]; }; properties: { id: string; amenityType: AmenityType; label: string; }; }[];
   amenityLabel: string;
   armAmenity: (amenityType: AmenityType) => void;
@@ -28,6 +30,7 @@ interface AmenitiesSectionProps {
 }
 
 export default function AmenitiesSection({
+  applyCoordinate,
   amenityFeatures,
   amenityLabel,
   armAmenity,
@@ -45,7 +48,7 @@ export default function AmenitiesSection({
       <SectionLabel>Amenities</SectionLabel>
       <View style={styles.card}>
         <Text style={styles.emptyHint}>
-          Pick a type, optionally name it, then tap the map to drop it. {amenityCount(mapConfig)} placed.
+          Pick a type, optionally name it, then tap the map or type coordinates to drop it. {amenityCount(mapConfig)} placed.
         </Text>
         <LabeledTextInput
           label="Label (optional)"
@@ -80,18 +83,26 @@ export default function AmenitiesSection({
           })}
         </View>
 
+        {armed?.kind === 'amenity' ? (
+          <CoordinateField label="Place by coordinates" onApply={applyCoordinate} />
+        ) : null}
+
         {/* Placed amenities list (remove individual markers). */}
         {amenityFeatures.length > 0 ? (
           <View style={styles.placedList}>
             {amenityFeatures.map((f) => {
               const { glyph, color } = amenityGlyph(f.properties.amenityType);
+              // A cleared label would leave "Move " and "Remove " with no name.
+              const name = f.properties.label.trim() || humanizeAmenityType(f.properties.amenityType);
+              const moving = armed?.kind === 'move-amenity' && armed.id === f.properties.id;
               return (
-                <View key={f.properties.id} style={styles.placedRow}>
+                <View key={f.properties.id}>
+                <View style={styles.placedRow}>
                   <View style={[styles.placedGlyph, { backgroundColor: color }]}>
                     <Text style={styles.paletteGlyphText}>{glyph}</Text>
                   </View>
                   <NameInput
-                    label={f.properties.label}
+                    label={name}
                     value={f.properties.label}
                     onCommit={(v) => renameAmenityById(f.properties.id, v)}
                   />
@@ -100,24 +111,22 @@ export default function AmenitiesSection({
                     style={styles.moveBtn}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    accessibilityState={{
-                      selected: armed?.kind === 'move-amenity' && armed.id === f.properties.id,
-                    }}
-                    accessibilityLabel={`Move ${f.properties.label}`}
+                    accessibilityState={{ selected: moving }}
+                    accessibilityLabel={`${moving ? 'Cancel moving' : 'Move'} ${name}`}
                   >
-                    <Text style={styles.armBtnText}>
-                      {armed?.kind === 'move-amenity' && armed.id === f.properties.id ? 'Cancel' : 'Move'}
-                    </Text>
+                    <Text style={styles.armBtnText}>{moving ? 'Cancel' : 'Move'}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => removeAmenityById(f.properties.id)}
                     style={styles.miniBtn}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove ${f.properties.label}`}
+                    accessibilityLabel={`Remove ${name}`}
                   >
                     <Ionicons name="close" size={t.iconSize.sm} color={t.colors.accent.coral} />
                   </TouchableOpacity>
+                </View>
+                {moving ? <CoordinateField label={`Move ${name} by coordinates`} onApply={applyCoordinate} /> : null}
                 </View>
               );
             })}

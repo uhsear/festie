@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import Checkbox from '../ui/Checkbox';
 import {
   LINEUP_IMPORT_FIELDS,
+  columnLetter,
   mappingProblems,
   type LineupColumnMapping,
 } from '@festie/shared/utils/lineupImport';
@@ -17,16 +18,6 @@ interface LineupImportMapProps {
   onBack: () => void;
   onCheck: () => void;
 }
-
-const columnLetter = (index: number) => {
-  let n = index;
-  let letter = '';
-  do {
-    letter = String.fromCharCode(65 + (n % 26)) + letter;
-    n = Math.floor(n / 26) - 1;
-  } while (n >= 0);
-  return letter;
-};
 
 export default function LineupImportMap({
   table,

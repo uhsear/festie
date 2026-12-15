@@ -20,6 +20,7 @@ const setup = (over: Partial<Parameters<typeof MapSiteplanPanel>[0]> = {}) => {
     onApplyCorners: vi.fn(),
     onCancelCorners: vi.fn(),
     onRemoveOverlay: vi.fn(),
+    onApplyCoordinate: vi.fn(),
     ...over,
   };
   render(<MapSiteplanPanel {...props} />);
@@ -43,6 +44,18 @@ describe('MapSiteplanPanel', () => {
     setup({ placing: true, draftCorners: [{ latitude: 1, longitude: 1 }] });
     expect(screen.getByText('1/4 corners')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply corners' })).toBeDisabled();
+  });
+
+  it('adds a corner from typed coordinates and links the URL error to its input', async () => {
+    const props = setup({ placing: true });
+    await userEvent.type(screen.getByLabelText('Add corner by coordinates'), '28.5, -81.3{Enter}');
+    expect(props.onApplyCoordinate).toHaveBeenCalledWith({ latitude: 28.5, longitude: -81.3 });
+  });
+
+  it('marks a non-https link invalid for assistive tech', () => {
+    setup({ url: 'http://example.com/plan.png' });
+    expect(screen.getByLabelText('Site-plan image URL')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent('Image link must start with https://');
   });
 
   it('removes a committed overlay and shows the upload error', async () => {

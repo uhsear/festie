@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Keyboard,
   View,
   Text,
@@ -8,6 +7,7 @@ import {
   TouchableOpacity,
   type ScrollViewInstance,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -141,9 +141,10 @@ export default function FestivalMapEditorScreen() {
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   // A fresh object per error, so the same message twice still scrolls to the top and is announced.
-  const [formNotice, setFormNotice] = useState<{ text: string } | null>(null);
+  const [formNotice, setFormNotice] = useState<{ text: string; ok?: boolean } | null>(null);
   const scrollRef = useNoticeScroll<ScrollViewInstance>(formNotice);
   const setFormError = useCallback((text: string | null) => setFormNotice(text ? { text } : null), []);
+  const [mapHidden, setMapHidden] = useState(false);
   // Dirty flag: flipped by the geo edit handlers only (never by the initial
   // load hydration), so Cancel can tell an untouched map from one with
   // unsaved pin/zone/amenity/siteplan edits. Simplest honest signal — no deep compare.
@@ -344,6 +345,12 @@ export default function FestivalMapEditorScreen() {
     () => (isDrawingZone ? draftVertices : isPlacingSiteplan ? draftCorners : []),
     [isDrawingZone, isPlacingSiteplan, draftVertices, draftCorners],
   );
+
+  // Arming a target needs the map, so bring it back if the admin collapsed it.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reopens the map when a placement is armed
+    if (armed) setMapHidden(false);
+  }, [armed]);
 
   // ── Placement: a map tap landed ─────────────────────────────────────────────
   const handleMapPress = useCallback(
@@ -568,9 +575,11 @@ export default function FestivalMapEditorScreen() {
     setSaving(true);
     try {
       await api.put<void>(`/admin/festivals/${editingId}`, payload);
-      allowLeave.current = true;
-      Alert.alert('Map saved');
-      goBack();
+      // Stay on the map: reload so the next save carries the new updatedAt, and let Done be the exit.
+      await load();
+      setTouched(false);
+      setVenueDirty(false);
+      setFormNotice({ text: 'Map saved.', ok: true });
     } catch (err: unknown) {
       setFormError(mapErrorToUserMessage(err, "Couldn't save the map. Try again."));
     } finally {
@@ -641,6 +650,18 @@ export default function FestivalMapEditorScreen() {
 
       {/* The map — half the screen; the toolbar scrolls beneath it. Authoring
           mode follows the armed target; a tap applies to that target. */}
+      <TouchableOpacity
+        onPress={() => setMapHidden((v) => !v)}
+        style={styles.mapToggle}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: !mapHidden }}
+        accessibilityLabel={mapHidden ? 'Show the map' : 'Hide the map'}
+      >
+        <Ionicons name={mapHidden ? 'chevron-down' : 'chevron-up'} size={t.iconSize.sm} color={t.colors.text.secondary} />
+        <Text style={styles.mapToggleText}>{mapHidden ? 'Show map' : 'Hide map'}</Text>
+      </TouchableOpacity>
+      {mapHidden ? null : (
       <MapAuthoringPane
         amenityFeatures={amenityFeatures}
         armed={armed}
@@ -654,6 +675,7 @@ export default function FestivalMapEditorScreen() {
         placedZones={placedZones}
         stages={stages}
       />
+      )}
 
       <View style={styles.flex}>
         <ScrollView
@@ -667,7 +689,7 @@ export default function FestivalMapEditorScreen() {
           showsVerticalScrollIndicator={false}
         >
           {formNotice ? (
-            <Text style={styles.formError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            <Text style={formNotice.ok ? styles.formOk : styles.formError} accessibilityRole="alert" accessibilityLiveRegion="polite">
               {formNotice.text}
             </Text>
           ) : null}
@@ -701,6 +723,7 @@ export default function FestivalMapEditorScreen() {
 
           {/* Zones (camping / VIP / no-go / parking) */}
           <ZonesSection
+            applyCoordinate={handleMapPress}
             armMoveZone={armMoveZone}
             armed={armed}
             cancelZone={cancelZone}
@@ -721,6 +744,7 @@ export default function FestivalMapEditorScreen() {
 
           {/* Site plan overlay */}
           <SitePlanSection
+            applyCoordinate={handleMapPress}
             applySiteplanCorners={applySiteplanCorners}
             cancelSiteplanCorners={cancelSiteplanCorners}
             committedSiteplan={committedSiteplan}
@@ -740,6 +764,7 @@ export default function FestivalMapEditorScreen() {
 
           {/* Amenities */}
           <AmenitiesSection
+            applyCoordinate={handleMapPress}
             amenityFeatures={amenityFeatures}
             amenityLabel={amenityLabel}
             armAmenity={armAmenity}
@@ -773,9 +798,9 @@ export default function FestivalMapEditorScreen() {
           activeOpacity={0.7}
           disabled={saving}
           accessibilityRole="button"
-          accessibilityLabel="Cancel"
+          accessibilityLabel={dirty ? 'Cancel' : 'Done'}
         >
-          <Text style={styles.cancelBtnText}>Cancel</Text>
+          <Text style={styles.cancelBtnText}>{dirty ? 'Cancel' : 'Done'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => void handleSave()}

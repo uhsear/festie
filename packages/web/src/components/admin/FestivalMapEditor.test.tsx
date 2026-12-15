@@ -105,6 +105,24 @@ describe('FestivalMapEditor', () => {
     expect(savedPayload().stages[0]).toMatchObject({ latitude: 28.5, longitude: -81.3 });
   });
 
+  it('stays on the map after a save and leaves with Done', async () => {
+    const onClose = vi.fn();
+    await renderEditor({ onClose });
+    fireEvent.change(screen.getByLabelText('Venue coordinates'), { target: { value: '28.5, -81.3' } });
+    fireEvent.click(screen.getByText('Use'));
+    fireEvent.click(screen.getByText('Save map'));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('names each stage location button by its stage', async () => {
+    await renderEditor();
+    expect(screen.getByRole('button', { name: 'Set Main location' })).toBeTruthy();
+  });
+
   it('a save without a venue change sends neither key', async () => {
     await renderEditor();
     fireEvent.click(screen.getByText('Save map'));
@@ -126,7 +144,7 @@ describe('FestivalMapEditor', () => {
   it('moves an amenity to the clicked point and keeps its name', async () => {
     await renderEditor();
     fireEvent.click(screen.getByText('Move'));
-    expect(screen.getByText('Click the map where Water should go')).toBeTruthy();
+    expect(screen.getByText('Tap or click the map where Water should go')).toBeTruthy();
     fireEvent.click(await screen.findByText('stub map'));
     fireEvent.click(screen.getByText('Save map'));
     await waitFor(() => expect(put).toHaveBeenCalled());
@@ -142,9 +160,9 @@ describe('FestivalMapEditor', () => {
     const map = await screen.findByText('stub map');
     fireEvent.click(map);
     fireEvent.click(map);
-    expect(screen.getByText('Click the map to add zone points (2 added — need 3+)')).toBeTruthy();
+    expect(screen.getByText('Tap or click the map to add zone points (2 added — need 3+)')).toBeTruthy();
     fireEvent.click(map);
-    expect(screen.getByText('Finish the zone, or click the map to add more points (3 added)')).toBeTruthy();
+    expect(screen.getByText('Finish the zone, or tap or click the map to add more points (3 added)')).toBeTruthy();
     fireEvent.click(screen.getByText('Save map'));
     expect(put).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith('Finish or cancel the zone you are drawing, then save the map.', 'error');

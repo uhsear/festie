@@ -1,6 +1,7 @@
 import { useRef, type ChangeEvent } from 'react';
 import { SITEPLAN_CORNER_COUNT, isHttpsUrl } from '@festie/shared/utils';
 import Button from '../ui/Button';
+import MapCoordinateField from './MapCoordinateField';
 import type { Vertex } from './festivalMapEditorTypes';
 
 interface MapSiteplanPanelProps {
@@ -19,6 +20,7 @@ interface MapSiteplanPanelProps {
   onApplyCorners: () => void;
   onCancelCorners: () => void;
   onRemoveOverlay: () => void;
+  onApplyCoordinate: (coord: { latitude: number; longitude: number }) => void;
 }
 
 export default function MapSiteplanPanel({
@@ -37,8 +39,10 @@ export default function MapSiteplanPanel({
   onApplyCorners,
   onCancelCorners,
   onRemoveOverlay,
+  onApplyCoordinate,
 }: MapSiteplanPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const urlInvalid = siteplanUrl.trim() !== '' && !isHttpsUrl(siteplanUrl);
   return (
   <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-3">
     <h3 className="type-label text-text-primary">Site plan overlay</h3>
@@ -66,14 +70,18 @@ export default function MapSiteplanPanel({
       type="url"
       inputMode="url"
       aria-label="Site-plan image URL"
+      aria-invalid={urlInvalid ? true : undefined}
+      aria-describedby={urlInvalid ? 'siteplan-url-error' : undefined}
       placeholder="https://…/site-plan.png"
       value={siteplanUrl}
       onChange={(e) => onUrlChange(e.target.value)}
       maxLength={2048}
       className="w-full px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
     />
-    {siteplanUrl.trim() !== '' && !isHttpsUrl(siteplanUrl) && (
-      <p className="text-xs text-[var(--color-text-danger)]">Image link must start with https://</p>
+    {urlInvalid && (
+      <p id="siteplan-url-error" role="alert" className="text-xs text-[var(--color-text-danger)]">
+        Image link must start with https://
+      </p>
     )}
 
     {/* Corner placement */}
@@ -115,6 +123,10 @@ export default function MapSiteplanPanel({
       >
         {committedSiteplan ? 'Re-place corners' : 'Set corners'}
       </button>
+    )}
+
+    {placing && draftCorners.length < SITEPLAN_CORNER_COUNT && (
+      <MapCoordinateField label="Add corner by coordinates" onApply={onApplyCoordinate} />
     )}
 
     {/* Opacity slider — only meaningful once an overlay is committed. */}
