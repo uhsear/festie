@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, View, Text, TextInput } from 'react-native';
+import { AccessibilityInfo, View, Text } from 'react-native';
 import AppPressable from './AppPressable';
+import TextField from './TextField';
 import { Ionicons } from '@expo/vector-icons';
 import { clearSetRating, fetchFestivalRatings, mapErrorToUserMessage, rateSet } from '@festie/shared/services';
 import { RATING_SCALE_DATA, ratingCaption } from '@festie/shared/constants';
@@ -253,13 +254,12 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
         <View style={styles.memory}>
           {editing ? (
             <>
-              <TextInput
+              <TextField
                 style={styles.memoryInput}
                 value={draft}
                 onChangeText={setDraft}
                 maxLength={MEMORY_MAX}
                 placeholder="What do you want to remember?"
-                placeholderTextColor={t.colors.text.muted}
                 accessibilityLabel="Memory"
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 returnKeyType="done"
@@ -358,6 +358,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.card,
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
+    marginBottom: 0,
   },
   memoryActions: {
     flexDirection: 'row',

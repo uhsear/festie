@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
+import AppPressable from './AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import type { HomeAction, HomeActionKey } from '@festie/shared/utils';
@@ -62,7 +63,7 @@ export default function PhaseHomeActions({ actions, onDismiss, compact, inline }
         const target = TARGETS[a.key];
         const iconColor = target.danger ? t.colors.accent.coral : t.colors.text.secondary;
         return (
-          <TouchableOpacity
+          <AppPressable
             key={a.key}
             testID={`phase-action-${a.key}`}
             style={compact ? styles.chipCompact : styles.chip}
@@ -81,11 +82,11 @@ export default function PhaseHomeActions({ actions, onDismiss, compact, inline }
             <Text style={styles.chipText} numberOfLines={1}>
               {a.label + '\u00A0'}
             </Text>
-          </TouchableOpacity>
+          </AppPressable>
         );
       })}
       {onDismiss ? (
-        <TouchableOpacity
+        <AppPressable
           style={compact ? styles.dismissButtonCompact : styles.dismissButton}
           hitSlop={compact ? COMPACT_HIT_SLOP : undefined}
           onPress={onDismiss}
@@ -94,7 +95,7 @@ export default function PhaseHomeActions({ actions, onDismiss, compact, inline }
           accessibilityLabel="Hide these shortcuts"
         >
           <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.muted} />
-        </TouchableOpacity>
+        </AppPressable>
       ) : null}
     </>
   );
