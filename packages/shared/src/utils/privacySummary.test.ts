@@ -85,4 +85,18 @@ describe('buildPrivacySummary', () => {
     const r = buildPrivacySummary(input({ statusLocations: [], myStatus: { latitude: 1 } }));
     expect(r.canStop).toBe(false);
   });
+
+  it('keeps Stop all sharing available and never says nothing is shared when the status fetch failed', () => {
+    const r = buildPrivacySummary(input({ statusLocations: null, statusFailed: true }));
+    expect(r.canStop).toBe(true);
+    expect(r.statusKnown).toBe(false);
+    expect(row(r, 'statusLocation').value).toBe(C.statusLocation.unknown);
+  });
+
+  it('is not known while the status fetch is loading', () => {
+    const r = buildPrivacySummary(input({ statusLocations: null, statusLoading: true }));
+    expect(r.statusKnown).toBe(false);
+    expect(row(r, 'statusLocation').value).toBe(C.statusLocation.checking);
+    expect(buildPrivacySummary(input()).statusKnown).toBe(true);
+  });
 });

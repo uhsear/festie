@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Building2, Gauge, LogOut, Sparkles } from 'lucide-react';
+import { Building2, Gauge, LogOut, Sparkles, WifiOff } from 'lucide-react';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { ACCOUNT_COPY, ACCOUNT_SECTIONS, COPY } from '@festie/shared/constants';
 import type { AccountSectionId } from '@festie/shared/constants';
@@ -86,6 +86,10 @@ function AccountPageInner() {
     }
     await navigate({ to: '/login' });
   };
+
+  const visibleSections = ACCOUNT_SECTIONS.filter((s) => !('adminOnly' in s) || isAdmin);
+  // The rail lists every labelled section, so it cannot drift from the page.
+  const railSections = visibleSections.filter((s) => s.label);
 
   const body: Record<AccountSectionId, React.ReactNode> = {
     account: (
@@ -197,15 +201,19 @@ function AccountPageInner() {
         <AccountIdentityCard />
 
         {offlineMode ? (
-          <p role="status" className="rounded-lg border border-accent-amber/30 bg-accent-amber/10 px-3 py-2 text-sm text-accent-amber">
-            You're offline. Settings need a connection.
+          <p
+            role="status"
+            className="flex items-center gap-2 rounded-lg border border-border-light bg-bg-card px-3 py-2 text-sm text-text-secondary"
+          >
+            <WifiOff className="h-4 w-4 shrink-0 text-accent-amber" aria-hidden="true" />
+            {ACCOUNT_COPY.offlineNote}
           </p>
         ) : null}
 
         <div className="lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-8 lg:items-start">
-          <SectionRail />
+          <SectionRail sections={railSections} />
           <div className="space-y-4 min-w-0">
-            {ACCOUNT_SECTIONS.filter((s) => !('adminOnly' in s) || isAdmin).map((s) => (
+            {visibleSections.map((s) => (
               <Section key={s.id} id={s.id} label={s.label}>
                 {body[s.id]}
               </Section>
@@ -233,40 +241,74 @@ function Section({ id, label, children }: { id: string; label: string; children:
   );
 }
 
-// Desktop only: phones read the page as one column. Each entry jumps to a section id on the page.
-const RAIL_SECTIONS = [
-  { id: 'profile', label: 'Profile' },
-  { id: 'sign-in', label: 'Sign-in' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'privacy', label: 'Privacy' },
-  { id: 'offline', label: 'Data' },
-  { id: 'danger', label: 'Danger' },
-] as const;
+type RailSection = { id: string; label: string };
 
-function SectionRail() {
+/** The id of the topmost section on screen, for aria-current. Sections are in page order. */
+function useActiveSection(ids: string[]) {
+  const [active, setActive] = useState<string | null>(null);
+  const key = ids.join('|');
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const sectionIds = key.split('|');
+    const visible = new Set<string>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) visible.add(e.target.id);
+          else visible.delete(e.target.id);
+        }
+        setActive(sectionIds.find((id) => visible.has(id)) ?? null);
+      },
+      { rootMargin: '0px 0px -60% 0px' },
+    );
+    sectionIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, [key]);
+  return active;
+}
+
+function SectionRail({ sections }: { sections: readonly RailSection[] }) {
+  const active = useActiveSection(sections.map((s) => s.id));
   const jump = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault();
     const el = document.getElementById(id);
     el?.scrollIntoView();
     el?.focus({ preventScroll: true });
   };
+  const list = (
+    <ul className="m-0 list-none space-y-1 p-0">
+      {sections.map((r) => (
+        <li key={r.id}>
+          <a
+            href={`#${r.id}`}
+            onClick={(e) => jump(e, r.id)}
+            aria-current={active === r.id ? 'location' : undefined}
+            className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-surface-hover ${
+              r.id === 'danger' ? 'text-text-danger' : 'text-text-secondary hover:text-text-primary'
+            } ${active === r.id ? 'bg-surface-hover text-text-primary' : ''}`}
+          >
+            {r.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
   return (
-    <nav aria-label="Account sections" className="hidden lg:block sticky top-4">
-      <ul className="m-0 list-none space-y-1 p-0">
-        {RAIL_SECTIONS.map((r) => (
-          <li key={r.id}>
-            <a
-              href={`#${r.id}`}
-              onClick={(e) => jump(e, r.id)}
-              className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-surface-hover ${
-                r.id === 'danger' ? 'text-text-danger' : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              {r.label}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <>
+      <nav aria-label="Account sections" className="hidden lg:block sticky top-4">
+        {list}
+      </nav>
+      <details className="lg:hidden rounded-xl border border-border-light bg-bg-card">
+        <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-text-secondary">
+          {ACCOUNT_COPY.railJump}
+        </summary>
+        <nav aria-label="Jump to a section" className="px-1 pb-2">
+          {list}
+        </nav>
+      </details>
+    </>
   );
 }

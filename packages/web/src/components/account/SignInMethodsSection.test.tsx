@@ -126,8 +126,8 @@ describe('SignInMethodsSection', () => {
 
     renderSection();
     await user.click(await screen.findByRole('button', { name: 'Set a password' }));
-    await user.type(screen.getByPlaceholderText('New password'), 'Tr0ub4dor&3xyz');
-    await user.type(screen.getByPlaceholderText('Confirm new password'), 'Tr0ub4dor&3xyz');
+    await user.type(screen.getByLabelText('New password'), 'Tr0ub4dor&3xyz');
+    await user.type(screen.getByLabelText('Confirm new password'), 'Tr0ub4dor&3xyz');
     await user.click(screen.getAllByRole('button', { name: 'Set a password' }).at(-1)!);
 
     await waitFor(() =>

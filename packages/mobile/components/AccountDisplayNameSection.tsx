@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity } from 'react-native';
+import AppPressable from './AppPressable';
+import LiveText from './LiveText';
 import { Ionicons } from '@expo/vector-icons';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services';
@@ -96,7 +98,7 @@ export default function AccountDisplayNameSection() {
       }, 1800);
     } catch (err) {
       haptics.warning();
-      setError(mapErrorToUserMessage(err, 'Could not change display name.'));
+      setError(mapErrorToUserMessage(err, ACCOUNT_COPY.displayNameFailed));
     } finally {
       setSubmitting(false);
     }
@@ -104,12 +106,11 @@ export default function AccountDisplayNameSection() {
 
   return (
     <View style={styles.card}>
-      <TouchableOpacity
+      <AppPressable
         style={styles.row}
         onPress={toggle}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel={open ? 'Hide change display name form' : 'Change display name'}
         accessibilityState={{ expanded: open }}
       >
         <View style={styles.rowIcon}>
@@ -122,7 +123,7 @@ export default function AccountDisplayNameSection() {
           </Text>
         </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-forward'} size={t.iconSize.action} color={t.colors.text.placeholder} />
-      </TouchableOpacity>
+      </AppPressable>
 
       {open ? (
         <View style={styles.form}>
@@ -175,25 +176,21 @@ export default function AccountDisplayNameSection() {
             </Text>
           </View>
 
-          {error ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          ) : null}
+          {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
 
           {saved ? (
-            <View style={styles.savedRow} accessibilityLiveRegion="polite">
+            <View style={styles.savedRow}>
               <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.savedIcon} />
-              <Text style={styles.savedText}>Saved</Text>
+              <LiveText kind="status" style={styles.savedText}>{ACCOUNT_COPY.displayNameSaved}</LiveText>
             </View>
           ) : null}
 
           <Button
-            label="Save Display Name"
+            label={ACCOUNT_COPY.saveDisplayName}
             onPress={() => void submit()}
             loading={submitting}
             disabled={offlineMode}
-            accessibilityLabel="Save display name"
+            accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
           />
         </View>
       ) : null}

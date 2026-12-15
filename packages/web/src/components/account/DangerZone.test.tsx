@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ACCOUNT_COPY } from '@festie/shared/constants';
 import DangerZone from './DangerZone';
 
 // --- Mocks ---
@@ -44,8 +45,14 @@ vi.mock('@festie/shared/services/account', () => ({
 }));
 
 let mockHasPassword: boolean | undefined;
+let mockIdentitiesError = false;
+const mockRefetchIdentities = vi.fn();
 vi.mock('../../hooks/useIdentities', () => ({
-  useIdentities: () => ({ data: mockHasPassword === undefined ? undefined : { hasPassword: mockHasPassword, identities: [] } }),
+  useIdentities: () => ({
+    data: mockHasPassword === undefined ? undefined : { hasPassword: mockHasPassword, identities: [] },
+    isError: mockIdentitiesError,
+    refetch: mockRefetchIdentities,
+  }),
 }));
 const mockAsk = vi.fn();
 vi.mock('../../hooks/useReauthPrompt', () => ({
@@ -65,7 +72,8 @@ vi.mock('@festie/shared/services/admin', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockHasPassword = undefined;
+  mockHasPassword = true;
+  mockIdentitiesError = false;
   mockCrews = [];
   mockLoadCrews.mockResolvedValue(undefined);
 });
@@ -92,7 +100,7 @@ describe('DangerZone', () => {
 
   it('does not show password field initially', () => {
     render(<DangerZone />);
-    expect(screen.queryByPlaceholderText('Password')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(ACCOUNT_COPY.deletePasswordLabel)).not.toBeInTheDocument();
   });
 
   it('shows confirmation form after clicking Delete my account', async () => {
@@ -100,7 +108,7 @@ describe('DangerZone', () => {
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
 
-    expect(screen.getByPlaceholderText('Password')).toBeInTheDocument();
+    expect(screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel)).toBeInTheDocument();
     expect(screen.getByText('Confirm delete')).toBeInTheDocument();
     expect(screen.getByText('Cancel')).toBeInTheDocument();
   });
@@ -117,7 +125,7 @@ describe('DangerZone', () => {
     const user = userEvent.setup();
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
-    await user.type(screen.getByPlaceholderText('Password'), 'mypass123');
+    await user.type(screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel), 'mypass123');
 
     expect(screen.getByText('Confirm delete').closest('button')).not.toBeDisabled();
   });
@@ -132,7 +140,7 @@ describe('DangerZone', () => {
 
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
-    expect(screen.queryByPlaceholderText('Password')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(ACCOUNT_COPY.deletePasswordLabel)).not.toBeInTheDocument();
     expect(screen.getByText('Confirm delete').closest('button')).not.toBeDisabled();
     await user.click(screen.getByText('Confirm delete'));
 
@@ -146,11 +154,11 @@ describe('DangerZone', () => {
     const user = userEvent.setup();
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
-    await user.type(screen.getByPlaceholderText('Password'), 'secret');
+    await user.type(screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel), 'secret');
     await user.click(screen.getByText('Cancel'));
 
     // Back to initial state
-    expect(screen.queryByPlaceholderText('Password')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(ACCOUNT_COPY.deletePasswordLabel)).not.toBeInTheDocument();
     expect(screen.getByText('Delete my account')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Delete my account' })).toHaveFocus());
   });
@@ -161,7 +169,7 @@ describe('DangerZone', () => {
 
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
-    await user.type(screen.getByPlaceholderText('Password'), 'mypassword');
+    await user.type(screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel), 'mypassword');
     await user.click(screen.getByText('Confirm delete'));
 
     await waitFor(() => {
@@ -187,10 +195,10 @@ describe('DangerZone', () => {
 
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
-    await user.type(screen.getByPlaceholderText('Password'), 'mypassword');
+    await user.type(screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel), 'mypassword');
     await user.click(screen.getByText('Confirm delete'));
 
-    const field = screen.getByPlaceholderText('Password');
+    const field = screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel);
     await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
     expect(document.getElementById(field.getAttribute('aria-describedby')!.split(' ')[0]!)).toHaveTextContent(
       'That password is not correct.',
@@ -204,11 +212,11 @@ describe('DangerZone', () => {
 
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
-    await user.type(screen.getByPlaceholderText('Password'), 'mypassword');
+    await user.type(screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel), 'mypassword');
     await user.click(screen.getByText('Confirm delete'));
     expect(await screen.findByText("Couldn't delete account. Try again.")).toBeInTheDocument();
 
-    await user.type(screen.getByPlaceholderText('Password'), 'x');
+    await user.type(screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel), 'x');
     expect(screen.queryByText("Couldn't delete account. Try again.")).not.toBeInTheDocument();
   });
 
@@ -218,7 +226,7 @@ describe('DangerZone', () => {
     await user.click(screen.getByText('Delete my account'));
 
     // Submit form without typing a password (button is disabled, but test the guard)
-    const form = screen.getByPlaceholderText('Password').closest('form')!;
+    const form = screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel).closest('form')!;
     form.dispatchEvent(new Event('submit', { bubbles: true }));
 
     expect(mockDeleteAccount).not.toHaveBeenCalled();
@@ -251,7 +259,7 @@ describe('DangerZone', () => {
     expect(select.value).toBe('u3');
 
     await user.selectOptions(select, 'u2');
-    await user.type(screen.getByPlaceholderText('Password'), 'pw');
+    await user.type(screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel), 'pw');
     await user.click(screen.getByText('Confirm delete'));
 
     await waitFor(() => {
@@ -284,5 +292,35 @@ describe('DangerZone', () => {
     render(<DangerZone />);
     await user.click(screen.getByText('Delete my account'));
     expect(mockLoadCrews).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds the password field while the sign-in methods load', async () => {
+    mockHasPassword = undefined;
+    render(<DangerZone />);
+    await userEvent.click(screen.getByText('Delete my account'));
+    expect(screen.queryByLabelText(ACCOUNT_COPY.deletePasswordLabel)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: ACCOUNT_COPY.deleteConfirm })).toBeDisabled();
+  });
+
+  it('shows a retry when the sign-in methods fail to load', async () => {
+    mockHasPassword = undefined;
+    mockIdentitiesError = true;
+    render(<DangerZone />);
+    await userEvent.click(screen.getByText('Delete my account'));
+    expect(screen.getByRole('alert')).toHaveTextContent(ACCOUNT_COPY.identitiesLoadFailed);
+    await userEvent.click(screen.getByRole('button', { name: ACCOUNT_COPY.tryAgain }));
+    expect(mockRefetchIdentities).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks delete and offers a retry when the crew list fails to load', async () => {
+    mockLoadCrews.mockRejectedValueOnce(new Error('offline'));
+    render(<DangerZone />);
+    await userEvent.click(screen.getByText('Delete my account'));
+    expect(await screen.findByText(ACCOUNT_COPY.crewsLoadFailed)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(ACCOUNT_COPY.deletePasswordLabel), 'mypass123');
+    expect(screen.getByRole('button', { name: ACCOUNT_COPY.deleteConfirm })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: ACCOUNT_COPY.tryAgain }));
+    await waitFor(() => expect(screen.queryByText(ACCOUNT_COPY.crewsLoadFailed)).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: ACCOUNT_COPY.deleteConfirm })).toBeEnabled();
   });
 });

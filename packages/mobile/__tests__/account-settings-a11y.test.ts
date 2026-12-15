@@ -5,13 +5,13 @@ import { read } from './read-source';
 describe('account settings a11y and offline states', () => {
   it('disables delete-account submit offline', () => {
     const src = read('components/AccountDangerSection.tsx');
-    expect(src).toContain('disabled={submitting || offlineMode}');
-    expect(src).toContain('accessibilityState={{ disabled: submitting || offlineMode, busy: submitting }}');
+    expect(src).toContain("disabled={submitting || offlineMode || identitiesStatus === 'loading'}");
+    expect(src).toContain("accessibilityState={{ disabled: submitting || offlineMode || identitiesStatus === 'loading', busy: submitting }}");
   });
 
   it('shows disabled state and labels loading on the devices section', () => {
     const src = read('components/AccountDevicesSection.tsx');
-    expect(src).toContain('accessibilityState={{ disabled: offlineMode }}');
+    expect(src).toContain('accessibilityState={{ disabled: offlineMode || signingOutId !== null }}');
     expect(src).toContain('accessibilityLabel="Loading devices"');
   });
 

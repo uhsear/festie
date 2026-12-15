@@ -92,6 +92,7 @@ describe('vibration row and share-link reset', () => {
   });
 
   it('Reset my share links is disabled offline', () => {
-    expect(read('components/AccountPublicScheduleSection.tsx')).toContain('onPress={onReset} disabled={offlineMode}');
+    expect(read('components/AccountPublicScheduleSection.tsx')).toContain('onPress={onReset}');
+    expect(read('components/AccountPublicScheduleSection.tsx')).toContain('disabled={offlineMode}');
   });
 });

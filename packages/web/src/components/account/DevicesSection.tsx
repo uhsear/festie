@@ -15,14 +15,20 @@ export default function DevicesSection() {
   const { devices, loading, error, reload, signOut, signOutOthers } = useSignedInDevices();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The device being signed out; its button stays disabled so a double click sends one DELETE.
+  const [signingOutId, setSigningOutId] = useState<string | null>(null);
   const offlineMode = useUIStore((s) => s.offlineMode);
 
   const handleSignOut = async (d: SignedInDevice) => {
+    if (signingOutId) return;
+    setSigningOutId(d.id);
     try {
       await signOut(d.id);
       toast(ACCOUNT_COPY.signedOutDevice(deviceTitle(d)), 'success');
     } catch (err) {
       toast(mapErrorToUserMessage(err, ACCOUNT_COPY.signOutFailed), 'error');
+    } finally {
+      setSigningOutId(null);
     }
   };
 
@@ -51,20 +57,21 @@ export default function DevicesSection() {
           <Skeleton />
           <Skeleton />
         </SkeletonGroup>
-      ) : error ? (
-        <div className="flex items-center justify-between gap-3">
-          <p role="alert" className="text-sm text-text-danger">{error}</p>
-          <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => void reload()}>
-            {ACCOUNT_COPY.tryAgain}
-          </Button>
-        </div>
       ) : (
         <>
+          {error && (
+            <div className="flex items-center justify-between gap-3">
+              <p role="alert" className="text-sm text-text-danger">{error}</p>
+              <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => void reload()}>
+                {ACCOUNT_COPY.tryAgain}
+              </Button>
+            </div>
+          )}
           <ul className="divide-y divide-border">
             {devices.map((d) => (
               <li key={d.id} className="flex items-center justify-between gap-3 py-2">
                 <div className="min-w-0">
-                  <p className="text-sm text-text-primary truncate">{deviceTitle(d)}</p>
+                  <p className="text-sm text-text-primary truncate" title={deviceTitle(d)}>{deviceTitle(d)}</p>
                   <p className="text-xs text-text-muted">{deviceSubtitle(d)}</p>
                 </div>
                 {!d.current && (
@@ -73,7 +80,8 @@ export default function DevicesSection() {
                     size="sm"
                     className="min-h-[44px] shrink-0"
                     aria-label={`${ACCOUNT_COPY.signOutDevice} ${deviceTitle(d)}`}
-                    disabled={offlineMode}
+                    disabled={offlineMode || signingOutId !== null}
+                    isLoading={signingOutId === d.id}
                     onClick={() => void handleSignOut(d)}
                   >
                     {ACCOUNT_COPY.signOutDevice}
@@ -88,7 +96,7 @@ export default function DevicesSection() {
               variant="ghost"
               fullWidth
               className="min-h-[44px] text-text-danger border-accent-coral/60 hover:border-accent-coral"
-              disabled={offlineMode}
+              disabled={offlineMode || signingOutId !== null}
               onClick={() => setConfirmOpen(true)}
             >
               {ACCOUNT_COPY.signOutOthers}

@@ -14,10 +14,10 @@ export default function HapticsSection() {
   return (
     <div className="flex items-center gap-3 border-b border-border-light py-3">
       <div className="min-w-0 flex-1">
-        <p id="haptics-title" className="text-sm font-semibold text-text-primary">Vibration</p>
-        <p className="text-xs text-text-muted">{ACCOUNT_COPY.vibrationHint}</p>
+        <p id="haptics-title" className="text-sm font-semibold text-text-primary">{ACCOUNT_COPY.vibrationTitle}</p>
+        <p id="haptics-hint" className="text-xs text-text-muted">{ACCOUNT_COPY.vibrationHint}</p>
       </div>
-      <Switch checked={enabled} onChange={setEnabled} labelledBy="haptics-title" data-testid="haptics-switch" />
+      <Switch checked={enabled} onChange={setEnabled} labelledBy="haptics-title" describedBy="haptics-hint" data-testid="haptics-switch" />
     </div>
   );
 }

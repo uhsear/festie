@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { PROVIDER_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import {
   availableProviders,
   getProviders,
@@ -12,6 +12,8 @@ import {
 } from '@festie/shared/services';
 import type { IdentitySummary, ProviderCredentialBody, ProviderName, ProvidersConfig } from '@festie/shared/types';
 import AppPressable from './AppPressable';
+import Button from './Button';
+import LiveText from './LiveText';
 import ProviderButtons from './ProviderButtons';
 import { useReauthPrompt } from './admin';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -26,13 +28,17 @@ const ROW_PROVIDERS: ProviderName[] = ['google', 'apple'];
  * Set password lives in AccountPasswordSection.
  */
 interface AccountSignInMethodsSectionProps {
-  /** The Account screen's shared copy; null while loading or after a failed load hides the section. */
+  /** The Account screen's shared copy; null while loading. A failed load shows a retry row. */
   identities: IdentitySummary | null;
+  /** The load failed, so the section cannot draw. */
+  loadFailed?: boolean;
+  /** Retries the load. */
+  onRetry?: () => void;
   /** Reloads the shared copy after a link or unlink. */
   onChanged: () => Promise<void>;
 }
 
-export default function AccountSignInMethodsSection({ identities: state, onChanged }: AccountSignInMethodsSectionProps) {
+export default function AccountSignInMethodsSection({ identities: state, loadFailed, onRetry, onChanged }: AccountSignInMethodsSectionProps) {
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
@@ -47,7 +53,20 @@ export default function AccountSignInMethodsSection({ identities: state, onChang
       .catch(() => {});
   }, []);
 
-  if (!state) return null;
+  if (!state) {
+    if (!loadFailed) return null;
+    return (
+      <View style={styles.card}>
+        <Text style={styles.title} accessibilityRole="header">
+          {PROVIDER_COPY.methodsTitle}
+        </Text>
+        <View style={styles.row}>
+          <LiveText style={[styles.error, styles.failedText]}>{ACCOUNT_COPY.identitiesLoadFailed}</LiveText>
+          <Button label={ACCOUNT_COPY.tryAgain} variant="secondary" size="sm" onPress={onRetry} />
+        </View>
+      </View>
+    );
+  }
 
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
   const offered = availableProviders(cfg, platform);
@@ -143,15 +162,11 @@ export default function AccountSignInMethodsSection({ identities: state, onChang
         );
       })}
       {message ? (
-        <Text style={styles.ok} accessibilityLiveRegion="polite">
+        <LiveText kind="status" style={styles.ok}>
           {message}
-        </Text>
+        </LiveText>
       ) : null}
-      {error ? (
-        <Text style={styles.error} accessibilityLiveRegion="polite">
-          {error}
-        </Text>
-      ) : null}
+      {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
       {reauthDialog}
     </View>
   );
@@ -165,6 +180,9 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border.default,
     overflow: 'hidden',
     paddingBottom: t.spacing[3],
+  },
+  failedText: {
+    flex: 1,
   },
   title: {
     ...typeStyle('label'),

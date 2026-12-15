@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Share, View, Text } from 'react-native';
+import { ACCOUNT_COPY } from '@festie/shared/constants';
+import LiveText from './LiveText';
+import DangerOutlineButton from './DangerOutlineButton';
 import AppSwitch from './AppSwitch';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
@@ -96,20 +99,21 @@ export default function AccountPublicScheduleSection() {
         </View>
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle}>Public schedule page</Text>
-          <Text style={styles.rowHint}>Anyone with your link can see your picks for your newest festival. Off by default.</Text>
+          <Text style={styles.rowHint}>{ACCOUNT_COPY.publicScheduleHint}</Text>
         </View>
         <AppSwitch
           value={on}
           disabled={saving || offlineMode}
           onValueChange={(v) => void onChange(v)}
           accessibilityLabel="Public schedule page"
+          accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : ACCOUNT_COPY.publicScheduleHint}
           accessibilityState={{ checked: on, disabled: saving || offlineMode }}
           testID="public-schedule-switch"
         />
       </View>
       {on ? (
         <>
-          <Text style={styles.link} selectable numberOfLines={1}>
+          <Text style={styles.link} selectable>
             {url}
           </Text>
           {status ? (
@@ -124,13 +128,21 @@ export default function AccountPublicScheduleSection() {
               label="Share"
               size="sm"
               variant="secondary"
-              onPress={() => void Share.share({ message: url, url }).catch(() => undefined)}
+              onPress={() =>
+                void Share.share({ message: url, url }).catch(() =>
+                  useUIStore.getState().showToast(ACCOUNT_COPY.shareLinkFailed, { kind: 'error' }),
+                )
+              }
             />
             <Button
               label="Open"
               size="sm"
               variant="secondary"
-              onPress={() => void Linking.openURL(url).catch(() => undefined)}
+              onPress={() =>
+                void Linking.openURL(url).catch(() =>
+                  useUIStore.getState().showToast(ACCOUNT_COPY.openLinkFailed, { kind: 'error' }),
+                )
+              }
             />
           </View>
         </>
@@ -145,9 +157,16 @@ export default function AccountPublicScheduleSection() {
             Stops every picks link and calendar subscription you've shared. Your public schedule page is not affected; turn it off above.
           </Text>
         </View>
-        <Button label="Reset" accessibilityLabel={RESET_LABEL} size="sm" variant="danger" onPress={onReset} disabled={offlineMode} testID="reset-share-links" />
+        <DangerOutlineButton
+          label="Reset"
+          accessibilityLabel={RESET_LABEL}
+          accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
+          onPress={onReset}
+          disabled={offlineMode}
+          testID="reset-share-links"
+        />
       </View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
     </View>
   );
 }

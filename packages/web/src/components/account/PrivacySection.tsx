@@ -33,6 +33,8 @@ export default function PrivacySection() {
   const crewStatuses = useCrewStore((s) => s.crewStatuses);
   const offlineMode = useUIStore((s) => s.offlineMode);
   const [statusLocations, setStatusLocations] = useState<StatusLocations | null>(null);
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [statusFailed, setStatusFailed] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [stopping, setStopping] = useState(false);
   const blockedUsers = useModerationStore((s) => s.blockedUsers);
@@ -44,8 +46,16 @@ export default function PrivacySection() {
       .catch((err) => {
         console.error('Could not load sharing status', err);
         setStatusLocations(null);
-      });
+        setStatusFailed(true);
+      })
+      .finally(() => setStatusLoading(false));
   }, []);
+
+  const retryStatus = () => {
+    setStatusLoading(true);
+    setStatusFailed(false);
+    loadStatus();
+  };
 
   useEffect(() => {
     loadStatus();
@@ -58,7 +68,7 @@ export default function PrivacySection() {
   if (!user) return null;
 
   const myStatus = crewStatuses.find((s) => s.user_id === user.id) ?? null;
-  const { rows, canStop } = buildPrivacySummary({
+  const { rows, canStop, statusKnown } = buildPrivacySummary({
     user,
     shareIntent,
     statusLocations,
@@ -66,6 +76,8 @@ export default function PrivacySection() {
     crewNameById: (id) => crews.find((c) => c.id === id)?.name ?? null,
     activeCrewName: activeCrew?.name ?? null,
     formatClock,
+    statusLoading,
+    statusFailed,
   });
 
   const handleStop = async () => {
@@ -73,6 +85,7 @@ export default function PrivacySection() {
     try {
       await stopAllSharing();
       setStatusLocations([]);
+      setStatusFailed(false);
       toast(PRIVACY_COPY.done, 'success');
     } catch {
       toast(PRIVACY_COPY.error, 'error');
@@ -120,6 +133,14 @@ export default function PrivacySection() {
       <p className="text-xs text-text-muted">{PRIVACY_COPY.noFriendGraph}</p>
       <p className="text-xs text-text-muted">{PRIVACY_COPY.freeOffline}</p>
 
+      {statusFailed && (
+        <div className="flex items-center justify-between gap-3">
+          <p role="alert" className="text-sm text-text-danger">{PRIVACY_COPY.checkFailed}</p>
+          <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={retryStatus}>
+            {PRIVACY_COPY.checkRetry}
+          </Button>
+        </div>
+      )}
       <Button
         variant="secondary"
         fullWidth
@@ -129,7 +150,7 @@ export default function PrivacySection() {
       >
         {PRIVACY_COPY.stopButton}
       </Button>
-      {!canStop && <p className="text-xs text-text-muted">{PRIVACY_COPY.stopHintNone}</p>}
+      {!canStop && statusKnown && <p className="text-xs text-text-muted">{PRIVACY_COPY.stopHintNone}</p>}
 
       <div className="space-y-1">
         <h4 className="text-sm font-medium text-text-primary">{MODERATION_COPY.blockedListTitle}</h4>

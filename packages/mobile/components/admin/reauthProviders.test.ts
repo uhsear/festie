@@ -14,8 +14,9 @@ describe('mobile account sign-in methods', () => {
 
   it('account screen mounts the sign-in methods card and shares one identities copy', () => {
     const source = read('..', 'app', '(tabs)', 'account.tsx');
-    expect(source).toContain('<AccountSignInMethodsSection identities={identities} onChanged={refreshIdentities} />');
-    expect(source).toContain('onChanged={refreshIdentities} />');
+    expect(source).toContain('<AccountSignInMethodsSection');
+    expect(source).toContain('identities={identities}');
+    expect(source).toContain('onChanged={refreshIdentities}');
     // Set password, link and unlink must refresh the copy the other sections read, not a local one.
     for (const file of ['AccountSignInMethodsSection.tsx', 'AccountPasswordSection.tsx', 'AccountDangerSection.tsx']) {
       expect(read(file)).not.toContain('listIdentities');
@@ -29,6 +30,6 @@ describe('mobile account sign-in methods', () => {
   });
 
   it('danger zone hides the password field for provider-only accounts', () => {
-    expect(read('AccountDangerSection.tsx')).toContain('{hasPassword ? (');
+    expect(read('AccountDangerSection.tsx')).toContain("{hasPassword && identitiesStatus !== 'loading' ? (");
   });
 });
