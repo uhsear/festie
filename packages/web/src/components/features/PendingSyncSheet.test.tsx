@@ -228,4 +228,17 @@ describe('PendingSyncSheet', () => {
     expect(screen.queryByText('Dismiss all')).toBeNull();
   });
 
+  it('marks only the row in flight as Retrying and blocks the others', async () => {
+    const user = userEvent.setup();
+    const processQueue = vi.fn(() => new Promise<void>(() => {}));
+    const queue = { queueMutation: vi.fn().mockResolvedValue('a'), processQueue };
+    setStoreState([item({ clientId: 'a', label: 'Add poll' }), item({ clientId: 'b', label: 'Add note' })]);
+    renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, queue);
+    await user.click(screen.getByRole('button', { name: 'Retry Add poll' }));
+    expect(screen.getByRole('button', { name: 'Retry Add poll' })).toHaveTextContent('Retrying…');
+    const other = screen.getByRole('button', { name: 'Retry Add note' });
+    expect(other).toHaveTextContent('Retry');
+    expect(other).not.toHaveTextContent('Retrying');
+    expect(other).toHaveAttribute('aria-disabled', 'true');
+  });
 });

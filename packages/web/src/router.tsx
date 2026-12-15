@@ -1,6 +1,7 @@
 import { safeReturnPath } from '@festie/shared/utils';
 import { RootRoute, Route, Router, lazyRouteComponent, redirect } from '@tanstack/react-router';
 import { Suspense, type ComponentType, type ReactElement } from 'react';
+import { Loader } from 'lucide-react';
 import AppShell from './components/layout/AppShell';
 import RouteErrorBoundary from './components/layout/RouteErrorBoundary';
 import { authReady, isAuthenticated, isAdmin, redirectIfSignedIn } from './routes/auth-guard';
@@ -64,16 +65,16 @@ const loadMap = () => import('./routes/map');
 // a layout-matched skeleton isn't worth the bytes. Main-tab routes below get
 // dedicated skeletons keyed to their real layout; single-column pages and the
 // map get the two small fallbacks after it.
+// Centered spinner, the same shape as AppShell's RouteFallback, so a sign-in form never opens on a left-aligned card grid.
 const MinimalFallback = () => (
   <div
-    className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-[var(--space-8)] px-6 py-4"
+    className="flex flex-1 items-center justify-center w-full min-h-[40vh] py-10"
     aria-busy="true"
-    aria-label="Loading"
     role="status"
     aria-live="polite"
   >
+    <Loader className="w-8 h-8 animate-spin text-accent-aqua motion-reduce:animate-none" aria-hidden="true" />
     <span className="sr-only">Loading…</span>
-    <div className="skeleton-shimmer h-[200px] m-6 rounded-lg" />
   </div>
 );
 
