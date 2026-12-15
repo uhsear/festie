@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, FlatList, Alert } from 'react-native';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { View, Text, FlatList, Alert, AccessibilityInfo, BackHandler } from 'react-native';
+import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { lineupImportApi } from '@festie/shared/services';
+import { lineupImportApi, mapErrorToUserMessage } from '@festie/shared/services';
 import {
   LINEUP_IMPORT_FIELDS,
   LINEUP_IMPORT_LIMITS,
   LINEUP_SAMPLE_CSV,
   buildResultCsv,
+  columnLetter,
   defaultMapping,
   defaultUpdateExisting,
   groupPlanRows,
   importBlocked,
+  lineupAudienceSummary,
+  announcementEmailNote,
   looksLikeHeader,
   mappingProblems,
   parseLineupTable,
@@ -24,6 +27,7 @@ import {
   withArtistChoice,
   updateOffBanner,
   LINEUP_STATUS_LABEL,
+  type LineupAnnouncementCount,
   type LineupColumnMapping,
   type LineupGroupKey,
   type LineupImportCommitResult,
@@ -81,7 +85,6 @@ const RULES = [
 ];
 
 const NOT_MAPPED = '-1';
-const columnLetter = (i: number) => String.fromCharCode(65 + (i % 26));
 const FIELD_LABEL: Record<string, string> = {
   artist: 'Artist',
   day: 'Day',
@@ -92,7 +95,20 @@ const FIELD_LABEL: Record<string, string> = {
   link: 'Link',
 };
 const dateTime = (iso: string) => new Date(iso).toLocaleString();
-const errMessage = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
+const errMessage = (err: unknown, fallback: string) => mapErrorToUserMessage(err, fallback);
+// The server limit counts bytes, so multi-byte text is measured as the server sees it.
+const byteLength = (text: string) => new TextEncoder().encode(text).length;
+const STEP_NUMBER: Record<Step, number> = { source: 1, map: 2, preview: 3, result: 4 };
+const STEP_NAME: Record<Step, string> = { source: 'paste your data', map: 'match columns', preview: 'preview', result: 'result' };
+const MISSING_INLINE = 5;
+
+interface LeaveGuardNavigation {
+  addListener: (
+    type: 'beforeRemove',
+    listener: (e: { preventDefault: () => void; data: { action: unknown } }) => void,
+  ) => () => void;
+  dispatch: (action: never) => void;
+}
 
 export default function LineupImportScreen() {
   const t = useTokens();
@@ -133,7 +149,11 @@ export default function LineupImportScreen() {
 
   const [festivalName, setFestivalName] = useState('');
   const [history, setHistory] = useState<LineupImportHistoryItem[]>([]);
-  const [recipients, setRecipients] = useState<number | null>(null);
+  const [announceCount, setAnnounceCount] = useState<LineupAnnouncementCount | null>(null);
+  const recipients = announceCount?.recipients ?? null;
+  const [historyState, setHistoryState] = useState<'loading' | 'error' | 'ready'>('loading');
+  const [showAllMissing, setShowAllMissing] = useState(false);
+  const [discardVisible, setDiscardVisible] = useState(false);
   const [undoTarget, setUndoTarget] = useState<LineupImportHistoryItem | null>(null);
   const [announceVisible, setAnnounceVisible] = useState(false);
   const [undoKept, setUndoKept] = useState<LineupImportUndoResult['kept']>([]);
@@ -154,20 +174,71 @@ export default function LineupImportScreen() {
 
   const loadSide = useCallback(async () => {
     if (!festivalId) return;
+    setHistoryState('loading');
     try {
       const [h, a] = await Promise.all([lineupImportApi.history(festivalId), lineupImportApi.announcement(festivalId)]);
       setHistory(h.imports);
       setFestivalName(h.festivalName || a.festivalName);
-      setRecipients(a.recipients);
-    } catch (err: unknown) {
-      say(errMessage(err, 'Could not load import history.'), true);
+      setAnnounceCount(a);
+      setHistoryState('ready');
+    } catch {
+      setHistoryState('error');
     }
-  }, [festivalId, say]);
+  }, [festivalId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads history once the admin check passes
     if (isAdmin) void loadSide();
   }, [isAdmin, loadSide]);
+
+  // Leaving mid-import drops the pasted text, the mapping and the preview, so ask first. Android Back steps
+  // back through the screen's own steps before it leaves; the header back and the iOS swipe reach beforeRemove.
+  // beforeRemove is a documented React Navigation event that expo-router's useNavigation types leave out.
+  const navigation = useNavigation() as unknown as LeaveGuardNavigation;
+  const allowLeave = useRef(false);
+  const blockedAction = useRef<unknown>(null);
+  const hasWorkRef = useRef(false);
+  useEffect(() => {
+    hasWorkRef.current = step === 'map' || step === 'preview' || (step === 'source' && importText.trim().length > 0);
+  }, [step, importText]);
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (e) => {
+        if (allowLeave.current || !hasWorkRef.current) return;
+        e.preventDefault();
+        blockedAction.current = e.data.action;
+        setDiscardVisible(true);
+      }),
+    [navigation],
+  );
+  const discardAndLeave = useCallback(() => {
+    setDiscardVisible(false);
+    allowLeave.current = true;
+    const action = blockedAction.current;
+    blockedAction.current = null;
+    if (action) navigation.dispatch(action as never);
+    else goBack();
+  }, [navigation, goBack]);
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (step === 'map') setStep('source');
+        else if (step === 'preview') setStep(listMode ? 'source' : 'map');
+        else return false;
+        return true;
+      });
+      return () => subscription.remove();
+    }, [step, listMode]),
+  );
+
+  // A new step starts at the top and is spoken, so the admin does not land halfway down it.
+  const announcedStep = useRef<Step>('source');
+  useEffect(() => {
+    if (announcedStep.current === step) return;
+    announcedStep.current = step;
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    AccessibilityInfo.announceForAccessibility(`Step ${STEP_NUMBER[step]} of 4, ${STEP_NAME[step]}`);
+  }, [step, listRef]);
 
   const request = useCallback(
     (rows: LineupImportRow[], update: boolean, create: boolean, move: boolean) => ({
@@ -204,8 +275,7 @@ export default function LineupImportScreen() {
   );
 
   const handleNext = useCallback(() => {
-    // UTF-16 length is a close lower bound on bytes; the server enforces the real body limit.
-    if (importText.length > LINEUP_IMPORT_LIMITS.maxBytes) {
+    if (byteLength(importText) > LINEUP_IMPORT_LIMITS.maxBytes) {
       say('This is larger than 200 KB. Split it and import it in parts.', true);
       return;
     }
@@ -254,7 +324,7 @@ export default function LineupImportScreen() {
 
   // A pasted list of names has no columns to match: each line becomes an announced name.
   const handleCheckList = useCallback(() => {
-    if (importText.length > LINEUP_IMPORT_LIMITS.maxBytes) {
+    if (byteLength(importText) > LINEUP_IMPORT_LIMITS.maxBytes) {
       say('This is larger than 200 KB. Split it and import it in parts.', true);
       return;
     }
@@ -671,11 +741,20 @@ export default function LineupImportScreen() {
               <Text style={styles.helpNote}>
                 {plan.missingFromFile.length} sets in this festival are not in your file. They stay as they are.
               </Text>
-              {plan.missingFromFile.map((m) => (
+              {(showAllMissing ? plan.missingFromFile : plan.missingFromFile.slice(0, MISSING_INLINE)).map((m) => (
                 <Text key={m.setId} style={styles.helpNote}>
                   • {m.artist} ({m.dayLabel})
                 </Text>
               ))}
+              {plan.missingFromFile.length > MISSING_INLINE ? (
+                <Button
+                  label={showAllMissing ? 'Show fewer' : `Show all ${plan.missingFromFile.length}`}
+                  size="sm"
+                  variant="ghost"
+                  accessibilityState={{ expanded: showAllMissing }}
+                  onPress={() => setShowAllMissing((v) => !v)}
+                />
+              ) : null}
             </View>
           ) : null}
           <View style={styles.chipRow}>
@@ -781,7 +860,14 @@ export default function LineupImportScreen() {
   const footer = (
     <View style={styles.footer}>
       <SectionLabel>Import history</SectionLabel>
-      {history.length === 0 ? <Text style={styles.helpNote}>No imports yet.</Text> : null}
+      {historyState === 'loading' ? <Text style={styles.helpNote}>Loading import history…</Text> : null}
+      {historyState === 'error' ? (
+        <View style={styles.card}>
+          <Text style={styles.errorLine}>Could not load import history.</Text>
+          <Button label="Retry" size="sm" variant="secondary" onPress={() => void loadSide()} />
+        </View>
+      ) : null}
+      {historyState === 'ready' && history.length === 0 ? <Text style={styles.helpNote}>No imports yet.</Text> : null}
       {history.map((h) => (
         <View key={h.id} style={styles.card}>
           <Text style={styles.previewArtist}>
@@ -818,17 +904,21 @@ export default function LineupImportScreen() {
 
       <SectionLabel>Announce lineup</SectionLabel>
       <Text style={styles.helpNote}>
-        Send a push and an email to people who went to an earlier edition of {festivalName || 'this festival'}. Editions
-        match when the name is the same apart from the year.
+        Send a push and an inbox alert to people who follow {festivalName || 'this festival'} or went to an earlier
+        edition. Followers also get an email. Editions match when the name is the same apart from the year.
       </Text>
+      {announceCount ? <Text style={styles.helpNote}>{lineupAudienceSummary(announceCount)}</Text> : null}
+      {announceCount && announcementEmailNote(announceCount) ? (
+        <Text style={styles.helpNote}>{announcementEmailNote(announceCount)}</Text>
+      ) : null}
       <Button
         label={`Announce to ${recipients ?? 0} people`}
         icon="megaphone-outline"
         variant="secondary"
-        disabled={!recipients || working}
+        disabled={historyState !== 'ready' || !recipients || working}
         onPress={() => setAnnounceVisible(true)}
       />
-      {recipients === 0 ? <Text style={styles.helpNote}>No one to notify right now.</Text> : null}
+      {historyState === 'ready' && recipients === 0 ? <Text style={styles.helpNote}>No one to notify right now.</Text> : null}
     </View>
   );
 
@@ -869,12 +959,31 @@ export default function LineupImportScreen() {
             );
           }
           const isError = item.status === 'error';
+          const hasChoice = (item.resolutions ?? []).some((x) => x.outcome === 'needs_choice' || x.outcome === 'did_you_mean');
+          // A card with inputs or buttons keeps them separate for the screen reader; a read-only card reads as one.
+          const summary = [
+            item.artists.join(' b2b ') || `Row ${item.row}`,
+            LINEUP_STATUS_LABEL[item.status],
+            `Row ${item.row}`,
+            item.stageName ?? 'No stage',
+            item.dayLabel ?? (item.target === 'announced' ? 'Announced' : 'No day'),
+            item.startTime ? `${item.startTime}${item.endTime ? ` to ${item.endTime}` : ''}` : '',
+            ...item.changes,
+            ...item.warnings,
+            ...item.errors.map((e) => e.message),
+          ]
+            .filter(Boolean)
+            .join('. ');
           const source = importRows.find((r) => r.row === item.row);
           const errorFields = [
             ...new Set(item.errors.filter((e) => e.code !== 'needs_choice').map((e) => e.field)),
           ].filter((f): f is Exclude<typeof f, 'row'> => f !== 'row');
           return (
-            <View style={[styles.card, isError && styles.errorCard, styles.previewSpacer]}>
+            <View
+              style={[styles.card, isError && styles.errorCard, styles.previewSpacer]}
+              accessible={!isError && !hasChoice}
+              accessibilityLabel={!isError && !hasChoice ? summary : undefined}
+            >
               <View style={styles.previewRow}>
                 <Text style={styles.previewArtist}>
                   {item.artists.join(' b2b ') || `Row ${item.row}`}
@@ -945,6 +1054,7 @@ export default function LineupImportScreen() {
                     <LabeledTextInput
                       key={field}
                       label={FIELD_LABEL[field] ?? field}
+                      accessibilityLabel={`${FIELD_LABEL[field] ?? field} for row ${item.row}`}
                       value={source[field] ?? ''}
                       onChangeText={(v) => editRow(item.row, field, v)}
                       autoCapitalize="none"
@@ -986,10 +1096,23 @@ export default function LineupImportScreen() {
       <ConfirmDialog
         visible={announceVisible}
         title="Announce the lineup?"
-        message={`This sends one push and one email to ${recipients ?? 0} people. Each person gets it once for this festival.`}
+        message={`This sends a push and an inbox alert to ${recipients ?? 0} people. Followers also get an email. Each person gets it once for this festival.`}
         confirmLabel="Announce"
         onConfirm={() => void handleAnnounce()}
         onCancel={() => setAnnounceVisible(false)}
+      />
+
+      <ConfirmDialog
+        visible={discardVisible}
+        title="Discard this import?"
+        message="Leaving now drops the pasted data, the column match and the preview."
+        confirmLabel="Discard"
+        destructive
+        onConfirm={discardAndLeave}
+        onCancel={() => {
+          blockedAction.current = null;
+          setDiscardVisible(false);
+        }}
       />
 
       <Stack.Screen options={{ headerShown: true, title: 'Import lineup' }} />

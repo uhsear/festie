@@ -10,6 +10,7 @@ import {
   mappingProblems,
   toImportRows,
   planSummary,
+  columnLetter,
   defaultUpdateExisting,
   updateOffBanner,
   buildResultCsv,
@@ -432,5 +433,11 @@ describe('lineupAudienceSummary', () => {
 describe('LINEUP_STATUS_LABEL', () => {
   it('words every row status', () => {
     expect(LINEUP_STATUS_LABEL).toEqual({ new: 'New', changed: 'Will change', unchanged: 'Unchanged', error: 'Error' });
+  });
+});
+
+describe('columnLetter', () => {
+  it('runs A..Z then AA, AB so a wide sheet never repeats a letter', () => {
+    expect([0, 25, 26, 27, 51, 52, 701, 702].map(columnLetter)).toEqual(['A', 'Z', 'AA', 'AB', 'AZ', 'BA', 'ZZ', 'AAA']);
   });
 });

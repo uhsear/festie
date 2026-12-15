@@ -22,6 +22,8 @@ export default function MapBasemapPanel({ url, attribution, onChange }: MapBasem
         type="text"
         inputMode="url"
         aria-label="Offline map file"
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={invalid ? 'basemap-error' : undefined}
         placeholder="/tiles/fest-2026.pmtiles"
         value={url}
         onChange={(e) => onChange(e.target.value, attribution)}
@@ -29,7 +31,7 @@ export default function MapBasemapPanel({ url, attribution, onChange }: MapBasem
         className={inputClass}
       />
       {invalid && (
-        <p className="text-xs text-[var(--color-text-danger)]" role="alert">
+        <p id="basemap-error" className="text-xs text-[var(--color-text-danger)]" role="alert">
           Use an https link or a /tiles/&lt;name&gt;.pmtiles path. Fix it or clear the field to save the map.
         </p>
       )}

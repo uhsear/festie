@@ -537,3 +537,14 @@ export function buildLineupCsv(festival: LineupExportFestival): string {
   // A spreadsheet runs a cell that starts with = + - or @ as a formula, so those cells get an apostrophe.
   return Papa.unparse({ fields: ['set_id', 'day', 'stage', 'artist', 'start', 'end'], data: [...setRows, ...entryRows] }, { escapeFormulae: true });
 }
+
+/** Spreadsheet column name for a zero-based index: 0 is A, 25 is Z, 26 is AA. */
+export function columnLetter(index: number): string {
+  let n = index;
+  let letter = '';
+  do {
+    letter = String.fromCharCode(65 + (n % 26)) + letter;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return letter;
+}

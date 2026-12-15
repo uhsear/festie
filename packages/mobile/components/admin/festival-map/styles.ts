@@ -8,12 +8,29 @@ export const useStyles = makeStyles((t) => ({
   flex: {
     flex: 1,
   },
+  // A share of the screen, so a short phone or landscape keeps room for the cards below the map.
   mapWrap: {
-    height: 300,
+    height: '38%',
+    minHeight: 200,
+    maxHeight: 360,
     width: '100%',
   },
   mapWrapCompact: {
     height: 100,
+    minHeight: 100,
+  },
+  mapToggle: {
+    minHeight: 44,
+    paddingHorizontal: t.spacing[4],
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[2],
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.border.default,
+  },
+  mapToggleText: {
+    ...typeStyle('label'),
+    color: t.colors.text.secondary,
   },
   armedBanner: {
     position: 'absolute',
@@ -232,7 +249,7 @@ export const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[2],
     borderRadius: t.radii.default,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.input,
     backgroundColor: t.colors.bg.primary,
   },
   moveBtn: {
@@ -268,6 +285,11 @@ export const useStyles = makeStyles((t) => ({
     flex: 1,
   },
   // Actions --------------------------------------------------------------------
+  formOk: {
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
+    paddingHorizontal: t.spacing[1],
+  },
   formError: {
     ...typeStyle('caption'),
     color: t.colors.text.danger,

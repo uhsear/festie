@@ -1,6 +1,7 @@
 import { ZONE_PALETTE, type extractZones } from '@festie/shared/utils';
 import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
+import MapCoordinateField from './MapCoordinateField';
 import MapNameInput from './MapNameInput';
 import type { ArmedTarget, Vertex } from './festivalMapEditorTypes';
 
@@ -21,6 +22,7 @@ interface MapZonesPanelProps {
   onRename: (id: string, label: string) => void;
   onArmMove: (id: string) => void;
   onRemove: (id: string) => void;
+  onApplyCoordinate: (coord: { latitude: number; longitude: number }) => void;
 }
 
 export default function MapZonesPanel({
@@ -40,12 +42,13 @@ export default function MapZonesPanel({
   onRename,
   onArmMove,
   onRemove,
+  onApplyCoordinate,
 }: MapZonesPanelProps) {
   return (
   <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4 space-y-3">
     <h3 className="type-label text-text-primary">Zones</h3>
     <p className="text-xs text-text-muted">
-      Pick a color, name the area, then click the map to drop points. Finish with 3 or more. {zoneTotal}{' '}
+      Pick a color, name the area, then tap or click the map, or type coordinates, to drop points. Finish with 3 or more. {zoneTotal}{' '}
       drawn.
     </p>
 
@@ -127,35 +130,44 @@ export default function MapZonesPanel({
         Draw a zone
       </button>
     )}
+    {drawing && <MapCoordinateField label="Add point by coordinates" onApply={onApplyCoordinate} />}
 
     {/* Placed zones list */}
     {placedZones.length > 0 && (
       <div className="space-y-2 border-t border-glass-border pt-3">
-        {placedZones.map((z) => (
-          <div key={z.id} className="flex flex-wrap items-center gap-2">
+        {placedZones.map((z) => {
+          const zoneName = z.label.trim() || 'zone';
+          const moving = armed?.kind === 'move-zone' && armed.id === z.id;
+          return (
+          <div key={z.id} className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span
               className="w-5 h-5 rounded-full border border-border-input shrink-0"
               style={{ backgroundColor: z.color }}
               aria-hidden="true"
             />
-            <MapNameInput label={z.label || 'zone'} value={z.label} onCommit={(v) => onRename(z.id, v)} />
+            <MapNameInput label={zoneName} value={z.label} onCommit={(v) => onRename(z.id, v)} />
             <Button
               variant="secondary"
               size="sm"
-              aria-pressed={armed?.kind === 'move-zone' && armed.id === z.id}
+              aria-pressed={moving}
+              aria-label={`${moving ? 'Cancel moving' : 'Move'} ${zoneName}`}
               onClick={() => onArmMove(z.id)}
             >
-              {armed?.kind === 'move-zone' && armed.id === z.id ? 'Cancel' : 'Move'}
+              {moving ? 'Cancel' : 'Move'}
             </Button>
             <button
               onClick={() => onRemove(z.id)}
               className="px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors text-xs"
-              aria-label={`Remove ${z.label || 'zone'}`}
+              aria-label={`Remove ${zoneName}`}
             >
               Remove
             </button>
           </div>
-        ))}
+          {moving && <MapCoordinateField label={`Move ${zoneName} by coordinates`} onApply={onApplyCoordinate} />}
+          </div>
+          );
+        })}
       </div>
     )}
   </div>

@@ -6,11 +6,13 @@ import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
 import { useTokens } from '../../../hooks/useTokens';
 import type { Dispatch, SetStateAction } from 'react';
+import CoordinateField from './CoordinateField';
 import NameInput from './NameInput';
 import { useStyles } from './styles';
 import type { ArmedTarget, Vertex } from './types';
 
 interface ZonesSectionProps {
+  applyCoordinate: (coord: { latitude: number; longitude: number }) => void;
   armMoveZone: (zoneId: string) => void;
   armed: ArmedTarget;
   cancelZone: () => void;
@@ -29,7 +31,10 @@ interface ZonesSectionProps {
   zoneLabel: string;
 }
 
+const zoneName = (z: MapZone) => z.label.trim() || 'zone';
+
 export default function ZonesSection({
+  applyCoordinate,
   armMoveZone,
   armed,
   cancelZone,
@@ -54,7 +59,7 @@ export default function ZonesSection({
       <SectionLabel>Zones</SectionLabel>
       <View style={styles.card}>
         <Text style={styles.emptyHint}>
-          Pick a color, name the area, then tap the map to drop points. Finish with 3 or more.{' '}
+          Pick a color, name the area, then tap the map or type coordinates to drop points. Finish with 3 or more.{' '}
           {zoneCount(mapConfig)} drawn.
         </Text>
         <LabeledTextInput
@@ -136,36 +141,41 @@ export default function ZonesSection({
             <Text style={styles.armBtnText}>Draw a zone</Text>
           </TouchableOpacity>
         )}
+        {isDrawingZone ? <CoordinateField label="Add point by coordinates" onApply={applyCoordinate} /> : null}
 
         {placedZones.length > 0 ? (
           <View style={styles.placedList}>
-            {placedZones.map((z) => (
-              <View key={z.id} style={styles.placedRow}>
+            {placedZones.map((z) => {
+              const moving = armed?.kind === 'move-zone' && armed.id === z.id;
+              return (
+              <View key={z.id}>
+              <View style={styles.placedRow}>
                 <View style={[styles.zoneSwatch, { backgroundColor: z.color }]} />
-                <NameInput label={z.label || 'zone'} value={z.label} onCommit={(v) => renameZoneById(z.id, v)} />
+                <NameInput label={zoneName(z)} value={z.label} onCommit={(v) => renameZoneById(z.id, v)} />
                 <TouchableOpacity
                   onPress={() => armMoveZone(z.id)}
                   style={styles.moveBtn}
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityState={{ selected: armed?.kind === 'move-zone' && armed.id === z.id }}
-                  accessibilityLabel={`Move ${z.label || 'zone'}`}
+                  accessibilityLabel={`${moving ? 'Cancel moving' : 'Move'} ${zoneName(z)}`}
                 >
-                  <Text style={styles.armBtnText}>
-                    {armed?.kind === 'move-zone' && armed.id === z.id ? 'Cancel' : 'Move'}
-                  </Text>
+                  <Text style={styles.armBtnText}>{moving ? 'Cancel' : 'Move'}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => removeZoneById(z.id)}
                   style={styles.miniBtn}
                   activeOpacity={0.7}
                   accessibilityRole="button"
-                  accessibilityLabel={`Remove ${z.label || 'zone'}`}
+                  accessibilityLabel={`Remove ${zoneName(z)}`}
                 >
                   <Ionicons name="close" size={t.iconSize.sm} color={t.colors.accent.coral} />
                 </TouchableOpacity>
               </View>
-            ))}
+              {moving ? <CoordinateField label={`Move ${zoneName(z)} by coordinates`} onApply={applyCoordinate} /> : null}
+              </View>
+              );
+            })}
           </View>
         ) : null}
       </View>

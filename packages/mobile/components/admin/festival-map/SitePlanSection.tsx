@@ -4,6 +4,7 @@ import { isHttpsUrl, SITEPLAN_CORNER_COUNT, type MapSiteplan } from '@festie/sha
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
 import { useTokens } from '../../../hooks/useTokens';
+import CoordinateField from './CoordinateField';
 import { useStyles } from './styles';
 import type { Vertex } from './types';
 
@@ -14,6 +15,7 @@ import type { Vertex } from './types';
 const SITEPLAN_OPACITY_PRESETS = [0.3, 0.45, 0.6, 0.75, 0.9] as const;
 
 interface SitePlanSectionProps {
+  applyCoordinate: (coord: { latitude: number; longitude: number }) => void;
   applySiteplanCorners: () => void;
   cancelSiteplanCorners: () => void;
   committedSiteplan: MapSiteplan | null;
@@ -32,6 +34,7 @@ interface SitePlanSectionProps {
 }
 
 export default function SitePlanSection({
+  applyCoordinate,
   applySiteplanCorners,
   cancelSiteplanCorners,
   committedSiteplan,
@@ -55,7 +58,7 @@ export default function SitePlanSection({
       <SectionLabel>Site plan overlay</SectionLabel>
       <View style={styles.card}>
         <Text style={styles.emptyHint}>
-          Upload the organiser's site-plan image (PNG, JPEG or WebP, up to 10 MB), or paste an https link. Then mark
+          Upload the organizer’s site-plan image (PNG, JPEG or WebP, up to 10 MB), or paste an https link. Then mark
           the four corners: top-left, top-right, bottom-right, bottom-left. Got a PDF? Save the page as a PNG first.
         </Text>
         <TouchableOpacity
@@ -138,6 +141,9 @@ export default function SitePlanSection({
             <Text style={styles.armBtnText}>{committedSiteplan ? 'Re-place corners' : 'Set corners'}</Text>
           </TouchableOpacity>
         )}
+        {isPlacingSiteplan && draftCorners.length < SITEPLAN_CORNER_COUNT ? (
+          <CoordinateField label="Add corner by coordinates" onApply={applyCoordinate} />
+        ) : null}
 
         {/* Opacity presets — only meaningful once an overlay is committed. */}
         {committedSiteplan ? (

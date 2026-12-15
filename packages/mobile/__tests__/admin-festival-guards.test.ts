@@ -32,11 +32,34 @@ describe('admin festival screens', () => {
     const src = read('app/admin/festival-map.tsx');
     expect(src).not.toContain('err instanceof Error ? err.message');
     expect(src).toContain('mapErrorToUserMessage(err, "Couldn\'t save the map. Try again.")');
-    expect(src).toContain("Alert.alert('Map saved')");
+    expect(src).not.toContain('Alert.alert');
+    expect(src).toContain("text: 'Map saved.'");
   });
 
   it('artist-suggestions shows a refresh-failed row when the list already has rows', () => {
     const src = read('app/admin/artist-suggestions.tsx');
     expect(src).toContain("Couldn't refresh the list.");
+  });
+});
+
+describe('lineup import and map editor review fixes', () => {
+  it('lineup-import maps errors, shares columnLetter and guards leaving mid-import', () => {
+    const src = read('app/admin/lineup-import.tsx');
+    expect(src).not.toContain('err instanceof Error ? err.message');
+    expect(src).toContain('mapErrorToUserMessage');
+    expect(src).not.toContain('const columnLetter');
+    expect(src).toContain("addListener('beforeRemove'");
+    expect(src).toContain('hardwareBackPress');
+    expect(src).toContain('new TextEncoder().encode(text).length');
+    expect(src).toContain('announceForAccessibility');
+  });
+
+  it('festival-map sizes the map by screen share and types coordinates for every placement', () => {
+    expect(read('components/admin/festival-map/styles.ts')).toContain("height: '38%'");
+    expect(read('components/admin/festival-map/styles.ts')).toContain('borderColor: t.colors.border.input');
+    expect(read('components/admin/festival-map/ZonesSection.tsx')).toContain('Add point by coordinates');
+    expect(read('components/admin/festival-map/AmenitiesSection.tsx')).toContain('Place by coordinates');
+    expect(read('components/admin/festival-map/SitePlanSection.tsx')).toContain('Add corner by coordinates');
+    expect(read('components/admin/festival-map/SitePlanSection.tsx')).not.toContain('organiser');
   });
 });
