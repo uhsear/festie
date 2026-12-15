@@ -43,6 +43,14 @@ describe('WrapCarousel', () => {
     expect(screen.getAllByRole('button', { name: /, card \d of 3$/ })[0]!.getAttribute('aria-current')).toBe('true');
   });
 
+  it('does not crash when the card list shrinks under the current card', () => {
+    const { rerender } = render(<WrapCarousel cards={cards} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    rerender(<WrapCarousel cards={cards.slice(0, 2)} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />);
+    expect(screen.getByText('Card 2 of 2, Your top sets')).toBeInTheDocument();
+  });
+
   it('announces the current card and keeps focus on a nav button that reaches its end', () => {
     render(<WrapCarousel cards={cards} festivalName="Coachella" byline={null} sharing={false} onShare={vi.fn()} />);
     expect(screen.getByText('Card 1 of 3, Your plan')).toHaveAttribute('aria-live', 'polite');

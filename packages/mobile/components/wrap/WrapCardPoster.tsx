@@ -38,11 +38,8 @@ export default function WrapCardPoster({ card, festivalName, byline }: Props) {
               <Text allowFontScaling={false} style={s.secondary} numberOfLines={1}>{row.secondary}</Text>
             ) : null}
           </View>
-          {row.badge ? (
-            <Text allowFontScaling={false} style={s.badge}>{row.badge}</Text>
-          ) : row.rating ? (
-            <Ionicons name={RATING_IONICON[row.rating] ?? 'trophy'} size={F.statValue} color={C.accent} />
-          ) : null}
+          {row.rating ? <Ionicons name={RATING_IONICON[row.rating] ?? 'trophy'} size={F.statValue} color={C.accent} /> : null}
+          {row.badge ? <Text allowFontScaling={false} style={s.badge}>{row.badge}</Text> : null}
         </View>
       ))}
       {card.quote ? (
@@ -77,7 +74,7 @@ const s = StyleSheet.create({
   quote: { ...posterFont(400), fontStyle: 'italic', fontSize: F.quote, color: C.text, textAlign: 'left' },
   quoteBy: { ...posterFont(400), fontSize: F.secondary, color: C.secondary, marginTop: 16 },
   stats: { marginTop: 32, flexDirection: 'row', gap: 18 },
-  statCell: { flex: 1, borderRadius: 20, borderWidth: 1, borderColor: C.rule, backgroundColor: C.tile, paddingVertical: 28, alignItems: 'center' },
+  statCell: { flex: 1, borderRadius: 24, borderWidth: 1, borderColor: C.rule, backgroundColor: C.tile, paddingVertical: 28, alignItems: 'center' },
   statValue: { ...posterFont(POSTER.weight), fontSize: F.statValue, color: C.accent, lineHeight: 64 },
   statLabel: { ...posterFont(400), fontSize: F.statLabel, color: C.secondary, marginTop: 8, letterSpacing: 2 },
 });

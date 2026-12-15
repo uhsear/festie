@@ -36,7 +36,7 @@ describe('crewPosterContent', () => {
     const c = crewPosterContent(wrap(), { showMoney: false });
     const strings = JSON.stringify([c.spotlight, c.stats, c.seenTogether.map((s) => s.artist)]);
     expect(strings).not.toMatch(/[$€£]|\d\.\d/);
-    expect(c.spotlight).toEqual({ label: 'Crew favorite', value: 'Artist 0', sub: '3 of you loved it' });
+    expect(c.spotlight).toEqual({ label: 'Crew top set', value: 'Artist 0', sub: '3 of you rated it highly' });
     expect(c.stats.map((s) => s.label)).toEqual(['Crew', 'Seen together']);
     expect(c.seenTogether.map((s) => s.setId)).toEqual(['s1', 's2', 's3']);
   });
@@ -45,13 +45,14 @@ describe('crewPosterContent', () => {
     const unnamed = wrap({ setsSeenTogether: [{ setId: 'x', artist: null, count: 2 }] });
     expect(crewPosterContent(unnamed, { showMoney: false }).spotlight.value).toBe('A set you all loved');
     expect(crewPosterContent(wrap({ setsSeenTogether: [] }), { showMoney: false }).spotlight).toEqual({
-      label: 'Crew favorite',
+      label: 'Crew top set',
       value: 'Rate sets together to find yours',
     });
   });
 
-  it('words the loved-it count once, in US spelling', () => {
-    expect(lovedByLabel(3)).toBe('3 of you loved it');
+  it('words the top-rated count once, in US spelling', () => {
+    expect(lovedByLabel(3)).toBe('3 of you rated it highly');
+    expect(lovedByLabel(1)).toBe('One of you rated it highly');
     const c = crewPosterContent(wrap(), { showMoney: false });
     expect(JSON.stringify(c)).not.toMatch(/favourite/i);
   });

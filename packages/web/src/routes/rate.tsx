@@ -64,11 +64,15 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   const reduceMotion = useReducedMotion();
   const [queue, setQueue] = useState<WrapPlannedSet[] | null>(null);
   const [index, setIndex] = useState(0);
-  const [seenId, setSeenId] = useState<string | null>(null);
+  // Per set, so Back to a set already marked shows its saved state and rating buttons.
+  const [seen, setSeen] = useState<Record<string, boolean>>({});
+  const [status, setStatus] = useState('');
   const [anyRated, setAnyRated] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const artistRef = useRef<HTMLHeadingElement>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
+  const ratingRef = useRef<HTMLDivElement>(null);
+  const focusRating = useRef(false);
   const userId = useAuthStore((s) => s.user?.id);
   const { toastError } = useToast();
   const { getStageColor } = useFestival();
@@ -112,8 +116,17 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   // The rating buttons the user just pressed unmount on advance, so move focus to the new artist,
   // or to the heading of the finished view when the queue has ended.
   useEffect(() => {
+    setStatus('');
     if (index > 0) (artistRef.current ?? doneRef.current)?.focus();
   }, [index]);
+
+  // Pressing Saw it mounts the rating group; move focus into it so the new step is announced.
+  const sawCurrent = !!queue && seen[queue[index]?.setId ?? ''] === true;
+  useEffect(() => {
+    if (!sawCurrent || !focusRating.current) return;
+    focusRating.current = false;
+    ratingRef.current?.querySelector('button')?.focus();
+  }, [sawCurrent]);
 
   const mark = useCallback(
     (setId: string, caught: boolean) => {
@@ -218,8 +231,11 @@ function RateFlow({ festivalId }: { festivalId: string }) {
       <Link to="/caught" search={{ festival: festivalId }} className={listLinkClass}>
         See the full list
       </Link>
-      <p className="text-xs text-text-secondary mt-1" aria-live="polite">
+      <p className="text-xs text-text-secondary mt-1">
         {index + 1} of {queue.length}
+      </p>
+      <p className="sr-only" role="status">
+        {status}
       </p>
       <div
         role="progressbar"
@@ -227,6 +243,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
         aria-valuemin={1}
         aria-valuemax={queue.length}
         aria-valuenow={index + 1}
+        aria-valuetext={`${index + 1} of ${queue.length}`}
         className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border"
       >
         <div
@@ -245,17 +262,18 @@ function RateFlow({ festivalId }: { festivalId: string }) {
         {meta && <div className="mt-1 text-sm text-text-secondary">{meta}</div>}
         <div className="mt-5 flex justify-center">
           <SeenToggle
-            value={seenId === set.setId ? true : null}
+            value={seen[set.setId] ?? null}
             onChange={(saw) => {
               mark(set.setId, saw);
-              if (saw) setSeenId(set.setId);
-              else advance();
+              if (saw) focusRating.current = true;
+              setSeen((prev) => ({ ...prev, [set.setId]: saw }));
+              if (!saw) advance();
             }}
           />
         </div>
-        {seenId === set.setId && (
+        {seen[set.setId] === true && (
           // Capture phase: a click that clears the rating must cancel the pending advance before it fires.
-          <div className="mt-4" onClickCapture={() => timer.current && clearTimeout(timer.current)}>
+          <div ref={ratingRef} className="mt-4" onClickCapture={() => timer.current && clearTimeout(timer.current)}>
             <RatingButtons
               key={set.setId}
               setId={set.setId}
@@ -263,6 +281,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
               showMemory={false}
               onRated={() => {
                 setAnyRated(true);
+                setStatus('Saved, next set');
                 mark(set.setId, true);
                 next();
               }}
@@ -270,13 +289,13 @@ function RateFlow({ festivalId }: { festivalId: string }) {
           </div>
         )}
       </div>
-      <div className="mt-4 flex justify-center gap-2">
+      <div className="mt-4 flex justify-between gap-2">
         {index > 0 && (
-          <Button type="button" variant="ghost" onClick={back} className="border-border">
+          <Button type="button" variant="ghost" onClick={back} className="min-h-11 border-border">
             Back
           </Button>
         )}
-        <Button type="button" variant="ghost" onClick={advance} className="border-border">
+        <Button type="button" variant="ghost" onClick={advance} className="ml-auto min-h-11 border-border">
           Skip
         </Button>
       </div>

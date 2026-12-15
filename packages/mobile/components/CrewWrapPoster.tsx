@@ -46,7 +46,7 @@ export default function CrewWrapPoster({ crewName, festivalName, wrap, showMoney
         </Text>
         {topOverlap ? (
           <Text allowFontScaling={false} style={s.superSub} numberOfLines={1}>
-            {`${topOverlap.shared} shared favorite${topOverlap.shared === 1 ? '' : 's'}` +
+            {`${topOverlap.shared} shared pick${topOverlap.shared === 1 ? '' : 's'}` +
               (topOverlap.sharedSets.length ? ` · ${topOverlap.sharedSets.slice(0, 3).join(', ')}` : '')}
           </Text>
         ) : null}

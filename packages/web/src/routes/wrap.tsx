@@ -23,7 +23,6 @@ import GuestTeaser from '../components/features/GuestTeaser';
 import EmptyState from '../components/ui/EmptyState';
 import FestivalLoadError from '../components/features/FestivalLoadError';
 import { Card } from '../components/ui/Card';
-import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import { loadErrorMessage } from '../components/crew/loadErrorMessage';
 import WrapSkeleton from '../components/ui/skeletons/WrapSkeleton';
 import Button from '../components/ui/Button';
@@ -75,6 +74,7 @@ function WrapPageInner() {
   const [sharing, setSharing] = useState(false);
   const [tab, setTab] = useState<'me' | 'crew'>('me');
   const [showAllRated, setShowAllRated] = useState(false);
+  const ratedHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const festivalId = useRouteFestivalId(search.festival);
   const loadState = useFestivalStore((s) => festivalLoadState(s));
@@ -273,23 +273,34 @@ function WrapPageInner() {
         {/* Full list */}
         {allSorted.length > 0 && (
           <section>
-            <h2 className="text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3">
+            <h2 ref={ratedHeadingRef} className="text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3 scroll-mt-4">
               Everything you rated
             </h2>
-            <div className="rounded-lg bg-bg-card border border-border p-4">
+            <ul id="wrap-rated-list" className="list-none m-0 rounded-lg bg-bg-card border border-border p-4">
               {(showAllRated ? allSorted : allSorted.slice(0, RATED_PREVIEW_ROWS)).map((s) => (
-                <div
+                <li
                   key={s.setId}
                   className="flex items-center gap-3 py-2 border-b border-border last:border-b-0 first:pt-0 last:pb-0"
                 >
                   <RatingTag rating={s.rating} compact />
                   <span className="flex-1 min-w-0 text-sm text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2"><ArtistNameButton name={artistOf(s)} /></span>
                   {s.stageName && <span className="max-w-[40%] shrink-0 truncate text-xs text-text-muted">{s.stageName}</span>}
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
             {allSorted.length > RATED_PREVIEW_ROWS && (
-              <Button variant="secondary" fullWidth className="mt-3 min-h-[44px]" onClick={() => setShowAllRated((v) => !v)}>
+              <Button
+                variant="secondary"
+                fullWidth
+                className="mt-3 min-h-[44px]"
+                aria-expanded={showAllRated}
+                aria-controls="wrap-rated-list"
+                onClick={() => {
+                  // Collapsing from the bottom of a long list would strand the user below it: return to the heading.
+                  if (showAllRated) ratedHeadingRef.current?.scrollIntoView({ block: 'start' });
+                  setShowAllRated((v) => !v);
+                }}
+              >
                 {showAllRated ? 'Show fewer' : `Show all ${allSorted.length}`}
               </Button>
             )}
@@ -361,6 +372,7 @@ function CrewWrapTab({
   const [sharing, setSharing] = useState(false);
   const [showMoney, setShowMoney] = useState(false);
   const [showAllSets, setShowAllSets] = useState(false);
+  const seenHeadingRef = useRef<HTMLHeadingElement>(null);
   const myUserId = useAuthStore((s) => s.user?.id);
 
   const { data, isLoading, isError, error, refetch } = useQuery<CrewWrapResponse>({
@@ -406,10 +418,10 @@ function CrewWrapTab({
   }
   if (isLoading) {
     return (
-      <SkeletonGroup className="max-w-lg mx-auto pt-4 space-y-3">
-        <Skeleton variant="card" />
-        <Skeleton variant="card" />
-      </SkeletonGroup>
+      <div role="status" aria-busy="true" aria-label={`Loading your ${COPY.wrap.crewName}`} className="max-w-lg mx-auto pt-4 space-y-3">
+        <div className="skeleton-shimmer h-32 w-full rounded-xl" aria-hidden="true" />
+        <div className="skeleton-shimmer h-32 w-full rounded-xl" aria-hidden="true" />
+      </div>
     );
   }
   if (isError || !wrap) {
@@ -534,20 +546,30 @@ function CrewWrapTab({
       {/* Sets seen together */}
       {wrap.setsSeenTogether.length > 0 && (
         <section>
-          <h2 className="flex items-center gap-2 text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3">
+          <h2 ref={seenHeadingRef} className="flex items-center gap-2 text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3 scroll-mt-4">
             <span className="w-2 h-2 rounded-full bg-accent-aqua" aria-hidden="true" />
             Sets you saw together
           </h2>
-          <div className="rounded-lg bg-bg-card border border-border p-4 space-y-2">
+          <ul id="wrap-seen-list" className="list-none m-0 rounded-lg bg-bg-card border border-border p-4 space-y-2">
             {(showAllSets ? wrap.setsSeenTogether : wrap.setsSeenTogether.slice(0, RATED_PREVIEW_ROWS)).map((s) => (
-              <div key={s.setId} className="flex items-center gap-3">
+              <li key={s.setId} className="flex items-center gap-3">
                 <span className="flex-1 min-w-0 text-sm text-text-primary break-words [overflow-wrap:anywhere] line-clamp-2"><ArtistNameButton name={artistOf(s)} /></span>
                 <span className="text-xs font-semibold text-accent-aqua">{lovedByLabel(s.count)}</span>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
           {wrap.setsSeenTogether.length > RATED_PREVIEW_ROWS && (
-            <Button variant="secondary" fullWidth className="mt-3 min-h-[44px]" onClick={() => setShowAllSets((v) => !v)}>
+            <Button
+              variant="secondary"
+              fullWidth
+              className="mt-3 min-h-[44px]"
+              aria-expanded={showAllSets}
+              aria-controls="wrap-seen-list"
+              onClick={() => {
+                if (showAllSets) seenHeadingRef.current?.scrollIntoView({ block: 'start' });
+                setShowAllSets((v) => !v);
+              }}
+            >
               {showAllSets ? 'Show fewer' : `Show all ${wrap.setsSeenTogether.length}`}
             </Button>
           )}

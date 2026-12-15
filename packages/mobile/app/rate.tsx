@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, ScrollView, Text, TouchableOpacity, View, type HostInstance } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, ScrollView, Text, TouchableOpacity, View, type HostInstance, type ScrollViewInstance } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchWrap, isApiClientError, mapErrorToUserMessage, markCaught } from '@festie/shared/services';
@@ -56,10 +56,12 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   const [notFound, setNotFound] = useState(false);
   const [reload, setReload] = useState(0);
   const [index, setIndex] = useState(0);
-  const [seenId, setSeenId] = useState<string | null>(null);
+  // Per set, so Back to a set already marked shows its saved state and rating buttons.
+  const [seen, setSeen] = useState<Record<string, boolean>>({});
   const [anyRated, setAnyRated] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const artistRef = useRef<HostInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const userId = useAuthStore((s) => s.user?.id);
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
   const festivals = useFestivalDataStore((s) => s.festivals);
@@ -114,6 +116,8 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
 
   // The rating buttons the user just pressed unmount on advance, so move screen-reader focus to the new artist.
   useEffect(() => {
+    // The scroll offset of the last set would hide this set's name at large text sizes.
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
     if (index === 0) return;
     const node = findNodeHandle(artistRef.current);
     if (node) AccessibilityInfo.setAccessibilityFocus(node);
@@ -295,7 +299,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   const set = data.sets[index]!;
   const meta = metaLine(set, data.festival);
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, styles.column, { paddingBottom: insets.bottom + t.spacing[4] }]}
+    <ScrollView ref={scrollRef} style={styles.screen} contentContainerStyle={[styles.content, styles.column, { paddingBottom: insets.bottom + t.spacing[4] }]}
       keyboardShouldPersistTaps="handled">
       {header}
       <Text style={styles.progress} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -310,7 +314,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
         accessible
         accessibilityRole="progressbar"
         accessibilityLabel="Progress through sets"
-        accessibilityValue={{ min: 1, max: data.sets.length, now: index + 1 }}
+        accessibilityValue={{ min: 1, max: data.sets.length, now: index + 1, text: `${index + 1} of ${data.sets.length}` }}
       >
         <View
           style={[
@@ -333,25 +337,28 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
       <View style={styles.caughtRow}>
         <Button
           label="Saw it"
-          variant={seenId === set.setId ? 'primary' : 'secondary'}
-          accessibilityState={{ selected: seenId === set.setId }}
+          variant={seen[set.setId] === true ? 'primary' : 'secondary'}
+          accessibilityState={{ selected: seen[set.setId] === true }}
           onPress={() => {
             mark(set.setId, true);
-            setSeenId(set.setId);
+            setSeen((prev) => ({ ...prev, [set.setId]: true }));
+            AccessibilityInfo.announceForAccessibility('Rate it');
           }}
           style={styles.caughtButton}
         />
         <Button
           label="Missed it"
-          variant="secondary"
+          variant={seen[set.setId] === false ? 'primary' : 'secondary'}
+          accessibilityState={{ selected: seen[set.setId] === false }}
           onPress={() => {
             mark(set.setId, false);
+            setSeen((prev) => ({ ...prev, [set.setId]: false }));
             advance();
           }}
           style={styles.caughtButton}
         />
       </View>
-      {seenId === set.setId ? (
+      {seen[set.setId] === true ? (
         <View style={styles.rating} onTouchStart={cancelPendingAdvance}>
           <RatingButtons
             key={set.setId}
@@ -360,14 +367,17 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
             showMemory={false}
             onRated={() => {
               setAnyRated(true);
+              AccessibilityInfo.announceForAccessibility('Saved, next set');
               mark(set.setId, true);
               next();
             }}
           />
         </View>
       ) : null}
-      <Button label="Skip" variant="ghost" onPress={advance} />
-      {index > 0 ? <Button label="Back" variant="ghost" onPress={back} /> : null}
+      <View style={styles.navRow}>
+        {index > 0 ? <Button label="Back" variant="ghost" onPress={back} style={styles.navButton} /> : null}
+        <Button label="Skip" variant="ghost" onPress={advance} style={[styles.navButton, styles.skip]} />
+      </View>
     </ScrollView>
   );
 }
@@ -429,6 +439,17 @@ const useStyles = makeStyles((t) => ({
   railFill: {
     height: '100%',
     borderRadius: t.radii.pill,
+  },
+  navRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: t.spacing[2],
+  },
+  navButton: {
+    minHeight: 44,
+  },
+  skip: {
+    marginLeft: 'auto',
   },
   rating: {
     marginVertical: t.spacing[3],

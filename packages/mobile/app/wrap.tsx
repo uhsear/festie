@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { View, Text, ScrollView, FlatList, TouchableOpacity, ActivityIndicator, Share, useWindowDimensions, type HostInstance } from 'react-native';
+import { View, Text, ScrollView, FlatList, TouchableOpacity, ActivityIndicator, Share, useWindowDimensions, type HostInstance, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { fetchCrewWrap, fetchWrap } from '@festie/shared/services';
+import { fetchCrewWrap, fetchWrap, isApiClientError, mapErrorToUserMessage } from '@festie/shared/services';
 import { useFestivalDataStore, useCrewStore, useAuthStore, useUIStore } from '@festie/shared/stores';
-import { artistOf, buildWrapCards, crewAwardRows, formatAmount, isWrapUnlocked, festivalLoadState, personalWrapHero, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
+import { artistOf, buildWrapCards, crewAwardRows, formatAmount, isWrapUnlocked, festivalLoadState, lovedByLabel, personalWrapHero, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
 import type { WrapResponse } from '@festie/shared/types';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
@@ -33,6 +33,9 @@ function useWrapUrl(festivalId: string | undefined): string {
   const slug = useFestivalDataStore((s) => (s.currentFestival?.id === festivalId ? s.currentFestival?.slug : null));
   return slug ? buildFestivalPageUrl(slug) : buildHomeUrl();
 }
+
+/** Why a wrap failed to load: an API failure says offline or server trouble, anything else gets the fallback. */
+const loadErrorText = (e: unknown, fallback: string) => (isApiClientError(e) ? mapErrorToUserMessage(e, fallback) : fallback);
 
 /** A failed capture or share sheet degrades to a text share, after saying so. A dismissed sheet shares nothing. */
 async function fallBackToText(e: unknown, shareText: () => Promise<void>) {
@@ -72,7 +75,7 @@ export default function WrapScreen() {
   const wrapKey = `${festivalId}|${crewParam}`;
   const [loaded, setLoaded] = useState<{ key: string; res: WrapResponse } | null>(null);
   const data = loaded?.key === wrapKey ? loaded.res : null;
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [cardIndex, setCardIndex] = useState(0);
   const [reachedEnd, setReachedEnd] = useState(false);
@@ -81,6 +84,10 @@ export default function WrapScreen() {
   const [reloadKey, setReloadKey] = useState(0);
   const posterRef = useRef<HostInstance>(null);
   const cardListRef = useRef<FlatList>(null);
+  // State, not a ref object: body() runs during render, where react-hooks/refs forbids passing a ref.
+  const [bodyScroll, setBodyScroll] = useState<ScrollViewInstance | null>(null);
+  const [ratedListY, setRatedListY] = useState(0);
+  const onRatedLayout = useCallback((e: LayoutChangeEvent) => setRatedListY(e.nativeEvent.layout.y), []);
   const reduceMotion = useReduceMotion();
 
   // Refetch on every focus: Rate and Caught change what the wrap shows, and Back returns to this mounted screen.
@@ -88,13 +95,13 @@ export default function WrapScreen() {
     useCallback(() => {
       if (!festivalId || !user) return;
       let cancelled = false;
-      setError(false);
+      setError(null);
       fetchWrap(festivalId, crewParam)
         .then((res) => {
           if (!cancelled) setLoaded({ key: wrapKey, res });
         })
-        .catch(() => {
-          if (!cancelled) setError(true);
+        .catch((e: unknown) => {
+          if (!cancelled) setError(loadErrorText(e, `Something went wrong loading your ${COPY.wrap.name}.`));
         });
       return () => {
         cancelled = true;
@@ -226,7 +233,7 @@ export default function WrapScreen() {
       return (
         <LoadErrorState
           title={`Couldn't load your ${COPY.wrap.name}`}
-          message={`Something went wrong loading your ${COPY.wrap.name}.`}
+          message={error}
           action={{ label: 'Try again', onPress: () => setReloadKey((k) => k + 1) }}
         />
       );
@@ -253,6 +260,7 @@ export default function WrapScreen() {
 
     return (
       <ScrollView
+        ref={setBodyScroll}
         contentContainerStyle={[
           styles.content,
           { paddingBottom: Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
@@ -362,7 +370,7 @@ export default function WrapScreen() {
         <Hero {...hero} />
 
         {allSorted.length > 0 ? (
-          <View>
+          <View onLayout={onRatedLayout}>
             <SectionLabel>Everything you rated</SectionLabel>
             {(showAllRated ? allSorted : allSorted.slice(0, RATED_PREVIEW_ROWS)).map((s) => (
               <View key={s.setId} style={styles.allRow}>
@@ -381,7 +389,12 @@ export default function WrapScreen() {
               <Button
                 label={showAllRated ? 'Show fewer' : `Show all ${allSorted.length}`}
                 variant="ghost"
-                onPress={() => setShowAllRated((v) => !v)}
+                accessibilityState={{ expanded: showAllRated }}
+                onPress={() => {
+                  // Collapsing from the bottom of a long list would strand the user below it: return to the section heading.
+                  if (showAllRated) bodyScroll?.scrollTo({ y: ratedListY, animated: false });
+                  setShowAllRated((v) => !v);
+                }}
               />
             ) : null}
           </View>
@@ -402,6 +415,7 @@ export default function WrapScreen() {
 
       {showTabs && tab === 'crew' ? (
         <CrewWrapTab
+          key={`${data?.crew?.id ?? 'none'}|${festivalId}`}
           crewId={data?.crew?.id ?? null}
           crewName={data?.crew?.name ?? 'Your crew'}
           festivalId={festivalId!}
@@ -628,13 +642,15 @@ function CrewWrapTab({
   const insets = useSafeAreaInsets();
   const wrapUrl = useWrapUrl(festivalId);
   const [wrap, setWrap] = useState<CrewWrapData | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   // Bumped by the error-state "Try again" action to re-run the fetch (F40).
   const [reloadKey, setReloadKey] = useState(0);
   const [showMoney, setShowMoney] = useState(false);
   const [showAllSets, setShowAllSets] = useState(false);
   const posterRef = useRef<HostInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const seenListY = useRef(0);
 
   // Refetch on every focus: rating sets or adding an expense changes the Crew Wrap, and Back returns to this mounted screen.
   // Stale data stays on screen meanwhile; only the first load shows the skeleton.
@@ -642,13 +658,13 @@ function CrewWrapTab({
     useCallback(() => {
       if (!crewId) return;
       let cancelled = false;
-      setError(false);
+      setError(null);
       fetchCrewWrap(crewId, festivalId)
         .then((res) => {
           if (!cancelled) setWrap(res.wrap);
         })
-        .catch(() => {
-          if (!cancelled) setError(true);
+        .catch((e: unknown) => {
+          if (!cancelled) setError(loadErrorText(e, `Something went wrong loading the ${COPY.wrap.crewName}.`));
         });
       return () => {
         cancelled = true;
@@ -712,14 +728,14 @@ function CrewWrapTab({
     );
   }
   // Until the first fetch answers there is neither data nor an error: show the skeleton, not the error state.
-  if (!wrap && !error) {
+  if (!wrap && error === null) {
     return <WrapSkeleton />;
   }
   if (!wrap) {
     return (
       <LoadErrorState
         title="Couldn't load your Crew Wrap"
-        message={`Something went wrong loading the ${COPY.wrap.crewName}.`}
+        message={error ?? `Something went wrong loading the ${COPY.wrap.crewName}.`}
         action={{ label: 'Try again', onPress: () => setReloadKey((k) => k + 1) }}
       />
     );
@@ -728,6 +744,7 @@ function CrewWrapTab({
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[
           styles.content,
           { paddingBottom: Math.max(t.spacing[4], insets.bottom + t.spacing[2]) },
@@ -805,21 +822,25 @@ function CrewWrapTab({
         <CrewPhotoLink crewId={crewId} photoAlbumUrl={photoAlbumUrl} onSaved={onSaved} />
 
         {wrap.setsSeenTogether.length > 0 ? (
-          <View>
+          <View onLayout={(e) => { seenListY.current = e.nativeEvent.layout.y; }}>
             <SectionLabel>Sets you saw together</SectionLabel>
             {(showAllSets ? wrap.setsSeenTogether : wrap.setsSeenTogether.slice(0, RATED_PREVIEW_ROWS)).map((set) => (
               <View key={set.setId} style={styles.allRow}>
                 <View style={styles.allArtistCell}>
                   <ArtistNameButton name={artistOf(set)} textStyle={styles.allArtistText} numberOfLines={2} />
                 </View>
-                <Text style={styles.seenCount}>{set.count} of you loved it</Text>
+                <Text style={styles.seenCount}>{lovedByLabel(set.count)}</Text>
               </View>
             ))}
             {wrap.setsSeenTogether.length > RATED_PREVIEW_ROWS ? (
               <Button
                 label={showAllSets ? 'Show fewer' : `Show all ${wrap.setsSeenTogether.length}`}
                 variant="ghost"
-                onPress={() => setShowAllSets((v) => !v)}
+                accessibilityState={{ expanded: showAllSets }}
+                onPress={() => {
+                  if (showAllSets) scrollRef.current?.scrollTo({ y: seenListY.current, animated: false });
+                  setShowAllSets((v) => !v);
+                }}
               />
             ) : null}
           </View>
