@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,15 +23,21 @@ import { ArtistNameRuns, artistOpenActions } from '../components/ArtistName';
 
 const ROW_HEADER_W = 168;
 const CELL_W = 76;
-// Fixed heights keep the pinned set column and the scrolling pick cells aligned
-// row for row (they render in two separate views). Sized for MAX_FONT_SCALE:
-// two lines of artist name plus the time, picked-count and stage lines.
+// Equal heights keep the pinned set column and the scrolling pick cells aligned
+// row for row (they render in two separate views). The row grows with the
+// system font scale (capped at MAX_FONT_SCALE) so two lines of artist name plus
+// the time, picked-count and stage lines never spill into the next row.
 const HEADER_H = 64;
 const ROW_H = 112;
+const ROW_H_PER_SCALE = 100;
+function compareRowHeight(fontScale: number): number {
+  return Math.max(ROW_H, Math.ceil(ROW_H_PER_SCALE * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE)));
+}
 
 export default function CrewCompareScreen() {
   const t = useTokens();
   const styles = useStyles();
+  const rowHeight = compareRowHeight(useWindowDimensions().fontScale);
   const router = useRouter();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
@@ -288,6 +294,7 @@ export default function CrewCompareScreen() {
               onRefresh={() => void refresh()}
               tintColor={t.colors.accent.aqua}
               colors={[t.colors.accent.aqua]}
+              progressBackgroundColor={t.colors.bg.secondary}
             />
           }
         >
@@ -310,6 +317,7 @@ export default function CrewCompareScreen() {
               onRefresh={() => void refresh()}
               tintColor={t.colors.accent.aqua}
               colors={[t.colors.accent.aqua]}
+              progressBackgroundColor={t.colors.bg.secondary}
             />
           }
           // Child 1 is the column header row; it pins while the sets scroll.
@@ -362,7 +370,7 @@ export default function CrewCompareScreen() {
                 return (
                   <TouchableOpacity
                     key={set.id}
-                    style={[styles.rowHeaderCell, styles.gridRowHeight]}
+                    style={[styles.rowHeaderCell, styles.gridRowHeight, { height: rowHeight }]}
                     onPress={() => router.push(`/set/${set.id}`)}
                     activeOpacity={0.7}
                     accessibilityRole="button"
@@ -405,7 +413,7 @@ export default function CrewCompareScreen() {
             >
               <View>
                 {rows.map(({ set, picks, topPriority }) => (
-                  <View key={set.id} style={[styles.gridRow, styles.gridRowHeight]}>
+                  <View key={set.id} style={[styles.gridRow, styles.gridRowHeight, { height: rowHeight }]}>
                     {columns.map((col) => {
                       const p = picks[col.profileId];
                       if (!p && col.isMe) {
@@ -413,7 +421,7 @@ export default function CrewCompareScreen() {
                         return (
                           <TouchableOpacity
                             key={col.profileId}
-                            style={[styles.cell, styles.addCell]}
+                            style={[styles.cell, styles.addCell, { height: rowHeight }]}
                             onPress={() => handleAdd(set.id, artist, topPriority)}
                             activeOpacity={0.7}
                             accessibilityRole="button"
@@ -586,7 +594,6 @@ const useStyles = makeStyles((t) => ({
     borderRadius: 2,
   },
   addCell: {
-    height: ROW_H,
     gap: 2,
   },
   addText: {
@@ -621,7 +628,6 @@ const useStyles = makeStyles((t) => ({
     height: HEADER_H,
   },
   gridRowHeight: {
-    height: ROW_H,
     justifyContent: 'center',
   },
   cornerText: {

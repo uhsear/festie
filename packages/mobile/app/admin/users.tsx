@@ -304,6 +304,7 @@ export default function AdminUsersScreen() {
               onRefresh={refresh}
               tintColor={t.colors.accent.aqua}
               colors={[t.colors.accent.aqua]}
+              progressBackgroundColor={t.colors.bg.secondary}
             />
           }
         >
