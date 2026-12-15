@@ -217,7 +217,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
   return (
     <div className="space-y-3">
       {!showForm ? (
-        <Button variant="primary" onClick={openCreate} className="w-full min-h-11">
+        <Button id="edit-ride-new" variant="primary" onClick={openCreate} className="w-full min-h-11">
           <Plus className="w-4 h-4" aria-hidden="true" /> Post a ride
         </Button>
       ) : (
@@ -256,7 +256,11 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
                     type="button"
                     variant={day === o.date ? 'primary' : 'secondary'}
                     aria-pressed={day === o.date}
-                    onClick={() => setDay(o.date)}
+                    onClick={() => {
+                      // Tapping the chosen day again clears the day and its time.
+                      setDay(day === o.date ? '' : o.date);
+                      if (day === o.date) setTime('');
+                    }}
                     className="min-h-11"
                   >
                     {o.label}
@@ -339,7 +343,6 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
           compact
           title="No rides yet"
           description="Offer a ride so the crew can take a seat."
-          cta={showForm ? undefined : { label: 'Offer a ride', onClick: openCreate }}
         />
       ) : (
         <>
@@ -387,6 +390,7 @@ export default function RidesTab({ crewId, currentUserId, isOwner }: Props) {
                   {seatAction === 'take' || seatAction === 'leave' ? (
                     <Button
                       variant="secondary"
+                      aria-label={`${seatAction === 'take' ? 'Take a seat' : 'Leave ride'}: ${title}`}
                       onClick={() => changeSeat(offer.id, seatAction)}
                       disabled={seatBusyId === offer.id}
                       className="mt-1.5 min-h-11"

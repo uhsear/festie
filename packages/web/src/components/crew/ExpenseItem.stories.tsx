@@ -22,6 +22,14 @@ const meta = {
     isRemoving: false,
   },
   parameters: { layout: 'padded' },
+  // The row is a list item, so it needs its list.
+  decorators: [
+    (Story) => (
+      <ul>
+        <Story />
+      </ul>
+    ),
+  ],
 } satisfies Meta<typeof ExpenseItem>;
 
 export default meta;

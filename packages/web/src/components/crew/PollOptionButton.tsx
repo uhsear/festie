@@ -61,9 +61,9 @@ export default function PollOptionButton({
         <span className="min-w-0 flex flex-col">
           <span className="text-sm text-text-primary flex items-center gap-2">
             {isMine && <Check className="w-4 h-4 text-accent-aqua flex-shrink-0" />}
-            <span className="line-clamp-2 break-words">{text}</span>
+            <span className="break-words">{text}</span>
           </span>
-          {voterLine && <span className="text-xs text-text-muted line-clamp-2 break-words">{voterLine}</span>}
+          {voterLine && <span className="text-xs text-text-muted break-words">{voterLine}</span>}
         </span>
         <span
           className={cn('text-xs font-medium flex-shrink-0 ml-2', isMine ? 'text-accent-aqua' : 'text-text-secondary')}

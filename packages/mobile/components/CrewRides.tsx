@@ -4,7 +4,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { duration as motionDuration, staggerDelay } from '@festie/shared/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
+import { useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import type { CrewRideOffer } from '@festie/shared/types';
 import {
   isPending,
@@ -65,6 +65,7 @@ interface CrewRidesProps {
  */
 export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown }: CrewRidesProps) {
   const t = useTokens();
+  const pickerTheme = useUIStore((s) => s.theme) === 'daylight' ? 'light' : 'dark';
   const styles = useStyles();
   const haptics = useHaptics();
   const reduceMotion = useReduceMotion();
@@ -304,7 +305,14 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
                   <TouchableOpacity
                     key={d.date}
                     style={[styles.chip, dayDate === d.date && styles.chipOn]}
-                    onPress={() => setDayDate(d.date)}
+                    onPress={() => {
+                      // Tapping the chosen day again clears the day and its time.
+                      if (dayDate === d.date) {
+                        setDayDate('');
+                        setTime('');
+                        setShowIosTime(false);
+                      } else setDayDate(d.date);
+                    }}
                     activeOpacity={0.8}
                     accessibilityRole="button"
                     accessibilityState={{ selected: dayDate === d.date }}
@@ -323,7 +331,7 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
               >
                 <Text style={time ? styles.timeText : styles.timePlaceholder}>{time ? formatClockTime(time) : 'Time'}</Text>
               </TouchableOpacity>
-              {dayDate && !time ? <Text style={styles.fieldLabel}>Add a time to save the day.</Text> : null}
+              {dayDate && !time ? <Text style={styles.fieldLabel}>Add a time to save the day, or tap the day again to clear it.</Text> : null}
               {Platform.OS === 'ios' && showIosTime ? (
                 <DateTimePicker
                   value={timeToDate(time || '12:00')}
@@ -332,6 +340,8 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
                   onChange={(_evt, selected) => {
                     if (selected) setTime(dateToTime(selected));
                   }}
+                  themeVariant={pickerTheme}
+                  textColor={t.colors.text.primary}
                 />
               ) : null}
             </>
@@ -391,7 +401,6 @@ export default function CrewRides({ crewId, currentUserId, isOwner, onFormShown 
           illustration="emptyList"
           title="No rides yet"
           message="Offer a ride so the crew can take a seat."
-          action={{ label: 'Offer a ride', onPress: openCreate }}
         />
       ) : (
         visibleOffers.map((offer, idx) => {

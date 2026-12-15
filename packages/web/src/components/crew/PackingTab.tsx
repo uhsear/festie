@@ -73,7 +73,10 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
     "Couldn't remove item. Try again.",
   );
   const visibleItems = items.filter((it) => !hiddenIds.has(it.id));
-  const formRef = useRevealForm<HTMLFormElement>(showForm ? 'new' : null);
+  // The add form returns focus to the Add button (id add-packing-new); a rename form to its Rename button.
+  const formRef = useRevealForm<HTMLFormElement>(showForm ? 'new' : null, 'add-packing-');
+  const renameFormRef = useRevealForm<HTMLFormElement>(editingId, 'rename-packing-');
+  const [templateBusy, setTemplateBusy] = useState(false);
 
   useEffect(() => {
     if (!crewId) {
@@ -150,18 +153,22 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
   }
 
   async function addTemplate(labels: readonly string[]) {
+    if (templateBusy) return;
+    setTemplateBusy(true);
     try {
       const outcome = await addPackingItems(crewId, [...labels]);
       toast(writeOutcomeMessage(outcome, `Added ${labels.length} items`), outcome === 'queued' ? 'info' : 'success');
     } catch (err) {
       toastError(err, "Couldn't add items. Try again.");
+    } finally {
+      setTemplateBusy(false);
     }
   }
 
   return (
     <div className="space-y-3">
       {!showForm ? (
-        <Button variant="primary" onClick={() => setShowForm(true)} className="w-full min-h-11">
+        <Button id="add-packing-new" variant="primary" onClick={() => setShowForm(true)} className="w-full min-h-11">
           <Plus className="w-4 h-4" aria-hidden="true" /> Add packing item
         </Button>
       ) : (
@@ -217,7 +224,14 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
             <p className="text-sm text-text-secondary">Start from a list:</p>
             <div className="flex flex-wrap justify-center gap-2">
               {PACKING_TEMPLATES.map((t) => (
-                <Button key={t.id} variant="secondary" onClick={() => addTemplate(t.items)} className="min-h-11">
+                <Button
+                  key={t.id}
+                  variant="secondary"
+                  onClick={() => addTemplate(t.items)}
+                  disabled={templateBusy}
+                  isLoading={templateBusy}
+                  className="min-h-11"
+                >
                   {t.label}
                 </Button>
               ))}
@@ -240,6 +254,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                 <div className="min-w-0 flex-1 space-y-1">
                   {editingId === item.id ? (
                     <form
+                      ref={renameFormRef}
                       onSubmit={(e) => {
                         e.preventDefault();
                         void saveEdit(item.id, item.label);
@@ -266,13 +281,14 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                     </form>
                   ) : (
                     <button
+                      id={`rename-packing-${item.id}`}
                       type="button"
                       onClick={() => startEdit(item.id, item.label)}
                       aria-label={`Rename ${item.label}${packed ? ' (packed)' : ''}`}
                       className="flex items-center gap-1.5 max-w-full text-left text-sm text-text-primary min-h-11"
                     >
                       {packed ? <Check className="w-4 h-4 flex-shrink-0 text-accent-aqua" aria-hidden="true" /> : null}
-                      <span className="line-clamp-2 break-words">{item.label}</span>
+                      <span className="break-words">{item.label}</span>
                       <Pencil className="w-3.5 h-3.5 flex-shrink-0 text-text-muted" aria-hidden="true" />
                     </button>
                   )}

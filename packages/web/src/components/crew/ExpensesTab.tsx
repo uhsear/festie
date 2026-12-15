@@ -65,6 +65,11 @@ interface Props {
 }
 
 const EXPENSE_VIEWS = (['actual', 'planned', 'all'] as const).map((v) => ({ value: v, label: v }));
+function balanceGloss(value: number): string {
+  if (value > 0.01) return "you're owed";
+  if (value < -0.01) return 'you owe';
+  return 'settled up';
+}
 function balanceColor(value: number): string {
   if (value > 0.01) return 'text-accent-aqua';
   if (value < -0.01) return 'text-[var(--color-text-danger)]';
@@ -88,6 +93,8 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
   const [removeTarget, setRemoveTarget] = useState<RawExpense | null>(null);
   const [undoTarget, setUndoTarget] = useState<RawExpense | null>(null);
   const editFormRef = useRevealForm<HTMLDivElement>(editTarget?.id ?? null, 'edit-expense-');
+  // Reveals the add form on open and returns focus to the Add expense button (id add-expense-new) on close.
+  const addFormRef = useRevealForm<HTMLDivElement>(showForm ? 'new' : null, 'add-expense-');
 
   // Planned-vs-actual filter for the list. 'actual' = the real ledger (what
   // feeds settle-up); 'planned' = the budget/forecast view; 'all' = both.
@@ -126,6 +133,12 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
   // Falls back to USD only before the plan loads; the render gates below never show amounts in that state.
   const currency = plan?.currency ?? 'USD';
 
+  // A queued row has no server-resolved payer name, so read it from the crew members.
+  const memberName = (userId: string) => {
+    const m = members.find((x) => x.userId === userId);
+    return (m && (m.name || m.username)) || 'Someone';
+  };
+
   const addExpense = useMutation({
     mutationFn: (payload: CreateCrewExpenseRequest) => createCrewExpense(crewId, payload),
     onSuccess: (result, payload) => {
@@ -140,7 +153,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
           paid_by: payload.paidBy ?? currentUserId,
           created_by: currentUserId,
           split_amounts: payload.shares ? Object.fromEntries(payload.shares.map((sh) => [sh.userId, sh.cents])) : null,
-          paid_by_name: '',
+          paid_by_name: memberName(payload.paidBy ?? currentUserId),
           description: payload.description,
           amount: payload.amount,
           split_with: payload.splitWith,
@@ -178,7 +191,9 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
                   split_with: request.splitWith,
                   category: request.category,
                   planned: request.planned === true,
-                  ...(request.paidBy !== undefined ? { paid_by: request.paidBy } : {}),
+                  ...(request.paidBy !== undefined
+                    ? { paid_by: request.paidBy, paid_by_name: memberName(request.paidBy) }
+                    : {}),
                   split_amounts: request.shares
                     ? Object.fromEntries(request.shares.map((sh) => [sh.userId, sh.cents]))
                     : null,
@@ -338,21 +353,23 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
       {/* The primary action leads the tab. The currency is a caption beside it, never a field-looking box. */}
       {editTarget ? null : !showForm ? (
         <div className="flex items-center gap-3">
-          <Button variant="primary" onClick={() => setShowForm(true)} className="flex-1 min-h-11">
+          <Button id="add-expense-new" variant="primary" onClick={() => setShowForm(true)} className="flex-1 min-h-11">
             <Plus className="w-4 h-4" aria-hidden="true" /> Add expense
           </Button>
           {!ownerPicksCurrency && <p className="shrink-0 text-xs text-text-muted">Amounts in {currency}</p>}
         </div>
       ) : (
-        <ExpenseForm
-          key={crewId}
-          members={members}
-          currentUserId={currentUserId}
-          currency={currency}
-          busy={addExpense.isPending}
-          onSubmit={(request) => addExpense.mutateAsync(request)}
-          onCancel={() => setShowForm(false)}
-        />
+        <div ref={addFormRef}>
+          <ExpenseForm
+            key={crewId}
+            members={members}
+            currentUserId={currentUserId}
+            currency={currency}
+            busy={addExpense.isPending}
+            onSubmit={(request) => addExpense.mutateAsync(request)}
+            onCancel={() => setShowForm(false)}
+          />
+        </div>
       )}
 
       {/* Currency label. A label only: changing it never converts amounts. */}
@@ -393,6 +410,8 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
             <div className={cn('text-lg font-bold tabular-nums', balanceColor(myBalance))}>
               {formatBalance(myBalance, currency)}
             </div>
+            {/* Colour is not the only cue: say what the sign means. */}
+            <p className="text-xs text-text-secondary">{balanceGloss(myBalance)}</p>
           </div>
           {totalPlanned > 0 && (
             <div className="p-3 rounded-xl bg-bg-card border border-border col-span-2">
@@ -515,7 +534,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
           }
         />
       ) : (
-        <div className="space-y-2">
+        <ul className="space-y-2">
           {visibleExpenses.map((e, i) => {
             const cat = expenseCategoryFor(e.category);
             const mayRemove = e.paid_by === currentUserId || e.created_by === currentUserId || isOwner;
@@ -545,7 +564,7 @@ export default function ExpensesTab({ crewId, members, currentUserId }: Props) {
               />
             );
           })}
-        </div>
+        </ul>
       )}
       </div>
 

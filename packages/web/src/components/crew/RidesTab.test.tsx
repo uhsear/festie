@@ -96,7 +96,7 @@ describe('RidesTab', () => {
 
   it('keeps rides already in the store visible when the refresh fails', async () => {
     setup([offer({})], false, 'fest-1', vi.fn().mockRejectedValue(offlineError()));
-    expect(await screen.findByRole('button', { name: 'Take a seat' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Take a seat/ })).toBeTruthy();
     expect(screen.queryByText("Couldn't load rides")).toBeNull();
     expect(await screen.findByText(/Couldn't refresh/)).toBeTruthy();
   });
@@ -124,17 +124,18 @@ describe('RidesTab', () => {
     expect(screen.queryByText("Couldn't load rides")).toBeNull();
   });
 
-  it('an empty list offers a ride and does not promise a way to ask for one', async () => {
+  it('an empty list has one create button and does not promise a way to ask for one', async () => {
     setup([]);
     expect(await screen.findByText('Offer a ride so the crew can take a seat.')).toBeTruthy();
     expect(screen.queryByText(/ask for one/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Offer a ride' }));
+    expect(screen.queryByRole('button', { name: 'Offer a ride' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Post a ride' }));
     expect(await screen.findByText('New ride')).toBeTruthy();
   });
 
   it('open ride offers Take a seat and shows seats, direction and time in festival time', async () => {
     setup([offer({})]);
-    expect(await screen.findByRole('button', { name: 'Take a seat' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Take a seat/ })).toBeTruthy();
     expect(screen.getByText('3 of 3 seats left')).toBeTruthy();
     expect(screen.getByText('To the festival')).toBeTruthy();
     expect(screen.getByText('Sat 2:00 PM')).toBeTruthy();
@@ -142,7 +143,7 @@ describe('RidesTab', () => {
 
   it('passenger sees Leave ride and the riders', async () => {
     setup([offer({ passenger_ids: ['me'] })]);
-    expect(await screen.findByRole('button', { name: 'Leave ride' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Leave ride/ })).toBeTruthy();
     expect(screen.getByText('Riding: You')).toBeTruthy();
   });
 
@@ -155,12 +156,12 @@ describe('RidesTab', () => {
   it('poster gets no seat button but can edit', async () => {
     setup([offer({ created_by: 'me' })]);
     expect(await screen.findByRole('button', { name: /^Edit ride/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Take a seat' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Take a seat/ })).toBeNull();
   });
 
   it('edit shows only for the poster or the owner', async () => {
     const { unmount } = setup([offer({})]);
-    await screen.findByRole('button', { name: 'Take a seat' });
+    await screen.findByRole('button', { name: /^Take a seat/ });
     expect(screen.queryByRole('button', { name: /^Edit ride/ })).toBeNull();
     unmount();
     setup([offer({})], true);

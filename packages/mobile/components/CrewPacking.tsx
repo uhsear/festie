@@ -177,6 +177,7 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
               <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
             </TouchableOpacity>
           </View>
+          <Text style={styles.fieldLabel}>Item</Text>
           <TextInput
             style={[styles.input, focused && styles.inputFocused]}
             placeholder="Tent, cooler, sunscreen…"
@@ -276,17 +277,32 @@ export default function CrewPacking({ crewId, currentUserId, isOwner, onFormShow
             <RowContainer key={item.id} {...pressProps} {...motionProps}>
               <View style={styles.itemBody}>
                 {editingId === item.id ? (
-                  <TextInput
-                    style={[styles.input, styles.editInput]}
-                    value={editText}
-                    onChangeText={setEditText}
-                    maxLength={200}
-                    autoFocus
-                    returnKeyType="done"
-                    onSubmitEditing={() => saveEdit(item)}
-                    onBlur={() => saveEdit(item)}
-                    accessibilityLabel="Item name"
-                  />
+                  <View style={styles.editRow}>
+                    <TextInput
+                      style={[styles.input, styles.editInput]}
+                      value={editText}
+                      onChangeText={setEditText}
+                      maxLength={200}
+                      autoFocus
+                      returnKeyType="done"
+                      onSubmitEditing={() => saveEdit(item)}
+                      onBlur={() => saveEdit(item)}
+                      accessibilityLabel="Item name"
+                    />
+                    <TouchableOpacity
+                      // Press-in lands before the input's blur, which would otherwise save the rename.
+                      onPressIn={() => {
+                        cancelEditRef.current = true;
+                      }}
+                      onPress={() => setEditingId(null)}
+                      style={styles.iconButton}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Cancel renaming ${item.label}`}
+                    >
+                      <Ionicons name="close" size={t.iconSize.action} color={t.colors.text.secondary} />
+                    </TouchableOpacity>
+                  </View>
                 ) : (
                   <TouchableOpacity
                     onPress={() => {
@@ -445,6 +461,15 @@ const useStyles = makeStyles((t) => ({
   inputFocused: {
     borderColor: t.colors.accent.aqua,
     backgroundColor: t.colors.ring.aqua,
+  },
+  fieldLabel: {
+    ...typeStyle('caption'),
+    color: t.colors.text.secondary,
+  },
+  editRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[1],
   },
   iconButton: {
     padding: t.spacing[1],

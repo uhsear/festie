@@ -84,6 +84,7 @@ export default function SettleUpCard({
                         href={o.link.web}
                         target="_blank"
                         rel="noopener noreferrer"
+                        aria-label={`Pay with ${o.label}: ${s.toName} (opens in a new tab)`}
                         className="min-h-11 px-3 py-1 rounded-full border border-border text-xs text-text-primary hover:border-border-light inline-flex items-center"
                       >
                         Pay with {o.label}

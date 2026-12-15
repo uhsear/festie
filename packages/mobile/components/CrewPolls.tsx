@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Alert, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useCrewStore, useFestivalStore, useFestivalDataStore } from '@festie/shared/stores';
+import { useCrewStore, useFestivalStore, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
 import type { CrewPoll, FestivalDay, FestivalSet, PollSetRef, Stage } from '@festie/shared/types';
 import {
   artistDisplayName,
@@ -64,7 +64,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
   const votePoll = useCrewStore((s) => s.votePoll);
   const closePoll = useCrewStore((s) => s.closePoll);
   const nudgePoll = useCrewStore((s) => s.nudgePoll);
-  const members = useCrewStore((s) => s.crewMembers);
+  const crewMembers = useCrewStore((s) => s.crewMembers);
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
   const picks = useFestivalDataStore((s) => s.currentProfile?.picks);
 
@@ -77,6 +77,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
   const storeDays = useFestivalStore((s) => s.days);
   const storeStages = useFestivalStore((s) => s.stages);
   const currentFestival = useFestivalStore((s) => s.currentFestival);
+  const members = crewMembers.length ? crewMembers : (activeCrew?.members ?? []);
   const crewFestival = festivalForCrew(activeCrew, currentFestival);
   const timeZone = resolveFestivalTimeZone(crewFestival);
   const sets = crewFestival ? storeSets : EMPTY_SETS;
@@ -255,6 +256,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
         text: 'End poll',
         style: 'destructive',
         onPress: () => {
+          const knownPoints = new Set(useCrewStore.getState().meetingPoints.map((m) => m.id));
           closePoll(crewId, poll.id, {
             festivalId: festivalId ?? undefined,
             seedReminder: (setId, fId) =>
@@ -263,7 +265,15 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                 setId,
                 minutes: SCHEDULE_POLL_REMINDER_LEAD,
               }),
-          }).catch(() => {});
+          })
+            .then(() => {
+              // closePoll upserts the new meeting point into the store; find it by id.
+              const created = useCrewStore.getState().meetingPoints.find((m) => !knownPoints.has(m.id));
+              const message = created ? `Poll ended. ${created.label} is now a meeting point.` : 'Poll ended';
+              useUIStore.getState().showToast(message, { kind: 'success' });
+              AccessibilityInfo.announceForAccessibility(message);
+            })
+            .catch(() => {});
         },
       },
     ], { cancelable: true });
@@ -514,7 +524,9 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
           />
           <Text style={styles.optionsLabel}>Options (2–4)</Text>
           {options.map((o, i) => (
-            <View key={`opt-${i}`} style={styles.optionInputRow}>
+            <View key={`opt-${i}`} style={styles.optionBlock}>
+            <Text style={styles.optionsLabel}>{`Option ${i + 1}`}</Text>
+            <View style={styles.optionInputRow}>
               <TextInput
                 style={[styles.input, styles.optionInput]}
                 placeholder={`Option ${i + 1}`}
@@ -535,6 +547,7 @@ export default function CrewPolls({ crewId, currentUserId, isOwner, onFormShown 
                   <Ionicons name="close-circle-outline" size={t.iconSize.md} color={t.colors.text.danger} />
                 </TouchableOpacity>
               ) : null}
+            </View>
             </View>
           ))}
           {options.length < 4 ? (
@@ -689,6 +702,9 @@ const useStyles = makeStyles((t) => ({
   optionsLabel: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
+  },
+  optionBlock: {
+    gap: t.spacing[1],
   },
   optionInputRow: {
     flexDirection: 'row',
