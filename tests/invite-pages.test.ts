@@ -74,7 +74,7 @@ describe('invite-pages: renderInviteJoinPage', () => {
     assert.ok(html.includes('>Open Festie</a>'));
     assert.ok(!html.includes('joinCrew='));
     assert.ok(!html.includes('save.ics'));
-    assert.ok(!html.includes('after you tap Join'));
+    assert.ok(!html.includes('after you choose Join'));
   });
 
   it('follows the visitor scheme with the daylight tokens, since a server page cannot read the app theme', () => {
@@ -123,7 +123,7 @@ describe('invite-pages: renderInviteJoinPage', () => {
 
   it('puts the crew in the title, og:title and h1', () => {
     const html = renderInviteJoinPage(defaultArgs);
-    assert.ok(html.includes('<title>Join Test Crew on Festie</title>'));
+    assert.ok(html.includes('<title>Join Test Crew · Festie</title>'));
     assert.ok(html.includes('<meta property="og:title" content="Join Test Crew on Festie">'));
     assert.ok(html.includes('<h1>EDC Orlando</h1>'));
   });
@@ -165,7 +165,7 @@ describe('invite-pages: renderInviteJoinPage', () => {
       'Nov 6 – Nov 8, 2026',
       'Led by Dana',
       '>Join Test Crew</a>',
-      'New to Festie? You can create an account after you tap Join.',
+      'New to Festie? You can create an account after you choose Join.',
     ].map((part) => html.indexOf(part, bodyStart));
     assert.ok(order.every((i) => i > bodyStart), `missing body part: ${order}`);
     assert.deepEqual([...order].sort((a, b) => a - b), order);

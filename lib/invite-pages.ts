@@ -11,6 +11,7 @@ import { brandCss, brandLinkHtml } from './brand-html.js';
 import { baseCss, chosenThemeCss, ctaCss, daylightCss, designCss, fontFaceCss, headSnippet, stageRootCss } from './design-css.js';
 import { addDaysCompact, buildVCalendar } from './helpers/ics-builder.js';
 import { escapeHtml } from './helpers/sanitize.js';
+import { LEGAL_NAV_CSS, LEGAL_NAV_HTML } from './festival-page.js';
 import { formatInviteDateRange, inviteCountdown, type InvitePreview } from './invite-preview.js';
 
 export const INVITE_ERROR_MESSAGES = {
@@ -50,7 +51,9 @@ h1 { margin: 0 0 0.5rem; font-size: 2rem; line-height: 1.1; overflow-wrap: anywh
 .iv p.iv-when { color: var(--ds-text); }
 .iv .ds-cta { width: 100%; margin-top: 1.5rem; text-align: center; padding-block: 0.5rem; border-radius: 1.5rem; }
 .iv-link { display: flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
-.iv .iv-small { margin-top: 0.5rem; font-size: 0.8125rem; }`;
+.iv .iv-small { margin-top: 0.5rem; font-size: 0.8125rem; }
+.iv .fp-legal { margin-top: 1rem; }
+${LEGAL_NAV_CSS}`;
 
 /** "Crew of 6 · 2 spots left", or "Crew of 30 · full". */
 function inviteStateLine(memberCount: number, spotsLeft: number): string {
@@ -82,6 +85,7 @@ export function renderInviteJoinPage({
   const countdown = inviteCountdown(startDate, endDate, now, festivalTimeZone);
   const description = `${[festivalName, dates, stateLine].filter(Boolean).join(' · ')}. Plan your sets together on Festie.`;
   const title = escapeHtml(`Join ${crewName} on Festie`);
+  const pageTitle = escapeHtml(`Join ${crewName} · Festie`);
   const code = encodeURIComponent(inviteCode);
   const pageUrl = escapeHtml(`${origin}/join/${code}`);
   // In-page links stay relative so they keep the origin the visitor is on (and its session); only the
@@ -104,7 +108,7 @@ export function renderInviteJoinPage({
 `
     : `      <a href="${joinUrl}" class="ds-cta">Join ${escapeHtml(crewName)}</a>
 `;
-  const newHint = isFull ? '' : '      <p class="iv-small">New to Festie? You can create an account after you tap Join.</p>';
+  const newHint = isFull ? '' : '      <p class="iv-small">New to Festie? You can create an account after you choose Join.</p>';
   const lines = [
     countdown && `<p class="iv-when">${escapeHtml(countdown)}</p>`,
     dates && `<p>${escapeHtml(dates)}</p>`,
@@ -120,7 +124,7 @@ export function renderInviteJoinPage({
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title}</title>
+  <title>${pageTitle}</title>
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="noindex">
   ${THEME_COLOR_META}
@@ -132,7 +136,7 @@ export function renderInviteJoinPage({
   <meta property="og:image" content="${imageUrl}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="${escapeHtml(`Join the ${crewName} crew${festivalName ? ` at ${festivalName}` : ''} on Festie`)}">
+  <meta property="og:image:alt" content="Festie">
   <meta property="og:site_name" content="Festie">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="${imageUrl}">
@@ -146,6 +150,7 @@ export function renderInviteJoinPage({
       <div class="iv-crew">${faces}<span class="iv-state">${escapeHtml(stateLine)}</span></div>
       <h1>${escapeHtml(festivalName || crewName)}</h1>
 ${lines}${action}${saveLink}${newHint}
+      ${LEGAL_NAV_HTML}
     </div>
   </main>
 </body>
@@ -198,6 +203,7 @@ export function renderInviteErrorPage(message: string) {
       <h1>This invite doesn't work</h1>
       <p>${escapeHtml(message)}</p>
       <a href="${escapeHtml('/')}" class="ds-cta">Open Festie</a>
+      ${LEGAL_NAV_HTML}
     </div>
   </main>
 </body>

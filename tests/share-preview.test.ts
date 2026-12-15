@@ -90,6 +90,19 @@ const binaryParser = (res: any, cb: any) => {
 };
 
 describe('share page previews', () => {
+  test('names sets like the festival page and suffixes the title with Festie', async () => {
+    const festival = makeFestival({
+      days: [{ label: 'Friday', date: '2026-06-05', sets: [
+        { id: 'set-a', displayName: 'Shown Name', stageId: 'stg-1', startTime: '21:30' },
+        { id: 'set-b', stageId: 'stg-1', startTime: '22:30' },
+      ] }],
+    });
+    const res = await request(await buildApp({ festival, picks: { 'set-a': 'must', 'set-b': 'must' } })).get('/s/tok123');
+    assert.ok(res.text.includes('>Shown Name<') && res.text.includes('>Artist TBA<'));
+    assert.ok(!res.text.includes('>undefined<'));
+    assert.ok(res.text.includes("<title>testuser's Test Fest picks · Festie</title>"));
+  });
+
   test('has og:image, a large twitter card, theme-color and one Event JSON-LD block', async () => {
     const res = await request(await buildApp()).get('/s/tok123');
     assert.equal(res.status, 200);
@@ -250,7 +263,7 @@ describe('buildShareOgSvg', () => {
     assert.ok(buildShareOgSvg({ ...base, username: 'u'.repeat(30) }).includes(`>${'u'.repeat(24)}…&#39;s picks<`));
     const empty = buildShareOgSvg({ ...base, artists: [], total: 0, must: 0 });
     assert.ok(empty.includes('>No picks yet<'));
-    assert.ok(!empty.includes('0 sets'));
+    assert.ok(!empty.includes('0 sets') && !empty.includes('Picks to come'));
   });
 
   test('squeezes long all-caps text into the margins, leaves short text alone', () => {
@@ -371,6 +384,7 @@ describe('share page: round 4 sparse data and errors', () => {
 
     const none = await request(await buildApp({ picks: { 'gone-1': 'must' } })).get('/s/tok123');
     assert.ok(none.text.includes('No picks saved yet.'));
+    assert.ok(!none.text.includes('class="share-stats"'), 'no zero counts on an empty page');
     assert.ok(none.text.includes('has not picked any sets for'));
     assert.ok(!none.text.includes('0 total picks') && !none.text.includes('Compare with my picks') && !none.text.includes('Add their picks'));
     assert.ok(none.text.includes('Open in the app') && none.text.includes('New to Festie?'));

@@ -60,7 +60,8 @@ export function dayHeadingDate(date: unknown): string {
   return parsed.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
-function setArtistName(set: any, separator: string | undefined): string {
+/** The shown name of a set, with an 'Artist TBA' fallback. Not escaped. */
+export function setArtistName(set: any, separator: string | undefined): string {
   if (!set.displayName && !set.artist && !set.artists?.length) return 'Artist TBA';
   return shownSetName(set, separator);
 }
@@ -139,6 +140,10 @@ export function festivalTimeZoneLine(festival: any): string {
   }
 }
 
+// Shared with the invite pages, which strangers reach the same way.
+export const LEGAL_NAV_CSS = `    .fp-legal { margin-top: 0.5rem; display: flex; flex-wrap: wrap; column-gap: 1rem; }
+    .fp-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 0.25em; }`;
+
 // Page-specific rules only: colours, fonts, the CTA and the lockup come from lib/design-css.ts.
 const PAGE_STYLE = `
     h1, h2, p, ul { margin: 0; }
@@ -175,10 +180,9 @@ const PAGE_STYLE = `
     .fp-acts { list-style: none; display: flex; flex-direction: column; gap: 0.25rem; font-size: 1rem; font-weight: 600; }
     .fp-acts li { overflow-wrap: anywhere; }
     .fp-cancelled li { color: var(--ds-text-secondary); font-weight: 400; text-decoration: line-through; }
-    .fp-footer { max-width: 40rem; font-size: 0.8125rem; color: var(--ds-text-secondary); padding: 1.5rem 0; border-top: 1px solid var(--ds-border); }
-    .fp-legal { margin-top: 0.5rem; display: flex; flex-wrap: wrap; column-gap: 1rem; }
-    .fp-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ds-text); font-weight: 600; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 0.25em; }
-    .fp-error { padding: 3rem 0; max-width: 40rem; }
+    .fp-footer { max-width: 40rem; font-size: 0.8125rem; color: var(--ds-text-secondary); padding-block: 1.5rem; border-top: 1px solid var(--ds-border); }
+${LEGAL_NAV_CSS}
+    .fp-error { padding-block: 3rem; max-width: 40rem; }
     .fp-error p { font-size: 0.875rem; color: var(--ds-text-secondary); margin: 0.75rem 0 1.5rem; }
     @media (min-width: 900px) {
       .fp-container { padding: 2rem 2rem 3rem; }
@@ -294,10 +298,9 @@ export function renderFestivalPage({
     </section>`
     : '';
   const dayCards = [...days.map((day: any, index: number) => renderDay(day, lineup.perDay[index] ?? [])), announcedHtml, cancelledHtml].filter(Boolean);
-  // Phones fold longer lineups (4+ cards) under "Full lineup"; short ones start open. From 900 px
-  // all sit open in columns (see PAGE_STYLE).
+  // Always open: the lineup is the page's content, and closed details hide it from phones and crawlers.
   const daysHtml = dayCards.length
-    ? `<details class="fp-full"${dayCards.length <= 3 ? ' open' : ''}><summary>Full lineup</summary><div class="fp-days">
+    ? `<details class="fp-full" open><summary>Full lineup</summary><div class="fp-days">
     ${dayCards.join('\n    ')}
     </div></details>`
     : `<section class="fp-section"><p class="fp-empty">${archived ? 'No lineup was recorded for this festival.' : "The lineup isn't out yet."}</p></section>`;
@@ -356,9 +359,10 @@ ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
 }
 
 // Shared by the festival page and its 404 and 500 pages, which strangers reach from a shared link.
-const LEGAL_NAV_HTML = `<nav class="fp-legal" aria-label="Legal and help"><a class="fp-link" href="/privacy.html">Privacy</a><a class="fp-link" href="/terms.html">Terms</a><a class="fp-link" href="/support.html">Support</a></nav>`;
+export const LEGAL_NAV_HTML = `<nav class="fp-legal" aria-label="Legal and help"><a class="fp-link" href="/privacy.html">Privacy</a><a class="fp-link" href="/terms.html">Terms</a><a class="fp-link" href="/support.html">Support</a></nav>`;
 
-function renderFestivalMessagePage(title: string, message: string, linkHref: string, linkLabel: string) {
+/** `messageHtml` is an HTML-safe fragment: callers escape any text in it. */
+function renderFestivalMessagePage(title: string, messageHtml: string, linkHref: string, linkLabel: string) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -377,7 +381,7 @@ ${PAGE_STYLE}
   <main class="fp-container fp-error">
     ${brandLinkHtml('horizontal', '/')}
     <h1>${escapeHtml(title)}</h1>
-    <p>${escapeHtml(message)}</p>
+    <p>${messageHtml}</p>
     <a class="fp-link" href="${escapeHtml(linkHref)}">${escapeHtml(linkLabel)}</a>
   </main>
   <footer class="fp-container fp-footer">${LEGAL_NAV_HTML}</footer>
@@ -387,10 +391,10 @@ ${PAGE_STYLE}
 
 /** The one 404 page for drafts, deleted festivals and unknown slugs, so a 404 reveals nothing. */
 export function renderFestivalNotFoundPage(_origin: string) {
-  return renderFestivalMessagePage('Festival not found', "We couldn't find this festival. It may not be published yet, or the link may be wrong.", '/', 'Open Festie');
+  return renderFestivalMessagePage('Festival not found', escapeHtml("We couldn't find this festival. It may not be published yet, or the link may be wrong."), '/', 'Open Festie');
 }
 
 /** The 500 page: the link may be fine, so it says to try again and offers a retry link to the same page. */
 export function renderFestivalErrorPage(slug: string) {
-  return renderFestivalMessagePage("We couldn't load this festival", 'Try again in a moment. If it keeps happening, email support@festie.us.', `/f/${encodeURIComponent(slug)}`, 'Try again');
+  return renderFestivalMessagePage("We couldn't load this festival", 'Try again in a moment. If it keeps happening, email <a class="fp-link" href="mailto:support@festie.us">support@festie.us</a>.', `/f/${encodeURIComponent(slug)}`, 'Try again');
 }

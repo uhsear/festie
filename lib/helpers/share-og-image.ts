@@ -107,9 +107,9 @@ export function buildShareOgSvg(input: ShareOgInput): string {
     y += isMust ? 58 : 46;
   });
   if (input.total === 0) lines.push(text(MARGIN, 296, 40, colors.text.secondary, 'No picks yet', 500));
-  lines.push(
-    text(MARGIN, 592, 26, colors.text.secondary, input.total === 0 ? 'Picks to come' : `${plural(input.total, 'set')}${input.must > 0 ? ` · ${input.must} Must See` : ''}`),
-  );
+  if (input.total > 0) {
+    lines.push(text(MARGIN, 592, 26, colors.text.secondary, `${plural(input.total, 'set')}${input.must > 0 ? ` · ${input.must} Must See` : ''}`));
+  }
   if (input.location) lines.push(text(OG_WIDTH - MARGIN, 592, 26, colors.text.secondary, truncate(input.location, 40), 400, 'end'));
 
   return svgDocument(lines);

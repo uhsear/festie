@@ -159,6 +159,13 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(!html.includes('<script>') && !html.includes('<img'), 'no scripts or images');
   });
 
+  it('message pages keep the container side padding and link the support address', () => {
+    for (const html of [renderFestivalNotFoundPage('x'), renderFestivalErrorPage('x')]) {
+      assert.ok(!/\.fp-error \{ padding: /.test(html) && !/\.fp-footer \{[^}]*padding: /.test(html), 'no padding shorthand overrides the inline padding');
+    }
+    assert.ok(renderFestivalErrorPage('x').includes('href="mailto:support@festie.us"'));
+  });
+
   it('uses the brand shell: token CTA, inline mark, folded lineup, no legacy crimson or coral', async () => {
     const html = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent as string;
     assert.ok(html.includes('class="ds-cta"') && html.includes('class="ds-lockup"'));
@@ -166,7 +173,7 @@ describe('festival page: GET /f/:slug', () => {
     assert.ok(html.includes('<details class="fp-full" open><summary>Full lineup</summary>'), 'short lineups start open');
     const longDays = Array.from({ length: 4 }, (_, i) => ({ label: `D${i}`, date: `2026-11-0${i + 1}`, sets: [] }));
     const long = (await getPage(buildDeps({ festival: { ...FESTIVAL, days: longDays } }).deps, 'edc-orlando-2026'))._sent as string;
-    assert.ok(long.includes('<details class="fp-full"><summary>Full lineup</summary>'), 'long lineups fold');
+    assert.ok(long.includes('<details class="fp-full" open><summary>Full lineup</summary>'), 'long lineups stay open too');
     assert.ok(html.includes('rel="apple-touch-icon"'));
     assert.ok(!/d6154f|ff5c85|border-top: 4px/i.test(html), 'no legacy colours');
     assert.ok(!html.includes('fp-eyebrow'));
