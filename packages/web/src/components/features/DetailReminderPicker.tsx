@@ -8,6 +8,7 @@ import { reminderDeliveryProblem, type ReminderPermission } from '@festie/shared
 import { usePushNotifications } from '../../hooks/usePushNotifications';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
+import SectionLabel from './SectionLabel';
 
 interface Props {
   myReminder: number | undefined;
@@ -83,17 +84,15 @@ export default function DetailReminderPicker({
 
   return (
     <div>
-      <div
-        id={titleId}
-        className="text-[length:var(--font-size-12)] font-bold uppercase tracking-[0.5px] text-text-secondary mb-2"
-      >
+      <SectionLabel as="h3" id={titleId}>
         Remind me before it starts
-      </div>
+      </SectionLabel>
       <div role="group" aria-labelledby={titleId} className={cn('flex gap-2', problem || reminderIsDefault ? 'mb-2' : 'mb-6')}>
         {options.map((m) => {
           const active = myReminder === m;
           const isThisBusy = reminderBusy === m;
-          const anyBusy = reminderBusy !== null;
+          // The active chip keeps its fill (aria-disabled) while a save runs or the festival is archived.
+          const locked = reminderBusy !== null || readOnly;
           return (
             <button
               key={m}
@@ -102,15 +101,16 @@ export default function DetailReminderPicker({
               aria-pressed={active ? 'true' : 'false'}
               aria-label={SET_SHEET_COPY.reminder.chipA11y(m)}
               aria-busy={isThisBusy ? 'true' : 'false'}
-              disabled={anyBusy || readOnly}
+              disabled={locked && !active}
+              aria-disabled={locked && active ? 'true' : undefined}
               onClick={async (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (reminderBusy !== null) return;
+                if (locked) return;
                 await onReminderClick(active && !reminderIsDefault ? null : m);
               }}
             >
-              <div className="flex items-center justify-center gap-1 text-[length:var(--font-size-12)] font-bold uppercase tracking-[0.5px]">
+              <div className="flex items-center justify-center gap-1 text-[length:var(--font-size-12)] font-bold">
                 {active && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
                 {SET_SHEET_COPY.reminder.chipLabel(m)}
               </div>

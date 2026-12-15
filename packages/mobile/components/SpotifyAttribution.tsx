@@ -1,4 +1,5 @@
-import { Image, Linking, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Linking, Text, View } from 'react-native';
+import AppPressable from './AppPressable';
 import {
   SPOTIFY_HOME_URL,
   SPOTIFY_LISTEN_LABEL,
@@ -23,10 +24,9 @@ export default function SpotifyAttribution({ href }: { href: string }) {
   const styles = useStyles();
   const daylight = useUIStore((s) => s.theme) === 'daylight';
   return (
-    <TouchableOpacity
+    <AppPressable
       style={styles.row}
       onPress={() => Linking.openURL(isSafeExternalUrl(href) ? href : SPOTIFY_HOME_URL).catch(() => {})}
-      activeOpacity={0.7}
       accessibilityRole="link"
       accessibilityLabel={SPOTIFY_LISTEN_LABEL}
     >
@@ -41,11 +41,11 @@ export default function SpotifyAttribution({ href }: { href: string }) {
           accessibilityIgnoresInvertColors
         />
       </View>
-    </TouchableOpacity>
+    </AppPressable>
   );
 }
 
-const _label = typeStyle('micro', 600);
+const _label = typeStyle('caption', 600);
 
 const useStyles = makeStyles((t) => ({
   row: {
@@ -58,6 +58,6 @@ const useStyles = makeStyles((t) => ({
     ..._label,
     color: t.colors.text.secondary,
     textTransform: 'uppercase' as const,
-    letterSpacing: (_label.fontSize ?? 10) * 0.04,
+    letterSpacing: (_label.fontSize ?? 12) * 0.04,
   },
 }));

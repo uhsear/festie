@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { setDetailStageName, setShareText, whoGoingTitle } from './setDetailCopy';
+import { setDetailStageName, setShareText, whoGoingTitle, whoGoingEmptyLine } from './setDetailCopy';
 
 describe('setDetailCopy', () => {
   it('falls back to Stage TBA', () => {
@@ -22,5 +22,16 @@ describe('setDetailCopy', () => {
     expect(whoGoingTitle({ going: 3, total: 3 })).toBe("Who's going (3)");
     expect(whoGoingTitle({ going: 0, total: 4 })).toBe('4 going');
     expect(whoGoingTitle({ going: 0, total: 0 })).toBe('Nobody else going yet');
+  });
+});
+
+describe('whoGoingEmptyLine', () => {
+  it('stays null while rows or notes exist', () => {
+    expect(whoGoingEmptyLine({ going: 1, notes: 0, total: 0 })).toBeNull();
+    expect(whoGoingEmptyLine({ going: 0, notes: 1, total: 0 })).toBeNull();
+  });
+  it('explains an anonymous count and invites friends when nobody is going', () => {
+    expect(whoGoingEmptyLine({ going: 0, notes: 0, total: 12 })).toBe('Join a crew to see who.');
+    expect(whoGoingEmptyLine({ going: 0, notes: 0, total: 0 })).toMatch(/show up here/);
   });
 });

@@ -18,6 +18,13 @@ export const SET_SHEET_COPY = {
       message: 'That set link is no longer available.',
     },
     retry: 'Try again',
+    back: 'Back to schedule',
+  },
+  /** Save-failure lines and the retry action, the same words on both platforms. */
+  status: {
+    pickNotSaved: 'Pick not saved.',
+    reminderNotSaved: 'Reminder not saved.',
+    retry: 'Retry',
   },
   reminder: {
     /** Visible chip text; the accessible name starts with it (WCAG 2.5.3). */

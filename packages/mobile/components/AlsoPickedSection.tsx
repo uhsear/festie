@@ -60,5 +60,5 @@ const useStyles = makeStyles((t) => ({
   label: { ...typeStyle('label'), color: t.colors.text.secondary },
   row: { minHeight: 44, justifyContent: 'center' },
   name: { ...typeStyle('body'), color: t.colors.text.primary },
-  detail: { ...typeStyle('caption'), color: t.colors.text.muted },
+  detail: { ...typeStyle('caption', undefined, { tabular: true }), color: t.colors.text.muted },
 }));

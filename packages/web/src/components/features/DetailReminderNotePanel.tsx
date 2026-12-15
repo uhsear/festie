@@ -5,6 +5,7 @@ import { NOTE_MAX_LENGTH, reminderNoteSummary } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import DetailReminderPicker from './DetailReminderPicker';
 import { NoteStatusLine } from './DetailNotesSection';
+import SectionLabel from './SectionLabel';
 
 interface Props {
   myReminder: number | undefined;
@@ -64,12 +65,9 @@ export default function DetailReminderNotePanel({
             />
           )}
           <div>
-            <label
-              htmlFor={`${panelId}-note`}
-              className="block text-xs font-bold text-text-secondary mb-2.5 uppercase tracking-[1px]"
-            >
+            <SectionLabel as="label" htmlFor={`${panelId}-note`} className="block">
               Your note
-            </label>
+            </SectionLabel>
             <textarea
               id={`${panelId}-note`}
               placeholder='Private note, e.g. "meet at the rail"'

@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Clock } from 'lucide-react';
 import { useFestivalReadOnly, usePickSync } from '@festie/shared/hooks';
 import { Priority } from '@festie/shared/types';
-import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
+import { PRIORITY_SYMBOLS, SET_SHEET_COPY } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
 import { priorityLucide } from '../ui/PriorityIcon';
 
@@ -52,7 +52,8 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
       {priorityOptions.map(({ value: p, Icon, label, short }) => {
         const active = myPick === p;
         const isThisBusy = priorityBusy === p;
-        const anyBusy = priorityBusy !== null;
+        // The active chip stays enabled-looking (aria-disabled) so its fill survives a busy save or an archived festival.
+        const locked = priorityBusy !== null || readOnly;
         return (
           <button
             key={label}
@@ -61,11 +62,12 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
             aria-pressed={active ? 'true' : 'false'}
             aria-label={label + (active && pending ? pendingSuffix : '')}
             aria-busy={isThisBusy ? 'true' : 'false'}
-            disabled={anyBusy || readOnly}
+            disabled={locked && !active}
+            aria-disabled={locked && active ? 'true' : undefined}
             onClick={async (e) => {
               e.preventDefault();
               e.stopPropagation();
-              if (priorityBusy !== null) return;
+              if (locked) return;
               await onPriorityClick(active ? null : p);
             }}
           >
@@ -93,13 +95,13 @@ export default function DetailPriorityPicker({ setId, myPick, priorityBusy, onPr
     )}
     {sync?.state === 'failed' && (
       <div role="status" className="mt-2 text-xs text-accent-amber">
-        Pick not saved.{' '}
+        {SET_SHEET_COPY.status.pickNotSaved}{' '}
         <button
           type="button"
           className="inline-flex items-center min-h-[44px] -my-3 px-2 underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent-aqua"
           onClick={() => void retry()}
         >
-          Retry
+          {SET_SHEET_COPY.status.retry}
         </button>
       </div>
     )}

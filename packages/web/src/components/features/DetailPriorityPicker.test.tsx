@@ -37,7 +37,11 @@ describe('DetailPriorityPicker', () => {
     render(<DetailPriorityPicker {...defaultProps} myPick="must" />);
     const buttons = screen.getAllByRole('button');
     expect(buttons.length).toBeGreaterThan(3);
-    for (const b of buttons) expect(b).toBeDisabled();
+    // The active pick keeps its fill (aria-disabled); every other control is natively disabled.
+    for (const b of buttons) {
+      if (b.getAttribute('aria-pressed') === 'true') expect(b).toHaveAttribute('aria-disabled', 'true');
+      else expect(b).toBeDisabled();
+    }
   });
 
   it('shows no clock when nothing is pending', () => {

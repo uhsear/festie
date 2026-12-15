@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from './AppPressable';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { ClashSwatch } from './ClashHatch';
@@ -156,39 +157,36 @@ export default function ClashPrompt({ currentSet, conflicts, b2bSeparator, days,
               <Text style={styles.plan}>{leaveAtLine(plan, (s) => artistDisplayName(s, b2bSeparator))}</Text>
             ) : null}
             <View style={styles.actions}>
-              <TouchableOpacity
+              <AppPressable
                 style={[styles.keepButton, readOnly && styles.keepDisabled]}
                 onPress={() => resolve(c.id, otherName, key)}
                 disabled={readOnly}
-                activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: readOnly }}
                 accessibilityLabel={`Keep ${currentName}, clear ${otherName}`}
               >
-                <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                <Text style={styles.keepText} numberOfLines={2}>{`Keep ${currentName}`}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+                <Ionicons name="checkmark" size={t.iconSize.xs} color={readOnly ? t.colors.text.disabled : t.colors.accent.aqua} />
+                <Text style={[styles.keepText, readOnly && styles.keepTextDisabled]} numberOfLines={2}>{`Keep ${currentName}`}</Text>
+              </AppPressable>
+              <AppPressable
                 style={[styles.keepButton, readOnly && styles.keepDisabled]}
                 onPress={() => resolve(currentSet.id, currentName, key)}
                 disabled={readOnly}
-                activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: readOnly }}
                 accessibilityLabel={`Keep ${otherName}, clear ${currentName}`}
               >
-                <Ionicons name="checkmark" size={t.iconSize.xs} color={t.colors.accent.aqua} />
-                <Text style={styles.keepText} numberOfLines={2}>{`Keep ${otherName}`}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+                <Ionicons name="checkmark" size={t.iconSize.xs} color={readOnly ? t.colors.text.disabled : t.colors.accent.aqua} />
+                <Text style={[styles.keepText, readOnly && styles.keepTextDisabled]} numberOfLines={2}>{`Keep ${otherName}`}</Text>
+              </AppPressable>
+              <AppPressable
                 style={styles.dismissButton}
                 onPress={() => keepBoth(key)}
-                activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel="Keep both acts"
               >
                 <Text style={styles.dismissText}>Keep both</Text>
-              </TouchableOpacity>
+              </AppPressable>
             </View>
           </View>
         );
@@ -290,7 +288,9 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
     maxWidth: '100%',
   },
-  keepDisabled: { opacity: 0.5 },
+  // Disabled is a token pair, never an opacity (Button's rule).
+  keepDisabled: { backgroundColor: t.colors.bg.disabled },
+  keepTextDisabled: { color: t.colors.text.disabled },
   keepText: {
     ...typeStyle('label'),
     color: t.colors.accent.aqua,

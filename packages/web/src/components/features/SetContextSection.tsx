@@ -7,6 +7,7 @@ import { artistDisplayName } from '@festie/shared/utils';
 import type { SetContextEntry } from '@festie/shared/utils';
 import type { FestivalSet } from '@festie/shared/types';
 import ArtistName, { RowOpenButton } from './ArtistName';
+import SectionLabel from './SectionLabel';
 
 /** "Also on <stage>" neighbours and "Playing at the same time". Each part hides when empty. */
 // The same preview length as the mobile section, so the sheet does not grow past the first three overlaps.
@@ -52,23 +53,17 @@ export default function SetContextSection({ set }: { set: FestivalSet }) {
     <>
       {neighbours.length > 0 && (
         <section aria-labelledby="set-context-stage-heading" className="mt-3">
-          <h3
-            id="set-context-stage-heading"
-            className="mb-2 text-[length:var(--font-size-12)] uppercase tracking-wide text-text-muted"
-          >
+          <SectionLabel id="set-context-stage-heading">
             {COPY.setContext.stageHeading(stageName(set))}
-          </h3>
+          </SectionLabel>
           <ul className="space-y-1">{neighbours}</ul>
         </section>
       )}
       {overlaps.length > 0 && (
         <section aria-labelledby="set-context-overlap-heading" className="mt-3">
-          <h3
-            id="set-context-overlap-heading"
-            className="mb-2 text-[length:var(--font-size-12)] uppercase tracking-wide text-text-muted"
-          >
+          <SectionLabel id="set-context-overlap-heading">
             {COPY.setContext.overlapHeading}
-          </h3>
+          </SectionLabel>
           <ul className="space-y-1">
             {(showAllOverlaps ? overlaps : overlaps.slice(0, OVERLAP_PREVIEW_LIMIT)).map((e) => row(e))}
           </ul>
