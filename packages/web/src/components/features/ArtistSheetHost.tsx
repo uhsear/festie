@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useInterest } from '@festie/shared/hooks/useInterest';
 import { useInterestClear } from '@festie/shared/hooks/usePickClear';
 import type { Priority } from '@festie/shared/types';
@@ -21,10 +22,12 @@ export const sheetButtonClass =
 /** The filled or empty "Interested" toggle on one act. A guest's mark stays on the device. */
 export function InterestToggle({ entryId, name, onMarked }: { entryId: string; name: string; onMarked?: () => void }) {
   const { marked, toggle } = useInterest(entryId);
+  const readOnly = useFestivalReadOnly();
   return (
     <button
       type="button"
       aria-pressed={marked}
+      disabled={readOnly}
       aria-label={`Interested in ${name}`}
       onClick={() => {
         if (!marked) onMarked?.();
@@ -32,7 +35,7 @@ export function InterestToggle({ entryId, name, onMarked }: { entryId: string; n
         toggle().catch(() => {});
       }}
       className={cn(
-        'rounded-full border px-3 min-h-11 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
+        'rounded-full border px-3 min-h-11 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua',
         marked ? 'border-accent-aqua bg-accent-aqua text-[var(--text-on-light-accent)]' : 'border-border text-text-secondary hover:text-text-primary',
       )}
     >
@@ -48,12 +51,13 @@ export function InterestToggle({ entryId, name, onMarked }: { entryId: string; n
 function InterestPickRow({ entryId, name }: { entryId: string; name: string }) {
   const { priority, setPriority } = useInterest(entryId);
   const clearInterest = useInterestClear(useUndoNotifier());
+  const readOnly = useFestivalReadOnly();
   const select = (next: Priority, currentlyActive: boolean) => {
     if (currentlyActive) clearInterest(entryId, name);
     // setInterestPriority rolls the mark back and sets the store error when the write fails.
     else setPriority(next).catch(() => {});
   };
-  return <SetPickControl artistName={name} myPick={priority} onSelect={select} />;
+  return <SetPickControl artistName={name} myPick={priority} onSelect={select} disabled={readOnly} />;
 }
 
 /**

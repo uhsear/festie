@@ -1,7 +1,7 @@
 import { Footprints, MapPin } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useFestival } from '@festie/shared/hooks';
-import { COPY } from '@festie/shared/constants';
+import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import {
   artistDisplayName,
   formatTime,
@@ -27,6 +27,7 @@ interface MyDayListProps {
 export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading }: MyDayListProps) {
   const Heading = underDayHeading ? 'h3' : 'h2';
   const b2bSeparator = useFestivalStore((state) => state.currentFestival?.b2bSeparator);
+  const myPicks = useFestivalStore((state) => state.currentProfile?.picks);
   const { getStageName, getStageColor } = useFestival();
   const stageColor = (stageId: string) => resolveStageColor(getStageColor(stageId), 'var(--color-text-muted)');
 
@@ -44,7 +45,7 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading 
         )}
         <div className="relative flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 w-full min-h-[44px] text-left bg-bg-card border border-border rounded-lg mb-2 hover:bg-bg-card-hover">
           <RowOpenButton
-            label={`${name}, ${formatTime(set.startTime)}${stageName ? `, ${stageName}` : ''}`}
+            label={`${name}, ${formatTime(set.startTime)}${stageName ? `, ${stageName}` : ''}, ${PRIORITY_SYMBOLS[item.priority].short}`}
             onClick={() => onOpenSet(set)}
           />
           <span className="text-xs text-text-muted font-semibold tabular-nums min-w-[100px]">
@@ -54,7 +55,10 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading 
           <span className="flex-1 basis-40 text-sm font-bold min-w-[10rem] break-words">
             <ArtistName set={set} separator={b2bSeparator} />
           </span>
-          <PriorityIcon priority={item.priority} className="w-4 h-4" />
+          <span className="inline-flex items-center">
+            <PriorityIcon priority={item.priority} className="w-4 h-4" />
+            <span className="sr-only">{PRIORITY_SYMBOLS[item.priority].short}</span>
+          </span>
           <StageBadge variant="pick" stageName={stageName} stageColor={stageColor(set.stageId)} />
           {clashLabel && (
             <span className="max-w-full truncate rounded-full bg-[var(--color-clash-tint)] px-2 py-0.5 text-xs font-semibold text-[var(--color-clash)]">
@@ -110,18 +114,27 @@ export default function MyDayList({ myDay, onOpenSet, timeZone, underDayHeading 
           <Heading className="mb-3 pb-2.5 border-b border-border text-sm font-medium text-text-secondary">
             {COPY.myDay.unscheduled}
           </Heading>
-          {myDay.unscheduled.map((set) => (
+          {myDay.unscheduled.map((set) => {
+            const priority = myPicks?.[set.id];
+            return (
             <div
               key={set.id}
               className="relative flex items-center gap-x-3 px-4 py-3 w-full min-h-[44px] text-left bg-bg-card border border-border rounded-lg mb-2 hover:bg-bg-card-hover"
             >
-              <RowOpenButton label={artistDisplayName(set, b2bSeparator)} onClick={() => onOpenSet(set)} />
+              <RowOpenButton label={`${artistDisplayName(set, b2bSeparator)}${priority ? `, ${PRIORITY_SYMBOLS[priority].short}` : ''}`} onClick={() => onOpenSet(set)} />
               <span className="flex-1 text-sm font-bold min-w-0 break-words [overflow-wrap:anywhere] line-clamp-2">
                 <ArtistName set={set} separator={b2bSeparator} />
               </span>
+              {priority && (
+                <span className="inline-flex items-center">
+                  <PriorityIcon priority={priority} className="w-4 h-4" />
+                  <span className="sr-only">{PRIORITY_SYMBOLS[priority].short}</span>
+                </span>
+              )}
               <StageBadge variant="pick" stageName={getStageName(set.stageId) || ''} stageColor={stageColor(set.stageId)} />
             </div>
-          ))}
+            );
+          })}
         </section>
       )}
     </div>

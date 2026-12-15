@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useRef, useState, useMemo } from 'react';
 import { Play, AlertTriangle, StickyNote, ArrowRightLeft } from 'lucide-react';
 import { FestivalSet, Priority } from '@festie/shared/types';
-import { useMyPick, useMyNote, usePickActions, usePickSync, usePickClear, useInterestClear, useSetMove } from '@festie/shared/hooks';
+import { useFestivalReadOnly, useMyPick, useMyNote, usePickActions, usePickSync, usePickClear, useInterestClear, useSetMove } from '@festie/shared/hooks';
 import { COPY } from '@festie/shared/constants';
 import { useInterest } from '@festie/shared/hooks/useInterest';
 import { formatTime, formatSetTimeRange, artistDisplayName, artistSubtitle, festivalPhase, isAfterMidnight, primarySpotifyArtist, PRIORITY_RANK } from '@festie/shared/utils';
@@ -86,6 +86,8 @@ function SetCard({
   const clearInterest = useInterestClear(undoNotifier);
   const { tap, select, warning } = useHaptics();
   const [saving, setSaving] = useState(false);
+  // Archived festivals are read-only: the pick control stays visible but disabled.
+  const readOnly = useFestivalReadOnly();
   const setStatus = useSetStatus(set);
   const move = useSetMove(set);
   const days = useFestivalStore((state) => state.days);
@@ -403,7 +405,7 @@ function SetCard({
             artistName={artistName}
             myPick={myPick}
             syncState={pickSync?.state === 'saving' || pickSync?.state === 'queued' ? pickSync.state : null}
-            disabled={saving}
+            disabled={saving || readOnly}
             onSelect={handlePriorityChange}
           />
         )}

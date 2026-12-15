@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Bell, StickyNote } from 'lucide-react';
-import type { NoteSaveStatus } from '@festie/shared/hooks';
-import { reminderNoteSummary } from '@festie/shared/utils';
+import { useFestivalReadOnly, type NoteSaveStatus } from '@festie/shared/hooks';
+import { NOTE_MAX_LENGTH, reminderNoteSummary } from '@festie/shared/utils';
 import Button from '../ui/Button';
 import DetailReminderPicker from './DetailReminderPicker';
 import { NoteStatusLine } from './DetailNotesSection';
@@ -35,6 +35,7 @@ export default function DetailReminderNotePanel({
 }: Props) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const readOnly = useFestivalReadOnly();
   return (
     <div>
       <Button
@@ -72,8 +73,10 @@ export default function DetailReminderNotePanel({
             <textarea
               id={`${panelId}-note`}
               placeholder='Private note, e.g. "meet at the rail"'
-              className="w-full min-h-[80px] resize-y text-sm p-3 rounded-sm bg-bg-input border border-border-input text-text-primary"
+              className="w-full min-h-[80px] resize-y text-sm p-3 rounded-sm bg-bg-input border border-border-input text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
               value={personalNote}
+              maxLength={NOTE_MAX_LENGTH}
+              readOnly={readOnly}
               onFocus={onExpand}
               onChange={(e) => onPersonalChange(e.target.value)}
             />

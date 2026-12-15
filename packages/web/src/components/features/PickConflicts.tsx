@@ -3,7 +3,7 @@ import { CalendarClock, ChevronRight } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { useFestival, useClashResolver, useUnblockedProfiles } from '@festie/shared/hooks';
+import { useFestival, useFestivalReadOnly, useClashResolver, useUnblockedProfiles } from '@festie/shared/hooks';
 import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { Priority } from '@festie/shared/types';
 import ClashHatch from '../ui/ClashHatch';
@@ -66,6 +66,9 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
   const { splitPlan, plannedSplit, keep, split, clearSplit, catchOption, catchInstead } = useClashResolver();
   const { toast, toastUndo, toastError } = useToast();
   const [busy, setBusy] = useState(false);
+  // Archived festivals are read-only: the resolution buttons stay visible but disabled.
+  const readOnly = useFestivalReadOnly();
+  const locked = busy || readOnly;
   const { getStageName, getStageColor: getStageColorRaw } = useFestival();
   // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
   const getStageColor = (stageId: string) => resolveStageColor(getStageColorRaw(stageId), 'var(--color-text-muted)');
@@ -252,7 +255,7 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
                   variant="primary"
                   size="sm"
                   className="min-h-[44px]"
-                  disabled={busy}
+                  disabled={locked}
                   aria-label={COPY.alsoPlays.catchInsteadA11y(catchOpt.artist, catchOpt.to.when)}
                   onClick={() => run(() => catchInstead(group))}
                 >
@@ -268,7 +271,7 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
                     variant="secondary"
                     size="sm"
                     className="min-h-[44px]"
-                    disabled={busy}
+                    disabled={locked}
                     aria-label={`Keep ${dn} and remove the other ${others === 1 ? 'pick' : `${others} picks`}`}
                     onClick={() => run(() => keep(group, pick.set.id))}
                   >
@@ -281,7 +284,7 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
                   variant="secondary"
                   size="sm"
                   className="min-h-[44px]"
-                  disabled={busy}
+                  disabled={locked}
                   onClick={() => run(() => clearSplit(group))}
                 >
                   {COPY.clash.clearPlan}
@@ -292,7 +295,7 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
                     variant="secondary"
                     size="sm"
                     className="min-h-[44px]"
-                    disabled={busy}
+                    disabled={locked}
                     aria-label={`Split: ${plan.sentence}`}
                     onClick={() => run(() => split(group))}
                   >

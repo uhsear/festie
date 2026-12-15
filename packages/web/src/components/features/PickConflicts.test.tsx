@@ -36,7 +36,9 @@ vi.mock('@festie/shared/stores/uiStore', () => ({
   useUIStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) => sel(uiState)),
 }));
 
+const readOnly = vi.hoisted(() => ({ value: false }));
 vi.mock('@festie/shared/hooks', () => ({
+  useFestivalReadOnly: () => readOnly.value,
   useClashResolver: () => resolver,
   useUnblockedProfiles: () => [],
   useFestival: vi.fn(() => ({
@@ -120,6 +122,7 @@ function twoPickGroup(extra: Partial<ConflictGroup> = {}): ConflictGroup {
 describe('PickConflicts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    readOnly.value = false;
     buildPickConflicts.mockReturnValue([]);
     resolver.splitPlan.mockReturnValue(null);
     resolver.plannedSplit.mockReturnValue(null);
@@ -132,6 +135,15 @@ describe('PickConflicts', () => {
   it('renders nothing when there are no conflict groups', () => {
     const { container } = render(<PickConflicts />);
     expect(container.firstChild).toBeNull();
+  });
+
+  it('disables the Keep buttons for an archived festival', () => {
+    readOnly.value = true;
+    buildPickConflicts.mockReturnValue([twoPickGroup()]);
+    render(<PickConflicts />);
+    const keeps = screen.getAllByRole('button', { name: /^Keep / });
+    expect(keeps.length).toBeGreaterThan(0);
+    for (const b of keeps) expect(b).toBeDisabled();
   });
 
   it('renders a clash card when two picks overlap', () => {

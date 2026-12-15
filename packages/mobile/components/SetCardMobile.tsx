@@ -24,7 +24,7 @@ import {
   reminderLeadA11y,
 } from '@festie/shared/utils';
 import { useCrewStore, useFestivalDataStore, useFestivalStore } from '@festie/shared/stores';
-import { usePickSync, useSetMove } from '@festie/shared/hooks';
+import { useFestivalReadOnly, usePickSync, useSetMove } from '@festie/shared/hooks';
 import { duration, easing, spring } from '@festie/shared/tokens';
 import { makeStyles, typeStyle, useTokens, typeScaleCap, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useSetStatus } from '../hooks/useSetStatus';
@@ -33,7 +33,7 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import AppPressable from './AppPressable';
 import { ClashSwatch } from './ClashHatch';
 import { priorityColor } from '../lib/priorityColor';
-import { COPY } from '@festie/shared/constants';
+import { ARCHIVE_COPY, COPY } from '@festie/shared/constants';
 import { PRIORITY_BUTTONS } from '../lib/prioritySymbol';
 
 import Avatar from './Avatar';
@@ -212,10 +212,12 @@ export function PickControl({ artistName, myPick, pending, onPick }: PickControl
   const t = useTokens();
   const styles = useStyles();
   const haptics = useHaptics();
+  // Archived festivals are read-only: the control stays visible but disabled.
+  const readOnly = useFestivalReadOnly();
   const [expanded, setExpanded] = useState(false);
   const chosen = PRIORITY_BUTTONS.find((option) => option.value === myPick);
 
-  if (expanded) {
+  if (expanded && !readOnly) {
     return (
       <View style={styles.priorityGroup}>
         {PRIORITY_BUTTONS.map((option) => (
@@ -249,8 +251,10 @@ export function PickControl({ artistName, myPick, pending, onPick }: PickControl
         haptics.select();
         setExpanded(true);
       }}
+      disabled={readOnly}
       accessibilityRole="button"
-      accessibilityState={{ expanded: false }}
+      accessibilityState={{ expanded: false, disabled: readOnly }}
+      accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
       accessibilityLabel={
         chosen
           ? `${chosen.label}${pending ? (pending === 'queued' ? ', waiting to sync' : ', saving') : ''}, ${artistName}. Change priority`

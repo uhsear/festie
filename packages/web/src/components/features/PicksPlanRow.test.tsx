@@ -11,6 +11,7 @@ vi.mock('@festie/shared/stores/uiStore', () => ({
   useUIStore: vi.fn((sel: (s: Record<string, unknown>) => unknown) => sel(uiState)),
 }));
 
+const readOnly = vi.hoisted(() => ({ value: false }));
 const savePick = vi.fn();
 const clearPick = vi.fn();
 const moveMock = vi.hoisted(() => ({ value: null as null | { chip: string; line: string; a11y: string } }));
@@ -27,6 +28,7 @@ vi.mock('@festie/shared/hooks', () => ({
   usePickActions: () => ({ savePick: picksApi.savePick }),
   usePickClear: () => clearPick,
   useSetMove: () => moveMock.value,
+  useFestivalReadOnly: () => readOnly.value,
 }));
 
 vi.mock('../../hooks/useUndoNotifier', () => ({ useUndoNotifier: () => ({}) }));
@@ -54,6 +56,7 @@ describe('PicksPlanRow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     moveMock.value = null;
+    readOnly.value = false;
     Object.keys(festivalState).forEach((k) => delete festivalState[k]);
     Object.assign(festivalState, {
       currentFestival: { id: 'f1', name: 'Bonnaroo' },
@@ -77,6 +80,15 @@ describe('PicksPlanRow', () => {
     expect(
       screen.getByRole('button', { name: /^Odesza, .*, Main Stage, has note, reminder 15 minutes before, clash$/ }),
     ).toBeInTheDocument();
+  });
+
+  it('disables the priority buttons for an archived festival', () => {
+    readOnly.value = true;
+    render(<PicksPlanRow set={set} hasClash={false} />);
+    const group = screen.getByRole('group', { name: 'Priority for Odesza' });
+    const buttons = group.querySelectorAll('button');
+    expect(buttons).toHaveLength(3);
+    for (const b of buttons) expect(b).toBeDisabled();
   });
 
   it('marks a clash with one hatch and one minutes numeral, no triangle', () => {

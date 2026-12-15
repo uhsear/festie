@@ -1,4 +1,6 @@
 import { cloneElement, useState, type ReactElement } from 'react';
+import { View } from 'react-native';
+import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { Host, DropdownMenu, DropdownMenuItem, Text, RNHostView } from '@expo/ui/jetpack-compose';
 import { pickMenuItems, nextPickFromMenu } from '@festie/shared/utils';
 import { useHaptics } from '../hooks/useHaptics';
@@ -11,6 +13,9 @@ import type { SetPickMenuProps } from './SetPickMenu';
 export default function SetPickMenu({ current, onPick, style, children }: SetPickMenuProps) {
   const haptics = useHaptics();
   const [open, setOpen] = useState(false);
+  const readOnly = useFestivalReadOnly();
+  // Archived festivals are read-only: no menu, the cell renders in its own box.
+  if (readOnly) return <View style={style}>{children}</View>;
   const child = cloneElement(children as ReactElement<{ onLongPress?: () => void }>, {
     onLongPress: () => setOpen(true),
   });

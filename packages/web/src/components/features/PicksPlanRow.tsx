@@ -2,7 +2,7 @@ import { memo, useCallback } from 'react';
 import { Bell, FileText, ArrowRightLeft } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { useMyPick, useMyNote, useMyReminder, usePickActions, usePickClear, useSetMove } from '@festie/shared/hooks';
+import { useFestivalReadOnly, useMyPick, useMyNote, useMyReminder, usePickActions, usePickClear, useSetMove } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import { COPY, PRIORITY_OPTIONS, clashMinutes } from '@festie/shared/constants';
@@ -53,6 +53,8 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
   const { toast } = useToast();
   const clearPick = usePickClear(useUndoNotifier());
   const move = useSetMove(set);
+  // Archived festivals are read-only: the priority buttons stay visible but disabled.
+  const readOnly = useFestivalReadOnly();
 
   const b2bSeparator = currentFestival?.b2bSeparator;
   const artist = artistDisplayName(set, b2bSeparator);
@@ -138,9 +140,10 @@ function PicksPlanRow({ set, hasClash, clashMin }: PicksPlanRowProps) {
             type="button"
             aria-pressed={current === p.value}
             aria-label={p.label}
+            disabled={readOnly}
             onClick={() => onPriority(p.value)}
             className={cn(
-              'inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl cursor-pointer transition-colors',
+              'disabled:cursor-not-allowed disabled:opacity-50 inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl cursor-pointer transition-colors',
               'focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2',
               current !== p.value && 'text-text-muted hover:bg-bg-card-hover',
             )}

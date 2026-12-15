@@ -1,7 +1,7 @@
 import { Bell, StickyNote } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useFestival } from '@festie/shared/hooks';
-import { COPY } from '@festie/shared/constants';
+import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { artistDisplayName, formatTime, reminderBeforeLabel } from '@festie/shared/utils';
 import type { PlanListItem, PlanListKind } from '@festie/shared/utils';
 import type { FestivalDay, FestivalSet } from '@festie/shared/types';
@@ -62,12 +62,17 @@ export default function PlanNotesList({ kind, items, days, onOpenSet }: PlanNote
                 key={set.id}
                 className="relative flex flex-col gap-1 px-4 py-3 w-full min-h-[44px] text-left bg-bg-card border border-border rounded-lg mb-2 hover:bg-bg-card-hover"
               >
-                <RowOpenButton label={`${name}, ${stageName ? `${time}, ${stageName}` : time}`} onClick={() => onOpenSet(set)} />
+                <RowOpenButton label={`${name}, ${stageName ? `${time}, ${stageName}` : time}${item.priority ? `, ${PRIORITY_SYMBOLS[item.priority].short}` : ''}`} onClick={() => onOpenSet(set)} />
                 <span className="flex items-center gap-2">
                   <span className="flex-1 min-w-0 break-words [overflow-wrap:anywhere] line-clamp-2 text-sm font-bold">
                     <ArtistName set={set} separator={b2bSeparator} />
                   </span>
-                  {item.priority && <PriorityIcon priority={item.priority} className="w-4 h-4" />}
+                  {item.priority && (
+                    <span className="inline-flex items-center">
+                      <PriorityIcon priority={item.priority} className="w-4 h-4" />
+                      <span className="sr-only">{PRIORITY_SYMBOLS[item.priority].short}</span>
+                    </span>
+                  )}
                 </span>
                 <span className="text-xs text-text-muted tabular-nums">
                   {stageName ? `${time} · ${stageName}` : time}
