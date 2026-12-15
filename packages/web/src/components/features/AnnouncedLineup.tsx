@@ -99,7 +99,7 @@ function LineupRow({ entry, textClass, ctx }: { entry: LineupEntry; textClass: s
   const segments = lineupEntrySegments(entry, ctx.festival?.b2bSeparator, entryCover.state === 'announced');
 
   return (
-    <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-1">
+    <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-1 break-inside-avoid">
       <span className="inline-flex flex-wrap items-baseline gap-x-1 min-h-11 text-text-primary">
         {segments.map((seg, i) => (
           <React.Fragment key={`${seg.label}-${i}`}>
@@ -147,7 +147,7 @@ function InterestedRowView({ row, ctx }: { row: InterestRow; ctx: RowContext }) 
     void bulkSavePicks(row.addSetIds, 'want-to-see').catch(() => {});
   };
   return (
-    <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-1">
+    <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-1 break-inside-avoid">
       <ArtistNameButton
         target={{ title: name, artists: row.entry.artists, entryId: row.status === 'cancelled' ? undefined : row.entry.id }}
         className={cn('text-base font-medium', row.status === 'cancelled' && 'line-through text-text-muted')}
@@ -170,9 +170,22 @@ function InterestedRowView({ row, ctx }: { row: InterestRow; ctx: RowContext }) 
   );
 }
 
-function Rows({ entries, textClass, ctx }: { entries: LineupEntry[]; textClass: string; ctx: RowContext }) {
+// A long lineup flows into newspaper columns on wider screens so it does not scroll as one tall list.
+const LIST_COLUMNS = 'gap-x-8 sm:columns-2 lg:columns-3 xl:columns-4';
+
+function Rows({
+  entries,
+  textClass,
+  ctx,
+  columns = true,
+}: {
+  entries: LineupEntry[];
+  textClass: string;
+  ctx: RowContext;
+  columns?: boolean;
+}) {
   return (
-    <ul className="flex flex-col">
+    <ul className={columns ? LIST_COLUMNS : undefined}>
       {entries.map((entry) => (
         <LineupRow key={entry.id} entry={entry} textClass={textClass} ctx={ctx} />
       ))}
@@ -288,7 +301,7 @@ export default function AnnouncedLineup({ model, className }: { model: Announced
           {interestedRows.length === 0 ? (
             <p className="text-sm text-text-secondary">You have not marked any acts yet.</p>
           ) : (
-            <ul className="flex flex-col">
+            <ul className={LIST_COLUMNS}>
               {interestedRows.map((row) => (
                 <InterestedRowView key={row.entry.id} row={row} ctx={ctx} />
               ))}
@@ -308,11 +321,11 @@ export default function AnnouncedLineup({ model, className }: { model: Announced
           ))}
         </div>
       ) : (
-        <div className="mt-3 flex flex-col gap-2">
+        <div className={cn('mt-3', LIST_COLUMNS)}>
           {groupLineupAlphabetically(selection.active, festival?.b2bSeparator).map((group) => (
-            <div key={group.letter}>
-              <h3 className="text-sm font-semibold text-text-secondary">{group.letter}</h3>
-              <Rows entries={group.entries} textClass="text-base font-medium" ctx={ctx} />
+            <div key={group.letter} className="mb-2">
+              <h3 className="text-sm font-semibold text-text-secondary break-after-avoid">{group.letter}</h3>
+              <Rows entries={group.entries} textClass="text-base font-medium" ctx={ctx} columns={false} />
             </div>
           ))}
         </div>
