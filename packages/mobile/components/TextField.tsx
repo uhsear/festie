@@ -1,5 +1,5 @@
-import { useState, type Ref } from 'react';
-import { Text, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type TextStyle } from 'react-native';
+import { useState, type ReactNode, type Ref } from 'react';
+import { Text, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AUTH_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -35,6 +35,8 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('body'),
     color: t.colors.text.primary,
   },
+  leading: { paddingLeft: t.spacing[4], justifyContent: 'center' as const },
+  rowInputLeading: { paddingLeft: t.spacing[1] },
   multiline: { minHeight: 96, textAlignVertical: 'top' as const },
   invalid: { borderColor: t.colors.text.danger },
   // iOS has no input ripple, so mark the focused field with an accent border and aqua ring.
@@ -52,6 +54,14 @@ interface Props extends Omit<TextInputProps, 'secureTextEntry' | 'style'> {
   invalid?: boolean;
   /** Password field with a show/hide toggle. */
   reveal?: boolean;
+  /** Controlled secure entry, for a parent that drives one reveal state for several fields. Ignored when `reveal` is set. */
+  secure?: boolean;
+  /** Rendered before the input inside the bordered row (e.g. an `@` prefix). */
+  leading?: ReactNode;
+  /** Rendered after the input inside the bordered row (e.g. a clear button). */
+  trailing?: ReactNode;
+  /** Layout override for the bordered row used by `reveal`, `leading` and `trailing` (e.g. `{ marginBottom: 0 }`). */
+  rowStyle?: StyleProp<ViewStyle>;
   inputRef?: Ref<TextInputInstance>;
   toggleTestID?: string;
   /** Layout override for the input, applied after the field styles (e.g. `{ flex: 1, marginBottom: 0 }`). */
@@ -64,6 +74,10 @@ export default function TextField({
   error,
   invalid,
   reveal,
+  secure,
+  leading,
+  trailing,
+  rowStyle,
   inputRef,
   toggleTestID,
   style,
@@ -80,6 +94,7 @@ export default function TextField({
   const [showPw, setShowPw] = useState(false);
   const isInvalid = invalid || !!error;
   // Invalid last: the field is usually focused right after its error is set, and red must win.
+  const inRow = !!(reveal || leading || trailing);
   const stateStyle = [focused && styles.focused, isInvalid && styles.invalid];
 
   const input = (
@@ -91,8 +106,8 @@ export default function TextField({
       accessibilityHint={accessibilityHint ?? error}
       {...rest}
       multiline={multiline}
-      style={reveal ? styles.rowInput : [styles.input, multiline && styles.multiline, ...stateStyle, style]}
-      secureTextEntry={reveal ? !showPw : undefined}
+      style={inRow ? [styles.rowInput, !!leading && styles.rowInputLeading] : [styles.input, multiline && styles.multiline, ...stateStyle, style]}
+      secureTextEntry={reveal ? !showPw : secure}
       onFocus={(e) => {
         setFocused(true);
         onFocus?.(e);
@@ -112,9 +127,12 @@ export default function TextField({
           {label}
         </Text>
       ) : null}
-      {reveal ? (
-        <View style={[styles.row, ...stateStyle]}>
+      {inRow ? (
+        <View style={[styles.row, ...stateStyle, rowStyle]}>
+          {leading ? <View style={styles.leading}>{leading}</View> : null}
           {input}
+          {trailing}
+          {reveal ? (
           <AppPressable
             testID={toggleTestID}
             onPress={() => setShowPw((v) => !v)}
@@ -125,6 +143,7 @@ export default function TextField({
           >
             <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.md} color={t.colors.text.secondary} />
           </AppPressable>
+          ) : null}
         </View>
       ) : (
         input

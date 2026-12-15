@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Share, View, Text } from 'react-native';
 import { ACCOUNT_COPY, PRIVACY_COPY } from '@festie/shared/constants';
 import LiveText from './LiveText';
-import DangerOutlineButton from './DangerOutlineButton';
 import AppSwitch from './AppSwitch';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
@@ -171,7 +170,8 @@ export default function AccountPublicScheduleSection({ refreshSignal = 0 }: { re
           <Text style={styles.rowTitle}>{RESET_LABEL}</Text>
           <Text style={styles.rowHint}>{PRIVACY_COPY.resetLinks.hint}</Text>
         </View>
-        <DangerOutlineButton
+        <Button
+          variant="dangerOutline"
           label="Reset"
           accessibilityLabel={RESET_LABEL}
           accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}

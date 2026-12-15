@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, Linking } from 'react-native';
+import { View, Text, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useUIStore } from '@festie/shared/stores';
 import { mapErrorToUserMessage } from '@festie/shared/services';
@@ -8,6 +8,7 @@ import { paymentProfileUrl } from '@festie/shared/utils';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import LiveText from './LiveText';
+import TextField from './TextField';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 
@@ -205,38 +206,34 @@ function PrefixField({
 }) {
   const t = useTokens();
   const styles = useStyles();
-  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <View style={[styles.inputWrap, focused && styles.inputFocused]}>
-        <Text style={styles.prefix}>{prefix}</Text>
-        <TextInput
-          style={styles.input}
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={t.colors.text.placeholder}
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={64}
-          editable={editable}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          accessibilityLabel={accessibilityLabel}
-        />
-        {value.length > 0 && editable ? (
-          <AppPressable
-            onPress={() => onChangeText('')}
-            borderless
-            accessibilityRole="button"
-            accessibilityLabel={`Clear ${label}`}
-            style={styles.clear}
-          >
-            <Ionicons name="close-circle" size={t.iconSize.sm} color={t.colors.text.placeholder} />
-          </AppPressable>
-        ) : null}
-      </View>
+      <TextField
+        rowStyle={styles.fieldRow}
+        leading={<Text style={styles.prefix}>{prefix}</Text>}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={64}
+        editable={editable}
+        accessibilityLabel={accessibilityLabel}
+        trailing={
+          value.length > 0 && editable ? (
+            <AppPressable
+              onPress={() => onChangeText('')}
+              borderless
+              accessibilityRole="button"
+              accessibilityLabel={`Clear ${label}`}
+              style={styles.clear}
+            >
+              <Ionicons name="close-circle" size={t.iconSize.sm} color={t.colors.text.placeholder} />
+            </AppPressable>
+          ) : null
+        }
+      />
       {value.trim().length > 0 ? (
         <AppPressable
           onPress={onTest}
@@ -315,30 +312,14 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
   },
-  inputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: t.colors.bg.primary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    paddingHorizontal: t.spacing[3],
+  // The field's own gap spaces the row, so drop TextField's bottom margin.
+  fieldRow: {
+    marginBottom: 0,
     minHeight: 48,
-  },
-  inputFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
   },
   prefix: {
     ...typeStyle('body'),
     color: t.colors.text.muted,
-    marginRight: t.spacing[1],
-  },
-  input: {
-    ...typeStyle('body'),
-    flex: 1,
-    color: t.colors.text.primary,
-    paddingVertical: t.spacing[3],
   },
   offlineNote: {
     ...typeStyle('caption'),

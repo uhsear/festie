@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, type TextInputInstance } from 'react-native';
+import { View, Text, type TextInputInstance } from 'react-native';
 import AppPressable from './AppPressable';
 import LiveText from './LiveText';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,7 @@ import { ACCOUNT_COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { PASSWORD_CHANGED_MESSAGE, useAuthStore, useUIStore } from '@festie/shared/stores';
 import { PASSWORD_RULES, passwordPolicyError, validateNewPassword } from '@festie/shared/utils';
 import Button from './Button';
+import TextField from './TextField';
 import PasswordStrengthMeter from './PasswordStrengthMeter';
 import { useReauthPrompt } from './admin';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
@@ -142,13 +143,12 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
       {open ? (
         <View style={styles.form}>
           <Text style={styles.inputLabel}>{ACCOUNT_COPY.newPasswordLabel}</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            style={styles.field}
             value={next}
             onChangeText={setNext}
             placeholder={ACCOUNT_COPY.newPasswordLabel}
-            placeholderTextColor={t.colors.text.placeholder}
-            secureTextEntry={!reveal}
+            secure={!reveal}
             autoCapitalize="none"
             autoComplete="password-new"
             textContentType="newPassword"
@@ -161,18 +161,14 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
           <Text style={styles.rowHint}>{PASSWORD_RULES}</Text>
           <PasswordStrengthMeter password={next} username={user?.username} email={user?.email} />
           <Text style={styles.inputLabel}>{ACCOUNT_COPY.confirmPasswordLabel}</Text>
-          <TextInput
-            ref={confirmRef}
-            style={[
-              styles.input,
-              matchState === 'mismatch' && styles.inputError,
-              matchState === 'match' && styles.inputOk,
-            ]}
+          <TextField
+            inputRef={confirmRef}
+            style={[styles.field, matchState === 'match' && styles.inputOk]}
+            invalid={matchState === 'mismatch'}
             value={confirm}
             onChangeText={setConfirm}
             placeholder={ACCOUNT_COPY.confirmPasswordLabel}
-            placeholderTextColor={t.colors.text.placeholder}
-            secureTextEntry={!reveal}
+            secure={!reveal}
             autoCapitalize="none"
             autoComplete="password-new"
             textContentType="newPassword"
@@ -312,13 +308,12 @@ function ChangePasswordForm() {
       {open ? (
         <View style={styles.form}>
           <Text style={styles.inputLabel}>{ACCOUNT_COPY.currentPasswordLabel}</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            style={styles.field}
             value={current}
             onChangeText={setCurrent}
             placeholder={ACCOUNT_COPY.currentPasswordLabel}
-            placeholderTextColor={t.colors.text.placeholder}
-            secureTextEntry={!reveal}
+            secure={!reveal}
             autoCapitalize="none"
             autoComplete="current-password"
             textContentType="password"
@@ -330,14 +325,13 @@ function ChangePasswordForm() {
           />
 
           <Text style={styles.inputLabel}>{ACCOUNT_COPY.newPasswordLabel}</Text>
-          <TextInput
-            ref={nextRef}
-            style={styles.input}
+          <TextField
+            inputRef={nextRef}
+            style={styles.field}
             value={next}
             onChangeText={setNext}
             placeholder={ACCOUNT_COPY.newPasswordLabel}
-            placeholderTextColor={t.colors.text.placeholder}
-            secureTextEntry={!reveal}
+            secure={!reveal}
             autoCapitalize="none"
             autoComplete="password-new"
             textContentType="newPassword"
@@ -354,18 +348,14 @@ function ChangePasswordForm() {
           <PasswordStrengthMeter password={next} username={user?.username} email={user?.email} />
 
           <Text style={styles.inputLabel}>{ACCOUNT_COPY.confirmPasswordLabel}</Text>
-          <TextInput
-            ref={confirmRef}
-            style={[
-              styles.input,
-              matchState === 'mismatch' && styles.inputError,
-              matchState === 'match' && styles.inputOk,
-            ]}
+          <TextField
+            inputRef={confirmRef}
+            style={[styles.field, matchState === 'match' && styles.inputOk]}
+            invalid={matchState === 'mismatch'}
             value={confirm}
             onChangeText={setConfirm}
             placeholder={ACCOUNT_COPY.confirmPasswordLabel}
-            placeholderTextColor={t.colors.text.placeholder}
-            secureTextEntry={!reveal}
+            secure={!reveal}
             autoCapitalize="none"
             autoComplete="password-new"
             textContentType="newPassword"
@@ -444,19 +434,10 @@ const useStyles = makeStyles((t) => ({
     ...typeStyle('label'),
     color: t.colors.text.secondary,
   },
-  input: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
-    backgroundColor: t.colors.bg.primary,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.input,
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
+  // The form's own gap spaces the fields, so drop TextField's bottom margin.
+  field: {
+    marginBottom: 0,
     minHeight: 48,
-  },
-  inputError: {
-    borderColor: t.colors.accent.coral,
   },
   inputOk: {
     borderColor: t.colors.aquaAlpha[40],
