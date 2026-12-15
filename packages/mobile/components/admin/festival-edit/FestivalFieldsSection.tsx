@@ -1,10 +1,12 @@
-import { Text, View } from 'react-native';
+import { Text, View, type HostInstance } from 'react-native';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput, ModalSelect, type SelectOption } from '..';
 import { type FormState } from '../../../app/admin/festivalEditState';
 import { useStyles } from './styles';
 
 interface FestivalFieldsSectionProps {
+  /** Ref callback factory: registers a field so an error can scroll to and focus it. */
+  blockRef: (key: string) => (el: HostInstance | null) => void;
   fieldIssues: (key: string, fields: string[]) => string | null;
   form: FormState;
   /** Required-field messages, shown under the field after a failed save. */
@@ -14,6 +16,7 @@ interface FestivalFieldsSectionProps {
 }
 
 export default function FestivalFieldsSection({
+  blockRef,
   fieldIssues,
   form,
   requiredErrors,
@@ -26,6 +29,7 @@ export default function FestivalFieldsSection({
       <SectionLabel>Festival</SectionLabel>
       <View style={styles.card}>
         <LabeledTextInput
+          fieldRef={blockRef('festival:name')}
           label="Name"
           value={form.name}
           onChangeText={(v) => updateForm((f) => ({ ...f, name: v }))}
@@ -34,6 +38,7 @@ export default function FestivalFieldsSection({
           error={fieldIssues('festival:name', ['name']) ?? requiredErrors.name}
         />
         <LabeledTextInput
+          fieldRef={blockRef('festival:location')}
           label="Location"
           value={form.location}
           onChangeText={(v) => updateForm((f) => ({ ...f, location: v }))}
@@ -42,6 +47,7 @@ export default function FestivalFieldsSection({
           error={requiredErrors.location}
         />
         <ModalSelect
+          fieldRef={blockRef('festival:timeZone')}
           label="Time zone"
           value={form.timeZone}
           options={timeZoneOptions}

@@ -20,7 +20,7 @@ describe('admin festival design sweep r3', () => {
 
   it('day and set buttons name the day or set', () => {
     const src = read('components/admin/festival-edit/FestivalDaysSection.tsx');
-    expect(src).toContain("`${isExpanded ? 'Collapse' : 'Expand'} ${day.label || 'day'}`");
+    expect(src).toContain("`${isExpanded ? 'Collapse' : 'Expand'} ${dayName}${dayChanged > 0 ? `, ${dayChanged} changed` : ''}`");
     expect(src).toContain('Remove artist set ${day.sets.indexOf(s) + 1}');
   });
 
