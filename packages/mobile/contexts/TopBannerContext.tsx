@@ -37,8 +37,8 @@ export function useSetTopBannerHeight(): (height: number) => void {
 
 /**
  * Adds or removes a header that pads below the overlay. ScreenHeader calls it with +1 while its
- * screen is focused, so the overlay may grow to a 44 pt tap target there. A native stack header
- * starts at the status-bar inset and never calls it, so the overlay stays one line over it.
+ * screen is focused. A native stack header starts at the status-bar inset and never calls it, so
+ * the overlay paints over it; a screen that must stay reachable under a bar uses ScreenHeader.
  */
 export function useAddPaddedHeader(): (delta: number) => void {
   return useContext(SetHeaderCountContext);

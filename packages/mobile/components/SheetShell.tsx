@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { durationEffects, durationSpatial } from '@festie/shared/tokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { makeStyles, useTokens } from '../hooks/useTokens';
+import { ModalToastHost } from './Toaster';
 
 interface SheetShellProps {
   visible: boolean;
@@ -33,7 +34,9 @@ interface SheetShellProps {
  *
  * Pan-to-dismiss is not built: react-native-gesture-handler has no JS caller
  * and no root view yet, and registering it may need a native build (paid). The
- * grabber is the close target until that is confirmed.
+ * grabber is the close target until that is confirmed. It is a 44 pt tall hit
+ * area and the only control named `backdropLabel`; the scrim is hidden from
+ * screen readers (it still closes on a sighted tap).
  */
 export default function SheetShell({
   visible,
@@ -68,12 +71,8 @@ export default function SheetShell({
         entering={reduceMotion ? undefined : FadeIn.duration(durationEffects.med)}
         exiting={reduceMotion ? undefined : FadeOut.duration(durationEffects.med)}
       >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel={backdropLabel}
-        />
+        {/* The grabber is the one named Close control; a second same-named scrim button doubles the TalkBack stops. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />
       </Animated.View>
       <Animated.View
         style={[styles.sheet, { maxHeight, paddingBottom: t.spacing[5] + insets.bottom }, style]}
@@ -95,7 +94,14 @@ export default function SheetShell({
     </>
   );
   return (
-    <Modal visible={visible || exiting} animationType="none" transparent onRequestClose={onClose}>
+    <Modal
+      visible={visible || exiting}
+      animationType="none"
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
       {visible ? (
         keyboardAvoiding ? (
           <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -105,6 +111,7 @@ export default function SheetShell({
           <View style={styles.root}>{content}</View>
         )
       ) : null}
+      {visible ? <ModalToastHost /> : null}
     </Modal>
   );
 }
@@ -127,7 +134,11 @@ const useStyles = makeStyles((t) => ({
   },
   grabberHit: {
     alignSelf: 'center',
-    paddingVertical: t.spacing[1],
+    minHeight: 44,
+    justifyContent: 'center',
+    // Pull the 44 pt target up into the sheet's top padding so the visible grabber keeps its place.
+    marginTop: -t.spacing[5],
+    marginBottom: -t.spacing[3],
     paddingHorizontal: t.spacing[4],
   },
   grabber: {

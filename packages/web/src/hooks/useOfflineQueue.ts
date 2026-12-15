@@ -10,6 +10,8 @@ import {
   remapTempId,
   hydrateFailedSync,
   surfaceFailedSync,
+  failedSyncReason,
+  EXPIRED_REASON,
   readQueueRaw,
   OFFLINE_QUEUE_KEY,
   OFFLINE_QUEUE_CORRUPT_KEY,
@@ -36,6 +38,8 @@ interface QueuedMutation {
   status: 'pending' | 'failed' | 'completed';
   retries: number;
   edgeRetries?: number;
+  /** An earlier attempt may have reached the origin (edge 5xx / network loss after send). */
+  maybeSent?: boolean;
   createdAt: number;
 }
 
@@ -144,7 +148,9 @@ function surfaceStaleDrop(entry: QueuedMutation): void {
       method: entry.method ?? entry.event ?? 'POST',
       url: entry.url ?? '',
       body: entry.body ?? entry.data,
-      error: 'Could not sync (older than 7 days)',
+      idempotencyKey: entry.idempotencyKey,
+      maybeSent: entry.maybeSent,
+      error: EXPIRED_REASON,
       at: Date.now(),
     });
   } catch {
@@ -600,11 +606,13 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
             if (outcome === 'hold-network' || outcome === 'hold-edge') {
               // One entry that always gets an edge 5xx must not block the queue forever:
               // count those attempts and surface the entry once MAX_EDGE_RETRIES is reached.
-              if (outcome === 'hold-edge') {
-                const edgeRetries = (mutation.edgeRetries || 0) + 1;
-                if (mutation.id) await updateMutation(mutation.id, { edgeRetries });
-                else updateMutationByClientId(mutation.clientId, { edgeRetries });
-              }
+              // The attempt may have reached the origin: remember it so Retry keeps the same Idempotency-Key.
+              const held = {
+                maybeSent: true,
+                ...(outcome === 'hold-edge' ? { edgeRetries: (mutation.edgeRetries || 0) + 1 } : {}),
+              };
+              if (mutation.id) await updateMutation(mutation.id, held);
+              else updateMutationByClientId(mutation.clientId, held);
               try {
                 useUIStore.getState().setOfflineMode(true);
               } catch {
@@ -623,7 +631,6 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               continue;
             }
             const retries = (mutation.retries || 0) + 1;
-            const isConflict = status === 409;
 
             if (outcome === 'permanent') {
               // Permanent failure (conflict, other 4xx, or retries exhausted):
@@ -631,11 +638,8 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
               // from IndexedDB, so an offline write is never silently dropped —
               // the "no silent drops" contract. The user can retry or dismiss
               // it from the PendingSyncSheet.
-              const reason = isConflict
-                ? 'Conflict'
-                : err instanceof Error && err.message
-                  ? err.message
-                  : 'Sync failed';
+              // A definite 4xx means no write was applied under this key, so Retry may mint a fresh one.
+              const definite = typeof status === 'number' && status >= 400 && status < 500;
               try {
                 surfaceFailedSync({
                   clientId: mutation.clientId,
@@ -643,7 +647,9 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
                   method: mutation.method ?? 'POST',
                   url: mutation.url ?? '',
                   body: mutation.body,
-                  error: reason,
+                  idempotencyKey: mutation.idempotencyKey,
+                  maybeSent: definite ? false : mutation.maybeSent,
+                  error: failedSyncReason(err),
                   at: Date.now(),
                 });
               } catch {

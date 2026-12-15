@@ -6,7 +6,7 @@ import { FAILED_ROW_LABEL, PENDING_ROW_LABEL, rowSyncState } from '@festie/share
 /**
  * Row marker for a crew write that has not reached the server. A queued row
  * reads "Not sent yet"; a failed replay points at the PendingSyncSheet, which
- * the coral offline banner opens. Renders nothing for a synced row.
+ * the amber offline banner opens. Renders nothing for a synced row.
  */
 export default function SyncMarker({ item }: { item: { id: string; _optimistic?: boolean } }) {
   const failedIds = useUIStore((s) => s.failedSync).map((f) => f.clientId);

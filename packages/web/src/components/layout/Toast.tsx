@@ -66,6 +66,7 @@ export default function Toast() {
                   removeToast(t.id);
                 }}
                 aria-label={`Undo: ${t.message}`}
+                aria-keyshortcuts="Control+Z Meta+Z"
                 className="text-sm font-semibold underline-offset-2 hover:underline inline-flex items-center gap-1 min-h-11 min-w-11 px-2 flex-shrink-0"
               >
                 <RotateCcw className="w-4 h-4" aria-hidden="true" />

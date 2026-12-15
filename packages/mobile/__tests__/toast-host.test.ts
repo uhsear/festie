@@ -29,4 +29,20 @@ describe('t3 toast host source guards', () => {
     const src = read('components/Toaster.tsx');
     expect(src).toMatch(/Platform\.OS === 'ios' && visible\.length > 0 \? <FullWindowOverlay>/);
   });
+
+  it('Toaster message is a named button, so TalkBack and VoiceOver announce it as actionable', () => {
+    const src = read('components/Toaster.tsx');
+    expect(src).toContain('accessibilityRole="button"');
+    expect(src).toContain('accessibilityLabel={`${toast.message}. Dismiss`}');
+  });
+
+  // Android draws an RN Modal in its own window above the root view, so the root Toaster is hidden there.
+  it('SheetShell and DialogShell mount an Android toast host while open', () => {
+    expect(read('components/SheetShell.tsx')).toContain('{visible ? <ModalToastHost /> : null}');
+    expect(read('components/DialogShell.tsx')).toContain('{visible ? <ModalToastHost /> : null}');
+    const toaster = read('components/Toaster.tsx');
+    expect(toaster).toContain("Platform.OS === 'android' ? <ToastHost modal /> : null");
+    // The modal mirror never owns a timer or announces, so each toast is announced and dismissed once.
+    expect(toaster).toContain('passive={modal}');
+  });
 });

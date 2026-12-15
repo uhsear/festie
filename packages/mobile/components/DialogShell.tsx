@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { makeStyles } from '../hooks/useTokens';
+import { ModalToastHost } from './Toaster';
 
 /**
  * Shared shell for centered core-RN dialogs: fade <Modal>, scrim, a sibling
@@ -17,7 +18,7 @@ interface DialogShellProps {
 export default function DialogShell({ visible, onClose, cardStyle, children }: DialogShellProps) {
   const styles = useStyles();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <View style={styles.scrim}>
         {/* A sibling backdrop avoids Pressable grouping the entire dialog into
             one screen-reader target. */}
@@ -26,6 +27,7 @@ export default function DialogShell({ visible, onClose, cardStyle, children }: D
           {children}
         </View>
       </View>
+      {visible ? <ModalToastHost /> : null}
     </Modal>
   );
 }

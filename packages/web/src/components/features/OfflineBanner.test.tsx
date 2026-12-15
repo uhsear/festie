@@ -16,6 +16,8 @@ interface MockState {
 const dismissFailedSync = vi.fn();
 const clearFailedSync = vi.fn();
 
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+
 vi.mock('@festie/shared/stores/uiStore', () => {
   const storeState = {
     offlineMode: false,
@@ -95,10 +97,11 @@ describe('OfflineBanner', () => {
     expect(screen.getByText(/offline/i).className).not.toMatch(/truncate|line-clamp/);
   });
 
-  it('shows pending count when offline with pending mutations', () => {
+  it('puts the pending count in the offline sentence, not in a bare pill', () => {
     setStoreState({ offlineMode: true, pendingSync: 3 });
     render(<OfflineBanner />);
-    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(screen.getByText('Offline, 3 changes waiting. They send when you reconnect.')).toBeInTheDocument();
+    expect(screen.queryByText('3')).not.toBeInTheDocument();
   });
 
   it('shows syncing state when online with pending mutations', () => {
@@ -149,11 +152,16 @@ describe('OfflineBanner', () => {
   });
 
   // ── FAILED state ────────────────────────────────────────────────
-  it('shows the failed state when failedSync has items (taking priority over offline)', () => {
-    setStoreState({ offlineMode: true, failedSync: [failedItem()] });
+  it('keeps the offline state and waiting count on the failed bar', () => {
+    setStoreState({ offlineMode: true, pendingSync: 2, failedSync: [failedItem()] });
     render(<OfflineBanner />);
-    expect(screen.getByText(/couldn't sync/)).toBeInTheDocument();
-    // Offline copy is suppressed while a failure is showing.
+    expect(screen.getByText("1 change couldn't sync. You're offline, 2 waiting")).toBeInTheDocument();
+  });
+
+  it('shows only the failure when online', () => {
+    setStoreState({ offlineMode: false, failedSync: [failedItem()] });
+    render(<OfflineBanner />);
+    expect(screen.getByText("1 change couldn't sync")).toBeInTheDocument();
     expect(screen.queryByText(/You're offline/)).not.toBeInTheDocument();
   });
 
@@ -166,7 +174,7 @@ describe('OfflineBanner', () => {
   it('lets the Review button inherit the banner text colour so it stays legible on the amber bar', () => {
     setStoreState({ failedSync: [failedItem({ label: 'Add meeting point' })] });
     render(<OfflineBanner />);
-    expect(screen.getByRole('button', { name: 'Review' })).toHaveClass('text-inherit');
+    expect(screen.getByRole('button', { name: "Review changes that couldn't sync" })).toHaveClass('text-inherit');
   });
 
   it('opens the PendingSyncSheet when Review is clicked', async () => {

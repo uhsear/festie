@@ -243,6 +243,8 @@ describe('toast exit', () => {
   });
 });
 
+const undoSpy = vi.fn();
+
 describe('ToastProvider live regions', () => {
   beforeEach(() => {
     mockUseToast.mockImplementation(realUseToast);
@@ -255,7 +257,7 @@ describe('ToastProvider live regions', () => {
         <button onClick={() => toast('Saved!', 'success')}>success</button>
         <button onClick={() => toast('Failed', 'error')}>error</button>
         <button onClick={() => toast('Careful', 'warning')}>warning</button>
-        <button onClick={() => toastUndo('Removed', () => {})}>undo</button>
+        <button onClick={() => toastUndo('Removed', () => undoSpy())}>undo</button>
         <button onClick={() => toastError(new Error('Boom'), 'Fallback')}>toastError</button>
       </div>
     );
@@ -303,10 +305,38 @@ describe('ToastProvider live regions', () => {
     const { polite } = renderProvider();
     const user = userEvent.setup();
     await user.click(screen.getByText('undo'));
-    await waitFor(() => expect(polite).toHaveTextContent('Removed'));
+    await waitFor(() => expect(polite).toHaveTextContent('Removed. Press Control or Command Z to undo.'));
     const undo = screen.getByRole('button', { name: 'Undo: Removed' });
     for (let i = 0; i < 10 && document.activeElement !== undo; i++) await user.tab();
     expect(undo).toHaveFocus();
+  });
+
+  it('Ctrl+Z fires the newest Undo toast once, from anywhere on the page', async () => {
+    undoSpy.mockClear();
+    renderProvider();
+    const user = userEvent.setup();
+    await user.click(screen.getByText('undo'));
+    await user.keyboard('{Control>}z{/Control}');
+    expect(undoSpy).toHaveBeenCalledTimes(1);
+    await user.keyboard('{Meta>}z{/Meta}');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo: Removed' })).not.toBeInTheDocument());
+    expect(undoSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Ctrl+Z to a focused text field', async () => {
+    undoSpy.mockClear();
+    render(
+      <ToastProvider>
+        <Caller />
+        <input aria-label="note" />
+        <Toast />
+      </ToastProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByText('undo'));
+    await user.click(screen.getByLabelText('note'));
+    await user.keyboard('{Control>}z{/Control}');
+    expect(undoSpy).not.toHaveBeenCalled();
   });
 
   it('announces toastError assertively', async () => {

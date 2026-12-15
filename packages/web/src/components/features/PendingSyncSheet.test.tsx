@@ -9,18 +9,24 @@ import type { FailedSyncItem } from '@festie/shared/stores/uiStore';
 
 const dismissFailedSync = vi.fn();
 const clearFailedSync = vi.fn();
-const { dismissFailed, clearPersistedFailed } = vi.hoisted(() => ({
+const { dismissFailed, dismissAllFailed, forgetFailed, toast } = vi.hoisted(() => ({
   dismissFailed: vi.fn(),
-  clearPersistedFailed: vi.fn(),
+  dismissAllFailed: vi.fn(),
+  forgetFailed: vi.fn(),
+  toast: vi.fn(),
 }));
 
 vi.mock('@festie/shared/services', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@festie/shared/services')>()),
   dismissFailed,
-  clearPersistedFailed,
+  dismissAllFailed,
+  forgetFailed,
 }));
 
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast }) }));
+
 interface MockState {
+  offlineMode: boolean;
   failedSync: FailedSyncItem[];
   dismissFailedSync: typeof dismissFailedSync;
   clearFailedSync: typeof clearFailedSync;
@@ -36,8 +42,8 @@ vi.mock('@festie/shared/stores/uiStore', () => {
   return { useUIStore: mockStore };
 });
 
-function setStoreState(failedSync: FailedSyncItem[]) {
-  const state: MockState = { failedSync, dismissFailedSync, clearFailedSync };
+function setStoreState(failedSync: FailedSyncItem[], offlineMode = false) {
+  const state: MockState = { offlineMode, failedSync, dismissFailedSync, clearFailedSync };
   vi.mocked(useUIStore).mockImplementation(((selector: (s: typeof state) => unknown) => selector(state)) as never);
   (useUIStore as unknown as { getState: () => unknown }).getState = () => state;
 }
@@ -69,7 +75,8 @@ describe('PendingSyncSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     dismissFailed.mockResolvedValue(undefined);
-    clearPersistedFailed.mockResolvedValue(undefined);
+    dismissAllFailed.mockResolvedValue(undefined);
+    forgetFailed.mockResolvedValue(undefined);
   });
 
   it('renders nothing and closes when there are no failed items', () => {
@@ -95,11 +102,23 @@ describe('PendingSyncSheet', () => {
     expect(screen.getByRole('button', { name: 'Dismiss Update picks' })).toBeInTheDocument();
   });
 
-  it('dismisses a single item from the store and storage via its Dismiss button', async () => {
+  it('asks before a single Dismiss discards an unsynced edit, and keeps it on Cancel', async () => {
     const user = userEvent.setup();
     setStoreState([item({ clientId: 'abc' })]);
     render(<PendingSyncSheet onClose={vi.fn()} />);
-    await user.click(screen.getByText('Dismiss'));
+    await user.click(screen.getByRole('button', { name: 'Dismiss Add poll' }));
+    expect(dismissFailed).not.toHaveBeenCalled();
+    expect(screen.getByText('This change will be discarded and will not sync.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(dismissFailed).not.toHaveBeenCalled();
+  });
+
+  it('dismisses a single item (and its optimistic row) once confirmed', async () => {
+    const user = userEvent.setup();
+    setStoreState([item({ clientId: 'abc' })]);
+    render(<PendingSyncSheet onClose={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Dismiss Add poll' }));
+    await user.click(screen.getAllByRole('button', { name: 'Dismiss' }).at(-1)!);
     expect(dismissFailed).toHaveBeenCalledWith('abc');
   });
 
@@ -113,8 +132,40 @@ describe('PendingSyncSheet', () => {
     expect(queueMutation).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'api', clientId: 'abc', url: '/crews/x/polls', method: 'POST' }),
     );
-    // It optimistically drops the item from the failed list and from storage.
-    expect(dismissFailed).toHaveBeenCalledWith('abc');
+    // It clears the item from the failed list and storage but keeps its optimistic row: the queue owns the write.
+    expect(forgetFailed).toHaveBeenCalledWith('abc');
+    expect(dismissFailed).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith('Retrying 1 change', 'info');
+  });
+
+  it('keeps the row listed and tells the user when the retry cannot be re-queued', async () => {
+    const user = userEvent.setup();
+    const queueMutation = vi.fn().mockRejectedValue(new Error('quota'));
+    setStoreState([item({ clientId: 'abc' })]);
+    renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, { queueMutation, processQueue: vi.fn() });
+    await user.click(screen.getByText('Retry'));
+    expect(forgetFailed).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/stays in the list/), 'error', 5000);
+  });
+
+  it('says the retry is queued while offline', async () => {
+    const user = userEvent.setup();
+    setStoreState([item({ clientId: 'abc' })], true);
+    renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, {
+      queueMutation: vi.fn().mockResolvedValue('abc'),
+      processQueue: vi.fn().mockResolvedValue(undefined),
+    });
+    await user.click(screen.getByText('Retry'));
+    expect(toast).toHaveBeenCalledWith("Queued. It will send when you're back online.", 'info');
+  });
+
+  it('reuses the old idempotency key when the failed write may have reached the server', async () => {
+    const user = userEvent.setup();
+    const queueMutation = vi.fn().mockResolvedValue('abc');
+    setStoreState([{ ...item({ clientId: 'abc' }), idempotencyKey: 'old-key', maybeSent: true } as FailedSyncItem]);
+    renderWithQueue(<PendingSyncSheet onClose={vi.fn()} />, { queueMutation, processQueue: vi.fn().mockResolvedValue(undefined) });
+    await user.click(screen.getByText('Retry'));
+    expect(queueMutation.mock.calls[0]![0]).toMatchObject({ idempotencyKey: 'old-key', maybeSent: true });
   });
 
   it('retries with a fresh idempotency key so the server does not replay a cached 4xx', async () => {
@@ -132,11 +183,10 @@ describe('PendingSyncSheet', () => {
     setStoreState([item({ clientId: 'a' }), item({ clientId: 'b' })]);
     render(<PendingSyncSheet onClose={vi.fn()} />);
     await user.click(screen.getByText('Dismiss all'));
-    expect(clearFailedSync).not.toHaveBeenCalled();
+    expect(dismissAllFailed).not.toHaveBeenCalled();
     expect(screen.getByText('These 2 changes will be discarded and will not sync.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(clearFailedSync).not.toHaveBeenCalled();
-    expect(clearPersistedFailed).not.toHaveBeenCalled();
+    expect(dismissAllFailed).not.toHaveBeenCalled();
   });
 
   it('clears all items once Dismiss all is confirmed', async () => {
@@ -146,8 +196,7 @@ describe('PendingSyncSheet', () => {
     await user.click(screen.getByText('Dismiss all'));
     const confirm = screen.getAllByRole('button', { name: 'Dismiss all' }).at(-1)!;
     await user.click(confirm);
-    expect(clearFailedSync).toHaveBeenCalled();
-    expect(clearPersistedFailed).toHaveBeenCalled();
+    expect(dismissAllFailed).toHaveBeenCalled();
   });
 
   it('keeps the sheet open while Retry all is in flight, even once the list empties', async () => {

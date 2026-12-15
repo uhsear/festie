@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, ScrollView, Alert, AccessibilityInfo, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -7,21 +7,39 @@ import * as Sentry from '@sentry/react-native';
 import { useUIStore } from '@festie/shared/stores';
 import type { FailedSyncItem } from '@festie/shared/stores';
 import * as offlineQueue from '@festie/shared/services/offlineQueue';
-import { timeAgo } from '@festie/shared/utils';
+import { failedBarText, offlineBarText, timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
-import { useHeaderPadsBelowBanner } from '../contexts/TopBannerContext';
+import { ModalToastHost } from './Toaster';
 
-// Sheet rows only (not a top bar): two lines so the failure reason is readable.
-const FAILED_META_LINES = 2;
+// Sheet rows only (not a top bar): room for the failure reason and its next step.
+const FAILED_META_LINES = 4;
+// The change name wraps to a second line instead of truncating to a few letters at large text sizes.
+const FAILED_LABEL_LINES = 2;
 // Top bars wrap to two lines so large Dynamic Type keeps "tap to review" and the pending count.
 const BAR_LINES = 2;
 
+// Above this system text scale the Retry and Dismiss buttons stack under the change name, so it stays readable.
+const STACK_ACTIONS_FONT_SCALE = 1.3;
+
+const toast = (message: string, kind: 'info' | 'error') => useUIStore.getState().showToast(message, { kind });
+
 /**
- * Retry a single failed mutation via the shared queue helper, which re-enqueues
- * it, clears it from failedSync, and drains immediately when back online.
+ * Retry failed mutations one after another via the shared queue helper, which re-enqueues each,
+ * clears it from failedSync, and drains immediately when back online. Tells the user what happened.
  */
-function retryFailed(item: FailedSyncItem): void {
-  Promise.resolve(offlineQueue.retryFailed(item)).catch((e) => Sentry.captureException(e));
+async function retryItems(items: FailedSyncItem[]): Promise<void> {
+  toast(
+    offlineQueue.isOffline()
+      ? "Queued. It will send when you're back online."
+      : `Retrying ${items.length} change${items.length === 1 ? '' : 's'}`,
+    'info',
+  );
+  try {
+    for (const item of items) await offlineQueue.retryFailed(item);
+  } catch (e) {
+    Sentry.captureException(e);
+    toast("Couldn't queue the retry. It stays in the list. Try again.", 'error');
+  }
 }
 
 /** Manual drain for the Syncing bar, so a stuck queue on a flaky connection has a retry. */
@@ -29,9 +47,22 @@ function syncNow(): void {
   offlineQueue.drainQueue().catch((e) => Sentry.captureException(e));
 }
 
-/** Dismiss a failed mutation from the sheet and from storage, so it stays gone after a restart. */
+/** Dismiss a failed mutation from the sheet, storage and its optimistic row, so it stays gone after a restart. */
 function dismissFailed(clientId: string): void {
   offlineQueue.dismissFailed(clientId).catch((e) => Sentry.captureException(e));
+}
+
+/** Discarding an unsynced edit cannot be undone, so every dismiss asks first. */
+function confirmDismiss(title: string, message: string, confirmLabel: string, onConfirm: () => void): void {
+  Alert.alert(
+    title,
+    message,
+    [
+      { text: 'Cancel', style: 'cancel' },
+      { text: confirmLabel, style: 'destructive', onPress: onConfirm },
+    ],
+    { cancelable: true },
+  );
 }
 
 /**
@@ -39,8 +70,9 @@ function dismissFailed(clientId: string): void {
  * shared uiStore (connectivity and drain are wired in app/_layout.tsx) and
  * surfaces three states (priority order):
  *
- *  1. FAILED  — failedSync.length > 0: a coral bar "{n} couldn't sync" that
- *     opens a modal listing each item with Retry / Dismiss.
+ *  1. FAILED  — failedSync.length > 0: an amber bar "{n} couldn't sync" (plus the offline
+ *     state and waiting count when offline) that opens a modal listing each item with
+ *     Retry / Dismiss.
  *  2. OFFLINE — offlineMode: a slim persistent status row (neutral ground, amber on the
  *     icon only) "Offline, N changes waiting". It carries no action, so it has no dismiss.
  *  3. SYNCING — online with pendingSync > 0: "Syncing {n}…".
@@ -60,14 +92,15 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
   const t = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const headerPadsBelow = useHeaderPadsBelowBanner();
+  const { fontScale } = useWindowDimensions();
+  const stackActions = fontScale > STACK_ACTIONS_FONT_SCALE;
 
   const offlineMode = useUIStore((s) => s.offlineMode);
   const theme = useUIStore((s) => s.theme);
   const pendingSync = useUIStore((s) => s.pendingSync);
   const failedSync = useUIStore((s) => s.failedSync);
-  const clearFailedSync = useUIStore((s) => s.clearFailedSync);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
   const failedCount = failedSync.length;
   // Close the review sheet once the last failure is dismissed or retried away (render-time reset, no effect).
@@ -88,37 +121,55 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
     return () => onActiveChange?.(false);
   }, [active, onActiveChange]);
 
-  const confirmDismissAll = () => {
-    Alert.alert(
+  const confirmDismissAll = () =>
+    confirmDismiss(
       'Dismiss all?',
       `These ${failedCount} change${failedCount === 1 ? '' : 's'} will be discarded and will not sync.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Dismiss all',
-          style: 'destructive',
-          onPress: () => {
-            clearFailedSync();
-            void offlineQueue.clearPersistedFailed();
-          },
-        },
-      ],
-      { cancelable: true },
+      'Dismiss all',
+      () => void offlineQueue.dismissAllFailed(),
     );
+
+  const confirmDismissOne = (item: FailedSyncItem) =>
+    confirmDismiss('Dismiss this change?', 'This change will be discarded and will not sync.', 'Dismiss', () =>
+      dismissFailed(item.clientId),
+    );
+
+  // One at a time: a second tap while the first is re-queuing would enqueue the same write twice.
+  const retry = async (items: FailedSyncItem[]) => {
+    if (retrying) return;
+    setRetrying(true);
+    try {
+      await retryItems(items);
+    } finally {
+      setRetrying(false);
+    }
   };
+
+  const failedText = failedBarText(failedCount, offlineMode, pendingSync);
+  const barText = showFailed
+    ? failedText
+    : showOffline
+      ? offlineBarText(pendingSync)
+      : `Syncing ${pendingSync} change${pendingSync === 1 ? '' : 's'}…`;
+  // accessibilityLiveRegion is Android-only; VoiceOver is told when the bar appears or its words change.
+  useEffect(() => {
+    if (active && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(barText);
+  }, [active, barText]);
 
   const renderBar = () => {
     if (showFailed) {
       return (
         <TouchableOpacity
-          style={[styles.banner, styles.bannerFailed, { paddingTop: insets.top }, headerPadsBelow && { minHeight: insets.top + 44 }]}
+          // A 44 pt target under the status-bar inset on every screen, whatever header sits below.
+          style={[styles.banner, styles.bannerFailed, { paddingTop: insets.top, minHeight: insets.top + 44 }]}
           onPress={() => setSheetOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={`${failedCount} change${failedCount === 1 ? '' : 's'} couldn't sync — review`}
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={`${failedText}. Review`}
         >
           <Ionicons name="warning" size={t.iconSize.compact} color={t.colors.bg.primary} />
           <Text style={styles.text} numberOfLines={BAR_LINES}>
-            {failedCount} change{failedCount === 1 ? '' : 's'} couldn&apos;t sync — tap to review
+            {failedText}. Review
           </Text>
           <Ionicons name="chevron-forward" size={t.iconSize.compact} color={t.colors.bg.primary} />
         </TouchableOpacity>
@@ -136,9 +187,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
           <StatusBar style={theme === 'daylight' ? 'dark' : 'light'} />
           <Ionicons name="cloud-offline" size={t.iconSize.compact} color={t.colors.accent.amber} />
           <Text style={styles.statusText} numberOfLines={BAR_LINES}>
-            {pendingSync > 0
-              ? `Offline, ${pendingSync} change${pendingSync === 1 ? '' : 's'} waiting`
-              : 'Offline, showing your saved schedule'}
+            {barText}
           </Text>
         </View>
       );
@@ -186,7 +235,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
             accessibilityViewIsModal
           >
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>
+              <Text style={styles.sheetTitle} accessibilityRole="header">
                 {failedCount} change{failedCount === 1 ? '' : 's'} couldn&apos;t sync
               </Text>
               <TouchableOpacity
@@ -201,31 +250,35 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
 
             <ScrollView style={styles.sheetList}>
               {failedSync.map((item) => (
-                <View key={item.clientId} style={styles.failedRow}>
+                <View key={item.clientId} style={[styles.failedRow, stackActions && styles.failedRowStacked]}>
                   <View style={styles.failedInfo}>
-                    <Text style={styles.failedLabel} numberOfLines={1}>
+                    <Text style={styles.failedLabel} numberOfLines={FAILED_LABEL_LINES}>
                       {item.label}
                     </Text>
                     <Text style={styles.failedMeta} numberOfLines={FAILED_META_LINES}>
                       <Text style={styles.failedError}>{item.error}</Text> · {timeAgo(item.at)}
                     </Text>
                   </View>
-                  <TouchableOpacity
-                    onPress={() => retryFailed(item)}
-                    style={styles.retryBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Retry ${item.label}`}
-                  >
-                    <Text style={styles.retryText}>Retry</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => dismissFailed(item.clientId)}
-                    style={styles.dismissBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Dismiss ${item.label}`}
-                  >
-                    <Text style={styles.dismissText}>Dismiss</Text>
-                  </TouchableOpacity>
+                  <View style={styles.rowActions}>
+                    <TouchableOpacity
+                      onPress={() => void retry([item])}
+                      disabled={retrying}
+                      style={[styles.retryBtn, retrying && styles.disabledBtn]}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: retrying }}
+                      accessibilityLabel={`Retry ${item.label}`}
+                    >
+                      <Text style={styles.retryText}>{retrying ? 'Retrying…' : 'Retry'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => confirmDismissOne(item)}
+                      style={styles.dismissBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Dismiss ${item.label}`}
+                    >
+                      <Text style={styles.dismissText}>Dismiss</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ))}
             </ScrollView>
@@ -240,16 +293,19 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
                 <Text style={styles.dismissText}>Dismiss all</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => failedSync.forEach(retryFailed)}
-                style={styles.retryBtn}
+                onPress={() => void retry([...failedSync])}
+                disabled={retrying}
+                style={[styles.retryBtn, retrying && styles.disabledBtn]}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: retrying }}
                 accessibilityLabel="Retry all"
               >
-                <Text style={styles.retryText}>Retry all</Text>
+                <Text style={styles.retryText}>{retrying ? 'Retrying…' : 'Retry all'}</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
+        {sheetOpen ? <ModalToastHost /> : null}
       </Modal>
     </>
   );
@@ -348,6 +404,19 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing[3],
     borderBottomWidth: 1,
     borderBottomColor: t.colors.border.light,
+  },
+  failedRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
+  rowActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: t.spacing[2],
+  },
+  disabledBtn: {
+    opacity: 0.5,
   },
   failedInfo: {
     flex: 1,
