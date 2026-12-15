@@ -22,7 +22,7 @@ interface Props {
 const options = [5, 10, 15, 30, 60] as const;
 
 const baseButtonClass =
-  'flex-1 py-2.5 min-h-[44px] rounded-full text-center bg-bg-card border-2 border-border cursor-pointer transition-[background-color,border-color,scale] duration-(--duration-med) ease-(--ease-standard) text-text-primary touch-manipulation appearance-none hover:border-text-muted hover:bg-bg-card-hover press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
+  'flex-1 py-2.5 min-h-[44px] rounded-full text-center bg-bg-card border-2 border-border-input cursor-pointer transition-[background-color,border-color,scale] duration-(--duration-med) ease-(--ease-standard) text-text-primary touch-manipulation appearance-none hover:border-text-muted hover:bg-bg-card-hover press-scale focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2';
 
 // Inline in a 12px sentence: -my-3 keeps the 44px target from opening a 44px line box.
 const problemLinkClass =
@@ -124,7 +124,7 @@ export default function DetailReminderPicker({
       {reminderIsDefault && (
         <div className={cn('text-xs text-text-secondary', problem ? 'mb-2' : 'mb-6')}>
           Default for must-see picks. Pick another time to change it, or{' '}
-          <button type="button" className={problemLinkClass} onClick={() => void navigate({ to: '/account' })}>
+          <button type="button" className={problemLinkClass} onClick={() => void navigate({ to: '/account', hash: 'notifications' })}>
             turn it off in More
           </button>
           .
@@ -163,7 +163,7 @@ export default function DetailReminderPicker({
         {problem === 'pref-off' && (
           <>
             Set reminders are turned off in More.{' '}
-            <button type="button" className={problemLinkClass} onClick={() => void navigate({ to: '/account' })}>
+            <button type="button" className={problemLinkClass} onClick={() => void navigate({ to: '/account', hash: 'notifications' })}>
               Turn on in More
             </button>
           </>

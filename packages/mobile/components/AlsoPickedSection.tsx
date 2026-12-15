@@ -37,7 +37,7 @@ export default function AlsoPickedSection({ setId }: { setId: string }) {
           <AppPressable
             key={set.id}
             style={styles.row}
-            onPress={() => router.push(`/set/${set.id}`)}
+            onPress={() => router.replace(`/set/${set.id}`)}
             accessibilityRole="button"
             accessibilityLabel={detail ? `${name}, ${detail}` : name}
             {...artistOpenActions(set, festival?.b2bSeparator)}

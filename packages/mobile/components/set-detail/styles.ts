@@ -1,4 +1,8 @@
+import { Platform } from 'react-native';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
+
+/** Touch target floor: 44pt on iOS, 48dp on Android (mobile DESIGN.md Targets). */
+export const MIN_TARGET = Platform.OS === 'android' ? 48 : 44;
 
 export const useStyles = makeStyles((t) => ({
   // R4: glass sheet surface — bg.elevated + 24px top-corner radii +
@@ -31,8 +35,8 @@ export const useStyles = makeStyles((t) => ({
     paddingBottom: t.spacing[2],
   },
   headerButton: {
-    width: 44,
-    height: 44,
+    width: MIN_TARGET,
+    height: MIN_TARGET,
     borderRadius: t.radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -122,7 +126,7 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   linkButton: {
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
@@ -160,7 +164,7 @@ export const useStyles = makeStyles((t) => ({
     color: t.colors.text.muted,
   },
   panelButton: {
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
@@ -201,7 +205,7 @@ export const useStyles = makeStyles((t) => ({
   },
   reminderChip: {
     minWidth: 56,
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -210,7 +214,8 @@ export const useStyles = makeStyles((t) => ({
     borderRadius: t.radii.pill,
     backgroundColor: t.colors.overlay[3],
     borderWidth: 1,
-    borderColor: t.colors.border.light,
+    // Unselected chips need the 3:1 input border to read as a control.
+    borderColor: t.colors.border.input,
   },
   priorityButton: {
     flex: 1,
@@ -218,8 +223,8 @@ export const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
     gap: t.spacing[1],
-    // WCAG 2.5.5 / 2.5.8 minimum 44pt touch target.
-    minHeight: 44,
+    // WCAG 2.5.5 / 2.5.8 minimum touch target.
+    minHeight: MIN_TARGET,
     paddingHorizontal: t.spacing[2],
     paddingVertical: t.spacing[3],
     borderRadius: t.radii.pill,
@@ -271,16 +276,11 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   viewAsButton: {
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     paddingHorizontal: t.spacing[2],
     justifyContent: 'center',
   },
   viewAsText: { ...typeStyle('label'), color: t.colors.accent.aqua },
-  crewDot: {
-    width: 8,
-    height: 8,
-    borderRadius: t.radii.pill,
-  },
   crewName: {
     ...typeStyle('body'),
     color: t.colors.text.primary,
@@ -322,14 +322,19 @@ export const useStyles = makeStyles((t) => ({
     flexShrink: 1,
   },
   statusAction: {
-    minHeight: 44,
-    minWidth: 44,
+    minHeight: MIN_TARGET,
+    minWidth: MIN_TARGET,
     justifyContent: 'center',
     paddingHorizontal: t.spacing[2],
   },
   statusActionText: {
     ...typeStyle('label'),
     color: t.colors.accent.aqua,
+  },
+  // Read-only note: the disabled token pair, never an opacity (it would dim the border and typed text).
+  noteInputLocked: {
+    backgroundColor: t.colors.bg.disabled,
+    color: t.colors.text.disabled,
   },
   noteInput: {
     ...typeStyle('body'),

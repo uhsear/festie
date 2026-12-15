@@ -18,7 +18,7 @@ const props = {
 describe('DetailReminderNotePanel', () => {
   it.each([
     [{}, 'Remind me · Add a note'],
-    [{ myReminder: 15, personalNote: 'x' }, 'Reminder 15m before · Note added'],
+    [{ myReminder: 15, personalNote: 'x' }, 'Reminder 15 min before · Note added'],
     [{ canRemind: false }, 'Add a note'],
   ])('summarises the state', (over, text) => {
     render(<DetailReminderNotePanel {...props} {...over} />);

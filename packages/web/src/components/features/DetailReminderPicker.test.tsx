@@ -82,7 +82,7 @@ describe('DetailReminderPicker', () => {
     renderWith(15);
     expect(screen.getByRole('status')).toHaveTextContent('Set reminders are turned off in More.');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Turn on in More' }));
-    expect(navigate).toHaveBeenCalledWith({ to: '/account' });
+    expect(navigate).toHaveBeenCalledWith({ to: '/account', hash: 'notifications' });
   });
 
   it('Turn on requests permission, then registers the token', async () => {
@@ -143,7 +143,7 @@ describe('DetailReminderPicker', () => {
     await user.click(screen.getByRole('button', { name: 'Remind me 15 minutes before' }));
     expect(onReminderClick).toHaveBeenCalledWith(15);
     await user.click(screen.getByRole('button', { name: 'turn it off in More' }));
-    expect(navigate).toHaveBeenCalledWith({ to: '/account' });
+    expect(navigate).toHaveBeenCalledWith({ to: '/account', hash: 'notifications' });
   });
 
   it('disables all buttons while a reminder action is busy', () => {

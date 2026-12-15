@@ -56,7 +56,6 @@ import {
   reminderLeadForSet,
   MAP_COPY,
   stageCoord,
-  getAvatarColor,
   viewAsButtonLabel,
   whoGoingEmptyLine,
   setDetailStageName,
@@ -72,12 +71,12 @@ import { useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../../hoo
 import { setReturnTo } from '../../lib/returnTo';
 import { safeStageColor } from '../../lib/stageColor';
 import { priorityColor } from '../../lib/priorityColor';
-import { PRIORITY_SYMBOLS, GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY, ARCHIVE_COPY, genreChipLabel } from '@festie/shared/constants';
+import { PRIORITY_SYMBOLS, GUEST_PROMPT_COPY, MODERATION_COPY, SET_SHEET_COPY, SPOTIFY_LINK_COPY, ARCHIVE_COPY, genreChipLabel } from '@festie/shared/constants';
 import { PRIORITY_BUTTONS, priorityIconName } from '../../lib/prioritySymbol';
 import { useListBottomInset } from '../../hooks/useListBottomInset';
 import { ensureStageTextContrast } from '../../lib/stageTextContrast';
 import { useHaptics } from '../../hooks/useHaptics';
-import { useAnnounce } from '../../hooks/useAnnounce';
+import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { useNow } from '../../hooks/useNow';
 import Button from '../../components/Button';
 import SpotifyAttribution from '../../components/SpotifyAttribution';
@@ -93,6 +92,7 @@ import AlsoPickedSection from '../../components/AlsoPickedSection';
 import AlsoPlaysSection from '../../components/AlsoPlaysSection';
 import SetContextSection from '../../components/SetContextSection';
 import SetReportSheet from '../../components/SetReportSheet';
+import Avatar from '../../components/Avatar';
 import AppPressable from '../../components/AppPressable';
 import PressableScale from '../../components/PressableScale';
 import { undoNotifier } from '../../lib/undoNotifier';
@@ -166,6 +166,9 @@ export default function SetDetailScreen() {
       router.replace('/(tabs)');
     }
   }, [router]);
+
+  // Not-found and load-error states lead home: the user may have arrived from Picks, a crew message or a notification.
+  const backToSchedule = useCallback(() => router.replace('/(tabs)'), [router]);
 
   useFocusEffect(
     useCallback(() => {
@@ -315,6 +318,7 @@ export default function SetDetailScreen() {
         profileId: o.profileId,
         priority: o.priority,
         name: profile?.name || NAMELESS_CREW_MEMBER,
+        avatarUrl: (profile as { avatarUrl?: string | null } | undefined)?.avatarUrl,
       };
     });
     return { list, crewScoped: !!activeCrew };
@@ -469,6 +473,7 @@ export default function SetDetailScreen() {
   );
 
   // iOS VoiceOver ignores accessibilityLiveRegion, so speak the reminder warnings that appear under the chips.
+  // TalkBack reads the live region on those rows, so the announce is iOS-only.
   const reminderRowsOpen = noteOpen && canRemind;
   const deliveryMessage =
     !reminderRowsOpen || !deliveryProblem
@@ -480,8 +485,8 @@ export default function SetDetailScreen() {
           : deliveryProblem === 'pref-off'
             ? 'Set reminders are turned off in More.'
             : null;
-  useAnnounce(deliveryMessage);
-  useAnnounce(reminderFailed ? SET_SHEET_COPY.status.reminderNotSaved : null);
+  useAnnounceIos(deliveryMessage);
+  useAnnounceIos(reminderFailed ? SET_SHEET_COPY.status.reminderNotSaved : null);
 
   // Clash-prompt clear — demote one side of a clash to null, with an undo
   // toast. The write is offline-queued, so resolving a clash works on dead signal.
@@ -545,6 +550,7 @@ export default function SetDetailScreen() {
                 setResolveAttempt((n) => n + 1);
               },
             }}
+            secondaryAction={{ label: SET_SHEET_COPY.setLink.back, onPress: backToSchedule }}
           />
         </View>
       );
@@ -556,7 +562,7 @@ export default function SetDetailScreen() {
           icon="alert-circle-outline"
           title={SET_SHEET_COPY.setLink.gone.title}
           message={SET_SHEET_COPY.setLink.gone.message}
-          action={{ label: SET_SHEET_COPY.setLink.back, onPress: dismiss }}
+          action={{ label: SET_SHEET_COPY.setLink.back, onPress: backToSchedule }}
         />
       </View>
     );
@@ -818,7 +824,7 @@ export default function SetDetailScreen() {
                   size={t.iconSize.sm}
                   color={t.colors.accent.aqua}
                 />
-                <Text style={styles.spotifyText} numberOfLines={largeText ? undefined : 1}>
+                <Text style={styles.spotifyText}>
                   {reminderSummary}
                 </Text>
                 <Ionicons name={noteOpen ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.secondary} />
@@ -884,7 +890,7 @@ export default function SetDetailScreen() {
                           </Text>
                           <AppPressable
                             style={styles.statusAction}
-                            onPress={() => router.push('/(tabs)/account')}
+                            onPress={() => router.push({ pathname: '/(tabs)/account', params: { section: 'notifications' } })}
                             accessibilityRole="button"
                           >
                             <Text style={styles.statusActionText}>Turn off in More</Text>
@@ -928,7 +934,7 @@ export default function SetDetailScreen() {
                           <AppPressable
                             style={styles.statusAction}
                             onPress={() =>
-                              deliveryProblem === 'denied' ? Linking.openSettings() : router.push('/(tabs)/account')
+                              deliveryProblem === 'denied' ? Linking.openSettings() : router.push({ pathname: '/(tabs)/account', params: { section: 'notifications' } })
                             }
                             accessibilityRole="button"
                           >
@@ -944,7 +950,7 @@ export default function SetDetailScreen() {
                     Your note
                   </Text>
                   <TextInput
-                    style={[styles.noteInput, readOnly && { opacity: 0.6 }]}
+                    style={[styles.noteInput, readOnly && styles.noteInputLocked]}
                     editable={!readOnly}
                     maxLength={NOTE_MAX_LENGTH}
                     value={personal.value}
@@ -952,7 +958,7 @@ export default function SetDetailScreen() {
                     placeholder='Private note, e.g. "meet at the rail"'
                     placeholderTextColor={t.colors.text.placeholder}
                     multiline
-                    accessibilityLabel="Personal note"
+                    accessibilityLabel="Your note"
                     accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
                   />
                   <NoteStatus status={personal.status} onRetry={readOnly ? undefined : personal.retry} noteLabel="personal" />
@@ -1043,10 +1049,10 @@ export default function SetDetailScreen() {
                 style={styles.linkButton}
                 onPress={() => openLink(spotifyArtist.url)}
                 accessibilityRole="link"
-                accessibilityLabel={`Open ${spotifyArtist.name} in Spotify`}
+                accessibilityLabel={SPOTIFY_LINK_COPY.a11y(spotifyArtist.name)}
               >
                 <Ionicons name="open-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
-                <Text style={styles.linkText}>Open in Spotify</Text>
+                <Text style={styles.linkText}>{SPOTIFY_LINK_COPY.open}</Text>
               </AppPressable>
             ) : null}
           </View>
@@ -1107,7 +1113,7 @@ export default function SetDetailScreen() {
             return (
               <View key={o.profileId} style={styles.crewRow}>
                 <View style={styles.crewInfo} accessible accessibilityLabel={`${o.name}, ${meta.label}`}>
-                  <View style={[styles.crewDot, { backgroundColor: getAvatarColor(o.name) }]} />
+                  <Avatar name={o.name} image={o.avatarUrl} size="xs" decorative />
                   <Text style={styles.crewName}>{o.name}</Text>
                   <Ionicons name={meta.icon} size={t.iconSize.xs} color={priorityColor(t, o.priority)} />
                   <Text style={[styles.crewPriority, { color: priorityColor(t, o.priority) }]}>{meta.label}</Text>
@@ -1161,7 +1167,7 @@ export default function SetDetailScreen() {
               Crew note (your crew sees this)
             </Text>
             <TextInput
-              style={[styles.noteInput, readOnly && { opacity: 0.6 }]}
+              style={[styles.noteInput, readOnly && styles.noteInputLocked]}
               editable={!readOnly}
               maxLength={NOTE_MAX_LENGTH}
               value={crew.value}

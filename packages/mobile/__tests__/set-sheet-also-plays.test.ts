@@ -11,7 +11,7 @@ describe('set sheet (source-level guards)', () => {
     expect(sheet).toContain('<AlsoPlaysSection');
     expect(sheet).toContain('<SetContextSection');
     expect(sheet).toContain('viewAsButtonLabel');
-    expect(sheet).toContain('getAvatarColor');
+    expect(sheet).toContain('<Avatar name={o.name}');
     expect(sheet).toContain('canView(');
   });
 

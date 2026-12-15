@@ -245,8 +245,8 @@ describe('splitCardsByNow', () => {
 
 describe('reminderNoteSummary', () => {
   it('describes each state', () => {
-    expect(reminderNoteSummary(15, false, true)).toBe('Reminder 15m before · Add a note');
-    expect(reminderNoteSummary(60, true, true)).toBe('Reminder 1h before · Note added');
+    expect(reminderNoteSummary(15, false, true)).toBe('Reminder 15 min before · Add a note');
+    expect(reminderNoteSummary(60, true, true)).toBe('Reminder 1 hr before · Note added');
     expect(reminderNoteSummary(null, false, true)).toBe('Remind me · Add a note');
     expect(reminderNoteSummary(15, true, false)).toBe('Note added');
   });

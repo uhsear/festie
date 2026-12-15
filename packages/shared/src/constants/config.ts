@@ -474,13 +474,19 @@ export const FESTIVAL_READY_COPY = {
   markOrPickHint: 'Tap Pick, then Must See, Want to See or Maybe, on any act or set below.',
 } as const;
 
+/** The link that leaves the app for an artist's Spotify page; web adds "opens in new tab" to the name. */
+export const SPOTIFY_LINK_COPY = {
+  open: 'Open in Spotify',
+  a11y: (artist: string): string => `Open ${artist} in Spotify`,
+} as const;
+
 /** Guest sign-in prompts, single-sourced so web and mobile teasers match. */
 export const GUEST_PROMPT_COPY = {
   createAccount: 'Create account',
   signIn: 'Sign in',
   setSheet: 'Create a free account to keep private notes, set reminders and compare crew overlap.',
   /** Signed in but not yet in this festival: no profile to hold notes or reminders. */
-  joinForNotes: 'Join this festival to save notes and reminders.',
+  joinForNotes: 'Pick a set to join this festival and unlock notes and reminders.',
   follow: {
     title: (festivalName: string): string => `Follow ${festivalName}`,
     message: 'Create a free account to hear when the lineup and set times are out.',

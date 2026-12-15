@@ -21,9 +21,11 @@ describe('design sweep r5: notification preferences (mobile)', () => {
   });
 
   it('ties each hint to its switch and lets the whole row toggle it', () => {
-    expect(prefs).toContain('accessibilityRole="switch"');
-    expect(prefs).toContain('accessibilityHint={hint}');
-    expect(prefs).toContain('onPress={() => onValueChange(!value)}');
+    const row = read('components/ToggleRow.tsx');
+    expect(prefs).toContain('<ToggleRow');
+    expect(row).toContain('accessibilityRole="switch"');
+    expect(row).toContain('accessibilityHint={hint}');
+    expect(row).toContain('onPress={() => onValueChange(!value)}');
     expect(push).toContain('accessibilityRole="switch"');
     expect(push).toContain('accessibilityHint={hint}');
   });

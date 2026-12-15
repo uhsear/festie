@@ -606,7 +606,7 @@ describe('DetailPanel', () => {
       myReminder: 30,
     });
     render(<DetailPanel {...defaultProps} />);
-    await user.click(screen.getByRole('button', { name: /Reminder 30m/ }));
+    await user.click(screen.getByRole('button', { name: /Reminder 30 min/ }));
     await user.click(screen.getByRole('button', { name: 'Remind me 30 minutes before' }));
     expect(mockSaveReminder).toHaveBeenCalledWith('fest-1', 'set-1', null);
   });

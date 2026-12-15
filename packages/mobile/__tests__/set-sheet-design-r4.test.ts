@@ -36,8 +36,8 @@ describe('set sheet design sweep round 4', () => {
   });
 
   it('announces reminder warnings for VoiceOver', () => {
-    expect(sheet).toContain('useAnnounce(deliveryMessage)');
-    expect(sheet).toContain('useAnnounce(reminderFailed ? SET_SHEET_COPY.status.reminderNotSaved : null)');
+    expect(sheet).toContain('useAnnounceIos(deliveryMessage)');
+    expect(sheet).toContain('useAnnounceIos(reminderFailed ? SET_SHEET_COPY.status.reminderNotSaved : null)');
   });
 
   it('scopes who is going by the active crew, as web does', () => {

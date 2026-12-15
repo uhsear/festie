@@ -17,12 +17,12 @@ describe('iOS round 2 — schedule and set sheet (source-level guards)', () => {
     expect(read('components/TBASection.tsx')).toContain('t.spacing[4] * 4 + 2');
   });
 
-  it('set sheet: iOS top inset skips the status bar and link buttons keep a 44pt target', () => {
+  it('set sheet: iOS top inset skips the status bar and link buttons keep the minimum target', () => {
     const src = read('app/set/[setId].tsx');
     expect(src).toContain("Platform.OS === 'ios' ? t.spacing[3]");
     const linkButton = read('components/set-detail/styles.ts').match(/\blinkButton:\s*\{([^}]*)\}/s);
     expect(linkButton).not.toBeNull();
-    expect(linkButton![1]).toContain('minHeight: 44');
+    expect(linkButton![1]).toContain('minHeight: MIN_TARGET');
   });
 
   it('DisplayWords applies the display word spacing and ScreenHeader uses it', () => {

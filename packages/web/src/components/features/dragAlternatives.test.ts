@@ -22,7 +22,7 @@ describe('drag gestures keep a button alternative', () => {
   it('set detail sheet has a Close button', () => {
     const src = read('features/DetailPanel.tsx');
     expect(src).toContain('Drawer.Root');
-    expect(src).toContain('aria-label="Close detail panel"');
+    expect(src).toContain('label="Close detail panel"');
   });
 
   it('shared Sheet has a Close button, and the install drawer uses it', () => {
