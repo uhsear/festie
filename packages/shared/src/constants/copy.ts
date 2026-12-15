@@ -143,6 +143,8 @@ export const COPY = {
     upNextA11y: (eta: string, name: string) => `Up next in ${eta}: ${name}`,
     stageCount: (n: number) => `${n} ${n === 1 ? 'stage' : 'stages'}`,
     stagePosition: (i: number, n: number) => `Stage ${i} of ${n}`,
+    switchFestivalA11y: (name: string) => `${name}. Switch festival`,
+    lateNight: 'Late',
     cellA11y: (title: string, stage: string, start: string, end?: string) => `${title} at ${stage}, ${start}${end ? ` to ${end}` : ''}`,
   },
   alsoPlays: {

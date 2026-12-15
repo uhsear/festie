@@ -150,6 +150,7 @@ export default function GridScreen() {
   const festivals = useFestivalDataStore((s) => s.festivals);
   const festivalsLoading = useFestivalDataStore((s) => s.isLoading);
   const festivalsError = useFestivalDataStore((s) => s.error);
+  const festivalsLoaded = useFestivalDataStore((s) => s.festivalsLoaded);
   const loadFestivals = useFestivalDataStore((s) => s.loadFestivals);
   // A cold deep link lands here before any screen has loaded the catalogue; without this the empty state never resolves.
   useEffect(() => {
@@ -370,7 +371,7 @@ export default function GridScreen() {
 
   // ── Empty states (mirror the web grid) ──
   if (!currentFestival) {
-    const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError });
+    const loadState = festivalLoadState({ currentFestival, festivals, isLoading: festivalsLoading, error: festivalsError, festivalsLoaded });
     return (
       <View style={styles.screen}>
         <Stack.Screen options={{ title: screenTitle, headerShown: true }} />
