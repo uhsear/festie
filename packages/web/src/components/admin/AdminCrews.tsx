@@ -11,6 +11,7 @@ import { filterAdminCrews, formatDate, removeMemberCopy } from '@festie/shared/u
 import { useToast } from '../../lib/toastContext';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import UserPickerDialog from './UserPickerDialog';
 import { useAdminSearch } from './useAdminSearch';
@@ -196,9 +197,7 @@ export default function AdminCrews() {
 
   if (loading) {
     return (
-      <div role="status" className="text-center py-12 text-text-muted">
-        Loading crews…
-      </div>
+      <LoadingState label="Loading crews…" />
     );
   }
 
@@ -339,7 +338,7 @@ export default function AdminCrews() {
                                 </div>
                               )}
                               <span className="text-text-primary">{m.username || m.userId}</span>
-                              <span className="text-text-muted">· {m.role || 'member'}</span>
+                              {m.role !== 'owner' && <span className="text-text-muted capitalize">· {m.role || 'member'}</span>}
                               {m.role === 'owner' ? (
                                 <span className="ml-auto text-text-muted">Owner</span>
                               ) : (

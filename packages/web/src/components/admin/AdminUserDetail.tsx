@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { fetchAdminUserDetail, type AdminUserDetail as Detail } from '@festie/shared/services/admin';
 import { ApiClientError, mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -17,6 +17,12 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
   const [error, setError] = useState<{ message: string; notFound: boolean } | null>(null);
   const [reveal, setReveal] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // The list view that held focus is gone; land on the new heading.
+  useEffect(() => {
+    if (detail) headingRef.current?.focus();
+  }, [detail]);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,7 +100,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
     <div className="space-y-6">
       {backButton}
       <div>
-        <h2 className="type-heading text-text-primary break-words">@{user.username}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="type-heading text-text-primary break-words focus:outline-none">@{user.username}</h2>
         {user.displayName && <p className="text-text-secondary break-words">{user.displayName}</p>}
         <p className="text-xs text-text-muted">{PRIVATE_VIEW_NOTICE}</p>
       </div>

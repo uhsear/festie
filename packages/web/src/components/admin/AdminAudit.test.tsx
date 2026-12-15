@@ -194,6 +194,27 @@ describe('AdminAudit', () => {
     expect(screen.queryByText('No audit entries found')).not.toBeInTheDocument();
   });
 
+  it('a failed next page shows the error, not page 1 under a new page number', async () => {
+    mockFetchPage.mockImplementation(async (p: { cursor?: string | null }) => {
+      if (p.cursor) throw new Error('offline');
+      return { entries: [entry('p1')], nextCursor: 'cursor-2', total: 51 };
+    });
+    renderAudit();
+    await screen.findByText('Festival updated');
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText("Couldn't load the audit log")).toBeInTheDocument();
+    expect(screen.queryByText('Festival updated')).not.toBeInTheDocument();
+    expect(screen.queryByText('Page 2')).not.toBeInTheDocument();
+  });
+
+  it('an open row shows the exact time, target and actor ids', async () => {
+    renderAudit();
+    await userEvent.click(await screen.findByRole('button', { name: /Festival updated/ }));
+    expect(screen.getByText(/^Timestamp: /)).toBeInTheDocument();
+    expect(screen.getByText(/Target: festival f1/)).toBeInTheDocument();
+    expect(screen.getByText('Actor ID: a1')).toBeInTheDocument();
+  });
+
   it('keeps a row open when Raw details is clicked', async () => {
     mockFetchPage.mockResolvedValue({
       entries: [entry('p1', { details: { before: { name: 'A' }, after: { name: 'B' } } })],

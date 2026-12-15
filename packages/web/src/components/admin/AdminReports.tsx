@@ -10,6 +10,7 @@ import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
+import LoadingState from '../ui/LoadingState';
 import { INPUT_CLASS } from './adminStyles';
 import { useAdminSearch } from './useAdminSearch';
 
@@ -142,11 +143,7 @@ export default function AdminReports() {
 
   let body;
   if (reports.isPending) {
-    body = (
-      <div role="status" className="text-text-muted">
-        Loading…
-      </div>
-    );
+    body = <LoadingState label="Loading reports…" />;
   } else if (reports.isError) {
     body = (
       <EmptyState

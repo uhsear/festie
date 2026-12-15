@@ -95,7 +95,7 @@ describe('AdminUsers', () => {
   it('the own row has a You badge and no Delete or role button', () => {
     render(<AdminUsers />);
     expect(screen.getByText('You')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^Delete / })).toHaveLength(2);
     expect(screen.getByLabelText('Select me')).toBeDisabled();
   });
 
@@ -103,6 +103,13 @@ describe('AdminUsers', () => {
     render(<AdminUsers />);
     await userEvent.click(screen.getAllByRole('button', { name: /Grant admin/ })[1]!);
     expect(await screen.findByText('Grant admin to @bob?')).toBeInTheDocument();
+  });
+
+  it('row actions name the user and the search box is a search input', () => {
+    render(<AdminUsers />);
+    expect(screen.getByRole('button', { name: 'Copy reset link for bob' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete bob' })).toHaveAttribute('type', 'button');
+    expect(screen.getByRole('searchbox', { name: /Search users/ })).toBeInTheDocument();
   });
 
   it('Load more calls the hook loadMore', async () => {
@@ -130,7 +137,7 @@ describe('AdminUsers', () => {
 
     const openResetConfirm = async () => {
       render(<AdminUsers />);
-      await userEvent.click(screen.getAllByRole('button', { name: 'Copy reset link' })[1]!);
+      await userEvent.click(screen.getAllByRole('button', { name: /^Copy reset link for / })[1]!);
       await userEvent.click(await screen.findByRole('button', { name: 'Create link' }));
     };
 
@@ -146,7 +153,7 @@ describe('AdminUsers', () => {
     it('a double click on Create link sends one request', async () => {
       vi.mocked(api.post).mockReset().mockReturnValue(new Promise(() => {}));
       render(<AdminUsers />);
-      await userEvent.click(screen.getAllByRole('button', { name: 'Copy reset link' })[1]!);
+      await userEvent.click(screen.getAllByRole('button', { name: /^Copy reset link for / })[1]!);
       const create = await screen.findByRole('button', { name: 'Create link' });
       fireEvent.click(create);
       fireEvent.click(create);

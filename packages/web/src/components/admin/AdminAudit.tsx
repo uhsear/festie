@@ -80,7 +80,7 @@ export default function AdminAudit() {
   if (parsed.errors.length === 0) goodFilters.current = parsed.filters;
   const filters = { scope, ...goodFilters.current };
 
-  const { data, error, isError, isFetching, refetch } = useQuery({
+  const { data, error, isError, isFetching, isPlaceholderData, refetch } = useQuery({
     queryKey: adminKeys.audit(filters, current),
     queryFn: () => fetchAuditPage({ ...filters, limit: PAGE_SIZE, cursor: current }),
     ...ADMIN_QUERY_OPTIONS,
@@ -115,7 +115,9 @@ export default function AdminAudit() {
     }
   };
 
-  const entries = data?.entries ?? [];
+  // A failed page change leaves the previous page as placeholder data; never show it as the new page.
+  const failed = isError && (!data || isPlaceholderData);
+  const entries = failed ? [] : (data?.entries ?? []);
   const total = data?.total ?? 0;
   const hasFilters = parsed.tokens.length > 0;
   const from = stack.length * PAGE_SIZE + 1;
@@ -220,7 +222,7 @@ export default function AdminAudit() {
       </div>
 
       {/* Entries */}
-      {isError && !data ? (
+      {failed ? (
         <EmptyState
           icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
           title="Couldn't load the audit log"
@@ -264,9 +266,11 @@ export default function AdminAudit() {
                         )}
                       </div>
                       <div className="text-xs text-text-muted mt-1">
-                        {[entry.actorUsername ?? 'System', entry.targetLabel, timeAgoFromIso(entry.createdAt)]
-                          .filter(Boolean)
-                          .join(' · ')}
+                        {[entry.actorUsername ?? 'System', entry.targetLabel].filter(Boolean).join(' · ')}
+                        {' · '}
+                        <time dateTime={entry.createdAt} title={new Date(entry.createdAt).toLocaleString()}>
+                          {timeAgoFromIso(entry.createdAt)}
+                        </time>
                       </div>
                     </div>
                     <div aria-hidden="true" className="text-xl text-text-muted ml-4 shrink-0">
@@ -298,6 +302,14 @@ export default function AdminAudit() {
                         </table>
                         </div>
                       )}
+                      <p className="text-xs text-text-muted">Timestamp: {new Date(entry.createdAt).toLocaleString()}</p>
+                      {entry.targetId && (
+                        <p className="text-xs text-text-muted break-all">
+                          Target: {entry.targetType ? `${entry.targetType} ` : ''}
+                          {entry.targetId}
+                        </p>
+                      )}
+                      {entry.actorId && <p className="text-xs text-text-muted break-all">Actor ID: {entry.actorId}</p>}
                       {entry.requestId && <p className="text-xs text-text-muted">Request ID: {entry.requestId}</p>}
                       {entry.details && (
                         <details>

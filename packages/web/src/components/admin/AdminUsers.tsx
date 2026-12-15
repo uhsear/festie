@@ -51,6 +51,9 @@ export default function AdminUsers() {
 
 const SEARCH_URL_DELAY_MS = 300;
 
+// The list unmounts while a detail is open; this lets Back return focus to the opened row.
+let lastOpenedUserId: string | null = null;
+
 const cellBase =
   'flex items-center justify-between gap-3 px-2 py-1.5 before:text-sm before:font-medium before:text-text-muted before:content-[attr(data-label)] lg:table-cell lg:px-4 lg:py-3 lg:before:content-none';
 
@@ -204,6 +207,12 @@ function AdminUsersList() {
     setSelectionNote(limited ? SELECTION_LIMIT_MESSAGE : undefined);
   };
 
+  useEffect(() => {
+    if (loading || !lastOpenedUserId) return;
+    document.querySelector<HTMLElement>(`[data-user-open="${CSS.escape(lastOpenedUserId)}"]`)?.focus();
+    lastOpenedUserId = null;
+  }, [loading]);
+
   if (loading && users.length === 0 && !search) {
     return <LoadingState label="Loading users…" />;
   }
@@ -215,7 +224,7 @@ function AdminUsersList() {
       </div>
 
       <input
-        type="text"
+        type="search"
         placeholder="Search by username or email…"
         aria-label="Search users by username or email"
         value={text}
@@ -283,7 +292,11 @@ function AdminUsersList() {
                         <span className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => navigate({ to: '/admin', search: { tab: 'users', user: user.id } })}
+                            data-user-open={user.id}
+                            onClick={() => {
+                              lastOpenedUserId = user.id;
+                              navigate({ to: '/admin', search: { tab: 'users', user: user.id } });
+                            }}
                             className="min-h-11 text-left text-text-primary hover:text-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
                           >
                             {user.username}
@@ -339,22 +352,28 @@ function AdminUsersList() {
                       <td data-label="Actions" className={`${cellBase} lg:text-right`}>
                         <span className="flex flex-wrap gap-2 lg:justify-end">
                           <button
+                            type="button"
+                            aria-label={`Copy reset link for ${user.username}`}
                             onClick={() => askResetLink(user)}
-                            className="text-xs px-2 py-1 min-h-11 rounded-md bg-bg-primary/40 text-text-secondary hover:bg-bg-primary/60 transition-colors"
+                            className="text-xs px-2 py-1 min-h-11 rounded-md bg-bg-primary/40 text-text-secondary hover:bg-bg-primary/60 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
                           >
                             Copy reset link
                           </button>
                           {!isSelf && (
                             <>
                               <button
+                                type="button"
+                                aria-label={`${isAdminUser ? 'Revoke admin from' : 'Grant admin to'} ${user.username}`}
                                 onClick={() => askToggleAdmin(user)}
-                                className="text-xs px-2 py-1 min-h-11 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors"
+                                className="text-xs px-2 py-1 min-h-11 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
                               >
                                 {isAdminUser ? 'Revoke' : 'Grant'} admin
                               </button>
                               <button
+                                type="button"
+                                aria-label={`Delete ${user.username}`}
                                 onClick={() => askDelete(user)}
-                                className="text-xs px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors"
+                                className="text-xs px-2 py-1 min-h-11 rounded-md bg-accent-coral/20 text-[var(--color-coral-tint-text)] hover:bg-accent-coral/30 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
                               >
                                 Delete
                               </button>
