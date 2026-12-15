@@ -171,7 +171,11 @@ export default function ScheduleImageDialog({ initialMode }: { initialMode?: Loc
         open={open}
         onOpenChange={setOpen}
         title="Save your picks as an image"
-        description="One day per image. If your picks don't all fit, Must See picks come first."
+        description={
+          format === 'lockscreen'
+            ? 'Pick a shape and a day.'
+            : "One day per image. If your picks don't all fit, Must See picks come first."
+        }
         wide
       >
         {format === 'lockscreen' || (model && dayIndex !== null) ? (

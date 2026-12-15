@@ -63,6 +63,7 @@ describe('ScheduleImageDialog', () => {
   it('renders the spec copy and the shape and day controls', () => {
     setup([set('s1', 0, '20:00')], { s1: 'must' }, undefined, false);
     expect(screen.getByRole('button', { name: 'Lock screen' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Pick a shape and a day.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Story' }));
     expect(screen.getByText('Save your picks as an image')).toBeInTheDocument();
     expect(screen.getByText("One day per image. If your picks don't all fit, Must See picks come first.")).toBeInTheDocument();

@@ -71,7 +71,7 @@ const MODE_OPTIONS = [
 
 const THEME_OPTIONS = [
   { value: 'dark', label: 'Dark' },
-  { value: 'light', label: 'Sunlight' },
+  { value: 'light', label: 'Daylight' },
 ] as const;
 
 const LOOK_OPTIONS = [
@@ -727,6 +727,12 @@ export default function PicksImageScreen() {
           </Text>
         ) : null}
 
+        {!lockscreen && ready ? (
+          <Text style={styles.hintCenter} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {`Format: ${SHAPE_OPTIONS.find((o) => o.value === shape)?.label}`}
+          </Text>
+        ) : null}
+
         {fitsWithoutMaybe ? (
           <View style={styles.chipCenter}>
             {chip('fit', `Fit on 1 image: hide ${maybeOnDay} Maybe ${maybeOnDay === 1 ? 'pick' : 'picks'}`, false, () =>
@@ -794,6 +800,7 @@ export default function PicksImageScreen() {
               {emptyText}
             </Text>
             {lockscreen && needsPicks ? linkButton('Show full lineup', () => setMode('full')) : null}
+            {!lockscreen ? linkButton('Back to wallpaper', () => setShape('lockscreen')) : null}
           </View>
         )}
 
@@ -843,7 +850,7 @@ export default function PicksImageScreen() {
               {dayChips.map((c) =>
                 chip(
                   String(c.index),
-                  c.index === todayIndex ? `${c.label} · Today` : c.label,
+                  `${c.index === todayIndex ? `${c.label} · Today` : c.label}${c.enabled ? '' : ' (no picks)'}`,
                   c.index === dayValue,
                   () => setChosenDay(c.index),
                   c.enabled,
@@ -873,7 +880,7 @@ export default function PicksImageScreen() {
               </>
             ) : null}
             {heading('Look')}
-            <SegmentedControl options={THEME_OPTIONS} value={theme} onChange={setTheme} accessibilityLabel="Colours" />
+            <SegmentedControl options={THEME_OPTIONS} value={theme} onChange={setTheme} accessibilityLabel="Style" />
             {canvas === 'lockscreen' ? (
               <SegmentedControl options={LOOK_OPTIONS} value={lockStyle} onChange={setLockStyle} accessibilityLabel="Look" />
             ) : null}
@@ -961,15 +968,31 @@ export default function PicksImageScreen() {
               pagingEnabled
               showsHorizontalScrollIndicator={false}
               contentOffset={{ x: visiblePage * width, y: 0 }}
+              onMomentumScrollEnd={(e) => setPreviewPage(Math.round(e.nativeEvent.contentOffset.x / width))}
             >
               {lockModel.pages.map((_, i) => (
-                <ScrollView key={i} style={{ width }} contentContainerStyle={{ paddingTop: insets.top }}>
+                <ScrollView
+                  key={i}
+                  style={{ width }}
+                  contentContainerStyle={{ paddingTop: insets.top }}
+                  accessible
+                  accessibilityLabel={`Image ${i + 1} of ${pageCount}`}
+                >
                   <View style={{ width, height: (layout.height * width) / layout.width, overflow: 'hidden' }}>
                     <LockscreenPoster model={lockModel} page={i} pointScale={width / layout.width} />
                   </View>
                 </ScrollView>
               ))}
             </ScrollView>
+            {pageCount > 1 ? (
+              <Text
+                style={[styles.pageCaption, { bottom: insets.bottom + 16 }]}
+                accessibilityLiveRegion="polite"
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+              >
+                {`Image ${visiblePage + 1} of ${pageCount}`}
+              </Text>
+            ) : null}
             <TouchableOpacity
               style={[styles.closeButton, { top: insets.top + 8 }]}
               onPress={() => setFullSize(false)}
@@ -1062,7 +1085,7 @@ const useStyles = makeStyles((t) => ({
   secondaryButtonText: { ...typeStyle('label'), color: t.colors.accent.aqua },
   disabled: { opacity: 0.5 },
   offscreen: { position: 'absolute', left: -99999, top: 0 },
-  fullRoot: { flex: 1, backgroundColor: '#000' },
+  fullRoot: { flex: 1, backgroundColor: t.colors.bg.primary },
   closeButton: {
     position: 'absolute',
     right: t.spacing[4],
@@ -1070,7 +1093,17 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[4],
     justifyContent: 'center',
     borderRadius: t.radii.pill,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: t.colors.bg.secondary,
   },
-  closeText: { ...typeStyle('label'), color: '#fff' },
+  closeText: { ...typeStyle('label'), color: t.colors.text.primary },
+  pageCaption: {
+    ...typeStyle('label'),
+    position: 'absolute',
+    alignSelf: 'center',
+    color: t.colors.text.primary,
+    backgroundColor: t.colors.bg.secondary,
+    borderRadius: t.radii.pill,
+    paddingHorizontal: t.spacing[3],
+    paddingVertical: t.spacing[1],
+  },
 }));

@@ -1,6 +1,5 @@
 {
   "app/grid.tsx": 1,
-  "app/picks-image.tsx": 3,
   "components/InviteQRSheet.tsx": 2,
   "components/LockscreenOverlay.tsx": 4,
   "components/PlanQRShare.tsx": 2,
