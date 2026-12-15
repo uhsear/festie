@@ -253,6 +253,12 @@ describe('buildShareOgSvg', () => {
     assert.ok(!empty.includes('0 sets'));
   });
 
+  test('squeezes long all-caps text into the margins, leaves short text alone', () => {
+    const long = buildShareOgSvg({ ...base, festivalName: 'A'.repeat(32) });
+    assert.equal((long.match(/textLength="1072"/g) ?? []).length, 1, 'festival name');
+    assert.ok(!buildShareOgSvg({ ...base, artists: ['Short'] }).includes('textLength'));
+  });
+
   test('truncates the festival name at 32 and artists at 28 characters, and shows at most 5 artists', () => {
     const svg = buildShareOgSvg({
       ...base,
@@ -365,7 +371,9 @@ describe('share page: round 4 sparse data and errors', () => {
 
     const none = await request(await buildApp({ picks: { 'gone-1': 'must' } })).get('/s/tok123');
     assert.ok(none.text.includes('No picks saved yet.'));
-    assert.ok(none.text.includes('0 total picks'));
+    assert.ok(none.text.includes('has not picked any sets for'));
+    assert.ok(!none.text.includes('0 total picks') && !none.text.includes('Compare with my picks') && !none.text.includes('Add their picks'));
+    assert.ok(none.text.includes('Open in the app') && none.text.includes('New to Festie?'));
   });
 
   test('allows same-origin scripts and loads the theme script', async () => {

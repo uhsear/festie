@@ -163,7 +163,10 @@ describe('festival page: GET /f/:slug', () => {
     const html = (await getPage(buildDeps().deps, 'edc-orlando-2026'))._sent as string;
     assert.ok(html.includes('class="ds-cta"') && html.includes('class="ds-lockup"'));
     assert.ok(html.includes('ds-brand-horizontal') && html.includes(`d="${FESTIE_MARK_PATHS.head}"`), 'inline horizontal lockup from the shared path');
-    assert.ok(html.includes('<details class="fp-full"><summary>Full lineup</summary>'));
+    assert.ok(html.includes('<details class="fp-full" open><summary>Full lineup</summary>'), 'short lineups start open');
+    const longDays = Array.from({ length: 4 }, (_, i) => ({ label: `D${i}`, date: `2026-11-0${i + 1}`, sets: [] }));
+    const long = (await getPage(buildDeps({ festival: { ...FESTIVAL, days: longDays } }).deps, 'edc-orlando-2026'))._sent as string;
+    assert.ok(long.includes('<details class="fp-full"><summary>Full lineup</summary>'), 'long lineups fold');
     assert.ok(html.includes('rel="apple-touch-icon"'));
     assert.ok(!/d6154f|ff5c85|border-top: 4px/i.test(html), 'no legacy colours');
     assert.ok(!html.includes('fp-eyebrow'));

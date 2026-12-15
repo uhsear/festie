@@ -54,9 +54,9 @@ const USABLE_WIDTH = OG_WIDTH - 2 * MARGIN;
  * margins, else undefined. Capitals and wide glyphs count heavier than lower case.
  * shortcut: an estimate, not a measurement (no font file on the server); bundle a font to measure.
  */
-function fitWidth(value: string, size: number): number | undefined {
+function fitWidth(value: string, size: number, indent = 0): number | undefined {
   const em = [...value].reduce((sum, ch) => sum + (/[A-Z0-9WM@%&]|[^\u0020-\u024f]/.test(ch) ? 0.76 : ch === ' ' ? 0.3 : 0.58), 0);
-  return em * size > USABLE_WIDTH ? USABLE_WIDTH : undefined;
+  return em * size > USABLE_WIDTH - indent ? USABLE_WIDTH - indent : undefined;
 }
 
 /** Horizontal lockup (the Trail F mark, then "ESTIE") from the shared path data, drawn `height` px tall. */
@@ -85,11 +85,13 @@ const headlineSize = (name: string) => ([...name].length <= 16 ? 84 : [...name].
  * escapeHtml's entities are valid XML.
  */
 export function buildShareOgSvg(input: ShareOgInput): string {
+  const festivalName = truncate(input.festivalName, 32);
+  const userLine = `${truncate(input.username, 24)}'s picks`;
   const lines = [
     lockup(MARGIN, 52, 56),
     `<rect x="0" y="0" width="8" height="${OG_HEIGHT}" fill="${colors.accent.aqua}"/>`,
-    text(MARGIN, 172, 54, colors.text.primary, truncate(input.festivalName, 32), 700),
-    text(MARGIN, 220, 30, colors.text.secondary, `${truncate(input.username, 24)}'s picks`),
+    text(MARGIN, 172, 54, colors.text.primary, festivalName, 700, 'start', fitWidth(festivalName, 54)),
+    text(MARGIN, 220, 30, colors.text.secondary, userLine, 400, 'start', fitWidth(userLine, 30)),
   ];
   // pickOgArtists lists Must See first, so the first `must` rows are the Must picks.
   let y = 296;
@@ -98,7 +100,10 @@ export function buildShareOgSvg(input: ShareOgInput): string {
     const size = isMust ? 46 : 32;
     const dot = isMust ? colors.priority.must : colors.priority.want;
     lines.push(`<circle cx="${MARGIN + 10}" cy="${y - size * 0.32}" r="${isMust ? 9 : 6}" fill="${dot}"/>`);
-    lines.push(text(MARGIN + 36, y, size, isMust ? colors.text.primary : colors.text.secondary, truncate(artist, 28), isMust ? 700 : 500));
+    const row = truncate(artist, 28);
+    lines.push(
+      text(MARGIN + 36, y, size, isMust ? colors.text.primary : colors.text.secondary, row, isMust ? 700 : 500, 'start', fitWidth(row, size, 36)),
+    );
     y += isMust ? 58 : 46;
   });
   if (input.total === 0) lines.push(text(MARGIN, 296, 40, colors.text.secondary, 'No picks yet', 500));
