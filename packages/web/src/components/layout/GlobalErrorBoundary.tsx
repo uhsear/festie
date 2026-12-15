@@ -27,12 +27,15 @@ export default class GlobalErrorBoundary extends Component<{ children: ReactNode
     if (!error) return this.props.children;
     const { heading, description } = describeError(error);
     return (
-      <ErrorState
-        heading={heading}
-        description={description}
-        action={{ label: 'Reload', onClick: () => window.location.reload() }}
-        headingLevel={1}
-      />
+      // Outside the app shell: #root has no height, so this main supplies the centering and the landmark.
+      <main id="main-content" className="grid min-h-dvh">
+        <ErrorState
+          heading={heading}
+          description={description}
+          action={{ label: 'Reload', onClick: () => window.location.reload() }}
+          headingLevel={1}
+        />
+      </main>
     );
   }
 }

@@ -37,7 +37,7 @@ export function routeTitle(pathname: string): { page: string; festival: boolean 
   return ROUTE_TITLES[pathname] ?? { page: 'Page not found', festival: false };
 }
 
-/** Sets the tab title per route and announces route changes to screen readers. Never moves focus. */
+/** Sets the tab title per route and announces route changes to screen readers. Focus moves in router.tsx (onResolved), not here. */
 export default function RouteAnnouncer() {
   const { pathname } = useLocation();
   const festivalName = useFestivalStore((s) => s.currentFestival?.name);
