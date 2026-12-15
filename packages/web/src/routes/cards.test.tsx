@@ -255,6 +255,18 @@ describe('CardsView announced lineup', () => {
     expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
   });
 
+  it('keeps a small group whole but lets a big all-TBA lineup flow across the columns, never splitting a card', () => {
+    const section = () => screen.getByRole('region', { name: 'Card view' }).querySelector('section')!;
+    const { unmount } = render(<CardsView />);
+    expect(section().className).toContain('md:break-inside-avoid');
+    unmount();
+    setLineup(Array.from({ length: 30 }, (_, i) => entry(String(i), `Act ${i}`)));
+    render(<CardsView />);
+    expect(cardIds()).toHaveLength(30);
+    expect(section().className).not.toContain('md:break-inside-avoid');
+    for (const card of screen.getAllByTestId('set-card')) expect(card.parentElement!.className).toContain('md:break-inside-avoid');
+  });
+
   it('names a stage in the unscheduled group only when the festival has stages', () => {
     festivalState.stages = [{ id: 's1', name: 'Main' }];
     render(<CardsView />);
