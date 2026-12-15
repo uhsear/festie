@@ -37,6 +37,10 @@ a { color: var(--ds-accent); text-underline-offset: 3px; }
 a:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
 strong { color: var(--ds-text); }
 .legal-nav { display: flex; align-items: center; min-height: 44px; margin-bottom: 1.5rem; }
+.legal-nav .ds-lockup { justify-content: center; min-width: 44px; min-height: 44px; }
+.skip-link:not(:focus) { position: absolute; left: -9999px; }
+.skip-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; margin-bottom: 0.5rem; background: var(--ds-card); border: 1px solid var(--ds-border); border-radius: 8px; }
+.effective-date a { display: inline-block; padding: 0.75rem 0; margin: -0.75rem 0; }
 .effective-date, .document-meta { color: var(--ds-text-muted); font-size: 0.9rem; margin: 0 0 2rem; }
 .document-meta { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
 .document-meta span { display: flex; align-items: center; gap: 0.5rem; }
@@ -46,10 +50,15 @@ strong { color: var(--ds-text); }
 .summary h2 { border-bottom: none; margin-top: 1rem; }
 .toc, .contact-info { padding: 1.5rem; margin: 2rem 0; }
 .toc h3 { margin-top: 0; }
+.toc p { margin: 0 0 0.5rem; }
+.toc ol { margin: 0 0 0 1.5rem; }
+.toc li { margin-bottom: 0; }
+.toc li a { display: inline-flex; align-items: center; min-height: 44px; }
 .contact-info p { margin: 0.5rem 0; }
 .security-feature { padding: 1rem; margin: 1rem 0; }
 .info-box { padding: 1.25rem; margin: 1.5rem 0; border-left: 4px solid var(--ds-accent); }
 .highlight { padding: 0.1rem 0.3rem; }
+div.highlight { padding: 1rem 1.25rem; margin: 1.5rem 0; }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 1.5rem; border-radius: 999px; background: var(--ds-accent); color: var(--ds-accent-ink); font-weight: 600; text-decoration: none; }
 code { padding: 0.15rem 0.45rem; border: 1px solid var(--ds-border); border-radius: 4px; background: var(--ds-card); font-size: 0.9rem; overflow-wrap: anywhere; }
 .table-scroll { max-width: 100%; overflow-x: auto; }
@@ -57,7 +66,7 @@ table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.9
 th { padding: 0.75rem; text-align: left; font-weight: 600; color: var(--ds-text); border-bottom: 2px solid var(--ds-border); }
 td { padding: 0.75rem; border-bottom: 1px solid var(--ds-border); }
 footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--ds-border); color: var(--ds-text-muted); font-size: 0.9rem; }
-footer a { margin-right: 1rem; }
+footer a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 1rem; }
 `;
 
 /** Contents of public/legal.css. */

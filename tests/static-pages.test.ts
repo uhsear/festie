@@ -69,3 +69,62 @@ describe('static page design', () => {
     assert.ok(html.includes(`--ds-text-muted:${colors.text.muted}`));
   });
 });
+
+describe('legal page structure, targets and meta', () => {
+  for (const file of LEGAL_PAGES) {
+    it(`${file} has a skip link, a main target, a description, the theme script and a footer`, () => {
+      const html = read(file);
+      assert.match(html, /<a class="skip-link" href="#main">/);
+      assert.match(html, /<main id="main">/);
+      assert.match(html, /<meta name="description" content="[^"]{20,}">/);
+      assert.match(html, /<script src="\/page-theme\.js"><\/script>/);
+      assert.match(html, /<footer>[\s\S]*<a href="\/privacy\.html">[\s\S]*<a href="\/terms\.html">/);
+    });
+
+    it(`${file} gives every h2 a unique id`, () => {
+      if (file === 'security-whitepaper.html') return; // its sections carry the ids
+      const html = read(file);
+      const ids = [...html.matchAll(/<h2 id="([^"]+)">/g)].map((m) => m[1]);
+      assert.equal(ids.length, (html.match(/<h2/g) || []).length);
+      assert.equal(new Set(ids).size, ids.length);
+    });
+  }
+
+  for (const file of LEGAL_PAGES.filter((f) => f !== 'privacy-previous.html')) {
+    it(`${file} has a canonical link and Open Graph tags`, () => {
+      const html = read(file);
+      assert.match(html, /<link rel="canonical" href="https:\/\/festie\.us\/[^"]+">/);
+      for (const p of ['og:title', 'og:description', 'og:image']) assert.ok(html.includes(`property="${p}"`), p);
+      assert.ok(html.includes('content="https://festie.us/og-image.png"'));
+    });
+  }
+
+  it('privacy-previous is noindex with its own h1', () => {
+    const html = read('privacy-previous.html');
+    assert.match(html, /<meta name="robots" content="noindex">/);
+    assert.match(html, /<h1>Previous Privacy Policy<\/h1>/);
+  });
+
+  for (const file of ['privacy.html', 'terms.html']) {
+    it(`${file} has a contents list that links to every h2`, () => {
+      const html = read(file);
+      const toc = html.match(/<nav class="toc"[\s\S]*?<\/nav>/)?.[0] ?? '';
+      for (const [, id] of html.matchAll(/<h2 id="([^"]+)">(?!In short)/g)) assert.ok(toc.includes(`href="#${id}"`), id);
+    });
+  }
+
+  it('legal.css makes links 44 px, pads the dmca card and keeps the skip link reachable', () => {
+    const css = read('legal.css');
+    assert.match(css, /footer a \{[^}]*min-height: 44px/);
+    assert.match(css, /\.legal-nav \.ds-lockup \{[^}]*min-width: 44px; min-height: 44px/);
+    assert.match(css, /div\.highlight \{ padding: 1rem 1\.25rem/);
+    assert.match(css, /\.skip-link:not\(:focus\)/);
+  });
+
+  it('page-theme.js reads the persisted choice and sets data-theme only when not following the system', () => {
+    const js = read('page-theme.js');
+    assert.ok(js.includes('festie-ui-theme-v1'));
+    assert.match(js, /followSystemTheme === false/);
+    assert.match(js, /dataset\.theme = s\.theme/);
+  });
+});
