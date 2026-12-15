@@ -14,6 +14,7 @@ interface StageLocationsSectionProps {
   armed: ArmedTarget;
   clearStagePin: (stageId: string) => void;
   goToFestivalEditor: () => void;
+  organizer?: boolean;
   setShowLeaveConfirm: Dispatch<SetStateAction<boolean>>;
   setStageText: (stageId: string, text: string) => void;
   stageErrors: Record<string, string>;
@@ -28,6 +29,7 @@ export default function StageLocationsSection({
   armed,
   clearStagePin,
   goToFestivalEditor,
+  organizer,
   setShowLeaveConfirm,
   setStageText,
   stageErrors,
@@ -39,7 +41,7 @@ export default function StageLocationsSection({
   const t = useTokens();
   return (
     <>
-      <SectionLabel>Stage locations</SectionLabel>
+      <SectionLabel>{organizer ? 'Drop a pin where each stage is' : 'Stage locations'}</SectionLabel>
       <View style={styles.card}>
         {stages.length === 0 ? (
           <>
