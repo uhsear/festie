@@ -108,8 +108,17 @@ describe('map document theme', () => {
     const stage = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
     expect(day).not.toMatch(/'rgba\(255,255,255,0\.(18|25)\)'/);
     expect(day).toContain("(p.color || 'rgba(0,0,0,0.14)')");
-    expect(day).toContain("z.color || 'rgba(0,0,0,0.25)'");
+    expect(day).toContain("shade(z.color) || 'rgba(0,0,0,0.25)'");
     expect(stage).toContain("(p.color || 'rgba(255,255,255,0.14)')");
+  });
+
+  it('shades amenity and zone colours and rings markers dark on Daylight only', () => {
+    const stage = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
+    const day = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'daylight');
+    expect(day).toContain('var DAYLIGHT = true;');
+    expect(stage).toContain('var DAYLIGHT = false;');
+    expect(day).toContain(`border: 2px solid ${colorsDaylight.text.primary}; box-shadow`);
+    expect(stage).toContain(`border: 2px solid ${colors.text.onAccent}; box-shadow`);
   });
 
   it('keeps stale-peer initials at 4.5:1 or better', () => {
