@@ -111,4 +111,23 @@ describe('CompareCell', () => {
     rerender(<table><tbody><tr><CompareCell priority="must" /></tr></tbody></table>);
     expect(screen.getByText('Must')).not.toHaveFocus();
   });
+
+  it('does not steal focus after a failed save when the pick arrives later', async () => {
+    const onAdd = vi.fn().mockRejectedValue(new Error('offline'));
+    const ui = (priority?: 'must') => (
+      <table>
+        <tbody>
+          <tr>
+            <CompareCell priority={priority} onAdd={onAdd} label="Add X to my picks" />
+          </tr>
+        </tbody>
+      </table>
+    );
+    const { rerender } = render(ui());
+    fireEvent.click(screen.getByRole('button', { name: 'Add X to my picks' }));
+    await Promise.resolve();
+    await Promise.resolve();
+    rerender(ui('must'));
+    expect(screen.getByText('Must')).not.toHaveFocus();
+  });
 });

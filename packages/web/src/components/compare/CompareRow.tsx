@@ -1,7 +1,7 @@
 import React, { memo } from 'react';
 import { Link } from '@tanstack/react-router';
 import { artistDisplayName, formatTime } from '@festie/shared/utils';
-import { PRIORITY_LABEL } from '@festie/shared/constants';
+import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import type { FestivalSet, Priority } from '@festie/shared/types';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { stageTextColor } from '../ui/StageBadge';
@@ -25,7 +25,8 @@ interface CompareRowProps {
   stageName: string;
   isConsensus: boolean;
   b2bSeparator?: string;
-  onAdd?: (setId: string, priority: Priority, artist: string) => void;
+  /** A rejected promise means the save failed. */
+  onAdd?: (setId: string, priority: Priority, artist: string) => void | Promise<unknown>;
 }
 
 export default memo(function CompareRow({
@@ -41,6 +42,10 @@ export default memo(function CompareRow({
   onAdd,
 }: CompareRowProps) {
   const theme = useUIStore((s) => s.theme);
+  const start = formatTime(set.startTime);
+  const end = formatTime(set.endTime);
+  // A set with no start is TBA; one with no end shows its start alone.
+  const timeRange = start ? (end ? `${start}–${end}` : start) : 'TBA';
   const pickedCount = columns.filter((c) => picks[c.id]).length;
   const artist = artistDisplayName(set, b2bSeparator);
   return (
@@ -54,9 +59,7 @@ export default memo(function CompareRow({
           params={{ setId: set.id }}
           className="block min-h-11 text-xs text-text-secondary underline underline-offset-2 hover:text-text-primary"
         >
-          {formatTime(set.startTime)}
-          {'–'}
-          {formatTime(set.endTime)}
+          {timeRange}
           <span className="sr-only">, open {artist} set</span>
         </Link>
         <div className="text-xs" style={{ color: stageTextColor(stageColor, theme) }}>
@@ -78,7 +81,7 @@ export default memo(function CompareRow({
           key={c.id}
           priority={picks[c.id]}
           onAdd={c.isMe && !mine && onAdd ? () => onAdd(set.id, topPriority, artist) : undefined}
-          label={`Add ${artist} as ${PRIORITY_LABEL[topPriority]}`}
+          label={`Add ${artist} as ${PRIORITY_SYMBOLS[topPriority].label}`}
         />
       ))}
     </tr>

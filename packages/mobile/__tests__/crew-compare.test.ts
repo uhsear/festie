@@ -76,16 +76,22 @@ describe('crew compare design sweep round 2', () => {
   const src = read('app/crew-compare.tsx');
   it('the summary and chips scroll with the grid', () => {
     const scroll = src.slice(src.indexOf('<ScrollView\n          style={styles.flex1}'));
-    expect(scroll.slice(0, 700)).toContain('{listHeader}');
+    expect(scroll.slice(0, 700)).toContain('{renderListHeader(false)}');
   });
   it('labels the sort chips and caps every grid text at the font scale', () => {
     expect(src).toContain('Sort by\n');
     expect(src).not.toMatch(/<Text style=\{styles\.(colHeaderText|cornerText|dash)\}>/);
   });
   it('announces Add with its priority and keeps empty cells out of the swipe order', () => {
-    expect(src).toContain("Added ${artist} as ${priority ? PRIORITY_LABEL[priority] : 'a pick'}");
-    expect(src).toContain('Add ${artist} as ${PRIORITY_LABEL[topPriority]}');
+    expect(src).toContain("Added ${artist} as ${priority ? PRIORITY_SYMBOLS[priority].label : 'a pick'}");
+    expect(src).toContain('Add ${artist} as ${PRIORITY_SYMBOLS[topPriority].label}');
     expect(src).toContain('accessible={!!p}');
+  });
+  it('pins the day chips with the column header and describes the whole row to screen readers', () => {
+    expect(src).toContain('<View style={styles.stickyBlock}>');
+    expect(src).toContain("[name, timeRange, stageName].filter(Boolean).join(', ')");
+    expect(src).toContain("'TBA'");
+    expect(src).toContain("flexWrap: 'wrap'");
   });
 });
 

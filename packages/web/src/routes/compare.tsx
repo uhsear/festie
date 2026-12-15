@@ -9,7 +9,7 @@ import {
   noFestivalCrewCopy,
   resolveStageColor,
 } from '@festie/shared/utils';
-import { PRIORITY_LABEL } from '@festie/shared/constants';
+import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import GuestTeaser from '../components/features/GuestTeaser';
 import CrewSuggestionStrip from '../components/features/CrewSuggestionStrip';
@@ -29,6 +29,10 @@ export default function CompareView() {
     </RenderErrorBoundary>
   );
 }
+
+// Room kept under the grid for the main area's bottom padding, and the shortest grid worth scrolling.
+const GRID_BOTTOM_GAP = 16;
+const GRID_MIN_HEIGHT = 240;
 
 const SORT_BUTTON =
   'min-h-11 px-3 rounded-full border text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
@@ -51,6 +55,23 @@ function CompareViewInner() {
   const selectFestival = useFestivalStore((s) => s.selectFestival);
   const selectedDay = useFestivalStore((s) => s.selectedDay);
   const { savePick } = usePicks();
+  // The grid fills the space left in the main area below the summary and sort row, so page and grid do not both scroll.
+  const [grid, setGrid] = useState<HTMLDivElement | null>(null);
+  const [gridMaxHeight, setGridMaxHeight] = useState<number>();
+  useEffect(() => {
+    const main = grid?.closest('main');
+    if (!grid || !main) return;
+    const measure = () => {
+      const top = grid.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+      setGridMaxHeight(Math.max(GRID_MIN_HEIGHT, main.clientHeight - top - GRID_BOTTOM_GAP));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(main);
+    const page = grid.closest('.compare-page');
+    if (page) observer.observe(page);
+    return () => observer.disconnect();
+  }, [grid]);
   const { toast, toastError } = useToast();
   const { getStageColor: getStageColorRaw, getStageName } = useFestival();
   // Map shared's platform-neutral fallback sentinel to the web muted CSS var.
@@ -60,9 +81,13 @@ function CompareViewInner() {
   const handleAdd = useCallback(
     (setId: string, priority: Priority, artist: string) => {
       if (!festivalId) return;
-      savePick(festivalId, setId, priority)
-        .then(() => toast(`Added ${artist} as ${PRIORITY_LABEL[priority]}.`, 'success'))
-        .catch((err) => toastError(err, "Couldn't save your pick. Try again."));
+      // Rejects after the toast so the cell can drop its focus handoff.
+      return savePick(festivalId, setId, priority)
+        .then(() => toast(`Added ${artist} as ${PRIORITY_SYMBOLS[priority].label}.`, 'success'))
+        .catch((err) => {
+          toastError(err, "Couldn't save your pick. Try again.");
+          throw err;
+        });
     },
     [festivalId, savePick, toast, toastError],
   );
@@ -151,6 +176,7 @@ function CompareViewInner() {
                 ? { label: cta.label, onClick: () => navigate({ to: '/crew' }).catch(() => {}) }
                 : undefined
           }
+          secondaryCta={{ label: 'Refresh', onClick: () => void refresh() }}
         />
       </div>
     );
@@ -242,7 +268,9 @@ function CompareViewInner() {
             )}
             {/* Own scroller on both axes: sticky header cells pin against the nearest scroller, which overflow-x-auto alone made a non-scrolling box. */}
             <div
-              className="max-w-6xl mx-auto mt-2 overflow-auto max-h-[calc(100dvh-8rem)]"
+              ref={setGrid}
+              style={{ maxHeight: gridMaxHeight }}
+              className="max-w-6xl mx-auto mt-2 overflow-auto max-h-[calc(100dvh-8rem)] [overscroll-behavior-y:auto]"
               role="region"
               aria-label="Crew picks by set"
               tabIndex={0} // eslint-disable-line jsx-a11y/no-noninteractive-tabindex -- intentional: keeps this overflow-x-auto table keyboard-scrollable; rule only exempts role=tabpanel
@@ -250,7 +278,7 @@ function CompareViewInner() {
               <table className="w-full border-separate border-spacing-0">
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-muted">
-                    <th scope="col" className="sticky left-0 top-0 bg-bg-primary z-30 py-2 pr-3 min-w-[132px] sm:min-w-[180px]">
+                    <th scope="col" className="sticky left-0 top-0 bg-bg-primary z-30 py-2 pl-2.5 pr-3 min-w-[132px] sm:min-w-[180px]">
                       Set
                     </th>
                     {columns.map((c) => (

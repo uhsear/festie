@@ -13,7 +13,7 @@ const PRIORITY_STYLE: Record<Priority, { bg: string; fg: string; ring?: string }
 interface CompareCellProps {
   priority: Priority | undefined;
   /** With no priority, renders an "Add" button instead of the dash. */
-  onAdd?: () => void;
+  onAdd?: () => void | Promise<unknown>;
   /** Accessible name for the Add button. */
   label?: string;
 }
@@ -51,7 +51,10 @@ export default memo(function CompareCell({ priority, onAdd, label }: CompareCell
           type="button"
           onClick={() => {
             addClicked.current = true;
-            onAdd();
+            // A failed save leaves the button in place, so a pick that lands later must not steal focus.
+            Promise.resolve(onAdd()).catch(() => {
+              addClicked.current = false;
+            });
           }}
           aria-label={label}
           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-accent-aqua/70 px-3 text-[length:var(--font-size-12)] font-semibold text-accent-aqua hover:border-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"

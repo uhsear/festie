@@ -11,7 +11,7 @@ import {
   resolveStageColor,
   type ComparedSet,
 } from '@festie/shared/utils';
-import { COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
+import { COPY, PRIORITY_SYMBOLS, signInTo } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import Button from '../components/ui/Button';
@@ -38,8 +38,6 @@ function isRetryable(err: unknown): boolean {
   return !(isApiClientError(err) && (err.status === 404 || (err.status === 0 && err.code === 'INVALID_INPUT')));
 }
 
-const plural = (n: number) => `${n} ${n === 1 ? 'pick' : 'picks'}`;
-
 export default function FriendPicksView() {
   return (
     <RenderErrorBoundary name="friend-picks">
@@ -53,7 +51,7 @@ function PriorityMark({ label, priority }: { label: string; priority?: Priority 
   return (
     <span className="inline-flex items-center gap-1 type-meta text-text-secondary">
       <PriorityIcon priority={priority} className="w-4 h-4" filled />
-      {label}: {PRIORITY_LABEL[priority]}
+      {label}: {PRIORITY_SYMBOLS[priority].label}
     </span>
   );
 }
@@ -63,12 +61,15 @@ function Row({
   username,
   check,
   reserveSlot,
+  compared,
 }: {
   row: ComparedSet;
   username: string;
   check?: { ticked: boolean; onToggle: () => void };
   /** Keeps the checkbox column's width on rows with no box, so times line up. */
   reserveSlot?: boolean;
+  /** False when the viewer has no picks to compare, so 'Only <friend>' would be false. */
+  compared: boolean;
 }) {
   const mark = row.bucket === 'both' ? 'Both' : row.bucket === 'theirs' ? `Only ${username}` : 'Only you';
   return (
@@ -93,7 +94,7 @@ function Row({
             stageColor={resolveStageColor(row.stageColor ?? undefined, 'var(--color-stage-fallback)')}
           />
         )}
-        <span className="type-meta font-semibold ml-auto">{mark}</span>
+        {compared && <span className="type-meta font-semibold ml-auto">{mark}</span>}
       </div>
       <div className="flex gap-3 flex-wrap">
         <PriorityMark label={username} priority={row.theirs} />
@@ -233,11 +234,11 @@ function FriendPicksInner() {
       setUserTicks(new Set());
       // The Add bar and checkboxes unmount once nothing is addable; hand focus to the section heading.
       document.getElementById('add-heading')?.focus();
-      toastUndo(`Added ${plural(added)} to your plan.`, () => {
+      toastUndo(COPY.picks.added(added), () => {
         void useFestivalStore
           .getState()
           .restorePicks(plan.previous)
-          .then(() => toast('Undone. Your plan is back to how it was.', 'success'))
+          .then(() => toast(COPY.picks.undone, 'success'))
           .catch((err: unknown) => toastError(err, "Couldn't undo. Try again."));
       });
     } catch (err) {
@@ -315,6 +316,7 @@ function FriendPicksInner() {
                 row={row}
                 username={username}
                 reserveSlot={canTick}
+                compared={mine !== undefined}
                 check={canTick && row.addable ? { ticked: ticked.has(row.setId), onToggle: () => toggle(row.setId) } : undefined}
               />
             ))}
@@ -328,7 +330,7 @@ function FriendPicksInner() {
       {canTick && (
         <section id="add" className="flex flex-col gap-2">
           <h2 id="add-heading" tabIndex={-1} className="type-heading focus-visible:outline-2 focus-visible:outline-accent-aqua">
-            Add their picks to your plan
+            {COPY.picks.addTheirs}
           </h2>
           {addableCount === 0 && (
             <p role="status" className="text-sm">
@@ -342,7 +344,7 @@ function FriendPicksInner() {
       {canTick && addableCount > 0 && (
         <div className="sticky bottom-0 z-10 -mx-10 border-t border-border-subtle bg-bg-primary px-10 py-3 sm:-mx-4 sm:px-4">
           <Button type="button" variant="primary" size="sm" disabled={busy || plan.total === 0} onClick={handleAdd}>
-            {plan.total === 0 ? 'Tick sets to add' : `Add ${plan.total} to my plan`}
+            {plan.total === 0 ? 'Tick sets to add' : COPY.picks.addCount(plan.total)}
           </Button>
         </div>
       )}

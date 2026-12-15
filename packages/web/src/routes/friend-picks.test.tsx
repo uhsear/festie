@@ -121,22 +121,22 @@ describe('FriendPicksView', () => {
 
   it('pins the add bar outside the add section so it spans the whole list', async () => {
     const { container } = renderView();
-    const bar = (await screen.findByRole('button', { name: 'Add 1 to my plan' })).parentElement!;
+    const bar = (await screen.findByRole('button', { name: 'Add 1 to my picks' })).parentElement!;
     expect(bar).toHaveClass('sticky', 'bottom-0');
     expect(container.querySelector('#add')!.contains(bar)).toBe(false);
   });
 
   it('adds ticked sets once per priority and undo restores previous picks', async () => {
     renderView();
-    const addBtn = await screen.findByRole('button', { name: 'Add 1 to my plan' });
+    const addBtn = await screen.findByRole('button', { name: 'Add 1 to my picks' });
     fireEvent.click(screen.getByRole('checkbox', { name: /Three/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add 2 to my plan' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 2 to my picks' }));
     await waitFor(() => expect(bulkSavePicks).toHaveBeenCalledTimes(2));
     expect(bulkSavePicks).toHaveBeenCalledWith(['s1'], 'must');
     expect(bulkSavePicks).toHaveBeenCalledWith(['s3'], 'maybe');
     expect(addBtn).toBeTruthy();
     await waitFor(() => expect(toastUndo).toHaveBeenCalled());
-    expect(toastUndo.mock.calls[0]![0]).toBe('Added 2 picks to your plan.');
+    expect(toastUndo.mock.calls[0]![0]).toBe('Added 2 picks.');
     toastUndo.mock.calls[0]![1]();
     await waitFor(() => expect(restorePicks).toHaveBeenCalledWith({ s1: undefined, s3: undefined }));
   });
@@ -157,14 +157,14 @@ describe('FriendPicksView', () => {
 
   it('moves focus to the add heading after a successful add', async () => {
     renderView();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 to my plan' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 to my picks' }));
     await waitFor(() => expect(toastUndo).toHaveBeenCalled());
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Add their picks to your plan' }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Add their picks to my picks' }));
   });
 
   it('keeps a disabled Add button once nothing is ticked, so focus has a target', async () => {
     renderView();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 to my plan' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 to my picks' }));
     const idle = await screen.findByRole('button', { name: 'Tick sets to add' });
     expect((idle as HTMLButtonElement).disabled).toBe(true);
   });
@@ -178,7 +178,7 @@ describe('FriendPicksView', () => {
 
   it('ticks sets on their own row and lists each set once', async () => {
     renderView();
-    await screen.findByRole('button', { name: 'Add 1 to my plan' });
+    await screen.findByRole('button', { name: 'Add 1 to my picks' });
     expect(screen.getAllByRole('checkbox')).toHaveLength(2);
     expect(screen.getAllByText('Three')).toHaveLength(1);
   });

@@ -17,7 +17,7 @@ import { useAuthStore, useCrewStore, useFestivalStore, useUIStore } from '@festi
 import { useFestivalCrew, useCrewCompare, useFestival, usePicks } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import { artistDisplayName, compareAloneCopy, formatTime, memberSummary, noFestivalCrewCopy, pluralize } from '@festie/shared/utils';
-import { COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
+import { COPY, PRIORITY_LABEL, PRIORITY_SYMBOLS, signInTo } from '@festie/shared/constants';
 import { useTokens, makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { safeStageColor } from '../lib/stageColor';
 import { ensureStageTextContrast } from '../lib/stageTextContrast';
@@ -108,7 +108,7 @@ export default function CrewCompareScreen() {
       savePick(festivalId, setId, priority)
         .then(() => {
           haptics.success();
-          useUIStore.getState().showToast(`Added ${artist} as ${priority ? PRIORITY_LABEL[priority] : 'a pick'}.`, { kind: 'success' });
+          useUIStore.getState().showToast(`Added ${artist} as ${priority ? PRIORITY_SYMBOLS[priority].label : 'a pick'}.`, { kind: 'success' });
         })
         .catch((err) => {
           pendingFocus.current = null;
@@ -150,6 +150,15 @@ export default function CrewCompareScreen() {
         </ScrollView>
       </View>
     ) : null;
+  const refreshControl = (
+    <RefreshControl
+      refreshing={refreshing}
+      onRefresh={() => void refresh()}
+      tintColor={t.colors.accent.aqua}
+      colors={[t.colors.accent.aqua]}
+      progressBackgroundColor={t.colors.bg.secondary}
+    />
+  );
   if (!user) {
     return (
       <Wrapper>
@@ -183,7 +192,8 @@ export default function CrewCompareScreen() {
   if (status === 'joining') {
     return (
       <Wrapper>
-        <LoadErrorState
+        <EmptyState
+          icon="time-outline"
           title="Joining when you're back online"
           message="Your join is saved on this device. The crew opens once you reconnect."
         />
@@ -217,19 +227,21 @@ export default function CrewCompareScreen() {
     const { cta } = copy;
     return (
       <Wrapper>
-        {dayChips}
-        <EmptyState
-          icon="git-compare-outline"
-          title={copy.title}
-          message={copy.description}
-          action={
-            cta?.kind === 'open-festival'
-              ? { label: cta.label, onPress: () => void selectFestival(cta.festivalId).catch(() => {}) }
-              : cta
-                ? { label: cta.label, onPress: () => router.navigate('/(tabs)/crew') }
-                : undefined
-          }
-        />
+        <ScrollView contentContainerStyle={styles.growFill} refreshControl={refreshControl}>
+          {dayChips}
+          <EmptyState
+            icon="git-compare-outline"
+            title={copy.title}
+            message={copy.description}
+            action={
+              cta?.kind === 'open-festival'
+                ? { label: cta.label, onPress: () => void selectFestival(cta.festivalId).catch(() => {}) }
+                : cta
+                  ? { label: cta.label, onPress: () => router.navigate('/(tabs)/crew') }
+                  : undefined
+            }
+          />
+        </ScrollView>
       </Wrapper>
     );
   }
@@ -247,7 +259,8 @@ export default function CrewCompareScreen() {
   }
 
   // Lives inside the vertical ScrollView so a long Split/Together list or large text scrolls away instead of squeezing the grid.
-  const listHeader = (
+  // The grid pins the day chips with its column header, so only the empty-day list header carries them.
+  const renderListHeader = (withDayChips: boolean) => (
     <>
       <Text style={styles.crewLine} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {`${activeCrew.name} · ${festivalName} · ${pluralize(columns.length, 'member')}`}
@@ -264,7 +277,7 @@ export default function CrewCompareScreen() {
       </View>
 
       {/* Day selector + sort */}
-      {dayChips}
+      {withDayChips ? dayChips : null}
       {notThere.length > 0 ? (
         <Text style={styles.notThere} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {`Not there ${days.find((d) => d.index === selectedDay)?.label ?? days.find((d) => d.index === selectedDay)?.date ?? 'this day'}: ${memberSummary(notThere.map((c) => c.name))}`}
@@ -318,17 +331,9 @@ export default function CrewCompareScreen() {
         // so let the user pull to re-fetch without leaving the screen.
         <ScrollView
           contentContainerStyle={[styles.growFill, { paddingBottom: Math.max(t.spacing[4], insets.bottom + t.spacing[2]) }]}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => void refresh()}
-              tintColor={t.colors.accent.aqua}
-              colors={[t.colors.accent.aqua]}
-              progressBackgroundColor={t.colors.bg.secondary}
-            />
-          }
+          refreshControl={refreshControl}
         >
-          {listHeader}
+          {renderListHeader(true)}
           <EmptyState
             icon="calendar-outline"
             title="No picks on this day yet"
@@ -341,40 +346,35 @@ export default function CrewCompareScreen() {
         // sideways scroll never hides which set a row is.
         <ScrollView
           style={styles.flex1}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => void refresh()}
-              tintColor={t.colors.accent.aqua}
-              colors={[t.colors.accent.aqua]}
-              progressBackgroundColor={t.colors.bg.secondary}
-            />
-          }
+          refreshControl={refreshControl}
           // Child 1 is the column header row; it pins while the sets scroll.
           stickyHeaderIndices={[1]}
           contentContainerStyle={{
             paddingBottom: Math.max(t.spacing[4], insets.bottom + t.spacing[2]),
           }}
         >
-          {listHeader}
-          <View style={styles.stickyHeader}>
-            <View style={[styles.rowHeaderCell, styles.cornerCell, styles.cornerPad]}>
-              <Text style={styles.cornerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                Set
-              </Text>
-            </View>
-            <View style={styles.headerClip}>
-              <Animated.View style={[styles.headerRow, { transform: [{ translateX: Animated.multiply(scrollX, -1) }] }]}>
-                {columns.map((col) => (
-                  <View key={col.profileId} style={[styles.colHeader, { width: cellW }]}>
-                    <Avatar name={col.name} size="xs" />
-                    <Text style={styles.colHeaderText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                      {col.isMe ? 'You' : col.name}
-                    </Text>
-                    <View style={[styles.colBar, { backgroundColor: col.color }]} />
-                  </View>
-                ))}
-              </Animated.View>
+          {renderListHeader(false)}
+          <View style={styles.stickyBlock}>
+            {dayChips}
+            <View style={styles.stickyHeader}>
+              <View style={[styles.rowHeaderCell, styles.cornerCell, styles.cornerPad]}>
+                <Text style={styles.cornerText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                  Set
+                </Text>
+              </View>
+              <View style={styles.headerClip}>
+                <Animated.View style={[styles.headerRow, { transform: [{ translateX: Animated.multiply(scrollX, -1) }] }]}>
+                  {columns.map((col) => (
+                    <View key={col.profileId} style={[styles.colHeader, { width: cellW }]}>
+                      <Avatar name={col.name} size="xs" />
+                      <Text style={styles.colHeaderText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                        {col.isMe ? 'You' : col.name}
+                      </Text>
+                      <View style={[styles.colBar, { backgroundColor: col.color }]} />
+                    </View>
+                  ))}
+                </Animated.View>
+              </View>
             </View>
           </View>
           <View style={styles.gridWrap}>
@@ -390,7 +390,7 @@ export default function CrewCompareScreen() {
                   ? set.endTime
                     ? `${formatTime(set.startTime)} – ${formatTime(set.endTime)}`
                     : formatTime(set.startTime)
-                  : '';
+                  : 'TBA';
                 return (
                   <TouchableOpacity
                     key={set.id}
@@ -398,19 +398,18 @@ export default function CrewCompareScreen() {
                     onPress={() => router.push(`/set/${set.id}`)}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    // The label replaces the visible children, so it carries time and stage too.
-                    accessibilityLabel={`Open ${[name, timeRange, stageName].filter(Boolean).join(', ')}. ${pickedBy} of ${columns.length} picked`}
+                    // Each pick cell names its member, so the row label only counts.
+                    accessibilityLabel={`${[name, timeRange, stageName].filter(Boolean).join(', ')}. ${pickedBy} of ${columns.length} picked.`}
+                    accessibilityHint="Opens the set."
                     {...artistOpenActions(set, currentFestival?.b2bSeparator)}
                   >
                     <View style={styles.rowHeaderText}>
                       <Text style={styles.setArtist} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         <ArtistNameRuns set={set} separator={currentFestival?.b2bSeparator} />
                       </Text>
-                      {timeRange ? (
-                        <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                          {timeRange}
-                        </Text>
-                      ) : null}
+                      <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                        {timeRange}
+                      </Text>
                       <Text style={styles.setTime} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                         {pickedBy} of {columns.length} picked
                       </Text>
@@ -449,7 +448,7 @@ export default function CrewCompareScreen() {
                             onPress={() => handleAdd(set.id, artist, topPriority, `${set.id}:${col.profileId}`)}
                             activeOpacity={0.7}
                             accessibilityRole="button"
-                            accessibilityLabel={`Add ${artist} as ${PRIORITY_LABEL[topPriority]}`}
+                            accessibilityLabel={`Add ${artist} as ${PRIORITY_SYMBOLS[topPriority].label}`}
                           >
                             <Ionicons name="add-circle-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                             <Text style={styles.addText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
@@ -475,7 +474,7 @@ export default function CrewCompareScreen() {
                           // screen readers; without a label the cell reads as empty.
                           accessibilityLabel={
                             p
-                              ? `${col.name}: ${PRIORITY_LABEL[p]} for ${artistDisplayName(set, currentFestival?.b2bSeparator)}`
+                              ? `${col.name}: ${PRIORITY_SYMBOLS[p].label} for ${artistDisplayName(set, currentFestival?.b2bSeparator)}`
                               : undefined
                           }
                         >
@@ -613,6 +612,8 @@ const useStyles = makeStyles((t) => ({
   },
   sortRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: t.spacing[2],
     alignItems: 'center',
     paddingHorizontal: t.spacing[4],
     gap: t.spacing[2],
@@ -640,6 +641,9 @@ const useStyles = makeStyles((t) => ({
   },
   gridScroll: {
     paddingRight: t.spacing[4],
+  },
+  stickyBlock: {
+    backgroundColor: t.colors.bg.primary,
   },
   stickyHeader: {
     flexDirection: 'row',
