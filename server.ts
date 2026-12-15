@@ -217,7 +217,7 @@ function wireServices(ctx: AppContext, deps: RouteDeps, { emitter, notificationS
   deps.emitter = emitter;
   // Turns interest marks on announced acts into picks after any writer that adds sets or names.
   deps.interestConversion = createInterestConversion({ pool, stores: ctx.stores, emitter, log, config });
-  const crewNotify = createCrewNotifier({ stores: ctx.stores, notificationService, log });
+  const crewNotify = createCrewNotifier({ stores: ctx.stores, notificationService, log, config });
   const pollCloser = createPollCloser({
     stores: ctx.stores,
     emitter,

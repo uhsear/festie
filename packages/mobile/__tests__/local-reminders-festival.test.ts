@@ -44,8 +44,11 @@ describe('T3 local reminders report their festival (source-level guards)', () =>
   });
 });
 
-describe('local reminder lead copy', () => {
-  it('keeps the remainder minutes instead of rounding to whole hours', () => {
-    expect(read('hooks/useLocalReminders.ts')).toContain("`${Math.floor(lead / 60)}h${lead % 60 ? ` ${lead % 60}m` : ''}`");
+describe('local reminder copy', () => {
+  it('matches the server push: minutes lead, 12-hour start, stage, no filler', () => {
+    const src = read('hooks/useLocalReminders.ts');
+    expect(src).toContain('`${name} in ${entry.leadMinutes} min`');
+    expect(src).toContain('`${startLabel} at ${stageName}`');
+    expect(src).not.toContain('Heads up from your Festie picks');
   });
 });

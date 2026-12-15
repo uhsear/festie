@@ -11,6 +11,7 @@ import { Router } from 'express';
 import { crewMembership } from '../lib/app-context/session';
 import { MAX_OPEN_POLLS_PER_CREW } from '../lib/constants';
 import { createPollCloser } from '../lib/poll-close';
+import { truncate } from '../lib/notifications/payload';
 import { isCreatorOrOwner } from '../lib/helpers/creator-or-owner';
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
@@ -109,7 +110,7 @@ export default function createCrewPollRoutes(deps: RouteDeps) {
           .log(activity)
           .then((id: string) => emitter.crewActivityLogged({ crewId, item: { id, ...activity } }))
           .catch((err: Error) => log.warn('poll-created activity log failed', { crewId, error: err.message }));
-        crewNotify?.queue({ crewId, actorId: userId, kind: 'poll', text: 'New poll: ' + poll.question.slice(0, 80) });
+        crewNotify?.queue({ crewId, actorId: userId, kind: 'poll', text: 'New poll: ' + truncate(poll.question, 80) });
         return sendSuccess(res, { poll });
       } catch (err) {
         log.error('create poll error', { error: (err as NodeJS.ErrnoException).message });
@@ -224,7 +225,7 @@ export default function createCrewPollRoutes(deps: RouteDeps) {
           userIds,
           kind: 'poll',
           actorId: userId,
-          text: `${req.user.username} is waiting for your vote: ${poll.question.slice(0, 80)}`,
+          text: `${req.user.username} is waiting for your vote: ${truncate(poll.question, 80)}`,
         });
         return sendSuccess(res, { nudged: userIds.length });
       } catch (err) {

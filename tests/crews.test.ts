@@ -778,6 +778,7 @@ describe('routes/crews.ts -- DELETE /:crewId feed push (mocked deps)', () => {
     const push = (crewNotify.toUsers.mock.calls as any[])[0].arguments[0];
     assert.deepEqual(push.userIds, ['u2', 'u3']);
     assert.equal(push.text, 'Desert Rats was deleted by its owner.');
+    assert.equal(push.gone, true);
   });
 });
 

@@ -188,7 +188,7 @@ function createReminderScheduler({ pool, stores, notificationService, log, confi
             fireAtMs: fireAt,
             deepLink: appLink(config, `/set/${setId}`),
           },
-          threadId: `reminder-${festival.id}`,
+          threadId: `reminder-${setId}`,
         });
         const inboxOnly = INBOX_ONLY_REASONS.has(result?.reason);
         if (result?.sent > 0 || result?.localCovered > 0 || inboxOnly) {

@@ -220,18 +220,18 @@ async function scheduleReminder(entry: ReminderPlanEntry, b2bSeparator?: string,
   const name = artistDisplayName(entry.set, b2bSeparator) || 'Your set';
   // Format in the festival's time zone so the notification body shows the set's
   // local start time, not the device's TZ (which may differ for traveling users).
-  const fmtOpts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
+  // Same "9:00 PM" shape as the server push and the web (no leading zero).
+  const fmtOpts: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', hour12: true };
   if (timeZone) fmtOpts.timeZone = timeZone;
-  const startLabel = new Date(entry.startMs).toLocaleTimeString([], fmtOpts);
-  const lead = entry.leadMinutes;
-  const leadText = lead >= 60 ? `${Math.floor(lead / 60)}h${lead % 60 ? ` ${lead % 60}m` : ''}` : `${lead}m`;
+  const startLabel = new Date(entry.startMs).toLocaleTimeString('en-US', fmtOpts).replace(/\u202f/g, ' ');
+  const stageName = entry.set.stageName;
 
   try {
     await Notifications.scheduleNotificationAsync({
       identifier: entry.identifier,
       content: {
-        title: `${name} in ${leadText}`,
-        body: `Starts at ${startLabel}. Heads up from your Festie picks.`,
+        title: `${name} in ${entry.leadMinutes} min`,
+        body: stageName ? `${startLabel} at ${stageName}` : `Starts at ${startLabel}`,
         sound: true,
         categoryIdentifier: REMINDER_CATEGORY,
         data: { kind: 'local-set-reminder', setId: entry.setId, startMs: entry.startMs, name },

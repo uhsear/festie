@@ -791,7 +791,7 @@ describe('email: sendLineupDropEmail copy', () => {
 
   it('with timed sets, keeps today\'s copy', async () => {
     const msg = await send();
-    assert.ok(msg.html.includes('Start picking your sets before tickets move.'));
+    assert.ok(msg.html.includes('Start picking your sets.'));
     assert.equal(msg.subject, 'Fest lineup just dropped');
   });
 });
@@ -861,4 +861,57 @@ describe('email: re-engagement senders dedupe through the Redis client they are 
       assert.equal(store.size, 1, 'the dedupe key was written to Redis');
     });
   }
+});
+
+describe('email: copy, accessibility and reply path', () => {
+  it('reads the reset lifetime from config', async () => {
+    const { _client, sent } = captureClient();
+    await sendPasswordResetEmail({
+      to: 'ttl@example.com',
+      username: 'u',
+      resetUrl: 'https://festie.test/r',
+      config: createMockConfig({ RESET_TOKEN_TTL: 30 * 60_000 }),
+      log: createMockLog(),
+      _client,
+    });
+    assert.ok(sent()[0].html.includes('30 minutes'));
+    assert.ok(sent()[0].text.includes('30 minutes'));
+  });
+
+  it('marks layout tables presentational and adds a preheader without the greeting', async () => {
+    const { _client, sent } = captureClient();
+    await sendVerificationEmail({
+      to: 'a11y@example.com',
+      username: 'u',
+      verifyUrl: 'https://festie.test/v',
+      config: createMockConfig(),
+      log: createMockLog(),
+      _client,
+    });
+    const { html, text } = sent()[0];
+    assert.equal((html.match(/<table\b/g) || []).length, (html.match(/<table role="presentation"/g) || []).length);
+    assert.match(html, /display:none[^>]*>Thanks for creating your Festie account\./);
+    assert.ok(html.includes("If you didn't create this account"));
+    assert.ok(!html.includes('signing up') && !text.includes('signing up'));
+  });
+
+  it('sets Reply-To on transactional mail only', async () => {
+    const { _client, sent } = captureClient();
+    await sendVerificationEmail({ to: 'rt@example.com', username: 'u', verifyUrl: 'https://festie.test/v', config: createMockConfig(), log: createMockLog(), _client });
+    assert.equal(sent()[0].replyTo, 'support@festie.us');
+  });
+
+  it('wrap-ready email uses the Festival Wrap name and a grammatical fallback', async () => {
+    const { _client, sent } = captureClient();
+    const config = createMockConfig({ PUBLIC_ORIGIN: 'https://festie.test', SESSION_SECRET: 'test-secret', EMAIL_POSTAL_ADDRESS: 'PO Box 1, Orlando, FL 32801' });
+    const base = { to: 'w@example.com', username: 'u', festivalId: 'f1', config, log: createMockLog(), _client };
+    await sendWrapReadyEmail({ ...base, userId: 'u1', festivalName: 'EDC' });
+    await sendWrapReadyEmail({ ...base, userId: 'u2', festivalName: '' });
+    const [named, unnamed] = sent();
+    assert.equal(sent().length, 2);
+    assert.equal(named.subject, 'EDC: your Festival Wrap is ready');
+    assert.ok(named.html.includes('Open your Wrap'));
+    assert.ok(!/wrap-up|recap/i.test(named.html + named.text));
+    assert.equal(unnamed.subject, 'Your Festival Wrap is ready');
+  });
 });

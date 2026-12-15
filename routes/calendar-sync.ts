@@ -61,21 +61,22 @@ export function createCalendarFeedRoute(deps: any) {
   // confuse a subscribing client and break graceful failure. Error paths are
   // kept as short plain-text messages with an explicit text/plain content type
   // so the response shape is consistent and unambiguous across this route.
+  const GONE_MESSAGE = 'This calendar is no longer available. Subscribe again from Festie: Picks, then Add to calendar.';
   feedRouter.get('/cal/:token.ics', feedLimit, async (req: any, res: any) => {
     try {
       const tokenId = req.params.token;
       if (!tokenId || tokenId.length > 50 || !/^[a-zA-Z0-9_-]+$/.test(tokenId)) {
-        return res.status(400).type('text/plain').send('Invalid token');
+        return res.status(400).type('text/plain').send(GONE_MESSAGE);
       }
 
       const token = await stores.calendarTokens.getByToken(tokenId);
-      if (!token) return res.status(404).type('text/plain').send('Calendar not found. It may have been reset. Subscribe again from Festie: Picks, then Add to calendar.');
+      if (!token) return res.status(404).type('text/plain').send(GONE_MESSAGE);
 
       const festival = await stores.festivals.getById(token.festival_id);
-      if (!festival) return res.status(404).type('text/plain').send('Festival not found');
+      if (!festival) return res.status(404).type('text/plain').send(GONE_MESSAGE);
 
       const profile = await stores.profiles.getById(token.profile_id);
-      if (!profile) return res.status(404).type('text/plain').send('Profile not found');
+      if (!profile) return res.status(404).type('text/plain').send(GONE_MESSAGE);
 
       const origin = (config.PUBLIC_ORIGIN || 'localhost').replace(/^https?:\/\//, '');
 
@@ -108,7 +109,7 @@ export function createCalendarFeedRoute(deps: any) {
       return res.send(ics);
     } catch (err: any) {
       log.error('calendar feed failed', { error: err.message });
-      return res.status(500).type('text/plain').send('Calendar error');
+      return res.status(500).type('text/plain').send('Calendar error. Try again later.');
     }
   });
 

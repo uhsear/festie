@@ -47,7 +47,7 @@ import { actsDayCoverage } from '../lineup.js';
 import { PREF_MAP } from './send.js';
 import { FESTIVAL_DAY_START_HOUR, zonedWallTimeToMs } from '../time-zone.js';
 import { appLink, appOrigin } from './links.js';
-import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH } from './payload.js';
+import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH, truncate } from './payload.js';
 
 /**
  * Backend mirror of `@festie/shared` `isFestivalOver`: true once the festival's
@@ -120,7 +120,7 @@ export function findRatePromptDay(
 
 /** How often a running release job refreshes its claim; well under the store's 10 minute stuck window. */
 const TIME_RELEASE_HEARTBEAT_MS = 60_000;
-const TIME_RELEASE_BODY = 'See who plays when and build your plan.';
+const TIME_RELEASE_BODY = 'See who plays when and pick your sets.';
 
 /**
  * Push title and body of a per-date set-times alert. The title names the days; when that would pass
@@ -135,12 +135,12 @@ export function timeReleaseCopy(
   const name = festivalName || 'Your festival';
   const days = joinDayLabels(dayLabels);
   const body = note?.trim() || TIME_RELEASE_BODY;
-  if (!days) return { title: `${name} set times are out`.slice(0, MAX_TITLE_LENGTH), body };
+  if (!days) return { title: truncate(`${name} set times are out`, MAX_TITLE_LENGTH), body };
   const dayTitle = `${name}: ${days} set times are out`;
   if (dayTitle.length <= MAX_TITLE_LENGTH) return { title: dayTitle, body };
   return {
-    title: `${name} set times are out`.slice(0, MAX_TITLE_LENGTH),
-    body: `${days}. ${body}`.slice(0, MAX_BODY_LENGTH),
+    title: truncate(`${name} set times are out`, MAX_TITLE_LENGTH),
+    body: truncate(`${days}. ${body}`, MAX_BODY_LENGTH),
   };
 }
 
@@ -226,7 +226,7 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
     const deepLink = `${appOrigin(config)}/wrap?festival=${encodeURIComponent(festivalId)}`;
     const pushSent = await pushFanout(fresh, () => ({
       type: 'wrap_ready',
-      title: `${festivalName}: your Festival Wrap is ready`,
+      title: festival.name ? `${festival.name}: your Festival Wrap is ready` : 'Your Festival Wrap is ready',
       body: 'Relive your top sets and crew superlatives.',
       data: { festivalId, eventKey, deepLink },
     }));
@@ -296,12 +296,15 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
 
     const festivalName = festival.name || 'your festival';
     const dayLabel = festival.days[dayIndex]?.label || `Day ${dayIndex + 1}`;
-    const title = `How was ${dayLabel} at ${festivalName}?`.slice(0, MAX_TITLE_LENGTH);
+    const title = truncate(`How was ${dayLabel} at ${festivalName}?`, MAX_TITLE_LENGTH);
     const deepLink = `${appOrigin(config)}/rate?festival=${encodeURIComponent(festivalId)}`;
     const sent = await pushFanout(fresh, (uid) => ({
       type: 'rate_prompt',
       title,
-      body: `Rate the ${unratedByUser.get(uid)} sets you picked while you still remember them.`,
+      body:
+        unratedByUser.get(uid) === 1
+          ? 'Rate the set you picked while you still remember it.'
+          : `Rate the ${unratedByUser.get(uid)} sets you picked while you still remember them.`,
       data: { festivalId, eventKey, deepLink },
     }));
 
@@ -794,7 +797,14 @@ export function createReengagementTriggers({ stores, config, log, notificationSe
       const results = await Promise.all(
         batch.map(async (uid) => {
           try {
-            const r = await notify.send({ userId: uid, ...buildPayload(uid) });
+            const payload = buildPayload(uid);
+            // Web push uses threadId as the tag, so without one a second festival's push replaces the first.
+            const scope = payload.data?.festivalId ?? payload.data?.crewId;
+            const r = await notify.send({
+              userId: uid,
+              ...(scope ? { threadId: `${payload.type}-${scope}` } : {}),
+              ...payload,
+            });
             return r?.sent || 0;
           } catch (err: any) {
             log?.debug?.('pushFanout: send failed', { userId: uid, error: err?.message });

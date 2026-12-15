@@ -196,6 +196,7 @@ export default function createCrewMemberRoutes(deps: RouteDeps) {
           crewName: kickCrew.name,
           userIds: [targetUserId],
           kind: 'member',
+          gone: true,
           text: `You were removed from ${kickCrew.name}.`,
         });
         // H1: force the kicked member's still-connected socket(s) out of the
