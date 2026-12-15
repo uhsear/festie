@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ACCOUNT_COPY, ACCOUNT_SECTIONS } from '@festie/shared/constants';
 
@@ -179,6 +179,15 @@ describe('AccountPage', () => {
     render(<AccountPage />);
     const jump = screen.getByRole('navigation', { name: 'Jump to a section', hidden: true });
     expect(jump.closest('details')).toHaveTextContent(ACCOUNT_COPY.railJump);
+  });
+
+  it('closes the Jump to menu after a section is chosen', () => {
+    render(<AccountPage />);
+    const nav = screen.getByRole('navigation', { name: 'Jump to a section', hidden: true });
+    const details = nav.closest('details')!;
+    details.setAttribute('open', '');
+    fireEvent.click(nav.querySelector('a')!);
+    expect(details).not.toHaveAttribute('open');
   });
 
   it('does not scroll without the #danger hash', () => {

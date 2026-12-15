@@ -94,7 +94,7 @@ function ForgotPasswordPageInner() {
 
         {!submitted ? (
           // Form
-          <form noValidate onSubmit={handleSubmit} className="bg-bg-card border border-border rounded-xl p-6 space-y-4 text-left">
+          <form noValidate onSubmit={handleSubmit} className="space-y-4 text-left">
             <Input
               id="forgot-email"
               label={AUTH_COPY.emailLabel}
@@ -106,9 +106,12 @@ function ForgotPasswordPageInner() {
               error={emailError}
               placeholder="you@example.com"
               readOnly={isLoading}
-              aria-describedby="forgot-hint"
+              helperText={AUTH_COPY.forgotUsernameHint}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-required="true"
             />
-            <p id="forgot-hint" className="text-xs text-text-muted">{AUTH_COPY.forgotUsernameHint}</p>
 
             {serverError && !emailError && (
               <div role="alert" className="p-3 bg-accent-coral/10 border border-accent-coral/30 rounded-xl text-sm text-[var(--color-text-danger)]">
@@ -144,7 +147,7 @@ function ForgotPasswordPageInner() {
           </div>
         )}
 
-        <p className="mt-4 text-center text-xs text-text-muted">
+        <p className="mt-4 text-center text-[length:var(--font-size-14)] text-text-muted">
           {AUTH_COPY.noEmailHint.split(AUTH_COPY.supportEmail).map((part, i) =>
             i === 0 ? (
               <React.Fragment key={i}>

@@ -75,7 +75,7 @@ function ResetPasswordPageInner() {
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="bg-bg-card border border-border rounded-xl p-6 space-y-4 text-left"
+            className="space-y-4 text-left"
           >
             <Input
               id="reset-new-password"

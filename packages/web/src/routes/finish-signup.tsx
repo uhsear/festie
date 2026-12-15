@@ -124,7 +124,7 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
         document.getElementById(FIELD_IDS.username)?.focus();
       } else {
         setFormError(msg);
-        // The inputs are disabled while busy, so focus fell to body; refocus once the form re-enables.
+        // Refocus the username field so the error is read in context.
         requestAnimationFrame(() => document.getElementById(FIELD_IDS.username)?.focus());
       }
     } finally {
@@ -145,6 +145,24 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
         noValidate
         {...(isLoading ? { 'aria-busy': true } : {})}
       >
+        {formError && (
+          <div
+            className="text-[var(--color-text-danger)] text-[length:var(--font-size-14)] mb-3"
+            role="alert"
+            aria-live="assertive"
+          >
+            {formError}
+            {expired && (
+              <>
+                {' '}
+                <Link to="/login" className={linkClass}>
+                  Back to sign in
+                </Link>
+              </>
+            )}
+          </div>
+        )}
+
         <div className="mb-3">
           <Input
             id="finish-email"
@@ -159,14 +177,19 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
           <Input
             id={FIELD_IDS.username}
             label="Username"
+            name="username"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-required="true"
             maxLength={30}
             value={username}
             onChange={(e) => {
               setUsername(e.target.value);
               clearError('username');
             }}
-            disabled={isLoading || expired}
+            readOnly={isLoading || expired}
             error={errors.username}
             helperText={AUTH_COPY.usernameHint}
             onBlur={() => {
@@ -180,14 +203,16 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
             id={FIELD_IDS.dateOfBirth}
             label="Date of birth"
             type="date"
+            name="dateOfBirth"
+            aria-required="true"
             max={todayIso()}
-            helperText="You must be 18 or older"
+            helperText={AUTH_COPY.dobHint}
             value={dateOfBirth}
             onChange={(e) => {
               setDateOfBirth(e.target.value);
               clearError('dateOfBirth');
             }}
-            disabled={isLoading || expired}
+            readOnly={isLoading || expired}
             error={errors.dateOfBirth}
           />
         </div>
@@ -220,24 +245,6 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
           <p id="authTos-error" role="alert" className="text-sm text-[var(--color-text-danger)] mb-3">
             {errors.tosAccepted}
           </p>
-        )}
-
-        {formError && (
-          <div
-            className="text-[var(--color-text-danger)] text-[length:var(--font-size-14)] mb-3"
-            role="alert"
-            aria-live="assertive"
-          >
-            {formError}
-            {expired && (
-              <>
-                {' '}
-                <Link to="/login" className={linkClass}>
-                  Back to sign in
-                </Link>
-              </>
-            )}
-          </div>
         )}
 
         <Button variant="primary" fullWidth type="submit" disabled={isLoading || expired} isLoading={isLoading}>

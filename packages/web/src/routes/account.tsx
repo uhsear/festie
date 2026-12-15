@@ -232,7 +232,7 @@ function AccountPageInner() {
  */
 function Section({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
-    <div id={id} tabIndex={-1} className="space-y-3 focus:outline-none">
+    <div id={id} tabIndex={-1} className="scroll-mt-4 space-y-3 focus:outline-none">
       {label ? (
         <h2 className="px-1 text-xs font-semibold text-text-secondary uppercase tracking-[.8px]">{label}</h2>
       ) : null}
@@ -274,6 +274,8 @@ function SectionRail({ sections }: { sections: readonly RailSection[] }) {
   const active = useActiveSection(sections.map((s) => s.id));
   const jump = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault();
+    // Close the <lg menu first so its height is gone before the scroll lands.
+    e.currentTarget.closest('details')?.removeAttribute('open');
     const el = document.getElementById(id);
     el?.scrollIntoView();
     el?.focus({ preventScroll: true });

@@ -4,6 +4,8 @@ import { AUTH_COPY } from '@festie/shared/constants';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useInvitePreview } from '@festie/shared/hooks';
 import { describeInvitePreview, inviteStatusMessage } from '@festie/shared/utils';
+import { mapErrorToUserMessage } from '@festie/shared/services/api';
+import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import { readPendingInviteCode } from './invite';
 
@@ -15,6 +17,7 @@ export default function InviteBanner() {
   const [code] = useState(readPendingInviteCode);
   const { status, preview } = useInvitePreview(code);
   const navigate = useNavigate();
+  const { toast } = useToast();
 
   if (!code) return null;
 
@@ -30,13 +33,13 @@ export default function InviteBanner() {
   }
 
   const { title, stateLine, festivalLine, ownerLine } = describeInvitePreview(preview);
-  const line = 'mt-1 text-[length:var(--font-size-14)] text-text-secondary';
+  const line = 'mt-1 break-words text-[length:var(--font-size-14)] text-text-secondary';
   return (
     <div className={box} role="status">
       <p className="text-[length:var(--font-size-12)] font-medium uppercase tracking-wide text-text-muted">
         You're invited
       </p>
-      <p className="mt-1 font-display text-xl font-bold text-text-primary">{title}</p>
+      <p className="mt-1 break-words font-display text-xl font-bold text-text-primary">{title}</p>
       <p className={line}>{stateLine}</p>
       {festivalLine && <p className={line}>{festivalLine}</p>}
       {ownerLine && <p className={line}>{ownerLine}</p>}
@@ -46,7 +49,12 @@ export default function InviteBanner() {
           className="mt-3 w-full"
           onClick={async () => {
             // The pending join code stays in sessionStorage so the join resumes after sign-up.
-            await useFestivalStore.getState().selectFestival(preview.festivalId!).catch(() => {});
+            try {
+              await useFestivalStore.getState().selectFestival(preview.festivalId!);
+            } catch (err) {
+              toast(mapErrorToUserMessage(err, "Couldn't open that lineup. Try again."), 'error');
+              return;
+            }
             navigate({ to: '/cards' });
           }}
         >

@@ -8,7 +8,12 @@ vi.mock('@festie/shared/stores', () => ({
 }));
 
 const mockGet = vi.fn();
-vi.mock('@festie/shared/services/api', () => ({ api: { get: (...a: unknown[]) => mockGet(...a) } }));
+vi.mock('@festie/shared/services/api', () => ({
+  api: { get: (...a: unknown[]) => mockGet(...a) },
+  mapErrorToUserMessage: (_e: unknown, fallback: string) => fallback,
+}));
+const mockToast = vi.fn();
+vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast: mockToast }) }));
 
 import InviteBanner from './InviteBanner';
 
@@ -27,6 +32,7 @@ describe('InviteBanner', () => {
   beforeEach(() => {
     mockGet.mockReset();
     h.navigate.mockReset();
+    mockToast.mockReset();
     h.selectFestival.mockReset().mockResolvedValue(undefined);
     sessionStorage.clear();
     window.history.replaceState({}, '', '/');
@@ -87,6 +93,23 @@ describe('InviteBanner', () => {
     await waitFor(() => expect(h.navigate).toHaveBeenCalledWith({ to: '/cards' }));
     expect(h.selectFestival).toHaveBeenCalledWith('f1');
     expect(sessionStorage.getItem('fk.pendingJoinCrew')).toBe('ABC123');
+  });
+
+  it('stays put and shows a toast when the lineup cannot be opened', async () => {
+    sessionStorage.setItem('fk.pendingJoinCrew', 'ABC123');
+    mockGet.mockResolvedValue(preview({ crewName: 'Bass Gang', ownerName: 'DJ Dana', memberCount: 4 }));
+    h.selectFestival.mockRejectedValue(new Error('boom'));
+    render(<InviteBanner />);
+    fireEvent.click(await screen.findByRole('button', { name: 'See the lineup first' }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith("Couldn't open that lineup. Try again.", 'error'));
+    expect(h.navigate).not.toHaveBeenCalled();
+  });
+
+  it('wraps a long unbroken crew name', async () => {
+    sessionStorage.setItem('fk.pendingJoinCrew', 'ABC123');
+    mockGet.mockResolvedValue(preview({ crewName: 'X'.repeat(60), ownerName: null, memberCount: 4 }));
+    render(<InviteBanner />);
+    expect(await screen.findByText(/X{60}/)).toHaveClass('break-words');
   });
 
   it('has no lineup button when the crew has no festival', async () => {

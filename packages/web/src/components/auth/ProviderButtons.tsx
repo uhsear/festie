@@ -223,11 +223,13 @@ function AppleButton({
   onError: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   // Load early so the click handler can open the popup soon after the user's tap.
+  // A blocked script hides the button quietly, as Google does; the error shows only on a click.
   useEffect(() => {
-    loadScript(APPLE_JS_SRC).catch((err) => onError(mapErrorToUserMessage(err, FALLBACK_ERROR)));
-  }, [onError]);
+    loadScript(APPLE_JS_SRC).catch(() => setFailed(true));
+  }, []);
 
   const handleClick = async () => {
     setBusy(true);
@@ -254,6 +256,8 @@ function AppleButton({
       setBusy(false);
     }
   };
+
+  if (failed) return null;
 
   return (
     <button

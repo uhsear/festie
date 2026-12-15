@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearch, Link } from '@tanstack/react-router';
 import { useAuth } from '@festie/shared';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -40,6 +40,13 @@ function LoginPageInner() {
   const [usernameErr, setUsernameErr] = useState('');
   const [passwordErr, setPasswordErr] = useState('');
   const [formError, setFormError] = useState('');
+  // Mount the notice after first paint (a live region present at load is not announced), then drop ?reset so reloads and tab switches stay clean.
+  const [showReset, setShowReset] = useState(false);
+  useEffect(() => {
+    if (!reset) return;
+    setShowReset(true);
+    void navigate({ to: '/login', search: (prev) => ({ ...prev, reset: undefined }), replace: true });
+  }, [reset, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +80,7 @@ function LoginPageInner() {
 
       <AuthTabs active="login" />
 
-      {reset && (
+      {showReset && (
         <div
           role="status"
           className="w-full max-w-[360px] mb-4 p-3 rounded-xl border border-accent-green/30 bg-accent-green/10 text-sm text-text-primary relative z-[1]"
@@ -102,7 +109,12 @@ function LoginPageInner() {
           <Input
             id="login-identifier"
             label={AUTH_COPY.loginIdentifierLabel}
+            name="username"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-required="true"
             maxLength={254}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
@@ -116,7 +128,9 @@ function LoginPageInner() {
             id="login-password"
             label={AUTH_COPY.passwordLabel}
             isPassword
+            name="password"
             autoComplete="current-password"
+            aria-required="true"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             readOnly={isLoading}
