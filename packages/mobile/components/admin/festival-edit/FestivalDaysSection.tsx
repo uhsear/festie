@@ -88,7 +88,7 @@ export default function FestivalDaysSection({
                     style={styles.chevronBtn}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    accessibilityLabel={isExpanded ? 'Collapse day' : 'Expand day'}
+                    accessibilityLabel={`${isExpanded ? 'Collapse' : 'Expand'} ${day.label || 'day'}`}
                     accessibilityState={{ expanded: isExpanded }}
                   >
                     <Ionicons
@@ -157,7 +157,7 @@ export default function FestivalDaysSection({
                               style={styles.removeBtn}
                               activeOpacity={0.7}
                               accessibilityRole="button"
-                              accessibilityLabel={`Remove ${s.artist || 'artist'}`}
+                              accessibilityLabel={s.artist ? `Remove ${s.artist}` : `Remove artist set ${day.sets.indexOf(s) + 1}`}
                             >
                               <Ionicons name="close" size={t.iconSize.sm} color={t.colors.accent.coral} />
                             </TouchableOpacity>
@@ -173,7 +173,7 @@ export default function FestivalDaysSection({
                             value={s.stageId || null}
                             options={stageOptions}
                             onSelect={(v) => setSetField(day.id, s.id, 'stageId', v)}
-                            placeholder="— Stage —"
+                            placeholder="Choose a stage"
                           />
                           {stageError ? (
                             <Text style={styles.fieldError} accessibilityLiveRegion="polite">

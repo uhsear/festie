@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, FlatList } from 'react-native';
+import { View, Text, FlatList, RefreshControl } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   declinePublishRequest,
+  discardHeldAlerts,
   fetchReviewQueue,
   mapErrorToUserMessage,
   publishFestival,
+  releaseHeldAlerts,
+  type HeldAlertGroup,
+  type ReviewQueue,
   type ReviewRequest,
 } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
+import { auditActionLabel, describeHeldChange } from '@festie/shared/utils';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -20,14 +25,17 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
  * Admin — Publish requests. The native mirror of the review queue in the web
- * admin (packages/web/src/components/admin/AdminReviewQueue.tsx), requests only
- * (held alerts and recent organizer edits stay on the web).
+ * admin (packages/web/src/components/admin/AdminReviewQueue.tsx): requests, held
+ * attendee alerts and recent organizer edits.
  *
- *   GET  /admin/organizations/review-queue         → requests
+ *   GET  /admin/organizations/review-queue         → requests, held, recentEdits
  *   POST /admin/festivals/:id/publish              → approve
  *   POST /admin/festivals/:id/publish/decline      → { note }
  *
- * Approve and Decline each go through a confirm step. Decline needs a note: the
+ *   POST /admin/organizations/held-alerts/:id/release → Send alert
+ *   DELETE /admin/organizations/held-alerts/:id       → Discard
+ *
+ * Approve, Decline, Send alert and Discard each go through a confirm step. Decline needs a note: the
  * owners read it. Hidden when ORGANIZER_PLATFORM_ENABLED is off
  * (user.organizerPlatform === false).
  *
@@ -35,11 +43,39 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  */
 
 const TITLE = 'Publish requests';
+const HELD_LINES_SHOWN = 5;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
+
+type Confirm =
+  | { kind: 'approve'; request: ReviewRequest }
+  | { kind: 'decline'; request: ReviewRequest }
+  | { kind: 'release'; held: HeldAlertGroup }
+  | { kind: 'discard'; held: HeldAlertGroup };
+
+function shortDay(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
 
 function requestSubLine(r: ReviewRequest): string {
   const day = new Date(r.requestedAt);
   const sent = Number.isNaN(day.getTime()) ? '' : ` Sent ${day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}.`;
   return `${r.organizationName ?? 'No organization'}${r.verified ? ' (verified)' : ''}.${sent}`;
+}
+
+function confirmTitle(c: Confirm | null): string {
+  if (!c) return '';
+  if (c.kind === 'approve') return `Publish ${c.request.name}?`;
+  if (c.kind === 'decline') return `Decline ${c.request.name}?`;
+  return c.kind === 'release' ? `Send the alerts for ${c.held.name}?` : `Discard the alerts for ${c.held.name}?`;
+}
+
+function confirmMessage(c: Confirm | null): string {
+  if (c?.kind === 'approve') return 'It goes live for everyone and you cannot turn it back into a draft. Its owners get an email with the public link.';
+  if (c?.kind === 'release') return `${people(c.held.people)} get one alert about ${plural(c.held.changes, 'change')}. Pressing it twice sends nothing more.`;
+  if (c?.kind === 'discard') return 'Nobody is told about these changes. You cannot undo this.';
+  return 'The owners get your note by email and see it on the festival.';
 }
 
 export default function AdminPublishRequestsScreen() {
@@ -51,22 +87,27 @@ export default function AdminPublishRequestsScreen() {
   const organizerPlatform = useAuthStore((s) => s.user?.organizerPlatform);
 
   const [requests, setRequests] = useState<ReviewRequest[]>([]);
+  const [held, setHeld] = useState<HeldAlertGroup[]>([]);
+  const [recentEdits, setRecentEdits] = useState<ReviewQueue['recentEdits']>([]);
+  const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<{ text: string; error: boolean } | null>(null);
   const [declineId, setDeclineId] = useState<string | null>(null);
   const [note, setNote] = useState('');
-  const [confirm, setConfirm] = useState<{ kind: 'approve' | 'decline'; request: ReviewRequest } | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
 
   const enabled = isAdmin && organizerPlatform !== false;
   const listRef = useNoticeScroll<FlatList<ReviewRequest>>(banner);
 
   const load = useCallback(async () => {
-    setError(false);
     try {
       const queue = await fetchReviewQueue();
       setRequests(Array.isArray(queue?.requests) ? queue.requests : []);
+      setHeld(Array.isArray(queue?.held) ? queue.held : []);
+      setRecentEdits(Array.isArray(queue?.recentEdits) ? queue.recentEdits : []);
+      setError(false);
     } catch {
       setError(true);
     }
@@ -90,27 +131,43 @@ export default function AdminPublishRequestsScreen() {
 
   const runConfirmed = useCallback(async () => {
     if (!confirm) return;
-    const { kind, request } = confirm;
     setBusy(true);
     try {
-      if (kind === 'approve') {
-        await publishFestival(request.festivalId);
-        setBanner({ text: `${request.name} is live. The owners get an email.`, error: false });
+      if (confirm.kind === 'release') {
+        const sent = await releaseHeldAlerts(confirm.held.festivalId);
+        setBanner({ text: `Sent ${plural(sent.released, 'alert')} to ${people(sent.people)}.`, error: false });
+      } else if (confirm.kind === 'discard') {
+        await discardHeldAlerts(confirm.held.festivalId);
+        setBanner({ text: 'Discarded. Nobody was told.', error: false });
+      } else if (confirm.kind === 'approve') {
+        await publishFestival(confirm.request.festivalId);
+        setBanner({ text: `${confirm.request.name} is live. The owners get an email.`, error: false });
       } else {
-        await declinePublishRequest(request.festivalId, note.trim());
+        await declinePublishRequest(confirm.request.festivalId, note.trim());
         setBanner({ text: 'Declined. The owners get the note by email.', error: false });
         setDeclineId(null);
         setNote('');
       }
       await load();
     } catch (err) {
-      const fail = kind === 'approve' ? "Couldn't publish it. Open the festival to see what is missing." : "Couldn't decline the request. Try again.";
+      const fail = {
+        approve: "Couldn't publish it. Open the festival to see what is missing.",
+        decline: "Couldn't decline the request. Try again.",
+        release: "Couldn't send the alerts. Try again.",
+        discard: "Couldn't discard the alerts. Try again.",
+      }[confirm.kind];
       setBanner({ text: mapErrorToUserMessage(err, fail), error: true });
     } finally {
       setConfirm(null);
       setBusy(false);
     }
   }, [confirm, note, load]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
 
   const header = <Stack.Screen options={{ headerShown: true, title: TITLE }} />;
 
@@ -142,7 +199,7 @@ export default function AdminPublishRequestsScreen() {
         <LoadErrorState
           title="Couldn't load the queue"
           message="Something went wrong reaching the server."
-          action={{ label: 'Try again', onPress: () => { setLoading(true); void load().finally(() => setLoading(false)); } }}
+          action={{ label: 'Try again', onPress: () => void load() }}
         />
         {header}
       </View>
@@ -159,6 +216,15 @@ export default function AdminPublishRequestsScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={t.colors.accent.aqua}
+            colors={[t.colors.accent.aqua]}
+            progressBackgroundColor={t.colors.bg.secondary}
+          />
+        }
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             {banner ? (
@@ -236,18 +302,77 @@ export default function AdminPublishRequestsScreen() {
           </View>
         )}
         ListEmptyComponent={<EmptyState icon="checkmark-done-outline" title="Nothing is waiting for review." />}
+        ListFooterComponent={
+          <View style={styles.footerBlock}>
+            <SectionLabel>Recent organizer edits on live festivals ({recentEdits.length})</SectionLabel>
+            {recentEdits.length === 0 ? (
+              <Text style={styles.sub}>No organizer has changed a live festival in the last 14 days.</Text>
+            ) : (
+              recentEdits.map((edit) => (
+                <View key={edit.id} style={styles.card}>
+                  <Text style={styles.editLine}>
+                    {edit.name}: {auditActionLabel(edit.action)}
+                  </Text>
+                  <Text style={styles.sub}>
+                    {edit.organizationName ?? 'No organization'}. {shortDay(edit.createdAt)}.
+                  </Text>
+                  <Button
+                    label="Open"
+                    variant="secondary"
+                    style={styles.flexBtn}
+                    onPress={() => router.push(`/admin/festival-edit?id=${encodeURIComponent(edit.festivalId)}`)}
+                    accessibilityLabel={`Open ${edit.name}`}
+                  />
+                </View>
+              ))
+            )}
+            <SectionLabel>Held alerts ({held.length})</SectionLabel>
+            <Text style={styles.sub}>An organizer&apos;s save does not message attendees by itself. You send these alerts, or discard them.</Text>
+            {held.length === 0 ? (
+              <EmptyState icon="notifications-off-outline" title="No alerts are held." />
+            ) : (
+              held.map((h) => (
+                <View key={h.festivalId} style={styles.card}>
+                  <Text style={styles.name}>{h.name}</Text>
+                  <Text style={styles.sub}>
+                    {h.organizationName ?? 'No organization'}. {plural(h.changes, 'held change')}, {people(h.people)} would be told.
+                  </Text>
+                  {h.items.slice(0, HELD_LINES_SHOWN).map((item, i) => (
+                    <Text key={i} style={styles.heldLine}>
+                      {describeHeldChange(item)}
+                    </Text>
+                  ))}
+                  {h.items.length > HELD_LINES_SHOWN ? <Text style={styles.heldLine}>and {h.items.length - HELD_LINES_SHOWN} more</Text> : null}
+                  <View style={styles.actions}>
+                    <Button
+                      label="Send alert"
+                      style={styles.flexBtn}
+                      disabled={busy}
+                      onPress={() => setConfirm({ kind: 'release', held: h })}
+                      accessibilityLabel={`Send the alerts for ${h.name}`}
+                    />
+                    <Button
+                      label="Discard"
+                      variant="secondary"
+                      style={styles.flexBtn}
+                      disabled={busy}
+                      onPress={() => setConfirm({ kind: 'discard', held: h })}
+                      accessibilityLabel={`Discard the alerts for ${h.name}`}
+                    />
+                  </View>
+                </View>
+              ))
+            )}
+          </View>
+        }
       />
 
       <ConfirmDialog
         visible={!!confirm && !busy}
-        title={confirm?.kind === 'approve' ? `Publish ${confirm.request.name}?` : `Decline ${confirm?.request.name ?? ''}?`}
-        message={
-          confirm?.kind === 'approve'
-            ? 'It goes live for everyone and you cannot turn it back into a draft. Its owners get an email with the public link.'
-            : 'The owners get your note by email and see it on the festival.'
-        }
-        confirmLabel={confirm?.kind === 'approve' ? 'Publish' : 'Decline'}
-        destructive={confirm?.kind === 'decline'}
+        title={confirmTitle(confirm)}
+        message={confirmMessage(confirm)}
+        confirmLabel={{ approve: 'Publish', decline: 'Decline', release: 'Send alert', discard: 'Discard' }[confirm?.kind ?? 'approve']}
+        destructive={confirm?.kind === 'decline' || confirm?.kind === 'discard'}
         onConfirm={() => void runConfirmed()}
         onCancel={() => setConfirm(null)}
       />
@@ -276,6 +401,9 @@ const useStyles = makeStyles((t) => ({
   },
   name: { ...typeStyle('title', 600), color: t.colors.text.primary },
   sub: { ...typeStyle('caption'), color: t.colors.text.secondary },
+  footerBlock: { gap: t.spacing[2], marginTop: t.spacing[4] },
+  editLine: { ...typeStyle('body'), color: t.colors.text.primary },
+  heldLine: { ...typeStyle('body'), color: t.colors.text.secondary },
   block: { gap: t.spacing[2] },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] },
   flexBtn: { flexGrow: 1, flexBasis: 96, minHeight: 44 },

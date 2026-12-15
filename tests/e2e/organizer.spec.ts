@@ -122,7 +122,7 @@ test('organizer journey: create, submit, decline, fix, approve and share', async
   await expect(ownerPage.getByText('Changes requested', { exact: true })).toBeVisible();
   await expectAxeClean(ownerPage, 'in the organizer festival editor');
   await expectFitsPhone(ownerPage, 'in the organizer festival editor');
-  await ownerPage.getByRole('button', { name: '+ Add Day' }).click();
+  await ownerPage.getByRole('button', { name: 'Add day' }).click();
   await ownerPage.getByLabel('Day label').fill('Friday');
   await ownerPage.getByLabel('Day date').fill('2026-12-04');
   await ownerPage.getByRole('button', { name: /^Save 1 change/ }).click();

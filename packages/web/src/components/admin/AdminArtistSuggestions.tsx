@@ -111,7 +111,7 @@ export default function AdminArtistSuggestions() {
               const merged = !!s.artist.mergedInto;
               return (
                 <li key={s.id} className="space-y-2 rounded-xl border border-glass-border bg-bg-card/60 p-4">
-                  <p className="text-base font-semibold text-text-primary">{artistTitle(s.artist)}</p>
+                  <p className="min-w-0 break-words text-base font-semibold text-text-primary">{artistTitle(s.artist)}</p>
                   <p className="text-xs text-text-muted">
                     {s.organization?.name ?? 'An organization'}
                     {s.createdBy ? `, sent by ${s.createdBy}` : ''}. {day(s.createdAt)}. The artist is on {plural(s.festivalCount, 'festival')}.

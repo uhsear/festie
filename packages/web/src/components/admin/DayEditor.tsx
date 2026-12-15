@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import type { Artist } from '@festie/shared/types';
 import type { SetEngagementMap } from '@festie/shared/services';
 import SetEditor, { SetRow, Stage } from './SetEditor';
@@ -99,7 +99,7 @@ export default function DayEditor({
           aria-label={`Day label for ${day.label || 'this day'}`}
           value={day.label}
           onChange={(e) => onLabelChange(e.target.value)}
-          className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+          className="flex-1 min-w-0 px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
         />
         <div className="basis-full md:basis-auto flex flex-wrap items-center gap-2">
           <input
@@ -107,7 +107,7 @@ export default function DayEditor({
             aria-label={`Day date for ${day.label || 'this day'}`}
             value={day.date}
             onChange={(e) => onDateChange(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className="px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
           />
           <span className="text-xs text-text-muted whitespace-nowrap">
             {setCount} {setCount === 1 ? 'artist' : 'artists'}
@@ -136,24 +136,26 @@ export default function DayEditor({
         <div className="border-t border-glass-border p-3 space-y-2">
           {setCount === 0 ? (
             <p className="text-xs text-text-muted italic">
-              No artists yet. Click "Add Artist" to add one, or use Import on the festival list.
+              No artists yet. Add one below, or use Import.
             </p>
           ) : shown.length === 0 ? (
             <p className="text-xs text-text-muted italic">No sets match "{filterQuery.trim()}".</p>
           ) : (
             <div className="space-y-2">
               <div className="hidden md:grid grid-cols-[auto_1fr_140px_7.5rem_7.5rem_auto] gap-2 text-xs text-text-muted px-1">
-                <input
-                  type="checkbox"
-                  aria-label="Select all shown"
-                  checked={allShownSelected}
-                  onChange={(e) =>
-                    onSelectAll?.(
-                      shown.map((s) => s.id),
-                      e.target.checked,
-                    )
-                  }
-                />
+                <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all shown"
+                    checked={allShownSelected}
+                    onChange={(e) =>
+                      onSelectAll?.(
+                        shown.map((s) => s.id),
+                        e.target.checked,
+                      )
+                    }
+                  />
+                </label>
                 <div>Artist</div>
                 <div>Stage</div>
                 <div>Start</div>
@@ -187,7 +189,10 @@ export default function DayEditor({
             onClick={onAddSet}
             className="mt-2 px-3 py-1.5 min-h-11 min-w-11 rounded-xl bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 transition-colors text-sm font-medium"
           >
-            + Add Artist
+            <span className="inline-flex items-center gap-1.5">
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Add artist
+            </span>
           </button>
         </div>
       )}

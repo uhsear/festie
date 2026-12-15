@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput, ModalSelect, type SelectOption } from '..';
 import { type FormState } from '../../../app/admin/festivalEditState';
@@ -7,6 +7,8 @@ import { useStyles } from './styles';
 interface FestivalFieldsSectionProps {
   fieldIssues: (key: string, fields: string[]) => string | null;
   form: FormState;
+  /** Required-field messages, shown under the field after a failed save. */
+  requiredErrors: { name: string | null; location: string | null; timeZone: string | null };
   timeZoneOptions: SelectOption[];
   updateForm: (updater: (f: FormState) => FormState) => void;
 }
@@ -14,6 +16,7 @@ interface FestivalFieldsSectionProps {
 export default function FestivalFieldsSection({
   fieldIssues,
   form,
+  requiredErrors,
   timeZoneOptions,
   updateForm,
 }: FestivalFieldsSectionProps) {
@@ -28,7 +31,7 @@ export default function FestivalFieldsSection({
           onChangeText={(v) => updateForm((f) => ({ ...f, name: v }))}
           placeholder="Festival name"
           autoCapitalize="words"
-          error={fieldIssues('festival:name', ['name'])}
+          error={fieldIssues('festival:name', ['name']) ?? requiredErrors.name}
         />
         <LabeledTextInput
           label="Location"
@@ -36,16 +39,22 @@ export default function FestivalFieldsSection({
           onChangeText={(v) => updateForm((f) => ({ ...f, location: v }))}
           placeholder="City, venue"
           autoCapitalize="words"
+          error={requiredErrors.location}
         />
         <ModalSelect
           label="Time zone"
           value={form.timeZone}
           options={timeZoneOptions}
           onSelect={(v) => updateForm((f) => ({ ...f, timeZone: v }))}
-          placeholder="Choose a time zone…"
+          placeholder="Choose a time zone"
           searchable
           hint="Set times, countdowns and reminders use this zone."
         />
+        {requiredErrors.timeZone ? (
+          <Text style={styles.fieldError} accessibilityLiveRegion="polite">
+            {requiredErrors.timeZone}
+          </Text>
+        ) : null}
         <LabeledTextInput
           label="B2B separator"
           value={form.b2bSeparator}

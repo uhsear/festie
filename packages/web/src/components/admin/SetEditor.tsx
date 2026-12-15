@@ -146,13 +146,15 @@ export default function SetEditor({
         status ? 'border-l-2 border-l-accent-aqua md:pl-2' : ''
       } ${issues.length > 0 ? 'ring-1 ring-accent-coral md:p-1' : ''}`}
     >
-      <div className="col-span-2 flex items-center gap-2 md:col-span-1 md:flex-col md:gap-1 md:pt-1.5">
-        <input
-          type="checkbox"
-          aria-label={`Select ${s.artist || 'set'}`}
-          checked={selected}
-          onChange={() => onToggleSelect?.()}
-        />
+      <div className="col-span-2 flex items-center gap-2 md:col-span-1 md:flex-col md:gap-1">
+        <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
+          <input
+            type="checkbox"
+            aria-label={`Select ${s.artist || 'set'}`}
+            checked={selected}
+            onChange={() => onToggleSelect?.()}
+          />
+        </label>
         {status && <span className="text-xs text-accent-aqua">{status === 'new' ? 'New' : 'Changed'}</span>}
       </div>
       <div className={`${FIELD_LABEL} col-span-2 md:col-span-1`}>
@@ -180,7 +182,7 @@ export default function SetEditor({
                       changeDrafts(drafts.map((d, j) => (j === i ? e.target.value : d)));
                     }}
                     onBlur={() => void matchSlot(i)}
-                    className="flex-1 min-w-0 px-2 py-1.5 rounded bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-1 focus:ring-accent-aqua"
+                    className="flex-1 min-w-0 px-2 py-1.5 min-h-11 rounded bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-1 focus:ring-accent-aqua"
                   />
                   {i > 0 && (
                     <button
@@ -234,7 +236,7 @@ export default function SetEditor({
           aria-label={`Stage for ${setName}`}
           aria-invalid={invalid('stageId')}
           onChange={(e) => onField('stageId', e.target.value)}
-          className="px-2 py-1.5 rounded bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-aqua"
+          className="px-2 py-1.5 min-h-11 rounded bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-aqua"
         >
           <option value="">— Stage —</option>
           {stages.map((st) => (
@@ -252,7 +254,7 @@ export default function SetEditor({
           aria-invalid={invalid('startTime')}
           value={s.startTime && s.startTime !== 'TBA' ? s.startTime : ''}
           onChange={(e) => onField('startTime', e.target.value || 'TBA')}
-          className="w-full min-w-0 px-1.5 py-1.5 rounded bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-aqua"
+          className="w-full min-w-0 px-1.5 py-1.5 min-h-11 rounded bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-aqua"
         />
       </label>
       <label className={`${FIELD_LABEL} col-span-2 sm:col-span-1`}>
@@ -263,7 +265,7 @@ export default function SetEditor({
           aria-invalid={invalid('endTime')}
           value={s.endTime && s.endTime !== 'TBA' ? s.endTime : ''}
           onChange={(e) => onField('endTime', e.target.value || null)}
-          className="w-full min-w-0 px-1.5 py-1.5 rounded bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-aqua"
+          className="w-full min-w-0 px-1.5 py-1.5 min-h-11 rounded bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-aqua"
         />
       </label>
       <button

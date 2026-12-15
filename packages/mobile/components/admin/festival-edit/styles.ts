@@ -135,6 +135,10 @@ export const useStyles = makeStyles((t) => ({
     ...typeStyle('caption', 600),
     color: t.colors.accent.aqua,
   },
+  issueRow: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
   fieldError: {
     ...typeStyle('caption'),
     color: t.colors.text.danger,

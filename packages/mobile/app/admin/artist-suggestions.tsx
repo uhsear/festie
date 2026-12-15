@@ -231,16 +231,17 @@ export default function AdminArtistSuggestionsScreen() {
                 <TouchableOpacity
                   onPress={() => setAction({ kind: 'reject', suggestion: s })}
                   disabled={busy || noteMissing}
-                  style={[styles.secondaryBtn, busy || noteMissing ? styles.btnDisabled : null]}
+                  style={[styles.secondaryBtn, styles.dangerBtn, busy || noteMissing ? styles.btnDisabled : null]}
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityLabel={`Reject the change to ${artistTitle(s.artist)}`}
                   accessibilityHint={noteMissing ? 'Write why in the reject note to enable Reject' : undefined}
                   accessibilityState={{ disabled: busy || noteMissing }}
                 >
-                  <Text style={styles.secondaryBtnText}>Reject</Text>
+                  <Text style={[styles.secondaryBtnText, styles.dangerBtnText]}>Reject</Text>
                 </TouchableOpacity>
               </View>
+              {noteMissing ? <Text style={styles.emptyHint}>Write why to reject</Text> : null}
             </View>
           );
         }}
@@ -288,6 +289,8 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   secondaryBtnText: { ...typeStyle('caption', 600), color: t.colors.accent.aqua },
+  dangerBtn: { borderColor: t.colors.accent.coral },
+  dangerBtnText: { color: t.colors.text.danger },
   btnDisabled: { opacity: 0.5 },
   card: {
     backgroundColor: t.colors.bg.secondary,

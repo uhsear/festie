@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,6 +33,7 @@ export default function AdminFestivalPreviewScreen() {
   const [preview, setPreview] = useState<FestivalPreview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [dayKey, setDayKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -62,6 +63,12 @@ export default function AdminFestivalPreviewScreen() {
       cancelled = true;
     };
   }, [isAdmin, id, load]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
 
   if (!isAdmin) {
     return (
@@ -96,6 +103,15 @@ export default function AdminFestivalPreviewScreen() {
             { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) },
           ]}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void onRefresh()}
+              tintColor={t.colors.accent.aqua}
+              colors={[t.colors.accent.aqua]}
+              progressBackgroundColor={t.colors.bg.secondary}
+            />
+          }
         >
           <Text style={styles.title} accessibilityRole="header">
             Preview: {preview.name}
@@ -118,6 +134,7 @@ export default function AdminFestivalPreviewScreen() {
             </View>
           ) : null}
 
+          {preview.days.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {preview.days.map((d) => {
               const selected = d.key === dayKey;
@@ -135,6 +152,7 @@ export default function AdminFestivalPreviewScreen() {
               );
             })}
           </ScrollView>
+          ) : null}
 
           <View style={styles.card}>
             {day && day.sets.length > 0 ? (
@@ -154,7 +172,7 @@ export default function AdminFestivalPreviewScreen() {
               ))
             ) : (
               <View style={styles.row}>
-                <Text style={styles.hint}>No sets on this day.</Text>
+                <Text style={styles.hint}>{preview.days.length === 0 ? 'No days yet.' : 'No sets on this day.'}</Text>
               </View>
             )}
           </View>
