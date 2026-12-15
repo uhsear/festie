@@ -5,7 +5,6 @@ import {
   View,
   Text,
   ScrollView,
-  TextInput,
   Linking,
   Alert,
   Share,
@@ -79,6 +78,7 @@ import { useHaptics } from '../../hooks/useHaptics';
 import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { useNow } from '../../hooks/useNow';
 import Button from '../../components/Button';
+import TextField from '../../components/TextField';
 import SpotifyAttribution from '../../components/SpotifyAttribution';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -949,14 +949,13 @@ export default function SetDetailScreen() {
                   <Text style={styles.sectionLabel} accessibilityRole="header">
                     Your note
                   </Text>
-                  <TextInput
-                    style={[styles.noteInput, readOnly && styles.noteInputLocked]}
+                  <TextField
+                    style={[styles.noteInput, readOnly && styles.noteInputLocked, { marginBottom: 0 }]}
                     editable={!readOnly}
                     maxLength={NOTE_MAX_LENGTH}
                     value={personal.value}
                     onChangeText={personal.setValue}
                     placeholder='Private note, e.g. "meet at the rail"'
-                    placeholderTextColor={t.colors.text.placeholder}
                     multiline
                     accessibilityLabel="Your note"
                     accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
@@ -1166,14 +1165,13 @@ export default function SetDetailScreen() {
             <Text style={styles.sectionLabel} accessibilityRole="header">
               Crew note (your crew sees this)
             </Text>
-            <TextInput
-              style={[styles.noteInput, readOnly && styles.noteInputLocked]}
+            <TextField
+              style={[styles.noteInput, readOnly && styles.noteInputLocked, { marginBottom: 0 }]}
               editable={!readOnly}
               maxLength={NOTE_MAX_LENGTH}
               value={crew.value}
               onChangeText={crew.setValue}
               placeholder="Share a note with your crew…"
-              placeholderTextColor={t.colors.text.placeholder}
               multiline
               accessibilityLabel="Crew note"
               accessibilityHint={readOnly ? ARCHIVE_COPY.readOnly : undefined}
