@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import type { ImageStyle, TextStyle, ViewStyle } from 'react-native';
 import {
   colors,
@@ -52,6 +52,9 @@ export const iconSize = {
   hero: 64,
 } as const;
 
+/** Minimum touch target: 44pt on iOS, 48dp on Android. */
+export const minTarget = Platform.OS === 'android' ? 48 : 44;
+
 export const tokens = {
   colors,
   spacing,
@@ -62,6 +65,7 @@ export const tokens = {
   radii,
   typeRoles,
   iconSize,
+  minTarget,
 } as const;
 
 export type Tokens = Omit<typeof tokens, 'colors'> & { colors: typeof colors | typeof colorsDaylight };

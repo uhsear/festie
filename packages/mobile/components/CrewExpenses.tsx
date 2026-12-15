@@ -1106,7 +1106,7 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
+    minHeight: t.minTarget,
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.default,
   },
@@ -1124,7 +1124,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
-    minHeight: 44,
+    minHeight: t.minTarget,
     paddingVertical: t.spacing[1],
   },
   plannedToggleText: {
@@ -1190,7 +1190,7 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
+    minHeight: t.minTarget,
     paddingHorizontal: t.spacing[2],
     paddingVertical: t.spacing[1],
     borderRadius: t.radii.default,
@@ -1213,7 +1213,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
-    minHeight: 44,
+    minHeight: t.minTarget,
   },
   shareRow: {
     flexDirection: 'row',
@@ -1231,7 +1231,7 @@ const useStyles = makeStyles((t) => ({
   },
   textButton: {
     alignSelf: 'flex-start',
-    minHeight: 44,
+    minHeight: t.minTarget,
     justifyContent: 'center',
   },
   textButtonText: {
@@ -1254,7 +1254,7 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
   },
   undoButton: {
-    minHeight: 44,
+    minHeight: t.minTarget,
     justifyContent: 'center',
   },
   undoText: {
@@ -1266,7 +1266,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    minHeight: 44,
+    minHeight: t.minTarget,
     gap: t.spacing[1],
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
@@ -1288,7 +1288,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
   },
   payLink: {
-    minHeight: 44,
+    minHeight: t.minTarget,
     justifyContent: 'center',
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
@@ -1353,7 +1353,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[1],
-    minHeight: 44,
+    minHeight: t.minTarget,
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
     borderRadius: t.radii.pill,
@@ -1388,8 +1388,8 @@ const useStyles = makeStyles((t) => ({
     padding: t.spacing[1],
     // WCAG 2.5.5 / Apple HIG >=44pt touch target for these small (16-18px)
     // icon-only controls — padding alone can't reach it.
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: t.minTarget,
+    minHeight: t.minTarget,
     alignItems: 'center',
     justifyContent: 'center',
   },

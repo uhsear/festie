@@ -51,7 +51,7 @@ describe('Crew forms', () => {
 
   it('meeting point chips and Undo payment reach 44pt', () => {
     expect(read('components/CrewMeetingPoints.tsx')).toMatch(/typeChip: \{[^}]*minHeight: 44/s);
-    expect(read('components/CrewExpenses.tsx')).toMatch(/undoButton: \{\s*minHeight: 44/);
+    expect(read('components/CrewExpenses.tsx')).toMatch(/undoButton: \{\s*minHeight: t\.minTarget/);
     expect(read('components/CrewPacking.tsx')).toMatch(/renameTarget: \{[^}]*minHeight: 44/s);
   });
 
