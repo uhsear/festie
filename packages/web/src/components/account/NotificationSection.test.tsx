@@ -45,7 +45,7 @@ let topicsState: {
 function resetStore(overrides: Record<string, unknown> = {}) {
   storeState = {
     prefs: { ...basePrefs },
-    loaded: false,
+    loaded: true,
     isLoading: false,
     error: null,
     loadPrefs: mockLoadPrefs,
@@ -55,7 +55,9 @@ function resetStore(overrides: Record<string, unknown> = {}) {
 }
 
 vi.mock('@festie/shared/stores', () => ({
-  useNotificationPrefsStore: (selector: (s: Record<string, unknown>) => unknown) => selector(storeState),
+  useNotificationPrefsStore: Object.assign((selector: (s: Record<string, unknown>) => unknown) => selector(storeState), {
+    getState: () => storeState,
+  }),
 }));
 
 vi.mock('@festie/shared/hooks', () => ({
@@ -239,7 +241,7 @@ describe('NotificationSection preferences', () => {
   it('shows quiet hours OFF when no DND window is set', () => {
     render(<NotificationSection />);
     expect(screen.getByRole('switch', { name: 'Quiet hours' })).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByText('Mute 11:00 PM–8:00 AM')).toBeInTheDocument();
+    expect(screen.getByText('Mutes alerts 11:00 PM–8:00 AM, except SOS and nudges from your crew')).toBeInTheDocument();
   });
 
   it('shows quiet hours ON when a DND window is set', () => {
@@ -268,7 +270,7 @@ describe('NotificationSection preferences', () => {
       },
     });
     render(<NotificationSection />);
-    expect(screen.getByText('Mute 11:00 PM–8:00 AM (Los Angeles time)')).toBeInTheDocument();
+    expect(screen.getByText('Mutes alerts 11:00 PM–8:00 AM (Los Angeles time), except SOS and nudges from your crew')).toBeInTheDocument();
   });
 
   it('enabling quiet hours sends a DND start/end window to updatePrefs', async () => {
@@ -303,11 +305,11 @@ describe('NotificationSection preferences', () => {
 
   it('shows the load error with a retry, not default switches, when the first load failed', async () => {
     const user = userEvent.setup();
-    resetStore({ error: 'Failed to load notification settings' });
+    resetStore({ error: "Couldn't load your notification settings. Try again.", loaded: false });
     render(<NotificationSection />);
     expect(screen.getByText('Notification types')).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: 'Crew picks' })).toBeNull();
-    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load notification settings');
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your notification settings. Try again.");
     mockLoadPrefs.mockClear();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mockLoadPrefs).toHaveBeenCalledTimes(1);
@@ -315,7 +317,7 @@ describe('NotificationSection preferences', () => {
 
   it('hides festival rows until the global prefs have loaded', () => {
     topicsState = { festival: { id: 'f1', name: 'EDC' }, subs: { crew: true, schedule: true }, error: false };
-    resetStore({ error: 'Failed to load notification settings' });
+    resetStore({ error: "Couldn't load your notification settings. Try again.", loaded: false });
     render(<NotificationSection />);
     expect(screen.queryByText('Only for EDC')).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
@@ -352,6 +354,12 @@ describe('NotificationSection preferences', () => {
     expect(screen.getByText("Start and end can't be the same.")).toBeInTheDocument();
   });
 
+  it('shows skeletons from the very first render, before the load has even started', () => {
+    resetStore({ isLoading: false, loaded: false });
+    render(<NotificationSection />);
+    expect(screen.queryByRole('switch', { name: 'Set reminders' })).toBeNull();
+  });
+
   it('shows skeletons, not switches, until the first load finishes', () => {
     resetStore({ isLoading: true, loaded: false });
     const { rerender } = render(<NotificationSection />);
@@ -362,10 +370,41 @@ describe('NotificationSection preferences', () => {
     expect(screen.getByRole('switch', { name: 'Set reminders' })).toBeInTheDocument();
   });
 
-  it('renders the store error with role="alert"', () => {
-    resetStore({ error: 'Failed to save notification settings', loaded: true });
+  it('does not repeat a failed save inline, because it is already toasted', () => {
+    resetStore({ error: "Couldn't save your notification settings. Try again.", loaded: true });
     render(<NotificationSection />);
-    expect(screen.getByRole('alert')).toHaveTextContent('Failed to save notification settings');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('lets a tap on the label press its switch', async () => {
+    const user = userEvent.setup();
+    render(<NotificationSection />);
+    await user.click(screen.getByText('Schedule changes'));
+    expect(mockUpdatePrefs).toHaveBeenCalledWith({ scheduleChanges: false });
+  });
+
+  it('marks the active quiet-hours chip with a check, not colour alone', () => {
+    resetStore({ prefs: { ...basePrefs, dndStart: '23:00', dndEnd: '08:00' } });
+    render(<NotificationSection />);
+    const active = screen.getByRole('button', { name: 'Nights', pressed: true });
+    expect(active.querySelector('svg')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Festival nights/, pressed: false }).querySelector('svg')).toBeNull();
+  });
+
+  it('flags the invalid time fields and announces a saved window', async () => {
+    resetStore({ prefs: { ...basePrefs, dndStart: '23:00', dndEnd: '08:00' } });
+    const { container } = render(<NotificationSection />);
+    const [from, to] = Array.from(container.querySelectorAll('input[type="time"]')) as HTMLInputElement[];
+    fireEvent.change(to!, { target: { value: '23:00' } });
+    fireEvent.blur(to!);
+    const message = screen.getByText("Start and end can't be the same.");
+    expect(to).toHaveAttribute('aria-invalid', 'true');
+    expect(to!.getAttribute('aria-describedby')).toBe(message.id);
+    fireEvent.change(from!, { target: { value: '22:00' } });
+    fireEvent.blur(from!);
+    fireEvent.change(to!, { target: { value: '07:00' } });
+    fireEvent.blur(to!);
+    expect(await screen.findByText('Quiet hours saved')).toBeInTheDocument();
   });
 
   it('renders no per-festival rows when the user has not joined the festival', () => {

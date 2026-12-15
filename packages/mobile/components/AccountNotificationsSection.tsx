@@ -2,7 +2,7 @@ import { View, Text, Linking } from 'react-native';
 import AppSwitch from './AppSwitch';
 import { Ionicons } from '@expo/vector-icons';
 import { useUIStore } from '@festie/shared/stores';
-import { mapErrorToUserMessage } from '@festie/shared/services';
+import { useAnnounce } from '../hooks/useAnnounce';
 import { useMobilePush } from '../hooks/useMobilePush';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -19,6 +19,7 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
   const haptics = useHaptics();
   const { registered, busy, error, register, unregister, permission, canAskAgain } = push;
   const offlineMode = useUIStore((s) => s.offlineMode);
+  useAnnounce(error);
   const blocked = permission === 'denied' && !canAskAgain && !registered;
   // The first refusal resets the switch silently; say so and that it can be asked again.
   const declined = permission === 'denied' && canAskAgain && !registered;
@@ -28,9 +29,9 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
     try {
       if (next) await register();
       else await unregister();
-    } catch (err) {
+    } catch {
+      // useMobilePush has already set `error`, which shows inline, so no toast repeats it.
       haptics.warning();
-      useUIStore.getState().showToast(mapErrorToUserMessage(err, "Couldn't update notifications. Try again."), { kind: 'error' });
     }
   };
 
@@ -77,7 +78,6 @@ export default function AccountNotificationsSection({ push }: { push: ReturnType
           onValueChange={(v) => void onToggle(v)}
           disabled={busy || offlineMode}
           accessibilityLabel="Push notifications"
-          accessibilityHint={hint}
           accessibilityState={{ disabled: busy || offlineMode, checked: registered }}
         />
         )}

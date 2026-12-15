@@ -2,10 +2,12 @@ import { useCallback, useRef } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
+import { Ionicons } from '@expo/vector-icons';
 import { useFestivalDataStore, useInboxStore, isInboxItemUnread, INBOX_SAVED_NOTICE, type InboxItem } from '@festie/shared/stores';
 import { INBOX_COPY, inboxRowLabel } from '@festie/shared/constants';
-import { timeAgo } from '@festie/shared/utils';
+import { NOTIFICATION_SETTINGS_LABEL, timeAgo } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { useAnnounce } from '../hooks/useAnnounce';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import { routeNotification } from '../lib/routeNotification';
 import AppPressable from '../components/AppPressable';
@@ -54,7 +56,11 @@ export default function InboxScreen() {
     }, []),
   );
 
+  useAnnounce(error ? (items.length > 0 ? INBOX_SAVED_NOTICE : error) : null);
+
   const retry = <Button label={INBOX_COPY.retry} variant="ghost" onPress={() => void load()} />;
+
+  const settingsAction = { label: NOTIFICATION_SETTINGS_LABEL, onPress: () => router.push('/(tabs)/account') };
 
   const renderItem = ({ item }: { item: InboxItem }) => {
     const unread = isInboxItemUnread(item, prevSeenAt.current);
@@ -73,10 +79,11 @@ export default function InboxScreen() {
             importantForAccessibility="no-hide-descendants"
           />
           <View style={styles.rowText}>
-            <Text style={styles.rowTitle}>{item.title}</Text>
+            <Text style={[styles.rowTitle, !unread && styles.rowTitleRead]}>{item.title}</Text>
             <Text style={styles.rowBody}>{item.body}</Text>
             <Text style={styles.rowTime}>{[ago, item.festivalName].filter(Boolean).join(' · ')}</Text>
           </View>
+          <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.text.muted} style={styles.chevron} />
         </AppPressable>
         <InboxArtist setId={item.data.setId} />
       </View>
@@ -110,8 +117,8 @@ export default function InboxScreen() {
             </View>
           ) : undefined
         }
-        ListEmptyComponent={loaded && !error ? <EmptyState ghostRow="inbox" title={INBOX_COPY.emptyTitle} message={INBOX_COPY.emptyBody} /> : undefined}
-        ListFooterComponent={items.length > 0 ? <Text style={styles.footnote}>{INBOX_COPY.footnote}</Text> : undefined}
+        ListEmptyComponent={loaded && !error ? <EmptyState ghostRow="inbox" title={INBOX_COPY.emptyTitle} message={INBOX_COPY.emptyBody} action={settingsAction} /> : undefined}
+        ListFooterComponent={loaded ? <Text style={styles.footnote}>{INBOX_COPY.footnote}</Text> : undefined}
       />
     );
 
@@ -145,6 +152,8 @@ const useStyles = makeStyles((t) => ({
   },
   dotHidden: { opacity: 0 },
   rowTitle: { ...typeStyle('body', 600), color: t.colors.text.primary },
+  rowTitleRead: { ...typeStyle('body', 500) },
+  chevron: { marginTop: t.spacing[1] },
   rowBody: { ...typeStyle('caption'), color: t.colors.text.secondary },
   rowTime: { ...typeStyle('caption'), color: t.colors.text.secondary },
   artistLine: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1], paddingHorizontal: t.spacing[4], paddingBottom: t.spacing[3], paddingLeft: t.spacing[4] + 8 + t.spacing[3] },

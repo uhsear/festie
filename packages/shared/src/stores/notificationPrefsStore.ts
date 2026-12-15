@@ -120,7 +120,7 @@ export const useNotificationPrefsStore = create<NotificationPrefsState>((set, ge
       // Quiet hours follow the phone when the user travels; foreground returns call syncTimeZone too.
       get().syncTimeZone();
     } catch (err) {
-      set({ error: mapErrorToUserMessage(err, 'Failed to load notification settings'), isLoading: false });
+      set({ error: mapErrorToUserMessage(err, "Couldn't load your notification settings. Try again."), isLoading: false });
       throw err;
     }
   },
@@ -153,7 +153,7 @@ export const useNotificationPrefsStore = create<NotificationPrefsState>((set, ge
       // than re-deriving from the response (its shape isn't guaranteed full).
       await api.put('/notifications/prefs', patch);
     } catch (err) {
-      set({ prefs: prev, error: mapErrorToUserMessage(err, 'Failed to save notification settings') });
+      set({ prefs: prev, error: mapErrorToUserMessage(err, "Couldn't save your notification settings. Try again.") });
       throw err;
     }
   },

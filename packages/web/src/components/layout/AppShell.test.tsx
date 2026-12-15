@@ -13,6 +13,7 @@ let mockPathname = '/cards';
 vi.mock('@tanstack/react-router', () => ({
   useLocation: vi.fn(() => ({ pathname: mockPathname })),
   useNavigate: vi.fn(() => mockNavigate),
+  useRouter: vi.fn(() => ({ history: { push: vi.fn() } })),
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
   Outlet: () => <div data-testid="outlet">Route content</div>,
 }));

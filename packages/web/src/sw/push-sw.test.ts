@@ -12,6 +12,7 @@ type FakeClient = {
   navigate?: (u: string) => Promise<FakeClient | null>;
   focused?: boolean;
   visibilityState?: string;
+  postMessage?: (msg: unknown, transfer?: unknown[]) => void;
 };
 
 function setup(clients: FakeClient[] = []) {
@@ -26,7 +27,7 @@ function setup(clients: FakeClient[] = []) {
     location: { origin: 'https://festie.us' },
     clients: { matchAll: vi.fn().mockResolvedValue(clients), openWindow },
   };
-  runInNewContext(source, { self: fakeSelf, URL });
+  runInNewContext(source, { self: fakeSelf, URL, MessageChannel, setTimeout, clearTimeout });
   return { listeners, showNotification, openWindow };
 }
 
@@ -58,6 +59,47 @@ describe('push-sw.js', () => {
       'Peggy Gou',
       expect.objectContaining({ body: 'Moved', tag: 't1', data: { url: 'https://festie.us/set/s1' } }),
     );
+  });
+
+  it('shows the monochrome badge so Android does not draw a generic glyph', async () => {
+    const waits: Promise<unknown>[] = [];
+    ctx.listeners.push!({ data: { json: () => ({ title: 'A' }) }, waitUntil: (p: Promise<unknown>) => waits.push(p) });
+    await Promise.all(waits);
+    expect(ctx.showNotification.mock.calls[0]![1]).toMatchObject({ badge: '/icons/badge-96.png' });
+  });
+
+  it('tells open windows a push arrived so the inbox can refresh', async () => {
+    const postMessage = vi.fn();
+    const c = setup([{ postMessage }]);
+    const waits: Promise<unknown>[] = [];
+    c.listeners.push!({ data: { json: () => ({ title: 'A' }) }, waitUntil: (p: Promise<unknown>) => waits.push(p) });
+    await Promise.all(waits);
+    expect(postMessage).toHaveBeenCalledWith({ type: 'push' });
+  });
+
+  it('routes a click inside the open page when it confirms, with no full navigation', async () => {
+    const navigate = vi.fn();
+    const focus = vi.fn().mockResolvedValue(undefined);
+    const postMessage = vi.fn((_msg: unknown, transfer?: unknown[]) => {
+      (transfer![0] as MessagePort).postMessage('ok');
+    });
+    const c = setup([{ postMessage, navigate, focus }]);
+    await click(c.listeners, '/set/s1');
+    expect(postMessage).toHaveBeenCalledWith({ type: 'navigate', href: 'https://festie.us/set/s1' }, expect.anything());
+    expect(navigate).not.toHaveBeenCalled();
+    expect(focus).toHaveBeenCalled();
+    expect(c.openWindow).not.toHaveBeenCalled();
+  });
+
+  it('falls back to a full navigation when the page cannot be messaged', async () => {
+    const result = { focus: vi.fn().mockResolvedValue(undefined) };
+    const postMessage = vi.fn(() => {
+      throw new Error('gone');
+    });
+    const navigate = vi.fn().mockResolvedValue(result);
+    const c = setup([{ postMessage, navigate }]);
+    await click(c.listeners, '/set/s1');
+    expect(navigate).toHaveBeenCalledWith('https://festie.us/set/s1');
   });
 
   it('falls back to a generic title when the payload is not JSON', async () => {
