@@ -27,7 +27,7 @@ export default function AdminAnalytics() {
 
 function AnalyticsDashboard() {
   const [{ festival }, setAdminSearch] = useAdminSearch();
-  const { data, error, isError, isPending, refetch } = useQuery({
+  const { data, error, isError, isPending, isPlaceholderData, refetch } = useQuery({
     queryKey: adminKeys.analytics(festival),
     queryFn: () => fetchAdminAnalytics(festival),
     ...ADMIN_QUERY_OPTIONS,
@@ -74,7 +74,7 @@ function AnalyticsDashboard() {
           id="analytics-festival"
           value={festival ?? ''}
           onChange={(e) => selectFestival(e.target.value || undefined)}
-          className="w-full sm:w-auto min-h-11 px-3 py-2 rounded-xl bg-bg-primary border border-glass-border text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+          className="w-full sm:w-auto min-h-11 px-3 py-2 rounded-xl bg-bg-primary border border-border-input text-base md:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
         >
           <option value="">All festivals</option>
           {data.festivalStats.map((f) => (
@@ -83,9 +83,16 @@ function AnalyticsDashboard() {
             </option>
           ))}
         </select>
-        <p className="text-sm text-text-muted">{analyticsScopeLine(data)}</p>
+        {isPlaceholderData ? (
+          <p role="status" className="text-sm text-text-muted">
+            {`Loading ${data.festivalStats.find((f) => f.id === festival)?.name ?? 'all festivals'}…`}
+          </p>
+        ) : (
+          <p className="text-sm text-text-muted">{analyticsScopeLine(data)}</p>
+        )}
       </div>
 
+      <div aria-busy={isPlaceholderData} className={`space-y-8 transition-opacity ${isPlaceholderData ? 'opacity-50' : ''}`}>
       <ul className="list-none p-0 grid grid-cols-1 md:grid-cols-2 gap-4">
         {analyticsQuestions(data).map((q) => (
           <li key={q.id} className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl p-4">
@@ -213,6 +220,7 @@ function AnalyticsDashboard() {
           Generated at {new Date(data.generatedAt).toLocaleString()}
         </div>
       )}
+      </div>
     </div>
   );
 }

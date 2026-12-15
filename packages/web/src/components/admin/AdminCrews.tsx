@@ -12,6 +12,7 @@ import { useToast } from '../../lib/toastContext';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
+import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import UserPickerDialog from './UserPickerDialog';
 import { useAdminSearch } from './useAdminSearch';
@@ -37,6 +38,8 @@ function memberAvatarUrl(m: CrewMember): string | null {
 /**
  * Crew management: list, search, delete, view members
  */
+const CREW_PAGE_SIZE = 50;
+
 export default function AdminCrews() {
   const [crews, setCrews] = useState<AdminCrewRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,6 +47,7 @@ export default function AdminCrews() {
   const [{ q }, setAdminSearch] = useAdminSearch();
   // The box keeps what was typed (the URL value is trimmed); the URL follows after a pause.
   const [searchQuery, setSearchQuery] = useState(q ?? '');
+  const [shown, setShown] = useState(CREW_PAGE_SIZE);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [membersByCrew, setMembersByCrew] = useState<Record<string, CrewMember[]>>({});
   const [membersLoading, setMembersLoading] = useState<Record<string, boolean>>({});
@@ -222,19 +226,22 @@ export default function AdminCrews() {
         aria-label="Search by crew name, creator or invite code…"
         placeholder="Search by crew name, creator or invite code…"
         value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
+        onChange={(e) => {
+          setSearchQuery(e.target.value);
+          setShown(CREW_PAGE_SIZE);
+        }}
         className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
       />
 
       {filteredCrews.length === 0 ? (
         <EmptyState
           icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
-          title="No crews found"
-          description="Try adjusting your search query."
+          title={crews.length === 0 ? 'No crews yet' : 'No crews match'}
+          description={crews.length === 0 ? 'Crews appear here once people create them.' : 'Try adjusting your search query.'}
         />
       ) : (
         <div className="space-y-3">
-          {filteredCrews.map((crew) => {
+          {filteredCrews.slice(0, shown).map((crew) => {
             const isExpanded = expandedId === crew.id;
             const members = membersByCrew[crew.id];
             const isLoadingMembers = !!membersLoading[crew.id];
@@ -360,6 +367,16 @@ export default function AdminCrews() {
               </div>
             );
           })}
+          {filteredCrews.length > shown && (
+            <div className="flex flex-col items-center gap-2">
+              <p className="text-xs text-text-muted">
+                Showing {shown} of {filteredCrews.length}
+              </p>
+              <Button type="button" variant="secondary" onClick={() => setShown((n) => n + CREW_PAGE_SIZE)} className="min-h-11">
+                Show more
+              </Button>
+            </div>
+          )}
         </div>
       )}
       <UserPickerDialog

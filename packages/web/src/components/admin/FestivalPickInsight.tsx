@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchAdminPickInsight } from '@festie/shared/services/admin';
 import { pickClashRows, picksCsvFileName, picksPerSetCsv } from '@festie/shared/utils';
 import { saveBlob } from '../../lib/downloadExport';
+import LoadingState from '../ui/LoadingState';
 import { ADMIN_QUERY_OPTIONS, adminKeys } from './adminQueries';
 
 const EXPORT_HINT_ID = 'pick-insight-export-hint';
@@ -28,10 +29,10 @@ export default function FestivalPickInsight({ festivalId }: { festivalId: string
         Sets that overlap in time, ranked by how many people picked both. Pairs picked by fewer than{' '}
         {data?.minPairPeople ?? 5} people are hidden.
       </p>
-      {isPending && <p className="text-sm text-text-muted">Loading…</p>}
+      {isPending && <LoadingState label="Loading clashing picks…" className="py-2" />}
       {isError && (
         <div className="flex items-center gap-3">
-          <p className="text-sm text-text-muted">Couldn't load clashing picks.</p>
+          <p role="alert" className="text-sm text-text-muted">Couldn't load clashing picks.</p>
           <button
             type="button"
             onClick={() => void refetch()}

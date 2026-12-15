@@ -7,12 +7,14 @@ import { UserX } from 'lucide-react';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
 import Button from '../ui/Button';
+import { useAdminSearch } from './useAdminSearch';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Read-only support view of one user. Opening it writes an audit row on the server. */
 export default function AdminUserDetail({ userId }: { userId: string }) {
   const navigate = useNavigate();
+  const [{ q }] = useAdminSearch();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState<{ message: string; notFound: boolean } | null>(null);
   const [reveal, setReveal] = useState(false);
@@ -40,7 +42,7 @@ export default function AdminUserDetail({ userId }: { userId: string }) {
     };
   }, [userId, attempt]);
 
-  const back = useCallback(() => navigate({ to: '/admin', search: { tab: 'users' } }), [navigate]);
+  const back = useCallback(() => navigate({ to: '/admin', search: { tab: 'users', ...(q && { q }) } }), [navigate, q]);
   const backButton = (
     <Button type="button" variant="secondary" onClick={back} className="min-h-11">
       Back to users

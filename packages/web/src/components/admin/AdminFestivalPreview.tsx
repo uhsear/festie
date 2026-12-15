@@ -72,7 +72,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
       </div>
 
       {preview.warnings.length > 0 && (
-        <ul className="rounded-xl border border-accent-amber/40 bg-[var(--color-amber-a08)] p-3 text-sm text-accent-amber list-disc list-inside">
+        <ul role="alert" className="rounded-xl border border-accent-amber/40 bg-[var(--color-amber-a08)] p-3 text-sm text-accent-amber list-disc list-inside">
           {preview.warnings.map((w) => (
             <li key={w} className="text-text-primary">
               {w}
@@ -111,7 +111,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
                 className="inline-block h-3 w-3 shrink-0 rounded-full"
                 style={{ backgroundColor: colorFor(set.stageColor) }}
               />
-              <span className="shrink-0 text-text-muted sm:w-32">{set.time}</span>
+              <span className="shrink-0 text-text-muted sm:w-32">{set.time.trim() || 'Time TBA'}</span>
               <span className="min-w-0 basis-full break-words text-text-primary sm:flex-1 sm:basis-0">{set.artist}</span>
               <span className="min-w-0 break-words text-text-muted">{set.stageName}</span>
             </li>
@@ -121,7 +121,7 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
 
       {preview.lineup.length > 0 && (
         <div>
-          <h2 className="type-label text-text-primary mb-2">Announced acts ({preview.lineup.length})</h2>
+          <h3 className="type-label text-text-primary mb-2">Announced acts ({preview.lineup.length})</h3>
           <ul className="divide-y divide-glass-border rounded-xl border border-glass-border bg-bg-card/60">
             {preview.lineup.map((entry) => (
               <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm">
@@ -138,18 +138,18 @@ export default function AdminFestivalPreview({ festivalId, scope = 'admin' }: { 
       )}
 
       <div>
-        <h2 className="type-label text-text-primary mb-2">Stages</h2>
+        <h3 className="type-label text-text-primary mb-2">Stages</h3>
         {preview.stages.length === 0 && <p className="text-sm text-text-muted">No stages.</p>}
         <ul className="space-y-1">
           {preview.stages.map((s) => (
-            <li key={s.id} className="flex items-center gap-3 text-sm">
+            <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <span
                 aria-hidden="true"
                 className="inline-block h-3 w-3 shrink-0 rounded-full"
                 style={{ backgroundColor: colorFor(s.color) }}
               />
-              <span className="text-text-primary">{s.name}</span>
-              <span className="text-text-muted">{s.pinned ? 'On map' : 'No map pin'}</span>
+              <span className="min-w-0 break-words text-text-primary">{s.name}</span>
+              <span className="min-w-0 break-words text-text-muted">{s.pinned ? 'On map' : 'No map pin'}</span>
             </li>
           ))}
         </ul>

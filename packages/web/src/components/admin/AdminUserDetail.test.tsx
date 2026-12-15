@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
+const navigate = vi.fn();
+let searchParams: Record<string, string> = {};
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate, useSearch: () => searchParams }));
 
 const fetchDetail = vi.fn();
 vi.mock('@festie/shared/services/admin', () => ({
@@ -11,9 +14,20 @@ vi.mock('@festie/shared/services/admin', () => ({
 import { ApiClientError } from '@festie/shared/services/api';
 import AdminUserDetail from './AdminUserDetail';
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  searchParams = {};
+});
 
 describe('AdminUserDetail', () => {
+  it('Back keeps the search term the admin came from', async () => {
+    searchParams = { q: 'sam' };
+    fetchDetail.mockRejectedValue(new ApiClientError('User not found', 404));
+    render(<AdminUserDetail userId="u9" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to users' }));
+    expect(navigate).toHaveBeenCalledWith({ to: '/admin', search: { tab: 'users', q: 'sam' } });
+  });
+
   it('marks a refused attempt as failed instead of reading as a done action', async () => {
     fetchDetail.mockResolvedValue({
       user: { id: 'u2', username: 'bob', displayName: null, email: 'bob@example.com', emailVerified: true, createdAt: '2026-01-01T00:00:00Z', lastActiveAt: null, roles: [], publicSchedule: false },

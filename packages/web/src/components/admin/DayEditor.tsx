@@ -143,10 +143,10 @@ export default function DayEditor({
             <p className="text-xs text-text-muted italic">No sets match "{filterQuery.trim()}".</p>
           ) : (
             <div className="space-y-2">
-              <div className="hidden md:grid grid-cols-[auto_1fr_140px_7.5rem_7.5rem_auto] gap-2 text-xs text-text-muted px-1">
+              <div className="grid grid-cols-[auto_1fr] md:grid-cols-[auto_1fr_140px_7.5rem_7.5rem_auto] gap-2 text-xs text-text-muted px-1">
                 <Checkbox
-                  label={<span className="sr-only">Select all shown</span>}
-                  className="min-w-11 justify-center"
+                  label={<span className="md:sr-only">Select all shown</span>}
+                  className="min-w-11 md:justify-center"
                   checked={allShownSelected}
                   onChange={(e) =>
                     onSelectAll?.(
@@ -155,11 +155,11 @@ export default function DayEditor({
                     )
                   }
                 />
-                <div>Artist</div>
-                <div>Stage</div>
-                <div>Start</div>
-                <div>End</div>
-                <div></div>
+                <div className="hidden md:block">Artist</div>
+                <div className="hidden md:block">Stage</div>
+                <div className="hidden md:block">Start</div>
+                <div className="hidden md:block">End</div>
+                <div className="hidden md:block"></div>
               </div>
               {shown.map((s) => (
                 <SetEditor

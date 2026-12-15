@@ -135,6 +135,7 @@ export default function FestivalEditForm({
   const [newSeries, setNewSeries] = useState(false);
   // The set just added: its new row is first in a long list, so the Artist input takes focus and scrolls into view.
   const focusSetId = useRef<string | null>(null);
+  const focusKey = useRef<string | null>(null);
   // A day or stage that still holds sets is removed only after the admin confirms.
   const [pendingRemove, setPendingRemove] = useState<{ title: string; description: string; run: () => void } | null>(null);
 
@@ -202,6 +203,16 @@ export default function FestivalEditForm({
   }, []);
 
   useEffect(() => {
+    const key = focusKey.current;
+    if (!key) return;
+    const input = rootRef.current?.querySelector<HTMLInputElement>(`[data-issue-key="${key}"] input[type="text"]`);
+    if (!input) return;
+    focusKey.current = null;
+    input.focus();
+    input.scrollIntoView?.({ block: 'center' });
+  }, [formData]);
+
+  useEffect(() => {
     const id = focusSetId.current;
     if (!id) return;
     const input = rootRef.current?.querySelector<HTMLInputElement>(`[data-issue-key="set:${id}"] input[type="text"]`);
@@ -245,9 +256,11 @@ export default function FestivalEditForm({
 
   // ── Stages ────────────────────────────────────────────────────
   const handleAddStage = () => {
+    const id = `stage-${Date.now()}`;
+    focusKey.current = `stage:${id}`;
     setFormData({
       ...formData,
-      stages: [...(formData.stages || []), { id: `stage-${Date.now()}`, name: '', color: organizer ? defaultStageColor(formData.stages?.length ?? 0) : colors.stage.fallback }],
+      stages: [...(formData.stages || []), { id, name: '', color: organizer ? defaultStageColor(formData.stages?.length ?? 0) : colors.stage.fallback }],
     });
   };
 
@@ -275,9 +288,12 @@ export default function FestivalEditForm({
 
   // ── Days ──────────────────────────────────────────────────────
   const handleAddDay = () => {
+    const id = `day-${Date.now()}`;
+    focusKey.current = `day:${formData.days?.length ?? 0}`;
+    setExpandedDays((prev) => new Set(prev).add(id));
     setFormData({
       ...formData,
-      days: [...(formData.days || []), { id: `day-${Date.now()}`, label: '', date: '', sets: [] }],
+      days: [...(formData.days || []), { id, label: '', date: '', sets: [] }],
     });
   };
 
@@ -417,7 +433,7 @@ export default function FestivalEditForm({
   const nameIssues = byKey.get('festival:name') ?? [];
 
   const b2bField = (
-    <label className="flex flex-col gap-1 text-xs text-text-muted md:col-span-2">
+    <label className="flex flex-col gap-1 text-sm font-medium text-text-primary md:col-span-2">
       B2B separator
       <input
         type="text"
@@ -442,12 +458,12 @@ export default function FestivalEditForm({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div data-issue-key="festival:name" data-issue={nameIssues.length ? 'true' : undefined}>
           <label htmlFor="festival-name" className="block text-sm font-medium text-text-primary mb-2">
-            Festival Name
+            Festival name
           </label>
           <input
             id="festival-name"
             type="text"
-            placeholder="Festival Name"
+            placeholder="Festival name"
             value={formData.name || ''}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
             disabled={identityLocked}
@@ -489,7 +505,7 @@ export default function FestivalEditForm({
             </a>
           </p>
         )}
-        <label className="flex flex-col gap-1 text-xs text-text-muted md:col-span-2">
+        <label className="flex flex-col gap-1 text-sm font-medium text-text-primary md:col-span-2">
           Time zone
           <select
             aria-label="Festival time zone"
@@ -537,7 +553,7 @@ export default function FestivalEditForm({
           b2bField
         )}
         {!organizer && (
-        <div className="flex flex-col gap-1 text-xs text-text-muted md:col-span-2">
+        <div className="flex flex-col gap-1 text-sm font-medium text-text-primary md:col-span-2">
           <label htmlFor="festival-series" className="flex flex-col gap-1">
             Series
             <select
@@ -652,7 +668,7 @@ export default function FestivalEditForm({
 
       {/* Days */}
       <div className="border-t border-glass-border pt-4">
-        <h2 className="type-label text-text-primary mb-3">Days &amp; Artists</h2>
+        <h2 className="type-label text-text-primary mb-3">Days and artists</h2>
         {engagementError && <p className="text-xs text-text-muted mb-3">Couldn't load pick counts.</p>}
         <input
           type="search"
