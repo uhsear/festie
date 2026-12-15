@@ -11,8 +11,8 @@
 import { Router } from 'express';
 import type { RouteDeps } from '../lib/types';
 
-// Paths the app opens. Android intent filters in packages/mobile/app.json follow at the next native build; /wrap and /rate are iOS-only until then.
-const APP_PATHS = ['/set/*', '/reset-password', '/join/*', '/s/*', '/compare', '/crew', '/crew-plan', '/friend-picks', '/wrap', '/rate'];
+// Paths the app opens. Android intent filters in packages/mobile/app.json follow at the next native build; /wrap and /rate are iOS-only until then. /verify-email needs the 1.7.0 native build: 1.6.0 has no screen for it, so this change stays unmerged until that build ships.
+const APP_PATHS = ['/set/*', '/reset-password', '/join/*', '/s/*', '/compare', '/crew', '/crew-plan', '/friend-picks', '/wrap', '/rate', '/verify-email'];
 
 export default function createDeepLinkRoutes(deps: RouteDeps) {
   const { config, sendError, ErrorCodes } = deps;
