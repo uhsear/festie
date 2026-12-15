@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
-import { artistTitle, type AdminArtistRow, type ArtistMatchResult } from '@festie/shared/services/adminArtists';
+import { artistTitle, changedArtistFrom, type AdminArtistRow, type ArtistMatchResult } from '@festie/shared/services/adminArtists';
 import { describeSuggestedChanges } from '@festie/shared/services/adminArtistSuggestions';
 import {
   canEditOrgFestival,
@@ -13,6 +13,7 @@ import {
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
 import { useToast } from '../../lib/toastContext';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
 import { INPUT_CLASS } from '../admin/adminStyles';
 
@@ -28,6 +29,13 @@ const MATCH_TEXT = { linked: 'Already on Festie', pick: 'Several match. Search t
 
 const SEARCH_LIMIT = 20; // the server's default page (routes/manage-artists.ts)
 const MAX_MATCH_NAMES = 50;
+const SUGGESTIONS_SHOWN = 10;
+
+const STATUS_CHIP = {
+  pending: 'border-accent-amber text-accent-amber',
+  accepted: 'border-accent-aqua text-accent-aqua',
+  rejected: 'border-glass-border text-text-secondary',
+} as const;
 
 const day = (iso: string) => {
   const ms = Date.parse(iso);
@@ -52,7 +60,10 @@ export default function ManageArtists({ organization }: Props) {
   const [editing, setEditing] = useState<AdminArtistRow | null>(null);
   const [draft, setDraft] = useState({ name: '', label: '', addLink: '' });
   const [busy, setBusy] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const [showAllSuggestions, setShowAllSuggestions] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const createNameRef = useRef<HTMLInputElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
   // Move focus into the form when it opens and back to the Edit button when it closes.
@@ -90,6 +101,13 @@ export default function ManageArtists({ organization }: Props) {
     } finally {
       setBusy(false);
     }
+  };
+
+  const fillCreateName = (name: string) => {
+    setNewName(name);
+    toast('Name filled in below.', 'info');
+    createNameRef.current?.scrollIntoView?.({ block: 'center' });
+    createNameRef.current?.focus();
   };
 
   const nameCount = names.split('\n').filter((n) => n.trim()).length;
@@ -137,8 +155,15 @@ export default function ManageArtists({ organization }: Props) {
       await refresh();
     } catch (err) {
       if ((err as { code?: string })?.code === 'ARTIST_CHANGED') {
-        toastError(err, "Couldn't save the artist. Reload the list and try again.");
-        setEditing(null);
+        const fresh = changedArtistFrom(err);
+        if (fresh) {
+          // Keep the draft and reopen on the current row, so the typed changes are not lost.
+          toast('Someone changed this artist. Your edits are still here. Save again to apply them.', 'warning');
+          setEditing({ ...editing, ...fresh });
+        } else {
+          toastError(err, "Couldn't save the artist. Reload the list and try again.");
+          setEditing(null);
+        }
         await refresh();
       } else {
         toastError(err, "Couldn't save the artist. Your changes are still here. Try again.");
@@ -147,6 +172,8 @@ export default function ManageArtists({ organization }: Props) {
       setBusy(false);
     }
   };
+
+  const dirty = !!editing && (draft.name.trim() !== editing.name || draft.label.trim() !== editing.label || draft.addLink.trim() !== '');
 
   const editForm = editing && (
     <form aria-label={`Edit ${artistTitle(editing)}`} onSubmit={(e) => void save(e)} className="w-full space-y-3 rounded-xl border border-accent-aqua p-3">
@@ -165,7 +192,7 @@ export default function ManageArtists({ organization }: Props) {
       <p className="text-xs text-text-muted">An artist that other festivals also list goes to Festie for review. Until then every festival shows the current details.</p>
       <div className="flex gap-2">
         <button type="submit" disabled={busy || !canWrite} className={smallButton}>Save</button>
-        <button type="button" onClick={() => setEditing(null)} className={smallButton}>Cancel</button>
+        <button type="button" onClick={() => (dirty ? setDiscarding(true) : setEditing(null))} className={smallButton}>Cancel</button>
       </div>
     </form>
   );
@@ -179,7 +206,7 @@ export default function ManageArtists({ organization }: Props) {
       )}
 
       <section aria-labelledby="manage-artists-find" className="space-y-3">
-        <h2 id="manage-artists-find" className="type-subheading text-text-primary">Find an artist</h2>
+        <h3 id="manage-artists-find" className="type-subheading text-text-primary">Find an artist</h3>
         <form
           role="search"
           onSubmit={(e) => {
@@ -202,7 +229,8 @@ export default function ManageArtists({ organization }: Props) {
             {found.data?.map((artist) => (
               <li key={artist.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-glass-border p-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm text-text-primary">{artistTitle(artist)}</p>
+                  <p className="break-words text-sm text-text-primary">{artist.name}</p>
+                  {artist.label && <p className="break-words text-xs text-text-secondary">{artist.label}</p>}
                   <p className="text-xs text-text-muted">
                     {artist.verified === false ? 'Unverified. ' : ''}
                     {artist.linkCount === 0 ? 'No links.' : `${Object.keys(artist.links).join(', ')}.`}
@@ -222,7 +250,7 @@ export default function ManageArtists({ organization }: Props) {
       </section>
 
       <section aria-labelledby="manage-artists-match" className="space-y-3">
-        <h2 id="manage-artists-match" className="type-subheading text-text-primary">Match names</h2>
+        <h3 id="manage-artists-match" className="type-subheading text-text-primary">Match names</h3>
         <form onSubmit={(e) => void match(e)} className="space-y-2">
           <textarea aria-label="Artist names, one per line" value={names} onChange={(e) => setNames(e.target.value)} rows={3} className={INPUT_CLASS} placeholder="One name per line" aria-describedby="manage-artists-match-hint" />
           <p id="manage-artists-match-hint" className="text-xs text-text-muted">
@@ -231,28 +259,45 @@ export default function ManageArtists({ organization }: Props) {
           <button type="submit" disabled={busy || nameCount === 0} className={smallButton}>Match</button>
         </form>
         {matches && (
-          <ul role="status" className="space-y-1 text-sm text-text-primary">
+          <>
+          <p role="status" className="text-sm text-text-secondary">
+            {matches.length} matched, {matches.filter((m) => m.outcome === 'new').length} new
+          </p>
+          <ul className="space-y-1 text-sm text-text-primary">
             {matches.map((m, i) => (
               <li key={`${m.name}-${i}`}>
                 {m.name}: {MATCH_TEXT[m.outcome]}
                 {m.candidates.length > 0 && ` (${m.candidates.map((c) => artistTitle(c)).join(', ')})`}
                 {m.outcome === 'new' && canWrite && (
-                  <button type="button" onClick={() => setNewName(m.name)} className="ml-2 inline-flex min-h-11 items-center text-accent-aqua underline">
+                  <button type="button" onClick={() => fillCreateName(m.name)} className="ml-2 inline-flex min-h-11 items-center text-accent-aqua underline">
                     Create {m.name}
+                  </button>
+                )}
+                {m.outcome === 'pick' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQ(m.name);
+                      setSubmitted(m.name);
+                    }}
+                    className="ml-2 inline-flex min-h-11 items-center text-accent-aqua underline"
+                  >
+                    Search {m.name}
                   </button>
                 )}
               </li>
             ))}
           </ul>
+          </>
         )}
       </section>
 
       <section aria-labelledby="manage-artists-create" className="space-y-3">
-        <h2 id="manage-artists-create" className="type-subheading text-text-primary">Create an artist</h2>
+        <h3 id="manage-artists-create" className="type-subheading text-text-primary">Create an artist</h3>
         <form aria-label="Create an artist" onSubmit={(e) => void create(e)} className="space-y-2">
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             Name
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} required maxLength={300} disabled={!canWrite} className={INPUT_CLASS} />
+            <input ref={createNameRef} value={newName} onChange={(e) => setNewName(e.target.value)} required maxLength={300} disabled={!canWrite} className={INPUT_CLASS} />
           </label>
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             Note, only if another artist has this name
@@ -267,7 +312,7 @@ export default function ManageArtists({ organization }: Props) {
       </section>
 
       <section aria-labelledby="manage-artists-suggestions" className="space-y-3">
-        <h2 id="manage-artists-suggestions" className="type-subheading text-text-primary">Your suggestions (all organizations)</h2>
+        <h3 id="manage-artists-suggestions" className="type-subheading text-text-primary">Changes you sent to Festie</h3>
         {suggestions.isError ? (
           <EmptyState title="Couldn't load your suggestions" description={mapErrorToUserMessage(suggestions.error, 'Try again.')} cta={{ label: 'Retry', onClick: () => void suggestions.refetch() }} />
         ) : suggestions.isPending ? (
@@ -276,10 +321,11 @@ export default function ManageArtists({ organization }: Props) {
           <p className="text-sm text-text-muted">No suggestions yet. A change to an artist that other festivals share appears here.</p>
         ) : (
           <ul className="space-y-2">
-            {suggestions.data?.map((s) => (
+            {(showAllSuggestions ? suggestions.data : suggestions.data?.slice(0, SUGGESTIONS_SHOWN))?.map((s) => (
               <li key={s.id} className="rounded-xl border border-glass-border p-3 text-sm text-text-primary">
                 <p>
-                  {s.artistName}: {STATUS_TEXT[s.status]}
+                  {s.artistName}{' '}
+                  <span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_CHIP[s.status]}`}>{STATUS_TEXT[s.status]}</span>
                   {day(s.createdAt) && ` (sent ${day(s.createdAt)})`}
                 </p>
                 <p className="text-xs text-text-muted">{describeSuggestedChanges(s.changes).join('. ')}.</p>
@@ -288,7 +334,25 @@ export default function ManageArtists({ organization }: Props) {
             ))}
           </ul>
         )}
+        {!showAllSuggestions && (suggestions.data?.length ?? 0) > SUGGESTIONS_SHOWN && (
+          <button type="button" onClick={() => setShowAllSuggestions(true)} className={smallButton}>
+            Show more ({(suggestions.data?.length ?? 0) - SUGGESTIONS_SHOWN})
+          </button>
+        )}
       </section>
+
+      <ConfirmDialog
+        open={discarding}
+        onOpenChange={setDiscarding}
+        title="Discard changes?"
+        description="Your edits to this artist are not saved."
+        confirmLabel="Discard"
+        destructive
+        onConfirm={() => {
+          setDiscarding(false);
+          setEditing(null);
+        }}
+      />
     </div>
   );
 }

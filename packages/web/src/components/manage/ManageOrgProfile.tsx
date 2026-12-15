@@ -26,30 +26,51 @@ export default function ManageOrgProfile({ organization, canEdit }: Props) {
   // A verified name is part of the badge: only Festie staff rename it, from the admin organization page (the server enforces the same rule).
   const nameLocked = organization.verified;
 
+  // A refetch can bring values another owner saved. Take them while the form is untouched; keep the typed draft otherwise.
+  const server = { name: organization.name, displayName: organization.displayName ?? '', contactEmail: organization.contactEmail ?? '', website: organization.website ?? '' };
+  const serverKey = JSON.stringify(server);
+  const formKey = JSON.stringify({ name, displayName, contactEmail, website });
+  const [base, setBase] = useState(serverKey);
+  const applyServer = () => {
+    setName(server.name);
+    setDisplayName(server.displayName);
+    setContactEmail(server.contactEmail);
+    setWebsite(server.website);
+    setBase(serverKey);
+  };
+  if (serverKey !== base && (formKey === base || formKey === serverKey)) applyServer();
+  const changedElsewhere = serverKey !== base;
+
   if (!canEdit) {
     return (
-      <dl className="space-y-1 text-sm text-text-secondary">
-        <div className="flex gap-2">
-          <dt className="text-text-muted">Name</dt>
-          <dd>{organization.name}</dd>
-        </div>
+      <dl className="grid grid-cols-[8rem_1fr] gap-x-2 gap-y-1 text-sm text-text-secondary">
+        <dt className="text-text-muted">Name</dt>
+        <dd className="break-words">{organization.name}</dd>
         {organization.displayName && (
-          <div className="flex gap-2">
+          <>
             <dt className="text-text-muted">Display name</dt>
-            <dd>{organization.displayName}</dd>
-          </div>
+            <dd className="break-words">{organization.displayName}</dd>
+          </>
         )}
         {organization.contactEmail && (
-          <div className="flex gap-2">
-            <dt className="text-text-muted">Contact</dt>
+          <>
+            <dt className="text-text-muted">Contact email</dt>
             <dd className="break-all">{organization.contactEmail}</dd>
-          </div>
+          </>
         )}
         {organization.website && (
-          <div className="flex gap-2">
+          <>
             <dt className="text-text-muted">Website</dt>
-            <dd className="break-all">{organization.website}</dd>
-          </div>
+            <dd className="break-all">
+              {/^https?:\/\//i.test(organization.website) ? (
+                <a href={organization.website} target="_blank" rel="noreferrer" className="text-accent-aqua underline">
+                  {organization.website}
+                </a>
+              ) : (
+                organization.website
+              )}
+            </dd>
+          </>
         )}
       </dl>
     );
@@ -99,6 +120,14 @@ export default function ManageOrgProfile({ organization, canEdit }: Props) {
         <label htmlFor={`${id}-website`}>Website</label>
         <input id={`${id}-website`} type="url" maxLength={2048} placeholder="https://" value={website} onChange={(e) => setWebsite(e.target.value)} className={`${INPUT_CLASS} min-h-11`} />
       </div>
+      {changedElsewhere && (
+        <p role="status" className="text-sm text-accent-amber md:col-span-2">
+          Someone else changed this. Your edits are kept.{' '}
+          <button type="button" onClick={applyServer} className="inline-flex min-h-11 items-center underline">
+            Reload their version
+          </button>
+        </p>
+      )}
       <div className="md:col-span-2">
         <button type="submit" disabled={busy || name.trim().length < 2} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent-aqua px-4 text-sm font-medium text-[var(--text-on-light-accent)] disabled:opacity-50">
           Save organization

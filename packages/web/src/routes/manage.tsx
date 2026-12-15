@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@festie/shared/stores/authStore';
 import { fetchManageMe } from '@festie/shared/services/organizer';
@@ -13,6 +13,8 @@ import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import EmptyState from '../components/ui/EmptyState';
 import LoadingState from '../components/ui/LoadingState';
 import { useToast } from '../lib/toastContext';
+
+const SECTION_LABEL = { festivals: 'Festivals', team: 'Team', artists: 'Artists', activity: 'Activity' } as const;
 
 export default function ManagePage() {
   return (
@@ -36,6 +38,7 @@ function ManagePageInner() {
   // or an import owns the page, so the tabs step aside until the member goes back to the list.
   const [orgId, setOrgId] = useState('');
   const [section, setSection] = useState<'festivals' | 'team' | 'artists' | 'activity'>('festivals');
+  const sectionHeadingRef = useRef<HTMLHeadingElement>(null);
   const [search] = useAdminSearch('/manage');
   const editing = !!(search.festival || search.view);
   const me = useQuery({ queryKey: ['manage', 'me'], queryFn: fetchManageMe, retry: false, refetchOnMount: 'always' });
@@ -94,7 +97,7 @@ function ManagePageInner() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             {organizations.length > 1 ? (
               <label className="flex flex-col gap-1 text-xs text-text-muted">
-                Team and new festivals for
+                Organization
                 <select
                   value={current.id}
                   onChange={(e) => {
@@ -114,20 +117,29 @@ function ManagePageInner() {
             ) : (
               <p className="text-sm text-text-secondary">{current.name}</p>
             )}
-            <div role="group" aria-label="Manage section" className="flex gap-2">
+            <nav aria-label="Manage section" className="flex flex-wrap gap-2">
               {tabs.map((id) => (
                 <button
                   key={id}
                   type="button"
-                  aria-pressed={active === id}
-                  onClick={() => setSection(id)}
+                  aria-current={active === id ? 'page' : undefined}
+                  onClick={() => {
+                    setSection(id);
+                    // The heading below names the section; move focus there so a screen reader hears the change.
+                    requestAnimationFrame(() => sectionHeadingRef.current?.focus());
+                  }}
                   className={`min-h-11 rounded-xl border px-4 text-sm font-medium ${active === id ? 'border-accent-aqua bg-accent-aqua/20 text-accent-aqua' : 'border-glass-border text-text-primary'}`}
                 >
-                  {id === 'festivals' ? 'Festivals' : id === 'team' ? 'Team' : id === 'artists' ? 'Artists' : 'Activity'}
+                  {SECTION_LABEL[id]}
                 </button>
               ))}
-            </div>
+            </nav>
           </div>
+        )}
+        {!editing && (
+          <h2 ref={sectionHeadingRef} tabIndex={-1} className="type-heading text-text-primary outline-none">
+            {SECTION_LABEL[active as keyof typeof SECTION_LABEL]}
+          </h2>
         )}
         {active === 'team' && !editing ? (
           <ManageTeam key={current.id} organization={current} />
