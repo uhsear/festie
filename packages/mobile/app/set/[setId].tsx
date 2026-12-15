@@ -10,6 +10,7 @@ import {
   Linking,
   Alert,
   Share,
+  AccessibilityInfo,
   Image,
   BackHandler,
   AppState,
@@ -50,6 +51,7 @@ import {
   detectConflicts,
   hasSetStarted,
   buildSetUrl,
+  setShareText,
   resolveFestivalTimeZone,
   reminderDeliveryProblem,
   reminderLeadForSet,
@@ -276,9 +278,10 @@ export default function SetDetailScreen() {
   );
   const timeZone = resolveFestivalTimeZone(currentFestival);
   const status = set ? getSetStatus(set, new Date(nowMs), days, timeZone) : null;
-  // Live, soon and upcoming ride the badge beside the stage pill, so only an ended set keeps its word in the line.
-  const whenLine = set ? formatSetWhen(set, days, status?.status === 'past' ? status : null) : '';
-  const badgeStatus = status?.status === 'live' || status?.status === 'soon' || status?.status === 'upcoming' ? status : null;
+  // Live, soon, upcoming and ended all ride the badge beside the stage pill, so the line carries only the time.
+  const whenLine = set ? formatSetWhen(set, days, null) : '';
+  const badgeStatus =
+    status?.status === 'live' || status?.status === 'soon' || status?.status === 'upcoming' || status?.status === 'past' ? status : null;
   const myPick = set ? getMyPick(set.id) : undefined;
   const mustSeeLead = useNotificationPrefsStore((s) => s.prefs.mustSeeReminderMinutes);
   const { minutes: myReminder, isDefault: reminderIsDefault } = reminderLeadForSet(
@@ -387,6 +390,20 @@ export default function SetDetailScreen() {
     setRemindersPref,
   });
   const { sync: pickSync, retry: retryPick } = usePickSync(set?.id ?? '');
+  const [retryingPick, setRetryingPick] = useState(false);
+  // retryPick never rejects: a second failure shows as the entry being `failed` again.
+  const handleRetryPick = useCallback(async () => {
+    setRetryingPick(true);
+    try {
+      await retryPick();
+    } finally {
+      setRetryingPick(false);
+    }
+    if (useFestivalDataStore.getState().pickSync[set?.id ?? '']?.state === 'failed') {
+      haptics.warning();
+      AccessibilityInfo.announceForAccessibility('Still not saved');
+    }
+  }, [retryPick, haptics, set?.id]);
 
   // ---- Spotify preview (shared hook; rendered inline via WebView). ----
   const { status: spotifyStatus, preview } = useSpotifyPreview(set?.id);
@@ -673,12 +690,13 @@ export default function SetDetailScreen() {
                 onPress={() => handlePriority(null)}
               />
             ) : null}
-            {pickSync?.state === 'failed' ? (
+            {pickSync?.state === 'failed' || retryingPick ? (
               <View style={styles.statusRow} accessibilityLiveRegion="polite">
-                <Text style={styles.statusWarn}>Pick not saved.</Text>
+                <Text style={styles.statusWarn}>{retryingPick ? 'Saving…' : 'Pick not saved.'}</Text>
                 <AppPressable
                   style={styles.statusAction}
-                  onPress={() => retryPick().catch(() => {})}
+                  onPress={handleRetryPick}
+                  disabled={retryingPick}
                   accessibilityRole="button"
                   accessibilityLabel="Retry saving pick"
                 >

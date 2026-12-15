@@ -610,8 +610,9 @@ describe('DetailPanel', () => {
     moveMock.value = { chip: 'Moved', line: 'Moved from Sat 10:00 PM, Sahara', a11y: 'Moved from Saturday 10:00 PM, Sahara' };
     render(<DetailPanel {...defaultProps} />);
     const line = screen.getByTestId('set-moved');
-    expect(line).toHaveTextContent('Moved from Sat 10:00 PM, Sahara');
-    expect(line).toHaveTextContent('Moved from Saturday 10:00 PM, Sahara');
+    expect(line).not.toHaveAttribute('aria-label');
+    expect(screen.getByText('Moved from Sat 10:00 PM, Sahara')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('Moved from Saturday 10:00 PM, Sahara')).toHaveClass('sr-only');
   });
 
   it('shows no moved line when the set did not move', () => {

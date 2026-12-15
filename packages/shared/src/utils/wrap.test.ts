@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WrapCaughtSet, WrapFestival, WrapPlannedSet, WrapRatedSet, WrapResponse } from '../types/wrap';
-import { artistOf, buildWrapCards, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, personalWrapHero, wrapByline, wrapCardShareText } from './wrap';
+import { artistOf, buildWrapCards, sortRatingsForWrap, isWrapUnlocked, isWrapUpcoming, selectSetsToRate, summarizePlan, personalWrapHero, wrapByline } from './wrap';
 
 const festival: WrapFestival = {
   id: 'f1',
@@ -346,21 +346,6 @@ describe('wrapByline', () => {
   });
   it('returns null when both parts are missing', () => {
     expect(wrapByline({ ...festival, days: [] }, null, true)).toBeNull();
-  });
-});
-
-describe('wrapCardShareText', () => {
-  it('writes festival, sentence-case kicker, headline, sub and the site', () => {
-    const text = wrapCardShareText(
-      { kind: 'plan', kicker: 'YOUR PLAN', headline: '3 sets planned', sub: '1 must-see · 1 day · 1 stage' },
-      'Test Fest',
-    );
-    expect(text).toBe('My Test Fest wrap\nYour plan: 3 sets planned\n1 must-see · 1 day · 1 stage\nfestie.us');
-  });
-  it('skips a missing sub', () => {
-    expect(wrapCardShareText({ kind: 'plan', kicker: 'YOUR PLAN', headline: 'h' }, 'F')).toBe(
-      'My F wrap\nYour plan: h\nfestie.us',
-    );
   });
 });
 

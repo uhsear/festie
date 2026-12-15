@@ -7,7 +7,7 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { Ionicons } from '@expo/vector-icons';
 import { fetchCrewWrap, fetchWrap } from '@festie/shared/services';
 import { useFestivalDataStore, useCrewStore, useAuthStore, useUIStore } from '@festie/shared/stores';
-import { artistOf, buildWrapCards, crewAwardRows, formatAmount, isWrapUnlocked, personalWrapHero, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapCardShareText } from '@festie/shared/utils';
+import { artistOf, buildWrapCards, crewAwardRows, formatAmount, isWrapUnlocked, personalWrapHero, selectSetsToRate, sortRatingsForWrap, WRAP_TAB_LABELS, wrapByline, wrapCardShareText, crewWrapShareText, withLink, buildFestivalPageUrl, buildHomeUrl } from '@festie/shared/utils';
 import type { WrapRatedSet, WrapResponse } from '@festie/shared/types';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
 import { COPY, RATING_LABEL, signInTo } from '@festie/shared/constants';
@@ -27,6 +27,12 @@ import { ArtistNameButton, ArtistNameInline } from '../components/ArtistName';
 import CrewWrapPoster, { type CrewWrapData } from '../components/CrewWrapPoster';
 import WrapCardPoster from '../components/wrap/WrapCardPoster';
 import ConfettiBurst from '../components/wrap/ConfettiBurst';
+
+/** The festival's public page when it has one, else the home page. Wraps have no page of their own. */
+function useWrapUrl(festivalId: string | undefined): string {
+  const slug = useFestivalDataStore((s) => (s.currentFestival?.id === festivalId ? s.currentFestival?.slug : null));
+  return slug ? buildFestivalPageUrl(slug) : buildHomeUrl();
+}
 
 /** A failed capture or share sheet degrades to a text share, after saying so. A dismissed sheet shares nothing. */
 async function fallBackToText(e: unknown, shareText: () => Promise<void>) {
@@ -100,6 +106,7 @@ export default function WrapScreen() {
   const allSorted = useMemo(() => sortRatingsForWrap(data?.allRatings ?? []), [data?.allRatings]);
   const unlocked = !!data && isWrapUnlocked(data.festival);
   const festivalName = data?.festival.name ?? '';
+  const wrapUrl = useWrapUrl(festivalId);
   const byline = data ? wrapByline(data.festival, username, showHandle) : null;
   const current = cards[Math.min(cardIndex, Math.max(cards.length - 1, 0))];
 
@@ -118,7 +125,7 @@ export default function WrapScreen() {
   const shareText = async () => {
     if (!current) return;
     try {
-      await Share.share({ message: wrapCardShareText(current, festivalName) });
+      await Share.share({ message: withLink(wrapCardShareText(current, festivalName), wrapUrl) });
     } catch {
       // Share.share resolves on dismissal, so a throw is a real failure.
       useUIStore.getState().showToast("Couldn't share that card. Try again.", { kind: 'error' });
@@ -591,6 +598,7 @@ function CrewWrapTab({
   const t = useTokens();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const wrapUrl = useWrapUrl(festivalId);
   const [wrap, setWrap] = useState<CrewWrapData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -632,9 +640,7 @@ function CrewWrapTab({
   const shareText = async () => {
     if (!wrap) return;
     try {
-      await Share.share({
-        message: `Our ${festivalName} Crew Wrap\n${crewName} · ${wrap.memberCount} in the crew\nfestie.us`,
-      });
+      await Share.share({ message: withLink(crewWrapShareText(festivalName, crewName, wrap.memberCount), wrapUrl) });
     } catch {
       // Share.share resolves on dismissal, so a throw is a real failure.
       useUIStore.getState().showToast("Couldn't share the Crew Wrap. Try again.", { kind: 'error' });

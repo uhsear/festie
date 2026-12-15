@@ -1,5 +1,4 @@
 import { m, useReducedMotion } from 'motion/react';
-import { COPY } from '@festie/shared/constants';
 import { useFestivalModeStore } from '@festie/shared/stores/festivalModeStore';
 import { SetStatus } from '@/hooks/useSetStatus';
 import { cn } from '@/lib/utils';
@@ -31,7 +30,6 @@ export default function LiveBadge({ status, label, className }: LiveBadgeProps) 
           'gap-1.5 bg-live-fill text-[var(--text-on-light-accent)] ring-1 ring-live-ring',
           className,
         )}
-        aria-label={COPY.status.playingA11y}
       >
         {prefersReducedMotion ? (
           <div className="w-1.5 h-1.5 rounded-full bg-[var(--text-on-light-accent)]" aria-hidden="true" />
@@ -51,7 +49,8 @@ export default function LiveBadge({ status, label, className }: LiveBadgeProps) 
   // R6 NOW PLAYING (soon): aqua fill + dark ink. Highest contrast (AA).
   if (status === 'soon') {
     return (
-      <div className={cn(PILL_BASE, 'gap-1.5 bg-accent-aqua text-[var(--text-on-light-accent)]', className)} aria-label="Starting soon">
+      <div className={cn(PILL_BASE, 'gap-1.5 bg-accent-aqua text-[var(--text-on-light-accent)]', className)}>
+        <span className="sr-only">Starting soon, </span>
         {prefersReducedMotion ? (
           <div className="w-1.5 h-1.5 rounded-full bg-[var(--text-on-light-accent)]" aria-hidden="true" />
         ) : (

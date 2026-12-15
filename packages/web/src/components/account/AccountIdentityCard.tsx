@@ -69,7 +69,7 @@ export default function AccountIdentityCard() {
       >
         <Avatar name={identityLabel(user)} image={user.avatarUrl ?? undefined} size="lg" />
         <span
-          className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full bg-accent-aqua text-text-on-accent"
+          className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full bg-accent-aqua text-[var(--text-on-light-accent)]"
           aria-hidden="true"
         >
           <Camera className="w-4 h-4" />

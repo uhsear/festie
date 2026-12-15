@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { View, Text, Pressable, Platform, AccessibilityInfo } from 'react-native';
 import Animated, {
   Easing,
   interpolateColor,
@@ -291,6 +291,21 @@ function SetCardMobileImpl({
   const setStatus = useSetStatus(set);
   const move = useSetMove(set);
   const { sync, retry } = usePickSync(set.id);
+  const haptics = useHaptics();
+  const [retrying, setRetrying] = useState(false);
+  // retryPick never rejects: a second failure shows as the entry being `failed` again.
+  const handleRetry = useCallback(async () => {
+    setRetrying(true);
+    try {
+      await retry();
+    } finally {
+      setRetrying(false);
+    }
+    if (useFestivalDataStore.getState().pickSync[set.id]?.state === 'failed') {
+      haptics.warning();
+      AccessibilityInfo.announceForAccessibility('Still not saved');
+    }
+  }, [retry, haptics, set.id]);
   const pickPending = sync?.state === 'saving' || sync?.state === 'queued' ? sync.state : null;
 
   const currentFestival = useFestivalDataStore((s) => s.currentFestival);
@@ -320,7 +335,8 @@ function SetCardMobileImpl({
   const canListen = !!onListen && primarySpotifyArtist(set) !== null;
 
   const showMeta =
-    ['live', 'soon', 'upcoming'].includes(setStatus.status) || hasNote || reminderMinutes != null || !!move || hasConflict;
+    ['live', 'soon', 'upcoming'].includes(setStatus.status) ||
+    dimmed || hasNote || reminderMinutes != null || !!move || hasConflict;
 
   const handlePick = useCallback((priority: Priority | null) => onPickChange(priority), [onPickChange]);
 
@@ -388,7 +404,7 @@ function SetCardMobileImpl({
 
         {showMeta ? (
         <View style={styles.metaRow}>
-          <LiveBadge status={setStatus.status} label={setStatus.label} />
+          {setStatus.status !== 'past' || dimmed ? <LiveBadge status={setStatus.status} label={setStatus.label} /> : null}
           {hasNote ? (
             <Ionicons
               name="document-text-outline"
@@ -442,18 +458,16 @@ function SetCardMobileImpl({
         {friendProfiles && friendProfiles.length > 0 ? <CrewCluster friendProfiles={friendProfiles} /> : null}
       </View>
 
-      {sync?.state === 'failed' ? (
+      {sync?.state === 'failed' || retrying ? (
         <View style={styles.failedRow} accessibilityLiveRegion="polite">
           <Ionicons name="alert-circle" size={t.iconSize.sm} color={t.colors.accent.amber} />
           <Text style={styles.failedText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            Pick not saved.
+            {retrying ? 'Saving…' : 'Pick not saved.'}
           </Text>
           <Pressable
             style={styles.retryButton}
-            onPress={() => {
-              // The card keeps its failed state if the retry fails again.
-              retry().catch(() => {});
-            }}
+            onPress={handleRetry}
+            disabled={retrying}
             accessibilityRole="button"
             accessibilityLabel={`Retry saving your pick for ${artistName}`}
           >

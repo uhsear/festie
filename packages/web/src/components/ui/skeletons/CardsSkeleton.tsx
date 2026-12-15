@@ -22,7 +22,8 @@ export default function CardsSkeleton() {
     <div
       className="card-grid grid w-full min-h-dvh content-start [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 mx-auto pb-5 px-3 sm:px-4 md:gap-5 max-w-[1440px]"
       aria-busy="true"
-      aria-label="Loading sets" role="status" aria-live="polite"
+      role="status"
+      aria-live="polite"
     >
       <span className="sr-only">Loading sets…</span>
       {Array.from({ length: 8 }).map((_, i) => (
