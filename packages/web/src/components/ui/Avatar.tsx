@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getAvatarColor, getInitials, normalizeIdentityName } from '@festie/shared';
+import { AVATAR_SIZE_PX } from '@festie/shared/constants';
 import { cn } from '../../lib/utils';
 import { avatarInk } from '../../lib/avatarInk';
 
@@ -26,13 +27,7 @@ const sizeMap = {
 // as HTML width/height attrs on <img> so the browser reserves layout space
 // before the avatar URL resolves -- eliminates avatar-pop CLS in crew lists
 // and member rows where 20+ avatars load in parallel.
-const sizePx = {
-  xxs: 16,
-  xs: 24,
-  sm: 32,
-  md: 40,
-  lg: 56,
-};
+const sizePx = AVATAR_SIZE_PX;
 
 const dotSizeMap = {
   xxs: 'w-1 h-1',

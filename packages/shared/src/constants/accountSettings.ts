@@ -92,6 +92,13 @@ export const ACCOUNT_COPY = {
   passwordsMatch: 'Passwords match',
   passwordsMismatch: 'Passwords do not match',
   showPasswords: 'Show passwords',
+  hidePasswords: 'Hide passwords',
+  passwordMoreChars: (n: number) => `${n} more character${n === 1 ? '' : 's'} needed`,
+  currentPasswordRequired: 'Enter your current password.',
+  newPasswordTooShort: 'New password must be at least 8 characters.',
+  newPasswordSame: 'New password must differ from the current one.',
+  displayNameRequired: 'Enter a display name.',
+  displayNameUnchanged: 'That is already your display name.',
   save: 'Save',
   usernameLocked: 'username can’t be changed',
   displayNameTooLong: 'Display name must be 50 characters or fewer.',
@@ -183,6 +190,9 @@ export const AVATAR_COPY = {
   permissionDenied: 'Allow photo access in Settings to choose a profile photo.',
   openSettings: 'Open Settings',
 } as const;
+
+/** Avatar diameters (px) for each size preset. Web and mobile Avatar both read this. */
+export const AVATAR_SIZE_PX = { xxs: 16, xs: 24, sm: 32, md: 40, lg: 56 } as const;
 
 export const THEME_MODE_OPTIONS = [
   { value: 'stage', label: 'Stage', hint: 'Dark, for night sets' },

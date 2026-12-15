@@ -78,6 +78,7 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
             {ACCOUNT_COPY.save}
           </Button>
         </form>
+        {offlineMode && <p className="text-xs text-text-muted">{ACCOUNT_COPY.offlineHint}</p>}
         <p className="text-xs text-text-muted" data-testid="display-name-count">
           {displayName.length}/{DISPLAY_NAME_MAX}
         </p>

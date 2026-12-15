@@ -102,7 +102,7 @@ export default function AccountIdentityCard() {
             )
           ) : null}
           {user.isAdmin ? (
-            <span className={`${CHIP} bg-[var(--color-aqua-a12)] text-accent-aqua`}>Admin</span>
+            <span className={`${CHIP} bg-[var(--color-aqua-a12)] text-accent-aqua`}>{ACCOUNT_COPY.adminTitle}</span>
           ) : null}
         </div>
         <p className="flex flex-wrap items-center gap-x-3 text-xs text-text-muted" aria-live="polite">
