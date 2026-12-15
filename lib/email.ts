@@ -167,7 +167,9 @@ function _wrapTemplate(title: any, bodyHtml: any, footer = "If you didn't reques
 /** Inbox preview text: the first paragraph that is not a greeting, as plain text. The body is already escaped HTML. */
 function _preheader(bodyHtml: string): string {
   for (const m of String(bodyHtml).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)) {
-    const plain = m[1]!.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+    // Split on '<' and drop each tag head instead of a tag regex, so no half-stripped markup can survive.
+    const text = m[1]!.split('<').map((part, i) => (i === 0 ? part : part.slice(part.indexOf('>') + 1))).join('');
+    const plain = text.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
     if (plain && !/^Hey\b/.test(plain)) return truncate(plain, 110);
   }
   return '';
