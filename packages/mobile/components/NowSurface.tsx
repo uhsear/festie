@@ -393,7 +393,7 @@ export function CrewNow({ crewName, rows, onOpenCrew, onInviteCrew }: { crewName
                 <Text style={s.rowTitle} numberOfLines={largeText ? undefined : 1}>
                   {row.name}
                 </Text>
-                <Text style={s.rowMeta} numberOfLines={largeText ? undefined : 1}>
+                <Text style={s.rowMeta} numberOfLines={largeText ? undefined : 2}>
                   {row.statusLabel ? `${row.statusLabel}${row.statusAt ? ` · ${timeAgo(row.statusAt)}` : ''}` : 'No status yet'}
                 </Text>
                 {largeText ? <Freshness row={row} /> : null}
@@ -481,11 +481,24 @@ export function MeetNow({
   );
 }
 
-export function CrewPrompt({ title, body, cta, onPress }: { title: string; body: string; cta?: string; onPress?: () => void }) {
+export function CrewPrompt({
+  title,
+  body,
+  cta,
+  onPress,
+  live,
+}: {
+  title: string;
+  body: string;
+  cta?: string;
+  onPress?: () => void;
+  /** Announce the prompt when it appears: polite for loading, assertive for a failure. */
+  live?: 'polite' | 'assertive';
+}) {
   const t = useTokens();
   const s = useStyles();
   return (
-    <View style={[s.card, s.section]}>
+    <View style={[s.card, s.section]} accessibilityLiveRegion={live}>
       <View style={s.quietRow}>
         <Ionicons name="people-outline" size={iconSize.md} color={t.colors.accent.aqua} />
         <View style={s.flex}>
@@ -522,13 +535,13 @@ export function CrewWrapUp({
         <Ionicons name="people-outline" size={iconSize.md} color={t.colors.accent.aqua} />
         <View style={s.flex}>
           <Text style={s.quietTitle} accessibilityRole="header" maxFontSizeMultiplier={typeScaleCap('title')}>
-            Wrap up with {crewName}
+            {COPY.wrap.crewName} with {crewName}
           </Text>
           <Text style={s.secondary}>{wrapUpBalanceLine(balance, balanceFailed)}</Text>
         </View>
       </View>
       <Button label={balance !== null && Math.abs(balance) > 0.01 ? 'Settle up' : 'See expenses'} onPress={onSettle} />
-      <Button label="Reform this crew for another festival" variant="secondary" onPress={onReform} />
+      <Button label="Manage crew" variant="secondary" onPress={onReform} />
     </View>
   );
 }

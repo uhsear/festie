@@ -82,12 +82,13 @@ describe('CaughtNowCard', () => {
   it('toggles the mark on and off', async () => {
     renderCard();
     const btn = screen.getByRole('button', { name: 'Caught it, Odesza' });
+    await waitFor(() => expect(btn).toBeEnabled());
     expect(btn).toHaveAttribute('aria-pressed', 'false');
     await userEvent.click(btn);
     expect(markCaught).toHaveBeenLastCalledWith('live', true, 'me');
     expect(btn).toHaveAttribute('aria-pressed', 'true');
     expect(btn).toHaveTextContent('Caught');
-    expect(btn).toHaveAccessibleName('Caught, Odesza');
+    expect(btn).toHaveAccessibleName('Caught it, Odesza');
     await userEvent.click(btn);
     expect(markCaught).toHaveBeenLastCalledWith('live', null, 'me');
     expect(btn).toHaveAttribute('aria-pressed', 'false');
@@ -96,16 +97,25 @@ describe('CaughtNowCard', () => {
   it('reads an existing mark from the wrap query', async () => {
     apiGet.mockResolvedValue(wrap(true));
     renderCard();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Caught, Odesza' })).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Caught it, Odesza' })).toHaveAttribute('aria-pressed', 'true'));
   });
 
   it('rolls back and toasts when the write fails', async () => {
     markCaught.mockRejectedValue(new Error('boom'));
     renderCard();
     const btn = screen.getByRole('button', { name: 'Caught it, Odesza' });
+    await waitFor(() => expect(btn).toBeEnabled());
     await userEvent.click(btn);
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.any(Error), "Couldn't save that. Try again."));
     expect(btn).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText("Couldn't save Odesza. Mark removed")).toBeInTheDocument();
+  });
+
+  it('shows a retry line when the marks fail to load', async () => {
+    apiGet.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(wrap(true));
+    renderCard();
+    await screen.findByText(/Couldn.t check your marks/);
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Caught it, Odesza' })).toHaveAttribute('aria-pressed', 'true'));
   });
 });

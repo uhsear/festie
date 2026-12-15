@@ -36,7 +36,7 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
     [user, sets, days, picks, nowMs, timeZone],
   );
 
-  const { data } = useQuery<WrapResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<WrapResponse>({
     queryKey: ['wrap', festivalId],
     queryFn: () => fetchWrap(festivalId),
     enabled: items.length > 0,
@@ -81,9 +81,10 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
               <button
                 type="button"
                 aria-pressed={caught}
-                aria-label={caught ? `Caught, ${artist}` : `Caught it, ${artist}`}
+                aria-label={`Caught it, ${artist}`}
+                disabled={isLoading}
                 onClick={() => toggle(item.set.id, artist)}
-                className={cn(buttonClass, caught && 'border-accent-aqua text-accent-aqua')}
+                className={cn(buttonClass, caught && 'border-accent-aqua text-accent-aqua', 'disabled:opacity-60 disabled:cursor-default')}
               >
                 {caught && <Check className="w-4 h-4" aria-hidden="true" />}
                 {caught ? 'Caught' : 'Caught it'}
@@ -92,6 +93,18 @@ export default function CaughtNowCard({ festivalId, nowMs, timeZone, getStageNam
           );
         })}
       </ul>
+      {isError && (
+        <p role="status" className="mt-3 flex flex-wrap items-center gap-x-3 type-caption text-text-secondary">
+          Couldn&apos;t check your marks.
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="min-h-11 font-semibold text-accent-aqua cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+          >
+            Retry
+          </button>
+        </p>
+      )}
       <span className="sr-only" aria-live="polite">
         {announcement}
       </span>

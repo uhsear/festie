@@ -53,3 +53,38 @@ describe('design sweep r3: Now & Next', () => {
     expect(weather).toContain('t.radii.default');
   });
 });
+
+describe('design sweep r6: Now & Next', () => {
+  const surface = read('components/NowSurface.tsx');
+  const screen = read('app/festival-mode.tsx');
+  const caught = read('components/CaughtNowCard.tsx');
+
+  it('passes festivalsLoaded so an empty catalogue resolves to the empty state', () => {
+    expect(screen).toContain('useFestivalDataStore((s) => s.festivalsLoaded)');
+    expect(screen).toContain('error: festivalsError, festivalsLoaded })');
+  });
+
+  it('pulls to refresh the festival and the crew day-of data', () => {
+    expect(screen).toContain('<RefreshControl');
+    expect(screen).toContain('selectFestival(currentFestival.id)');
+    expect(screen).toContain('store.loadStatuses(crewId)');
+  });
+
+  it('keeps one caught label and names the artist in announcements', () => {
+    expect(caught).toContain('accessibilityLabel={`Caught it, ${artist}`}');
+    expect(caught).toContain('`Marked ${artist} as caught`');
+    expect(caught).toContain("Couldn't check your marks.");
+  });
+
+  it('announces the skeleton and the crew loading and failed prompts', () => {
+    expect(screen).toContain('accessibilityLiveRegion="polite"');
+    expect(screen).toContain('live="assertive"');
+    expect(surface).toContain('accessibilityLiveRegion={live}');
+  });
+
+  it('uses COPY names and an honest manage label', () => {
+    expect(surface).toContain('{COPY.wrap.crewName} with {crewName}');
+    expect(surface).toContain('label="Manage crew"');
+    expect(screen).toContain('COPY.nowNext.name');
+  });
+});
