@@ -151,6 +151,8 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing[3],
     minHeight: 52,
     marginTop: t.spacing[3],
+    // The empty and error layouts centre their children; keep the row full width.
+    alignSelf: 'stretch' as const,
     paddingVertical: t.spacing[3],
     paddingHorizontal: t.spacing[4],
     borderTopWidth: 1,
@@ -518,18 +520,22 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
     else loadFestivals().catch(() => {});
   }, [showPast, loadFestivals, loadArchivedFestivals]);
 
+  // Only the tapped card is disabled; a refresh or another festival's load must not lock the rest.
+  const [selectingId, setSelectingId] = useState<string | null>(null);
   const handleSelect = useCallback(
     (id: string) => {
       // A light selection tick confirms the tap landed before the (possibly
       // brief network) festival load resolves.
       haptics.select();
       setSelectError(false);
+      setSelectingId(id);
       selectFestival(id)
         .then(() => onSelected?.())
         .catch((err) => {
           Sentry.captureException(err);
           setSelectError(true);
-        });
+        })
+        .finally(() => setSelectingId((cur) => (cur === id ? null : cur)));
     },
     [haptics, selectFestival, onSelected],
   );
@@ -608,9 +614,9 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
           </View>
         );
       }
-      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={isLoading} isCurrent={item.festival.id === currentFestivalId} hideStatus={showPast} />;
+      return <FestivalCard festival={item.festival} onPress={handleSelect} isSelecting={selectingId === item.festival.id} isCurrent={item.festival.id === currentFestivalId} hideStatus={showPast} />;
     },
-    [handleSelect, isLoading, styles, loadArchivedFestivals, archivedLoading, closePast, openPast, currentFestivalId, showPast, t, searchBox],
+    [handleSelect, selectingId, styles, loadArchivedFestivals, archivedLoading, closePast, openPast, currentFestivalId, showPast, t, searchBox],
   );
 
   const keyExtractor = useCallback((item: ListRow) => item.key, []);
@@ -639,6 +645,7 @@ export default function FestivalList({ onSelected }: FestivalListProps = {}) {
             </View>
           </View>
         ))}
+        <PastFestivalsRow onPress={() => openPast()} />
       </View>
     );
   }

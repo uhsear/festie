@@ -273,12 +273,22 @@ describe('useFestivalLoader ?festival deep link', () => {
     expect(window.location.hash).toBe('#x');
   });
 
-  it('falls back to the default pick for an unknown id and still strips the param', async () => {
-    window.history.pushState({}, '', '/?festival=nope');
+  it('opens a linked festival missing from the active list (archived) and strips the param', async () => {
+    window.history.pushState({}, '', '/?festival=archived-1');
     renderHook(() => useFestivalLoader());
     await act(async () => {});
-    expect(h.selectFestival).not.toHaveBeenCalledWith('nope');
+    expect(h.selectFestival).toHaveBeenCalledWith('archived-1');
     expect(h.selectFestival).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe('');
+  });
+
+  it('falls back to the default pick when the linked festival fails to load', async () => {
+    window.history.pushState({}, '', '/?festival=gone');
+    h.selectFestival.mockRejectedValueOnce(new Error('404'));
+    renderHook(() => useFestivalLoader());
+    await act(async () => {});
+    expect(h.selectFestival).toHaveBeenCalledWith('gone');
+    expect(h.selectFestival).toHaveBeenCalledTimes(2);
     expect(window.location.search).toBe('');
   });
 

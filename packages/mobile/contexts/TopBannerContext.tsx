@@ -56,3 +56,25 @@ export function useHeaderPadsBelowBanner(): boolean {
 export function headerTopPadding(inset: number, rest: number, overlayHeight: number, gap: number): number {
   return Math.max(inset + rest, overlayHeight > 0 ? overlayHeight + gap : 0);
 }
+
+// Top-level routes whose screens set `headerShown: true` and so draw the native stack header.
+const NATIVE_HEADER_ROUTES = new Set([
+  'admin',
+  'caught',
+  'compass',
+  'crew-compare',
+  'crew-plan',
+  'festival-mode',
+  'friend-picks',
+  'grid',
+  'inbox',
+  'picks-image',
+  'plan-share',
+  'rate',
+  'wrap',
+]);
+
+/** True when the route draws the native header, which the root must push below the banner overlay. */
+export function isNativeHeaderRoute(segment: string | undefined): boolean {
+  return segment !== undefined && NATIVE_HEADER_ROUTES.has(segment);
+}

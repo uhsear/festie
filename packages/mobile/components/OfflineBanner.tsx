@@ -115,9 +115,10 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
   const pendingSync = useUIStore((s) => s.pendingSync);
   const failedSync = useUIStore((s) => s.failedSync);
   const [sheetOpen, setSheetOpen] = useState(false);
-  // Which rows are in flight, so only those read "Retrying…".
+  // clientIds being re-queued, so only those rows read 'Retrying…' (matches the web sheet).
   const [retryingIds, setRetryingIds] = useState<ReadonlySet<string>>(new Set());
   const retrying = retryingIds.size > 0;
+  const retryingAll = retrying && failedSync.every((f) => retryingIds.has(f.clientId));
   const [flushing, setFlushing] = useState(false);
   const connected = useUIStore((s) => s.connected);
   const hasUser = useAuthStore((s) => !!s.userToken);
@@ -344,7 +345,7 @@ export default function OfflineBanner({ onActiveChange }: OfflineBannerProps = {
             accessibilityState={{ disabled: retrying }}
             accessibilityLabel="Retry all"
           >
-            <Text style={styles.retryText}>{retrying ? 'Retrying…' : 'Retry all'}</Text>
+            <Text style={styles.retryText}>{retryingAll ? 'Retrying…' : 'Retry all'}</Text>
           </AppPressable>
         </View>
       </SheetShell>

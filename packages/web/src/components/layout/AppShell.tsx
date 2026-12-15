@@ -11,6 +11,7 @@ import { isSchedulePath } from './ScheduleViewSwitcher';
 import PageTransition from './PageTransition';
 import RouteAnnouncer from './RouteAnnouncer';
 import GuestFooter from './GuestFooter';
+import Button from '../ui/Button';
 import OfflineBanner from '../features/OfflineBanner';
 import UpdatePrompt from '../features/UpdatePrompt';
 import IOSInstallDrawer from '../features/IOSInstallDrawer';
@@ -46,18 +47,38 @@ type DetailPanelComponent = typeof import('../features/DetailPanel').default;
 let loadedDetailPanel: DetailPanelComponent | null = null;
 const loadDetailPanel = () => import('../features/DetailPanel').then((m) => (loadedDetailPanel = m.default));
 
+const ROUTE_SLOW_MS = 8000;
+
 // Centered branded loader for lazy-route chunk loads. Replaces the bare
 // "Loading..." text the Suspense boundaries used to fall back to.
-function RouteFallback() {
+export function RouteFallback() {
+  const offline = useUIStore((s) => s.offlineMode);
+  // A lazy chunk that hangs never rejects, so the route error boundary cannot help: after a wait, say so.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), ROUTE_SLOW_MS);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <div
-      className="flex flex-1 items-center justify-center w-full min-h-[40vh] py-10"
+      className="flex flex-1 flex-col items-center justify-center gap-3 w-full min-h-[40vh] py-10 px-6 text-center"
       role="status"
       aria-live="polite"
       aria-busy="true"
     >
       <Loader className="w-8 h-8 animate-spin text-accent-aqua motion-reduce:animate-none" aria-hidden="true" />
-      <span className="sr-only">Loading…</span>
+      {offline ? (
+        <p className="text-sm text-text-secondary">You&apos;re offline. Reconnect to open this page.</p>
+      ) : slow ? (
+        <>
+          <p className="text-sm text-text-secondary">Still loading… Your connection may be slow.</p>
+          <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>
+            Reload
+          </Button>
+        </>
+      ) : (
+        <span className="sr-only">Loading…</span>
+      )}
     </div>
   );
 }

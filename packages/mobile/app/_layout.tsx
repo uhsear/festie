@@ -2,7 +2,7 @@
 // (and thus before zustand-persist hydrates). See bootstrap.ts.
 import '../bootstrap';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, View, StyleSheet, Appearance, Platform, useColorScheme } from 'react-native';
+import { AppState, View, ScrollView, StyleSheet, Appearance, Platform, useColorScheme } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments, usePathname, type Href, useRootNavigationState, router as globalRouter } from 'expo-router';
@@ -29,7 +29,7 @@ import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UIProvider } from '../contexts/UIContext';
-import { TopBannerProvider, useSetTopBannerHeight, useTopBannerHeight } from '../contexts/TopBannerContext';
+import { TopBannerProvider, isNativeHeaderRoute, useSetTopBannerHeight, useTopBannerHeight } from '../contexts/TopBannerContext';
 import OfflineBanner from '../components/OfflineBanner';
 import Toaster from '../components/Toaster';
 import SosBanner from '../components/SosBanner';
@@ -362,10 +362,10 @@ function AuthGate() {
   const setTopBannerHeight = useSetTopBannerHeight();
   const topBannerHeight = useTopBannerHeight();
   const insets = useSafeAreaInsets();
-  // The admin screens use the native stack header, which starts at the status-bar
-  // inset and would sit under the floating banners. Push the stack down by the overlay height
+  // Pushed screens that use the native stack header (admin, grid, compass, wrap, ...) start it at
+  // the status-bar inset, under the floating banners. Push the stack down by the overlay height
   // minus the inset the header adds itself, so the header starts exactly below the banners.
-  const nativeHeaderRoute = segments[0] === 'admin';
+  const nativeHeaderRoute = isNativeHeaderRoute(segments[0]);
   const nativeHeaderOffset = nativeHeaderRoute ? Math.max(0, topBannerHeight - insets.top) : 0;
 
   // Ensure Android notification channels exist BEFORE any notification is
@@ -678,9 +678,14 @@ function AuthGate() {
           </ErrorBoundary>
         </View>
       {!loading && (
-        <View
+        // Scrolls instead of clipping, so a bar's action row stays reachable when several bars or
+        // large text push the stack past the cap.
+        <ScrollView
           style={styles.topOverlay}
           pointerEvents="box-none"
+          bounces={false}
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
           onLayout={(e) => setTopBannerHeight(Math.ceil(e.nativeEvent.layout.height))}
         >
           <OfflineBanner onActiveChange={setBannerActive} />
@@ -691,7 +696,7 @@ function AuthGate() {
             <VerifyEmailBanner padTop={!bannerActive && !sosActive} onActiveChange={setVerifyActive} />
           )}
           <ArchivedBanner padTop={!bannerActive && !sosActive && !announcementActive && !verifyActive} />
-        </View>
+        </ScrollView>
       )}
       {!loading && <Toaster />}
       <ArtistSheetHost />
@@ -716,7 +721,6 @@ const styles = StyleSheet.create({
     elevation: 10,
     // Stacked bars never cover more than this share of the screen.
     maxHeight: '40%',
-    overflow: 'hidden',
   },
 });
 
