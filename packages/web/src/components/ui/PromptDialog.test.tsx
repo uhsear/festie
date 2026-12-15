@@ -11,6 +11,11 @@ describe('PromptDialog', () => {
     onConfirm: vi.fn(),
   };
 
+  it('focuses the input on open, not the Close button', async () => {
+    render(<PromptDialog {...defaultProps} />);
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
+  });
+
   it('renders title when open', () => {
     render(<PromptDialog {...defaultProps} />);
     expect(screen.getByText('Enter Name')).toBeInTheDocument();

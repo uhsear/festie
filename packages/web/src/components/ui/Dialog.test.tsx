@@ -122,4 +122,16 @@ describe('Dialog', () => {
     expect(onError).not.toHaveBeenCalled();
     onError.mockRestore();
   });
+
+  it('focuses a data-autofocus field instead of Close, and Close otherwise', async () => {
+    const { unmount } = render(
+      <Dialog open onOpenChange={vi.fn()} title="T">
+        <input aria-label="Name" data-autofocus />
+      </Dialog>,
+    );
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveFocus());
+    unmount();
+    renderDialog();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
+  });
 });
