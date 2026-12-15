@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { Platform, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { buildJoinUrl } from '@festie/shared/utils';
 import { colors } from '@festie/shared/tokens';
@@ -20,7 +20,9 @@ interface InviteQRSheetProps {
 export default function InviteQRSheet({ visible, crewName, code, onClose }: InviteQRSheetProps) {
   const styles = useStyles();
   return (
-    <SheetShell visible={visible} onClose={onClose} backdropLabel="Close QR code" style={styles.sheet}>
+    <SheetShell visible={visible} onClose={onClose} backdropLabel="Close QR code">
+      {/* The sheet caps at 90% of the screen; the body scrolls at large text or in landscape. */}
+      <ScrollView bounces={false} style={styles.scroll} contentContainerStyle={styles.sheet}>
       <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         Scan to join {crewName}
       </Text>
@@ -39,13 +41,18 @@ export default function InviteQRSheet({ visible, crewName, code, onClose }: Invi
         {code}
       </Text>
       <Button label="Close" variant="secondary" onPress={onClose} style={styles.close} />
+      </ScrollView>
     </SheetShell>
   );
 }
 
 const useStyles = makeStyles((t) => ({
+  scroll: {
+    flexGrow: 0,
+  },
   sheet: {
     alignItems: 'center',
+    gap: t.spacing[3],
   },
   title: {
     ...typeStyle('title'),

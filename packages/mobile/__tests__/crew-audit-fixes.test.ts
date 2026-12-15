@@ -11,9 +11,11 @@ describe('crew switcher sheet keyboard', () => {
   it('lifts the sheet above the keyboard', () => {
     expect(read('components', 'CrewSwitcherSheet.tsx')).toContain('keyboardAvoiding');
     const shell = read('components', 'SheetShell.tsx');
-    expect(shell).toContain('KeyboardAvoidingView');
-    expect(shell).toContain('behavior="padding"');
-    expect(shell).toContain('useKeyboardInset');
+    expect(shell).toContain('KeyboardAvoidingRoot');
+    const root = read('components', 'KeyboardAvoidingRoot.tsx');
+    expect(root).toContain('KeyboardAvoidingView');
+    expect(root).toContain('behavior="padding"');
+    expect(root).toContain('useKeyboardInset');
   });
 });
 
