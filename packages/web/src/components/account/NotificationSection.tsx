@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Bell, BellOff, SlidersHorizontal } from 'lucide-react';
+import { Bell, BellOff, Check, SlidersHorizontal } from 'lucide-react';
 import { useNotificationPrefsStore } from '@festie/shared/stores';
 import {
   formatTime,
@@ -7,6 +7,7 @@ import {
   MUST_SEE_REMINDER_OPTIONS,
   mustSeeOptionLabel,
   QUIET_HOURS_PRESETS,
+  quietHoursHint,
   quietPresetLabel,
   reminderDeliveryProblem,
   type ReminderPermission,
@@ -49,20 +50,21 @@ function Toggle({
   const warningId = `${id}-warning`;
   const describedBy = [hint ? hintId : null, warning ? warningId : null].filter(Boolean).join(' ') || undefined;
   return (
-    <div className="flex items-center justify-between gap-3 py-2">
-      <div className="min-w-0">
-        <div className="text-sm text-text-primary">{label}</div>
+    // A label around the switch makes a tap on the text press it; the switch keeps its own aria-label.
+    <label className="flex items-center justify-between gap-3 py-2">
+      <span className="min-w-0">
+        <span className="block text-sm text-text-primary">{label}</span>
         {hint ? (
-          <div id={hintId} className="text-xs text-text-muted">
+          <span id={hintId} className="block text-xs text-text-muted">
             {hint}
-          </div>
+          </span>
         ) : null}
         {warning ? (
-          <div id={warningId} className="text-xs text-accent-amber">
+          <span id={warningId} className="block text-xs text-accent-amber">
             {warning}
-          </div>
+          </span>
         ) : null}
-      </div>
+      </span>
       <Switch
         checked={checked}
         onChange={onChange}
@@ -70,7 +72,7 @@ function Toggle({
         describedBy={describedBy}
         disabled={disabled}
       />
-    </div>
+    </label>
   );
 }
 
@@ -157,6 +159,8 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
   const [from, setFrom] = useState(start);
   const [to, setTo] = useState(end);
   const [problem, setProblem] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const problemId = useId();
 
   useEffect(() => {
     setFrom(start);
@@ -164,13 +168,20 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
     setProblem(null);
   }, [start, end]);
 
+  const commit = (patch: { dndStart: string; dndEnd: string }) => {
+    setSaved(false);
+    void updatePrefs(patch).then(() => {
+      if (!useNotificationPrefsStore.getState().error) setSaved(true);
+    });
+  };
+
   const save = (nextFrom: string, nextTo: string) => {
     if (!isValidQuietWindow(nextFrom, nextTo)) {
       setProblem(nextFrom && nextTo ? "Start and end can't be the same." : 'Enter a start and end time.');
       return;
     }
     setProblem(null);
-    if (nextFrom !== start || nextTo !== end) void updatePrefs({ dndStart: nextFrom, dndEnd: nextTo });
+    if (nextFrom !== start || nextTo !== end) commit({ dndStart: nextFrom, dndEnd: nextTo });
   };
 
   return (
@@ -183,12 +194,15 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
               key={p.id}
               type="button"
               aria-pressed={active}
-              onClick={() => void updatePrefs({ dndStart: p.start, dndEnd: p.end })}
+              onClick={() => commit({ dndStart: p.start, dndEnd: p.end })}
               className={cn(
-                'min-h-11 px-3 rounded-full border text-xs',
-                active ? 'border-accent-aqua text-text-primary' : 'border-border text-text-muted',
+                'min-h-11 px-3 rounded-full border text-xs inline-flex items-center gap-1',
+                active
+                  ? 'border-accent-aqua bg-[var(--color-aqua-a08)] text-text-primary'
+                  : 'border-border text-text-muted',
               )}
             >
+              {active ? <Check className="w-3.5 h-3.5 text-accent-aqua" aria-hidden="true" /> : null}
               {quietPresetLabel(p)}
             </button>
           );
@@ -201,7 +215,12 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
             type="time"
             step="900"
             value={from}
-            onChange={(e) => setFrom(e.target.value)}
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={problem ? problemId : undefined}
+            onChange={(e) => {
+              setFrom(e.target.value);
+              setSaved(false);
+            }}
             onBlur={() => save(from, to)}
             className="min-h-11 px-2 rounded border border-border bg-bg-card text-text-primary"
           />
@@ -212,13 +231,25 @@ function QuietHoursEditor({ start, end }: { start: string; end: string }) {
             type="time"
             step="900"
             value={to}
-            onChange={(e) => setTo(e.target.value)}
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={problem ? problemId : undefined}
+            onChange={(e) => {
+              setTo(e.target.value);
+              setSaved(false);
+            }}
             onBlur={() => save(from, to)}
             className="min-h-11 px-2 rounded border border-border bg-bg-card text-text-primary"
           />
         </label>
       </div>
-      {problem ? <p role="alert" className="text-xs text-[var(--color-text-danger)] mt-1">{problem}</p> : null}
+      {problem ? (
+        <p id={problemId} role="alert" className="text-xs text-[var(--color-text-danger)] mt-1">
+          {problem}
+        </p>
+      ) : null}
+      <p role="status" className="sr-only">
+        {saved ? 'Quiet hours saved' : ''}
+      </p>
     </div>
   );
 }
@@ -369,8 +400,7 @@ type MustSeeMinutes = 5 | 10 | 15 | 30 | 60;
 function PrefsSubsection({ push }: { push: PushState }) {
   const prefs = useNotificationPrefsStore((s) => s.prefs);
   const loaded = useNotificationPrefsStore((s) => s.loaded);
-  const isLoading = useNotificationPrefsStore((s) => s.isLoading);
-  const error = useNotificationPrefsStore((s) => s.error);
+    const error = useNotificationPrefsStore((s) => s.error);
   const loadPrefs = useNotificationPrefsStore((s) => s.loadPrefs);
   const updatePrefs = usePrefsUpdater();
   // Remounting the festival subsection re-runs its topics request.
@@ -402,8 +432,10 @@ function PrefsSubsection({ push }: { push: PushState }) {
     }) !== null &&
     prefs.setReminders;
 
-  const zone = quietOn && prefs.dndTimeZone ? ` (${timeZoneCity(prefs.dndTimeZone)} time)` : '';
-  const quietHint = `Mute ${windowLabel(win.start, win.end)}${zone}`;
+  const quietHint = quietHoursHint(
+    windowLabel(win.start, win.end),
+    quietOn && prefs.dndTimeZone ? timeZoneCity(prefs.dndTimeZone) : null,
+  );
 
   return (
     <div>
@@ -411,7 +443,7 @@ function PrefsSubsection({ push }: { push: PushState }) {
         <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
         Notification types
       </h3>
-      {!loaded && isLoading ? (
+      {!loaded && !error ? (
         <SkeletonRows count={4} />
       ) : !loaded && error ? (
         // The server's real values never arrived; default switches would show settings the user never chose.
@@ -432,8 +464,8 @@ function PrefsSubsection({ push }: { push: PushState }) {
               {row.key === 'setReminders' ? (
                 <div className="flex items-center justify-between gap-3 py-2">
                   <label htmlFor="must-see-reminder" className="min-w-0">
-                    <div className="text-sm text-text-primary">{NOTIFICATION_TOPIC_COPY.mustSeeTitle}</div>
-                    <div className="text-xs text-text-muted">{NOTIFICATION_TOPIC_COPY.mustSeeHint}</div>
+                    <span className="block text-sm text-text-primary">{NOTIFICATION_TOPIC_COPY.mustSeeTitle}</span>
+                    <span className="block text-xs text-text-muted">{NOTIFICATION_TOPIC_COPY.mustSeeHint}</span>
                   </label>
                   <select
                     id="must-see-reminder"
@@ -466,7 +498,8 @@ function PrefsSubsection({ push }: { push: PushState }) {
           {quietOn ? <QuietHoursEditor start={win.start} end={win.end} /> : null}
         </>
       )}
-      {error ? (
+      {/* A failed save is toasted by usePrefsUpdater; the inline line is only for a load that never arrived. */}
+      {!loaded && error ? (
         <p role="alert" className="text-xs text-[var(--color-text-danger)] mt-2">
           {error}
         </p>

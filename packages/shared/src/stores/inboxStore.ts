@@ -58,7 +58,8 @@ export const useInboxStore = create<InboxState>()(
       load: () => {
         // A caller that awaits load() then markAllSeen() must see the running request's items.
         if (get().loading && inFlight) return inFlight;
-        set({ loading: true });
+        // Clear the last failure so a retry shows only its pending state.
+        set({ loading: true, error: null });
         const request = (async () => {
           try {
             const items = await api.get<InboxItem[]>(`/notifications/history?limit=${INBOX_LIMIT}`);

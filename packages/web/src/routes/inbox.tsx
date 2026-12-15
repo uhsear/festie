@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useFestivalStore } from '@festie/shared/stores/festivalStore';
 import { useInboxStore, isInboxItemUnread, INBOX_SAVED_NOTICE, type InboxItem } from '@festie/shared/stores/inboxStore';
 import { INBOX_COPY, inboxRowLabel } from '@festie/shared/constants/inboxCopy';
-import { timeAgo } from '@festie/shared/utils';
+import { NOTIFICATION_SETTINGS_LABEL, timeAgo } from '@festie/shared/utils';
 import { openInboxItem } from '../lib/pushTargetPath';
 import ArtistName from '../components/features/ArtistName';
 import EmptyState from '../components/ui/EmptyState';
@@ -87,6 +87,7 @@ export default function InboxView() {
           ghostRow="inbox"
           title={INBOX_COPY.emptyTitle}
           description={INBOX_COPY.emptyBody}
+          cta={{ label: NOTIFICATION_SETTINGS_LABEL, onClick: () => void navigate({ to: '/account' }) }}
         />
       )}
 

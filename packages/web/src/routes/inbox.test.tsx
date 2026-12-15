@@ -105,6 +105,13 @@ describe('InboxView', () => {
     expect(screen.getByText(/show up here/)).toBeTruthy();
   });
 
+  it('offers a way to the notification settings from the empty state', () => {
+    setState({ items: [] });
+    render(<InboxView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Notification settings' }));
+    expect(navigate).toHaveBeenCalledWith({ to: '/account' });
+  });
+
   it('shows the error with retry when there are no items', () => {
     setState({ items: [], error: 'x' });
     render(<InboxView />);

@@ -18,6 +18,16 @@ describe('inboxStore', () => {
     mockApi.post.mockReset();
   });
 
+  it('clears the last error when a retry starts, so no error shows beside the loading state', async () => {
+    useInboxStore.setState({ error: 'boom' });
+    let release!: (v: InboxItem[]) => void;
+    mockApi.get.mockReturnValue(new Promise<InboxItem[]>((r) => (release = r)));
+    const pending = useInboxStore.getState().load();
+    expect(useInboxStore.getState()).toMatchObject({ loading: true, error: null });
+    release([]);
+    await pending;
+  });
+
   it('first load marks everything seen', async () => {
     mockApi.get.mockResolvedValue([item('b', '2026-01-02T00:00:00Z'), item('a', '2026-01-01T00:00:00Z')]);
     await useInboxStore.getState().load();

@@ -43,6 +43,18 @@ export function visibleNotificationRows(): NotificationTypeRow[] {
   return NOTIFICATION_TYPE_ROWS.filter((r) => r.live);
 }
 
+/** Matches DND_EXEMPT_TYPES in lib/notifications/send.ts: SOS and crew nudges still come through. */
+const QUIET_EXCEPTIONS = 'except SOS and nudges from your crew';
+
+/** The quiet-hours hint both platforms show. `window` is the formatted time range, `zone` an optional city. */
+export function quietHoursHint(window?: string | null, zone?: string | null): string {
+  if (!window) return `Mutes alerts during your chosen window, ${QUIET_EXCEPTIONS}`;
+  return `Mutes alerts ${window}${zone ? ` (${zone} time)` : ''}, ${QUIET_EXCEPTIONS}`;
+}
+
+/** Label for the action that leads from the inbox to the notification settings. */
+export const NOTIFICATION_SETTINGS_LABEL = 'Notification settings';
+
 export const QUIET_HOURS_PRESETS: readonly { id: string; label: string; start: string; end: string }[] = [
   { id: 'nights', label: 'Nights', start: '23:00', end: '08:00' },
   { id: 'festival', label: 'Festival nights', start: '04:00', end: '11:00' },

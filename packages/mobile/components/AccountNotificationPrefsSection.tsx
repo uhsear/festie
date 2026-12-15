@@ -16,6 +16,7 @@ import {
   formatTime,
   isValidQuietWindow,
   mustSeeOptionLabel,
+  quietHoursHint,
   timeZoneCity,
   visibleNotificationRows,
   type NotificationBoolKey,
@@ -28,6 +29,7 @@ import Button from './Button';
 import { formatQuietHours } from '../lib/accountFormat';
 import { mutedPrefKeys } from '../lib/notificationChannels';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+import { useAnnounce } from '../hooks/useAnnounce';
 import { useHaptics } from '../hooks/useHaptics';
 import SectionLabel from './SectionLabel';
 
@@ -77,6 +79,7 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
   const haptics = useHaptics();
   const prefs = useNotificationPrefsStore((s) => s.prefs);
   const { festival, subs, error, setTopic } = useNotificationTopics();
+  useAnnounce(festival && subs === null && error ? "Couldn't load festival settings." : null);
 
   if (!festival) return null;
 
@@ -128,7 +131,6 @@ function FestivalTopicsRows({ onRetry }: { onRetry: () => void }) {
                 <AppSwitch
                   value={!globalOff && subs[r.key]}
                   disabled={globalOff}
-                  accessibilityHint={globalOff ? TOPIC_OFF_HINT : undefined}
                   onValueChange={(v) => onTopic(r.key, v)}
                   accessibilityLabel={`${r.title} for ${festival.name}`}
                   accessibilityState={{ disabled: globalOff, checked: !globalOff && subs[r.key] }}
@@ -149,7 +151,6 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
   const user = useAuthStore((s) => s.user);
   const prefs = useNotificationPrefsStore((s) => s.prefs);
   const loaded = useNotificationPrefsStore((s) => s.loaded);
-  const isLoading = useNotificationPrefsStore((s) => s.isLoading);
   const storeError = useNotificationPrefsStore((s) => s.error);
   const loadPrefs = useNotificationPrefsStore((s) => s.loadPrefs);
   const updatePrefs = useNotificationPrefsStore((s) => s.updatePrefs);
@@ -192,14 +193,14 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
     }
   }, [prefs.dndStart, prefs.dndEnd]);
 
+  useAnnounce(!loaded ? storeError : null);
+  useAnnounce(prefs.dndStart && startText !== '' && startText === endText ? "Start and end can't be the same." : null);
+
   if (!user) return null;
 
   const quietOn = !!prefs.dndStart;
   const quietCaption = formatQuietHours(prefs.dndStart, prefs.dndEnd);
-  const quietHint =
-    quietOn && quietCaption
-      ? `Mutes everything except SOS ${quietCaption}${prefs.dndTimeZone ? ` (${timeZoneCity(prefs.dndTimeZone)} time)` : ''}`
-      : 'Mutes notifications during your chosen window, except SOS';
+  const quietHint = quietHoursHint(quietOn ? quietCaption : null, quietOn && prefs.dndTimeZone ? timeZoneCity(prefs.dndTimeZone) : null);
   const set = (patch: Parameters<typeof updatePrefs>[0]) => {
     haptics.select();
     updatePrefs(patch).catch(() => {
@@ -216,7 +217,8 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
 
   // Until the first load resolves, the switches would show defaults (all on)
   // which is a quiet lie — render a skeleton instead so toggles reflect truth.
-  const showSkeleton = !loaded && isLoading;
+  // A failure leaves loaded false too, so the skeleton waits on the error, not on isLoading's first flip.
+  const showSkeleton = !loaded && !storeError;
   // The server's values never arrived, so default switches would show settings the user never chose.
   const loadFailed = !loaded && !!storeError;
 
@@ -236,7 +238,6 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
           value={value}
           onValueChange={(v) => set({ [r.key]: v })}
           accessibilityLabel={r.label}
-          accessibilityHint={r.hint}
           accessibilityState={{ checked: value }}
         />
       </View>
@@ -277,6 +278,8 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
   }
 
   const rows = visibleNotificationRows();
+  // SOS is a push, so the promise only holds while push is on.
+  const sosStatus = pushOn ? 'Always on' : 'Needs push notifications';
 
   return (
     <>
@@ -301,12 +304,12 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
       {pushOn ? null : <Text style={styles.groupCaption}>Turn on push notifications above to get these.</Text>}
       <View style={styles.card}>
         {rows.filter((r) => !r.onDevice).map(renderRow)}
-        <View style={styles.row} accessible accessibilityLabel="SOS from your crew: always on">
+        <View style={styles.row} accessible accessibilityLabel={`SOS from your crew: ${sosStatus.toLowerCase()}`}>
           <View style={styles.rowIcon}>
             <Ionicons name="alert-circle" size={t.iconSize.action} color={t.colors.accent.coral} />
           </View>
           <Text style={styles.rowTitle}>SOS from your crew</Text>
-          <Text style={styles.alwaysOn}>Always on</Text>
+          <Text style={styles.alwaysOn}>{sosStatus}</Text>
         </View>
 
         <View style={styles.row}>
@@ -327,7 +330,6 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
               )
             }
             accessibilityLabel="Quiet hours"
-            accessibilityHint={quietHint}
             accessibilityState={{ checked: quietOn }}
           />
         </View>
@@ -394,12 +396,6 @@ export default function AccountNotificationPrefsSection({ pushOn = true }: { pus
           </AppPressable>
         ) : null}
 
-        {storeError ? (
-          <View style={styles.errorRow} accessibilityLiveRegion="polite">
-            <Ionicons name="alert-circle-outline" size={t.iconSize.compact} color={t.colors.text.danger} style={styles.errorIcon} />
-            <Text style={styles.errorText}>{storeError}</Text>
-          </View>
-        ) : null}
       </View>
       <FestivalTopicsRows key={topicsAttempt} onRetry={() => setTopicsAttempt((n) => n + 1)} />
     </>

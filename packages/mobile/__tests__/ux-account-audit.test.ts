@@ -17,7 +17,9 @@ describe('error mapping', () => {
   it('delete-account and notification toggles map errors instead of printing err.message', () => {
     expect(read('components/AccountDangerSection.tsx')).toContain('mapErrorToUserMessage(err, ACCOUNT_COPY.deleteFailed)');
     const n = read('components/AccountNotificationsSection.tsx');
-    expect(n).toContain("mapErrorToUserMessage(err, \"Couldn't update notifications. Try again.\")");
+    // The hook maps the failure into `error`, which the section shows inline; a toast would repeat it.
+    expect(read('hooks/useMobilePush.ts')).toContain("Couldn't enable notifications. Try again.");
+    expect(n).toContain('{error}');
     expect(n).not.toContain('err.message');
   });
 });
