@@ -107,6 +107,14 @@ describe('PromptDialog', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('disables Cancel and ignores Escape when busy', async () => {
+    const onOpenChange = vi.fn();
+    render(<PromptDialog {...defaultProps} onOpenChange={onOpenChange} busy defaultValue="test" />);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await userEvent.setup().keyboard('{Escape}');
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it('disables input and confirm when busy', () => {
     render(
       <PromptDialog {...defaultProps} busy defaultValue="test" />,

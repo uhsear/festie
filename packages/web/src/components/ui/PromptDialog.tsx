@@ -74,7 +74,7 @@ export default function PromptDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description}>
+    <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description} closeDisabled={busy}>
       <form onSubmit={submit} className="space-y-3" {...(busy ? { 'aria-busy': true } : {})}>
         <div className="flex gap-2">
           <input
@@ -107,7 +107,7 @@ export default function PromptDialog({
         )}
         <div className="flex gap-2">
           <RadixDialog.Close asChild>
-            <Button variant="secondary" type="button" className="flex-1 min-h-11">
+            <Button variant="secondary" type="button" className="flex-1 min-h-11" disabled={busy}>
               {cancelLabel}
             </Button>
           </RadixDialog.Close>
