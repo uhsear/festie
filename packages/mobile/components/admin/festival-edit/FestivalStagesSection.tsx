@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, type HostInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput, HexColorField } from '..';
@@ -14,6 +14,8 @@ function stageIsPinned(s: StageRow): boolean {
 
 interface FestivalStagesSectionProps {
   addStage: () => void;
+  /** Ref callback factory: registers a block so an issue row can scroll to it. */
+  blockRef: (key: string) => (el: HostInstance | null) => void;
   editingId: string | null;
   fieldIssuesOf: (keys: string[], fields: string[]) => string | null;
   form: FormState;
@@ -26,6 +28,7 @@ interface FestivalStagesSectionProps {
 
 export default function FestivalStagesSection({
   addStage,
+  blockRef,
   editingId,
   fieldIssuesOf,
   form,
@@ -47,6 +50,8 @@ export default function FestivalStagesSection({
           form.stages.map((stage, stageIndex) => (
             <View
               key={stage.id}
+              ref={blockRef(`stage:${stage.id}`)}
+              collapsable={false}
               style={[styles.stageBlock, stageKeys(stage, stageIndex).some((k) => issuesByKey.has(k)) && styles.blockError]}
             >
               <View style={styles.stageHeader}>
@@ -64,6 +69,7 @@ export default function FestivalStagesSection({
               </View>
               <LabeledTextInput
                 label="Name"
+                accessibilityLabel={`Name for stage ${stageIndex + 1}${stage.name.trim() ? `: ${stage.name.trim()}` : ''}`}
                 value={stage.name}
                 onChangeText={(v) => setStageField(stage.id, 'name', v)}
                 placeholder="Main Stage"
@@ -72,6 +78,7 @@ export default function FestivalStagesSection({
               />
               <HexColorField
                 label="Color"
+                accessibilityLabel={`Color for ${stage.name.trim() || `stage ${stageIndex + 1}`}`}
                 value={stage.color}
                 onChangeText={(v) => setStageField(stage.id, 'color', v)}
               />

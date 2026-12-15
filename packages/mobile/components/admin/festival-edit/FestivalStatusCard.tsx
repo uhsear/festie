@@ -8,6 +8,12 @@ import { useStyles } from './styles';
 
 const CHECK_PREFIX = { done: 'Done', todo: 'To do', warn: 'Warning' } as const;
 
+const TOOLS = [
+  { label: 'Import lineup', pathname: '/admin/lineup-import', withId: true },
+  { label: 'Preview', pathname: '/admin/festival-preview', withId: true },
+  { label: 'Artists', pathname: '/admin/artists', withId: false },
+] as const;
+
 interface FestivalStatusCardProps {
   canPublish: boolean;
   checklist: ChecklistItem[];
@@ -104,6 +110,28 @@ export default function FestivalStatusCard({
           </TouchableOpacity>
           {publishHint ? <Text style={styles.emptyHint}>{publishHint}</Text> : null}
         </>
+      ) : null}
+      {/* Always available, draft or published: the checklist's Import lineup button disappears once sets are done. */}
+      {editingId ? (
+        <View style={{ gap: t.spacing[2] }}>
+          <Text style={styles.checklistTitle} accessibilityRole="header">
+            Tools
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[2] }}>
+            {TOOLS.map((tool) => (
+              <TouchableOpacity
+                key={tool.label}
+                onPress={() => router.push({ pathname: tool.pathname, params: tool.withId ? { id: editingId } : {} })}
+                style={styles.locationBtn}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={tool.label}
+              >
+                <Text style={styles.locationBtnText}>{tool.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
       ) : null}
     </View>
   );

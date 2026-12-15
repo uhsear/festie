@@ -36,6 +36,8 @@ import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import SectionLabel from '../../components/SectionLabel';
 import { useNoticeScroll } from '../../components/admin';
+import { FieldError } from '../../components/admin/AdminFields';
+import Button from '../../components/Button';
 
 /**
  * Admin Audit Log — filtered, cursor-paginated view of GET /admin/audit.
@@ -316,13 +318,19 @@ export default function AdminAuditScreen() {
         }
       >
       <View style={styles.searchBox}>
-        <FilterInput
-          label="Search the audit log"
-          value={draft}
-          onChangeText={setDraft}
-          placeholder="actor:sam action:festival.*"
-          onSubmitEditing={applySearch}
-        />
+        <View style={styles.searchRow}>
+          <View style={styles.searchField}>
+            <FilterInput
+              label="Search the audit log"
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="actor:sam action:festival.*"
+              onSubmitEditing={applySearch}
+            />
+          </View>
+          <Button label="Apply" size="sm" variant="secondary" onPress={applySearch} accessibilityHint="Searches the audit log with the text in the box" />
+        </View>
+        {draft.trim() !== applied ? <Text style={styles.rowHint}>Not applied yet. Tap Apply or Search on the keyboard.</Text> : null}
         {exportNotice ? (
           <Text
             style={exportNotice.error ? styles.searchError : styles.rowHint}
@@ -333,9 +341,7 @@ export default function AdminAuditScreen() {
           </Text>
         ) : null}
         {submitErrors.map((message) => (
-          <Text key={message} style={styles.searchError} accessibilityLiveRegion="polite">
-            {message}
-          </Text>
+          <FieldError key={message} message={message} />
         ))}
         {parsed.tokens.length === 0 ? (
           <Text style={styles.rowHint}>Try: actor:sam · user:alex · action:festival.* · after:2026-10-01</Text>
@@ -582,12 +588,9 @@ function FilterInput({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         accessibilityLabel={label}
+        accessibilityHint={error ?? undefined}
       />
-      {error ? (
-        <Text style={styles.error} accessibilityLiveRegion="polite">
-          {error}
-        </Text>
-      ) : null}
+      {error ? <FieldError message={error} /> : null}
     </View>
   );
 }
@@ -616,10 +619,6 @@ const useFilterStyles = makeStyles((t) => ({
   },
   inputError: {
     borderColor: t.colors.accent.coral,
-  },
-  error: {
-    ...typeStyle('caption'),
-    color: t.colors.text.danger,
   },
 }));
 
@@ -685,6 +684,14 @@ const useStyles = makeStyles((t) => ({
   },
   scopeLabelActive: {
     color: t.colors.accent.aqua,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: t.spacing[2],
+  },
+  searchField: {
+    flex: 1,
   },
   searchBox: {
     paddingBottom: t.spacing[3],

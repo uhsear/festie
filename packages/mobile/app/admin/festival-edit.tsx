@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, View, Text, ScrollView, TouchableOpacity, type ScrollViewInstance } from 'react-native';
+import { AccessibilityInfo, Alert, findNodeHandle, View, Text, ScrollView, TouchableOpacity, type HostInstance, type ScrollViewInstance } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -272,8 +272,10 @@ export default function FestivalEditScreen() {
   };
 
   // ── Load (edit only) ──────────────────────────────────────────────────────
-  const load = useCallback(async () => {
-    if (!editingId) return;
+  // True once a load has filled the form: a later failed reload keeps the form instead of replacing it.
+  const hasLoaded = useRef(false);
+  const load = useCallback(async (): Promise<boolean> => {
+    if (!editingId) return true;
     setLoadError(false);
     try {
       const full = (await fetchAdminFestival(editingId)) as unknown as FestivalDetail;
@@ -330,9 +332,10 @@ export default function FestivalEditScreen() {
       artistOrigins.current = {};
       // Long lineups scroll forever: open only a single day, the admin opens the rest.
       setExpandedDays(new Set(days.length === 1 ? [days[0]!.id] : []));
+      hasLoaded.current = true;
     } catch {
-      setLoadError(true);
-      return;
+      if (!hasLoaded.current) setLoadError(true);
+      return false;
     }
     try {
       setEngagement(await getSetEngagement(editingId));
@@ -340,6 +343,7 @@ export default function FestivalEditScreen() {
     } catch {
       setEngagementError(true);
     }
+    return true;
   }, [editingId]);
 
   useEffect(() => {
@@ -487,12 +491,15 @@ export default function FestivalEditScreen() {
 
   const artistInputs = (dayId: string, s: SetRow, artistError: string | null) => {
     const names = artistDrafts[`${dayId}:${s.id}`] ?? artistNamesOf(s);
+    const day = form.days.find((d) => d.id === dayId);
+    const setName = s.artist.trim() || `set ${(day?.sets.findIndex((x) => x.id === s.id) ?? 0) + 1} of ${day?.label.trim() || 'this day'}`;
     return (
       <>
         {names.map((name, i) => (
           <View key={i}>
             <LabeledTextInput
               label={i === 0 ? 'Artist' : `B2B artist ${i + 1}`}
+              accessibilityLabel={i === 0 ? `Artist for ${setName}` : `B2B artist ${i + 1} for ${setName}`}
               value={name}
               onChangeText={(v) => editArtistNames(dayId, s, names.map((n, j) => (j === i ? v : n)))}
               placeholder="Artist name"
@@ -529,7 +536,7 @@ export default function FestivalEditScreen() {
             style={styles.addBtn}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel="Add B2B artist"
+            accessibilityLabel={`Add B2B artist to ${setName}`}
           >
             <Ionicons name="add" size={t.iconSize.md} color={t.colors.accent.aqua} />
             <Text style={styles.addBtnText}>Add B2B artist</Text>
@@ -663,8 +670,12 @@ export default function FestivalEditScreen() {
         return;
       }
       setTouched(false);
-      await load();
-      setBanner({ text: `Saved ${plural(savedChanges)}.` });
+      const refreshed = await load();
+      setBanner(
+        refreshed
+          ? { text: `Saved ${plural(savedChanges)}.` }
+          : { text: `Saved ${plural(savedChanges)}. Couldn't refresh the form. Close and reopen it before you edit again.`, error: true },
+      );
     } catch (err: unknown) {
       const summary = removalFromError(err);
       if (summary) {
@@ -699,8 +710,12 @@ export default function FestivalEditScreen() {
     setFormError(null);
     try {
       await publishFestival(editingId);
-      await load();
-      setBanner({ text: `${form.name} is live.` });
+      const refreshed = await load();
+      setBanner(
+        refreshed
+          ? { text: `${form.name} is live.` }
+          : { text: `${form.name} is live. Couldn't refresh the form. Close and reopen it to see the new status.`, error: true },
+      );
     } catch (err: unknown) {
       const blocked = checklistFromError(err);
       if (blocked) setChecklist(blocked);
@@ -771,10 +786,49 @@ export default function FestivalEditScreen() {
       ? 'No changes'
       : `Save ${plural(changes.total)}`;
 
-  // Tapping a line in the "Fix these" card opens the day it points at.
-  const openIssueDay = (issue: FestivalIssue) => {
-    const day = issue.target.dayIndex === undefined ? undefined : form.days[issue.target.dayIndex];
+  // Blocks (stage, day, set) register here so an issue row can scroll to the one it names.
+  const blockViews = useRef(new Map<string, HostInstance>());
+  const blockRef = (key: string) => (el: HostInstance | null) => {
+    if (el) blockViews.current.set(key, el);
+    else blockViews.current.delete(key);
+  };
+  const scrollToBlock = (key: string | null) => {
+    const scroll = scrollRef.current;
+    if (!scroll) return;
+    const view = key ? blockViews.current.get(key) : undefined;
+    const inner = scroll.getInnerViewRef();
+    if (!view || !inner) {
+      scroll.scrollTo({ y: 0, animated: false });
+      return;
+    }
+    view.measureLayout(
+      inner,
+      (_x, y) => {
+        scroll.scrollTo({ y: Math.max(0, y - t.spacing[3]), animated: false });
+        const handle = findNodeHandle(view);
+        if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
+      },
+      () => scroll.scrollTo({ y: 0, animated: false }),
+    );
+  };
+
+  // Tapping a line in the "Fix these" card opens the day it points at, scrolls to the block and moves screen-reader focus there.
+  const openIssue = (issue: FestivalIssue) => {
+    const { kind, dayIndex, setIndex, setId, stageId, stageIndex } = issue.target;
+    const day = dayIndex === undefined ? undefined : form.days[dayIndex];
     if (day) setExpandedDays((prev) => new Set(prev).add(day.id));
+    let key: string | null = null;
+    if (kind === 'set') {
+      const id = setId ?? (day && setIndex !== undefined ? day.sets[setIndex]?.id : undefined);
+      key = id ? `set:${id}` : day ? `day:${day.id}` : null;
+    } else if (kind === 'day') {
+      key = day ? `day:${day.id}` : null;
+    } else if (kind === 'stage') {
+      const id = stageId ?? (stageIndex !== undefined ? form.stages[stageIndex]?.id : undefined);
+      key = id ? `stage:${id}` : null;
+    }
+    // Two frames: a day that was collapsed has to mount its blocks before they can be measured.
+    requestAnimationFrame(() => requestAnimationFrame(() => scrollToBlock(key)));
   };
 
   // Non-admins never reach the editor (AuthGate also blocks the route).
@@ -858,6 +912,7 @@ export default function FestivalEditScreen() {
           {/* Stages */}
           <FestivalStagesSection
             addStage={addStage}
+            blockRef={blockRef}
             editingId={editingId}
             fieldIssuesOf={fieldIssuesOf}
             form={form}
@@ -875,6 +930,7 @@ export default function FestivalEditScreen() {
             addDay={addDay}
             addSet={addSet}
             artistInputs={artistInputs}
+            blockRef={blockRef}
             changes={changes}
             engagement={engagement}
             engagementError={engagementError}
@@ -902,7 +958,7 @@ export default function FestivalEditScreen() {
               {issues.map((issue, i) => (
                 <TouchableOpacity
                   key={`${issue.code}-${i}`}
-                  onPress={() => openIssueDay(issue)}
+                  onPress={() => openIssue(issue)}
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityLabel={issue.message}
