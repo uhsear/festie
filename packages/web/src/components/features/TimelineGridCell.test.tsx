@@ -281,6 +281,14 @@ describe('TimelineGridCell keyboard', () => {
   });
 });
 
+describe('TimelineGridCell touch screens', () => {
+  it('removes the tile pick buttons from view and the accessibility tree on a coarse pointer', () => {
+    const cell = renderCell('touch', 0, 4, null, { canPick: true });
+    // Tailwind arbitrary variant: display:none under (pointer:coarse), which also drops the buttons from the a11y tree.
+    expect(cell.querySelector('.tl-pick-row')!.className).toContain('[@media(pointer:coarse)]:hidden');
+  });
+});
+
 describe('TimelineGridCell badge layout', () => {
   const clash: ClashMark = { segments: [{ from: 0, to: 1 }], withIds: ['b'], overlapMin: 50, text: 'Clashes with B' };
   const crew: GridCrewAvatars = {
