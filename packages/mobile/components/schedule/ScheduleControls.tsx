@@ -1,10 +1,10 @@
 import {
   View,
   Text,
-  TouchableOpacity,
   TextInput,
   ActivityIndicator,
 } from 'react-native';
+import AppPressable from '../AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import SpotifyAttribution from '../SpotifyAttribution';
@@ -154,7 +154,7 @@ export default function ScheduleControls({
           scroll axes, so narrow phones need this compact manual action after
           the header sheds secondary icons to preserve the festival title. */}
       {width < 400 && timeline ? (
-        <TouchableOpacity
+        <AppPressable
           style={styles.compactRefreshButton}
           onPress={handleRefresh}
           disabled={isLoading}
@@ -169,7 +169,7 @@ export default function ScheduleControls({
           ) : (
             <Ionicons name="refresh" size={t.iconSize.action} color={t.colors.accent.aqua} />
           )}
-        </TouchableOpacity>
+        </AppPressable>
       ) : null}
       {/* In Cards the phase shortcuts and the offline chip wrap with the status chips, so a chip
           that does not fit beside them drops to the next line whole instead of being clipped. */}
@@ -243,14 +243,14 @@ export default function ScheduleControls({
         returnKeyType="search"
       />
       {searchQuery.length > 0 ? (
-        <TouchableOpacity
+        <AppPressable
           onPress={() => setSearchQuery('')}
           accessibilityRole="button"
           accessibilityLabel="Clear search"
           hitSlop={13}
         >
           <Ionicons name="close-circle" size={t.iconSize.action} color={t.colors.text.muted} />
-        </TouchableOpacity>
+        </AppPressable>
       ) : null}
     </View>
   ) : null}
@@ -276,7 +276,7 @@ export default function ScheduleControls({
             // outlined/tinted secondary variant (aqua border + aqua text on
             // transparent bg) so two solid aqua fills never appear together.
             // With no picks it is muted and inert so it can never blank the lineup.
-            <TouchableOpacity
+            <AppPressable
               style={[
                 styles.filterChip,
                 !canFilterMine && styles.filterChipMuted,
@@ -303,11 +303,11 @@ export default function ScheduleControls({
               >
                 {canFilterMine ? COPY.schedule.myPicks : COPY.schedule.pickFirst}
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           ) : null}
           {stages.length > 1 ? (
             <>
-              <TouchableOpacity
+              <AppPressable
                 style={styles.stageChip}
                 onPress={() => {
                   haptics.select();
@@ -325,14 +325,14 @@ export default function ScheduleControls({
                 >
                   {COPY.schedule.allStages}
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
               {stages.map((st) => {
                 const on = activeStages.includes(st.id);
                 // Stage dots keep their data-driven identity color (matching the
                 // timeline columns) — the accent rule governs UI accents, not the
                 // stage palette.
                 return (
-                  <TouchableOpacity
+                  <AppPressable
                     key={st.id}
                     style={styles.stageChip}
                     onPress={() => {
@@ -352,14 +352,14 @@ export default function ScheduleControls({
                     >
                       {st.name}
                     </Text>
-                  </TouchableOpacity>
+                  </AppPressable>
                 );
               })}
             </>
           ) : null}
           {genreChips.length > 0 ? (
             <View style={styles.genreGroup} accessibilityRole="toolbar" accessibilityLabel={DISCOVER_COPY.genres.groupA11y}>
-              <TouchableOpacity
+              <AppPressable
                 style={[styles.filterChip, !genreFilterActive && styles.filterChipActiveTinted]}
                 onPress={() => {
                   haptics.select();
@@ -377,11 +377,11 @@ export default function ScheduleControls({
                 >
                   {DISCOVER_COPY.genres.clear}
                 </Text>
-              </TouchableOpacity>
+              </AppPressable>
               {genreChips.map((g) => {
                 const on = activeGenres.some((a) => a.toLocaleLowerCase() === g.toLocaleLowerCase());
                 return (
-                  <TouchableOpacity
+                  <AppPressable
                     key={g}
                     style={[styles.filterChip, on && styles.filterChipActiveTinted]}
                     onPress={() => {
@@ -400,7 +400,7 @@ export default function ScheduleControls({
                     >
                       {genreChipLabel(g)}
                     </Text>
-                  </TouchableOpacity>
+                  </AppPressable>
                 );
               })}
               {genreAttribution ? <SpotifyAttribution href={genreAttribution.href} /> : null}
@@ -418,7 +418,7 @@ export default function ScheduleControls({
               const shown = !hiddenDays.includes(day.index);
               const onlyShown = shown && visibleDays.length === 1;
               return (
-                <TouchableOpacity
+                <AppPressable
                   key={day.index}
                   style={[styles.filterChip, shown && styles.filterChipActiveTinted]}
                   onPress={() => {
@@ -438,7 +438,7 @@ export default function ScheduleControls({
                   >
                     {day.label ?? day.date}
                   </Text>
-                </TouchableOpacity>
+                </AppPressable>
               );
             })}
           </FadeScrollRow>
