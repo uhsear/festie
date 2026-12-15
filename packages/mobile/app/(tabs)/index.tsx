@@ -2,7 +2,6 @@ import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   FlatList,
   RefreshControl,
   BackHandler,
@@ -26,6 +25,7 @@ import {
   selectMyPicks,
   followTodayOnResume,
 } from '@festie/shared/stores';
+import AppPressable from '../../components/AppPressable';
 import { useOfflineMapStatus } from '../../hooks/useOfflineDownload';
 import { usePicks, useCanPick, useFestival, usePickClear, useInterestClear, useFestivalReady, useViewAs } from '@festie/shared/hooks';
 import { COPY, DISCOVER_COPY } from '@festie/shared/constants';
@@ -547,7 +547,7 @@ export default function TimelineScreen() {
       if (item.kind === 'earlier') {
         const label = COPY.scheduleLabels.earlierTodayA11y(item.count, earlierOpen);
         return (
-          <TouchableOpacity
+          <AppPressable
             style={styles.earlierRow}
             onPress={() => {
               haptics.select();
@@ -562,7 +562,7 @@ export default function TimelineScreen() {
               {COPY.scheduleLabels.earlierToday(item.count)}
             </Text>
             <Ionicons name={earlierOpen ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.secondary} />
-          </TouchableOpacity>
+          </AppPressable>
         );
       }
       if (item.kind === 'entry') {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, FlatList, RefreshControl, Share } from 'react-native';
+import { View, Text, FlatList, RefreshControl, Share } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,6 +22,7 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import Button from '../../components/Button';
+import TextField from '../../components/TextField';
 import { ConfirmDialog, UserPicker, useNoticeScroll, useReauthPrompt } from '../../components/admin';
 import NoticeBanner from '../../components/admin/NoticeBanner';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
@@ -80,7 +81,6 @@ export default function AdminCrewsScreen() {
 
   const { q: initialSearch } = useLocalSearchParams<{ q?: string }>();
   const [search, setSearch] = useState(initialSearch ?? '');
-  const [searchFocused, setSearchFocused] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [membersByCrew, setMembersByCrew] = useState<Record<string, AdminCrewMember[]>>({});
   const [membersLoading, setMembersLoading] = useState<Record<string, boolean>>({});
@@ -330,16 +330,14 @@ export default function AdminCrewsScreen() {
           <View style={styles.headerBlock}>
             <SectionLabel>Crews ({filteredCrews.length})</SectionLabel>
 
-            <TextInput
-              style={[styles.search, searchFocused && styles.searchFocused]}
+            <TextField
+              style={styles.search}
               value={search}
               onChangeText={setSearch}
               placeholder="Search by crew, creator, festival or invite code…"
               placeholderTextColor={t.colors.text.placeholder}
               autoCapitalize="none"
               autoCorrect={false}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
               accessibilityLabel="Search crews by name, creator, festival or invite code"
             />
           </View>
@@ -523,10 +521,7 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[3],
     minHeight: 48,
-  },
-  searchFocused: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
+    marginBottom: 0,
   },
   // Crew card -------------------------------------------------------------
   crewCard: {
