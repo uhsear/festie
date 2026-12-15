@@ -18,6 +18,7 @@ const ui = vi.hoisted(() => {
     failedSync: [] as FailedItem[],
     offlineMode: false,
     setPendingSync: vi.fn(),
+    showToast: vi.fn(),
     setOfflineMode: (offline: boolean) => {
       state.offlineMode = offline;
     },
@@ -39,6 +40,7 @@ vi.mock('@festie/shared/stores/uiStore', () => {
 
 // Import AFTER mocks are set up
 import { MAX_RETRIES, MAX_EDGE_RETRIES, OFFLINE_QUEUE_KEY, OFFLINE_QUEUE_CORRUPT_KEY } from '@festie/shared/services';
+import { ApiClientError } from '@festie/shared/services/apiError';
 import { useOfflineQueue, clearOfflineQueue } from './useOfflineQueue';
 
 const LS_KEY = 'festie-offline-queue';
@@ -77,6 +79,7 @@ beforeEach(() => {
   localStorage.removeItem(FAILED_KEY);
   ui.failedSync = [];
   ui.offlineMode = false;
+  ui.showToast.mockClear();
   makeIDBUnavailable();
   vi.clearAllMocks();
 });
@@ -340,6 +343,42 @@ describe('useOfflineQueue — localStorage fallback', () => {
     // Entry must be removed even though it failed permanently
     const queueAfter = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
     expect(queueAfter).toHaveLength(0);
+  });
+
+  it('drops an archived-festival 409 without failedSync and shows one notice per festival', async () => {
+    const { result } = renderHook(() => useOfflineQueue());
+    await act(async () => {
+      await result.current.queueMutation({ clientId: 'arch-1', type: 'api', url: '/festivals/f1/a', method: 'POST', body: {} });
+      await result.current.queueMutation({ clientId: 'arch-2', type: 'api', url: '/festivals/f1/b', method: 'POST', body: {} });
+      await result.current.queueMutation({ clientId: 'arch-3', type: 'api', url: '/festivals/f2/c', method: 'POST', body: {} });
+    });
+    const apiFn = vi.fn().mockRejectedValue(new ApiClientError('Archived', 409, 'FESTIVAL_ARCHIVED'));
+
+    await act(async () => {
+      await result.current.processQueue(apiFn);
+    });
+
+    expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toHaveLength(0);
+    expect(ui.failedSync).toHaveLength(0);
+    expect(ui.showToast.mock.calls.map((c) => c[0])).toEqual([
+      'This festival is archived. 2 changes made offline were not saved.',
+      'This festival is archived. 1 change made offline was not saved.',
+    ]);
+  });
+
+  it('keeps a non-archived 409 in failedSync with no archived notice', async () => {
+    const { result } = renderHook(() => useOfflineQueue());
+    await act(async () => {
+      await result.current.queueMutation({ clientId: 'conf-1', type: 'api', url: '/festivals/f1/a', method: 'POST', body: {} });
+    });
+    const apiFn = vi.fn().mockRejectedValue(new ApiClientError('Conflict', 409));
+
+    await act(async () => {
+      await result.current.processQueue(apiFn);
+    });
+
+    expect(ui.failedSync).toHaveLength(1);
+    expect(ui.showToast).not.toHaveBeenCalled();
   });
 
   it('upserts by clientId — repeated queues of the same clientId collapse to one entry', async () => {

@@ -43,7 +43,9 @@ import {
   rewriteChildUrl,
   type QueuedMutation,
 } from '../offlineQueue';
+import { ApiClientError as RealApiClientError } from '../apiError';
 import { useUIStore } from '../../stores/uiStore';
+import { useFestivalDataStore } from '../../stores/festivalDataStore';
 import { useCrewStore } from '../../stores/crewStore';
 import { getStorage, configureStorage } from '../../platform/storage';
 
@@ -271,6 +273,51 @@ describe('offlineQueue', () => {
 
       expect(readPersisted()).toHaveLength(0);
       expect(useUIStore.getState().failedSync).toHaveLength(1);
+    });
+
+    describe('archived festival', () => {
+      const archived = (festivalId?: string) =>
+        new RealApiClientError('Archived', 409, 'FESTIVAL_ARCHIVED', undefined, undefined, festivalId ? { festivalId } : undefined);
+
+      beforeEach(() => {
+        useUIStore.setState({ toasts: [] });
+        useFestivalDataStore.setState({
+          festivals: [{ id: 'f1', name: 'Alpha Fest' }] as never,
+          archivedFestivals: [{ id: 'f2', name: 'Beta Fest' }] as never,
+        });
+      });
+
+      it('drops archived 409s without failedSync and shows one notice per festival', async () => {
+        const t = Date.now();
+        seed([
+          makeMutation({ clientId: 'a', createdAt: t + 1, url: '/festivals/f1/x' }),
+          makeMutation({ clientId: 'b', createdAt: t + 2, url: '/festivals/f2/x' }),
+          makeMutation({ clientId: 'c', createdAt: t + 3, url: '/festivals/f1/y' }),
+          makeMutation({ clientId: 'd', createdAt: t + 4, url: '/other', body: {} }),
+        ]);
+        vi.mocked(api.put).mockRejectedValue(archived());
+        vi.mocked(api.put).mockRejectedValueOnce(archived('f1'));
+
+        await drainQueue();
+
+        expect(readPersisted()).toHaveLength(0);
+        expect(useUIStore.getState().failedSync).toHaveLength(0);
+        expect(useUIStore.getState().toasts.map((x) => [x.message, x.kind])).toEqual([
+          ['Alpha Fest is archived. 2 changes made offline were not saved.', 'warning'],
+          ['Beta Fest is archived. 1 change made offline was not saved.', 'warning'],
+          ['This festival is archived. 1 change made offline was not saved.', 'warning'],
+        ]);
+      });
+
+      it('keeps a non-archived 409 in failedSync with no notice', async () => {
+        seed([makeMutation({ clientId: 'a' })]);
+        vi.mocked(api.put).mockRejectedValue(new RealApiClientError('Conflict', 409));
+
+        await drainQueue();
+
+        expect(useUIStore.getState().failedSync).toHaveLength(1);
+        expect(useUIStore.getState().toasts).toHaveLength(0);
+      });
     });
 
     it('keeps the queue intact when we go offline mid-drain', async () => {
