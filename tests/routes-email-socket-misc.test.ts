@@ -355,7 +355,7 @@ describe('routes/email-auth', () => {
 
     const res = await request(app).get('/verify-email?token=short').expect(400);
 
-    assert.match(res.text, /invalid/i);
+    assert.match(res.text, /not valid/i);
   });
 
   test('GET /verify-email — rejects missing token', async () => {
@@ -366,7 +366,7 @@ describe('routes/email-auth', () => {
 
     const res = await request(app).get('/verify-email').expect(400);
 
-    assert.match(res.text, /invalid/i);
+    assert.match(res.text, /not valid/i);
   });
 
   test('POST /verify-email — returns error for expired/used token', async () => {
@@ -526,7 +526,7 @@ describe('routes/email-auth', () => {
       .expect(400);
 
     assert.ok(res.headers['content-type']?.includes('text/html'));
-    assert.match(res.text, /invalid/i);
+    assert.match(res.text, /not valid/i);
   });
 
   test('POST /verify-email — returns 500 on DB error', async () => {
