@@ -26,9 +26,11 @@ import {
   fetchReviewQueue,
   mapErrorToUserMessage,
   restoreFestival,
+  searchArtists,
   withReauth,
 } from '@festie/shared/services';
 import type {
+  AdminArtistRow,
   AdminCrewRow,
   AdminOrganization,
   AdminDashboardData,
@@ -279,9 +281,31 @@ export default function AdminScreen() {
     [crews, organizerPlatform],
   );
 
+  // Artists are matched by the server, so the lookup waits for a pause in typing. A prefix other than "a " skips it.
+  const [artistHits, setArtistHits] = useState<AdminArtistRow[]>([]);
+  const artistNeedle = useMemo(() => {
+    const text = findText.trim();
+    const prefix = /^([fucaor])\s+/i.exec(text);
+    const needle = prefix ? (prefix[1]!.toLowerCase() === 'a' ? text.slice(prefix[0].length).trim() : '') : text;
+    return needle.length >= 2 ? needle : '';
+  }, [findText]);
+  useEffect(() => {
+    if (!artistNeedle) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      searchArtists(artistNeedle)
+        .then((rows) => live && setArtistHits(Array.isArray(rows) ? rows : []))
+        .catch(() => live && setArtistHits([]));
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [artistNeedle]);
+
   const findResults = useMemo(
-    () => searchAdminTargets(findText, { festivals, crews: crews ?? [], organizations: orgs, reports: openReportRows }),
-    [findText, festivals, crews, orgs, openReportRows],
+    () => searchAdminTargets(findText, { festivals, crews: crews ?? [], artists: artistNeedle ? artistHits : [], organizations: orgs, reports: openReportRows }),
+    [findText, festivals, crews, artistNeedle, artistHits, orgs, openReportRows],
   );
 
   const openTarget = useCallback(
@@ -291,6 +315,8 @@ export default function AdminScreen() {
       } else if (target.kind === 'crew') {
         const crew = crews?.find((c) => c.id === target.id);
         router.push(`/admin/crews?q=${encodeURIComponent(crew?.inviteCode || target.label)}`);
+      } else if (target.kind === 'artist') {
+        router.push(`/admin/artists?q=${encodeURIComponent(target.label)}`);
       } else if (target.kind === 'organization') {
         router.push(`/admin/organization-detail?id=${encodeURIComponent(target.id)}`);
       } else if (target.kind === 'report') {
@@ -432,7 +458,7 @@ export default function AdminScreen() {
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
-            { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) + (selected.size > 0 ? 96 : 0) },
+            { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) },
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -454,12 +480,12 @@ export default function AdminScreen() {
             </View>
           ) : null}
 
-          {/* Find — festivals, users, crews, organizations, open reports and invite codes */}
+          {/* Find — festivals, artists, users, crews, organizations, open reports and invite codes */}
           <LabeledTextInput
             label="Find"
             value={findText}
             onChangeText={onFindChange}
-            placeholder="Festival, user, crew, organization or invite code"
+            placeholder="Festival, artist, user, crew, organization or invite code"
             autoCapitalize="none"
           />
           {findResults.length > 0 ? (

@@ -301,7 +301,7 @@ export default function AdminUsersScreen() {
           ref={scrollRef}
           contentContainerStyle={[
             styles.scroll,
-            { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) + (selected.size > 0 ? 96 : 0) },
+            { paddingBottom: Math.max(t.spacing[6], insets.bottom + t.spacing[2]) },
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -414,11 +414,7 @@ export default function AdminUsersScreen() {
                           accessibilityLabel={expanded ? `Hide actions for ${user.username}` : `Manage ${user.username}`}
                           accessibilityState={{ expanded }}
                         >
-                          <Ionicons
-                            name={expanded ? 'chevron-up' : 'chevron-down'}
-                            size={t.iconSize.action}
-                            color={t.colors.text.placeholder}
-                          />
+                          <Text style={styles.headerButtonText}>{expanded ? 'Close' : 'Manage'}</Text>
                         </AppPressable>
                       ) : null}
                     </View>
@@ -591,8 +587,8 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.accent.aqua,
   },
   expandButton: {
-    width: 44,
-    height: 44,
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
