@@ -125,6 +125,15 @@ describe('AdminUsers', () => {
     expect(screen.getByRole('table').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
   });
 
+  it('hides the previous term\'s rows while a different term loads', () => {
+    const { rerender } = render(<AdminUsers />);
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    listState = { ...listState, loading: true, search: 'zz' };
+    rerender(<AdminUsers />);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Searching');
+  });
+
   it('shows Searching, not "No users match", while a search over zero rows loads', () => {
     listState = { ...listState, users: [], total: 0, loading: true, search: 'zz' };
     render(<AdminUsers />);

@@ -74,6 +74,12 @@ function AdminUsersList() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectionNote, setSelectionNote] = useState<string | undefined>();
   // Emails stay masked until an admin expands one row.
+  // Rows from the previous term stay hidden while a different term loads; refresh and load more keep them.
+  const [settledSearch, setSettledSearch] = useState(search);
+  useEffect(() => {
+    if (!loading) setSettledSearch(search);
+  }, [loading, search]);
+  const staleRows = loading && settledSearch !== search;
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const { toast, toastError } = useToast();
   const { askPassword, reauthDialog } = useReauthPrompt();
@@ -266,7 +272,7 @@ function AdminUsersList() {
             Retry
           </Button>
         </div>
-      ) : users.length === 0 && loading ? null : users.length === 0 ? (
+      ) : users.length === 0 && loading ? null : staleRows ? null : users.length === 0 ? (
         <EmptyState
           icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
           title="No users found"
@@ -414,7 +420,7 @@ function AdminUsersList() {
         </div>
       )}
 
-      {users.length > 0 && (
+      {users.length > 0 && !staleRows && (
         <div className="flex flex-col items-center gap-2">
           <p className="text-xs text-text-muted">
             Showing {users.length} of {total}
