@@ -290,4 +290,16 @@ export const MAP_COPY = {
   unmappedTitle: "This festival isn't mapped yet",
   skipMarkers: 'Skip map markers',
   filterAmenities: 'Filter amenities by category',
+  dismiss: 'Dismiss',
+  showOnMap: 'Show on map',
+  nearestWayLabel: (name: string) => `Show the way to the nearest ${name.toLowerCase()}`,
+  noMappedMeetingPoints: 'No mapped meeting points yet',
+  addLocationToMeetingPoint: 'Add a location to a meeting point to see it here.',
+  organizersAddStages: 'Stages and amenities show here once the organizers add them.',
+  authoringHint: 'Tap Set location, then tap the map.',
+  festivalMapLabel: 'Festival map',
+  festivalMapWithPlaces: (festivalName: string) => `${festivalName} map with stages and amenities`,
+  crewMapLabel: (liveLocations: boolean, lastSeenLocations: boolean) =>
+    `Crew map with meeting points${liveLocations ? ' and live locations' : lastSeenLocations ? ' and last seen locations' : ''}`,
+  zonesHeading: 'Zones',
 } as const;

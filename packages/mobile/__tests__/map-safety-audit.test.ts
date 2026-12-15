@@ -87,7 +87,7 @@ describe('OfflineMap location, stale fix and fallback rows', () => {
   });
 
   it('opens the offline compass from fallback SOS, peer and meeting-point rows', () => {
-    const list = between(src, 'SOS first', 'uncoordedPoints.map');
+    const list = between(src, 'const renderRow', "case 'uncoorded'");
     expect(list).toContain('compassHref(s.username');
     expect(list).toContain("peerCompassHref(p.id.slice('peer:'.length))");
     expect(list).toContain('compassHref(pin.label');

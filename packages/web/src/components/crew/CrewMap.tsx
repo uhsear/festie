@@ -774,11 +774,11 @@ export default function CrewMap({
         <EmptyState
           className={fill ? 'rounded-xl border border-border bg-bg-secondary py-8 sm:py-8' : undefined}
           icon={<MapPin className="w-12 h-12" aria-hidden="true" />}
-          title={festival ? MAP_COPY.unmappedTitle : 'No mapped meeting points yet'}
+          title={festival ? MAP_COPY.unmappedTitle : MAP_COPY.noMappedMeetingPoints}
           description={
             !festival || canAddLocation
-              ? 'Add a location to a meeting point to see it here.'
-              : 'Stages and amenities show here once the organizers add them.'
+              ? MAP_COPY.addLocationToMeetingPoint
+              : MAP_COPY.organizersAddStages
           }
         />
       </div>
@@ -800,17 +800,17 @@ export default function CrewMap({
     .filter(Boolean)
     .join(' · ');
 
-  const footerBase = countCopy || (authoring ? 'Tap Set location, then tap the map.' : '');
+  const footerBase = countCopy || (authoring ? MAP_COPY.authoringHint : '');
   const footerCopy = !authoring && !hasStages && !hasAmenities
     ? `${footerBase ? `${footerBase} · no` : 'No'} stages or amenities mapped yet`
     : footerBase;
   // Name the region for what it shows: the crew's points and people, else the festival, else just the map.
   const mapLabel =
     pins.length > 0 || peerCount > 0 || hasSos
-      ? `Crew map with meeting points${peerCount > 0 || hasSos ? ' and live locations' : ''}`
+      ? MAP_COPY.crewMapLabel(liveCount > 0 || hasSos, lastSeenCount > 0)
       : festival?.name
-        ? `${festival.name} map with stages and amenities`
-        : 'Festival map';
+        ? MAP_COPY.festivalMapWithPlaces(festival.name)
+        : MAP_COPY.festivalMapLabel;
 
   // Pursue is SOS-flavored (coral) only for the SOS target; peers + amenities
   // use the aqua selection accent.
@@ -956,7 +956,7 @@ export default function CrewMap({
                       cancelSelfFly();
                       setPendingNearest(null);
                     }}
-                    aria-label="Dismiss"
+                    aria-label={MAP_COPY.dismiss}
                     className="inline-flex h-11 w-11 items-center justify-center text-text-muted"
                   >
                     <X className="w-4 h-4" aria-hidden="true" />
@@ -974,7 +974,7 @@ export default function CrewMap({
                 <button
                   type="button"
                   onClick={() => setFarNoticeM(null)}
-                  aria-label="Dismiss"
+                  aria-label={MAP_COPY.dismiss}
                   className="inline-flex h-11 w-11 items-center justify-center text-text-muted"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
@@ -1091,7 +1091,7 @@ export default function CrewMap({
                 type="button"
                 onClick={() => pursueNearest(type)}
                 className="inline-flex items-center gap-1 rounded-full border border-border bg-bg-secondary px-2.5 py-1 min-h-11 text-xs text-text-secondary hover:border-accent-aqua hover:text-text-primary"
-                aria-label={`Show the way to the nearest ${name.toLowerCase()}`}
+                aria-label={MAP_COPY.nearestWayLabel(name)}
               >
                 <span aria-hidden="true">{glyph}</span>
                 {name}
@@ -1116,7 +1116,7 @@ export default function CrewMap({
       {/* ── Amenity filter chips: toggle each category on/off (local only). */}
       {hasAmenities && (
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={MAP_COPY.filterAmenities}>
-          <span className="text-xs text-text-muted">Show on map</span>
+          <span className="text-xs text-text-muted">{MAP_COPY.showOnMap}</span>
           {MAP_AMENITY_CATEGORIES.filter((type) => amenityPins.some((p) => p.amenityType === type)).map((type) => {
             const { glyph } = amenityGlyph(type);
             const name = humanizeAmenityType(type);
