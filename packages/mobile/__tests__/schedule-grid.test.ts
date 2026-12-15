@@ -7,7 +7,7 @@ describe('T17 mobile Grid (source-level guards)', () => {
   it('grid screen uses shared filtering and a day-aware title', () => {
     const src = read('app/grid.tsx');
     expect(src).toContain('getFilteredSets');
-    expect(src).toContain('· Grid');
+    expect(src).toContain('· ${COPY.grid.title}');
     expect(src).not.toContain("'Schedule grid'");
     expect(src).toContain('<ScheduleDayChips');
   });

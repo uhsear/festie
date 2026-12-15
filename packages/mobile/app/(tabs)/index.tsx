@@ -384,7 +384,7 @@ export default function TimelineScreen() {
   );
   const showAnotherDayAction =
     otherDayWithSets !== undefined
-      ? { label: 'Show another day', onPress: () => setSelectedDay(otherDayWithSets) }
+      ? { label: COPY.grid.showAnotherDay, onPress: () => setSelectedDay(otherDayWithSets) }
       : undefined;
 
   // Each clashing set names its worst overlap; the ids feed TimelineView unchanged.
@@ -545,7 +545,7 @@ export default function TimelineScreen() {
         );
       }
       if (item.kind === 'earlier') {
-        const label = `Earlier today (${item.count}), ${earlierOpen ? 'hide' : 'show'} sets that ended earlier`;
+        const label = COPY.scheduleLabels.earlierTodayA11y(item.count, earlierOpen);
         return (
           <TouchableOpacity
             style={styles.earlierRow}
@@ -559,7 +559,7 @@ export default function TimelineScreen() {
             accessibilityLabel={label}
           >
             <Text style={styles.earlierText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              Earlier today ({item.count})
+              {COPY.scheduleLabels.earlierToday(item.count)}
             </Text>
             <Ionicons name={earlierOpen ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.secondary} />
           </TouchableOpacity>
@@ -682,10 +682,10 @@ export default function TimelineScreen() {
 
   const errorScheduleState = (
     <LoadErrorState
-      title="Couldn’t load the schedule"
+      title={COPY.grid.scheduleErrorTitle}
       message={scheduleLoadError ?? ''}
       action={{
-        label: 'Try again',
+        label: COPY.festivalLoad.retry,
         onPress: () => {
           if (currentFestival) selectFestival(currentFestival.id).catch((err) => Sentry.captureException(err));
         },

@@ -4,6 +4,7 @@ import { foldLetters, setMatchesSearch } from './setSearch';
 import { byStartTime } from './scheduleFormat';
 import { artistDisplayName } from './format';
 import { setGenres } from './discover';
+import { fmtShort } from './grid';
 
 export type ScheduleView = 'cards' | 'timeline' | 'grid';
 
@@ -247,6 +248,11 @@ export function splitDaySets(
     }),
   );
   return { timedSets, timelessSets };
+}
+
+/** "7pm to 8pm" for a set with both times, else null. A timed set on an unknown stage sits in the TBA list but still has a time to show. */
+export function setTimeRangeLabel(set: Pick<FestivalSet, 'startTime' | 'endTime'>): string | null {
+  return set.startTime && set.endTime ? `${fmtShort(set.startTime)} to ${fmtShort(set.endTime)}` : null;
 }
 
 type ScheduleEmptyReason = 'search' | 'viewAs' | 'picks' | 'stages' | 'genres' | 'day';

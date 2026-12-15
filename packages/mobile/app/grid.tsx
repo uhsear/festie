@@ -130,6 +130,8 @@ export default function GridScreen() {
   const { width: windowW, fontScale } = useWindowDimensions(); // re-render on rotation so the body re-measures.
   const textScale = Math.min(fontScale, MAX_FONT_SCALE);
   const nowLabelH = microLineHeight(textScale);
+  // Two lines of the header label outgrow the static 40 at large Dynamic Type / Android font scale.
+  const headerH = Math.ceil(HEADER_H * textScale);
   const gutterW = useLargeText() ? GUTTER_W_LARGE : GUTTER_W;
   const colW = twoUpColumnWidth(windowW, gutterW);
   const [zoom, setZoom] = useState(() => defaultZoomIndex(windowW));
@@ -169,8 +171,8 @@ export default function GridScreen() {
   const allSets = useFestivalDataStore((s) => s.sets);
   const { getStageColor, getStageName, getDays, getFilteredSets, getCurrentDaySets } = useFestival();
   const announced = useAnnouncedLineup(useNow(60_000));
-  const dayLabel = getDays()[selectedDay]?.label ?? 'Grid';
-  const screenTitle = `${dayLabel} · Grid`;
+  const dayLabel = getDays()[selectedDay]?.label ?? COPY.grid.title;
+  const screenTitle = `${dayLabel} · ${COPY.grid.title}`;
 
   // With an active crew: crew-scoped avatars (same accessor as the set sheet). Without
   // one: the plain count, as before. Built from the persisted profiles, so they render offline.
@@ -309,7 +311,7 @@ export default function GridScreen() {
   const [sharing, setSharing] = useState(false);
   const posterRef = useRef<HostInstance>(null);
   const posterW = gutterW + colW * Math.max(visibleStages.length, 1);
-  const posterH = HEADER_H + totalH;
+  const posterH = headerH + totalH;
 
   const shareGridText = useCallback(async () => {
     if (!currentFestival) return;
@@ -406,6 +408,8 @@ export default function GridScreen() {
     (searchQuery.trim()
       ? searchLineupEntries(announced.lineup, announced.cover, searchQuery).length > 0
       : announced.selection.active.length > 0 || announced.selection.cancelled.length > 0);
+  // The TBA panel pads the bottom inset itself; otherwise the grid body must clear the home indicator.
+  const bodyPadBottom = untimedSets.length > 0 || lineupHasRows ? 0 : insets.bottom;
   const otherDayMatches = (
     <OtherDayMatches
       groups={otherDayGroups}
@@ -669,7 +673,7 @@ export default function GridScreen() {
                 const key = e.nativeEvent.actionName as Priority | 'remove';
                 setPick(set.id, nextPickFromMenu(pick, key));
               }}
-              accessibilityLabel={`${dn} at ${getStageName(st.id) || st.id}, ${fmtShort(set.startTime!)}${set.endTime ? ` to ${fmtShort(set.endTime)}` : ''}${pick ? ', ' + PRIORITY_SYMBOLS[pick].label : ''}${overlapLabel}${mark ? ', ' + mark.text : ''}`}
+              accessibilityLabel={`${COPY.scheduleLabels.cellA11y(dn, getStageName(st.id) || st.id, fmtShort(set.startTime!), set.endTime ? fmtShort(set.endTime) : undefined)}${pick ? ', ' + PRIORITY_SYMBOLS[pick].label : ''}${overlapLabel}${mark ? ', ' + mark.text : ''}`}
             >
               {inner}
             </Pressable>
@@ -752,7 +756,16 @@ export default function GridScreen() {
           stage names and hour labels stay on screen on both axes. */}
       <ScheduleDayChips hPad={t.spacing[4]} />
       {resultsRow}
-      <View style={styles.headerBar}>
+      {/* The how-to line teaches a first-timer; once a set is picked it only pushes the grid down. */}
+      {picked === 0 ? (
+        <View style={styles.hintRow}>
+          <Ionicons name="swap-horizontal" size={t.iconSize.xs} color={t.colors.text.muted} />
+          <Text style={styles.hintText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {visibleStages.length > 1 ? COPY.grid.swipeAndHold : COPY.grid.holdToPick}
+          </Text>
+        </View>
+      ) : null}
+      <View style={[styles.headerBar, { height: headerH }]}>
         <View style={[styles.corner, { width: gutterW }]} />
         <ScrollView
           ref={headerScrollRef}
@@ -761,7 +774,7 @@ export default function GridScreen() {
           showsHorizontalScrollIndicator={false}
           style={styles.headerStrip}
         >
-          <View style={styles.headerRow}>
+          <View style={[styles.headerRow, { height: headerH }]}>
             {visibleStages.map((st) => (
               <View key={st.id} style={[styles.headerCell, { width: colW }]} accessibilityRole="header">
                 <View style={[styles.stageDot, { backgroundColor: resolveStageColor(st.id) }]} />
@@ -782,7 +795,7 @@ export default function GridScreen() {
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           style={[styles.gutterStrip, { width: gutterW }]}
-          contentContainerStyle={[styles.gutter, { width: gutterW, height: totalH }]}
+          contentContainerStyle={[styles.gutter, { width: gutterW, height: totalH + bodyPadBottom }]}
         >
           {hours.map(({ m, px }) =>
             // The NOW label takes the gutter slot an hour label would overlap.
@@ -795,7 +808,7 @@ export default function GridScreen() {
           {/* In the gutter, not on the columns: a set tile's title never sits under it. */}
           {nowPx != null ? (
             <Text style={[styles.nowLabel, { top: nowPx - nowLabelH / 2 }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE} aria-hidden>
-              NOW
+              {COPY.grid.nowPill}
             </Text>
           ) : null}
         </ScrollView>
@@ -812,6 +825,7 @@ export default function GridScreen() {
             gutterScrollRef.current?.scrollTo({ y, animated: false });
           }}
           onLayout={(e) => setBodyH(e.nativeEvent.layout.height)}
+          contentContainerStyle={{ paddingBottom: bodyPadBottom }}
         >
           <ScrollView
             ref={colsScrollRef}
@@ -848,7 +862,7 @@ export default function GridScreen() {
         </ScrollView>
         {nowPx != null ? (
           <TouchableOpacity
-            style={[styles.fab, { backgroundColor: t.colors.accent.aqua, bottom: t.spacing[5] + (untimedSets.length > 0 || lineupHasRows ? 0 : insets.bottom) }]}
+            style={[styles.fab, { backgroundColor: t.colors.accent.aqua, bottom: t.spacing[5] + bodyPadBottom }]}
             onPress={() => bodyScrollRef.current?.scrollTo({ y: Math.max(0, nowPx - bodyH / 2), animated: !reduceMotion })}
             activeOpacity={0.8}
             accessibilityRole="button"
@@ -890,17 +904,17 @@ export default function GridScreen() {
         pointerEvents="none"
       >
         <View style={[styles.gutter, { width: gutterW, height: posterH }]}>
-          <View style={{ height: HEADER_H }} />
+          <View style={{ height: headerH }} />
           <View style={{ height: totalH }}>
             {hours.map(({ m, px }) => (
-              <Text key={m} style={[styles.hourLabel, { top: HEADER_H + px }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              <Text key={m} style={[styles.hourLabel, { top: headerH + px }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 {fmtHour(m)}
               </Text>
             ))}
           </View>
         </View>
         <View>
-          <View style={styles.headerRow}>
+          <View style={[styles.headerRow, { height: headerH }]}>
             {visibleStages.map((st) => (
               <View key={st.id} style={[styles.headerCell, { width: colW }]}>
                 <View style={[styles.stageDot, { backgroundColor: resolveStageColor(st.id) }]} />
@@ -971,9 +985,19 @@ const useStyles = makeStyles((t: Tokens) => ({
   zoomButtonDisabled: {
     opacity: 0.4,
   },
+  hintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: t.spacing[1],
+    paddingVertical: t.spacing[2],
+  },
+  hintText: {
+    ...typeStyle('micro'),
+    color: t.colors.text.muted,
+  },
   headerBar: {
     flexDirection: 'row',
-    height: HEADER_H,
     backgroundColor: t.colors.bg.primary,
     borderBottomWidth: 1,
     borderBottomColor: t.colors.border.default,
@@ -1028,7 +1052,6 @@ const useStyles = makeStyles((t: Tokens) => ({
   },
   headerRow: {
     flexDirection: 'row',
-    height: HEADER_H,
     backgroundColor: t.colors.bg.primary,
   },
   headerCell: {

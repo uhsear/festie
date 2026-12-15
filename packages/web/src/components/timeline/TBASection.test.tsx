@@ -112,4 +112,18 @@ describe('TBASection', () => {
     const open = container.querySelector('button[aria-label*="Time TBA"]')!;
     expect(open.getAttribute('aria-label')).not.toContain('want-to-see');
   });
+
+  it('shows the real time of a timed set on an unknown stage and does not claim times are missing', () => {
+    const timed = { ...mk('a', 'gone'), startTime: '21:00', endTime: '22:30' } as FestivalSet;
+    renderTba([timed]);
+    expect(screen.getByText('9pm to 10:30pm')).toBeTruthy();
+    expect(screen.getByText('Stage not set yet')).toBeTruthy();
+    expect(screen.queryByText('Times not announced yet')).toBeNull();
+    expect(screen.getByRole('button', { name: /9pm to 10:30pm/ })).toBeTruthy();
+  });
+
+  it('keeps the times-not-announced heading when a set has no time', () => {
+    renderTba([mk('a', 's1')]);
+    expect(screen.getByText('Times not announced yet')).toBeTruthy();
+  });
 });

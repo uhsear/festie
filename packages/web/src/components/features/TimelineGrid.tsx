@@ -316,6 +316,19 @@ export default function TimelineGrid({
         const nowSlot = nowIndicator === null ? null : (nowIndicator / 100) * timeBounds.totalSlots;
         const color = getStageColor(st.id);
         const stageSets = setsByStage.get(st.id) || [];
+        // A stage that is dark today would otherwise be a blank column that looks unloaded.
+        if (stageSets.length === 0) {
+          return (
+            <div
+              key={st.id}
+              data-empty-stage
+              className="pointer-events-none relative z-[2] px-2 pt-3 text-center text-[length:var(--font-size-12)] text-[var(--color-text-muted)]"
+              style={{ gridColumn: ci + 2, gridRow: 2 }}
+            >
+              {COPY.grid.noSetsToday}
+            </div>
+          );
+        }
         return stageSets.map((s) => {
           const range = setMinuteRange(s);
           if (!range) return null;
