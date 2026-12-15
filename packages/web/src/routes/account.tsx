@@ -54,20 +54,22 @@ function AccountPageInner() {
     // Keep the hash so /delete-account's link lands on the danger zone after sign-in.
     if (!user) navigate({ to: '/login', search: { next: `/account${window.location.hash}` } }).catch(() => {});
   }, [user, navigate]);
-  // The public /delete-account page links to /account#danger. useScrollReset leaves a hash target alone, but async
-  // sections above the zone still shift the layout after mount, so re-pin every 100 ms for 2 s. Move focus to the zone
-  // once, then stop pinning as soon as the user scrolls or focus moves (assistive tech raises focusin, not wheel/keys).
+  // The public /delete-account page links to /account#danger and the inbox to /account#notifications. useScrollReset
+  // leaves a hash target alone, but async sections above it still shift the layout after mount, so re-pin every 100 ms
+  // for 2 s. Move focus to the target once, then stop pinning as soon as the user scrolls or focus moves (assistive
+  // tech raises focusin, not wheel/keys).
   const hasUser = !!user;
   useEffect(() => {
-    if (!hasUser || window.location.hash !== '#danger') return;
-    const pin = () => document.getElementById('danger')?.scrollIntoView();
+    const targetId = decodeURIComponent(window.location.hash.slice(1));
+    if (!hasUser || !targetId) return;
+    const pin = () => document.getElementById(targetId)?.scrollIntoView();
     const stopEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin'];
     const stop = () => {
       window.clearInterval(timer);
       stopEvents.forEach((e) => window.removeEventListener(e, stop));
     };
     pin();
-    document.getElementById('danger')?.focus({ preventScroll: true });
+    document.getElementById(targetId)?.focus({ preventScroll: true });
     const timer = window.setInterval(pin, 100);
     const timeout = window.setTimeout(stop, 2000);
     stopEvents.forEach((e) => window.addEventListener(e, stop, { passive: true }));
@@ -203,6 +205,7 @@ function AccountPageInner() {
 
         {offlineMode ? (
           <p
+            id={ACCOUNT_COPY.offlineNoteId}
             role="status"
             className="flex items-center gap-2 rounded-lg border border-border-light bg-bg-card px-3 py-2 text-sm text-text-secondary"
           >
@@ -252,13 +255,19 @@ function useActiveSection(ids: string[]) {
     if (typeof IntersectionObserver === 'undefined') return;
     const sectionIds = key.split('|');
     const visible = new Set<string>();
+    const update = () => {
+      // The last section is short, so at the page bottom it never reaches the top band; pick it then.
+      const { scrollHeight } = document.documentElement;
+      const atBottom = scrollHeight > window.innerHeight && window.innerHeight + window.scrollY >= scrollHeight - 2;
+      setActive(atBottom ? (sectionIds.at(-1) ?? null) : (sectionIds.find((id) => visible.has(id)) ?? null));
+    };
     const observer = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
           if (e.isIntersecting) visible.add(e.target.id);
           else visible.delete(e.target.id);
         }
-        setActive(sectionIds.find((id) => visible.has(id)) ?? null);
+        update();
       },
       { rootMargin: '0px 0px -60% 0px' },
     );
@@ -266,7 +275,11 @@ function useActiveSection(ids: string[]) {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
     });
-    return () => observer.disconnect();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
   }, [key]);
   return active;
 }
@@ -301,7 +314,7 @@ function SectionRail({ sections }: { sections: readonly RailSection[] }) {
   );
   return (
     <>
-      <nav aria-label="Account sections" className="hidden lg:block sticky top-4">
+      <nav aria-label="Account sections" className="hidden lg:block sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
         {list}
       </nav>
       <details className="lg:hidden rounded-xl border border-border-light bg-bg-card">

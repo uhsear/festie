@@ -36,14 +36,8 @@ export default function PasswordSection() {
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentPassword || !newPassword || !confirmPassword) return;
-    if (newPassword.length < 8) {
-      toast('New password must be at least 8 characters', 'warning');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast('Passwords do not match', 'warning');
-      return;
-    }
+    // The submit button is disabled for short or mismatched passwords, and the fields show those errors inline.
+    if (newPassword.length < 8 || newPassword !== confirmPassword) return;
 
     setSavingPassword(true);
     try {
@@ -100,7 +94,7 @@ export default function PasswordSection() {
           {PASSWORD_RULES}
         </p>
         {newPassword.length > 0 && newPassword.length < 8 && (
-          <p id="pw-hint" className={`text-xs ${newBlurred ? 'text-text-danger' : 'text-text-muted'}`}>
+          <p id="pw-hint" role="status" className={`text-xs ${newBlurred ? 'text-text-danger' : 'text-text-muted'}`}>
             {8 - newPassword.length} more character{8 - newPassword.length === 1 ? '' : 's'} needed
           </p>
         )}
@@ -127,6 +121,7 @@ export default function PasswordSection() {
             policyError !== null ||
             newPassword !== confirmPassword
           }
+          aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
           className="min-h-[44px]"
         >
           {ACCOUNT_COPY.updatePassword}

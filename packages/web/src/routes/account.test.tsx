@@ -190,6 +190,19 @@ describe('AccountPage', () => {
     expect(details).not.toHaveAttribute('open');
   });
 
+  it('scrolls to any section id in the hash, such as the inbox link to #notifications', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.location.hash = '#notifications';
+    try {
+      render(<AccountPage />);
+      expect(scrollIntoView.mock.instances[0]).toBe(document.getElementById('notifications'));
+      expect(document.getElementById('notifications')).toHaveFocus();
+    } finally {
+      window.location.hash = '';
+    }
+  });
+
   it('does not scroll without the #danger hash', () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;

@@ -10,6 +10,8 @@ import Input from '../ui/Input';
 import { AtSign, User } from 'lucide-react';
 import { Card } from '../ui/Card';
 
+const DISPLAY_NAME_MAX = 50;
+
 interface ProfileSectionProps {
   user: {
     name?: string;
@@ -49,7 +51,7 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
       <Card variant="section" className="space-y-3">
         <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
           <User className="w-4 h-4" aria-hidden="true" />
-          Display name
+          {ACCOUNT_COPY.displayNameLabel}
         </h3>
 
         <form onSubmit={handleDisplayNameChange} className="flex items-start gap-2">
@@ -57,11 +59,11 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder={ACCOUNT_COPY.displayNamePlaceholder}
-            aria-label="Display name"
+            label={ACCOUNT_COPY.displayNameLabel}
             error={markupError}
             className="flex-1"
             autoComplete="name"
-            maxLength={50}
+            maxLength={DISPLAY_NAME_MAX}
           />
           <Button
             type="submit"
@@ -69,11 +71,15 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
             size="md"
             isLoading={savingDisplayName}
             disabled={offlineMode || !!markupError || !displayName.trim() || displayName.trim() === (user.name ?? '')}
+            aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
             className="min-h-[44px] min-w-[44px]"
           >
             Save
           </Button>
         </form>
+        <p className="text-xs text-text-muted" data-testid="display-name-count">
+          {displayName.length}/{DISPLAY_NAME_MAX}
+        </p>
 
         {/* Username is the permanent @handle — shown read-only. */}
         {user.username ? (

@@ -119,7 +119,7 @@ describe('InboxView', () => {
     setState({ items: [] });
     render(<InboxView />);
     fireEvent.click(screen.getByRole('button', { name: 'Notification settings' }));
-    expect(navigate).toHaveBeenCalledWith({ to: '/account' });
+    expect(navigate).toHaveBeenCalledWith({ to: '/account', hash: 'notifications' });
   });
 
   it('shows the error with retry when there are no items', () => {

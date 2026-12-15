@@ -85,9 +85,9 @@ export default function AccountIdentityCard() {
         onChange={handleFile}
       />
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-lg font-semibold text-text-primary truncate">{displayName}</p>
-        {user.username ? <p className="text-sm text-accent-aqua truncate">@{user.username}</p> : null}
-        {user.email ? <p className="text-xs text-text-secondary truncate">{user.email}</p> : null}
+        <p className="text-lg font-semibold text-text-primary truncate" title={displayName}>{displayName}</p>
+        {user.username ? <p className="text-sm text-accent-aqua truncate" title={`@${user.username}`}>@{user.username}</p> : null}
+        {user.email ? <p className="text-xs text-text-secondary truncate" title={user.email}>{user.email}</p> : null}
         <div className="flex flex-wrap gap-1.5">
           {user.email ? (
             user.emailVerified ? (

@@ -90,6 +90,15 @@ export default function PrivacySection() {
     statusFailed,
   });
 
+  const stopDescribedBy =
+    [
+      offlineMode && ACCOUNT_COPY.offlineNoteId,
+      statusLoading && 'privacy-stop-status',
+      !canStop && statusKnown && 'privacy-stop-hint',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
+
   const handleStop = async () => {
     setStopping(true);
     try {
@@ -155,12 +164,22 @@ export default function PrivacySection() {
         variant="secondary"
         fullWidth
         disabled={!canStop || offlineMode || stopping}
+        aria-describedby={stopDescribedBy}
         onClick={() => setConfirmOpen(true)}
         className="min-h-[44px] text-text-danger"
       >
         {PRIVACY_COPY.stopButton}
       </Button>
-      {!canStop && statusKnown && <p className="text-xs text-text-muted">{PRIVACY_COPY.stopHintNone}</p>}
+      {statusLoading && (
+        <p id="privacy-stop-status" role="status" className="text-xs text-text-muted">
+          {ACCOUNT_COPY.checkingSharing}
+        </p>
+      )}
+      {!canStop && statusKnown && (
+        <p id="privacy-stop-hint" className="text-xs text-text-muted">
+          {PRIVACY_COPY.stopHintNone}
+        </p>
+      )}
 
       <div className="space-y-1">
         <h4 className="text-sm font-medium text-text-primary">{MODERATION_COPY.blockedListTitle}</h4>
@@ -185,6 +204,7 @@ export default function PrivacySection() {
                 <Button
                   variant="secondary"
                   disabled={offlineMode || unblockingId === b.userId}
+                  aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
                   onClick={() => void handleUnblock(b.userId)}
                   className="min-h-[44px]"
                   aria-label={`${MODERATION_COPY.unblockAction} ${b.name || b.username}`}

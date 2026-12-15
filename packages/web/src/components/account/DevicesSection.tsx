@@ -81,6 +81,7 @@ export default function DevicesSection() {
                     className="min-h-[44px] shrink-0"
                     aria-label={`${ACCOUNT_COPY.signOutDevice} ${deviceTitle(d)}`}
                     disabled={offlineMode || signingOutId !== null}
+                    aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
                     isLoading={signingOutId === d.id}
                     onClick={() => void handleSignOut(d)}
                   >
@@ -97,6 +98,7 @@ export default function DevicesSection() {
               fullWidth
               className="min-h-[44px] text-text-danger border-accent-coral/60 hover:border-accent-coral"
               disabled={offlineMode || signingOutId !== null}
+              aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
               onClick={() => setConfirmOpen(true)}
             >
               {ACCOUNT_COPY.signOutOthers}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { exportErrorMessage } from '@festie/shared/services/account';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { DATA_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, DATA_COPY } from '@festie/shared/constants';
 import { useToast } from '../../lib/toastContext';
 import { downloadExport } from '../../lib/downloadExport';
 import Button from '../ui/Button';
@@ -39,6 +39,7 @@ export default function DataExportSection() {
         fullWidth
         isLoading={exporting}
         disabled={offlineMode}
+        aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
         onClick={handleExport}
         className="min-h-[44px]"
       >

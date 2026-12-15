@@ -27,7 +27,7 @@ function InboxArtist({ setId }: { setId?: string }) {
     <View style={styles.artistLine}>
       <Text style={styles.artistPrefix}>Artist:</Text>
       <View style={styles.artistName}>
-        <ArtistName set={set} separator={separator} textStyle={styles.artistLink} numberOfLines={1} />
+        <ArtistName set={set} separator={separator} textStyle={styles.artistLink} />
       </View>
     </View>
   );
@@ -176,7 +176,7 @@ const useStyles = makeStyles((t) => ({
   chevron: { marginTop: t.spacing[1] },
   rowBody: { ...typeStyle('caption'), color: t.colors.text.secondary },
   rowTime: { ...typeStyle('caption'), color: t.colors.text.secondary },
-  artistLine: { flexDirection: 'row', alignItems: 'center', gap: t.spacing[1], paddingHorizontal: t.spacing[4], paddingBottom: t.spacing[3], paddingLeft: t.spacing[4] + 8 + t.spacing[3] },
+  artistLine: { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing[1], paddingHorizontal: t.spacing[4], paddingBottom: t.spacing[3], paddingLeft: t.spacing[4] + 8 + t.spacing[3] },
   artistPrefix: { ...typeStyle('caption'), color: t.colors.text.secondary },
   artistName: { flexShrink: 1 },
   artistLink: { ...typeStyle('caption', 600), color: t.colors.accent.aqua },
