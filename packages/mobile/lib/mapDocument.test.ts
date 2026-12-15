@@ -364,6 +364,14 @@ describe('map document — saved archive read over the bridge', () => {
     expect(hostile).not.toContain('<script>alert(1)');
   });
 
+  it('paints the SOS marker on the deep coral fill with a large glyph', () => {
+    const html = buildMapHtml(CENTER, RASTER_STYLE, null, false, null, 'stage');
+    const rule = html.match(/\.festie-sos \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain(`background: ${colors.accent.coralStrong}`);
+    expect(rule).toContain('font: 700 18px');
+    expect(html).toMatch(/\.festie-chip \{[^}]*font: 600 12px/);
+  });
+
   it('leaves marker positioning to MapLibre', () => {
     const html = buildMapHtml(CENTER, RASTER_STYLE, null);
     for (const cls of ['festie-marker', 'festie-peer', 'festie-sos', 'festie-stage', 'festie-amenity', 'festie-zone-label', 'festie-draft-dot', 'festie-self']) {

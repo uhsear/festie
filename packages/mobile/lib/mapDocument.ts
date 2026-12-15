@@ -84,6 +84,7 @@ function documentBrand(theme: ThemePreference) {
   const c = theme === 'daylight' ? colorsDaylight : colors;
   return {
     coral: c.accent.coral,
+    coralStrong: c.accent.coralStrong,
     aqua: c.accent.aqua,
     self: c.map.self,
     ink: c.text.onAccent,
@@ -259,8 +260,8 @@ export function buildMapHtml(
     /* SOS: emphasized, larger coral marker with a stronger pulse. */
     .festie-sos {
       width: 30px; height: 30px; border-radius: 50%;
-      background: var(--festie-coral); color: var(--festie-ink); border: 3px solid var(--festie-ink);
-      font: 700 ${px(16)} -apple-system, system-ui, sans-serif;
+      background: ${brand.coralStrong}; color: var(--festie-ink); border: 3px solid var(--festie-ink);
+      font: 700 ${px(18)} -apple-system, system-ui, sans-serif;
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 0 6px ${withAlpha(brand.coral, 0.35)};
       animation: festiePulse 1.2s ease-out infinite;
