@@ -154,7 +154,7 @@ describe('Header', () => {
     it('keeps a visible short label at phone widths so colour is not the only cue', () => {
       render(<Header />);
       act(() => void vi.advanceTimersByTime(5500));
-      const short = screen.getByText('Paused');
+      const short = screen.getByText('Live paused');
       expect(short).toHaveAttribute('aria-hidden', 'true');
       expect(short).toHaveClass('min-[481px]:hidden');
       expect(screen.getByText(PAUSED)).toHaveClass('max-[480px]:sr-only');
