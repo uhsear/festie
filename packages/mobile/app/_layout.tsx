@@ -7,7 +7,7 @@ import NetInfo from '@react-native-community/netinfo';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments, usePathname, type Href, useRootNavigationState, router as globalRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { configureApi, setAuthToken, drainQueue, refreshPendingCount } from '@festie/shared/services';
 import { decideFlap } from '../lib/connectivityHysteresis';
 import { API_ORIGIN } from '../lib/apiOrigin';
@@ -29,7 +29,7 @@ import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UIProvider } from '../contexts/UIContext';
-import { TopBannerProvider, useSetTopBannerHeight } from '../contexts/TopBannerContext';
+import { TopBannerProvider, useSetTopBannerHeight, useTopBannerHeight } from '../contexts/TopBannerContext';
 import OfflineBanner from '../components/OfflineBanner';
 import Toaster from '../components/Toaster';
 import SosBanner from '../components/SosBanner';
@@ -359,6 +359,13 @@ function AuthGate() {
   const [verifyActive, setVerifyActive] = useState(false);
   // Screen headers pad by the overlay's height, so no strip covers a header.
   const setTopBannerHeight = useSetTopBannerHeight();
+  const topBannerHeight = useTopBannerHeight();
+  const insets = useSafeAreaInsets();
+  // Privacy and the admin screens use the native stack header, which starts at the status-bar
+  // inset and would sit under the floating banners. Push the stack down by the overlay height
+  // minus the inset the header adds itself, so the header starts exactly below the banners.
+  const nativeHeaderRoute = segments[0] === 'privacy' || segments[0] === 'admin';
+  const nativeHeaderOffset = nativeHeaderRoute ? Math.max(0, topBannerHeight - insets.top) : 0;
 
   // Ensure Android notification channels exist BEFORE any notification is
   // scheduled. useLocalReminders targets channelId 'updates' which must exist
@@ -569,7 +576,7 @@ function AuthGate() {
       <StatusBar style={(theme === 'daylight') !== bannerActive ? 'dark' : 'light'} />
       {!loading && <LiveSharePublisher />}
       <View
-          style={styles.appShell}
+          style={[styles.appShell, { paddingTop: nativeHeaderOffset }]}
           // Keep TalkBack inside the overlay (splash or intro) that visually covers the app.
           importantForAccessibility={loading || introShowing ? 'no-hide-descendants' : 'auto'}
           accessibilityElementsHidden={loading || introShowing}
@@ -675,7 +682,10 @@ function AuthGate() {
           <OfflineBanner onActiveChange={setBannerActive} />
           <SosBanner padTop={!bannerActive} onActiveChange={setSosActive} />
           <AnnouncementBanner padTop={!bannerActive && !sosActive} onActiveChange={setAnnouncementActive} />
-          <VerifyEmailBanner padTop={!bannerActive && !sosActive && !announcementActive} onActiveChange={setVerifyActive} />
+          {/* One non-urgent bar at a time: the announcement wins, the verify nudge waits. */}
+          {!announcementActive && (
+            <VerifyEmailBanner padTop={!bannerActive && !sosActive} onActiveChange={setVerifyActive} />
+          )}
           <ArchivedBanner padTop={!bannerActive && !sosActive && !announcementActive && !verifyActive} />
         </View>
       )}
@@ -700,6 +710,9 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 10,
     elevation: 10,
+    // Stacked bars never cover more than this share of the screen.
+    maxHeight: '40%',
+    overflow: 'hidden',
   },
 });
 

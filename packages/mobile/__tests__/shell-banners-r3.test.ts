@@ -1,0 +1,71 @@
+// Source-level guards for design-sweep r3 shell fixes (mobile vitest runs in plain node, no RN renderer).
+import { read } from './read-source';
+
+describe('top banner overlay', () => {
+  const layout = read('app/_layout.tsx');
+  it('pushes the stack below the banners on native-header routes', () => {
+    expect(layout).toContain("segments[0] === 'privacy' || segments[0] === 'admin'");
+    expect(layout).toContain('paddingTop: nativeHeaderOffset');
+    expect(layout).toContain('Math.max(0, topBannerHeight - insets.top)');
+  });
+  it('caps the overlay and shows one non-urgent bar at a time', () => {
+    expect(layout).toContain("maxHeight: '40%'");
+    expect(layout).toContain('{!announcementActive && (');
+  });
+  it('scales banner text no further than MAX_FONT_SCALE', () => {
+    expect(read('components/AnnouncementBanner.tsx')).toContain('maxFontSizeMultiplier={MAX_FONT_SCALE}');
+    expect(read('components/VerifyEmailBanner.tsx')).toContain('maxFontSizeMultiplier={MAX_FONT_SCALE}');
+  });
+});
+
+describe('failed-sync bar', () => {
+  const bar = read('components/OfflineBanner.tsx');
+  it('is announced and at least 44pt tall', () => {
+    const failed = bar.slice(bar.indexOf('if (showFailed) {'), bar.indexOf('if (showOffline) {'));
+    expect(failed).toContain('accessibilityLiveRegion="polite"');
+    expect(failed).toContain('minHeight: insets.top + 44');
+    expect(failed).not.toContain('headerPadsBelow');
+    expect(bar).toContain('AccessibilityInfo.announceForAccessibility');
+    expect(bar).toContain('<Text style={styles.sheetTitle} accessibilityRole="header">');
+  });
+});
+
+describe('boot overlay and error boundary', () => {
+  it('folds the status line into the overlay label and announces it', () => {
+    const boot = read('components/BootOverlay.tsx');
+    expect(boot).toContain('`Festie, loading. ${statusLine}`');
+    expect(boot).toContain('AccessibilityInfo.announceForAccessibility(statusLine)');
+  });
+  it('scrolls the fallback and names the escape action honestly', () => {
+    const src = read('components/ErrorBoundary.tsx');
+    expect(src).toContain('<ScrollView');
+    expect(src).toContain('flexGrow: 1');
+    expect(src).toContain("onEscape ? 'Back to the schedule' : 'Retry'");
+  });
+});
+
+describe('verify banner error state and toast role', () => {
+  it('marks a failed send as danger and offers Try again', () => {
+    const src = read('components/VerifyEmailBanner.tsx');
+    expect(src).toContain('t.colors.text.danger');
+    expect(src).toContain("error ? 'Try again'");
+  });
+  it('gives the toast message a button role', () => {
+    const toast = read('components/Toaster.tsx');
+    expect(toast).toContain('accessibilityLabel={`${toast.message}. Dismiss`}');
+    expect(toast.slice(toast.indexOf('style={styles.messageHit}'))).toContain('accessibilityRole="button"');
+  });
+});
+
+describe('privacy screen', () => {
+  const src = read('app/privacy.tsx');
+  it('has a contents list that scrolls to each section', () => {
+    expect(src).toContain('On this page');
+    expect(src).toContain('scrollRef.current?.scrollTo');
+  });
+  it('catches link failures and keeps the previous-policy link a 44pt row', () => {
+    expect(src).not.toContain('void Linking.openURL');
+    expect(src).toContain('.catch(');
+    expect(src).toContain('Read the previous policy');
+  });
+});

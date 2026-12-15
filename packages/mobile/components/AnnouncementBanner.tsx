@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, AppState, Text, View } from 'react-native';
+import { AccessibilityInfo, AppState, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -7,7 +7,7 @@ import { useAnnouncementStore, useFestivalDataStore } from '@festie/shared/store
 import { announcementTarget, pickBannerAnnouncement } from '@festie/shared/utils';
 import type { FestivalAnnouncement } from '@festie/shared/types';
 import { ANNOUNCEMENT_COPY } from '@festie/shared/constants';
-import { makeStyles, typeStyle, useTokens, iconSize } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { pushTargetHref } from '../lib/pushRoutes';
 import AppPressable from './AppPressable';
 
@@ -19,11 +19,14 @@ interface AnnouncementBannerProps {
 }
 
 const BODY_LINES = 2;
+// Expanded body scrolls inside this share of the window, so a long announcement cannot cover the screen.
+const EXPANDED_BODY_MAX_SHARE = 0.25;
 
 /** The announcement text column. Keyed by id at the call site, so a new announcement starts collapsed. */
 function AnnouncementText({ a, kicker, label }: { a: FestivalAnnouncement; kicker: string; label: string }) {
   const t = useTokens();
   const s = useStyles();
+  const { height: windowHeight } = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
   const [measuredLines, setMeasuredLines] = useState(0);
   const urgent = a.severity === 'urgent';
@@ -36,21 +39,31 @@ function AnnouncementText({ a, kicker, label }: { a: FestivalAnnouncement; kicke
       <View style={s.body} accessible accessibilityRole="summary" accessibilityLabel={label}>
         <View style={s.kickerRow}>
           {urgent ? <Ionicons name="warning-outline" size={iconSize.sm} color={t.colors.text.danger} /> : null}
-          <Text style={[s.kicker, urgent && { color: t.colors.text.danger }]}>{kicker}</Text>
+          <Text style={[s.kicker, urgent && { color: t.colors.text.danger }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {kicker}
+          </Text>
         </View>
-        <Text style={s.title}>{a.title}</Text>
-        <Text
-          style={s.text}
-          numberOfLines={expanded ? undefined : BODY_LINES}
-        >
-          {a.body}
+        <Text style={s.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {a.title}
         </Text>
+        {expanded ? (
+          <ScrollView style={{ maxHeight: windowHeight * EXPANDED_BODY_MAX_SHARE }} nestedScrollEnabled>
+            <Text style={s.text} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {a.body}
+            </Text>
+          </ScrollView>
+        ) : (
+          <Text style={s.text} numberOfLines={BODY_LINES} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {a.body}
+          </Text>
+        )}
       </View>
       {/* iOS reports only the clamped lines, so count them on an unclamped hidden copy. */}
       <Text
         style={[s.text, s.measure]}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
         onTextLayout={(e) => setMeasuredLines(e.nativeEvent.lines.length)}
       >
         {a.body}
@@ -63,7 +76,9 @@ function AnnouncementText({ a, kicker, label }: { a: FestivalAnnouncement; kicke
           accessibilityLabel={readLabel}
           accessibilityState={{ expanded }}
         >
-          <Text style={s.actionText}>{readLabel}</Text>
+          <Text style={s.actionText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {readLabel}
+          </Text>
         </AppPressable>
       ) : null}
     </View>
@@ -132,7 +147,9 @@ export default function AnnouncementBanner({ padTop, onActiveChange }: Announcem
           accessibilityRole="button"
           accessibilityLabel={ANNOUNCEMENT_COPY.banner.open}
         >
-          <Text style={s.actionText}>{ANNOUNCEMENT_COPY.banner.open}</Text>
+          <Text style={s.actionText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {ANNOUNCEMENT_COPY.banner.open}
+          </Text>
         </AppPressable>
       ) : null}
       <AppPressable

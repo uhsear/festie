@@ -28,6 +28,14 @@ describe('VerifyEmailBanner', () => {
     expect(await screen.findByText(/Link sent to a@b.co/)).toBeInTheDocument();
   });
 
+  it('shows a failed send as an alert and offers Try again', async () => {
+    resendVerification.mockRejectedValue(new Error('boom'));
+    render(<VerifyEmailBanner />);
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('boom');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
   it('hides after dismiss', () => {
     render(<VerifyEmailBanner />);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
