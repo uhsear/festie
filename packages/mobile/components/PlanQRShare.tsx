@@ -79,7 +79,7 @@ export default function PlanQRShare() {
     return (
       <EmptyState
         icon="qr-code-outline"
-        title="No plan to share yet"
+        title="No picks to share yet"
         message="Open a festival and add a few picks, then come back to share them."
       />
     );
@@ -91,7 +91,7 @@ export default function PlanQRShare() {
     return (
       <EmptyState
         icon="warning-outline"
-        title="Plan too big for one code"
+        title="Too many picks for one code"
         message="A QR code can only hold so much. Trim a few picks and try again, or use the Link tab to send everything."
         action={{ label: 'Open my picks', onPress: () => router.navigate('/(tabs)/picks') }}
       />
@@ -103,7 +103,7 @@ export default function PlanQRShare() {
       <EmptyState
         icon="qr-code-outline"
         title="No picks to share yet"
-        message="Add a few picks, then come back to share your plan."
+        message="Add a few picks, then come back to share them."
         action={{ label: 'Browse lineup', onPress: () => router.navigate('/(tabs)') }}
       />
     );

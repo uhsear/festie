@@ -50,7 +50,7 @@ export default function CrewPlanScreen() {
 
   const gate = (children: ReactNode) => (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: crew ? crewPlanTitle(crew.name) : 'Crew plan', headerShown: true }} />
+      <Stack.Screen options={{ title: 'Crew plan', headerShown: true }} />
       {children}
     </View>
   );
@@ -159,8 +159,9 @@ export default function CrewPlanScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: crewPlanTitle(crew.name), headerShown: true }} />
+      <Stack.Screen options={{ title: 'Crew plan', headerShown: true }} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
+        <Text style={styles.screenTitle} accessibilityRole="header">{crewPlanTitle(crew.name)}</Text>
         <FreshnessChip surface="crew" />
         <CrewFacesRow />
         <Text style={styles.secondaryLine}>{[hub.festivalName ?? festivalName, memberCountLabel(hub.memberCount)].filter(Boolean).join(' · ')}</Text>
@@ -194,10 +195,14 @@ export default function CrewPlanScreen() {
               ) : null}
             </View>
           ) : (
-            <>
-              <Text style={styles.emptyLine}>No meeting point yet.</Text>
-              <Button label="Add meeting point" variant="secondary" size="sm" onPress={() => openCrewTab('find')} />
-            </>
+            hub.isPast ? (
+              <Text style={styles.emptyLine}>None set</Text>
+            ) : (
+              <>
+                <Text style={styles.emptyLine}>No meeting point yet.</Text>
+                <Button label="Add meeting point" variant="secondary" size="sm" onPress={() => openCrewTab('find')} />
+              </>
+            )
           )}
         </View>
 
@@ -212,6 +217,8 @@ export default function CrewPlanScreen() {
               {crew.homeBaseLocation ? <Text style={styles.primaryLine}>{crew.homeBaseLocation}</Text> : null}
               {crew.homeBaseTime ? <Text style={styles.secondaryLine}>{formatTimeOrRaw(crew.homeBaseTime)}</Text> : null}
             </View>
+          ) : hub.isPast ? (
+            <Text style={styles.emptyLine}>None set</Text>
           ) : hub.isOwner ? (
             <>
               <Text style={styles.emptyLine}>No Home Base yet.</Text>
@@ -327,6 +334,9 @@ export default function CrewPlanScreen() {
                 {whereaboutLine(w)}
               </Text>
             ))}
+            {hub.whereaboutsMore > 0 ? (
+              <Text style={styles.emptyLine}>{`+${hub.whereaboutsMore} more. Open ${COPY.find.name} to see everyone.`}</Text>
+            ) : null}
             <Button label={`Open ${COPY.find.name}`} variant="secondary" size="sm" onPress={() => openCrewTab('find')} />
           </View>
         ) : null}
@@ -365,6 +375,10 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.secondary,
     padding: t.spacing[4],
     gap: t.spacing[2],
+  },
+  screenTitle: {
+    ...typeStyle('title'),
+    color: t.colors.text.primary,
   },
   cardHeader: {
     flexDirection: 'row',

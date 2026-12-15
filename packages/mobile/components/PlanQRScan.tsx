@@ -85,11 +85,17 @@ async function addMeetingPoint(snapshot: PlanSnapshot, crewId: string): Promise<
   });
 }
 
-/** "Sat 7:30 PM" style line for one set in the preview list. */
-function setLine(set: FestivalSet | undefined, dayLabels: Map<number, string>): string {
-  if (!set) return '';
+/** "Sat · 7:30 PM · Main Stage · Must" style line for one set in the preview list, as on the web snapshot page. */
+function setLine(
+  set: FestivalSet | undefined,
+  dayLabels: Map<number, string>,
+  stageNames: Map<string, string>,
+  priority: Priority,
+): string {
+  if (!set) return PRIORITY_LABELS[priority];
   const day = set.dayIndex != null ? dayLabels.get(set.dayIndex) : undefined;
-  return [day, formatTime(set.startTime)].filter(Boolean).join(' · ');
+  const stage = set.stageName || stageNames.get(set.stageId);
+  return [day, formatTime(set.startTime), stage, PRIORITY_LABELS[priority]].filter(Boolean).join(' · ');
 }
 
 type Phase = 'scanning' | 'preview' | 'importing' | 'done' | 'error';
@@ -115,6 +121,7 @@ export default function PlanQRScan() {
   const [meetingAdded, setMeetingAdded] = useState(false);
   const sets = useFestivalDataStore((st) => st.sets) as FestivalSet[];
   const days = useFestivalDataStore((st) => st.days);
+  const stages = useFestivalDataStore((st) => st.stages);
   // Guard against the camera firing the scan callback repeatedly for one code.
   const handledRef = useRef(false);
 
@@ -160,7 +167,7 @@ export default function PlanQRScan() {
       setAdded(await applyPlanImport(scan.preview, useFestivalDataStore.getState().bulkSavePicks));
       setPhase('done');
     } catch {
-      setNotice("Couldn't save the plan to this device. Try again.");
+      setNotice("Couldn't save the picks to this device. Try again.");
       setPhase('preview');
     }
   }, [scan]);
@@ -188,6 +195,7 @@ export default function PlanQRScan() {
   }, [scan]);
 
   const setById = useMemo(() => new Map(sets.map((x) => [x.id, x])), [sets]);
+  const stageNames = useMemo(() => new Map(stages.map((x) => [x.id, x.name])), [stages]);
   const dayLabels = useMemo(() => {
     const m = new Map<number, string>();
     for (const d of days) if (d.dayIndex != null && d.label) m.set(d.dayIndex, d.label);
@@ -208,7 +216,7 @@ export default function PlanQRScan() {
   // VoiceOver/TalkBack: say what the scan produced, since the screen swaps silently.
   useEffect(() => {
     let msg: string | null = null;
-    if (phase === 'preview' && scan) msg = `Plan found for ${scan.snapshot.festivalName}`;
+    if (phase === 'preview' && scan) msg = `Picks found for ${scan.snapshot.festivalName}`;
     else if (phase === 'done') msg = `${added} pick${added === 1 ? '' : 's'} added`;
     else if (phase === 'error') msg = errorMsg ?? "Couldn't read that code";
     if (msg) AccessibilityInfo.announceForAccessibility(msg);
@@ -217,7 +225,7 @@ export default function PlanQRScan() {
     if (meetingAdded) AccessibilityInfo.announceForAccessibility('Meeting point added to your crew');
   }, [meetingAdded]);
   useEffect(() => {
-    if (undone) AccessibilityInfo.announceForAccessibility('Undone. Your plan is back to how it was.');
+    if (undone) AccessibilityInfo.announceForAccessibility('Undone. Your picks are back to how they were.');
   }, [undone]);
   useEffect(() => {
     if (notice) AccessibilityInfo.announceForAccessibility(notice);
@@ -234,7 +242,7 @@ export default function PlanQRScan() {
       <EmptyState
         icon="camera-outline"
         title="Camera access needed"
-        message="Camera access is off for Festie. Turn it on in Settings to scan a friend's plan."
+        message="Camera access is off for Festie. Turn it on in Settings to scan a friend's picks."
         action={{ label: 'Open Settings', onPress: () => void Linking.openSettings() }}
       />
     );
@@ -245,7 +253,7 @@ export default function PlanQRScan() {
       <EmptyState
         icon="camera-outline"
         title="Camera access needed"
-        message="To scan a friend's plan, Festie needs your camera. Nothing is uploaded — scanning happens on-device."
+        message="To scan a friend's picks, Festie needs your camera. Nothing is uploaded — scanning happens on-device."
         action={{ label: 'Allow camera', onPress: () => void requestPermission() }}
       />
     );
@@ -256,7 +264,7 @@ export default function PlanQRScan() {
       <EmptyState
         icon="alert-circle-outline"
         title="Couldn't read that code"
-        message={errorMsg ?? "That doesn't look like a Festie plan. Make sure you're scanning a plan QR."}
+        message={errorMsg ?? "That doesn't look like a Festie code. Make sure you're scanning a picks QR."}
         action={{ label: 'Try again', onPress: reset }}
       />
     );
@@ -265,7 +273,7 @@ export default function PlanQRScan() {
   if (phase === 'importing') {
     return (
       <View style={styles.screen}>
-        <EmptyState icon="download-outline" title="Saving plan…" message="Adding these picks to your device." />
+        <EmptyState icon="download-outline" title="Saving picks…" message="Adding these picks to your device." />
       </View>
     );
   }
@@ -277,7 +285,7 @@ export default function PlanQRScan() {
         <EmptyState
           icon="alert-circle-outline"
           title="Different festival"
-          message={`This plan is for ${snapshot.festivalName}. Switch to it to add its picks.${notice ? ` ${notice}` : ''}`}
+          message={`These picks are for ${snapshot.festivalName}. Switch to it to add its picks.${notice ? ` ${notice}` : ''}`}
           action={{ label: `Switch to ${snapshot.festivalName}`, onPress: () => void onSwitchFestival() }}
           secondaryAction={{ label: 'Not now', onPress: reset }}
         />
@@ -287,20 +295,19 @@ export default function PlanQRScan() {
     const planB = 'planB' in snapshot ? snapshot.planB : undefined;
     return (
       <ScrollView contentContainerStyle={[styles.doneContent, { paddingBottom: bottomPad }]}>
-        <Text accessibilityRole="header" style={styles.doneTitle}>{`A friend's plan for ${snapshot.festivalName}`}</Text>
+        <Text accessibilityRole="header" style={styles.doneTitle}>{`A friend's picks for ${snapshot.festivalName}`}</Text>
         <Text style={styles.doneSub}>
           {preview.total === 0
-            ? 'No picks in this plan'
+            ? 'No picks in this code'
             : `${preview.total} ${preview.total === 1 ? 'set' : 'sets'} · ${n} you haven't picked`}
         </Text>
         {notice ? <Text style={styles.errorLine}>{notice}</Text> : null}
 
-        {/* Actions sit above the list: a plan can hold 50 rows. */}
+        {/* Actions sit above the list: a code can hold 50 rows. */}
         {n > 0 ? (
           <Button
-            label={`Add ${n} to my plan`}
+            label={`Add ${n} to my picks`}
             onPress={() => void onAdd()}
-            accessibilityLabel={`Add ${n} picks to my plan`}
           />
         ) : preview.total > 0 ? (
           <Text style={styles.honest}>You already have all of these.</Text>
@@ -331,7 +338,7 @@ export default function PlanQRScan() {
                       {set ? <ArtistNameRuns set={set} /> : setId}
                       {wasPicked ? ` (upgrade to ${PRIORITY_LABELS[priority]})` : ''}
                     </Text>
-                    <Text style={[styles.summaryText, styles.summaryMuted]}>{setLine(set, dayLabels)}</Text>
+                    <Text style={[styles.summaryText, styles.summaryMuted]}>{setLine(set, dayLabels, stageNames, priority)}</Text>
                   </View>
                 </View>
               );
@@ -351,7 +358,7 @@ export default function PlanQRScan() {
 
         {notice ? <Text style={styles.errorLine}>{notice}</Text> : null}
         {undone ? (
-          <Text style={styles.honest}>Undone. Your plan is back to how it was.</Text>
+          <Text style={styles.honest}>Undone. Your picks are back to how they were.</Text>
         ) : (
           <Button label="Undo" icon="arrow-undo-outline" variant="secondary" onPress={() => void onUndo()} />
         )}
@@ -366,7 +373,7 @@ export default function PlanQRScan() {
           label="Scan another"
           icon="qr-code-outline"
           onPress={reset}
-          accessibilityLabel="Scan another plan QR code"
+          accessibilityLabel="Scan another picks QR code"
           style={styles.scanAgain}
         />
       </ScrollView>
@@ -387,12 +394,12 @@ export default function PlanQRScan() {
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={stillScanning ? (e) => handleScanned(e) : undefined}
         accessibilityLabel="QR code scanner"
-        accessibilityHint="Point your camera at a Festie plan QR code to scan and import picks. Or use the Link tab to open a friend's link instead."
+        accessibilityHint="Point your camera at a Festie picks QR code to scan and import picks. Or use the Link tab to open a friend's link instead."
         enableTorch={torch}
       />
       <View style={styles.overlay} pointerEvents="none">
         <View style={styles.reticle} />
-        <Text style={styles.hint}>Point at your friend's plan QR</Text>
+        <Text style={styles.hint}>Point at your friend's picks QR</Text>
       </View>
       <View style={[styles.torchWrap, { bottom: bottomPad }]}>
         <Button
@@ -400,7 +407,7 @@ export default function PlanQRScan() {
           icon={torch ? 'flashlight' : 'flashlight-outline'}
           variant="secondary"
           onPress={() => setTorch((v) => !v)}
-          accessibilityLabel={torch ? 'Turn the flashlight off' : 'Turn the flashlight on'}
+          accessibilityHint={torch ? 'Turns the flashlight off' : 'Turns the flashlight on'}
         />
       </View>
     </View>
@@ -421,12 +428,12 @@ function SummaryRow({ icon, label, muted }: { icon: keyof typeof Ionicons.glyphM
 /** Map a codec error code to friendly, non-technical copy. */
 function friendlyError(error: string): string {
   if (error === 'unsupported snapshot version') {
-    return 'This plan was made with a newer version of Festie. Update the app and try again.';
+    return 'This code was made with a newer version of Festie. Update the app and try again.';
   }
   if (error === 'input exceeds maximum size') {
-    return 'That code is too big to be a Festie plan — it might be a different kind of QR.';
+    return 'That code is too big to be a Festie code — it might be a different kind of QR.';
   }
-  return "That doesn't look like a Festie plan QR. Try scanning again.";
+  return "That doesn't look like a Festie picks QR. Try scanning again.";
 }
 
 const useStyles = makeStyles((t) => ({

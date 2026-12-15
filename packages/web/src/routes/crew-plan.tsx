@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useAuthStore, useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -152,6 +152,19 @@ function CrewPlanContent() {
   const { crew, isOwner, ownerName, meetingPoint, isPast, upNext, howWeDid, mix, whereabouts, openPolls, myPicks } =
     hub;
 
+  // The Add button and the Added chip swap places, so focus follows the swap: to Added after Add, back to Add after Undo.
+  const focusAfterSwap = useRef<string | null>(null);
+  useEffect(() => {
+    const id = focusAfterSwap.current;
+    if (!id) return;
+    const control = Array.from(document.querySelectorAll<HTMLElement>('[data-pick-control]')).find(
+      (el) => el.dataset.pickControl === id,
+    );
+    if (!control) return;
+    focusAfterSwap.current = null;
+    control.focus();
+  }, [myPicks]);
+
   if (!crew) return null;
 
   const openCrew = (tab: 'find' | 'members' | 'plan') => navigate({ to: '/crew', search: { tab } }).catch(() => {});
@@ -201,12 +214,16 @@ function CrewPlanContent() {
               )}
             </div>
           ) : (
-            <div className="space-y-2">
-              <p className="type-label text-text-secondary">No meeting point yet.</p>
-              <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
-                Add meeting point
-              </Button>
-            </div>
+            isPast ? (
+              <p className="type-label text-text-secondary">None set</p>
+            ) : (
+              <div className="space-y-2">
+                <p className="type-label text-text-secondary">No meeting point yet.</p>
+                <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
+                  Add meeting point
+                </Button>
+              </div>
+            )
           )}
         </Card.Body>
         </section>
@@ -225,6 +242,8 @@ function CrewPlanContent() {
                 </p>
               )}
             </div>
+          ) : isPast ? (
+            <p className="type-label text-text-secondary">None set</p>
           ) : isOwner ? (
             <div className="space-y-2">
               <p className="type-label text-text-secondary">No Home Base yet.</p>
@@ -329,8 +348,10 @@ function CrewPlanContent() {
                           {myPicks[g.set.id] ? (
                             <span
                               role="status"
+                              tabIndex={-1}
+                              data-pick-control={g.set.id}
                               aria-label={`${artistDisplayName(g.set)} added to my picks`}
-                              className="inline-flex items-center gap-1 min-h-11 px-2 type-label text-text-secondary"
+                              className="inline-flex items-center gap-1 min-h-11 px-2 type-label text-text-secondary outline-none"
                             >
                               <Check className="w-4 h-4" aria-hidden="true" />
                               Added
@@ -340,7 +361,9 @@ function CrewPlanContent() {
                               variant="utility"
                               size="sm"
                               aria-label={`Add ${artistDisplayName(g.set)} to my picks`}
+                              data-pick-control={g.set.id}
                               onClick={() => {
+                                focusAfterSwap.current = g.set.id;
                                 const festivalId = currentFestival.id;
                                 const message = crewPickAddedMessage({
                                   set: g.set,
@@ -353,9 +376,16 @@ function CrewPlanContent() {
                                   b2bSeparator: currentFestival.b2bSeparator,
                                 });
                                 toastUndo(message, () => {
-                                  removePick(festivalId, g.set.id).catch((err: unknown) => toastError(err, COPY.crewPickAdded.undoFailed));
+                                  focusAfterSwap.current = g.set.id;
+                                  removePick(festivalId, g.set.id).catch((err: unknown) => {
+                                    focusAfterSwap.current = null;
+                                    toastError(err, COPY.crewPickAdded.undoFailed);
+                                  });
                                 });
-                                savePick(festivalId, g.set.id, g.priority).catch((err: unknown) => toastError(err, COPY.crewPickAdded.failed));
+                                savePick(festivalId, g.set.id, g.priority).catch((err: unknown) => {
+                                  focusAfterSwap.current = null;
+                                  toastError(err, COPY.crewPickAdded.failed);
+                                });
                               }}
                             >
                               Add
@@ -418,6 +448,11 @@ function CrewPlanContent() {
                 </li>
               ))}
             </ul>
+            {hub.whereaboutsMore > 0 && (
+              <p className="type-label text-text-secondary">
+                +{hub.whereaboutsMore} more. Open {COPY.find.name} to see everyone.
+              </p>
+            )}
             <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
               {`Open ${COPY.find.name}`}
             </Button>

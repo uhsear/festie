@@ -118,13 +118,13 @@ describe('PlanSnapshotPage', () => {
       'https://www.google.com/maps/search/?api=1&query=1.5,2.5',
     );
     expect(apiGet).toHaveBeenCalledWith('/festivals/fest-1');
-    await waitFor(() => expect(document.title).toBe('Live Fest plan \u00b7 Festie'));
+    await waitFor(() => expect(document.title).toBe('Live Fest picks \u00b7 Festie'));
   });
 
   it.each(['', 'garbage!!', 'a'.repeat(5000)])('shows the unreadable state for hash %#', (hash) => {
     setHash(hash);
     render(<PlanSnapshotPage />);
-    expect(screen.getByText("This plan code can't be read")).toBeInTheDocument();
+    expect(screen.getByText("This code can't be read")).toBeInTheDocument();
     expect(apiGet).not.toHaveBeenCalled();
   });
 
@@ -178,17 +178,17 @@ describe('PlanSnapshotPage', () => {
     expect(screen.getByTestId('plan-snapshot-loading')).toHaveFocus();
   });
 
-  it('offers Plan your own picks under the gone message and in the unreadable state', async () => {
+  it('offers Start your own picks under the gone message and in the unreadable state', async () => {
     apiGet.mockRejectedValue({ status: 404 });
     setHash(snapshotHash([{ setId: 'set-1', priority: 'want' }]));
     const { unmount } = render(<PlanSnapshotPage />);
     expect(await screen.findByRole('alert')).toHaveTextContent('no longer available');
-    expect(screen.getAllByRole('link', { name: 'Plan your own picks' })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: 'Start your own picks' })).toHaveLength(1);
     unmount();
     setHash('garbage');
     render(<PlanSnapshotPage />);
-    expect(screen.getByRole('link', { name: 'Plan your own picks' })).toBeInTheDocument();
-    expect(document.title).toBe("Plan code can't be read · Festie");
+    expect(screen.getByRole('link', { name: 'Start your own picks' })).toBeInTheDocument();
+    expect(document.title).toBe("Code can't be read · Festie");
   });
 
   it('counts picks missing from the lineup', async () => {
@@ -211,8 +211,28 @@ describe('PlanSnapshotPage', () => {
     render(<PlanSnapshotPage />);
     expect(await screen.findByText('This festival is no longer available.')).toBeInTheDocument();
     expect(screen.queryByText('Connect to the internet to see set names and times.')).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Add to my plan' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Add to my picks' })).toBeNull();
     expect(screen.queryByText(/0 sets/)).toBeNull();
+  });
+
+  it('titles a meeting-point-only code by its meeting point, not "0 sets"', async () => {
+    apiGet.mockResolvedValue(festival);
+    setHash(snapshotHash([], true));
+    render(<PlanSnapshotPage />);
+    expect(await screen.findByText("A friend's meeting point")).toBeInTheDocument();
+    expect(screen.queryByText(/0 sets/)).toBeNull();
+    expect(screen.getByRole('link', { name: /Meet at North gate/ }).querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('formats a day with no label from its date, not as a raw ISO string', async () => {
+    apiGet.mockResolvedValue({
+      ...festival,
+      days: [{ id: 'd1', date: '2026-07-10', sets: [{ id: 'set-1', stageId: 'st-1', startTime: '21:30', artist: 'Aurora' }] }],
+    });
+    setHash(snapshotHash([{ setId: 'set-1', priority: 'want' }]));
+    render(<PlanSnapshotPage />);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Friday, Jul 10' })).toBeInTheDocument();
+    expect(screen.queryByText('2026-07-10')).toBeNull();
   });
 
   it('says something went wrong on a server error, not that the viewer is offline', async () => {
@@ -266,7 +286,7 @@ describe('PlanSnapshotPage', () => {
     expect(apiGet).toHaveBeenLastCalledWith('/festivals/fest-2');
   });
 
-  describe('import into my plan', () => {
+  describe('import into my picks', () => {
     const loadedPlan = (picks: Record<string, string> = {}) => {
       authState.user = { id: 'u1' };
       Object.assign(festivalState, {
@@ -288,7 +308,7 @@ describe('PlanSnapshotPage', () => {
       setHash(hash);
       render(<PlanSnapshotPage />);
       const back = encodeURIComponent('/p');
-      expect(screen.getByText('Sign in to add these picks to your plan.')).toBeInTheDocument();
+      expect(screen.getByText('Sign in to add these picks.')).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', `/login?next=${back}`);
       expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', `/register?next=${back}`);
       expect(bulkSavePicks).not.toHaveBeenCalled();
@@ -356,10 +376,10 @@ describe('PlanSnapshotPage', () => {
       setHash(threePicks());
       render(<PlanSnapshotPage />);
       expect(bulkSavePicks).not.toHaveBeenCalled();
-      await userEvent.click(screen.getByRole('button', { name: 'Add 2 to my plan' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add 2 to my picks' }));
       await waitFor(() => expect(bulkSavePicks).toHaveBeenCalledWith(['a', 'c'], 'must'));
       expect(bulkSavePicks).toHaveBeenCalledTimes(1);
-      expect(toastUndo).toHaveBeenCalledWith('Added 2 picks to your plan.', expect.any(Function));
+      expect(toastUndo).toHaveBeenCalledWith('Added 2 picks to your picks.', expect.any(Function));
       toastUndo.mock.calls[0]![1]();
       await waitFor(() => expect(restorePicks).toHaveBeenCalledWith({ a: undefined, c: undefined }));
     });
@@ -369,8 +389,8 @@ describe('PlanSnapshotPage', () => {
       loadedPlan({ b: 'must' });
       setHash(threePicks());
       render(<PlanSnapshotPage />);
-      await userEvent.click(screen.getByRole('button', { name: 'Add 2 to my plan' }));
-      const status = await screen.findByText('Added 2 picks to your plan.');
+      await userEvent.click(screen.getByRole('button', { name: 'Add 2 to my picks' }));
+      const status = await screen.findByText('Added 2 picks to your picks.');
       expect(status).toHaveFocus();
       expect(screen.getByRole('link', { name: 'View my picks' })).toBeInTheDocument();
     });
@@ -389,7 +409,7 @@ describe('PlanSnapshotPage', () => {
       loadedPlan();
       setHash(snapshotHash([]));
       render(<PlanSnapshotPage />);
-      expect(screen.getByText('This plan has no picks yet.')).toBeInTheDocument();
+      expect(screen.getByText('This code has no picks yet.')).toBeInTheDocument();
       expect(screen.queryByText('You already have all of these picks.')).toBeNull();
     });
 
@@ -405,14 +425,14 @@ describe('PlanSnapshotPage', () => {
       });
       setHash(threePicks());
       const first = render(<PlanSnapshotPage />);
-      expect(within(screen.getByRole('region', { name: 'Add to my plan' })).getByRole('status')).toHaveTextContent('Loading your plan');
+      expect(within(screen.getByRole('region', { name: 'Add to my picks' })).getByRole('status')).toHaveTextContent('Loading your picks');
       expect(screen.queryByText('You already have all of these picks.')).toBeNull();
       first.unmount();
 
       festivalState.isLoading = false;
       festivalState.error = 'offline';
       render(<PlanSnapshotPage />);
-      expect(screen.getByText(/Couldn't load your plan/)).toBeInTheDocument();
+      expect(screen.getByText(/Couldn't load your picks/)).toBeInTheDocument();
       expect(screen.queryByText('You already have all of these picks.')).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
       expect(selectFestival).toHaveBeenCalledWith('fest-1');
