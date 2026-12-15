@@ -291,7 +291,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
               <Share2 className="w-5 h-5" aria-hidden="true" />
             </button>
           <button
-            className="absolute top-4 right-4 w-11 h-11 min-w-11 min-h-11 rounded-full bg-bg-card border border-border-light flex items-center justify-center text-text-secondary cursor-pointer transition-[background-color,color,border-color] duration-(--duration-med) ease-(--ease-standard) hover:bg-accent-aqua hover:text-text-on-accent hover:border-accent-aqua focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2 focus-visible:border-accent-aqua z-10"
+            className="absolute top-4 right-4 w-11 h-11 min-w-11 min-h-11 rounded-full bg-bg-card border border-border-light flex items-center justify-center text-text-secondary cursor-pointer transition-[background-color,color,border-color] duration-(--duration-med) ease-(--ease-standard) hover:bg-accent-aqua hover:text-[var(--text-on-light-accent)] hover:border-accent-aqua focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2 focus-visible:border-accent-aqua z-10"
             type="button"
             aria-label="Close detail panel"
             onClick={onClose}

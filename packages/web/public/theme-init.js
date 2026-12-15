@@ -11,6 +11,9 @@ try {
     document.documentElement.dataset.theme = 'daylight';
     document.documentElement.style.colorScheme = 'light';
   }
+  // iOS standalone reads this meta at first paint; white status text needs the dark Stage ground.
+  var bar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+  if (bar) bar.setAttribute('content', daylight ? 'default' : 'black-translucent');
   // Both media-scoped metas follow the chosen theme, not the OS scheme.
   var metas = document.querySelectorAll('meta[name="theme-color"]');
   for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', daylight ? '#f4f4f7' : '#0a0a0a');
