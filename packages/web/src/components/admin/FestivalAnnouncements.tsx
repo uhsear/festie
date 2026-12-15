@@ -36,9 +36,6 @@ const localMinValue = () => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
-const buttonClass =
-  'px-3 py-1.5 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 disabled:opacity-50 transition-colors text-sm font-medium min-h-11';
-
 export default function FestivalAnnouncements({ festivalId, festivalName, scope = 'admin', pushAllowed = false }: Props) {
   const organizer = scope === 'manage';
   const [items, setItems] = useState<AdminAnnouncement[]>([]);
@@ -106,7 +103,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
         },
         scope,
       );
-      toast(sendAt ? COPY.scheduled(new Date(sendAt).toLocaleString()) : COPY.queued(res.recipients ?? null), 'success');
+      toast(sendAt ? COPY.scheduled(new Date(sendAt).toLocaleString(undefined, { timeZoneName: 'short' })) : COPY.queued(res.recipients ?? null), 'success');
       setTitle('');
       setMessage('');
       setSendAtLocal('');
@@ -143,8 +140,8 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
   };
 
   return (
-    <section className="bg-bg-card/60 border border-glass-border rounded-xl p-4 space-y-4">
-      <h3 className="type-heading text-text-primary">{COPY.heading}</h3>
+    <section aria-labelledby="announce-heading" className="bg-bg-card/60 border border-glass-border rounded-xl p-4 space-y-4">
+      <h3 id="announce-heading" className="type-heading text-text-primary">{COPY.heading}</h3>
       <p className="text-sm text-text-muted">{organizer ? COPY.organizer.intro(festivalName) : COPY.intro(festivalName)}</p>
       <p className="text-sm text-text-muted">
         {organizer ? COPY.organizer.audience(recipients) : COPY.audience(recipients ?? 0)}
@@ -184,15 +181,14 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
           <legend className="text-sm text-text-primary mb-1">{COPY.fields.importance}</legend>
           <div className="flex gap-4">
             {SEVERITIES.map((s) => (
-              <label key={s} className="flex items-center gap-2 text-sm text-text-primary min-h-11">
-                <input
-                  type="radio"
-                  name="announce-severity"
-                  checked={severity === s}
-                  onChange={() => setSeverity(s)}
-                />
-                {COPY.severityLabels[s]}
-              </label>
+              <Radio
+                key={s}
+                className="items-center"
+                name="announce-severity"
+                checked={severity === s}
+                onChange={() => setSeverity(s)}
+                label={COPY.severityLabels[s]}
+              />
             ))}
           </div>
         </fieldset>
@@ -267,7 +263,7 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
         <ul className="space-y-2">
           {items.map((a) => {
             const status = announcementStatus(a);
-            const whenText = new Date(status === 'sent' && a.sentAt ? a.sentAt : a.sendAt).toLocaleString();
+            const whenText = new Date(status === 'sent' && a.sentAt ? a.sentAt : a.sendAt).toLocaleString(undefined, { timeZoneName: 'short' });
             return (
               <li
                 key={a.id}
@@ -284,26 +280,26 @@ export default function FestivalAnnouncements({ festivalId, festivalName, scope 
                   </p>
                 </div>
                 {status === 'scheduled' && (
-                  <button
-                    type="button"
-                    className={buttonClass}
+                  <Button
+                    size="sm"
+                    variant="secondary"
                     disabled={busy}
                     aria-label={`${COPY.rowCancel}: ${a.title}`}
                     onClick={() => void cancel(a, false)}
                   >
                     {COPY.rowCancel}
-                  </button>
+                  </Button>
                 )}
                 {status === 'sent' && a.sentAt && Date.now() - Date.parse(a.sentAt) < BANNER_MS && (
-                  <button
-                    type="button"
-                    className={buttonClass}
+                  <Button
+                    size="sm"
+                    variant="secondary"
                     disabled={busy}
                     aria-label={`${COPY.rowTakeDown}: ${a.title}`}
                     onClick={() => setTakeDown(a)}
                   >
                     {COPY.rowTakeDown}
-                  </button>
+                  </Button>
                 )}
               </li>
             );

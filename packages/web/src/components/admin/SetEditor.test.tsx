@@ -116,7 +116,7 @@ describe('SetEditor phone layout and engagement', () => {
   it('Remove set calls onRemove', () => {
     const onRemove = vi.fn();
     render(<SetEditor set={base} stages={[]} onSetArtists={vi.fn()} onField={vi.fn()} onRemove={onRemove} />);
-    fireEvent.click(screen.getByText('Remove set'));
+    fireEvent.click(screen.getByRole('button', { name: /^Remove set/ }));
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
 });

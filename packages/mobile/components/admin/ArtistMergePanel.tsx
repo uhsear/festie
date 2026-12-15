@@ -163,6 +163,7 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
           />
           {searching ? <Text style={styles.hint}>Searching…</Text> : null}
           {!searching && candidates.length === 0 ? <Text style={styles.hint}>No other artist matches.</Text> : null}
+          {candidates.length > 20 ? <Text style={styles.hint}>{`Showing 20 of ${candidates.length}. Type more of the name.`}</Text> : null}
           {candidates.slice(0, 20).map((row) => (
             <TouchableOpacity
               key={row.id}
@@ -182,17 +183,19 @@ export default function ArtistMergePanel({ artist, suggested = [], onMerged, onS
       {other && uses && winner && loser && loserUse ? (
         <>
           <Text style={styles.legend}>Which artist stays?</Text>
-          {(['this', 'other'] as const).map((side) => {
-            const row = side === 'this' ? artist : other;
-            return radio(
-              `${artistTitle(row)} (${appearances(uses[side])} appearances)`,
-              survivor === side,
-              () => setSurvivor(side),
-              `Keep ${artistTitle(row)}`,
-            );
-          })}
+          <View accessibilityRole="radiogroup" accessibilityLabel="Which artist stays?">
+            {(['this', 'other'] as const).map((side) => {
+              const row = side === 'this' ? artist : other;
+              return radio(
+                `${artistTitle(row)} (${appearances(uses[side])} appearances)`,
+                survivor === side,
+                () => setSurvivor(side),
+                `Keep ${artistTitle(row)}`,
+              );
+            })}
+          </View>
           {options.map((option) => (
-            <View key={option.field} style={styles.group}>
+            <View key={option.field} style={styles.group} accessibilityRole="radiogroup" accessibilityLabel={option.label}>
               <Text style={styles.legend}>{option.label}</Text>
               {(['this', 'other'] as const).map((side) =>
                 radio(

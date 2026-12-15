@@ -46,7 +46,7 @@ export const useStyles = makeStyles((t) => ({
     maxWidth: '90%',
   },
   armedBannerText: {
-    ...typeStyle('micro'),
+    ...typeStyle('label', 600),
     color: t.colors.text.onLightAccent,
   },
   scroll: {

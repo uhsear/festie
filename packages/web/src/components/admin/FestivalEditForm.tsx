@@ -442,11 +442,12 @@ export default function FestivalEditForm({
         maxLength={10}
         placeholder="b2b"
         aria-label="B2B separator"
+        aria-describedby="festival-b2b-hint"
         value={formData.b2bSeparator || ''}
         onChange={(e) => handleSeparator(e.target.value)}
         className="px-4 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
       />
-      <span>Joins B2B artist names, for example b2b, vs or &amp;.</span>
+      <span id="festival-b2b-hint" className="text-xs font-normal text-text-muted">Joins B2B artist names, for example b2b, vs or &amp;.</span>
     </label>
   );
 
@@ -511,6 +512,7 @@ export default function FestivalEditForm({
           Time zone
           <Select
             aria-label="Festival time zone"
+            aria-describedby="festival-tz-hint"
             value={formData.timeZone || ''}
             onChange={(e) => setFormData({ ...formData, timeZone: e.target.value || null })}
             className="w-auto"
@@ -544,7 +546,7 @@ export default function FestivalEditForm({
               ))
             )}
           </Select>
-          <span>Set times, countdowns and reminders use this zone.</span>
+          <span id="festival-tz-hint" className="text-xs font-normal text-text-muted">Set times, countdowns and reminders use this zone.</span>
         </label>
         {organizer ? (
           <details className="md:col-span-2">
@@ -560,6 +562,7 @@ export default function FestivalEditForm({
             Series
             <Select
               id="festival-series"
+              aria-describedby="festival-series-hint"
               value={newSeries ? NEW_SERIES : formData.seriesId || ''}
               onChange={(e) => handleSeriesSelect(e.target.value)}
               className="w-auto"
@@ -583,13 +586,13 @@ export default function FestivalEditForm({
               className="px-4 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
             />
           )}
-          {siblings.length > 0 && <span>Also in this series: {siblings.map((s) => s.name).join(', ')}</span>}
+          {siblings.length > 0 && <span className="text-xs font-normal text-text-muted">Also in this series: {siblings.map((s) => s.name).join(', ')}</span>}
           {mistypedSeries && (
             <span role="status" className="text-accent-amber">
               No other festival uses this id. Check the spelling.
             </span>
           )}
-          <span>Links editions so followers of an earlier edition hear about this one. Use lower-case letters, digits and hyphens.</span>
+          <span id="festival-series-hint" className="text-xs font-normal text-text-muted">Links editions so followers of an earlier edition hear about this one. Use lower-case letters, digits and hyphens.</span>
         </div>
         )}
       </div>

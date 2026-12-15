@@ -11,7 +11,8 @@ const CHECK_PREFIX = { done: 'Done', todo: 'To do', warn: 'Warning' } as const;
 const TOOLS = [
   { label: 'Import lineup', pathname: '/admin/lineup-import', withId: true },
   { label: 'Preview', pathname: '/admin/festival-preview', withId: true },
-  { label: 'Artists', pathname: '/admin/artists', withId: false },
+  { label: 'Festival artists', pathname: '/admin/festival-links', withId: true },
+  { label: 'All artists', pathname: '/admin/artists', withId: false },
 ] as const;
 
 interface FestivalStatusCardProps {
