@@ -28,6 +28,12 @@ export const useStyles = makeStyles((t) => ({
     gap: t.spacing[2],
     paddingBottom: t.spacing[2],
   },
+  staleNote: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: t.spacing[2],
+  },
   // Members-tab header: the invite bar (setup) moved out of the pinned chrome.
   membersHeader: {
     marginBottom: t.spacing[3],

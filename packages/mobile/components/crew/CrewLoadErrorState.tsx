@@ -23,7 +23,9 @@ export default function CrewLoadErrorState({
     <LoadErrorState
       illustration={offlineMode ? 'offline' : 'loadError'}
       title="Couldn't load your crew"
-      message={error ?? 'Check your connection, then try again.'}
+      message={
+        offlineMode ? "You're offline. Check your connection and try again." : (error ?? 'Check your connection, then try again.')
+      }
       action={{ label: 'Try again', onPress: retry }}
     />
   </View>

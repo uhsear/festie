@@ -847,7 +847,8 @@ export default function CrewScreen() {
           the crew switcher. The invite card is setup, so it scrolls inside each
           tab body; the code strip lives in the Members header. */}
       <View style={[styles.crewChrome, tabletInset]}>
-        {error ? (
+        {/* Mutation failures stay assertive; a failed refresh is one quiet row (matches web StaleNote). */}
+        {error && error !== loadError ? (
           <>
             <Text
               style={styles.error}
@@ -855,35 +856,27 @@ export default function CrewScreen() {
               accessibilityLiveRegion="assertive"
               maxFontSizeMultiplier={MAX_FONT_SCALE}
             >
-              {error === loadError ? `Showing saved data. ${error}` : error}
+              {error}
             </Text>
             <Button label="Dismiss" variant="secondary" size="sm" onPress={() => useCrewStore.getState().setError(null)} />
-            {/* retry() only reloads the crew; it cannot redo a failed mutation. */}
-            {error === loadError ? (
-              <Button label="Try again" variant="secondary" size="sm" onPress={retry} />
-            ) : null}
           </>
         ) : null}
-        {stale && !error ? (
-          <>
-            <Text style={styles.error} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+        {(error && error === loadError) || (stale && !error) || sectionLoadError ? (
+          <View style={styles.staleNote} accessibilityLiveRegion="polite">
+            <Text style={styles.formHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               Couldn't refresh. Showing saved data.
             </Text>
-            <Button label="Try again" variant="secondary" size="sm" onPress={retry} />
-          </>
-        ) : null}
-        {sectionLoadError ? (
-          <>
-            <Text
-              style={styles.error}
-              accessibilityRole="alert"
-              accessibilityLiveRegion="assertive"
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-            >
-              {sectionLoadError}
-            </Text>
-            <Button label="Try again" variant="secondary" size="sm" onPress={reloadCrewSections} />
-          </>
+            {/* retry() only reloads the crew; it cannot redo a failed mutation. */}
+            <Button
+              label="Retry"
+              variant="ghost"
+              size="sm"
+              onPress={() => {
+                if ((error && error === loadError) || (stale && !error)) retry();
+                if (sectionLoadError) reloadCrewSections();
+              }}
+            />
+          </View>
         ) : null}
 
         <View style={styles.crewMetaRow}>
