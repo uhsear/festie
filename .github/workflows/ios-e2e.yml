@@ -94,6 +94,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+      # A caller that passes a full sha (ios-sim-session.yml does) gets exactly that commit or a failure.
+      - name: Verify the checkout is the requested commit
+        if: inputs.ref != ''
+        env:
+          WANTED: ${{ inputs.ref }}
+        run: |
+          if [[ "$WANTED" =~ ^[0-9a-f]{40}$ ]] && [ "$(git rev-parse HEAD)" != "$WANTED" ]; then
+            echo "::error::Checked out $(git rev-parse HEAD), not the requested commit $WANTED."
+            exit 1
+          fi
       - name: Fetch licensed fonts (private repo; see scripts/fetch-fonts.mjs)
         run: node scripts/fetch-fonts.mjs
         env:
