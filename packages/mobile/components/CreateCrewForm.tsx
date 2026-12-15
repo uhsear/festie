@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Text, TextInput, TouchableOpacity, View, type TextInputInstance } from 'react-native';
+import { Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { useCreateCrew } from '@festie/shared/hooks';
 import { useCrewStore, useFestivalStore } from '@festie/shared/stores';
 import type { Crew } from '@festie/shared/types';
@@ -7,6 +7,7 @@ import { crewCapState, crewCopy, crewFestivalChoices, festivalLabel } from '@fes
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import Button from './Button';
+import AppPressable from './AppPressable';
 import FestivalChoiceSheet from './FestivalChoiceSheet';
 
 interface CreateCrewFormProps {
@@ -76,7 +77,7 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
   return (
     <View style={styles.container}>
       <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-        Create a crew
+        Crew name
       </Text>
       <TextInput
         ref={nameInputRef}
@@ -97,7 +98,7 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
             {crewCopy.createFor(festivalLabel(chosen, festivals))}
           </Text>
           {choices.length >= 2 ? (
-            <TouchableOpacity
+            <AppPressable
               onPress={() => setChoosing(true)}
               style={styles.changeButton}
               activeOpacity={0.7}
@@ -107,7 +108,7 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
               <Text style={styles.changeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                 Change
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           ) : null}
         </View>
       ) : (
@@ -129,8 +130,9 @@ export default function CreateCrewForm({ onCreated, autoFocus }: CreateCrewFormP
         </Text>
       ) : null}
       <Button
-        label={busy ? 'Creating…' : 'Create crew'}
-        accessibilityLabel="Create crew"
+        label="Create crew"
+        loading={busy}
+        loadingLabel="Creating…"
         onPress={submit}
         disabled={!canSubmit}
       />

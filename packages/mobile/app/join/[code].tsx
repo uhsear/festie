@@ -11,9 +11,12 @@ import Button from '../../components/Button';
 import BrandMark from '../../components/BrandMark';
 import InviteCard from '../../components/InviteCard';
 import DisplayWords from '../../components/DisplayWords';
+import { useAnnounceIos } from '../../hooks/useAnnounce';
 import { useHaptics } from '../../hooks/useHaptics';
 import { isValidInviteCode, setPendingInvite } from '../../lib/pendingInvite';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+
+const INVALID_LINK_MESSAGE = 'This invite link is not valid. Ask the crew owner to share it again.';
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.bg.primary },
@@ -79,6 +82,7 @@ export default function JoinInviteScreen() {
   const switchesFestival = !!preview?.festivalId && !!preview.festivalName && preview.festivalId !== currentFestivalId;
 
   const checking = inviteStatus === 'loading';
+  useAnnounceIos(validCode ? null : INVALID_LINK_MESSAGE);
   // Keep the code so sign-in and sign-up can show the invite and return here.
   useEffect(() => {
     setPendingInvite(validCode);
@@ -142,8 +146,8 @@ export default function JoinInviteScreen() {
 
         <InviteCard code={validCode} onStatus={handleStatus} />
         {!validCode ? (
-          <Text style={styles.error} accessibilityRole="alert">
-            This invite link is not valid. Ask the crew owner to share it again.
+          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+            {INVALID_LINK_MESSAGE}
           </Text>
         ) : null}
 

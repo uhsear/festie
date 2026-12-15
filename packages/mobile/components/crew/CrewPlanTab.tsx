@@ -1,7 +1,6 @@
 import {
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
   ActivityIndicator,
   type ScrollViewInstance,
@@ -16,6 +15,7 @@ import { setLabel } from '@festie/shared/utils';
 import type { Crew, CrewOverlap, FestivalSet, User } from '@festie/shared/types';
 import { useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import AppPressable from '../AppPressable';
 import SectionLabel from '../SectionLabel';
 import CrewPolls from '../CrewPolls';
 import CrewPacking from '../CrewPacking';
@@ -104,7 +104,7 @@ export default function CrewPlanTab({
       {inviteCard}
       <View style={styles.planIndexRow}>
         {planIndex.map(({ key, testID, label, count }) => (
-          <TouchableOpacity
+          <AppPressable
             key={key}
             testID={testID}
             style={styles.planIndexChip}
@@ -119,7 +119,7 @@ export default function CrewPlanTab({
                 <Text style={styles.countBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{count}</Text>
               </View>
             ) : null}
-          </TouchableOpacity>
+          </AppPressable>
         ))}
       </View>
 
@@ -127,7 +127,7 @@ export default function CrewPlanTab({
           digest. Emphasized (aqua-tinted fill + border) so the most-used
           action carries more weight than the rest of the tab. Coral is
           reserved for danger/SOS, so these nav actions are aqua. */}
-      <TouchableOpacity
+      <AppPressable
         testID="crew-action-plan"
         style={[styles.overlapToggle, styles.overlapTogglePrimary]}
         onPress={() => router.push('/crew-plan')}
@@ -139,10 +139,10 @@ export default function CrewPlanTab({
         <Ionicons name="calendar-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
         <Text style={styles.overlapTogglePrimaryText}>Crew plan</Text>
         <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      </TouchableOpacity>
+      </AppPressable>
 
       {/* Schedule compare / overlap toggle. */}
-      <TouchableOpacity
+      <AppPressable
         testID="crew-action-overlap"
         style={styles.overlapToggle}
         onPress={() => handleToggleOverlap(crew.id)}
@@ -161,10 +161,10 @@ export default function CrewPlanTab({
         ) : (
           <Ionicons name={showOverlap ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.accent.aqua} />
         )}
-      </TouchableOpacity>
+      </AppPressable>
 
       {overlapError ? (
-        <TouchableOpacity
+        <AppPressable
           style={styles.overlapErrorRow}
           onPress={() => handleToggleOverlap(crew.id)}
           activeOpacity={0.8}
@@ -174,7 +174,7 @@ export default function CrewPlanTab({
           <Ionicons name="cloud-offline-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
           <Text style={styles.overlapErrorText}>{overlapError}</Text>
           <Text style={styles.overlapRetryText}>Retry</Text>
-        </TouchableOpacity>
+        </AppPressable>
       ) : null}
 
       {showOverlap ? (
@@ -214,7 +214,7 @@ export default function CrewPlanTab({
       ) : null}
 
       {/* Full side-by-side compare matrix (members × sets). */}
-      <TouchableOpacity
+      <AppPressable
         testID="crew-action-compare-grid"
         style={styles.overlapToggle}
         onPress={() => router.push('/crew-compare')}
@@ -226,11 +226,11 @@ export default function CrewPlanTab({
         <Ionicons name="grid-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
         <Text style={styles.overlapToggleText}>Full compare grid</Text>
         <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      </TouchableOpacity>
+      </AppPressable>
 
       {/* P2P plan handoff — discoverable from the Plan cluster so users
           find it before they need it. QR / SMS works with no signal. */}
-      <TouchableOpacity
+      <AppPressable
         testID="crew-action-share-plan-planning"
         style={styles.overlapToggle}
         onPress={() => router.push('/plan-share')}
@@ -245,7 +245,7 @@ export default function CrewPlanTab({
           <Text style={styles.overlapToggleHint}>QR or text, works without signal</Text>
         </View>
         <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-      </TouchableOpacity>
+      </AppPressable>
 
       <View style={styles.sectionLabelRow} onLayout={(e) => { planSectionY.current.polls = e.nativeEvent.layout.y; }}>
         <SectionLabel>Polls</SectionLabel>

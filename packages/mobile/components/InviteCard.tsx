@@ -7,6 +7,7 @@ import { describeInvitePreview, inviteStatusMessage, type InviteStatus } from '@
 import type { InvitePreview } from '@festie/shared/types';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import DisplayWords from './DisplayWords';
+import { useAnnounceIos } from '../hooks/useAnnounce';
 
 const useStyles = makeStyles((t) => ({
   card: {
@@ -57,6 +58,10 @@ export default function InviteCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onStatus is a state setter in its only caller; identity changes must not re-run
   }, [status, preview]);
 
+  const statusMessage = code && status !== 'loading' && (status !== 'ready' || !preview) ? inviteStatusMessage(status, !!user) : null;
+  // accessibilityLiveRegion is Android-only, so VoiceOver needs the explicit announcement.
+  useAnnounceIos(statusMessage);
+
   if (!code) return null;
 
   if (status === 'loading') {
@@ -71,8 +76,8 @@ export default function InviteCard({
 
   if (status !== 'ready' || !preview) {
     return (
-      <View style={styles.card} accessibilityRole="alert">
-        <Text style={styles.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>{inviteStatusMessage(status, !!user)}</Text>
+      <View style={styles.card} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+        <Text style={styles.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>{statusMessage}</Text>
       </View>
     );
   }

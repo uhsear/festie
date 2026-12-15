@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { setReturnTo } from '../../lib/returnTo';
 import { GUEST_PROMPT_COPY } from '@festie/shared/constants';
@@ -8,11 +9,16 @@ import GuestLegalFooter from '../GuestLegalFooter';
 
 import { useStyles } from './styles';
 
-export default function CrewGuestState() {
+interface CrewGuestStateProps {
+  /** Lifts the footer above the floating iOS tab bar. */
+  tabBodyStyle?: StyleProp<ViewStyle>;
+}
+
+export default function CrewGuestState({ tabBodyStyle }: CrewGuestStateProps) {
   const styles = useStyles();
   const router = useRouter();
   return (
-  <View style={styles.screen} testID="crew-screen">
+  <View style={[styles.screen, tabBodyStyle]} testID="crew-screen">
     <ScreenHeader title="Crew" icon="people" />
     <EmptyState
       icon="people-outline"

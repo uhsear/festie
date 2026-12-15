@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, Text, TextInput } from 'react-native';
+import { Alert, Linking, ScrollView, Text, TextInput } from 'react-native';
 import { ACCOUNT_COPY, MODERATION_COPY, SUPPORT_EMAIL } from '@festie/shared/constants';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { blockUser, reportUser, unblockUser } from '@festie/shared/services/moderation';
 import { useModerationStore, useUIStore } from '@festie/shared/stores';
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import AppPressable from '../AppPressable';
 import Button from '../Button';
 import SheetShell from '../SheetShell';
 
@@ -104,15 +105,15 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose }: 
       </Text>
       {step === 'menu' ? (
         <>
-          <Pressable
+          <AppPressable
             style={styles.row}
             onPress={() => setStep('report')}
             accessibilityRole="button"
             accessibilityLabel={`${MODERATION_COPY.reportAction} ${displayName}`}
           >
             <Text style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.reportAction}</Text>
-          </Pressable>
-          <Pressable
+          </AppPressable>
+          <AppPressable
             style={styles.row}
             disabled={busy}
             onPress={() => (blocked ? void unblock() : confirmBlock(displayName, member.userId, crewId, onClose))}
@@ -122,7 +123,7 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose }: 
             <Text style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {blocked ? MODERATION_COPY.unblockAction : MODERATION_COPY.blockAction}
             </Text>
-          </Pressable>
+          </AppPressable>
           <Button label="Cancel" variant="ghost" onPress={onClose} />
         </>
       ) : (
@@ -130,16 +131,16 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose }: 
           <ScrollView style={styles.list} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled">
             <Text style={styles.legend} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.reasonLegend}</Text>
             {REPORT_REASONS.map((r) => (
-              <Pressable
+              <AppPressable
                 key={r}
                 style={[styles.row, reason === r && styles.rowSelected]}
                 onPress={() => setReason(r)}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: reason === r }}
+                accessibilityState={{ checked: reason === r }}
                 accessibilityLabel={MODERATION_COPY.reasonLabels[r]}
               >
                 <Text style={styles.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.reasonLabels[r]}</Text>
-              </Pressable>
+              </AppPressable>
             ))}
             <Text style={styles.legend} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.detailsLabel}</Text>
             <TextInput
@@ -152,7 +153,7 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose }: 
               multiline
               accessibilityLabel={MODERATION_COPY.detailsLabel}
             />
-            <Pressable
+            <AppPressable
               onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() =>
                 // No mail account set up: show the address instead of a dead tap (same fallback as Account).
                 Alert.alert(ACCOUNT_COPY.contactSupport, ACCOUNT_COPY.contactSupportNoMail(SUPPORT_EMAIL)),
@@ -162,7 +163,7 @@ export default function MemberSafetySheet({ visible, crewId, member, onClose }: 
               style={styles.linkHit}
             >
               <Text style={styles.link} maxFontSizeMultiplier={MAX_FONT_SCALE}>{MODERATION_COPY.contactLine}</Text>
-            </Pressable>
+            </AppPressable>
           </ScrollView>
           <Button label={MODERATION_COPY.submitReport} onPress={() => void send()} disabled={!reason || busy} loading={busy} />
           <Button label="Cancel" variant="ghost" onPress={onClose} />

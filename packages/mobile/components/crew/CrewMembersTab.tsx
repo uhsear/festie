@@ -2,7 +2,6 @@ import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
   FlatList,
   ActivityIndicator,
   type StyleProp,
@@ -22,6 +21,7 @@ import {
 import type { Crew, CrewMember, Festival, User } from '@festie/shared/types';
 import { useTokens, useLargeText, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import Button from '../Button';
+import AppPressable from '../AppPressable';
 import Avatar from '../Avatar';
 import EmptyState from '../EmptyState';
 import SectionLabel from '../SectionLabel';
@@ -171,7 +171,7 @@ export default function CrewMembersTab({
                 {crewFestival ? <MemberDayChips userId={item.userId} name={displayName} days={festivalDays} /> : null}
               </View>
               {!isSelf ? (
-                <TouchableOpacity
+                <AppPressable
                   testID={`crew-member-safety-${item.userId}`}
                   onPress={() => setSafetyMember({ userId: item.userId, name: displayName })}
                   style={styles.manageButton}
@@ -180,10 +180,10 @@ export default function CrewMembersTab({
                   accessibilityLabel={`${MODERATION_COPY.menuLabel} ${displayName}`}
                 >
                   <Ionicons name="ellipsis-horizontal" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                </TouchableOpacity>
+                </AppPressable>
               ) : null}
               {canManage ? (
-                <TouchableOpacity
+                <AppPressable
                   onPress={() => setManagingMemberId(managing ? null : item.userId)}
                   style={styles.manageButton}
                   activeOpacity={0.7}
@@ -193,7 +193,7 @@ export default function CrewMembersTab({
                 >
                   <Text style={styles.manageButtonText} maxFontSizeMultiplier={MAX_FONT_SCALE}>Manage</Text>
                   <Ionicons name={managing ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                </TouchableOpacity>
+                </AppPressable>
               ) : null}
             </View>
             {canManage && managing ? (
@@ -222,7 +222,7 @@ export default function CrewMembersTab({
                 </Text>
               ) : null}
               <View style={[styles.inviteActions, largeText && styles.inviteActionsWrap]}>
-                <TouchableOpacity
+                <AppPressable
                   testID="crew-action-share-invite"
                   onPress={() => handleShareInvite(crew.inviteCode!, crew.name)}
                   style={styles.inviteActionButton}
@@ -232,8 +232,8 @@ export default function CrewMembersTab({
                 >
                   <Ionicons name="share-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                   <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>Share</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                </AppPressable>
+                <AppPressable
                   testID="crew-action-show-invite-qr"
                   onPress={() => setInviteQrOpen(true)}
                   style={styles.inviteActionButton}
@@ -243,9 +243,9 @@ export default function CrewMembersTab({
                 >
                   <Ionicons name="qr-code-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                   <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>QR code</Text>
-                </TouchableOpacity>
+                </AppPressable>
                 {isOwner ? (
-                  <TouchableOpacity
+                  <AppPressable
                     testID="crew-action-regenerate-invite"
                     onPress={() => handleRegenerate(crew.id)}
                     disabled={regenBusy}
@@ -261,7 +261,7 @@ export default function CrewMembersTab({
                       <Ionicons name="refresh" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                     )}
                     <Text style={styles.inviteActionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>New code</Text>
-                  </TouchableOpacity>
+                  </AppPressable>
                 ) : null}
               </View>
               {crew.maxMembers && members.length >= crew.maxMembers ? (
@@ -294,7 +294,7 @@ export default function CrewMembersTab({
           <SectionLabel>Manage</SectionLabel>
 
           {/* Reform this crew for another festival (M3). */}
-          <TouchableOpacity
+          <AppPressable
             testID="crew-action-reform"
             style={styles.overlapToggle}
             onPress={() => handleReform(crew.id, crew.festivalId)}
@@ -313,7 +313,7 @@ export default function CrewMembersTab({
             ) : (
               <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
             )}
-          </TouchableOpacity>
+          </AppPressable>
 
           {/* Owner-only crew totem editor (rally marker: emoji + name). */}
           {isOwner ? (
@@ -360,7 +360,7 @@ export default function CrewMembersTab({
                 </View>
               </View>
             ) : (
-              <TouchableOpacity
+              <AppPressable
                 testID="crew-action-edit-totem"
                 style={styles.overlapToggle}
                 onPress={() => openTotemEditor(crew)}
@@ -373,7 +373,7 @@ export default function CrewMembersTab({
                   {crew.totem_emoji || crew.totem_name ? 'Edit crew totem' : crewCopy.addTotem}
                 </Text>
                 <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-              </TouchableOpacity>
+              </AppPressable>
             )
           ) : null}
           {isOwner && !totemEditOpen ? <Text style={styles.formHint}>{crewCopy.totemExplainer}</Text> : null}
@@ -409,7 +409,7 @@ export default function CrewMembersTab({
                 </View>
               </View>
             ) : (
-              <TouchableOpacity
+              <AppPressable
                 testID="crew-action-rename"
                 style={styles.overlapToggle}
                 onPress={() => {
@@ -423,7 +423,7 @@ export default function CrewMembersTab({
                 <Ionicons name="pencil-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                 <Text style={styles.overlapToggleText}>Rename crew</Text>
                 <Ionicons name="chevron-forward" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-              </TouchableOpacity>
+              </AppPressable>
             )
           ) : null}
 
@@ -465,7 +465,7 @@ export default function CrewMembersTab({
                 </View>
               </View>
             ) : (
-              <TouchableOpacity
+              <AppPressable
                 testID="crew-action-force-add"
                 style={styles.overlapToggle}
                 onPress={() => setForceAddOpen(true)}
@@ -476,12 +476,12 @@ export default function CrewMembersTab({
               >
                 <Ionicons name="person-add-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
                 <Text style={styles.overlapToggleText}>Add member by username</Text>
-              </TouchableOpacity>
+              </AppPressable>
             )
           ) : null}
 
           <View style={styles.footerActions}>
-            <TouchableOpacity
+            <AppPressable
               testID="crew-action-leave"
               style={styles.dangerButton}
               onPress={() =>
@@ -493,11 +493,11 @@ export default function CrewMembersTab({
             >
               <Ionicons name="exit-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
               <Text style={styles.dangerButtonText}>Leave crew</Text>
-            </TouchableOpacity>
+            </AppPressable>
           </View>
           {isOwner ? (
             <View style={styles.footerActions}>
-              <TouchableOpacity
+              <AppPressable
                 testID="crew-action-delete"
                 style={styles.dangerButton}
                 onPress={() => handleDelete(crew.id, crew.name, members.length)}
@@ -507,7 +507,7 @@ export default function CrewMembersTab({
               >
                 <Ionicons name="trash-outline" size={t.iconSize.sm} color={t.colors.text.danger} />
                 <Text style={styles.dangerButtonText}>Delete crew</Text>
-              </TouchableOpacity>
+              </AppPressable>
               <Text style={styles.formHint}>Deletes the crew for everyone.</Text>
             </View>
           ) : null}

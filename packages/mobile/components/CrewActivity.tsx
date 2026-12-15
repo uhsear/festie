@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
 import * as Sentry from '@sentry/react-native';
 import { router } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -20,6 +20,7 @@ import { useNow } from '../hooks/useNow';
 import { SOS_MAP_HREF } from '../lib/dayOfRoutes';
 import { festivalForCrew } from '../lib/crewFestival';
 import Button from './Button';
+import AppPressable from './AppPressable';
 import { Skeleton } from './Skeleton';
 
 interface CrewActivityProps {
@@ -161,7 +162,7 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
       return (
         <View style={styles.emptyBox}>
           <Ionicons name="cloud-offline-outline" size={t.iconSize.md} color={t.colors.text.muted} />
-          <Text style={styles.empty} accessibilityRole="alert">
+          <Text style={styles.empty} accessibilityRole="alert" accessibilityLiveRegion="polite">
             Couldn&apos;t load activity.
           </Text>
           <Button label="Retry" variant="secondary" size="sm" onPress={fetchFeed} />
@@ -192,7 +193,7 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
     <View style={styles.container}>
       {loadState === 'error' ? (
         <View style={styles.staleRow}>
-          <Text style={styles.empty} accessibilityRole="alert">
+          <Text style={styles.empty} accessibilityRole="alert" accessibilityLiveRegion="polite">
             Couldn&apos;t refresh activity. Showing the last loaded list.
           </Text>
           <Button label="Retry" variant="secondary" size="sm" onPress={fetchFeed} />
@@ -232,7 +233,7 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
       })}
 
       {hasMore ? (
-        <TouchableOpacity
+        <AppPressable
           style={styles.moreButton}
           onPress={() => setExpanded((v) => !v)}
           activeOpacity={0.7}
@@ -244,13 +245,13 @@ export default function CrewActivity({ crewId }: CrewActivityProps) {
             {expanded ? 'Show less' : `Show ${dedupedActivity.length - COLLAPSED_LIMIT} more`}
           </Text>
           <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={t.iconSize.compact} color={t.colors.accent.aqua} />
-        </TouchableOpacity>
+        </AppPressable>
       ) : null}
 
       {(expanded || !hasMore) && activityNextCursor ? (
         <>
           {olderState === 'error' ? (
-            <Text style={styles.empty} accessibilityRole="alert">
+            <Text style={styles.empty} accessibilityRole="alert" accessibilityLiveRegion="polite">
               Couldn&apos;t load older activity. Try again.
             </Text>
           ) : null}
