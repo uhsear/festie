@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity, type ScrollViewInstance } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, type ScrollViewInstance } from 'react-native';
 import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import {
   type GrowthTotal,
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
+import AppPressable from '../../components/AppPressable';
 import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -90,12 +91,15 @@ export default function AdminAnalyticsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
+  // After the first load a festival switch keeps the scroll view (and the growth chart) mounted instead of blanking it.
+  const [loadedOnce, setLoadedOnce] = useState(false);
 
   const fetchAnalytics = useCallback(async () => {
     setError(null);
     try {
       const next = await fetchAdminAnalytics(festivalId);
       setData(next);
+      setLoadedOnce(true);
       if (!next.scope.festivalId) {
         setPills([{ name: 'All festivals' }, ...next.festivalStats.map((f) => ({ id: f.id, name: f.name }))]);
       }
@@ -131,6 +135,12 @@ export default function AdminAnalyticsScreen() {
     if (x !== undefined) pillScrollRef.current?.scrollTo({ x: Math.max(0, x - PILL_ROW_PADDING), animated: false });
   }, [festivalId, pills]);
 
+  // Retry shows the spinner; the pull-to-refresh handler would leave a blank screen under the error.
+  const onRetry = useCallback(() => {
+    setLoading(true);
+    void fetchAnalytics().finally(() => setLoading(false));
+  }, [fetchAnalytics]);
+
   const onRefresh = useCallback(() => {
     setRefreshToken((n) => n + 1);
     setRefreshing(true);
@@ -158,14 +168,15 @@ export default function AdminAnalyticsScreen() {
           title: 'Analytics',
           headerRight: () =>
             !loading && !(error && !data) ? (
-              <TouchableOpacity
+              <AppPressable
                 onPress={onRefresh}
+                borderless
                 accessibilityRole="button"
                 accessibilityLabel="Refresh analytics"
                 style={styles.refreshButton}
               >
                 <Ionicons name="refresh-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
-              </TouchableOpacity>
+              </AppPressable>
             ) : null,
         }}
       />
@@ -181,7 +192,7 @@ export default function AdminAnalyticsScreen() {
         {pills.map((f) => {
           const selected = f.id === festivalId;
           return (
-            <TouchableOpacity
+            <AppPressable
               key={f.id ?? 'all'}
               style={[styles.filterPill, selected && styles.filterPillActive]}
               onPress={() => setFestivalId(f.id)}
@@ -195,20 +206,20 @@ export default function AdminAnalyticsScreen() {
               <Text style={[styles.filterPillText, selected && styles.filterPillTextActive]} numberOfLines={1}>
                 {f.name}
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           );
         })}
       </ScrollView>
 
-      {loading ? (
+      {loading && !loadedOnce ? (
         <LoadingState label="Loading analytics" />
-      ) : error && !data ? (
+      ) : error && !data && !loading ? (
         <LoadErrorState
           title="Couldn't load analytics"
           message={error}
-          action={{ label: 'Try again', onPress: onRefresh }}
+          action={{ label: 'Try again', onPress: onRetry }}
         />
-      ) : data ? (
+      ) : (
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
@@ -225,201 +236,207 @@ export default function AdminAnalyticsScreen() {
             />
           }
         >
-          {error ? (
-            <Text style={styles.refreshError} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              {`Couldn't refresh analytics. ${error} Pull down to try again.`}
-            </Text>
-          ) : null}
-          <Text style={styles.scopeLine}>{analyticsScopeLine(data)}</Text>
-
-          {/* ── Questions ─────────────────────────────────────── */}
-          <SectionLabel>Questions</SectionLabel>
-          <View style={styles.card}>
-            {analyticsQuestions(data).map((q, i, arr) => (
-              <View
-                key={q.id}
-                style={[styles.row, i < arr.length - 1 && styles.rowDivider]}
-                accessibilityRole="text"
-                accessibilityLabel={`${q.question} ${q.answer}`}
-              >
-                <View style={styles.rowBody}>
-                  <Text style={styles.rowTitle}>{q.question}</Text>
-                  <Text style={styles.rowHint}>{q.answer}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-
-          {/* ── Funnel ────────────────────────────────────────── */}
-          <SectionLabel>Where do people drop off?</SectionLabel>
-          <Text style={styles.rowHint}>
-            Each step counts people. A step can be larger than the one before it, for example when someone joins a crew
-            before picking.
-          </Text>
-          <View style={styles.card}>
-            {funnelSteps(data).map((step, i, arr) => (
-              <View
-                key={step.label}
-                style={[styles.section, i < arr.length - 1 && styles.rowDivider]}
-                accessibilityRole="text"
-                accessibilityLabel={`${step.label}: ${step.count}, ${step.pctOfStart} of sign-ups`}
-              >
-                <Text style={styles.rowTitle}>{step.label}</Text>
-                <View style={styles.barTrack}>
-                  <View style={[styles.barFill, { width: `${Math.min(100, parseInt(step.pctOfStart, 10) || 0)}%` }]} />
-                </View>
-                <Text style={styles.rowHint}>
-                  {step.count} · {step.pctOfStart} of sign-ups
+          {data ? (
+            <>
+              {error ? (
+                <Text style={styles.refreshError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                  {`Couldn't refresh analytics. ${error} Pull down to try again.`}
                 </Text>
-              </View>
-            ))}
-          </View>
+              ) : null}
+              <Text style={styles.scopeLine}>{analyticsScopeLine(data)}</Text>
 
-          {/* ── Pick priority ─────────────────────────────────── */}
-          <SectionLabel>{`Pick priority across all ${data.totals.picks} picks`}</SectionLabel>
-          <View style={styles.card}>
-            <View style={styles.section}>
-              <PickBar
-                must={data.pickDistribution.must}
-                want={data.pickDistribution.want}
-                maybe={data.pickDistribution.maybe}
-              />
-              <View style={styles.legendRow}>
-                <LegendDot color={t.colors.accent.coralStrong} label={`Must (${data.pickDistribution.must})`} />
-                <LegendDot color={t.colors.accent.aqua} label={`Want (${data.pickDistribution.want})`} />
-                <LegendDot color={t.colors.text.muted} label={`Maybe (${data.pickDistribution.maybe})`} />
-              </View>
-            </View>
-          </View>
-
-          {/* ── Top sets ──────────────────────────────────────── */}
-          {data.topSets.length > 0 ? (
-            <>
-              <SectionLabel>Most-picked sets (top 20)</SectionLabel>
+              {/* ── Questions ─────────────────────────────────────── */}
+              <SectionLabel>Questions</SectionLabel>
               <View style={styles.card}>
-                {data.topSets.slice(0, 20).map((s, i, arr) => (
+                {analyticsQuestions(data).map((q, i, arr) => (
                   <View
-                    key={`${s.artist}-${s.festivalId}-${i}`}
+                    key={q.id}
                     style={[styles.row, i < arr.length - 1 && styles.rowDivider]}
                     accessibilityRole="text"
-                    accessibilityLabel={`${s.artist}, ${s.festivalName}${s.dayLabel ? `, ${s.dayLabel}` : ''}: ${s.pickCount} picks`}
+                    accessibilityLabel={`${q.question} ${q.answer}`}
                   >
                     <View style={styles.rowBody}>
-                      <Text style={styles.rowTitle}>
-                        {s.artist}
-                      </Text>
-                      <Text style={styles.rowHint}>
-                        {[s.festivalName, s.dayLabel].filter(Boolean).join(' · ')}
-                      </Text>
-                      <Text style={styles.rowHint}>
-                        {s.mustCount} must · {s.wantCount} want · {s.maybeCount} maybe
-                      </Text>
-                    </View>
-                    <View style={styles.pill}>
-                      <Text style={styles.pillText}>{s.pickCount}</Text>
+                      <Text style={styles.rowTitle}>{q.question}</Text>
+                      <Text style={styles.rowHint}>{q.answer}</Text>
                     </View>
                   </View>
                 ))}
               </View>
-            </>
-          ) : null}
 
-          {/* ── Clashing picks ────────────────────────────────── */}
-          {festivalId ? (
-            <PickInsight festivalId={festivalId} refreshToken={refreshToken} />
+              {/* ── Funnel ────────────────────────────────────────── */}
+              <SectionLabel>Where do people drop off?</SectionLabel>
+              <Text style={styles.rowHint}>
+                Each step counts people. A step can be larger than the one before it, for example when someone joins a crew
+                before picking.
+              </Text>
+              <View style={styles.card}>
+                {funnelSteps(data).map((step, i, arr) => (
+                  <View
+                    key={step.label}
+                    style={[styles.section, i < arr.length - 1 && styles.rowDivider]}
+                    accessibilityRole="text"
+                    accessibilityLabel={`${step.label}: ${step.count}, ${step.pctOfStart} of sign-ups`}
+                  >
+                    <Text style={styles.rowTitle}>{step.label}</Text>
+                    <View style={styles.barTrack}>
+                      <View style={[styles.barFill, { width: `${Math.min(100, parseInt(step.pctOfStart, 10) || 0)}%` }]} />
+                    </View>
+                    <Text style={styles.rowHint}>
+                      {step.count} · {step.pctOfStart} of sign-ups
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* ── Pick priority ─────────────────────────────────── */}
+              <SectionLabel>{`Pick priority across all ${data.totals.picks} picks`}</SectionLabel>
+              <View style={styles.card}>
+                <View style={styles.section}>
+                  <PickBar
+                    must={data.pickDistribution.must}
+                    want={data.pickDistribution.want}
+                    maybe={data.pickDistribution.maybe}
+                  />
+                  <View style={styles.legendRow}>
+                    <LegendDot color={t.colors.accent.coralStrong} label={`Must (${data.pickDistribution.must})`} />
+                    <LegendDot color={t.colors.accent.aqua} label={`Want (${data.pickDistribution.want})`} />
+                    <LegendDot color={t.colors.text.muted} label={`Maybe (${data.pickDistribution.maybe})`} />
+                  </View>
+                </View>
+              </View>
+
+              {/* ── Top sets ──────────────────────────────────────── */}
+              {data.topSets.length > 0 ? (
+                <>
+                  <SectionLabel>Most-picked sets (top 20)</SectionLabel>
+                  <View style={styles.card}>
+                    {data.topSets.slice(0, 20).map((s, i, arr) => (
+                      <View
+                        key={`${s.artist}-${s.festivalId}-${i}`}
+                        style={[styles.row, i < arr.length - 1 && styles.rowDivider]}
+                        accessibilityRole="text"
+                        accessibilityLabel={`${s.artist}, ${s.festivalName}${s.dayLabel ? `, ${s.dayLabel}` : ''}: ${s.pickCount} picks`}
+                      >
+                        <View style={styles.rowBody}>
+                          <Text style={styles.rowTitle}>
+                            {s.artist}
+                          </Text>
+                          <Text style={styles.rowHint}>
+                            {[s.festivalName, s.dayLabel].filter(Boolean).join(' · ')}
+                          </Text>
+                          <Text style={styles.rowHint}>
+                            {s.mustCount} must · {s.wantCount} want · {s.maybeCount} maybe
+                          </Text>
+                        </View>
+                        <View style={styles.pill}>
+                          <Text style={styles.pillText}>{s.pickCount}</Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </>
+              ) : null}
+
+              {/* ── Clashing picks ────────────────────────────────── */}
+              {festivalId ? (
+                <PickInsight festivalId={festivalId} refreshToken={refreshToken} />
+              ) : (
+                <Text style={styles.rowHint}>Choose a festival to see clashing picks and export picks per set.</Text>
+              )}
+
+              {/* ── Festivals ─────────────────────────────────────── */}
+              {data.festivalStats.length > 0 ? (
+                <>
+                  <SectionLabel>Festivals</SectionLabel>
+                  <View style={styles.card}>
+                    {data.festivalStats.map((f, i) => (
+                      <AppPressable
+                        key={f.id}
+                        style={[styles.row, i < data.festivalStats.length - 1 && styles.rowDivider]}
+                        onPress={() => setFestivalId(f.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${f.name}: ${f.profileCount} festival plans, ${f.totalPicks} picks. Show only this festival.`}
+                      >
+                        <View style={styles.rowBody}>
+                          <Text style={styles.rowTitle}>
+                            {f.name}
+                          </Text>
+                          <Text style={styles.rowHint}>
+                            {f.profileCount} plans · {f.uniqueSetsPicked} sets · {f.totalPicks} picks
+                          </Text>
+                        </View>
+                      </AppPressable>
+                    ))}
+                  </View>
+                </>
+              ) : null}
+
+              {/* ── Recently active people ────────────────────────── */}
+              {data.activeUsers.length > 0 ? (
+                <>
+                  <SectionLabel>Most recently active people (latest 50)</SectionLabel>
+                  <View style={styles.card}>
+                    {data.activeUsers.map((u, i, arr) => (
+                      <View
+                        key={u.id}
+                        style={[styles.row, i < arr.length - 1 && styles.rowDivider]}
+                        accessibilityRole="text"
+                        accessibilityLabel={`${u.username}: ${u.totalPicks} picks, last active ${timeAgoFromIso(u.lastActive)}`}
+                      >
+                        <View style={styles.rowBody}>
+                          <Text style={styles.rowTitle}>
+                            {u.username}
+                          </Text>
+                          <Text style={styles.rowHint}>
+                            {u.profileCount} plan{u.profileCount !== 1 ? 's' : ''} · {u.totalPicks} picks · {timeAgoFromIso(u.lastActive)}
+                          </Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </>
+              ) : null}
+
+              {/* ── Largest crews ─────────────────────────────────── */}
+              {data.crews.length > 0 ? (
+                <>
+                  <SectionLabel>Largest crews (top 20)</SectionLabel>
+                  <View style={styles.card}>
+                    {data.crews.map((c, i) => (
+                      <View
+                        key={c.id}
+                        style={[styles.row, i < data.crews.length - 1 && styles.rowDivider]}
+                        accessibilityRole="text"
+                        accessibilityLabel={`${c.name}: ${c.memberCount} members`}
+                      >
+                        <View style={styles.rowBody}>
+                          <Text style={styles.rowTitle}>
+                            {c.name}
+                          </Text>
+                          <Text style={styles.rowHint}>
+                            {c.festivalName ? `${c.festivalName} · ` : ''}
+                            {c.memberCount} member{c.memberCount !== 1 ? 's' : ''} · created {formatDate(c.createdAt)}
+                          </Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </>
+              ) : null}
+            </>
           ) : (
-            <Text style={styles.rowHint}>Choose a festival to see clashing picks and export picks per set.</Text>
+            <LoadingState label="Loading analytics" />
           )}
-
-          {/* ── Festivals ─────────────────────────────────────── */}
-          {data.festivalStats.length > 0 ? (
-            <>
-              <SectionLabel>Festivals</SectionLabel>
-              <View style={styles.card}>
-                {data.festivalStats.map((f, i) => (
-                  <TouchableOpacity
-                    key={f.id}
-                    style={[styles.row, i < data.festivalStats.length - 1 && styles.rowDivider]}
-                    onPress={() => setFestivalId(f.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${f.name}: ${f.profileCount} festival plans, ${f.totalPicks} picks. Show only this festival.`}
-                  >
-                    <View style={styles.rowBody}>
-                      <Text style={styles.rowTitle}>
-                        {f.name}
-                      </Text>
-                      <Text style={styles.rowHint}>
-                        {f.profileCount} plans · {f.uniqueSetsPicked} sets · {f.totalPicks} picks
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </>
-          ) : null}
-
-          {/* ── Recently active people ────────────────────────── */}
-          {data.activeUsers.length > 0 ? (
-            <>
-              <SectionLabel>Most recently active people (latest 50)</SectionLabel>
-              <View style={styles.card}>
-                {data.activeUsers.map((u, i, arr) => (
-                  <View
-                    key={u.id}
-                    style={[styles.row, i < arr.length - 1 && styles.rowDivider]}
-                    accessibilityRole="text"
-                    accessibilityLabel={`${u.username}: ${u.totalPicks} picks, last active ${timeAgoFromIso(u.lastActive)}`}
-                  >
-                    <View style={styles.rowBody}>
-                      <Text style={styles.rowTitle}>
-                        {u.username}
-                      </Text>
-                      <Text style={styles.rowHint}>
-                        {u.profileCount} plan{u.profileCount !== 1 ? 's' : ''} · {u.totalPicks} picks · {timeAgoFromIso(u.lastActive)}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            </>
-          ) : null}
-
-          {/* ── Largest crews ─────────────────────────────────── */}
-          {data.crews.length > 0 ? (
-            <>
-              <SectionLabel>Largest crews (top 20)</SectionLabel>
-              <View style={styles.card}>
-                {data.crews.map((c, i) => (
-                  <View
-                    key={c.id}
-                    style={[styles.row, i < data.crews.length - 1 && styles.rowDivider]}
-                    accessibilityRole="text"
-                    accessibilityLabel={`${c.name}: ${c.memberCount} members`}
-                  >
-                    <View style={styles.rowBody}>
-                      <Text style={styles.rowTitle}>
-                        {c.name}
-                      </Text>
-                      <Text style={styles.rowHint}>
-                        {c.festivalName ? `${c.festivalName} · ` : ''}
-                        {c.memberCount} member{c.memberCount !== 1 ? 's' : ''} · created {formatDate(c.createdAt)}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            </>
-          ) : null}
 
           <GrowthSection refreshToken={refreshToken} />
 
-          {data.generatedAt ? (
+          {data?.generatedAt ? (
             <Text style={styles.generatedAt}>
               Generated {new Date(data.generatedAt).toLocaleString()}
             </Text>
           ) : null}
         </ScrollView>
-      ) : null}
+      )}
     </View>
   );
 }

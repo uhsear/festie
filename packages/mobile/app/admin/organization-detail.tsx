@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity, type ScrollViewInstance } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, type ScrollViewInstance } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -22,6 +22,7 @@ import {
 } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { orgStatusLabel, pluralize } from '@festie/shared/utils';
+import AppPressable from '../../components/AppPressable';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
@@ -87,6 +88,7 @@ export default function AdminOrganizationDetailScreen() {
   const [festivalAction, setFestivalAction] = useState<FestivalAction | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
   const [allFestivals, setAllFestivals] = useState<AdminFestivalSummary[] | null>(null);
+  const [festivalsFailed, setFestivalsFailed] = useState(false);
   const [removal, setRemoval] = useState<{ userId?: string; email?: string; label: string } | null>(null);
   const dismissBanner = useCallback(() => setBanner(null), []);
   const { ask, reauthDialog } = useReauthPrompt();
@@ -240,14 +242,18 @@ export default function AdminOrganizationDetailScreen() {
     }
   }, [id, email, role, askReauth, settle]);
 
+  const loadFestivals = useCallback(() => {
+    setFestivalsFailed(false);
+    fetchAdminFestivals()
+      .then((rows) => setAllFestivals(Array.isArray(rows) ? rows : []))
+      .catch(() => setFestivalsFailed(true));
+  }, []);
+
   const openMove = useCallback(() => {
     const next = !moveOpen;
     setMoveOpen(next);
-    if (!next || allFestivals) return;
-    fetchAdminFestivals()
-      .then((rows) => setAllFestivals(Array.isArray(rows) ? rows : []))
-      .catch(() => setBanner({ text: "Couldn't load the festival list. Try again.", error: true }));
-  }, [moveOpen, allFestivals]);
+    if (next && !allFestivals) loadFestivals();
+  }, [moveOpen, allFestivals, loadFestivals]);
 
   const runFestivalAction = useCallback(async () => {
     if (!id || !festivalAction) return;
@@ -500,7 +506,7 @@ export default function AdminOrganizationDetailScreen() {
           />
           <View style={styles.actions} accessibilityRole="radiogroup" accessibilityLabel="Role">
             {ROLES.map((r) => (
-              <TouchableOpacity
+              <AppPressable
                 key={r.value}
                 style={[styles.chip, role === r.value && styles.chipActive]}
                 activeOpacity={0.7}
@@ -510,7 +516,7 @@ export default function AdminOrganizationDetailScreen() {
                 accessibilityLabel={`Role: ${r.label}`}
               >
                 <Text style={[styles.chipText, role === r.value && styles.chipTextActive]}>{r.label}</Text>
-              </TouchableOpacity>
+              </AppPressable>
             ))}
           </View>
           <Button
@@ -554,9 +560,18 @@ export default function AdminOrganizationDetailScreen() {
             />
             {moveOpen ? (
               allFestivals === null ? (
-                <Text style={styles.hint} accessibilityLiveRegion="polite">
-                  Loading festivals…
-                </Text>
+                festivalsFailed ? (
+                  <>
+                    <Text style={[styles.hint, styles.failedText]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                      Couldn't load the festival list.
+                    </Text>
+                    <Button label="Try again" variant="secondary" size="sm" onPress={loadFestivals} />
+                  </>
+                ) : (
+                  <Text style={styles.hint} accessibilityLiveRegion="polite">
+                    Loading festivals…
+                  </Text>
+                )
               ) : movable.length === 0 ? (
                 <Text style={styles.hint}>No other festivals to move.</Text>
               ) : (
@@ -666,6 +681,7 @@ const useStyles = makeStyles((t) => ({
   name: { ...typeStyle('title', 600), color: t.colors.text.primary },
   sub: { ...typeStyle('body'), color: t.colors.text.secondary },
   hint: { ...typeStyle('caption'), color: t.colors.text.muted },
+  failedText: { color: t.colors.text.danger },
   suspendBlock: { gap: t.spacing[2] },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing[3] },
   flexBtn: { flex: 1, minHeight: 44 },

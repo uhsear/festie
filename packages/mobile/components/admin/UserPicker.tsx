@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, FlatList } from 'react-native';
 import { fetchAdminUsers, mapErrorToUserMessage, type AdminUserRow } from '@festie/shared/services';
 import { maskEmail } from '@festie/shared/utils';
+import AppPressable from '../AppPressable';
 import DialogShell from '../DialogShell';
 import { LabeledTextInput } from './AdminFields';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
@@ -138,7 +139,7 @@ export default function UserPicker({
               {isMember ? (
                 <Text style={styles.hint}>Already in crew</Text>
               ) : (
-                <TouchableOpacity
+                <AppPressable
                   style={[styles.addButton, (!!fullMessage || !!pickingId) && styles.addDisabled]}
                   disabled={!!fullMessage || !!pickingId}
                   onPress={() => void pick(user)}
@@ -147,13 +148,13 @@ export default function UserPicker({
                   accessibilityLabel={`Add ${user.username}`}
                 >
                   <Text style={styles.addLabel}>{adding ? 'Adding…' : 'Add'}</Text>
-                </TouchableOpacity>
+                </AppPressable>
               )}
             </View>
           );
         }}
       />
-      <TouchableOpacity
+      <AppPressable
         style={styles.doneButton}
         onPress={handleClose}
         activeOpacity={0.7}
@@ -161,7 +162,7 @@ export default function UserPicker({
         accessibilityLabel="Close"
       >
         <Text style={styles.doneLabel}>Close</Text>
-      </TouchableOpacity>
+      </AppPressable>
     </DialogShell>
   );
 }

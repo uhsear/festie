@@ -125,6 +125,18 @@ describe('AdminUsers', () => {
     expect(screen.getByRole('table').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
   });
 
+  it('shows Searching, not "No users match", while a search over zero rows loads', () => {
+    listState = { ...listState, users: [], total: 0, loading: true, search: 'zz' };
+    render(<AdminUsers />);
+    expect(screen.getByRole('status')).toHaveTextContent('Searching…');
+    expect(screen.queryByText('No users found')).not.toBeInTheDocument();
+  });
+
+  it('lets a long revealed email break instead of overflowing the row', () => {
+    render(<AdminUsers />);
+    expect(screen.getByTestId('user-email-u2')).toHaveClass('min-w-0', 'break-all');
+  });
+
   it('opening a user from a search carries the search term', async () => {
     searchParams = { q: 'bo' };
     render(<AdminUsers />);

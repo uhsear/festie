@@ -22,6 +22,7 @@ import {
   fetchAdminReports,
   fetchArchivedFestivals,
   fetchArtistReview,
+  fetchOrganizations,
   fetchReviewQueue,
   mapErrorToUserMessage,
   restoreFestival,
@@ -29,10 +30,12 @@ import {
 } from '@festie/shared/services';
 import type {
   AdminCrewRow,
+  AdminOrganization,
   AdminDashboardData,
   AdminFestivalSummary,
   ArchivedFestival,
 } from '@festie/shared/services';
+import type { UserReport } from '@festie/shared/types';
 import { useAuthStore } from '@festie/shared/stores';
 import {
   sortFestivalsForPicker,
@@ -122,6 +125,9 @@ export default function AdminScreen() {
   const [findText, setFindText] = useState('');
   const [crews, setCrews] = useState<AdminCrewRow[] | null>(null);
   const [crewsFailed, setCrewsFailed] = useState(false);
+  // Organizations load with the crews on the first Find text; the open reports come from the dashboard load.
+  const [orgs, setOrgs] = useState<AdminOrganization[]>([]);
+  const [openReportRows, setOpenReportRows] = useState<UserReport[]>([]);
   const [statsOpen, setStatsOpen] = useState(false);
   const [healthOpen, setHealthOpen] = useState(false);
   const [festivals, setFestivals] = useState<AdminFestivalSummary[]>([]);
@@ -173,6 +179,7 @@ export default function AdminScreen() {
       setCrewsFailed(false);
       setEnvLabel(env?.label ?? null);
       // A failed count only hides the badge. `more` means a next page exists, so the count is a floor.
+      setOpenReportRows(reports ? reports.items : []);
       setOpenReports(reports ? { count: reports.items.length, more: reports.nextCursor !== null } : null);
       setStats(dashboard?.stats ?? null);
       setHealth(dashboard?.health ?? null);
@@ -250,24 +257,31 @@ export default function AdminScreen() {
     void Promise.all([load(), showArchived ? loadArchived() : null]).finally(() => setRefreshing(false));
   }, [load, loadArchived, showArchived]);
 
+  // Retry shows the spinner; the pull-to-refresh handler would show empty cards under the error.
+  const onRetry = useCallback(() => {
+    setLoading(true);
+    void load().finally(() => setLoading(false));
+  }, [load]);
+
   // Crews load once, on the first non-empty Find text; a failure is retried on the next keystroke.
   const onFindChange = useCallback(
     (text: string) => {
       setFindText(text);
       if (!text.trim() || crews) return;
-      fetchAdminCrews()
-        .then((rows) => {
+      Promise.all([fetchAdminCrews(), organizerPlatform ? fetchOrganizations().catch(() => []) : []])
+        .then(([rows, orgRows]) => {
           setCrews(Array.isArray(rows) ? rows : []);
+          setOrgs(Array.isArray(orgRows) ? orgRows : []);
           setCrewsFailed(false);
         })
         .catch(() => setCrewsFailed(true));
     },
-    [crews],
+    [crews, organizerPlatform],
   );
 
   const findResults = useMemo(
-    () => searchAdminTargets(findText, { festivals, crews: crews ?? [] }),
-    [findText, festivals, crews],
+    () => searchAdminTargets(findText, { festivals, crews: crews ?? [], organizations: orgs, reports: openReportRows }),
+    [findText, festivals, crews, orgs, openReportRows],
   );
 
   const openTarget = useCallback(
@@ -277,6 +291,10 @@ export default function AdminScreen() {
       } else if (target.kind === 'crew') {
         const crew = crews?.find((c) => c.id === target.id);
         router.push(`/admin/crews?q=${encodeURIComponent(crew?.inviteCode || target.label)}`);
+      } else if (target.kind === 'organization') {
+        router.push(`/admin/organization-detail?id=${encodeURIComponent(target.id)}`);
+      } else if (target.kind === 'report') {
+        router.push('/admin/reports');
       } else if (target.kind === 'user') {
         router.push(`/admin/users?q=${encodeURIComponent(target.id)}`);
       }
@@ -402,7 +420,7 @@ export default function AdminScreen() {
         <LoadErrorState
           title="Couldn't load admin data"
           message="Something went wrong reaching the server."
-          action={{ label: 'Try again', onPress: () => void onRefresh() }}
+          action={{ label: 'Try again', onPress: onRetry }}
         />
       ) : (
         <>
@@ -436,12 +454,12 @@ export default function AdminScreen() {
             </View>
           ) : null}
 
-          {/* Find — festivals, users, crews and invite codes */}
+          {/* Find — festivals, users, crews, organizations, open reports and invite codes */}
           <LabeledTextInput
             label="Find"
             value={findText}
             onChangeText={onFindChange}
-            placeholder="Festival, user, crew or invite code"
+            placeholder="Festival, user, crew, organization or invite code"
             autoCapitalize="none"
           />
           {findResults.length > 0 ? (
@@ -658,6 +676,7 @@ export default function AdminScreen() {
               onPress={toggleArchived}
               accessibilityRole="button"
               accessibilityLabel={showArchived ? 'Hide archived' : 'Show archived'}
+              accessibilityState={{ expanded: showArchived }}
             >
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle}>{showArchived ? 'Hide archived' : 'Show archived'}</Text>
@@ -711,7 +730,7 @@ export default function AdminScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Restore ${f.name}`}
                     >
-                      <Text style={styles.restoreText}>Restore</Text>
+                      <Text style={styles.restoreText}>{restoringId === f.id ? 'Restoring…' : 'Restore'}</Text>
                     </AppPressable>
                   </View>
                 ))

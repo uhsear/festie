@@ -45,7 +45,7 @@ describe('admin list screens', () => {
     const src = admin('audit');
     expect(src).toContain("entry.targetLabel ? `, ${entry.targetLabel}` : ''");
     expect(src).not.toContain('Alert.alert');
-    expect(src).toContain('scrollToTop();');
+    expect(src).toContain('scrollToEntries();');
   });
   it('analytics keeps data on a failed refresh and scrolls the selected pill into view', () => {
     const src = admin('analytics');

@@ -76,6 +76,7 @@ export default function AdminOrganizations() {
   }, [openId, returnToId, orgs.isPending]);
   const [status, setStatus] = useState('');
   const [ownerless, setOwnerless] = useState(false);
+  const [query, setQuery] = useState('');
   const [name, setName] = useState('');
   const [kind, setKind] = useState<OrgKind>('venue');
   const [website, setWebsite] = useState('');
@@ -118,8 +119,12 @@ export default function AdminOrganizations() {
     );
   }
 
+  const needle = query.trim().toLowerCase();
   const visible = (orgs.data ?? []).filter(
-    (o: AdminOrganization) => (!status || o.status === status) && (!ownerless || o.ownerCount === 0),
+    (o: AdminOrganization) =>
+      (!status || o.status === status) &&
+      (!ownerless || o.ownerCount === 0) &&
+      (!needle || o.name.toLowerCase().includes(needle)),
   );
 
   return (
@@ -184,6 +189,17 @@ export default function AdminOrganizations() {
 
           <div className="space-y-3">
             <div className="flex flex-wrap items-end gap-3">
+              <label className="flex flex-col gap-1 text-xs text-text-muted">
+                Search by name
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Organization name"
+                  maxLength={80}
+                  className={`${INPUT_CLASS} min-h-11`}
+                />
+              </label>
               <label className="flex flex-col gap-1 text-xs text-text-muted">
                 Show
                 <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${INPUT_CLASS} min-h-11`}>

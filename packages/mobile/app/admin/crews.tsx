@@ -184,13 +184,13 @@ export default function AdminCrewsScreen() {
 
   // ── Destructive-action requests (open the confirm) ───────────────
   const requestDeleteCrew = useCallback((crew: AdminCrewRow) => {
-    const links = `${crew.memberCount} member link${crew.memberCount === 1 ? '' : 's'}`;
+    const members = `${crew.memberCount} member${crew.memberCount === 1 ? '' : 's'}`;
     setConfirmTargetId(crew.id);
     setRemoveTarget(null);
     setConfirm({
       kind: 'delete-crew',
       title: `Delete ${crew.name}?`,
-      message: `This removes the crew and all ${links}. Members lose access to shared picks. This can't be undone.`,
+      message: `This removes the crew and its ${members}. Members lose access to shared picks. This can't be undone.`,
       confirmLabel: 'Delete',
     });
   }, []);

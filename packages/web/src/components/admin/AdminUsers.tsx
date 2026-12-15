@@ -78,6 +78,21 @@ function AdminUsersList() {
   const { toast, toastError } = useToast();
   const { askPassword, reauthDialog } = useReauthPrompt();
 
+  // The deleted row's button unmounts and takes focus with it. Once the dialog has closed, focus the next
+  // user (or the heading). The timeout runs after the dialog's own return-focus step.
+  const focusPlan = useRef<{ removedId: string; nextId: string | null } | null>(null);
+  useEffect(() => {
+    const plan = focusPlan.current;
+    if (!plan || confirm) return;
+    setTimeout(() => {
+      if (focusPlan.current !== plan) return;
+      focusPlan.current = null;
+      if (users.some((u) => u.id === plan.removedId)) return;
+      const next = plan.nextId && document.querySelector<HTMLElement>(`[data-user-open="${CSS.escape(plan.nextId)}"]`);
+      (next || document.getElementById('users-heading'))?.focus();
+    }, 0);
+  });
+
   const runConfirmed = async () => {
     if (!confirm || confirmRunning.current) return;
     confirmRunning.current = true;
@@ -126,6 +141,8 @@ function AdminUsersList() {
             return true;
           }, askPassword, { retryWrongPassword: true });
           if (!done) return;
+          const at = users.findIndex((u) => u.id === user.id);
+          focusPlan.current = { removedId: user.id, nextId: (users[at + 1] ?? users[at - 1])?.id ?? null };
           removeUser(user.id);
           setSelected((prev) => {
             const next = new Set(prev);
@@ -221,7 +238,7 @@ function AdminUsersList() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="type-heading text-text-primary">{error && users.length === 0 ? 'Users' : `Users (${total})`}</h2>
+        <h2 id="users-heading" tabIndex={-1} className="type-heading text-text-primary outline-none">{error && users.length === 0 ? 'Users' : `Users (${total})`}</h2>
       </div>
 
       <input
@@ -236,7 +253,7 @@ function AdminUsersList() {
         className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
       />
 
-      {loading && users.length > 0 && (
+      {loading && (users.length > 0 || !!search.trim()) && (
         <p role="status" className="text-sm text-text-muted">
           Searching…
         </p>
@@ -249,7 +266,7 @@ function AdminUsersList() {
             Retry
           </Button>
         </div>
-      ) : users.length === 0 ? (
+      ) : users.length === 0 && loading ? null : users.length === 0 ? (
         <EmptyState
           icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
           title="No users found"
@@ -316,8 +333,8 @@ function AdminUsersList() {
                         </span>
                       </td>
                       <td data-label="Email" className={`${cellBase} text-xs text-text-secondary lg:text-xs`}>
-                        <span className="flex items-center gap-2">
-                          <span data-testid={`user-email-${user.id}`}>
+                        <span className="flex min-w-0 flex-1 items-center gap-2">
+                          <span data-testid={`user-email-${user.id}`} className="min-w-0 break-all">
                             {user.email !== null && revealedId === user.id ? user.email : maskEmail(user.email)}
                           </span>
                           {user.email !== null && (

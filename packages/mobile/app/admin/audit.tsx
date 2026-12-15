@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   TextInput,
   RefreshControl,
   Pressable,
@@ -31,6 +30,7 @@ import {
   setAuditQueryAction,
 } from '@festie/shared/utils';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
+import AppPressable from '../../components/AppPressable';
 import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
@@ -54,6 +54,8 @@ import Button from '../../components/Button';
  */
 
 type AuditScope = 'admin' | 'user';
+
+const PAGE_SIZE = 25;
 
 export default function AdminAuditScreen() {
   const t = useTokens();
@@ -79,6 +81,7 @@ export default function AdminAuditScreen() {
   // be read during render — react-hooks/refs).
   const cursorStack = useRef<string[]>([]);
   const [isPrevAvailable, setIsPrevAvailable] = useState(false);
+  const [pageNumber, setPageNumber] = useState(1);
 
   // Data
   const [entries, setEntries] = useState<AuditEntry[]>([]);
@@ -89,6 +92,8 @@ export default function AdminAuditScreen() {
 
   // Expanded row ids
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  // The raw JSON dump is long, so it stays behind its own toggle inside an expanded row.
+  const [rawIds, setRawIds] = useState<Set<string>>(new Set());
 
   // The type chips sit behind one row, so the first entry is not pushed below the fold.
   const [typeOpen, setTypeOpen] = useState(false);
@@ -103,7 +108,7 @@ export default function AdminAuditScreen() {
         scope: auditScope,
         ...parseAuditQuery(query).filters,
         cursor,
-        limit: 25,
+        limit: PAGE_SIZE,
       });
       setEntries(page.entries);
       setTotal(page.total);
@@ -136,11 +141,19 @@ export default function AdminAuditScreen() {
     void fetchAudit(currentCursor, applied, scope).finally(() => setRefreshing(false));
   }, [fetchAudit, currentCursor, applied, scope]);
 
+  // Retry shows the spinner; the pull-to-refresh handler would show the empty state under the error.
+  const onRetry = useCallback(() => {
+    setLoading(true);
+    void fetchAudit(currentCursor, applied, scope).finally(() => setLoading(false));
+  }, [fetchAudit, currentCursor, applied, scope]);
+
   const resetPaging = useCallback(() => {
     cursorStack.current = [];
     setIsPrevAvailable(false);
     setCurrentCursor(null);
+    setPageNumber(1);
     setExpandedIds(new Set());
+    setRawIds(new Set());
   }, []);
 
   const applySearch = useCallback(() => {
@@ -203,15 +216,21 @@ export default function AdminAuditScreen() {
     }
   }, [exporting, scope, parsed.filters]);
 
-  const scrollToTop = useCallback(() => listRef.current?.scrollTo({ y: 0, animated: false }), [listRef]);
+  // A page change lands on the entries heading: the first new entry would be below the search and chips otherwise.
+  const entriesY = useRef(0);
+  const scrollToEntries = useCallback(
+    () => listRef.current?.scrollTo({ y: entriesY.current, animated: false }),
+    [listRef],
+  );
 
   const goNext = useCallback(() => {
     if (!nextCursor) return;
     cursorStack.current = [...cursorStack.current, currentCursor ?? ''];
     setIsPrevAvailable(true);
     setCurrentCursor(nextCursor);
-    scrollToTop();
-  }, [nextCursor, currentCursor, scrollToTop]);
+    setPageNumber((n) => n + 1);
+    scrollToEntries();
+  }, [nextCursor, currentCursor, scrollToEntries]);
 
   const goPrev = useCallback(() => {
     const stack = cursorStack.current;
@@ -220,8 +239,9 @@ export default function AdminAuditScreen() {
     cursorStack.current = stack.slice(0, -1);
     setIsPrevAvailable(stack.length > 1);
     setCurrentCursor(prev === '' ? null : prev);
-    scrollToTop();
-  }, [scrollToTop]);
+    setPageNumber((n) => Math.max(1, n - 1));
+    scrollToEntries();
+  }, [scrollToEntries]);
 
   const toggleExpand = useCallback((id: string) => {
     setExpandedIds((prev) => {
@@ -231,6 +251,14 @@ export default function AdminAuditScreen() {
       } else {
         next.add(id);
       }
+      return next;
+    });
+  }, []);
+
+  const toggleRaw = useCallback((id: string) => {
+    setRawIds((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
       return next;
     });
   }, []);
@@ -258,7 +286,7 @@ export default function AdminAuditScreen() {
           headerShown: true,
           title: 'Audit log',
           headerRight: () => (
-            <TouchableOpacity
+            <AppPressable
               style={styles.headerButton}
               onPress={handleExport}
               disabled={exporting}
@@ -269,7 +297,7 @@ export default function AdminAuditScreen() {
               <Text style={[styles.headerButtonText, exporting && styles.filterApplyBtnDisabled]}>
                 {exporting ? 'Exporting…' : 'Export'}
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           ),
         }}
       />
@@ -284,7 +312,7 @@ export default function AdminAuditScreen() {
         {(['admin', 'user'] as const).map((value) => {
           const active = scope === value;
           return (
-            <TouchableOpacity
+            <AppPressable
               key={value}
               style={[styles.scopeBtn, active && styles.scopeBtnActive]}
               onPress={() => changeScope(value)}
@@ -294,7 +322,7 @@ export default function AdminAuditScreen() {
               <Text style={[styles.scopeLabel, active && styles.scopeLabelActive]}>
                 {value === 'admin' ? 'Admin actions' : 'User activity'}
               </Text>
-            </TouchableOpacity>
+            </AppPressable>
           );
         })}
       </View>
@@ -348,7 +376,7 @@ export default function AdminAuditScreen() {
         ) : (
           <View style={styles.chipWrap}>
             {parsed.tokens.map((token) => (
-              <TouchableOpacity
+              <AppPressable
                 key={token.raw}
                 style={[styles.scopeBtn, styles.scopeBtnActive]}
                 onPress={() => removeChip(token.raw)}
@@ -356,11 +384,11 @@ export default function AdminAuditScreen() {
                 accessibilityLabel={`Remove filter ${token.raw}`}
               >
                 <Text style={[styles.scopeLabel, styles.scopeLabelActive]}>{token.raw} ×</Text>
-              </TouchableOpacity>
+              </AppPressable>
             ))}
           </View>
         )}
-        <TouchableOpacity
+        <AppPressable
           style={styles.typeRow}
           onPress={() => setTypeOpen((v) => !v)}
           accessibilityRole="button"
@@ -369,13 +397,13 @@ export default function AdminAuditScreen() {
         >
           <Text style={styles.scopeLabel}>{`Filter by type: ${activeTypeLabel}`}</Text>
           <Ionicons name={typeOpen ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.muted} />
-        </TouchableOpacity>
+        </AppPressable>
         {typeOpen ? (
         <View style={styles.chipWrap} accessibilityLabel="Filter by action type">
           {AUDIT_ACTION_FILTERS.map((chip) => {
             const active = (parsed.filters.action ?? '') === chip.prefix;
             return (
-              <TouchableOpacity
+              <AppPressable
                 key={chip.label}
                 style={[styles.scopeBtn, active && styles.scopeBtnActive]}
                 onPress={() => applyQuery(setAuditQueryAction(applied, chip.prefix))}
@@ -383,7 +411,7 @@ export default function AdminAuditScreen() {
                 accessibilityState={{ selected: active }}
               >
                 <Text style={[styles.scopeLabel, active && styles.scopeLabelActive]}>{chip.label}</Text>
-              </TouchableOpacity>
+              </AppPressable>
             );
           })}
         </View>
@@ -396,7 +424,7 @@ export default function AdminAuditScreen() {
           <LoadErrorState
             title="Couldn't load audit log"
             message={error}
-            action={{ label: 'Try again', onPress: onRefresh }}
+            action={{ label: 'Try again', onPress: onRetry }}
           />
         ) : (
           <>
@@ -405,11 +433,15 @@ export default function AdminAuditScreen() {
                 {`${error} Pull down to try again.`}
               </Text>
             ) : null}
-            <SectionLabel>
-              {entries.length > 0
-                ? `${entries.length} entries${isPrevAvailable || nextCursor ? ' (page)' : ''}`
-                : 'No entries'}
-            </SectionLabel>
+            <View onLayout={(e) => (entriesY.current = e.nativeEvent.layout.y)}>
+              <SectionLabel>
+                {entries.length === 0
+                  ? 'No entries'
+                  : isPrevAvailable || nextCursor
+                    ? `Page ${pageNumber}. Showing ${(pageNumber - 1) * PAGE_SIZE + 1}–${(pageNumber - 1) * PAGE_SIZE + entries.length}${total !== null ? ` of ${total.toLocaleString()}` : ''}`
+                    : `${entries.length} entries`}
+              </SectionLabel>
+            </View>
 
             {entries.length === 0 ? (
               <View style={styles.card}>
@@ -475,10 +507,23 @@ export default function AdminAuditScreen() {
                                 {new Date(entry.createdAt).toLocaleString()}
                               </Text>
                               {entry.details ? (
-                                <Text style={styles.detailLine} selectable>
-                                  <Text style={styles.detailKey}>Details: </Text>
-                                  {JSON.stringify(entry.details, null, 2)}
-                                </Text>
+                                <>
+                                  <AppPressable
+                                    onPress={() => toggleRaw(entry.id)}
+                                    style={styles.rawToggle}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ expanded: rawIds.has(entry.id) }}
+                                  >
+                                    <Text style={styles.detailKey}>
+                                      {rawIds.has(entry.id) ? 'Hide raw details' : 'Raw details'}
+                                    </Text>
+                                  </AppPressable>
+                                  {rawIds.has(entry.id) ? (
+                                    <Text style={styles.detailLine} selectable>
+                                      {JSON.stringify(entry.details, null, 2)}
+                                    </Text>
+                                  ) : null}
+                                </>
                               ) : null}
                             </View>
                           ) : null}
@@ -500,7 +545,7 @@ export default function AdminAuditScreen() {
             {/* Pagination controls */}
             {(isPrevAvailable || nextCursor) ? (
               <View style={styles.paginationRow}>
-                <TouchableOpacity
+                <AppPressable
                   style={[styles.pageBtn, !isPrevAvailable && styles.pageBtnDisabled]}
                   onPress={goPrev}
                   disabled={!isPrevAvailable}
@@ -516,9 +561,9 @@ export default function AdminAuditScreen() {
                   <Text style={[styles.pageBtnLabel, !isPrevAvailable && styles.pageBtnLabelDisabled]}>
                     Prev
                   </Text>
-                </TouchableOpacity>
+                </AppPressable>
 
-                <TouchableOpacity
+                <AppPressable
                   style={[styles.pageBtn, !nextCursor && styles.pageBtnDisabled]}
                   onPress={goNext}
                   disabled={!nextCursor}
@@ -534,7 +579,7 @@ export default function AdminAuditScreen() {
                     size={t.iconSize.sm}
                     color={nextCursor ? t.colors.accent.aqua : t.colors.text.muted}
                   />
-                </TouchableOpacity>
+                </AppPressable>
               </View>
             ) : null}
           </>
@@ -660,6 +705,7 @@ const useStyles = makeStyles((t) => ({
   },
   scopeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: t.spacing[2],
     paddingHorizontal: t.spacing[4],
     paddingBottom: t.spacing[3],
@@ -763,6 +809,10 @@ const useStyles = makeStyles((t) => ({
   detailLine: {
     ...typeStyle('caption'),
     color: t.colors.text.secondary,
+  },
+  rawToggle: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   detailKey: {
     ...typeStyle('caption', 600),

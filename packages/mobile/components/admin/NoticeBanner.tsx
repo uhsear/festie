@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import AppPressable from '../AppPressable';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
 
 /**
@@ -38,15 +39,16 @@ export default function NoticeBanner({ notice, onDismiss }: NoticeBannerProps) {
         {notice.text}
       </Text>
       {onDismiss ? (
-        <TouchableOpacity
+        <AppPressable
           style={styles.close}
           onPress={onDismiss}
           activeOpacity={0.7}
+          borderless
           accessibilityRole="button"
           accessibilityLabel="Dismiss notice"
         >
           <Ionicons name="close" size={t.iconSize.md} color={t.colors.text.secondary} />
-        </TouchableOpacity>
+        </AppPressable>
       ) : null}
     </View>
   );

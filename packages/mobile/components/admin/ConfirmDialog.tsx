@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
+import AppPressable from '../AppPressable';
 import DialogShell from '../DialogShell';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 
@@ -56,7 +57,7 @@ export default function ConfirmDialog({
         <Text style={styles.message}>{message}</Text>
 
         <View style={styles.actions}>
-          <TouchableOpacity
+          <AppPressable
             style={[styles.button, styles.cancelButton]}
             onPress={onCancel}
             disabled={busy}
@@ -66,9 +67,9 @@ export default function ConfirmDialog({
             accessibilityState={{ disabled: busy }}
           >
             <Text style={styles.cancelLabel}>Cancel</Text>
-          </TouchableOpacity>
+          </AppPressable>
 
-          <TouchableOpacity
+          <AppPressable
             style={[styles.button, destructive ? styles.confirmDanger : styles.confirmPrimary, busy && styles.busy]}
             onPress={onConfirm}
             disabled={busy}
@@ -80,7 +81,7 @@ export default function ConfirmDialog({
             <Text style={destructive ? styles.confirmDangerLabel : styles.confirmPrimaryLabel}>
               {busy ? 'Working…' : confirmLabel}
             </Text>
-          </TouchableOpacity>
+          </AppPressable>
         </View>
       </ScrollView>
     </DialogShell>

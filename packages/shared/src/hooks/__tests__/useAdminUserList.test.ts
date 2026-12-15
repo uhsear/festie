@@ -49,6 +49,23 @@ describe('useAdminUserList', () => {
     expect(lastUrl()).toContain('search=bob');
   });
 
+  it('flags a pending search at once, before the debounce fires', async () => {
+    getEnvelope.mockResolvedValue(page([], null, 0));
+    const { result } = renderHook(() => useAdminUserList());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.loading).toBe(false);
+    act(() => result.current.setSearch('zz'));
+    expect(result.current.loading).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(result.current.loading).toBe(false);
+    act(() => result.current.setSearch('zz'));
+    expect(result.current.loading).toBe(false);
+  });
+
   it('loadMore sends the cursor and appends', async () => {
     getEnvelope.mockResolvedValueOnce(page(['a', 'b'], 'c1')).mockResolvedValueOnce(page(['c'], null));
     const { result } = renderHook(() => useAdminUserList());
