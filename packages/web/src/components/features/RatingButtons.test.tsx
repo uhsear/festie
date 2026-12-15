@@ -39,6 +39,11 @@ describe('RatingButtons', () => {
     for (const word of ['Nope', 'Meh', 'Okay', 'Good', 'Fire']) expect(screen.getAllByText(word)).toHaveLength(1);
   });
 
+  it('names the group for its artist when a list passes one', () => {
+    renderButtons({ name: 'Zebra Band' });
+    expect(screen.getByRole('group', { name: 'Rate Zebra Band' })).toBeInTheDocument();
+  });
+
   it('names only the active step in a compact list row', async () => {
     renderButtons({ compact: true });
     await screen.findByRole('button', { name: 'Fire (5 of 5)', pressed: true });

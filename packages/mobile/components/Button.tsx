@@ -87,7 +87,7 @@ export default function Button({
       {...rest}
       accessibilityRole="button"
       accessibilityLabel={loading ? (loadingLabel ?? label) : (accessibilityLabel ?? label)}
-      accessibilityState={{ disabled, busy: loading }}
+      accessibilityState={{ ...rest.accessibilityState, disabled, busy: loading }}
     >
       {loading ? <ActivityIndicator size="small" color={iconColor} /> : null}
       {!loading && icon ? <Ionicons name={icon} size={size === 'sm' ? t.iconSize.sm : t.iconSize.action} color={iconColor} style={styles.icon} /> : null}

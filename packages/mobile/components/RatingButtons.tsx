@@ -44,6 +44,8 @@ interface RatingButtonsProps {
   compact?: boolean;
   /** Print the caption under the meter. A list prints it once for the page and passes false. */
   showCaption?: boolean;
+  /** The artist, when a list shows many rows, so each group names its row. */
+  name?: string;
 }
 
 const MEMORY_MAX = 140;
@@ -58,7 +60,7 @@ const MEMORY_MAX = 140;
  * optimistic and rolls back on error. Pass `initial` to skip the GET and
  * `compact` to hide the crowd/crew summary when rendering many rows.
  */
-export default function RatingButtons({ setId, festivalId, onRated, showMemory = true, initial, compact = false, showCaption = true }: RatingButtonsProps) {
+export default function RatingButtons({ setId, festivalId, onRated, showMemory = true, initial, compact = false, showCaption = true, name }: RatingButtonsProps) {
   const styles = useStyles();
   const t = useTokens();
   // Aqua is dark on Daylight, so the ink on the selected step flips to white there.
@@ -187,8 +189,9 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
       <View
         style={[styles.row, !loaded && styles.rowLoading]}
         accessibilityRole="radiogroup"
-        accessibilityLabel="Rate this set"
-        accessibilityHint="Choose 1 to 5; tap the active rating again to remove it"
+        accessibilityLabel={name ? `Rate ${name}` : 'Rate this set'}
+        // A list says this once in its caption, not on every row.
+        accessibilityHint={showCaption ? 'Choose 1 to 5; tap the active rating again to remove it' : undefined}
         // Speak the chosen rating (or "Not rated") when the group gains focus, so
         // the current value is announced without tabbing through every button.
         accessibilityValue={{ text: currentLabel ?? 'Not rated' }}

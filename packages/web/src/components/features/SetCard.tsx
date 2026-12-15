@@ -59,7 +59,7 @@ function SetCard({
   onPreview,
   showPicks = true,
   picksLoading = false,
-  stageName = set.stageName || 'Unknown',
+  stageName = set.stageName || COPY.tba.stage,
   stageColor = 'var(--color-stage-fallback)',
   friendProfiles = [],
   clashLabel,
