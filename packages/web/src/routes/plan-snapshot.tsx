@@ -24,7 +24,7 @@ interface FestivalDetailResponse extends Festival {
   days: (FestivalDay & { label?: string; sets: FestivalSet[] })[];
 }
 
-type LoadState = 'loading' | 'ready' | 'offline' | 'gone';
+type LoadState = 'loading' | 'ready' | 'offline' | 'error' | 'gone';
 
 interface Row {
   key: string;
@@ -262,7 +262,11 @@ function PlanSnapshotView({ hash }: { hash: string }) {
         setState('ready');
       })
       .catch((err: unknown) => {
-        if (!cancelled) setState(isApiClientError(err) && err.status === 404 ? 'gone' : 'offline');
+        if (!cancelled) {
+          if (isApiClientError(err) && err.status === 404) setState('gone');
+          else if (isApiClientError(err) && !err.isNetworkError && err.status > 0) setState('error');
+          else setState('offline');
+        }
       });
     return () => {
       cancelled = true;
@@ -329,7 +333,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
   const hiddenSetCount = hiddenGroups.reduce((n, g) => n + g.rows.length, 0);
 
   // Once the lineup loads, count only the sets still in it, so the header matches the rows and the footer line.
-  const count = state === 'gone' ? 0 : snapshot.picks.length - (state === 'ready' ? missing : 0);
+  const count = snapshot.picks.length - (state === 'ready' ? missing : 0);
   const mp = snapshot.meetingPoint;
   const planB = 'planB' in snapshot ? snapshot.planB : undefined;
 
@@ -338,7 +342,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
       <header>
         <h1 className="type-heading text-text-primary">{festival?.name ?? snapshot.festivalName}</h1>
         <p className="text-[length:var(--font-size-14)] text-text-secondary">
-          {state === 'loading'
+          {state === 'loading' || state === 'gone'
             ? "A friend's picks"
             : `A friend's picks · ${count} ${count === 1 ? 'set' : 'sets'}`}
         </p>
@@ -372,10 +376,10 @@ function PlanSnapshotView({ hash }: { hash: string }) {
         </div>
       )}
 
-      {state === 'offline' && (
+      {(state === 'offline' || state === 'error') && (
         <div className="flex flex-col gap-2 items-start">
           <p role="alert" className="text-[length:var(--font-size-14)] text-text-secondary">
-            Connect to the internet to see set names and times.
+            {state === 'offline' ? 'Connect to the internet to see set names and times.' : 'Something went wrong on our side. Try again.'}
           </p>
           <button
             type="button"
@@ -405,14 +409,16 @@ function PlanSnapshotView({ hash }: { hash: string }) {
         <DayGroup key={g.label} group={g} />
       ))}
 
-      {hiddenGroups.length > 0 && (
+      {groups.length > COLLAPSE_AFTER_DAYS && (
         <button
           type="button"
           aria-expanded={showAllDays}
           className={`${BUTTON} border border-border-subtle text-text-primary self-start`}
-          onClick={() => setShowAllDays(true)}
+          onClick={() => setShowAllDays((v) => !v)}
         >
-          Show {hiddenGroups.length} more {hiddenGroups.length === 1 ? 'day' : 'days'} ({hiddenSetCount} {hiddenSetCount === 1 ? 'set' : 'sets'})
+          {showAllDays
+            ? 'Show fewer days'
+            : `Show ${hiddenGroups.length} more ${hiddenGroups.length === 1 ? 'day' : 'days'} (${hiddenSetCount} ${hiddenSetCount === 1 ? 'set' : 'sets'})`}
         </button>
       )}
 
@@ -431,7 +437,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
           </Link>
         )}
         <p className="text-[length:var(--font-size-13)] text-text-secondary">
-          Have Festie? Open Share picks › Scan QR and scan the code instead.
+          Have Festie? Open {COPY.picks.share} › Scan QR and scan the code instead.
         </p>
       </div>
     </div>

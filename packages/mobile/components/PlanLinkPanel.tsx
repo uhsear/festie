@@ -5,7 +5,9 @@ import { useEffect, useState } from 'react';
 import { Text, ScrollView, Share, Linking } from 'react-native';
 import { router } from 'expo-router';
 import { useFestivalDataStore, useAuthStore } from '@festie/shared/stores';
-import { fetchShareLink } from '@festie/shared/services';
+import { fetchShareLink, mapErrorToUserMessage } from '@festie/shared/services';
+import { COPY, GUEST_PROMPT_COPY } from '@festie/shared/constants';
+import { setReturnTo } from '../lib/returnTo';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import Button from './Button';
@@ -13,7 +15,6 @@ import EmptyState from './EmptyState';
 
 const NO_PROFILE = 'Pick a set at this festival first, then share your picks.';
 const SIGNED_OUT = 'Sign in to get a link to your picks. Show QR works without an account.';
-const OFFLINE = 'Connect to the internet to get your link. Show QR works offline.';
 
 type LinkState =
   | { status: 'loading' }
@@ -44,7 +45,7 @@ export default function PlanLinkPanel() {
       })
       .catch((e: unknown) => {
         const notFound = (e as { status?: number } | null)?.status === 404;
-        if (!cancelled) setState({ status: 'error', message: notFound ? NO_PROFILE : OFFLINE, forId: festivalId });
+        if (!cancelled) setState({ status: 'error', message: notFound ? NO_PROFILE : mapErrorToUserMessage(e, "Couldn't get your link. Try again."), forId: festivalId });
       });
     return () => {
       cancelled = true;
@@ -65,26 +66,45 @@ export default function PlanLinkPanel() {
   const view: LinkState = state.status !== 'loading' && state.forId !== festivalId ? { status: 'loading' } : state;
   const goAccount = () => router.push('/(tabs)/account');
 
+  if (!signedIn) {
+    return (
+      <EmptyState
+        icon="link-outline"
+        title={COPY.auth.signInRequired}
+        message={SIGNED_OUT}
+        action={{
+          label: GUEST_PROMPT_COPY.createAccount,
+          onPress: () => {
+            setReturnTo('/plan-share');
+            router.push('/(auth)/register');
+          },
+        }}
+        secondaryAction={{
+          label: GUEST_PROMPT_COPY.signIn,
+          onPress: () => {
+            setReturnTo('/plan-share');
+            router.push('/(auth)/login');
+          },
+        }}
+      />
+    );
+  }
+
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
-      <Text style={styles.heading}>Send a link</Text>
+      <Text accessibilityRole="header" style={styles.heading}>Send a link</Text>
       <Text style={styles.body}>
         {`Anyone with this link can see your ${festival.name} picks. It stays up to date as you change them.`}
       </Text>
 
-      {!signedIn ? (
-        <Text style={styles.muted} accessibilityLiveRegion="polite">
-          {SIGNED_OUT}
-        </Text>
-      ) : null}
-      {signedIn && view.status === 'loading' ? (
+      {view.status === 'loading' ? (
         <Text style={styles.muted} accessibilityLiveRegion="polite">
           Getting your link…
         </Text>
       ) : null}
-      {signedIn && view.status === 'error' ? (
+      {view.status === 'error' ? (
         <>
-          <Text style={styles.muted} accessibilityLiveRegion="polite">
+          <Text style={styles.error} accessibilityLiveRegion="polite">
             {view.message}
           </Text>
           <Button label="Try again" variant="secondary" onPress={() => {
@@ -93,7 +113,7 @@ export default function PlanLinkPanel() {
             }} />
         </>
       ) : null}
-      {signedIn && view.status === 'ready' ? (
+      {view.status === 'ready' ? (
         <>
           <Text style={styles.url} selectable>
             {view.url}
@@ -137,6 +157,10 @@ const useStyles = makeStyles((t) => ({
   url: {
     ...typeStyle('body'),
     color: t.colors.text.primary,
+  },
+  error: {
+    ...typeStyle('caption'),
+    color: t.colors.text.danger,
   },
   muted: {
     ...typeStyle('caption'),

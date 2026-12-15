@@ -347,6 +347,7 @@ describe('CrewPlanView', () => {
     hubState.myPicks = { s1: 'maybe' };
     render(<CrewPlanView />);
     expect(screen.queryByRole('button', { name: 'Add Disclosure to my picks' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Disclosure added to my picks' })).toHaveTextContent('Added');
   });
 
   it('Add shows an Added toast whose Undo removes the pick', () => {

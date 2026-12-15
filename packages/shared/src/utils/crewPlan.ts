@@ -461,3 +461,8 @@ export function assignCrewColors(ids: string[]): Record<string, string> {
   });
   return out;
 }
+
+/** "{name}’s plan" with a typographic apostrophe, so web and mobile titles match. */
+export function crewPlanTitle(name: string): string {
+  return `${name}’s plan`;
+}

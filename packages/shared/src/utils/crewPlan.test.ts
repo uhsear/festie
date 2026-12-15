@@ -10,6 +10,7 @@ import {
   buildCrewMix,
   findFreeTogether,
   assignCrewColors,
+  crewPlanTitle,
   compareAloneCopy,
   formatGapLength,
   crewOwnerInfo,
@@ -360,5 +361,11 @@ describe('compareAloneCopy', () => {
   });
   it('offers nothing for a past festival with no other festival', () => {
     expect(compareAloneCopy(old, null, [old], 'Old Fest').cta).toBeNull();
+  });
+});
+
+describe('crewPlanTitle', () => {
+  it('uses the typographic apostrophe', () => {
+    expect(crewPlanTitle('Night Owls')).toBe('Night Owls\u2019s plan');
   });
 });

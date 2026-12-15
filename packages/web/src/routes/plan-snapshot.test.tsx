@@ -160,6 +160,11 @@ describe('PlanSnapshotPage', () => {
     expect(screen.queryByRole('region', { name: 'Day 3' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /Show 1 more day \(1 set\)/ }));
     expect(screen.getByRole('region', { name: 'Day 3' })).toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: 'Show fewer days' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(toggle);
+    expect(screen.queryByRole('region', { name: 'Day 3' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Show 1 more day/ })).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('announces the offline and gone states and moves focus to the loading status on retry', async () => {
@@ -205,7 +210,15 @@ describe('PlanSnapshotPage', () => {
     expect(await screen.findByText('This festival is no longer available.')).toBeInTheDocument();
     expect(screen.queryByText('Connect to the internet to see set names and times.')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Add to my plan' })).toBeNull();
-    expect(screen.getByText(/0 sets$/)).toBeInTheDocument();
+    expect(screen.queryByText(/0 sets/)).toBeNull();
+  });
+
+  it('says something went wrong on a server error, not that the viewer is offline', async () => {
+    apiGet.mockRejectedValue({ status: 500 });
+    setHash(snapshotHash([{ setId: 'set-1', priority: 'want' }]));
+    render(<PlanSnapshotPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong on our side. Try again.');
+    expect(screen.queryByText('Connect to the internet to see set names and times.')).toBeNull();
   });
 
   it('renders the Plan B line from a v2 code', async () => {

@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, type ScrollViewInstance } from 'react-native';
+import { useState } from 'react';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COPY } from '@festie/shared/constants';
@@ -38,35 +38,19 @@ export default function PlanShareScreen() {
   const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(TABS.some((x) => x.key === tabParam) ? (tabParam as Tab) : 'show');
 
-  const tabScrollRef = useRef<ScrollViewInstance>(null);
-  const tabX = useRef<Partial<Record<Tab, number>>>({});
-
-  // Keep the active pill in view: a deep link to ?tab=text or a large text size can push it off-screen.
-  const revealTab = (key: Tab) => {
-    const x = tabX.current[key];
-    if (x !== undefined) tabScrollRef.current?.scrollTo({ x: Math.max(0, x - 16), animated: false });
-  };
-
   const selectTab = (key: Tab) => {
     if (key !== tab) {
       haptics.select();
     }
     setTab(key);
-    revealTab(key);
   };
 
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: COPY.picks.share, headerShown: true }} />
 
-      <ScrollView
-        ref={tabScrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.tabScroll}
-        contentContainerStyle={styles.tabBar}
-        accessibilityRole="tablist"
-      >
+      {/* Wraps onto a second row at 390pt or large text, so no tab is ever off-screen. */}
+      <View style={styles.tabBar} accessibilityRole="tablist">
         {TABS.map((item) => {
           const active = tab === item.key;
           return (
@@ -75,10 +59,6 @@ export default function PlanShareScreen() {
               testID={item.testID}
               style={[styles.tab, active && styles.tabActive]}
               activeOpacity={0.7}
-              onLayout={(e) => {
-                tabX.current[item.key] = e.nativeEvent.layout.x;
-                if (item.key === tab) revealTab(item.key);
-              }}
               onPress={() => selectTab(item.key)}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
@@ -99,7 +79,7 @@ export default function PlanShareScreen() {
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+      </View>
 
       <View style={styles.body}>
         {tab === 'link' ? <PlanLinkPanel /> : null}
@@ -116,13 +96,11 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     backgroundColor: t.colors.bg.primary,
   },
-  tabScroll: {
-    flexGrow: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.border.default,
-  },
   tabBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.border.default,
     gap: t.spacing[2],
     padding: t.spacing[3],
   },

@@ -13,6 +13,7 @@ import {
   meetingTimeDisplay,
   noFestivalCrewCopy,
   crewPickAddedMessage,
+  crewPlanTitle,
   resolveFestivalTimeZone,
   whereaboutLine,
 } from '@festie/shared/utils';
@@ -27,7 +28,7 @@ import PriorityIcon from '../components/ui/PriorityIcon';
 import CrewPlanSkeleton from '../components/ui/skeletons/CrewPlanSkeleton';
 import { Card } from '../components/ui/Card';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
-import { MapPin, Home, CalendarClock, Users, ArrowLeft, Trophy, Sparkles, Vote, Navigation } from 'lucide-react';
+import { Check, MapPin, Home, CalendarClock, Users, ArrowLeft, Trophy, Sparkles, Vote, Navigation } from 'lucide-react';
 import ArtistName from '../components/features/ArtistName';
 
 // The plan renders from the persisted cache first (useCrewHub reads the stores),
@@ -43,7 +44,7 @@ const PRIORITY_BADGE: Record<Priority, string> = {
 
 // Same outlined pill as the secondary Button, so a link and a button on this page read alike.
 const PILL_LINK =
-  'inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-accent-aqua/70 text-sm font-semibold text-accent-aqua hover:border-accent-aqua hover:text-text-primary transition-colors duration-(--duration-med) ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+  'inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-accent-aqua/70 text-[length:var(--font-size-14)] font-semibold text-accent-aqua hover:border-accent-aqua hover:text-text-primary transition-colors duration-(--duration-med) ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 // One title style for every card: no rule under it, one icon tint.
 const CARD_HEADER = 'border-b-0 pb-0 mb-2';
 const CARD_ICON = 'w-5 h-5 text-text-secondary flex-shrink-0';
@@ -161,8 +162,8 @@ function CrewPlanContent() {
 
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="min-w-0">
-          <h1 className="text-xl font-display font-bold text-text-primary break-words">{crew.name}’s plan</h1>
-          <p className="text-sm text-text-secondary">
+          <h1 className="type-heading text-text-primary break-words">{crewPlanTitle(crew.name)}</h1>
+          <p className="type-label text-text-secondary">
             {hub.festivalName ? `${hub.festivalName} · ` : ''}
             {memberLabel}
           </p>
@@ -183,9 +184,9 @@ function CrewPlanContent() {
           {meetingPoint ? (
             <div className="space-y-1">
               <p className="text-text-primary font-medium break-words">{meetingPoint.label}</p>
-              <p className="text-sm text-text-secondary break-words">{meetingPoint.location}</p>
+              <p className="type-label text-text-secondary break-words">{meetingPoint.location}</p>
               {meetingPoint.meet_at && (
-                <p className="text-sm text-accent-aqua font-medium">
+                <p className="type-label text-accent-aqua font-medium">
                   {
                     meetingTimeDisplay(
                       meetingPoint.meet_at,
@@ -200,7 +201,7 @@ function CrewPlanContent() {
             </div>
           ) : (
             <div className="space-y-2">
-              <p className="text-sm text-text-secondary">No meeting point yet.</p>
+              <p className="type-label text-text-secondary">No meeting point yet.</p>
               <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
                 Add meeting point
               </Button>
@@ -218,20 +219,20 @@ function CrewPlanContent() {
             <div className="space-y-1">
               {crew.homeBaseLocation && <p className="text-text-primary font-medium break-words">{crew.homeBaseLocation}</p>}
               {crew.homeBaseTime && (
-                <p className="text-sm text-text-secondary break-words">
+                <p className="type-label text-text-secondary break-words">
                   {formatTimeOrRaw(crew.homeBaseTime)}
                 </p>
               )}
             </div>
           ) : isOwner ? (
             <div className="space-y-2">
-              <p className="text-sm text-text-secondary">No Home Base yet.</p>
+              <p className="type-label text-text-secondary">No Home Base yet.</p>
               <Button variant="secondary" size="sm" onClick={() => openCrew('find')}>
                 {COPY.homeBase.set}
               </Button>
             </div>
           ) : (
-            <p className="text-sm text-text-secondary">
+            <p className="type-label text-text-secondary">
               No Home Base yet. Ask {ownerName ?? 'the crew owner'} to set one.
             </p>
           )}
@@ -248,11 +249,11 @@ function CrewPlanContent() {
           </Card.Header>
           <Card.Body className="space-y-2">
             {howWeDid.length === 0 ? (
-              <p className="text-sm text-text-secondary">Your crew had no picks in common at this festival.</p>
+              <p className="type-label text-text-secondary">Your crew had no picks in common at this festival.</p>
             ) : (
               <ul className="list-none m-0 p-0 space-y-1">
                 {howWeDid.map((e) => (
-                  <li key={e.set.id} className="flex flex-col justify-center min-h-11 text-sm">
+                  <li key={e.set.id} className="flex flex-col justify-center min-h-11 type-label">
                     <span className="text-text-primary font-medium">
                       <ArtistName set={e.set} />
                     </span>
@@ -284,7 +285,7 @@ function CrewPlanContent() {
           <Card.Body className="space-y-4">
             {upNext.length === 0 ? (
               <div className="space-y-2">
-                <p className="text-sm text-text-secondary">No crew picks coming up.</p>
+                <p className="type-label text-text-secondary">No crew picks coming up.</p>
                 <div className="flex flex-wrap gap-x-4">
                   <Link to="/cards" className={PILL_LINK}>
                     Browse the lineup
@@ -297,9 +298,9 @@ function CrewPlanContent() {
             ) : (
               upNext.map((slot) => (
                 <div key={slot.startMs} className="space-y-2">
-                  <p className="text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary font-semibold">
+                  <h3 className="type-caption uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary font-semibold">
                     {slot.startTime ? formatTime(slot.startTime) : 'Soon'}
-                  </p>
+                  </h3>
                   <ul className="list-none m-0 p-0 space-y-1.5">
                     {slot.groups.map((g) => {
                       const stageName = stages?.find((st) => st.id === g.set.stageId)?.name;
@@ -309,7 +310,7 @@ function CrewPlanContent() {
                             to="/set/$setId"
                             params={{ setId: g.set.id }}
                             onClick={openSetInPlace(setDetailSet, g.set)}
-                            className="flex flex-1 min-w-0 items-start gap-2 min-h-11 text-sm hover:underline"
+                            className="flex flex-1 min-w-0 items-start gap-2 min-h-11 type-label hover:underline"
                           >
                             <span
                               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded type-caption font-bold flex-shrink-0 ${PRIORITY_BADGE[g.priority]}`}
@@ -324,7 +325,16 @@ function CrewPlanContent() {
                               <span className="text-text-secondary"> · {memberSummary(g.names)}</span>
                             </span>
                           </Link>
-                          {!myPicks[g.set.id] && currentFestival && (
+                          {myPicks[g.set.id] ? (
+                            <span
+                              role="status"
+                              aria-label={`${artistDisplayName(g.set)} added to my picks`}
+                              className="inline-flex items-center gap-1 min-h-11 px-2 type-label text-text-secondary"
+                            >
+                              <Check className="w-4 h-4" aria-hidden="true" />
+                              Added
+                            </span>
+                          ) : currentFestival && (
                             <Button
                               variant="utility"
                               size="sm"
@@ -370,7 +380,7 @@ function CrewPlanContent() {
           <Card.Body>
             <ul className="list-none m-0 p-0 space-y-1">
               {mix.map((e) => (
-                <li key={e.set.id} className="flex flex-col justify-center min-h-11 text-sm">
+                <li key={e.set.id} className="flex flex-col justify-center min-h-11 type-label">
                   <span className="text-text-primary font-medium">
                     <ArtistName set={e.set} />
                   </span>
@@ -399,7 +409,10 @@ function CrewPlanContent() {
           <Card.Body className="space-y-2">
             <ul className="list-none m-0 p-0 space-y-1">
               {whereabouts.map((w) => (
-                <li key={w.userId} className="text-sm text-text-secondary break-words">
+                <li
+                  key={w.userId}
+                  className={`type-label break-words ${w.sos ? 'text-text-danger font-semibold' : 'text-text-secondary'}`}
+                >
                   {whereaboutLine(w)}
                 </li>
               ))}
@@ -420,12 +433,12 @@ function CrewPlanContent() {
           <Card.Body className="space-y-2">
             <ul className="list-none m-0 p-0 space-y-1">
               {openPolls.slice(0, 2).map((p) => (
-                <li key={p.id} className="text-sm text-text-primary">
+                <li key={p.id} className="type-label text-text-primary">
                   {p.question}
                 </li>
               ))}
             </ul>
-            {openPolls.length > 2 && <p className="text-sm text-text-secondary">+{openPolls.length - 2} more</p>}
+            {openPolls.length > 2 && <p className="type-label text-text-secondary">+{openPolls.length - 2} more</p>}
             <Button variant="secondary" size="sm" onClick={() => openCrew('plan')}>
               Vote
             </Button>
@@ -441,7 +454,7 @@ function BackLink() {
     <Link
       to="/crew"
       aria-label="Back to crew"
-      className="inline-flex items-center gap-1.5 min-h-11 min-w-11 text-sm font-medium text-text-primary hover:text-accent-aqua transition-colors"
+      className="inline-flex items-center gap-1.5 min-h-11 min-w-11 type-label font-medium text-text-primary hover:text-accent-aqua transition-colors"
     >
       <ArrowLeft className="w-4 h-4" aria-hidden="true" />
       <span>Back to crew</span>

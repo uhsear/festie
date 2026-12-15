@@ -92,7 +92,8 @@ export default function PlanQRShare() {
       <EmptyState
         icon="warning-outline"
         title="Plan too big for one code"
-        message="Trim a few picks and try again — a QR code can only hold so much."
+        message="A QR code can only hold so much. Trim a few picks and try again, or use the Link tab to send everything."
+        action={{ label: 'Open my picks', onPress: () => router.navigate('/(tabs)/picks') }}
       />
     );
   }
@@ -110,7 +111,7 @@ export default function PlanQRShare() {
 
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
-      <Text style={styles.heading}>{currentFestival.name}</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{currentFestival.name}</Text>
       <Text style={styles.sub}>
         {picksCount} pick{picksCount === 1 ? '' : 's'}
         {meetingPoint ? ` · meet at ${meetingPoint.label}` : ''}
@@ -128,7 +129,7 @@ export default function PlanQRShare() {
           // High-contrast on a light tile so cameras lock fast in low festival light.
           color={colors.bg.primary}
           backgroundColor="#FFFFFF"
-          // L error correction keeps the code small/dense-free for our bounded payload.
+          // M error correction keeps the code small and scannable for our bounded payload.
           ecl="M"
         />
       </View>
