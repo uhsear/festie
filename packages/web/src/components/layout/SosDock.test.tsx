@@ -83,6 +83,7 @@ describe('SosDock', () => {
     expect(button).toContain('h-16 w-16');
     expect(pages).toMatch(/\n\.main-content \{[^}]*margin-bottom: var\(--sos-band-h, 0px\);/);
     expect(pages).toMatch(/\.main-content:has\(\.map-page\) \{[^}]*margin-bottom: 0;/);
+    expect(pages).toMatch(/\.main-content \.map-page \{[^}]*padding-bottom: calc\(1rem \+ var\(--sos-band-h, 0px\)\);/);
   });
 
   it('lets the grid scroller run to the page bottom and keeps the band as padding inside it', () => {

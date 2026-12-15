@@ -12,8 +12,8 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
  * App-wide SOS banner: filled coral (the AA-safe strong fill) under the
  * header on every screen while any crew member's SOS is active. It cannot be
  * dismissed; it clears when the SOS does. One tap opens the crew Meet tab
- * in Map view, aimed at the newest raiser. It floats over the top of the page
- * from a zero-height slot, so its arrival never moves the content below it.
+ * in Map view, aimed at the newest raiser. Its slot is 48px tall from the first
+ * render, so shrinking to the pill never moves the content below it mid-tap.
  * A new raiser flashes it twice (never under reduced motion). After that it
  * shrinks to an icon-only pill at the right edge, so the picker and filters under it
  * stay tappable for as long as the SOS lasts.
@@ -60,8 +60,8 @@ export default function SosBanner() {
   const seen = entries[0]!.userId === selfId ? sosSeenLabel(entries[0]!) : null;
 
   return (
-    // Compact pill: the slot reserves its height at every width so the pill never covers a header action.
-    <div className={cn('relative h-0 shrink-0 z-[var(--z-sticky)]', compact && 'h-12')} data-testid="sos-banner">
+    // The slot reserves its height from the first render, so compaction changes no layout.
+    <div className="relative h-12 shrink-0 z-[var(--z-sticky)]" data-testid="sos-banner">
       {/* Announced once: the text holds no clock, so it changes only when the
           set of SOS raisers changes. */}
       <div role="alert" className="sr-only">

@@ -271,11 +271,21 @@ describe('geo.buildPursuit', () => {
     expect(p.etaLabel).toBe('15 min');
   });
 
-  it('reads "now" / "0 m" for a coincident self+target', () => {
+  it('arrives, with no bearing, arrow or ETA, inside the arrival radius', () => {
     const p = buildPursuit(self, self);
     expect(p.distanceM).toBeCloseTo(0, 5);
-    expect(p.distanceLabel).toBe('0 m');
-    expect(p.etaLabel).toBe('now');
+    expect(p.arrived).toBe(true);
+    expect(p.distanceLabel).toBe("You're here");
+    expect(Number.isNaN(p.bearingDeg)).toBe(true);
+    expect(p.compass).toBeNull();
+    expect(p.etaLabel).toBe('—');
+  });
+
+  it('stays in pursuit just outside the arrival radius', () => {
+    // 0.0002 degrees of latitude is about 22 m.
+    const p = buildPursuit(self, { latitude: 40.0002, longitude: -74.0 });
+    expect(p.arrived).toBe(false);
+    expect(p.compass).toBe('N');
   });
 
   it('degrades gracefully when a coord is missing (no fix)', () => {

@@ -285,7 +285,13 @@ export interface Pursuit {
   compass: Compass8 | null;
   /** Walking ETA label, e.g. "4 min", or "—". */
   etaLabel: string;
+  /** True within ARRIVED_WITHIN_M of the target: no bearing, ETA or arrow, only ARRIVED_LABEL. */
+  arrived: boolean;
 }
+
+/** Closer than this the GPS noise is bigger than the distance, so the user counts as at the target. */
+export const ARRIVED_WITHIN_M = 15;
+export const ARRIVED_LABEL = "You're here";
 
 /** Beyond this straight-line distance (metres) no walking ETA is shown. */
 const MAX_WALK_ETA_M = 10_000;
@@ -299,6 +305,9 @@ const MAX_WALK_ETA_M = 10_000;
 export function buildPursuit(self: Coord | null | undefined, target: Coord | null | undefined): Pursuit {
   const distanceM = haversineDistance(self, target);
   const bearingDeg = bearing(self, target);
+  if (distanceM < ARRIVED_WITHIN_M) {
+    return { bearingDeg: NaN, distanceM, distanceLabel: ARRIVED_LABEL, compass: null, etaLabel: '—', arrived: true };
+  }
   // A multi-day walk estimate is noise: past this range show the distance only.
   const etaLabel = distanceM > MAX_WALK_ETA_M ? '—' : formatEta(etaWalkMinutes(distanceM));
   return {
@@ -307,6 +316,7 @@ export function buildPursuit(self: Coord | null | undefined, target: Coord | nul
     distanceLabel: formatDistance(distanceM),
     compass: compass8(bearingDeg),
     etaLabel,
+    arrived: false,
   };
 }
 

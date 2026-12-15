@@ -128,9 +128,7 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
         nowMs: Date.now(),
       })
     : null;
-  const orderedOptions = durationChoices
-    ? [...durationChoices.options].sort((a, b) => a.ms - b.ms)
-    : [];
+  const orderedOptions = durationChoices?.options ?? [];
 
   return (
     <div className="space-y-2">
@@ -149,8 +147,6 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
         return (
           <div
             key={`${entry.userId}|${entry.raisedAt}`}
-            role="alert"
-            aria-atomic="true"
             data-testid="sos-banner"
             className="rounded-xl border-2 border-accent-coral bg-accent-coral/15 p-3 space-y-2 animate-[card-in_var(--duration-med)_var(--ease-out)_both] motion-reduce:!animate-none"
           >
@@ -179,6 +175,7 @@ export default function LiveLocationControls({ crewId, currentUserId }: Props) {
                   }
                 >
                   <Navigation className="w-4 h-4" aria-hidden="true" /> Get directions
+                  <span className="sr-only"> (opens in a new tab)</span>
                 </Button>
               )}
               {/* Any member may resolve any SOS (raiser's phone may be dead). */}

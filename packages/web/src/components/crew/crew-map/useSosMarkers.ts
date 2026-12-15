@@ -83,6 +83,7 @@ export function useSosMarkers(
       link.setAttribute('target', '_blank');
       link.setAttribute('rel', 'noopener noreferrer');
       link.textContent = 'Get directions';
+      link.setAttribute('aria-label', 'Get directions (opens in a new tab)');
       // Directions to your own position are no use to the raiser.
       const isMine = s.userId === useAuthStore.getState().user?.id;
       const popupEl = popupContent([

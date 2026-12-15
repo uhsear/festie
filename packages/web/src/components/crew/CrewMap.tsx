@@ -774,7 +774,7 @@ export default function CrewMap({
         <EmptyState
           className={fill ? 'rounded-xl border border-border bg-bg-secondary py-8 sm:py-8' : undefined}
           icon={<MapPin className="w-12 h-12" aria-hidden="true" />}
-          title={festival ? "This festival isn't mapped yet" : 'No mapped meeting points yet'}
+          title={festival ? MAP_COPY.unmappedTitle : 'No mapped meeting points yet'}
           description={
             !festival || canAddLocation
               ? 'Add a location to a meeting point to see it here.'
@@ -786,11 +786,16 @@ export default function CrewMap({
   }
 
   const peerCount = peers.length;
+  // "Live" is reserved for fresh fixes; greyed markers are counted as last seen.
+  const nowMs = Date.now();
+  const lastSeenCount = peers.filter((p) => isPeerStale(p.serverAt, nowMs)).length;
+  const liveCount = peerCount - lastSeenCount;
   const countCopy = [
     pins.length ? (pins.length === 1 ? '1 mapped point' : `${pins.length} mapped points`) : '',
     stagePins.length ? (stagePins.length === 1 ? '1 stage' : `${stagePins.length} stages`) : '',
     amenityPins.length ? (amenityPins.length === 1 ? '1 amenity' : `${amenityPins.length} amenities`) : '',
-    peerCount ? (peerCount === 1 ? '1 live crew member' : `${peerCount} live crew members`) : '',
+    liveCount ? (liveCount === 1 ? '1 live crew member' : `${liveCount} live crew members`) : '',
+    lastSeenCount ? `${lastSeenCount} last seen` : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -834,7 +839,7 @@ export default function CrewMap({
   // One live region that is always mounted: screen readers such as NVDA and JAWS often skip a
   // role=status element that is inserted with its text already inside, so the text changes here.
   const announcement = [
-    status === 'pending' ? 'Loading map…' : '',
+    status === 'pending' ? MAP_COPY.loading : '',
     locationNoticeText,
     showPursueOverlay && liveTarget ? `Showing the way to ${liveTarget.label}` : '',
     showPeerGone && peerGoneName ? FIND_FRIEND_COPY.peerGoneTitle(peerGoneName) : '',
@@ -870,7 +875,7 @@ export default function CrewMap({
             onClick={() => locateButtonRef.current?.focus()}
             className="sr-only focus:not-sr-only focus:absolute focus:left-14 focus:top-2 focus:z-20 focus:rounded-xl focus:border focus:border-border focus:bg-bg-elevated focus:px-3 focus:py-2 focus:text-xs focus:text-text-primary"
           >
-            Skip map markers
+            {MAP_COPY.skipMarkers}
           </button>
         )}
         <div
@@ -894,13 +899,13 @@ export default function CrewMap({
         )}
         {status === 'pending' && (
           <div className="absolute inset-0 flex items-center justify-center text-sm text-text-secondary bg-bg-secondary/80">
-            Loading map…
+            {MAP_COPY.loading}
           </div>
         )}
         {status === 'error' && (
           <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center bg-bg-secondary">
             <AlertTriangle className="w-8 h-8 text-accent-amber" aria-hidden="true" />
-            <p className="text-sm text-text-secondary">The map couldn’t load. Check your connection and try again.</p>
+            <p className="text-sm text-text-secondary">{MAP_COPY.loadError}</p>
             <button
               type="button"
               onClick={() => {
@@ -1110,7 +1115,7 @@ export default function CrewMap({
       )}
       {/* ── Amenity filter chips: toggle each category on/off (local only). */}
       {hasAmenities && (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter amenities by category">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={MAP_COPY.filterAmenities}>
           <span className="text-xs text-text-muted">Show on map</span>
           {MAP_AMENITY_CATEGORIES.filter((type) => amenityPins.some((p) => p.amenityType === type)).map((type) => {
             const { glyph } = amenityGlyph(type);

@@ -203,6 +203,13 @@ describe('liveLocation.liveShareOptions', () => {
     expect(defaultId).toBe('day');
   });
 
+  it('returns the options in ascending duration order, rest of today included', () => {
+    const { options } = liveShareOptions({ days: DAYS, timeZone: TZ, nowMs: ny('2026-09-04', '20:00') });
+    const ms = options.map((o) => o.ms);
+    expect(ms).toEqual([...ms].sort((a, b) => a - b));
+    expect(options.some((o) => o.id === 'day')).toBe(true);
+  });
+
   it('ends rest of today 1 hour after that day\'s last set', () => {
     const sets = [
       { startTime: '22:00', endTime: '23:30', dayIndex: 0 },

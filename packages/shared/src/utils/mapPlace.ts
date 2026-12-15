@@ -6,7 +6,7 @@
  * web CrewMap and the mobile OfflineMap, so both show the same copy and math.
  */
 
-import { buildPursuit, etaMinutes, formatDistance, haversineMeters, nearestPin } from './geo';
+import { ARRIVED_LABEL, buildPursuit, etaMinutes, formatDistance, haversineMeters, nearestPin } from './geo';
 import type { Coord, Pursuit } from './geo';
 import { humanizeAmenityType } from './mapAuthoring';
 import type { FestivalCamera, MapPin } from './mapPins';
@@ -116,6 +116,7 @@ export function placeShareText(place: MapPlace): string {
 /** The place's walking line, `4 min walk · 310 m`, or null when there is no fix. */
 export function placeWalkLine(self: Coord | null | undefined, place: MapPlace): string | null {
   const pursuit = buildPursuit(self, place.coord);
+  if (pursuit.arrived) return ARRIVED_LABEL;
   if (pursuit.etaLabel !== '—') return `${pursuit.etaLabel} walk · ${pursuit.distanceLabel}`;
   // Far away there is no walk time, but the fix is real: say how far.
   return pursuit.distanceLabel === '—' ? null : `${pursuit.distanceLabel} away`;
@@ -237,8 +238,36 @@ export function findMapPin(kind: MapPlaceKind, id: string, pins: readonly MapPin
 
 /** Pursue bar line for a screen reader, with a fix. */
 export function showingWayLabel(label: string, p: Pursuit): string {
+  if (p.arrived) return `${ARRIVED_LABEL} at ${label}`;
   return `Showing the way to ${label}, ${p.distanceLabel}${p.compass ? ' ' + p.compass : ''}${p.etaLabel !== '—' ? ', about ' + p.etaLabel + ' walk' : ''}`;
 }
+
+/** Compass screen and component copy, so the three states that repeat read the same everywhere. */
+export const COMPASS_COPY = {
+  title: 'Compass',
+  calibrate: 'Move your phone in a figure 8 to calibrate the compass.',
+  defaultNote: 'Straight-line direction to a point you saved. Works without signal.',
+  gettingBearings: 'Getting your bearings…',
+  noCoordsTitle: 'No saved coordinates',
+  noCoordsBody: (label: string) =>
+    `“${label}” is a text-only meeting point. Re-save it with a captured location to use the compass.`,
+  locationOffTitle: 'Location is off',
+  permissionTitle: 'Location permission needed',
+  servicesOffBody: (label: string, android: boolean) =>
+    `Turn on ${android ? 'location' : 'Location Services'} so the compass can point toward “${label}”, then try again.`,
+  permissionBody: (label: string) =>
+    `The compass needs your location to point toward “${label}”. Enable location access in Settings, then come back and try again.`,
+  turnOnLocation: 'Turn on location',
+  noFixTitle: 'Can’t get a GPS fix',
+  noFixBody: 'Move into the open and try again.',
+  noSensorTitle: 'No compass on this device',
+  noSensorBody:
+    'This device has no compass, so the arrow can’t show which way you’re facing. The distance below is still accurate.',
+  arrivedBody: (label: string) => `You’re at “${label}”. The arrow comes back if you walk away.`,
+  pointingTo: (label: string) => `Pointing to ${label}`,
+  setMeetingPoint: 'Set a meeting point',
+  fallbackPeerName: 'your crewmate',
+} as const;
 
 export const MAP_COPY = {
   showWay: 'Show the way',
@@ -255,4 +284,10 @@ export const MAP_COPY = {
   showFestival: 'Show festival',
   showStageOnMap: 'Show stage on map',
   pointMeThere: 'Point me there',
+  arrived: ARRIVED_LABEL,
+  loading: 'Loading map…',
+  loadError: 'The map couldn’t load. Check your connection and try again.',
+  unmappedTitle: "This festival isn't mapped yet",
+  skipMarkers: 'Skip map markers',
+  filterAmenities: 'Filter amenities by category',
 } as const;

@@ -34,6 +34,7 @@ import {
   pmtilesVectorStyle,
   MAP_AMENITY_CATEGORIES,
   NEAREST_AMENITY_TYPES,
+  COMPASS_COPY,
   MAP_COPY,
   humanizeAmenityType,
   nearestStep,
@@ -1492,7 +1493,7 @@ export default function OfflineMap({
                 />
                 {geoState === 'denied' ? (
                   <Button
-                    label={LIVE_SHARE_COPY.openSettings}
+                    label={servicesOff && Platform.OS === 'android' ? COMPASS_COPY.turnOnLocation : LIVE_SHARE_COPY.openSettings}
                     size="sm"
                     variant="secondary"
                     onPress={openLocationSettings}
@@ -1534,7 +1535,7 @@ export default function OfflineMap({
         ))}
 
         {/* Live peers — honest "last seen N ago" with no map. */}
-        {livePeerPins.length > 0 ? header('Crew live') : null}
+        {livePeerPins.length > 0 ? header('Crew locations') : null}
         {livePeerPins.map((p) => (
           <AppPressable
             key={p.id}
@@ -1693,7 +1694,7 @@ export default function OfflineMap({
         >
           <ActivityIndicator color={t.colors.accent.aqua} />
           <Text style={styles.loadingText} importantForAccessibility="no">
-            Loading map…
+            {MAP_COPY.loading}
           </Text>
         </View>
       ) : null}
@@ -1985,7 +1986,7 @@ export default function OfflineMap({
                   // Try again re-prompts after a soft deny and re-checks once the user is back from Settings.
                   <>
                     <Button
-                      label={LIVE_SHARE_COPY.openSettings}
+                      label={servicesOff && Platform.OS === 'android' ? COMPASS_COPY.turnOnLocation : LIVE_SHARE_COPY.openSettings}
                       size="sm"
                       variant="secondary"
                       onPress={openLocationSettings}

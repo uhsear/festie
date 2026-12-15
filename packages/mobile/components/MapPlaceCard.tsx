@@ -59,7 +59,13 @@ export default function MapPlaceCard({
       <View style={styles.head}>
         {/* Plain sibling lines in one column, so a later line can slot in between. */}
         <View style={styles.lines}>
-          <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">
+          <Text
+            style={styles.title}
+            numberOfLines={3}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            accessibilityRole="header"
+            accessibilityLabel={place.name}
+          >
             {place.name}
           </Text>
           <Text style={styles.kind} maxFontSizeMultiplier={MAX_FONT_SCALE}>

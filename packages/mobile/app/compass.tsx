@@ -16,13 +16,14 @@
  * The compass itself is on-device + offline-honest. Only the optional
  * "Looking for you" button (PeerNudge) uses the network.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, AccessibilityInfo } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, ScrollView, AccessibilityInfo, type ScrollViewInstance } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore, useCrewStore, useLiveLocationStore } from '@festie/shared/stores';
 import { FIND_FRIEND_COPY, LIVE_LOCATION } from '@festie/shared/constants';
 import {
+  COMPASS_COPY,
   compassTargets,
   crewMemberName,
   formatStaleness,
@@ -112,7 +113,7 @@ export default function CompassScreen() {
   // crewMemberName falls back to 'Someone', so only call it for a member we found.
   const member = peerId ? crewMembers.find((m) => m.userId === peerId) : undefined;
   const memberName = member ? crewMemberName(member) : '';
-  const name = peerId ? (memberName || lastNames[peerId] || 'your crewmate') : '';
+  const name = peerId ? (memberName || lastNames[peerId] || COMPASS_COPY.fallbackPeerName) : '';
 
   const target: MeetingPointTarget | null = useMemo(() => {
     if (hasExplicit) {
@@ -131,9 +132,17 @@ export default function CompassScreen() {
   const peerGone = usePeer && !peerLive;
   const showChips = targets.length >= 2 || (peerGone && targets.length >= 1);
   const selectedKey = usePeer ? `peer:${peerId}` : mp ? `mp:${mp.id}` : hasExplicit ? undefined : targets[0]?.key;
+  // Keep the selected chip on screen, also when a deep link (?peer=) selects one past the first few.
+  const chipScrollRef = useRef<ScrollViewInstance>(null);
+  const chipX = useRef<Record<string, number>>({});
+  const scrollToSelected = () => {
+    const x = selectedKey ? chipX.current[selectedKey] : undefined;
+    if (x != null) chipScrollRef.current?.scrollTo({ x: Math.max(0, x - spacing[4]), animated: false });
+  };
+  useEffect(scrollToSelected, [selectedKey, showChips]);
   const pick = (c: CompassTarget) => {
     // Only the chip's selected state changes, so say where the compass points now.
-    void AccessibilityInfo.announceForAccessibility(`Pointing to ${c.label}`);
+    void AccessibilityInfo.announceForAccessibility(COMPASS_COPY.pointingTo(c.label));
     router.setParams({
       peer: c.kind === 'peer' ? c.id : undefined,
       mpId: c.kind === 'meeting-point' ? c.id : undefined,
@@ -145,17 +154,23 @@ export default function CompassScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: 'Compass', headerShown: true }} />
+      <Stack.Screen options={{ title: COMPASS_COPY.title, headerShown: true }} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
         {showChips ? (
           <View style={styles.chipBlock}>
             <Text style={styles.chipHeading} maxFontSizeMultiplier={MAX_FONT_SCALE}>{FIND_FRIEND_COPY.pointTo}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            <ScrollView ref={chipScrollRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
               {targets.map((c) => {
                 const selected = c.key === selectedKey;
                 return (
-                  <AppPressable
+                  <View
                     key={c.key}
+                    onLayout={(e) => {
+                      chipX.current[c.key] = e.nativeEvent.layout.x;
+                      if (selected) scrollToSelected();
+                    }}
+                  >
+                  <AppPressable
                     style={[styles.chip, selected && styles.chipSelected]}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
@@ -174,6 +189,7 @@ export default function CompassScreen() {
                     </Text>
                     {selected ? <Ionicons name="checkmark-circle" size={iconSize.md} color={t.colors.accent.aqua} /> : null}
                   </AppPressable>
+                  </View>
                 );
               })}
             </ScrollView>
@@ -197,7 +213,7 @@ export default function CompassScreen() {
             title={FIND_FRIEND_COPY.emptyTitle}
             message={FIND_FRIEND_COPY.emptyBody}
             action={{
-              label: 'Set a meeting point',
+              label: COMPASS_COPY.setMeetingPoint,
               onPress: () => router.push({ pathname: '/(tabs)/crew', params: { tab: 'find' } }),
             }}
           />

@@ -22,7 +22,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, Linking, Platform, AccessibilityInfo } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import { buildPursuit, relativeArrowAngle, formatDistance, MAP_COPY, NAVIGATE_GLYPH_OFFSET_DEG } from '@festie/shared/utils';
+import { buildPursuit, relativeArrowAngle, formatDistance, COMPASS_COPY, MAP_COPY, NAVIGATE_GLYPH_OFFSET_DEG } from '@festie/shared/utils';
 import type { Coord } from '@festie/shared/utils';
 import { useFestivalModeStore } from '@festie/shared/stores';
 import { LIVE_SHARE_COPY } from '@festie/shared/constants';
@@ -56,9 +56,6 @@ const NO_FIX_TIMEOUT_MS = 20_000;
 const NO_HEADING_TIMEOUT_MS = 5_000;
 // The spoken direction changes at most this often so it does not drown navigation.
 const DIRECTION_ANNOUNCE_MS = 3_000;
-
-const CALIBRATE_COPY = 'Move your phone in a figure 8 to calibrate the compass.';
-const DEFAULT_NOTE = 'Straight-line direction to a point you saved. Works without signal.';
 
 type Phase = 'init' | 'denied' | 'no-sensor' | 'no-fix' | 'no-coords' | 'ready';
 
@@ -213,10 +210,12 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
   }, [direction]);
 
   // accessibilityLiveRegion is Android-only, so VoiceOver hears the progress and calibration states here.
+  const arrived = p.arrived && (phase === 'ready' || phase === 'no-sensor');
   const gettingBearings =
-    (phase === 'no-sensor' && !Number.isFinite(distanceM)) || (phase === 'ready' && !hasFix) || phase === 'init';
-  useAnnounceIos(gettingBearings ? 'Getting your bearings…' : null);
-  useAnnounceIos(phase === 'ready' && hasFix && calibrate ? CALIBRATE_COPY : null);
+    !arrived && (phase === 'no-sensor' && !Number.isFinite(distanceM)) || (phase === 'ready' && !hasFix) || phase === 'init';
+  useAnnounceIos(arrived ? MAP_COPY.arrived : null);
+  useAnnounceIos(gettingBearings ? COMPASS_COPY.gettingBearings : null);
+  useAnnounceIos(phase === 'ready' && hasFix && calibrate ? COMPASS_COPY.calibrate : null);
 
   const openLocationSettings = () => {
     if (servicesOff && Platform.OS === 'android') {
@@ -238,9 +237,9 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
       <View style={styles.stateCard}>
         {/* hero exception: full-screen state glyph, not a token-scale icon */}
         <Ionicons name="navigate-outline" size={t.iconSize.xl} color={t.colors.text.muted} />
-        <Text style={styles.stateTitle} maxFontSizeMultiplier={typeScaleCap('title')}>No saved coordinates</Text>
+        <Text style={styles.stateTitle} maxFontSizeMultiplier={typeScaleCap('title')}>{COMPASS_COPY.noCoordsTitle}</Text>
         <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          “{target.label}” is a text-only meeting point. Re-save it with a captured location to use the compass.
+          {COMPASS_COPY.noCoordsBody(target.label)}
         </Text>
       </View>
     );
@@ -252,14 +251,16 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
         {/* hero exception: full-screen state glyph, not a token-scale icon */}
         <Ionicons name="location-outline" size={t.iconSize.xl} color={t.colors.accent.amber} />
         <Text style={styles.stateTitle} maxFontSizeMultiplier={typeScaleCap('title')}>
-          {servicesOff ? 'Location is off' : 'Location permission needed'}
+          {servicesOff ? COMPASS_COPY.locationOffTitle : COMPASS_COPY.permissionTitle}
         </Text>
         <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {servicesOff
-            ? `Turn on Location Services so the compass can point toward “${target.label}”, then try again.`
-            : `The compass needs your location to point toward “${target.label}”. Enable location access in Settings, then come back and try again.`}
+            ? COMPASS_COPY.servicesOffBody(target.label, Platform.OS === 'android')
+            : COMPASS_COPY.permissionBody(target.label)}
         </Text>
-        <Button label={LIVE_SHARE_COPY.openSettings} onPress={openLocationSettings} />
+        <Button
+          label={servicesOff && Platform.OS === 'android' ? COMPASS_COPY.turnOnLocation : LIVE_SHARE_COPY.openSettings}
+          onPress={openLocationSettings} />
         <Button
           label={MAP_COPY.tryAgain}
           variant="secondary"
@@ -277,8 +278,8 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
       <View style={styles.stateCard}>
         {/* hero exception: full-screen state glyph, not a token-scale icon */}
         <Ionicons name="location-outline" size={t.iconSize.xl} color={t.colors.accent.amber} />
-        <Text style={styles.stateTitle} maxFontSizeMultiplier={typeScaleCap('title')}>Can’t get a GPS fix</Text>
-        <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>Move into the open and try again.</Text>
+        <Text style={styles.stateTitle} maxFontSizeMultiplier={typeScaleCap('title')}>{COMPASS_COPY.noFixTitle}</Text>
+        <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COMPASS_COPY.noFixBody}</Text>
         <Button label={MAP_COPY.tryAgain} onPress={() => {
             setPhase('init');
             setRetry((n) => n + 1);
@@ -287,15 +288,34 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
     );
   }
 
+  // Within the arrival radius the bearing is GPS noise: say so instead of spinning an arrow.
+  if (arrived) {
+    return (
+      <ScrollView contentContainerStyle={styles.stateScroll} nestedScrollEnabled>
+        {/* hero exception: full-screen state glyph, not a token-scale icon */}
+        <Ionicons name="checkmark-circle-outline" size={t.iconSize.xl} color={t.colors.accent.aqua} />
+        <Text
+          style={styles.stateTitle}
+          maxFontSizeMultiplier={typeScaleCap('title')}
+          accessibilityRole="text"
+          accessibilityLiveRegion="polite"
+        >
+          {MAP_COPY.arrived}
+        </Text>
+        <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COMPASS_COPY.arrivedBody(target.label)}</Text>
+        {subNote ? <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{subNote}</Text> : null}
+      </ScrollView>
+    );
+  }
+
   if (phase === 'no-sensor') {
     return (
       <ScrollView contentContainerStyle={styles.stateScroll} nestedScrollEnabled>
         {/* hero exception: full-screen state glyph, not a token-scale icon */}
         <Ionicons name="compass-outline" size={t.iconSize.xl} color={t.colors.text.muted} />
-        <Text style={styles.stateTitle} maxFontSizeMultiplier={typeScaleCap('title')}>No compass on this device</Text>
+        <Text style={styles.stateTitle} maxFontSizeMultiplier={typeScaleCap('title')}>{COMPASS_COPY.noSensorTitle}</Text>
         <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          This device has no compass, so the arrow can’t show which way you’re facing. The distance below is still
-          accurate.
+          {COMPASS_COPY.noSensorBody}
         </Text>
         {Number.isFinite(distanceM) ? (
           <Text
@@ -309,11 +329,11 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
         ) : (
           <View style={styles.waiting} accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite">
             <ActivityIndicator color={t.colors.accent.aqua} />
-            <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>Getting your bearings…</Text>
+            <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COMPASS_COPY.gettingBearings}</Text>
           </View>
         )}
         {Number.isFinite(distanceM) && p.etaLabel !== '—' ? <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`~${p.etaLabel} walk`}</Text> : null}
-        <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{note ?? DEFAULT_NOTE}</Text>
+        <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{note ?? COMPASS_COPY.defaultNote}</Text>
         {subNote ? <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{subNote}</Text> : null}
       </ScrollView>
     );
@@ -323,7 +343,7 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
     return (
       <View style={styles.stateCard} accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite">
         <ActivityIndicator color={t.colors.accent.aqua} />
-        <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>Getting your bearings…</Text>
+        <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COMPASS_COPY.gettingBearings}</Text>
       </View>
     );
   }
@@ -366,10 +386,10 @@ export default function MeetingPointCompass({ target, note, subNote }: MeetingPo
       {p.etaLabel !== '—' ? <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`~${p.etaLabel} walk`}</Text> : null}
       {calibrate ? (
         <Text style={styles.calibrate} accessibilityRole="alert" maxFontSizeMultiplier={MAX_FONT_SCALE}>
-          {CALIBRATE_COPY}
+          {COMPASS_COPY.calibrate}
         </Text>
       ) : null}
-      <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{note ?? DEFAULT_NOTE}</Text>
+      <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{note ?? COMPASS_COPY.defaultNote}</Text>
       {subNote ? <Text style={styles.honest} maxFontSizeMultiplier={MAX_FONT_SCALE}>{subNote}</Text> : null}
     </ScrollView>
   );
