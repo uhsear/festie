@@ -20,7 +20,7 @@ export const INVITE_ERROR_MESSAGES = {
   locked: "This crew isn't taking new members.",
 } as const;
 
-export const INVITE_FULL_MESSAGE = 'This crew is full. Ask the owner to make room.';
+const INVITE_FULL_MESSAGE = 'This crew is full. Ask the owner to make room.';
 
 // Lean on purpose: this page opens from a link on weak signal and may weigh at most 10 percent more
 // than the page it replaced. It takes the tokens, the CTA and the base rules from lib/design-css.ts,
