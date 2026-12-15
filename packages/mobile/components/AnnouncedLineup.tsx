@@ -147,7 +147,7 @@ export default function AnnouncedLineup({ model, hPad = 0 }: { model: AnnouncedL
   if (query) {
     if (matches.length === 0) return null;
     return (
-      <View style={[styles.search, { marginHorizontal: hPad }]} accessibilityLabel="Announced acts">
+      <View style={[styles.search, { marginHorizontal: hPad }]}>
         <Text style={styles.groupHeading} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
           Announced acts
         </Text>

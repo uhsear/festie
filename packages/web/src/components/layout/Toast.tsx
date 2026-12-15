@@ -1,10 +1,34 @@
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, CheckCircle, Info, AlertTriangle, X, RotateCcw } from 'lucide-react';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
 
+const OPEN_MODAL = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
+
+/**
+ * The newest open Radix modal, or null. A modal's focus trap refuses focus outside its content, so
+ * while one is open the toast region renders inside it and Undo/Dismiss stay reachable with Tab.
+ */
+function useOpenModal(active: boolean): HTMLElement | null {
+  const [modal, setModal] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!active) {
+      setModal(null);
+      return;
+    }
+    const find = () => setModal([...document.querySelectorAll<HTMLElement>(OPEN_MODAL)].pop() ?? null);
+    find();
+    const observer = new MutationObserver(find);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state'] });
+    return () => observer.disconnect();
+  }, [active]);
+  return modal;
+}
+
 export default function Toast() {
   const { toasts, removeToast, pauseToast, resumeToast } = useToast();
+  const modal = useOpenModal(toasts.length > 0);
 
   const getIcon = (type: string) => {
     switch (type) {
@@ -33,9 +57,10 @@ export default function Toast() {
   };
 
   // Portalled to body, beside the Radix portals, so a modal's aria-hidden on #root does not hide it.
+  // Inside an open modal it sits at the end of the dialog (sticky), because a transformed dialog would break `fixed`.
   if (toasts.length === 0) return null;
   return createPortal(
-    <div role="region" aria-label="Notifications" className="fixed bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--sos-dock-h,0px)+var(--update-bar-h,0px)+16px+env(safe-area-inset-bottom,0px))] right-4 left-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm">
+    <div role="region" aria-label="Notifications" className={modal ? 'sticky bottom-0 z-10 mt-2 flex flex-col gap-2' : 'fixed bottom-[calc(var(--bottom-nav-h,0px)+var(--sticky-bar-h,0px)+var(--sos-dock-h,0px)+var(--update-bar-h,0px)+16px+env(safe-area-inset-bottom,0px))] right-4 left-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm'}>
       {toasts.map((t) => {
         return (
           <div
@@ -89,6 +114,6 @@ export default function Toast() {
         );
       })}
     </div>,
-    document.body,
+    modal ?? document.body,
   );
 }

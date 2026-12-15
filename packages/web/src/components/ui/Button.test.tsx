@@ -5,6 +5,15 @@ import userEvent from '@testing-library/user-event';
 import Button, { buttonClasses } from './Button';
 
 describe('Button', () => {
+  it('adds a screen-reader loading cue while busy and keeps the label', () => {
+    const { rerender } = render(<Button isLoading>Save</Button>);
+    expect(screen.getByRole('button', { name: /Save.*loading/ })).toHaveAttribute('aria-busy', 'true');
+    rerender(<Button isLoading loadingLabel="Saving…">Save</Button>);
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeInTheDocument();
+    rerender(<Button>Save</Button>);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
   it('renders children', () => {
     render(<Button>Click me</Button>);
     expect(screen.getByRole('button', { name: 'Click me' })).toBeInTheDocument();
