@@ -27,7 +27,7 @@ describe('useDetailPanelData whoTitle', () => {
     const mate: Profile = { ...stranger, id: 'p-m', name: 'Mo', picks: { 'set-1': 'must' } };
     useFestivalStore.setState({ allProfiles: [me, mate], pickCounts: { 'set-1': 5 } });
     const { result } = renderHook(() => useDetailPanelData(set));
-    expect(result.current.whoTitle).toBe("Who's Going (1)");
+    expect(result.current.whoTitle).toBe("Who's going (1)");
   });
 
   it('says nobody when the count is zero or missing', () => {

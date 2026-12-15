@@ -43,12 +43,14 @@ describe('DetailReminderPicker', () => {
   it('renders no delivery line when no reminder is set', () => {
     push.permissionState = 'denied';
     renderWith(undefined);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // The live region stays mounted so screen readers announce text added later.
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('renders no delivery line when delivery works', () => {
     renderWith(15);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // The live region stays mounted so screen readers announce text added later.
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it.each([
@@ -91,6 +93,23 @@ describe('DetailReminderPicker', () => {
     expect(push.registerToken).toHaveBeenCalledOnce();
   });
 
+  it('groups the options under the visible title', () => {
+    render(<DetailReminderPicker myReminder={undefined} reminderBusy={null} onReminderClick={onReminderClick} />);
+    expect(screen.getByRole('group', { name: 'Remind me before it starts' })).toBeInTheDocument();
+  });
+
+  it('disables Turn on while the request runs and reports the result', async () => {
+    push.permissionState = 'default';
+    let resolve: (v: string) => void = () => {};
+    push.requestPermission.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    renderWith(15);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Turn on' }));
+    expect(screen.getByRole('button', { name: 'Turning on…' })).toBeDisabled();
+    resolve('granted');
+    expect(await screen.findByText('Notifications are on.')).toBeInTheDocument();
+  });
+
   it('renders all reminder option labels', () => {
     render(<DetailReminderPicker myReminder={undefined} reminderBusy={null} onReminderClick={onReminderClick} />);
     expect(screen.getByText('5m')).toBeInTheDocument();
@@ -103,7 +122,7 @@ describe('DetailReminderPicker', () => {
   it('calls onReminderClick with the correct minute value when an option is clicked', async () => {
     const user = userEvent.setup();
     render(<DetailReminderPicker myReminder={undefined} reminderBusy={null} onReminderClick={onReminderClick} />);
-    await user.click(screen.getByRole('button', { name: 'Remind me 15m before' }));
+    await user.click(screen.getByRole('button', { name: 'Remind me 15 minutes before' }));
     expect(onReminderClick).toHaveBeenCalledWith(15);
   });
 
@@ -111,7 +130,7 @@ describe('DetailReminderPicker', () => {
     const user = userEvent.setup();
     render(<DetailReminderPicker myReminder={30} reminderBusy={null} onReminderClick={onReminderClick} />);
     // The active option exposes a "click to clear" aria-label.
-    await user.click(screen.getByRole('button', { name: 'Reminder 30m before, click to clear' }));
+    await user.click(screen.getByRole('button', { name: 'Reminder 30 minutes before, click to clear' }));
     expect(onReminderClick).toHaveBeenCalledWith(null);
   });
 
@@ -121,7 +140,7 @@ describe('DetailReminderPicker', () => {
       <DetailReminderPicker myReminder={15} reminderIsDefault reminderBusy={null} onReminderClick={onReminderClick} />,
     );
     expect(screen.getByText(/Default for must-see picks/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Default reminder 15m before, click to keep it' }));
+    await user.click(screen.getByRole('button', { name: 'Default reminder 15 minutes before, click to keep it' }));
     expect(onReminderClick).toHaveBeenCalledWith(15);
     await user.click(screen.getByRole('button', { name: 'turn it off in More' }));
     expect(navigate).toHaveBeenCalledWith({ to: '/account' });
@@ -143,11 +162,11 @@ describe('DetailReminderPicker', () => {
 
   it('applies active styling and aria-pressed to the matching option', () => {
     render(<DetailReminderPicker myReminder={60} reminderBusy={null} onReminderClick={onReminderClick} />);
-    const active = screen.getByRole('button', { name: 'Reminder 1h before, click to clear' });
+    const active = screen.getByRole('button', { name: 'Reminder 1 hour before, click to clear' });
     expect(active).toHaveAttribute('aria-pressed', 'true');
     expect(active.className).toContain('border-accent-aqua');
 
-    const inactive = screen.getByRole('button', { name: 'Remind me 5m before' });
+    const inactive = screen.getByRole('button', { name: 'Remind me 5 minutes before' });
     expect(inactive).toHaveAttribute('aria-pressed', 'false');
     expect(inactive.className).not.toContain('border-accent-aqua');
   });

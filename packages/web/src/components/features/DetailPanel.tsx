@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { FestivalSet, Priority } from '@festie/shared/types';
-import { formatTime, artistDisplayName, hasSetStarted, buildSetUrl, formatSetWhen, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, MAP_COPY } from '@festie/shared/utils';
+import { setShareText, artistDisplayName, hasSetStarted, buildSetUrl, formatSetWhen, primarySpotifyArtist, spotifyAttributionFor, stageCoord, resolveFestivalTimeZone, MAP_COPY } from '@festie/shared/utils';
 import { useDebouncedNote, useSpotifyPreview, usePickClear, useCanPick, useSetMove, useViewAs } from '@festie/shared/hooks';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { GUEST_PROMPT_COPY, MODERATION_COPY } from '@festie/shared/constants';
@@ -29,7 +29,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
 import { useToast } from '../../lib/toastContext';
 import { useUndoNotifier } from '../../hooks/useUndoNotifier';
-import { Flag, MapPin, Share2 } from 'lucide-react';
+import { Flag, MapPin, Share2, X } from 'lucide-react';
 import LiveBadge from './LiveBadge';
 import Button from '../ui/Button';
 import ReportSetDialog from './ReportSetDialog';
@@ -126,9 +126,7 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
   // Share the set's own page (festie.us/set/<id>). Where the browser has no share
   // sheet, copy the link instead.
   const handleShare = useCallback(async () => {
-    const time = set.startTime ? ` at ${formatTime(set.startTime)}` : '';
-    const fest = currentFestival?.name ? ` — ${currentFestival.name}` : '';
-    const text = `Catch ${artistName}${fest}${time} 🎶`;
+    const text = setShareText(artistName, currentFestival?.name, set.startTime);
     const url = buildSetUrl(set.id);
     const nav = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
     if (typeof nav.share === 'function') {
@@ -230,13 +228,11 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
   const ended = status?.status === 'past';
   // Live, soon and upcoming carry their own countdown chip; an ended set says Ended. A later set has none.
   const statusChip =
-    status?.status === 'live'
-      ? { status: status?.status, label: 'Live now' }
-      : status?.status === 'soon' || status?.status === 'upcoming'
-        ? { status: status?.status, label: status.label }
-        : status?.status === 'past'
-          ? { status: status?.status, label: 'Ended' }
-          : null;
+    status?.status === 'live' || status?.status === 'soon' || status?.status === 'upcoming'
+      ? { status: status.status, label: status.label }
+      : status?.status === 'past'
+        ? { status: status.status, label: 'Ended' }
+        : null;
 
   return (
     <Drawer.Root
@@ -295,13 +291,13 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
               <Share2 className="w-5 h-5" aria-hidden="true" />
             </button>
           <button
-            className="absolute top-4 right-4 w-11 h-11 min-w-11 min-h-11 rounded-full bg-bg-card border border-border-light flex items-center justify-center text-text-secondary text-lg cursor-pointer transition-[background-color,color,border-color] duration-(--duration-med) ease-(--ease-standard) hover:bg-accent-coral-strong hover:text-text-on-accent hover:border-accent-coral-strong focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2 focus-visible:border-accent-aqua z-10"
+            className="absolute top-4 right-4 w-11 h-11 min-w-11 min-h-11 rounded-full bg-bg-card border border-border-light flex items-center justify-center text-text-secondary cursor-pointer transition-[background-color,color,border-color] duration-(--duration-med) ease-(--ease-standard) hover:bg-accent-aqua hover:text-text-on-accent hover:border-accent-aqua focus-visible:outline-2 focus-visible:outline-accent-aqua focus-visible:outline-offset-2 focus-visible:border-accent-aqua z-10"
             type="button"
             aria-label="Close detail panel"
             onClick={onClose}
             ref={closeBtnRef}
           >
-            {'×'}
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
           <div
             className={`min-h-0 flex flex-col gap-[var(--space-4)] ${isLg || snap === 1 ? 'overflow-y-auto' : 'overflow-hidden'} overscroll-contain p-7 pt-3 lg:pt-[72px] pb-[max(12px,env(safe-area-inset-bottom))]`}
@@ -346,8 +342,9 @@ export default function DetailPanel({ set, onClose, autoOpenSpotify = false }: D
                 {formatSetWhen(set, festivalDays, null)}
               </div>
               {move && (
-                <div data-testid="set-moved" className="type-caption text-text-secondary" aria-label={move.a11y}>
-                  {move.line}
+                <div data-testid="set-moved" className="type-caption text-text-secondary">
+                  <span aria-hidden="true">{move.line}</span>
+                  <span className="sr-only">{move.a11y}</span>
                 </div>
               )}
               {/* The action for this moment comes first, then any clash on a pick. */}

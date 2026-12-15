@@ -17,8 +17,8 @@ describe('DetailArtistLinks', () => {
         genres={[]}
       />,
     );
-    expect(screen.getByRole('link', { name: 'SLANDER on Spotify' })).toHaveTextContent('Spotify');
-    expect(screen.getByRole('link', { name: 'SLANDER on Instagram' })).toHaveTextContent('Instagram');
+    expect(screen.getByRole('link', { name: 'SLANDER on Spotify, opens in new tab' })).toHaveTextContent('Spotify');
+    expect(screen.getByRole('link', { name: 'SLANDER on Instagram, opens in new tab' })).toHaveTextContent('Instagram');
   });
 
   it('lists links in the sheet order with a new-tab arrow and drops unsafe URLs', () => {

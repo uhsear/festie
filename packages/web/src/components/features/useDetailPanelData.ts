@@ -10,6 +10,9 @@ import {
   detectConflicts,
   resolveStageColor,
   reminderLeadForSet,
+  setDetailStageName,
+  whoGoingTitle,
+  NAMELESS_CREW_MEMBER,
 } from '@festie/shared/utils';
 
 interface CrewMemberPick {
@@ -41,7 +44,7 @@ export function useDetailPanelData(set: FestivalSet) {
 
   const b2bSeparator = currentFestival?.b2bSeparator;
   const stageColor = getStageColor(set.stageId);
-  const stageName = getStageName(set.stageId) || 'Unknown';
+  const stageName = setDetailStageName(getStageName(set.stageId));
   const myPick = getMyPick(set.id);
   const mustSeeLead = useNotificationPrefsStore((s) => s.prefs.mustSeeReminderMinutes);
   const { minutes: myReminder, isDefault: reminderIsDefault } = reminderLeadForSet(
@@ -79,7 +82,7 @@ export function useDetailPanelData(set: FestivalSet) {
       const avatarUrl = (profile as { avatarUrl?: string | null } | undefined)?.avatarUrl;
       return {
         ...o,
-        name: profile?.name || 'Unknown',
+        name: profile?.name || NAMELESS_CREW_MEMBER,
         avatar: (avatarUrl ?? undefined) as string | undefined,
       };
     });
@@ -88,20 +91,15 @@ export function useDetailPanelData(set: FestivalSet) {
   const crewNotes: CrewNote[] = useMemo(() => {
     return allProfiles
       .filter((p) => p.id !== currentProfile?.id && p.notes?.['crew:' + set.id])
-      .map((p) => ({ name: p.name || 'Unknown', note: p.notes['crew:' + set.id]! }));
+      .map((p) => ({ name: p.name || NAMELESS_CREW_MEMBER, note: p.notes['crew:' + set.id]! }));
   }, [allProfiles, currentProfile?.id, set.id]);
 
-  const whoTitle = useMemo(() => {
-    if (activeCrew) {
-      return others.length > 0
-        ? `${activeCrew.name} (${others.length} going)`
-        : `No one in ${activeCrew.name} going yet`;
-    }
-    if (others.length > 0) return `Who's Going (${others.length})`;
-    // Non-crew picks arrive only as an anonymous count, so show the number without names.
-    const total = getPickCount(set.id);
-    return total > 0 ? `${total} going` : 'Nobody else going yet';
-  }, [activeCrew, others.length, getPickCount, set.id]);
+  // Non-crew picks arrive only as an anonymous count, so the title shows the number without names.
+  const whoTitle = whoGoingTitle({
+    crewName: activeCrew?.name,
+    going: others.length,
+    total: getPickCount(set.id),
+  });
 
   return {
     currentFestival,

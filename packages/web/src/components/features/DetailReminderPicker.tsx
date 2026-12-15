@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useNotificationPrefsStore } from '@festie/shared/stores';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
@@ -16,12 +16,12 @@ interface Props {
 }
 
 // Must match the server's allowed lead times (ALLOWED_REMINDER_MINUTES).
-const options: Array<[number, string]> = [
-  [5, '5m'],
-  [10, '10m'],
-  [15, '15m'],
-  [30, '30m'],
-  [60, '1h'],
+const options: Array<[number, string, string]> = [
+  [5, '5m', '5 minutes'],
+  [10, '10m', '10 minutes'],
+  [15, '15m', '15 minutes'],
+  [30, '30m', '30 minutes'],
+  [60, '1h', '1 hour'],
 ];
 
 const baseButtonClass =
@@ -37,6 +37,9 @@ export default function DetailReminderPicker({
   onReminderClick,
 }: Props) {
   const navigate = useNavigate();
+  const titleId = useId();
+  const [turningOn, setTurningOn] = useState(false);
+  const [turnOnResult, setTurnOnResult] = useState('');
   // An archived festival is read-only: the controls stay visible but disabled, and the banner says why.
   const readOnly = useFestivalReadOnly();
   const { toastError } = useToast();
@@ -63,21 +66,34 @@ export default function DetailReminderPicker({
 
   // Ask only from this button, after the user set a reminder; never on mount.
   const turnOn = async () => {
+    if (turningOn) return;
+    setTurningOn(true);
+    setTurnOnResult('');
     try {
       const result = await requestPermission();
-      if (result === 'granted') await registerToken();
+      if (result === 'granted') {
+        await registerToken();
+        setTurnOnResult('Notifications are on.');
+      } else {
+        setTurnOnResult("Notifications weren't turned on.");
+      }
     } catch (e) {
       toastError(e, "Couldn't turn on notifications. Try again.");
+    } finally {
+      setTurningOn(false);
     }
   };
 
   return (
     <div>
-      <div className="text-[length:var(--font-size-12)] font-bold uppercase tracking-[0.5px] text-text-secondary mb-2">
+      <div
+        id={titleId}
+        className="text-[length:var(--font-size-12)] font-bold uppercase tracking-[0.5px] text-text-secondary mb-2"
+      >
         Remind me before it starts
       </div>
-      <div className={cn('flex gap-2', problem || reminderIsDefault ? 'mb-2' : 'mb-6')}>
-        {options.map(([m, label]) => {
+      <div role="group" aria-labelledby={titleId} className={cn('flex gap-2', problem || reminderIsDefault ? 'mb-2' : 'mb-6')}>
+        {options.map(([m, label, spoken]) => {
           const active = myReminder === m;
           const isThisBusy = reminderBusy === m;
           const anyBusy = reminderBusy !== null;
@@ -90,9 +106,9 @@ export default function DetailReminderPicker({
               aria-label={
                 active
                   ? reminderIsDefault
-                    ? `Default reminder ${label} before, click to keep it`
-                    : `Reminder ${label} before, click to clear`
-                  : `Remind me ${label} before`
+                    ? `Default reminder ${spoken} before, click to keep it`
+                    : `Reminder ${spoken} before, click to clear`
+                  : `Remind me ${spoken} before`
               }
               aria-busy={isThisBusy ? 'true' : 'false'}
               disabled={anyBusy || readOnly}
@@ -117,41 +133,46 @@ export default function DetailReminderPicker({
           .
         </div>
       )}
-      {problem && (
-        <div role="status" className="mb-6 text-xs text-accent-amber">
-          {problem === 'not-enabled' && (
-            <>
-              Notifications are off, so this reminder can&apos;t reach you.{' '}
-              <button type="button" className={problemLinkClass} onClick={() => void turnOn()}>
-                Turn on
-              </button>
-            </>
-          )}
-          {problem === 'not-subscribed' && (
-            <>
-              This browser isn&apos;t subscribed to notifications, so this reminder can&apos;t reach you.{' '}
-              <button type="button" className={problemLinkClass} onClick={() => void turnOn()}>
-                Turn on
-              </button>
-            </>
-          )}
-          {problem === 'denied' &&
-            `Notifications are blocked for ${window.location.host}. Allow them in your browser settings to get this reminder.`}
-          {problem === 'ios-needs-install' && 'To get reminders on iPhone, add Festie to your Home Screen first.'}
-          {problem === 'unsupported' &&
-            (unsupportedReason === 'not-configured'
-              ? "Reminders aren't set up on this server."
-              : "This browser can't show reminders. Use the Festie app or another browser.")}
-          {problem === 'pref-off' && (
-            <>
-              Set reminders are turned off in More.{' '}
-              <button type="button" className={problemLinkClass} onClick={() => void navigate({ to: '/account' })}>
-                Turn on in More
-              </button>
-            </>
-          )}
-        </div>
-      )}
+      {/* Mounted from the start so screen readers announce the text when it is filled in. */}
+      <div
+        role="status"
+        className={cn(
+          problem ? 'mb-6 text-xs text-accent-amber' : turnOnResult ? 'mb-6 text-xs text-text-secondary' : 'sr-only',
+        )}
+      >
+        {(problem === 'not-enabled' || problem === 'not-subscribed') && (
+          <>
+            {problem === 'not-enabled'
+              ? "Notifications are off, so this reminder can't reach you."
+              : "This browser isn't subscribed to notifications, so this reminder can't reach you."}{' '}
+            <button
+              type="button"
+              className={problemLinkClass}
+              disabled={turningOn}
+              aria-busy={turningOn ? 'true' : 'false'}
+              onClick={() => void turnOn()}
+            >
+              {turningOn ? 'Turning on…' : 'Turn on'}
+            </button>
+          </>
+        )}
+        {problem === 'denied' &&
+          `Notifications are blocked for ${window.location.host}. Allow them in your browser settings to get this reminder.`}
+        {problem === 'ios-needs-install' && 'To get reminders on iPhone, add Festie to your Home Screen first.'}
+        {problem === 'unsupported' &&
+          (unsupportedReason === 'not-configured'
+            ? "Reminders aren't set up on this server."
+            : "This browser can't show reminders. Use the Festie app or another browser.")}
+        {problem === 'pref-off' && (
+          <>
+            Set reminders are turned off in More.{' '}
+            <button type="button" className={problemLinkClass} onClick={() => void navigate({ to: '/account' })}>
+              Turn on in More
+            </button>
+          </>
+        )}
+        {turnOnResult && <span className="block">{turnOnResult}</span>}
+      </div>
     </div>
   );
 }

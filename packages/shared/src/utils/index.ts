@@ -122,3 +122,4 @@ export * from './scrubUrl';
 export * from './deepLinks';
 export * from './gridCrewAvatars';
 export * from './basemapCache';
+export * from './setDetailCopy';

@@ -32,6 +32,8 @@ import {
   useViewAs,
   useDebouncedNote,
   useSpotifyPreview,
+  useFestivalReadOnly,
+  useCurrentFestivalCrew,
 } from '@festie/shared/hooks';
 import { locateSet, mapErrorToUserMessage } from '@festie/shared/services';
 import {
@@ -55,6 +57,10 @@ import {
   stageCoord,
   getAvatarColor,
   viewAsButtonLabel,
+  setShareText,
+  setDetailStageName,
+  whoGoingTitle,
+  NAMELESS_CREW_MEMBER,
   type ReminderPermission,
 } from '@festie/shared/utils';
 import type { Priority } from '@festie/shared/types';
@@ -179,6 +185,8 @@ export default function SetDetailScreen() {
   const days = useFestivalDataStore((s) => s.days);
   const stages = useFestivalDataStore((s) => s.stages);
 
+  // An archived festival is read-only: the controls stay visible but disabled (web parity).
+  const readOnly = useFestivalReadOnly();
   const { getMyPick, savePick, getOtherPicks, getPickCount, saveReminder } = usePicks();
   const { getStageColor, getStageName } = useFestival();
   const { getCrewScopedOtherPicks } = useCrew();
@@ -243,17 +251,19 @@ export default function SetDetailScreen() {
   const handleShare = useCallback(async () => {
     if (!set) return;
     try {
-      await Share.share({
-        message: `${artistName} at ${currentFestival?.name ?? 'the festival'} — ${shareUrl}`,
-        url: shareUrl,
-        title: artistName,
-      });
+      const text = setShareText(artistName, currentFestival?.name, set.startTime);
+      // iOS shows the url as its own item; Android has no url field, so the link rides in the message.
+      await Share.share(
+        Platform.OS === 'ios'
+          ? { message: text, url: shareUrl, title: artistName }
+          : { message: `${text} ${shareUrl}`, title: artistName },
+      );
     } catch {
       // User dismissed the share sheet — not an error worth surfacing.
     }
   }, [set, artistName, currentFestival?.name, shareUrl]);
   const subtitle = set ? artistSubtitle(set, b2bSeparator) : '';
-  const stageName = set ? getStageName(set.stageId) || 'Unknown' : 'Unknown';
+  const stageName = setDetailStageName(set ? getStageName(set.stageId) : '');
   const coord = set ? stageCoord(stages, set.stageId) : null;
   const stageColor = safeStageColor(set ? getStageColor(set.stageId) : undefined, t.colors.text.muted);
   // F26: server stage colors carry no AA guarantee as TEXT. Move the hue's
@@ -305,7 +315,7 @@ export default function SetDetailScreen() {
       return {
         profileId: o.profileId,
         priority: o.priority,
-        name: profile?.name || 'Unknown',
+        name: profile?.name || NAMELESS_CREW_MEMBER,
       };
     });
     return { list, crewScoped: raw.length > 0 };
@@ -314,19 +324,15 @@ export default function SetDetailScreen() {
   // Non-crew picks arrive only as an anonymous count, so the fallback shows the number without names.
   const { list: othersList, crewScoped } = others;
   const othersTotal = set ? getPickCount(set.id) : 0;
-  const whoTitle =
-    othersList.length > 0
-      ? `Who's Going (${othersList.length})`
-      : othersTotal > 0
-        ? `${othersTotal} going`
-        : 'Nobody else going yet';
+  const activeCrew = useCurrentFestivalCrew();
+  const whoTitle = whoGoingTitle({ crewName: activeCrew?.name, going: othersList.length, total: othersTotal });
 
   const crewNotes = useMemo(() => {
     if (!set) return [];
     return allProfiles
       .filter((p) => p.id !== currentProfile?.id && p.notes?.['crew:' + set.id])
       .map((p) => ({
-        name: p.name || 'Unknown',
+        name: p.name || NAMELESS_CREW_MEMBER,
         note: p.notes['crew:' + set.id]!,
       }));
   }, [allProfiles, currentProfile?.id, set]);
@@ -400,9 +406,10 @@ export default function SetDetailScreen() {
 
   // ---- Actions. ------------------------------------------------------------
   const clearPick = usePickClear(undoNotifier);
+  const [priorityBusy, setPriorityBusy] = useState(false);
   const handlePriority = useCallback(
     (priority: Priority | null) => {
-      if (!set || !currentFestival) return;
+      if (!set || !currentFestival || readOnly || priorityBusy) return;
       // F34: selection haptic, matching SetCardMobile's priority toggle and the
       // reminder chips below — the same gesture class should always buzz.
       haptics.select();
@@ -410,21 +417,24 @@ export default function SetDetailScreen() {
         clearPick(set.id, artistDisplayName(set, b2bSeparator));
         return;
       }
-      savePick(currentFestival.id, set.id, priority).catch((err) => {
-        haptics.warning();
-        useUIStore
-          .getState()
-          .showToast(mapErrorToUserMessage(err, "Couldn't save your pick. Try again."), { kind: 'error' });
-      });
+      setPriorityBusy(true);
+      savePick(currentFestival.id, set.id, priority)
+        .catch((err) => {
+          haptics.warning();
+          useUIStore
+            .getState()
+            .showToast(mapErrorToUserMessage(err, "Couldn't save your pick. Try again."), { kind: 'error' });
+        })
+        .finally(() => setPriorityBusy(false));
     },
-    [set, currentFestival, savePick, haptics, clearPick, b2bSeparator],
+    [set, currentFestival, readOnly, priorityBusy, savePick, haptics, clearPick, b2bSeparator],
   );
 
   // A failed reminder save also shows inline, beside the chip that failed.
   const [reminderFailed, setReminderFailed] = useState<{ minutes: number | null } | null>(null);
   const handleReminder = useCallback(
     (minutes: number | null) => {
-      if (!set || !currentFestival) return;
+      if (!set || !currentFestival || readOnly) return;
       haptics.select();
       setReminderFailed(null);
       if (minutes != null) void askNotificationPermission(artistName || 'this set');
@@ -436,17 +446,18 @@ export default function SetDetailScreen() {
           .showToast(mapErrorToUserMessage(err, "Couldn't save your reminder. Try again."), { kind: 'error' });
       });
     },
-    [set, currentFestival, saveReminder, haptics, artistName],
+    [set, currentFestival, readOnly, saveReminder, haptics, artistName],
   );
 
   // Clash-prompt clear — demote one side of a clash to null, with an undo
   // toast. The write is offline-queued, so resolving a clash works on dead signal.
   const handleClashClear = useCallback(
     (clearSetId: string, label: string) => {
+      if (readOnly) return;
       haptics.select();
       clearPick(clearSetId, label);
     },
-    [clearPick, haptics],
+    [clearPick, haptics, readOnly],
   );
 
   const user = useAuthStore((s) => s.user);
@@ -460,8 +471,12 @@ export default function SetDetailScreen() {
   );
 
   const openLink = useCallback((url: string) => {
-    if (!isSafeExternalUrl(url)) return;
-    Linking.openURL(url).catch(() => {});
+    const failed = () => useUIStore.getState().showToast("Couldn't open that link.", { kind: 'error' });
+    if (!isSafeExternalUrl(url)) {
+      failed();
+      return;
+    }
+    Linking.openURL(url).catch(failed);
   }, []);
 
   // ---- Reload-safe guard: the set isn't in the store (cold open / deep link).
@@ -572,7 +587,7 @@ export default function SetDetailScreen() {
             </Text>
           </View>
           {badgeStatus ? (
-            <LiveBadge status={badgeStatus.status} label={badgeStatus.status === 'live' ? 'Live now' : badgeStatus.label} />
+            <LiveBadge status={badgeStatus.status} label={badgeStatus.label} />
           ) : null}
         </View>
 
@@ -606,14 +621,24 @@ export default function SetDetailScreen() {
                 const active = myPick === option.value;
                 const accent = priorityColor(t, option.value);
                 const pending = pickSync?.state === 'saving' || pickSync?.state === 'queued';
+                const isMust = option.value === 'must';
+                // Filled coral is reserved for SOS: an active must pick is a coral outline with a filled coral glyph.
+                const activeStyle = active
+                  ? isMust
+                    ? { borderColor: accent }
+                    : { backgroundColor: accent, borderColor: accent }
+                  : null;
+                const activeInk = isMust ? t.colors.text.primary : t.colors.text.onLightAccent;
+                const disabled = readOnly || priorityBusy;
                 return (
                   <TouchableOpacity
                     key={option.value}
-                    style={[styles.priorityButton, active && { backgroundColor: accent, borderColor: accent }]}
+                    style={[styles.priorityButton, activeStyle]}
                     onPress={() => handlePriority(active ? null : option.value)}
+                    disabled={disabled}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
+                    accessibilityState={{ selected: active, disabled, busy: priorityBusy && !active }}
                     accessibilityLabel={
                       active && pending
                         ? `${option.label}, ${pickSync?.state === 'queued' ? 'waiting to sync' : 'saving'}`
@@ -623,13 +648,13 @@ export default function SetDetailScreen() {
                     <Ionicons
                       name={option.icon}
                       size={t.iconSize.sm}
-                      color={active ? t.colors.text.onLightAccent : t.colors.text.muted}
+                      color={active ? (isMust ? accent : t.colors.text.onLightAccent) : t.colors.text.muted}
                     />
                     {active && pending ? (
-                      <Ionicons name="time-outline" size={t.iconSize.compact} color={t.colors.text.onLightAccent} />
+                      <Ionicons name="time-outline" size={t.iconSize.compact} color={activeInk} />
                     ) : null}
                     <Text
-                      style={[styles.priorityText, active && { color: t.colors.text.onLightAccent }]}
+                      style={[styles.priorityText, active && { color: activeInk }]}
                       maxFontSizeMultiplier={MAX_FONT_SCALE}
                       textBreakStrategy="simple"
                     >
@@ -639,17 +664,26 @@ export default function SetDetailScreen() {
                 );
               })}
             </View>
+            {myPick ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                label="Remove pick"
+                disabled={readOnly || priorityBusy}
+                onPress={() => handlePriority(null)}
+              />
+            ) : null}
             {pickSync?.state === 'failed' ? (
               <View style={styles.statusRow} accessibilityLiveRegion="polite">
                 <Text style={styles.statusWarn}>Pick not saved.</Text>
-                <TouchableOpacity
+                <AppPressable
                   style={styles.statusAction}
                   onPress={() => retryPick().catch(() => {})}
                   accessibilityRole="button"
                   accessibilityLabel="Retry saving pick"
                 >
                   <Text style={styles.statusActionText}>Retry</Text>
-                </TouchableOpacity>
+                </AppPressable>
               </View>
             ) : null}
           </View>
@@ -724,20 +758,24 @@ export default function SetDetailScreen() {
         {user && currentProfile ? (
           <>
             <View style={styles.section}>
-              <TouchableOpacity
+              <AppPressable
                 style={styles.panelButton}
                 onPress={() => setNoteOpen((v) => !v)}
-                activeOpacity={0.8}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: noteOpen }}
                 accessibilityLabel={`Reminder and note: ${reminderSummary}`}
               >
-                <Ionicons name="notifications-outline" size={t.iconSize.sm} color={t.colors.accent.aqua} />
-                <Text style={styles.spotifyText} numberOfLines={1}>
+                {/* An ended or untimed set offers only a note, and a bell would promise a reminder. */}
+                <Ionicons
+                  name={canRemind ? 'notifications-outline' : 'create-outline'}
+                  size={t.iconSize.sm}
+                  color={t.colors.accent.aqua}
+                />
+                <Text style={styles.spotifyText} numberOfLines={largeText ? undefined : 1}>
                   {reminderSummary}
                 </Text>
                 <Ionicons name={noteOpen ? 'chevron-up' : 'chevron-down'} size={t.iconSize.sm} color={t.colors.text.secondary} />
-              </TouchableOpacity>
+              </AppPressable>
               {noteOpen ? (
                 <>
                   {canRemind ? (
@@ -746,7 +784,7 @@ export default function SetDetailScreen() {
                         {REMINDER_OPTIONS.map((opt) => {
                           const active = myReminder === opt.value;
                           return (
-                            <TouchableOpacity
+                            <AppPressable
                               key={opt.value}
                               style={[
                                 styles.reminderChip,
@@ -756,9 +794,9 @@ export default function SetDetailScreen() {
                                 },
                               ]}
                               onPress={() => handleReminder(active && !reminderIsDefault ? null : opt.value)}
-                              activeOpacity={0.7}
+                              disabled={readOnly}
                               accessibilityRole="button"
-                              accessibilityState={{ selected: active }}
+                              accessibilityState={{ selected: active, disabled: readOnly }}
                               accessibilityLabel={
                                 active
                                   ? reminderIsDefault
@@ -773,7 +811,7 @@ export default function SetDetailScreen() {
                               >
                                 {opt.label}
                               </Text>
-                            </TouchableOpacity>
+                            </AppPressable>
                           );
                         })}
                       </View>
@@ -782,26 +820,26 @@ export default function SetDetailScreen() {
                           <Text style={styles.statusWarn}>
                             Default for must-see picks. Pick another time to change it.
                           </Text>
-                          <TouchableOpacity
+                          <AppPressable
                             style={styles.statusAction}
                             onPress={() => router.push('/(tabs)/account')}
                             accessibilityRole="button"
                           >
                             <Text style={styles.statusActionText}>Turn off in More</Text>
-                          </TouchableOpacity>
+                          </AppPressable>
                         </View>
                       ) : null}
                       {reminderFailed ? (
                         <View style={styles.statusRow} accessibilityLiveRegion="polite">
                           <Text style={styles.statusWarn}>Reminder not saved.</Text>
-                          <TouchableOpacity
+                          <AppPressable
                             style={styles.statusAction}
                             onPress={() => handleReminder(reminderFailed.minutes)}
                             accessibilityRole="button"
                             accessibilityLabel="Retry saving reminder"
                           >
                             <Text style={styles.statusActionText}>Retry</Text>
-                          </TouchableOpacity>
+                          </AppPressable>
                         </View>
                       ) : null}
                       {deliveryProblem === 'not-enabled' ? (
@@ -809,13 +847,13 @@ export default function SetDetailScreen() {
                           <Text style={styles.statusWarn}>
                             Notifications are off, so this reminder can't reach you.
                           </Text>
-                          <TouchableOpacity
+                          <AppPressable
                             style={styles.statusAction}
                             onPress={turnOnNotifications}
                             accessibilityRole="button"
                           >
                             <Text style={styles.statusActionText}>Turn on</Text>
-                          </TouchableOpacity>
+                          </AppPressable>
                         </View>
                       ) : null}
                       {deliveryProblem === 'denied' || deliveryProblem === 'pref-off' ? (
@@ -825,7 +863,7 @@ export default function SetDetailScreen() {
                               ? "Notifications are off for Festie, so this reminder can't reach you."
                               : 'Set reminders are turned off in More.'}
                           </Text>
-                          <TouchableOpacity
+                          <AppPressable
                             style={styles.statusAction}
                             onPress={() =>
                               deliveryProblem === 'denied' ? Linking.openSettings() : router.push('/(tabs)/account')
@@ -835,7 +873,7 @@ export default function SetDetailScreen() {
                             <Text style={styles.statusActionText}>
                               {deliveryProblem === 'denied' ? 'Open Settings' : 'Turn on in More'}
                             </Text>
-                          </TouchableOpacity>
+                          </AppPressable>
                         </View>
                       ) : null}
                     </>
