@@ -53,6 +53,11 @@ describe('BottomNav', () => {
     expect(links.map((l) => l.getAttribute('href'))).toEqual(['/cards', '/picks', '/crew', '/map', '/account']);
   });
 
+  it('is a plain container, not a second contentinfo landmark', () => {
+    render(<BottomNav />);
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
+  });
+
   it('shows a count on the Crew tab and labels it', () => {
     mockUser = { id: 'u1', username: 'alice' };
     mockBadge.value = { count: 2, dot: false, label: '2' };

@@ -57,7 +57,7 @@ describe('RouteErrorBoundary', () => {
     const error = new TypeError('Failed to fetch dynamically imported module: /assets/map-abc.js');
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
     expect(screen.getByText('Festie was updated')).toBeInTheDocument();
-    expect(screen.queryByText('You appear to be offline')).not.toBeInTheDocument();
+    expect(screen.queryByText("You're offline")).not.toBeInTheDocument();
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
   });
@@ -66,7 +66,7 @@ describe('RouteErrorBoundary', () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const error = new TypeError('Failed to fetch dynamically imported module: /assets/map-abc.js');
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    expect(screen.getByText('You appear to be offline')).toBeInTheDocument();
+    expect(screen.getByText("You're offline")).toBeInTheDocument();
     expect(screen.queryByText('Festie was updated')).not.toBeInTheDocument();
     onLine.mockRestore();
   });
@@ -138,22 +138,22 @@ describe('RouteErrorBoundary', () => {
   it('shows offline message for ApiClientError with isNetworkError', () => {
     const error = makeApiError('Network request failed', 0, { isNetworkError: true });
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    expect(screen.getByText('You appear to be offline')).toBeInTheDocument();
+    expect(screen.getByText("You're offline")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
-    // No "Go home" button for network errors
-    expect(screen.queryByRole('button', { name: /go home/i })).not.toBeInTheDocument();
+    // No "Back to the schedule" button for network errors
+    expect(screen.queryByRole('button', { name: /back to the schedule/i })).not.toBeInTheDocument();
   });
 
   it('shows offline message for TypeError with "Failed to fetch"', () => {
     const error = new TypeError('Failed to fetch');
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    expect(screen.getByText('You appear to be offline')).toBeInTheDocument();
+    expect(screen.getByText("You're offline")).toBeInTheDocument();
   });
 
   it('shows offline message for ApiClientError with status 0', () => {
     const error = makeApiError('Network request failed', 0);
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    expect(screen.getByText('You appear to be offline')).toBeInTheDocument();
+    expect(screen.getByText("You're offline")).toBeInTheDocument();
   });
 
   // ── 404 errors ───────────────────────────────────────────────────────
@@ -164,18 +164,18 @@ describe('RouteErrorBoundary', () => {
     expect(screen.getByText('Page not found')).toBeInTheDocument();
   });
 
-  it('shows Go home button and hides Retry for 404', () => {
+  it('shows Back to the schedule button and hides Retry for 404', () => {
     const error = makeApiError('Not Found', 404);
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /go home/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /back to the schedule/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
   });
 
-  it('navigates to / when Go home is clicked on 404', async () => {
+  it('navigates to / when Back to the schedule is clicked on 404', async () => {
     const user = userEvent.setup();
     const error = makeApiError('Not Found', 404);
     render(<RouteErrorBoundary error={error} reset={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: /go home/i }));
+    await user.click(screen.getByRole('button', { name: /back to the schedule/i }));
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/' });
   });
 

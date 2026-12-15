@@ -10,6 +10,7 @@
 import { shownSetName } from './artist-key.js';
 import { brandCss, brandLinkHtml } from './brand-html.js';
 import { designCss, headSnippet } from './design-css.js';
+import { festivalEndMs } from './festival-archive.js';
 import {
   buildEventJsonLd,
   getStageColorById,
@@ -220,11 +221,13 @@ export function renderFestivalPage({
   origin,
   slug,
   ref,
+  now = Date.now(),
 }: {
   festival: any;
   origin: string;
   slug: string;
   ref?: unknown;
+  now?: number;
 }) {
   const name = String(festival.name || '');
   const location = String(festival.location || '');
@@ -236,15 +239,20 @@ export function renderFestivalPage({
   // Keeps a share tag so the follow sign-up credits the share; untagged visitors count as festival-page-follow.
   const followUrl = `/?festival=${encodeURIComponent(festival.id)}&ref=${festivalPageRef(ref, 'festival-page-follow')}`;
   const hasSets = (festival.days || []).some((day: any) => (day?.sets || []).length > 0);
-  const description = `${hasSets ? 'Lineup and set times' : 'Lineup'} for ${name}${dateRange ? ` · ${dateRange}` : ''}${location ? ` · ${location}` : ''}. Plan your days with Festie.`;
   const stageCount = ((festival.stages || []) as any[]).length;
   const setCount = (festival.days || []).reduce((n: number, day: any) => n + (day?.sets || []).length, 0);
   const ogAlt = [name, dateRange, setCount > 0 && plural(setCount, 'set'), stageCount > 0 && plural(stageCount, 'stage')]
     .filter(Boolean)
     .join(', ');
-  const placeLine = [dateRange, location].filter(Boolean).join(' · ');
   // Archived festivals keep their public page as a read-only record (owner decision 2026-12-14).
-  const archived = Boolean(festival.archivedAt);
+  // A festival past its last day is treated the same during the archive grace period.
+  const lastDate = festivalDates(festival).at(-1);
+  const endMs = festivalEndMs(lastDate, festival.timeZone);
+  const archived = Boolean(festival.archivedAt) || (endMs !== null && now >= endMs);
+  const description = archived
+    ? `The lineup for ${name}${dateRange ? ` · ${dateRange}` : ''}${location ? ` · ${location}` : ''}, kept as a record.`
+    : `${hasSets ? 'Lineup and set times' : 'Lineup'} for ${name}${dateRange ? ` · ${dateRange}` : ''}${location ? ` · ${location}` : ''}. Plan your days with Festie.`;
+  const placeLine = [dateRange, location].filter(Boolean).join(' · ');
   const days = buildFestivalPageDays(festival);
   const stages = (festival.stages || []) as any[];
   const stagesHtml = stages.length
@@ -275,7 +283,7 @@ export function renderFestivalPage({
     ? `<details class="fp-full"><summary>Full lineup</summary><div class="fp-days">
     ${dayCards.join('\n    ')}
     </div></details>`
-    : `<section class="fp-section"><p class="fp-empty">The lineup isn't out yet.</p></section>`;
+    : `<section class="fp-section"><p class="fp-empty">${archived ? 'No lineup was recorded for this festival.' : "The lineup isn't out yet."}</p></section>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -321,7 +329,7 @@ ${placeLine ? `      <p class="fp-line">${escapeHtml(placeLine)}</p>\n` : ''}${
     </header>
     ${stagesHtml}
     ${daysHtml}
-    <footer class="fp-footer">${escapeHtml(`Unofficial guide. Festie is a planning app. It isn't run by or connected to ${name}. Times can change, so check the official schedule too.`)}</footer>
+    <footer class="fp-footer">${escapeHtml(`Unofficial guide. Festie is a planning app. It isn't run by or connected to ${name}.${archived ? '' : ' Times can change, so check the official schedule too.'}`)}</footer>
   </main>
 </body>
 </html>`;

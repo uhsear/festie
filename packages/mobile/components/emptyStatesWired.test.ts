@@ -10,7 +10,7 @@ describe('empty states are wired to EmptyState with an illustration', () => {
     ['components/CrewExpenses.tsx', 'illustration="emptyList"', 'title="No expenses yet"'],
     ['components/CrewPolls.tsx', 'illustration="emptyList"', 'title="No polls yet"'],
     ['app/inbox.tsx', 'ghostRow="inbox"', 'title={INBOX_COPY.emptyTitle}'],
-    ['app/+not-found.tsx', 'illustration="notFound"', 'title="Page not found"'],
+    ['app/+not-found.tsx', 'illustration="notFound"', 'title={COPY.notFound.title}'],
     ['components/LoadErrorState.tsx', "illustration = 'loadError'", '<EmptyState'],
   ])('%s', (file, illustration, title) => {
     const src = read(file);
@@ -46,7 +46,7 @@ describe('empty states are wired to EmptyState with an illustration', () => {
 
   it('the error boundary shows the brand mark and the not-found screen uses the shared Button via EmptyState', () => {
     expect(read('components/ErrorBoundary.tsx')).toContain('<BrandMark />');
-    expect(read('app/+not-found.tsx')).toContain("action={{ label: 'Back to the schedule'");
+    expect(read('app/+not-found.tsx')).toContain("action={{ label: COPY.notFound.cta");
   });
 });
 

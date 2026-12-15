@@ -24,7 +24,7 @@ describe('empty and error states', () => {
     expect(read('components/ErrorBoundary.tsx')).toContain('accessibilityRole="header"');
   });
   it('names the not-found screen', () => {
-    expect(read('app/+not-found.tsx')).toContain("title: 'Page not found'");
+    expect(read('app/+not-found.tsx')).toContain("title: COPY.notFound.title");
   });
   it('uses the web generic-error heading and reassures', () => {
     const src = read('components/ErrorBoundary.tsx');

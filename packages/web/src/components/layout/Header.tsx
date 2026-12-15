@@ -90,13 +90,11 @@ export default function Header() {
         'max-[380px]:![padding:6px_10px] max-[380px]:!gap-[6px]',
       )}
     >
-      {/* Left section: brand (with connection dot) + util strip */}
+      {/* Left section: brand + util strip */}
       <div className={cn('flex items-center gap-3', 'max-md:min-w-0 max-md:overflow-hidden')}>
         <div className={cn('flex flex-col gap-2', 'max-md:gap-0', 'lg:flex-row lg:items-center lg:gap-4')}>
           <div
             className={cn(
-              /* dot is anchored to the brand row so it annotates FESTIE at
-                 every breakpoint instead of floating between the two util rows */
               'flex items-center gap-2',
               /* logo link touch target */
               '[&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11 [&_a]:py-1.5',
