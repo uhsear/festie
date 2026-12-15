@@ -6,6 +6,7 @@ import { COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { availableProviders, getNonce, getProviders, mapErrorToUserMessage } from '@festie/shared/services';
 import type { ProviderCredentialBody, ProviderName, ProviderSignupPayload, ProvidersConfig } from '@festie/shared/types';
 import Button from './Button';
+import { Skeleton } from './Skeleton';
 import {
   appleAvailable,
   appleCredential,
@@ -15,7 +16,9 @@ import {
 } from '../lib/nativeProviders';
 import { getPendingInvite } from '../lib/pendingInvite';
 import { setReturnTo } from '../lib/returnTo';
-import { makeStyles, typeStyle } from '../hooks/useTokens';
+import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
+
+const UNAVAILABLE_COPY = 'Social sign-in is unavailable';
 
 // The sign-up token stays out of the URL: the screen gets only this key.
 const pendingSignups = new Map<string, ProviderSignupPayload>();
@@ -34,6 +37,7 @@ const useStyles = makeStyles((t) => ({
   appleBusy: { opacity: 0.6, justifyContent: 'center' as const },
   spinner: { position: 'absolute' as const, alignSelf: 'center' as const },
   error: { ...typeStyle('label'), color: t.colors.text.danger, textAlign: 'center' as const },
+  unavailable: { ...typeStyle('caption'), color: t.colors.text.muted, textAlign: 'center' as const },
 }));
 
 interface Props {
@@ -50,12 +54,14 @@ type AppleModule = NonNullable<Awaited<ReturnType<typeof loadAppleAuthentication
 
 export default function ProviderButtons({ mode, register, onCredential, only }: Props) {
   const styles = useStyles();
+  const t = useTokens();
   const daylight = useUIStore((s) => s.theme) === 'daylight';
   const router = useRouter();
   const signInWithProvider = useAuthStore((s) => s.signInWithProvider);
   const [cfg, setCfg] = useState<ProvidersConfig | null>(null);
   const [apple, setApple] = useState<AppleModule | null>(null);
   const [appleOk, setAppleOk] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
@@ -75,8 +81,10 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
           setApple(a);
           setAppleOk(ok);
         }
-      } catch {
-        // A failed providers call hides the buttons; password sign-in still works.
+      } catch (err) {
+        // Password sign-in still works; tell the user social sign-in is missing.
+        console.warn('providers: could not load social sign-in', err);
+        if (live) setLoadFailed(true);
       }
     })();
     return () => {
@@ -90,6 +98,9 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
     // App Store 4.8: Google on iOS only appears beside a working Apple button.
     return googleAvailable() && (platform !== 'ios' || appleOk);
   });
+  // Reserve one button's height until the first result so the form below does not shift.
+  if (!cfg && !loadFailed) return <Skeleton height={48} radius={999} style={{ marginTop: t.spacing[4] }} />;
+  if (loadFailed) return <Text style={styles.unavailable}>{UNAVAILABLE_COPY}</Text>;
   if (providers.length === 0) return null;
   const googleLabel = mode === 'link' ? PROVIDER_COPY.linkGoogle : PROVIDER_COPY.continueGoogle;
 
@@ -150,7 +161,13 @@ export default function ProviderButtons({ mode, register, onCredential, only }: 
             style={styles.apple}
             onPress={() => void run('apple')}
           />
-          {busy ? <ActivityIndicator style={styles.spinner} accessibilityLabel={COPY.auth.signingIn} /> : null}
+          {busy ? (
+            <ActivityIndicator
+              style={styles.spinner}
+              color={daylight ? t.colors.text.onAccent : t.colors.text.onDark}
+              accessibilityLabel={COPY.auth.signingIn}
+            />
+          ) : null}
           </View>
         ) : (
           <Button
