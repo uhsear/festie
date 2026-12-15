@@ -67,6 +67,15 @@ afterEach(() => {
 });
 
 describe('ProviderButtons', () => {
+  it('says social sign-in did not load and retries on demand', async () => {
+    mockGetProviders.mockRejectedValueOnce(new Error('offline'));
+    renderButtons();
+    expect(await screen.findByText('Social sign-in did not load. Check your connection.')).toBeInTheDocument();
+    mockGetProviders.mockResolvedValue({ google, apple: null });
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText('Social sign-in did not load. Check your connection.')).not.toBeInTheDocument());
+  });
+
   it('renders nothing when no provider is configured', async () => {
     mockGetProviders.mockResolvedValue({ google: null, apple: null });
     const { container } = renderButtons();

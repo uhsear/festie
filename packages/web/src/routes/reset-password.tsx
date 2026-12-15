@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useAuthStore } from '@festie/shared';
 import { isResetLinkExpired, mapErrorToUserMessage } from '@festie/shared/services/api';
@@ -28,6 +28,13 @@ function ResetPasswordPageInner() {
   const [confirmError, setConfirmError] = useState('');
   const [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(false);
+  const deadRef = useRef<HTMLParagraphElement>(null);
+  const dead = !token || expired;
+
+  // The form unmounts (or never mounts) in the dead state, so move focus to the explanation.
+  useEffect(() => {
+    if (dead) deadRef.current?.focus();
+  }, [dead]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,13 +64,14 @@ function ResetPasswordPageInner() {
   };
 
   return (
-    <AuthLayout subtitle={AUTH_COPY.newPasswordTitle}>
+    <AuthLayout subtitle={dead ? AUTH_COPY.expiredTitle : AUTH_COPY.newPasswordTitle}>
       <div className="w-full max-w-[360px]">
 
-        {!token || expired ? (
-          <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4" role="status">
-            <h2 className="text-lg font-semibold text-text-primary">{AUTH_COPY.expiredTitle}</h2>
-            <p className="text-text-muted text-sm">{AUTH_COPY.expiredBody}</p>
+        {dead ? (
+          <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4">
+            <p ref={deadRef} tabIndex={-1} className="text-text-muted text-sm focus:outline-none">
+              {AUTH_COPY.expiredBody}
+            </p>
             <Link
               to="/forgot-password"
               className="inline-flex w-full min-h-11 items-center justify-center rounded-xl bg-accent-aqua px-4 py-2 font-semibold text-[var(--text-on-light-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
@@ -105,7 +113,7 @@ function ResetPasswordPageInner() {
               error={confirmError}
               disabled={busy}
             />
-            <Button type="submit" variant="primary" fullWidth isLoading={busy} disabled={busy}>
+            <Button type="submit" variant="primary" fullWidth isLoading={busy}>
               {AUTH_COPY.resetPasswordButton}
             </Button>
           </form>

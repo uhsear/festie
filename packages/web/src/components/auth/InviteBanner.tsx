@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { AUTH_COPY } from '@festie/shared/constants';
 import { useFestivalStore } from '@festie/shared/stores';
@@ -18,12 +18,15 @@ export default function InviteBanner() {
   const { status, preview } = useInvitePreview(code);
   const navigate = useNavigate();
   const { toast } = useToast();
+  // Show the result after first paint: a live region present at load is not announced.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   if (!code) return null;
 
   const box = 'w-full max-w-[360px] mb-6 rounded-lg border border-border-light bg-bg-card p-4 text-left relative z-[1]';
   // Reserve the banner's height so the form does not jump when the preview arrives.
-  if (status === 'loading') return <div aria-hidden="true" data-testid="invite-banner-loading" className={`${box} min-h-[150px]`} />;
+  if (status === 'loading' || !mounted) return <div aria-hidden="true" data-testid="invite-banner-loading" className={`${box} min-h-[150px]`} />;
   if (status !== 'ready' || !preview) {
     return (
       <div className={box} role="alert">

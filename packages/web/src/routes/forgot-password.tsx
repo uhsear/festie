@@ -27,6 +27,9 @@ function ForgotPasswordPageInner() {
   const [serverError, setServerError] = useState('');
   const successHeadingRef = useRef<HTMLHeadingElement>(null);
   const retryEmail = useRef(false);
+  // Mount the expired notice after first paint: a live region present at load is not announced.
+  const [showExpired, setShowExpired] = useState(false);
+  useEffect(() => setShowExpired(!!expired), [expired]);
 
   // The submit button unmounts on success, so move focus to the new heading.
   // "Use a different email" unmounts its own button, so focus the email field again.
@@ -74,7 +77,7 @@ function ForgotPasswordPageInner() {
       // from before the request failed.
       const msg = mapErrorToUserMessage(err, "We couldn't send the reset link right now. Please try again in a moment.");
       setServerError(msg);
-      // The submit button was disabled while the request ran, so focus fell to the page.
+      // Return focus to the field so the error is read in context.
       document.getElementById('forgot-email')?.focus();
     }
   };
@@ -83,7 +86,7 @@ function ForgotPasswordPageInner() {
     <AuthLayout subtitle={AUTH_COPY.resetTitle}>
       <div className="w-full max-w-[360px]">
 
-        {expired && !submitted && (
+        {showExpired && !submitted && (
           <div
             role="status"
             className="mb-4 p-3 bg-bg-card border border-border rounded-xl text-sm text-text-primary text-left"
@@ -119,7 +122,7 @@ function ForgotPasswordPageInner() {
               </div>
             )}
 
-            <Button type="submit" variant="primary" fullWidth isLoading={isLoading} disabled={isLoading}>
+            <Button type="submit" variant="primary" fullWidth isLoading={isLoading}>
               {AUTH_COPY.sendResetLink}
             </Button>
           </form>
@@ -147,20 +150,10 @@ function ForgotPasswordPageInner() {
           </div>
         )}
 
-        <p className="mt-4 text-center text-[length:var(--font-size-14)] text-text-muted">
-          {AUTH_COPY.noEmailHint.split(AUTH_COPY.supportEmail).map((part, i) =>
-            i === 0 ? (
-              <React.Fragment key={i}>
-                <span className="block">{part}</span>
-                <a href={`mailto:${AUTH_COPY.supportEmail}`} className="flex min-h-11 items-center justify-center text-accent-aqua underline underline-offset-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua">
-                  {AUTH_COPY.supportEmail}
-                </a>
-              </React.Fragment>
-            ) : (
-              <span key={i} className="block">{part.trimStart()}</span>
-            ),
-          )}
-        </p>
+        <p className="mt-4 text-center text-[length:var(--font-size-14)] text-text-muted">{AUTH_COPY.noEmailHint}</p>
+        <a href={`mailto:${AUTH_COPY.supportEmail}`} className="flex min-h-11 items-center justify-center text-[length:var(--font-size-14)] text-accent-aqua underline underline-offset-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua">
+          {AUTH_COPY.supportEmail}
+        </a>
 
         {/* Back to login */}
         <div className="mt-6 text-center">

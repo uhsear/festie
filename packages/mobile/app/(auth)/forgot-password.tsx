@@ -105,7 +105,6 @@ const useStyles = makeStyles((t) => ({
     marginTop: t.spacing[5],
   },
   supportButton: { alignItems: 'center' as const, justifyContent: 'center' as const, minHeight: 44 },
-  supportHintTail: { ...typeStyle('label'), color: t.colors.text.muted, textAlign: 'center' },
   supportLink: {
     ...typeStyle('label', 600),
     color: t.colors.accent.aqua,
@@ -236,7 +235,7 @@ export default function ForgotPasswordScreen() {
           </View>
         )}
 
-        <Text style={styles.supportHint}>{AUTH_COPY.noEmailHint.split(AUTH_COPY.supportEmail)[0]}</Text>
+        <Text style={styles.supportHint}>{AUTH_COPY.noEmailHint}</Text>
         <TouchableOpacity
           style={styles.supportButton}
           accessibilityRole="link"
@@ -250,7 +249,6 @@ export default function ForgotPasswordScreen() {
         >
           <Text style={styles.supportLink}>{AUTH_COPY.supportEmail}</Text>
         </TouchableOpacity>
-        <Text style={styles.supportHintTail}>{(AUTH_COPY.noEmailHint.split(AUTH_COPY.supportEmail)[1] ?? '').trim()}</Text>
 
         <Link href="/(auth)/login" asChild>
           <TouchableOpacity

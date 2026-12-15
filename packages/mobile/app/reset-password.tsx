@@ -88,6 +88,8 @@ export default function ResetPasswordScreen() {
   // screen has no live region, so its message is announced on both platforms.
   useAnnounceIos(error);
   useAnnounce(done ? AUTH_COPY.passwordChanged : null);
+  // The form is swapped for the expired card, so the removed node cannot speak for it.
+  useAnnounce(expired || !token ? AUTH_COPY.expiredTitle : null);
   // The field the validation error names, so it gets a danger border.
   const [invalidField, setInvalidField] = useState<'new' | 'confirm' | null>(null);
   // A ref, not state: the Go key can fire twice before the busy state re-renders.

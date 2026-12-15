@@ -8,6 +8,7 @@ import { COPY, PROVIDER_COPY } from '@festie/shared/constants';
 import { ACCOUNT_REACTIVATED_MESSAGE } from '@festie/shared/stores/authStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import type { ProviderCredentialBody, ProviderName } from '@festie/shared/types';
+import Button from '../ui/Button';
 import { useToast } from '../../lib/toastContext';
 import { APPLE_JS_SRC, GOOGLE_GSI_SRC, loadScript } from '../../lib/providerScripts';
 
@@ -61,7 +62,7 @@ export default function ProviderButtons({ mode, onCredential, only, next }: Prov
   const { toast } = useToast();
   const dark = useUIStore((s) => s.theme) !== 'daylight';
   const [error, setError] = useState('');
-  const { data: cfg, isPending } = useQuery({ queryKey: ['auth', 'providers'], queryFn: getProviders, staleTime: 5 * 60_000 });
+  const { data: cfg, isPending, isError, refetch } = useQuery({ queryKey: ['auth', 'providers'], queryFn: getProviders, staleTime: 5 * 60_000 });
   const providers = availableProviders(cfg, 'web').filter((p) => !only || only.includes(p));
 
   const submit: Submit = async (provider, body) => {
@@ -89,6 +90,16 @@ export default function ProviderButtons({ mode, onCredential, only, next }: Prov
 
   // Reserve the divider and one button row while providers load, so the links below do not jump.
   if (isPending) return <div aria-hidden="true" data-testid="provider-buttons-loading" className="mt-4 h-[76px] w-full max-w-[360px]" />;
+  if (isError && !cfg) {
+    return (
+      <div className="relative z-[1] mt-4 w-full max-w-[360px] text-left">
+        <p role="alert" className="text-[length:var(--font-size-14)] text-text-secondary">{PROVIDER_COPY.loadFailed}</p>
+        <Button variant="secondary" fullWidth className="mt-2" onClick={() => void refetch()}>
+          {PROVIDER_COPY.tryAgain}
+        </Button>
+      </div>
+    );
+  }
   if (!cfg || providers.length === 0) return null;
 
   return (

@@ -25,12 +25,19 @@ function VerifyEmailPageInner() {
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [error, setError] = useState('');
-  const outcomeHeadingRef = useRef<HTMLHeadingElement>(null);
+  const outcomeRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
 
-  // The Confirm button unmounts with the card, so move focus to the outcome heading.
+  // The Confirm button unmounts with the card, and a no-token page has nothing else to announce it,
+  // so move focus to the outcome text (the h1 already carries the state title).
   useEffect(() => {
-    if (outcome) outcomeHeadingRef.current?.focus();
-  }, [outcome]);
+    if (outcome || !token) outcomeRef.current?.focus();
+  }, [outcome, token]);
+
+  // A network error leaves focus nowhere useful; bring the alert into view for keyboard and screen reader users.
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
 
   const confirm = async () => {
     if (!token) return;
@@ -51,26 +58,25 @@ function VerifyEmailPageInner() {
     }
   };
 
+  let title: string = AUTH_COPY.verifyEmailTitle;
   let card: React.ReactNode;
   if (!token || outcome?.kind === 'dead') {
+    title = outcome?.kind === 'dead' && outcome.message ? AUTH_COPY.verifyEmailTakenTitle : AUTH_COPY.verifyEmailExpiredTitle;
     card = (
-      <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4" role="status">
-        <h2 ref={outcomeHeadingRef} tabIndex={-1} className="text-lg font-semibold text-text-primary focus:outline-none">
-          {outcome?.kind === 'dead' && outcome.message ? AUTH_COPY.verifyEmailTakenTitle : AUTH_COPY.verifyEmailExpiredTitle}
-        </h2>
-        <p className="text-text-muted text-sm">{(outcome?.kind === 'dead' && outcome.message) || AUTH_COPY.verifyEmailExpiredBody}</p>
+      <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4">
+        <p ref={outcomeRef} tabIndex={-1} className="text-text-muted text-sm focus:outline-none">
+          {(outcome?.kind === 'dead' && outcome.message) || AUTH_COPY.verifyEmailExpiredBody}
+        </p>
         <Link to="/login" className={linkClass}>
           {AUTH_COPY.backToSignIn}
         </Link>
       </div>
     );
   } else if (outcome?.kind === 'done') {
+    title = outcome.moved ? AUTH_COPY.verifyEmailMovedTitle : AUTH_COPY.verifyEmailDone;
     card = (
-      <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4" role="status">
-        <h2 ref={outcomeHeadingRef} tabIndex={-1} className="text-lg font-semibold text-text-primary focus:outline-none">
-          {outcome.moved ? AUTH_COPY.verifyEmailMovedTitle : AUTH_COPY.verifyEmailDone}
-        </h2>
-        <p className="text-text-muted text-sm">
+      <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4">
+        <p ref={outcomeRef} tabIndex={-1} className="text-text-muted text-sm focus:outline-none">
           {outcome.moved ? AUTH_COPY.verifyEmailMovedBody : AUTH_COPY.verifyEmailDoneBody}
         </p>
         <Link to={outcome.moved ? '/login' : '/'} className={linkClass}>
@@ -83,11 +89,11 @@ function VerifyEmailPageInner() {
       <div className="bg-bg-card border border-border rounded-xl p-6 text-center space-y-4">
         <p className="text-text-muted text-sm">{AUTH_COPY.verifyEmailBody}</p>
         {error && (
-          <p role="alert" className="text-sm text-[var(--color-text-danger)]">
+          <p ref={errorRef} tabIndex={-1} role="alert" className="text-sm text-[var(--color-text-danger)] focus:outline-none">
             {error}
           </p>
         )}
-        <Button type="button" variant="primary" fullWidth isLoading={busy} disabled={busy} onClick={confirm}>
+        <Button type="button" variant="primary" fullWidth isLoading={busy} onClick={confirm}>
           {AUTH_COPY.verifyEmailButton}
         </Button>
       </div>
@@ -95,7 +101,7 @@ function VerifyEmailPageInner() {
   }
 
   return (
-    <AuthLayout subtitle={AUTH_COPY.verifyEmailTitle}>
+    <AuthLayout subtitle={title}>
       <div className="w-full max-w-[360px]">{card}</div>
     </AuthLayout>
   );

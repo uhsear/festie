@@ -74,7 +74,8 @@ export default function AuthField({
   const [focused, setFocused] = useState(false);
   const [showPw, setShowPw] = useState(false);
   const isInvalid = invalid || !!error;
-  const stateStyle = [isInvalid && styles.invalid, focused && styles.focused];
+  // Invalid last: the field is usually focused right after its error is set, and red must win.
+  const stateStyle = [focused && styles.focused, isInvalid && styles.invalid];
 
   const input = (
     <TextInput

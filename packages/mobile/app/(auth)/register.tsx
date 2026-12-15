@@ -224,7 +224,7 @@ export default function RegisterScreen() {
   );
 
   // accessibilityLiveRegion is Android-only, so tell VoiceOver about an error directly.
-  useAnnounceIos(error);
+  useAnnounceIos(error ?? errors.username ?? errors.email ?? errors.password ?? errors.dateOfBirth ?? errors.tosAccepted);
 
   const usernameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
@@ -335,7 +335,7 @@ export default function RegisterScreen() {
       }
     } catch (err) {
       // Show a field-specific server error under its field; the rest stays in the store error.
-      const msg = mapErrorToUserMessage(err, "Couldn't create your account. Try again.");
+      const msg = mapErrorToUserMessage(err, AUTH_COPY.createFailed);
       const field = registerErrorField(msg);
       if (field) {
         setErrors((prev) => ({ ...prev, [field]: msg }));
@@ -488,23 +488,23 @@ export default function RegisterScreen() {
             />
           </TouchableOpacity>
           <Text style={styles.tosText} onPress={toggleTos}>
-            I agree to the{' '}
+            {AUTH_COPY.tosAgreePrefix}{' '}
             <Text
               style={styles.linkTextAccent}
               onPress={() => void openPage(GUEST_LEGAL_COPY.termsPath)}
               accessibilityRole="link"
               accessibilityLabel="Read the Terms of Service, opens in browser"
             >
-              Terms of Service
+              {AUTH_COPY.tosTerms}
             </Text>{' '}
-            &amp;{' '}
+            {AUTH_COPY.tosAnd}{' '}
             <Text
               style={styles.linkTextAccent}
               onPress={() => router.push('/privacy')}
               accessibilityRole="link"
               accessibilityLabel="Read the Privacy Policy, opens in the app"
             >
-              Privacy Policy
+              {AUTH_COPY.tosPrivacy}
             </Text>
           </Text>
         </View>
@@ -547,9 +547,9 @@ export default function RegisterScreen() {
           style={styles.guestButton}
           onPress={() => router.replace('/(tabs)')}
           accessibilityRole="button"
-          accessibilityLabel="Browse without an account"
+          accessibilityLabel={AUTH_COPY.browseAsGuest}
         >
-          <Text style={styles.linkText}>Browse without an account</Text>
+          <Text style={styles.linkText}>{AUTH_COPY.browseAsGuest}</Text>
         </TouchableOpacity>
         <GuestLegalFooter />
       </ScrollView>
