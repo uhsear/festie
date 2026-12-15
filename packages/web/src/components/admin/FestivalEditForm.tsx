@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Button from '../ui/Button';
 import Checkbox from '../ui/Checkbox';
 import Select from '../ui/Select';
+import { cn } from '../../lib/utils';
+import { inputBase } from '../../lib/styles';
 import { Plus } from 'lucide-react';
 import {
   describeShiftResult,
@@ -445,7 +447,7 @@ export default function FestivalEditForm({
         aria-describedby="festival-b2b-hint"
         value={formData.b2bSeparator || ''}
         onChange={(e) => handleSeparator(e.target.value)}
-        className="px-4 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+        className={cn(inputBase, 'min-h-11')}
       />
       <span id="festival-b2b-hint" className="text-xs font-normal text-text-muted">Joins B2B artist names, for example b2b, vs or &amp;.</span>
     </label>
@@ -472,7 +474,7 @@ export default function FestivalEditForm({
             disabled={identityLocked}
             aria-describedby={identityLocked ? 'festival-identity-locked' : undefined}
             aria-invalid={nameIssues.length ? true : undefined}
-            className={`w-full px-4 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua ${nameIssues.length ? ERROR_RING : ''}`}
+            className={cn(inputBase, 'min-h-11', nameIssues.length > 0 && ERROR_RING)}
           />
           {nameIssues.map((m, i) => (
             <p key={i} className="mt-1 text-xs text-text-danger">
@@ -492,7 +494,7 @@ export default function FestivalEditForm({
             onChange={(e) => setFormData({ ...formData, location: e.target.value })}
             disabled={identityLocked}
             aria-describedby={identityLocked ? 'festival-identity-locked' : undefined}
-            className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+            className={cn(inputBase, 'min-h-11')}
           />
           {venueGuessed && (
             <p role="status" className="mt-1 text-xs text-accent-amber">
@@ -583,7 +585,7 @@ export default function FestivalEditForm({
               aria-label="New series id"
               value={formData.seriesId || ''}
               onChange={(e) => setFormData({ ...formData, seriesId: slugifySeriesInput(e.target.value) || null })}
-              className="px-4 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+              className={cn(inputBase, 'min-h-11')}
             />
           )}
           {siblings.length > 0 && <span className="text-xs font-normal text-text-muted">Also in this series: {siblings.map((s) => s.name).join(', ')}</span>}
@@ -620,7 +622,7 @@ export default function FestivalEditForm({
                     aria-invalid={stageIssues.length ? true : undefined}
                     value={stage.name}
                     onChange={(e) => handleStageName(i, e.target.value)}
-                    className={`flex-1 min-w-0 px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua ${stageIssues.length ? ERROR_RING : ''}`}
+                    className={cn(inputBase, 'flex-1 min-w-0 min-h-11', stageIssues.length > 0 && ERROR_RING)}
                   />
                   <input
                     type="color"
@@ -681,7 +683,7 @@ export default function FestivalEditForm({
           aria-label="Filter by artist or stage"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="mb-3 w-full px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+          className={cn(inputBase, 'mb-3 min-h-11')}
         />
         {selected.size > 0 && (
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-bg-primary/60 border border-glass-border p-2 text-sm text-text-primary">
@@ -694,7 +696,7 @@ export default function FestivalEditForm({
               max={720}
               value={shiftMinutes}
               onChange={(e) => setShiftMinutes(e.target.value)}
-              className="w-24 px-2 py-1 min-h-11 rounded bg-bg-primary border border-border-input text-sm"
+              className={cn(inputBase, 'w-24 min-h-11')}
             />
             <button
               type="button"
