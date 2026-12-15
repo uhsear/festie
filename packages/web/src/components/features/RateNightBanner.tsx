@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { buttonClasses } from '../ui/Button';
 import { fetchWrap } from '@festie/shared/services';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { WrapResponse } from '@festie/shared/types';
@@ -34,7 +35,7 @@ export default function RateNightBanner() {
       <Link
         to="/rate"
         search={{ festival: festivalId }}
-        className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-accent-aqua px-4 text-sm font-semibold text-[var(--text-on-light-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+        className={buttonClasses({ size: 'sm', className: 'shrink-0' })}
       >
         Rate now
       </Link>

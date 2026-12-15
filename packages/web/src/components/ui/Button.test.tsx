@@ -2,7 +2,7 @@ import type React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import Button from './Button';
+import Button, { buttonClasses } from './Button';
 
 describe('Button', () => {
   it('renders children', () => {
@@ -225,5 +225,16 @@ describe('Button', () => {
     expect(cls).toMatch(/transition-\[[^\]]*scale[^\]]*\]/);
     expect(cls).not.toMatch(/transition-\[[^\]]*transform/);
     expect(cls).toContain('press-scale');
+  });
+});
+
+describe('buttonClasses', () => {
+  it('gives a Link the same pill primary classes as Button', () => {
+    render(<Button>Go</Button>);
+    const cls = buttonClasses({ className: 'shrink-0' });
+    expect(cls).toContain('rounded-full');
+    expect(cls).toContain('bg-accent-aqua');
+    expect(cls).toContain('shrink-0');
+    expect(cls.split(' ')).toEqual(expect.arrayContaining(screen.getByRole('button').className.split(' ').filter((c) => c !== 'px-4')));
   });
 });

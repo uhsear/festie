@@ -6,7 +6,7 @@ import { AUTH_COPY } from '@festie/shared/constants';
 import { validateNewPassword } from '@festie/shared/utils';
 import PasswordStrengthMeter from '../components/auth/PasswordStrengthMeter';
 import AuthLayout from '../components/auth/AuthLayout';
-import Button from '../components/ui/Button';
+import Button, { buttonClasses } from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 
@@ -81,7 +81,7 @@ function ResetPasswordPageInner() {
             </p>
             <Link
               to="/forgot-password"
-              className="inline-flex w-full min-h-11 items-center justify-center rounded-xl bg-accent-aqua px-4 py-2 font-semibold text-[var(--text-on-light-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+              className={buttonClasses({ fullWidth: true })}
             >
               {AUTH_COPY.sendNewLink}
             </Link>
