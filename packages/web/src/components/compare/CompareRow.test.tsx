@@ -1,4 +1,4 @@
-import { PRIORITY_LABEL } from '@festie/shared/constants';
+import { PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { describe, it, expect } from 'vitest';
 import { makeFestivalSet } from '@festie/shared/test-fixtures/festivalSet';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -129,8 +129,17 @@ describe('CompareRow', () => {
         onAdd={onAdd}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: `Add Daft Punk as ${PRIORITY_LABEL['want-to-see']}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Add Daft Punk as ${PRIORITY_SYMBOLS['want-to-see'].label}` }));
     expect(onAdd).toHaveBeenCalledWith('set-1', 'want-to-see', 'Daft Punk');
   });
 
+  it('shows TBA for a set with no start time', () => {
+    renderInTable(<CompareRow {...defaultProps} set={makeSet({ startTime: '', endTime: '' })} />);
+    expect(screen.getByRole('link', { name: /TBA/ })).toBeInTheDocument();
+  });
+
+  it('shows the start alone for a set with no end time', () => {
+    renderInTable(<CompareRow {...defaultProps} set={makeSet({ startTime: '21:00', endTime: '' })} />);
+    expect(screen.getByRole('link', { name: /^9:00 PM, open/ })).toBeInTheDocument();
+  });
 });

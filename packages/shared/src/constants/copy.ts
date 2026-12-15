@@ -13,6 +13,11 @@ export const COPY = {
     tab: 'Picks', title: 'My picks', filterA11y: 'Show only my picks',
     share: 'Share picks', shareByQr: 'Share by QR', shareOffline: 'Share offline',
     saveImage: 'Save image', printable: 'Download printable page', icon: 'picks',
+    // Friend-picks bulk add: "plan" is not our word for your picked sets.
+    addTheirs: 'Add their picks to my picks',
+    addCount: (n: number) => `Add ${n} to my picks`,
+    added: (n: number) => `Added ${n} ${n === 1 ? 'pick' : 'picks'}.`,
+    undone: 'Undone. Your picks are back to how they were.',
   },
   wrap: {
     tab: 'Wrap', name: 'Festival Wrap', crewName: 'Crew Wrap', open: 'See your Festival Wrap',

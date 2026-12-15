@@ -11,7 +11,7 @@ import {
   planSharedPicksAdd,
   type ComparedSet,
 } from '@festie/shared/utils';
-import { COPY, PRIORITY_LABEL, signInTo } from '@festie/shared/constants';
+import { COPY, PRIORITY_SYMBOLS, signInTo } from '@festie/shared/constants';
 import type { Priority } from '@festie/shared/types';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
@@ -141,13 +141,13 @@ export default function FriendPicksScreen() {
       const heading = findNodeHandle(addHeadingRef.current);
       if (heading) AccessibilityInfo.setAccessibilityFocus(heading);
       haptics.success();
-      useUIStore.getState().showToast(`Added ${added} ${added === 1 ? 'pick' : 'picks'} to your plan.`, {
+      useUIStore.getState().showToast(COPY.picks.added(added), {
         kind: 'success',
         onUndo: () => {
           void store
             .restorePicks(plan.previous)
             .then(() =>
-              useUIStore.getState().showToast('Undone. Your plan is back to how it was.', { kind: 'success' }),
+              useUIStore.getState().showToast(COPY.picks.undone, { kind: 'success' }),
             )
             .catch((err) => {
               haptics.warning();
@@ -304,7 +304,7 @@ export default function FriendPicksScreen() {
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             accessibilityRole="header"
           >
-            Add their picks to your plan
+            {COPY.picks.addTheirs}
           </Text>
           {addableCount === 0 ? (
             <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityLiveRegion="polite">
@@ -362,16 +362,18 @@ export default function FriendPicksScreen() {
                 </Text>
               </View>
             ) : null}
-            <Text style={styles.markText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {mark}
-            </Text>
+            {mine ? (
+              <Text style={styles.markText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {mark}
+              </Text>
+            ) : null}
           </View>
           <View style={styles.meta}>
             {marks.map((m) => (
               <View key={m.label} style={styles.markItem}>
                 <Ionicons name={priorityIconName(m.priority)} size={t.iconSize.compact} color={t.colors.text.secondary} />
                 <Text style={styles.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                  {`${m.label}: ${PRIORITY_LABEL[m.priority]}`}
+                  {`${m.label}: ${PRIORITY_SYMBOLS[m.priority].label}`}
                 </Text>
               </View>
             ))}
@@ -386,7 +388,7 @@ export default function FriendPicksScreen() {
     canAdd && addableCount > 0 ? (
       <View style={[styles.addBar, { paddingBottom: Math.max(t.spacing[3], insets.bottom) }]}>
         <Button
-          label={plan && plan.total > 0 ? `Add ${plan.total} to my plan` : 'Tick sets to add'}
+          label={plan && plan.total > 0 ? COPY.picks.addCount(plan.total) : 'Tick sets to add'}
           onPress={() => void handleAdd()}
           disabled={!plan || plan.total === 0}
           loading={busy}
