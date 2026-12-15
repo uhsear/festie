@@ -24,6 +24,8 @@ interface ScreenHeaderProps {
   titleAccessibilityLabel?: string;
   /** Max title lines before shrinking; 1 unless a screen opts in to wrapping. */
   titleLines?: number;
+  /** Shows a 44pt back chevron before the title; for pushed screens that hide the native header. */
+  onBack?: () => void;
 }
 
 /**
@@ -32,9 +34,11 @@ interface ScreenHeaderProps {
  * reads the auth and inbox stores (via InboxBell) to show the notification bell.
  *
  * ## Adoption rule
- * Use ScreenHeader on **tab-root screens only** (Schedule, Picks, Crew,
- * Account). Pushed non-sheet screens (map, compass, find, plan-share,
- * crew-compare, festival-mode, wrap, crew-plan, privacy) use the native Stack
+ * Use ScreenHeader on **tab-root screens** (Schedule, Picks, Crew, Account)
+ * and on privacy, which passes `onBack` and hides the native header so the
+ * floating banners never cover its title or back button. Other pushed
+ * non-sheet screens (map, compass, find, plan-share,
+ * crew-compare, festival-mode, wrap, crew-plan) use the native Stack
  * header (`Stack.Screen options={{ headerShown: true, title: '...' }}`) so the
  * platform back chevron is always visible — the root Stack in `_layout.tsx`
  * already styles those headers dark to match the app.
@@ -57,6 +61,7 @@ export default function ScreenHeader({
   onTitlePress,
   titleAccessibilityLabel,
   titleLines = 1,
+  onBack,
 }: ScreenHeaderProps) {
   const t = useTokens();
   const styles = useStyles();
@@ -86,6 +91,17 @@ export default function ScreenHeader({
   );
   return (
     <View style={[styles.row, { paddingTop: headerTopPadding(insets.top, t.spacing[4], bannerHeight, t.spacing[2]) }]}>
+      {onBack ? (
+        <AppPressable
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          style={styles.back}
+          borderless
+        >
+          <Ionicons name="chevron-back" size={t.iconSize.lg} color={t.colors.accent.aqua} />
+        </AppPressable>
+      ) : null}
       {icon ? (
         <Ionicons
           name={icon}
@@ -155,6 +171,13 @@ const useStyles = makeStyles((t) => ({
     // the smaller text on Android).
     lineHeight: undefined,
     color: t.colors.text.primary,
+  },
+  back: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -t.spacing[2],
   },
   titleButton: {
     flexDirection: 'row',

@@ -4,7 +4,8 @@ import { read } from './read-source';
 describe('top banner overlay', () => {
   const layout = read('app/_layout.tsx');
   it('pushes the stack below the banners on native-header routes', () => {
-    expect(layout).toContain("segments[0] === 'privacy' || segments[0] === 'admin'");
+    expect(layout).toContain("segments[0] === 'admin'");
+    expect(layout).not.toContain("segments[0] === 'privacy'");
     expect(layout).toContain('paddingTop: nativeHeaderOffset');
     expect(layout).toContain('Math.max(0, topBannerHeight - insets.top)');
   });
@@ -67,5 +68,26 @@ describe('privacy screen', () => {
     expect(src).not.toContain('void Linking.openURL');
     expect(src).toContain('.catch(');
     expect(src).toContain('Read the previous policy');
+  });
+  it('renders ScreenHeader with a back button instead of the native header', () => {
+    expect(src).toContain('<ScreenHeader');
+    expect(src).toContain('title={ACCOUNT_COPY.privacyTitle}');
+    expect(src).toContain('onBack=');
+    expect(src).not.toContain('Stack.Screen');
+    expect(read('components/ScreenHeader.tsx')).toContain('accessibilityLabel="Back"');
+    expect(read('app/_layout.tsx')).toMatch(/name="privacy"\s+options=\{\{ presentation: 'card', headerShown: false \}\}/);
+  });
+  it('tells the user when a link fails to open', () => {
+    expect(src).toMatch(/Linking\.openURL\(SERVICE_URL\)\.catch[\s\S]*alertLinkFailed\(SERVICE_URL\)/);
+    expect(read('components/GuestLegalFooter.tsx')).toMatch(/browser fallback failed[\s\S]*alertLinkFailed\(url\)/);
+  });
+  it('moves screen-reader focus to the heading after a jump', () => {
+    expect(src).toContain('AccessibilityInfo.setAccessibilityFocus(handle)');
+    expect(src).toContain('onPress={() => jumpTo(index)}');
+  });
+  it('emphasises "Label:" lead-ins and links the account page', () => {
+    expect(src).toContain('styles.bulletLead');
+    expect(src).toContain('openPage(ACCOUNT_PATH)');
+    expect(src.match(/accessibilityLabel="Read the Terms of Service"\s+accessibilityHint="Opens in a browser sheet"/)).not.toBeNull();
   });
 });

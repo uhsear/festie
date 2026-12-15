@@ -32,13 +32,21 @@ const useStyles = makeStyles((t) => ({
   },
 }));
 
+/** Tell the user a link did not open and where to go instead (a silent dead tap says nothing). */
+export function alertLinkFailed(url: string) {
+  Alert.alert("Couldn't open the page", `Visit ${url.replace(/^https?:\/\//, '')} in your browser.`);
+}
+
 export async function openPage(path: string) {
   const url = `${SITE}${path}`;
   try {
     await WebBrowser.openBrowserAsync(url);
   } catch (err) {
     console.warn('guest footer: in-app browser failed', err);
-    Linking.openURL(url).catch((e) => console.warn('guest footer: browser fallback failed', e));
+    Linking.openURL(url).catch((e) => {
+      console.warn('guest footer: browser fallback failed', e);
+      alertLinkFailed(url);
+    });
   }
 }
 
