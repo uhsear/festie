@@ -143,8 +143,9 @@ export default function InboxScreen() {
         contentContainerStyle={[{ paddingBottom: bottomPad }, items.length === 0 && styles.emptyGrow]}
         ListHeaderComponent={
           error ? (
-            <View style={styles.message} accessibilityLiveRegion="polite">
-              <Text style={styles.errorText}>{items.length > 0 ? INBOX_SAVED_NOTICE : error}</Text>
+            <View style={styles.message}>
+              {/* One live region, on the text: a role=alert as well would make TalkBack speak it twice. */}
+              <Text style={styles.errorText} accessibilityLiveRegion="polite">{items.length > 0 ? INBOX_SAVED_NOTICE : error}</Text>
               {retry}
             </View>
           ) : undefined

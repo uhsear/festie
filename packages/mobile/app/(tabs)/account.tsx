@@ -246,7 +246,7 @@ export default function AccountScreen() {
           onRetry={() => void refreshIdentities()}
           onChanged={refreshIdentities}
         />
-        <AccountDevicesSection />
+        <AccountDevicesSection refreshSignal={historyReload} />
         <AccountPaymentHandlesSection />
       </>
     ),
@@ -258,8 +258,8 @@ export default function AccountScreen() {
     ),
     privacy: (
       <>
-        <AccountPrivacySection />
-        <AccountPublicScheduleSection />
+        <AccountPrivacySection refreshSignal={historyReload} />
+        <AccountPublicScheduleSection refreshSignal={historyReload} />
       </>
     ),
     offline: (
@@ -489,7 +489,7 @@ export default function AccountScreen() {
         <AccountIdentityCard />
 
         {offlineMode ? (
-          <View style={styles.offlineNote} accessibilityRole="status" accessibilityLiveRegion="polite">
+          <View style={styles.offlineNote} accessible accessibilityRole="status" accessibilityLiveRegion="polite">
             <Ionicons name="cloud-offline-outline" size={t.iconSize.compact} color={t.colors.accent.amber} />
             <Text style={styles.offlineNoteText}>{ACCOUNT_COPY.offlineNote}</Text>
           </View>
