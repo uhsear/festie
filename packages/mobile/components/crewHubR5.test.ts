@@ -24,7 +24,7 @@ describe('crew hub design sweep r5', () => {
   it('dismisses an action error instead of reloading the crew', () => {
     const src = read('app/(tabs)/crew.tsx');
     expect(src).toContain('useCrewStore.getState().setError(null)');
-    expect(src).toContain('onPress={reloadCrewSections}');
+    expect(src).toContain('if (sectionLoadError) reloadCrewSections();');
   });
 
   it('names the totem emoji in the chip label', () => {
