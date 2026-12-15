@@ -265,7 +265,7 @@ describe('invite-pages: renderInviteIcs', () => {
     assert.ok(ics.includes('\r\nDTEND;VALUE=DATE:20261109\r\n'));
     assert.ok(ics.includes('PRODID:-//Festie//Invite//EN'));
     assert.ok(ics.includes('X-WR-CALNAME:EDC Orlando'));
-    assert.ok(ics.includes('SUMMARY:EDC Orlando'));
+    assert.ok(ics.includes('SUMMARY:Crew invite: EDC Orlando'));
     assert.ok(ics.includes('UID:invite-ABC123@https://festie.us'));
     assert.ok(!ics.includes('VALARM'));
     assert.ok(!ics.includes('LOCATION:'));
@@ -293,7 +293,7 @@ describe('invite-pages: renderInviteIcs', () => {
 
   it('falls back to generic names without a festival name', () => {
     const ics = renderInviteIcs({ ...args, festivalName: null });
-    assert.ok(ics.includes('SUMMARY:Festival'));
+    assert.ok(ics.includes('SUMMARY:Crew invite: Festival'));
     assert.ok(ics.includes('X-WR-CALNAME:Festie'));
   });
 });

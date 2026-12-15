@@ -121,12 +121,12 @@ describe('buildIcsEventsFromPicks event rules', () => {
     const lines = buildVCalendar(events).split('\r\n');
     assert.ok(lines.includes('TRIGGER:-PT15M'));
     assert.ok(lines.indexOf('BEGIN:VALARM') > lines.indexOf('STATUS:CONFIRMED'));
-    assert.ok(lines.includes('DESCRIPTION:Alpha starts in 15 minutes'));
+    assert.ok(lines.includes('DESCRIPTION:Alpha starts in 15 min'));
   });
 
   test('a 1-minute reminder is singular', () => {
     const events = build([set({})], { picks: { 'set-a': 'must' }, reminders: { 'set-a': 1 } });
-    assert.ok(buildVCalendar(events).split('\r\n').includes('DESCRIPTION:Alpha starts in 1 minute'));
+    assert.ok(buildVCalendar(events).split('\r\n').includes('DESCRIPTION:Alpha starts in 1 min'));
   });
 
   test('a b2b set with no flat artist is named from its artists, and an unknown stage falls back to the festival location', () => {

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Linking, Platform, Share } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { selectMyPicks, useFestivalDataStore, useUIStore } from '@festie/shared/stores';
+import { selectMyPicks, useFestivalDataStore, useNotificationPrefsStore, useUIStore } from '@festie/shared/stores';
 import { buildPicksIcsExport, describeIcsExport, nativeSharePayload } from '@festie/shared/utils';
 import { CALENDAR_LINK_COPY, SHARE_FAILED_COPY } from '@festie/shared/constants';
 import { mapErrorToUserMessage, fetchCalendarLinks } from '@festie/shared/services';
@@ -16,6 +16,7 @@ export function usePicksCalendar() {
   const myPicks = useFestivalDataStore(selectMyPicks);
   const sets = useFestivalDataStore((s) => s.sets);
   const stages = useFestivalDataStore((s) => s.stages);
+  const mustSeeLead = useNotificationPrefsStore((s) => s.prefs.mustSeeReminderMinutes);
   const [exportBusy, setExportBusy] = useState(false);
 
   // Export the user's picks to a .ics the OS can import into any calendar app.
@@ -38,6 +39,7 @@ export function usePicksCalendar() {
         picks: myPicks,
         notes: currentProfile?.notes,
         reminders: currentProfile?.reminders,
+        mustSeeLead,
       });
       const ics = result.ics;
       const safeName = (currentFestival.name || 'festival').replace(/[^a-z0-9_-]/gi, '_').slice(0, 60);
@@ -61,7 +63,7 @@ export function usePicksCalendar() {
     } finally {
       setExportBusy(false);
     }
-  }, [currentFestival, currentProfile, myPicks, sets, stages, exportBusy, haptics]);
+  }, [currentFestival, currentProfile, myPicks, sets, stages, mustSeeLead, exportBusy, haptics]);
 
   // Subscribe to the live feed: webcal:// opens the iOS Calendar subscribe prompt.
   // Android has no webcal handler, so the open rejects and Google Calendar's

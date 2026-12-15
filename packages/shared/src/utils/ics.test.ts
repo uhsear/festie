@@ -85,7 +85,7 @@ describe('buildPicksIcsExport', () => {
     const r = run(sets, { reminders: { a: 15, b: 0 } });
     expect(r.ics.match(/BEGIN:VALARM/g)).toHaveLength(1);
     expect(r.ics).toContain('TRIGGER:-PT15M');
-    expect(r.ics).toContain('DESCRIPTION:Artist starts in 15 minutes');
+    expect(r.ics).toContain('DESCRIPTION:Artist starts in 15 min');
     expect(r.ics.indexOf('STATUS:CONFIRMED')).toBeLessThan(r.ics.indexOf('BEGIN:VALARM'));
   });
 
