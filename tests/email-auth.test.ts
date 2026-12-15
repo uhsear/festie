@@ -670,7 +670,7 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     assert.match(res.text, /<form method="post" action="\/api\/v1\/auth\/unsubscribe\?token=[^"]+&amp;from=page">/);
     assert.match(res.text, /Turn off Festie lineup, crew and Wrap messages\?/);
     assert.match(res.text, /<a class="keep" href="\/account">Keep them<\/a>/);
-    assert.doesNotMatch(res.text, /You are unsubscribed/);
+    assert.doesNotMatch(res.text, /messages are off/);
     assert.equal(await prefs(userId), undefined, 'no prefs row was written');
   });
 
@@ -680,7 +680,8 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     const url = `/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page`;
     const res = await server.request.post(url);
     assert.equal(res.status, 200);
-    assert.match(res.text, /You are unsubscribed/);
+    assert.match(res.text, /Lineup, crew and Wrap messages are off/);
+    assert.match(res.text, /href="\/account">Open notification settings/);
     assert.match(res.text, /\.icon \{[^}]*color: var\(--ok\)/);
     assert.match(res.text, /--ok: #39ff14;/i);
     const row = await prefs(userId);
@@ -698,7 +699,8 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     // A same-origin form POST sends Origin: null under Referrer-Policy: no-referrer.
     const res = await server.request.post(url).set('Origin', 'null');
     assert.equal(res.status, 200);
-    assert.match(res.text, /You are unsubscribed/);
+    assert.match(res.text, /Lineup, crew and Wrap messages are off/);
+    assert.match(res.text, /href="\/account">Open notification settings/);
   });
 
   test('POST (RFC 8058 one-click) with a valid token unsubscribes', async () => {

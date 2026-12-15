@@ -23,7 +23,7 @@ import { colors } from '../packages/shared/src/tokens/colors';
 import { colorsDaylight } from '../packages/shared/src/tokens/colorsDaylight';
 import { brandCss, brandLinkHtml } from '../lib/brand-html.js';
 import { designCss, headSnippet } from '../lib/design-css.js';
-import { dayHeadingDate } from '../lib/festival-page.js';
+import { dayHeadingDate, setArtistName } from '../lib/festival-page.js';
 import { escapeHtml } from '../lib/helpers/sanitize.js';
 import { SUPPORT_INBOX } from '../lib/moderation-email.js';
 import {
@@ -149,7 +149,7 @@ export default function createShareRoutes(deps: RouteDeps) {
       const daySets = (day.sets || [])
         .filter((set: any) => pickedSetIds.has(set.id))
         .map((set: any) => ({
-          artist: escapeHtml(set.artist),
+          artist: escapeHtml(setArtistName(set, festival.b2bSeparator || undefined)),
           timeText: escapeHtml(shareTimeText(set.startTime, set.endTime)),
           stage: escapeHtml(getStageNameById(festival.stages, set.stageId)),
           stageColor: sanitizeColor(getStageColorById(festival.stages, set.stageId)),
@@ -397,7 +397,7 @@ export function renderShareErrorPage(title: string, message: string, origin: str
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escapeHtml(title)}</title>
+  <title>${escapeHtml(title)} · Festie</title>
   <meta name="robots" content="noindex">
   ${HEAD_SNIPPET}
   <script src="/page-theme.js"></script>
@@ -441,7 +441,7 @@ export function renderSharePage({ username, avatarUrl, festivalName, festivalLoc
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${username}'s ${festivalName} picks</title>
+  <title>${username}'s ${festivalName} picks · Festie</title>
   <meta name="description" content="${totalPicks === 0 ? shareDescription({ username, festivalName, totalPicks }) : `${username}'s picks for ${festivalName} - ${plural(totalPicks, 'set')} selected`}">
   <meta property="og:title" content="${username}'s ${festivalName} picks">
   <meta property="og:description" content="${shareDescription({ username, festivalName, mustCount, wantCount, maybeCount, totalPicks })}">
@@ -471,11 +471,11 @@ ${SHARE_STYLE}
       <h1 class="share-username">${username}</h1>
       <div class="share-festival">${festivalName}</div>
       ${festivalLocation ? `<div class="share-location">${festivalLocation}</div>` : ''}
-      <div class="share-stats">
+      ${totalPicks === 0 ? '' : `<div class="share-stats">
         <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('must')}"></span> ${mustCount} Must</span>
         <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('want-to-see')}"></span> ${wantCount} Want</span>
         <span class="share-stat"><span class="share-stat-dot" style="background:${priorityColor('maybe')}"></span> ${maybeCount} Maybe</span>
-      </div>
+      </div>`}
     </header>
 
     ${totalPicks === 0

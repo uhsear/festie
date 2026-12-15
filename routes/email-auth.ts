@@ -299,8 +299,10 @@ export default function createEmailAuthRoutes(deps: RouteDeps): Router {
         ? sendUnsubscribePage(
             res,
             200,
-            'You are unsubscribed',
-            'We turned off emails and alerts for New lineups, days and set times, Crew re-forms, and Wrap and rating nudges. You can turn them back on in More, under Notifications.',
+            'Lineup, crew and Wrap messages are off',
+            'We turned off emails and alerts for New lineups, days and set times, Crew re-forms, and Wrap and rating nudges. You can turn them back on in your notification settings.',
+            undefined,
+            NOTIFICATION_SETTINGS,
           )
         : sendSuccess(res, { unsubscribed: true });
     } catch (error: any) {
@@ -470,7 +472,7 @@ function _verifyEmailPage(
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${pageTitle} - Festie</title>
+<title>${pageTitle} · Festie</title>
 ${headSnippet}
 <script src="/page-theme.js"></script>
 <style>
