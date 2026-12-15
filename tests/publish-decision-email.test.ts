@@ -53,6 +53,13 @@ describe('sendPublishDecisionEmail', () => {
     assert.match(e.message.text, /Note from Festie: Fix the dates!\r?\n/);
   });
 
+  test('the requester footer names the review request, not ownership', async () => {
+    const { message } = await run({ decision: 'approved', recipientRole: 'requester' });
+    assert.match(message.text, /because you asked Festie to review Fest/);
+    assert.match(message.html, /because you asked Festie to review Fest/);
+    assert.doesNotMatch(message.text, /owner of/);
+  });
+
   test('an approval says the festival is live and has no note', async () => {
     const { message } = await run({ decision: 'approved' });
     assert.equal(message.subject, 'Fest Subject is live on Festie');

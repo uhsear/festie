@@ -206,5 +206,6 @@ describe('report notice mail', () => {
     assert.match(text, /^Report rep-1: spam\./);
     for (const kept of ['ann', 'bob', 'Tent 9', 'texting']) assert.ok(!text.includes(kept), kept);
     assert.ok(!text.includes('@'));
+    assert.ok(buildReportNoticeText(report, 'https://festie.example/').endsWith('\nhttps://festie.example/admin'));
   });
 });

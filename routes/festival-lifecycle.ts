@@ -118,9 +118,10 @@ export function registerFestivalLifecycleRoutes(
       if (!organization) return;
       // A test seam: deps.sendPublishDecisionEmail replaces the mail send.
       const send = deps.sendPublishDecisionEmail ?? sendPublishDecisionEmail;
-      const recipients = requester && !owners.some((owner: string) => owner.toLowerCase() === requester.toLowerCase()) ? [...owners, requester] : owners;
-      for (const to of recipients) {
-        await send({ to, organizationName: organization.name, festivalName, decision, note, config, log });
+      const requesterOnly = requester && !owners.some((owner: string) => owner.toLowerCase() === requester.toLowerCase()) ? requester : null;
+      const recipients = [...owners.map((to: string) => ({ to, recipientRole: 'owner' })), ...(requesterOnly ? [{ to: requesterOnly, recipientRole: 'requester' }] : [])];
+      for (const { to, recipientRole } of recipients) {
+        await send({ to, recipientRole, organizationName: organization.name, festivalName, decision, note, config, log });
       }
     })().catch((err: Error) => log.warn('publish decision email failed', { organizationId, error: err.message }));
   }

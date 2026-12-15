@@ -15,15 +15,15 @@ export interface ReportNotice {
   reason: string;
 }
 
-export function buildReportNoticeText(report: ReportNotice): string {
-  return [`Report ${report.id}: ${report.reason}.`, '', 'Review it in the admin screen, on the Reports tab.'].join('\n');
+export function buildReportNoticeText(report: ReportNotice, origin = 'https://festie.us'): string {
+  return [`Report ${report.id}: ${report.reason}.`, '', 'Review it in the admin screen, on the Reports tab.', `${origin.replace(/\/+$/, '')}/admin`].join('\n');
 }
 
 export async function sendReportNoticeEmail({ report, config, log }: { report: ReportNotice; config: any; log: any }): Promise<boolean> {
   return sendEmail({
     to: SUPPORT_INBOX,
     subject: `Member report ${report.id}: ${report.reason}`,
-    text: buildReportNoticeText(report),
+    text: buildReportNoticeText(report, config?.PUBLIC_ORIGIN),
     idempotencyKey: `moderation-report:${report.id}`,
     config,
     log,

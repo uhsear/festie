@@ -252,7 +252,7 @@ describe('email: sendPasswordResetEmail', () => {
     const send = mock.fn(async () => ({ data: { id: 'm' }, error: null }));
     await sendPasswordResetEmail({ to: 'p@example.com', username: 'alice', resetUrl: 'https://festie.test/r', config: createMockConfig(), log: createMockLog(), _client: createMockClient(send) });
     const html = (send.mock.calls as any[])[0].arguments[0].html;
-    assert.ok(/opacity:0">Choose a new password\. This link expires in \d+ minutes?\.<\/span>/.test(html));
+    assert.ok(/opacity:0">Choose a new password\. This link expires in \d+ minutes?\.(?:&zwnj;&nbsp;)+<\/span>/.test(html));
   });
 
   it('returns false when API key is missing (graceful degradation)', async () => {
@@ -503,7 +503,7 @@ describe('email: re-engagement senders', () => {
       assert.ok(msg.html.includes(`href="${url}"`));
       assert.ok(msg.html.includes('href="https://festie.test/account"'));
       assert.ok(msg.html.includes('PO Box 1 &amp; Co, Orlando, FL 32801'), 'html escaped');
-      assert.ok(msg.text.includes(`Unsubscribe from lineup, crew and Wrap emails in one click: ${url}`));
+      assert.ok(msg.text.includes(`Turn off lineup, crew and Wrap emails and alerts in one click: ${url}`));
       assert.ok(msg.text.endsWith('\nPO Box 1 & Co, Orlando, FL 32801'), 'text plain');
     });
 
@@ -648,7 +648,7 @@ describe('email: sendEmailChangeNoticeEmail', () => {
     assert.ok(msg.html.includes('That cancels the change and signs out every device.'));
     assert.ok(msg.text.includes(`open this link to set a new password: ${resetUrl}`));
     assert.ok(!msg.text.includes('button'));
-    assert.ok(msg.html.includes('>Someone asked to change the email on your Festie account.</span>'));
+    assert.ok(msg.html.includes('>Someone asked to change the email on your Festie account.&zwnj;&nbsp;'));
     assert.ok(!msg.html.includes('change your password immediately'));
   });
 
