@@ -58,7 +58,7 @@ type Shape = 'lockscreen' | Exclude<ScheduleImageFormat, 'lockscreen'>;
 type DayChoice = number | 'all';
 
 const SHAPE_OPTIONS = [
-  { value: 'lockscreen', label: 'Wallpaper' },
+  { value: 'lockscreen', label: 'Lock screen' },
   { value: 'story', label: 'Story' },
   { value: 'print', label: 'Print' },
 ] as const;
@@ -81,7 +81,7 @@ const LOOK_OPTIONS = [
 ] as const;
 
 const CANVAS_OPTIONS = [
-  { value: 'lockscreen', label: 'Wallpaper' },
+  { value: 'lockscreen', label: 'Lock screen' },
   { value: 'poster', label: 'Poster' },
 ] as const;
 
@@ -637,18 +637,22 @@ export default function PicksImageScreen() {
     ? sets.filter((s) => picks?.[s.id] && HHMM.test(s.startTime ?? '') && (lockDay === 'all' || (s.dayIndex ?? 0) === lockDay))
         .length
     : 0;
-  // Picks with a TBA time are never drawn, so say how many the image leaves off.
-  const untimedPicks = needsPicks
-    ? sets.filter((s) => picks?.[s.id] && !HHMM.test(s.startTime ?? '') && (lockDay === 'all' || (s.dayIndex ?? 0) === lockDay))
-        .length
-    : 0;
+  // Picks with a TBA time are never drawn, so say how many the image leaves off. Story and Print draw picks only.
+  const untimedDay = shape === 'lockscreen' ? lockDay : (storyDay ?? 'all');
+  const untimedPicks =
+    needsPicks || shape !== 'lockscreen'
+      ? sets.filter((s) => picks?.[s.id] && !HHMM.test(s.startTime ?? '') && (untimedDay === 'all' || (s.dayIndex ?? 0) === untimedDay))
+          .length
+      : 0;
+  const untimedText =
+    untimedPicks > 0 ? `${untimedPicks} ${untimedPicks === 1 ? 'pick has' : 'picks have'} no set time yet and ${untimedPicks === 1 ? 'is' : 'are'} not drawn` : '';
   const shownPicks = lockModel?.pages.reduce((n, p) => n + p.setIds.length, 0) ?? 0;
   const statusLine = lockModel
     ? [
         pageCount > 1 ? `Image ${visiblePage + 1} of ${pageCount}` : '',
         pageSpan(visiblePage),
         needsPicks && shownPicks < timedPicks ? `Showing ${shownPicks} of ${timedPicks} picks` : '',
-        untimedPicks > 0 ? `${untimedPicks} ${untimedPicks === 1 ? 'pick has' : 'picks have'} no set time yet and ${untimedPicks === 1 ? 'is' : 'are'} not drawn` : '',
+        untimedText,
       ]
         .filter(Boolean)
         .join(' · ')
@@ -740,7 +744,7 @@ export default function PicksImageScreen() {
 
         {!lockscreen && ready ? (
           <Text style={styles.hintCenter} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {`Format: ${SHAPE_OPTIONS.find((o) => o.value === shape)?.label}`}
+            {[`Format: ${SHAPE_OPTIONS.find((o) => o.value === shape)?.label}`, untimedText].filter(Boolean).join(' · ')}
           </Text>
         ) : null}
 
@@ -811,7 +815,7 @@ export default function PicksImageScreen() {
               {emptyText}
             </Text>
             {lockscreen && needsPicks ? linkButton('Show full lineup', () => setMode('full')) : null}
-            {!lockscreen ? linkButton('Back to wallpaper', () => setShape('lockscreen')) : null}
+            {!lockscreen ? linkButton('Back to lock screen', () => setShape('lockscreen')) : null}
           </View>
         )}
 
@@ -902,10 +906,13 @@ export default function PicksImageScreen() {
                 </Text>
               </>
             ) : null}
-            {heading('Look')}
-            <SegmentedControl options={THEME_OPTIONS} value={theme} onChange={setTheme} accessibilityLabel="Style" />
+            {heading('Theme')}
+            <SegmentedControl options={THEME_OPTIONS} value={theme} onChange={setTheme} accessibilityLabel="Theme" />
             {canvas === 'lockscreen' ? (
-              <SegmentedControl options={LOOK_OPTIONS} value={lockStyle} onChange={setLockStyle} accessibilityLabel="Look" />
+              <>
+                {heading('Look')}
+                <SegmentedControl options={LOOK_OPTIONS} value={lockStyle} onChange={setLockStyle} accessibilityLabel="Look" />
+              </>
             ) : null}
           </>
         ) : null}
