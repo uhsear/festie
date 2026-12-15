@@ -26,6 +26,7 @@ import { useToast } from '../../lib/toastContext';
 import { useHaptics } from '../../hooks/useHaptics';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
+import Checkbox from '../ui/Checkbox';
 import EmptyState from '../ui/EmptyState';
 import StaleNote from './StaleNote';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
@@ -345,10 +346,7 @@ export default function PollsTab({ crewId, currentUserId, isOwner }: Props) {
             )}
           </div>
           <PollEndPicker labelId="poll-ends-label" value={endChoice} onChange={setEndChoice} choices={PLAIN_POLL_END_CHOICES} />
-          <label className="flex items-center gap-2 min-h-11 text-sm text-text-primary">
-            <input type="checkbox" className="h-4 w-4 accent-accent-aqua" checked={multiAnswer} onChange={(e) => setMultiAnswer(e.target.checked)} />
-            Allow more than one answer
-          </label>
+          <Checkbox label="Allow more than one answer" checked={multiAnswer} onChange={(e) => setMultiAnswer(e.target.checked)} />
           <Button
             type="submit"
             variant="primary"

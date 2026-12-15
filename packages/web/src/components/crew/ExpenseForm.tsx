@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { inputBase } from '../../lib/styles';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
+import Checkbox from '../ui/Checkbox';
 import IconButton from '../ui/IconButton';
 
 interface FormMember {
@@ -319,17 +320,16 @@ export default function ExpenseForm({
         )}
       </div>
       {/* Planned = budget/forecast row. Excluded from balances + settle-up. */}
-      <label className="flex items-center gap-2 min-h-11 cursor-pointer select-none">
-        <input
-          type="checkbox"
-          checked={planned}
-          onChange={(e) => setPlanned(e.target.checked)}
-          className="h-4 w-4 shrink-0 accent-accent-aqua"
-        />
-        <span className="text-sm text-text-primary">
-          Planned expense <span className="text-text-muted">(budget only — won't affect who owes what)</span>
-        </span>
-      </label>
+      <Checkbox
+        label={
+          <>
+            Planned expense <span className="text-text-muted">(budget only — won't affect who owes what)</span>
+          </>
+        }
+        checked={planned}
+        onChange={(e) => setPlanned(e.target.checked)}
+        className="select-none"
+      />
       <Button type="submit" variant="primary" isLoading={busy} className="w-full min-h-11" disabled={!canSubmit}>
         {editing ? 'Save changes' : 'Add'}
       </Button>

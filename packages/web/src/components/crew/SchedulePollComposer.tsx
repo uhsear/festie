@@ -15,6 +15,7 @@ import {
 import { useToast } from '../../lib/toastContext';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
+import Checkbox from '../ui/Checkbox';
 import IconButton from '../ui/IconButton';
 import PollEndPicker from './PollEndPicker';
 import { CalendarClock, X } from 'lucide-react';
@@ -197,22 +198,17 @@ export default function SchedulePollComposer({ crewId, festivalIsCurrent, onCrea
                 const blocked = !checked && atMaxOptions;
                 const stage = getStageName(set.stageId) ?? set.stageName;
                 return (
-                  <label
+                  <Checkbox
                     key={set.id}
-                    className={`flex items-center gap-2 p-2 rounded-xl border border-border min-h-11 ${blocked ? 'opacity-60' : 'cursor-pointer'}`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-accent-aqua"
-                      checked={checked}
-                      disabled={blocked}
-                      onChange={() => toggle(set.id)}
-                      aria-label={`Include ${artistDisplayName(set)}`}
-                      aria-describedby={blocked ? 'schedule-poll-cap-note' : undefined}
-                    />
-                    <span className="flex-1 min-w-0 text-text-primary text-sm line-clamp-2 break-words">{artistDisplayName(set)}</span>
-                    {stage && <span className="text-xs text-text-muted truncate">{stage}</span>}
-                  </label>
+                    className="p-2 rounded-xl border border-border"
+                    label={<span className="line-clamp-2 break-words">{artistDisplayName(set)}</span>}
+                    trailing={stage && <span className="text-xs text-text-muted truncate">{stage}</span>}
+                    checked={checked}
+                    disabled={blocked}
+                    onChange={() => toggle(set.id)}
+                    aria-label={`Include ${artistDisplayName(set)}`}
+                    aria-describedby={blocked ? 'schedule-poll-cap-note' : undefined}
+                  />
                 );
               })}
             </div>

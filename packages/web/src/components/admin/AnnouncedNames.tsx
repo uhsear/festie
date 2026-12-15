@@ -22,6 +22,7 @@ import type { LineupDraft } from '@festie/shared/utils';
 import type { Artist, LineupEntry } from '@festie/shared/types';
 import type { LineupInterestCounts } from '@festie/shared/services';
 import Button from '../ui/Button';
+import Checkbox from '../ui/Checkbox';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Dialog from '../ui/Dialog';
 import ArtistSlotMatch from './ArtistSlotMatch';
@@ -628,10 +629,12 @@ export default function AnnouncedNames<D extends FormDay>({
           />
           {dialog === 'paste' && (
             <>
-              <label className="flex min-h-11 items-center gap-2 text-xs text-text-muted">
-                <input type="checkbox" className="h-5 w-5" checked={jsonMode} onChange={(e) => setJsonMode(e.target.checked)} />
-                Advanced: paste lineup JSON
-              </label>
+              <Checkbox
+                className="text-xs text-text-muted"
+                label="Advanced: paste lineup JSON"
+                checked={jsonMode}
+                onChange={(e) => setJsonMode(e.target.checked)}
+              />
               <fieldset className="text-xs text-text-primary space-y-1">
                 <legend className="text-text-muted">When names are already listed</legend>
                 <label className="flex min-h-11 items-center gap-2">

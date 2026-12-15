@@ -9,6 +9,7 @@ import { useToast } from '../lib/toastContext';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import Checkbox from '../components/ui/Checkbox';
 import AuthLayout from '../components/auth/AuthLayout';
 import InviteBanner from '../components/auth/InviteBanner';
 import { readSignupRef } from '../hooks/useFestivalLoader';
@@ -189,31 +190,30 @@ function FinishForm({ payload, next }: { payload: ProviderSignupPayload; next?: 
           />
         </div>
 
-        <label className="my-2.5 flex min-h-11 cursor-pointer items-start gap-2 text-[length:var(--font-size-14)] text-[var(--color-text-secondary)]">
-          <input
-            type="checkbox"
-            id={FIELD_IDS.tosAccepted}
-            checked={tosAccepted}
-            onChange={(e) => {
-              setTosAccepted(e.target.checked);
-              clearError('tosAccepted');
-            }}
-            disabled={isLoading || expired}
-            aria-invalid={Boolean(errors.tosAccepted)}
-            aria-describedby={errors.tosAccepted ? 'authTos-error' : undefined}
-            className="auth-tos-checkbox mt-0.5 h-6 w-6 min-w-6 p-0"
-          />
-          <span>
-            I agree to the{' '}
-            <a href="/terms.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
-              Terms of Service
-            </a>{' '}
-            and{' '}
-            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
-              Privacy Policy
-            </a>
-          </span>
-        </label>
+        <Checkbox
+          id={FIELD_IDS.tosAccepted}
+          className="my-2.5 text-[length:var(--font-size-14)] text-[var(--color-text-secondary)]"
+          checked={tosAccepted}
+          onChange={(e) => {
+            setTosAccepted(e.target.checked);
+            clearError('tosAccepted');
+          }}
+          disabled={isLoading || expired}
+          aria-invalid={Boolean(errors.tosAccepted)}
+          aria-describedby={errors.tosAccepted ? 'authTos-error' : undefined}
+          label={
+            <>
+              I agree to the{' '}
+              <a href="/terms.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
+                Terms of Service
+              </a>{' '}
+              and{' '}
+              <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
+                Privacy Policy
+              </a>
+            </>
+          }
+        />
         {errors.tosAccepted && (
           <p id="authTos-error" role="alert" className="text-sm text-[var(--color-text-danger)] mb-3">
             {errors.tosAccepted}
