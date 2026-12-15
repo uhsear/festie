@@ -195,6 +195,24 @@ describe('RatePage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Artist B' })).toHaveFocus();
   });
 
+  it('goes back to the previous set, and shows no Back on the first set', async () => {
+    renderPage();
+    await screen.findByText('Artist A');
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByText('Artist B')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Artist A')).toBeInTheDocument();
+  });
+
+  it('moves focus to the finished heading when the queue ends', async () => {
+    renderPage();
+    await screen.findByText('Artist A');
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByRole('heading', { level: 1, name: "That's everything for now" })).toHaveFocus();
+  });
+
   it('next advances, and a festival that is not over links back to picks', async () => {
     mocks.unlocked = false;
     renderPage();

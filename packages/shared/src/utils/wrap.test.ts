@@ -126,6 +126,20 @@ describe('buildWrapCards', () => {
     expect(rows.map((r) => r.stageColor)).toEqual(['#ff00aa', undefined, undefined]);
   });
 
+  it('words the shared card like the page and keeps 0.0 hours off the poster', () => {
+    const noTimes = wrap({
+      stats: { totalRated: 2, avgRating: 5, stagesVisited: 0, daysAttended: 0, totalHours: 0 },
+      allRatings: [rated({ setId: 'r1', rating: 5 }), rated({ setId: 'r2', rating: 4 })],
+      topSets: [rated({ setId: 'r1', rating: 5 })],
+    });
+    const summary = buildWrapCards(noTimes).find((c) => c.kind === 'summary')!;
+    expect(summary.kicker).toBe('FESTIVAL WRAP');
+    expect(summary.headline).toBe('Your festival in numbers');
+    expect(summary.dominant).toEqual({ value: '2', label: 'sets rated' });
+    const oneHour = buildWrapCards(wrap({ planned: [planned({ setId: 'a' })] })).find((c) => c.kind === 'summary')!;
+    expect(oneHour.dominant).toEqual({ value: '1.0', label: 'hour of music' });
+  });
+
   it('returns [] when nothing is planned or rated', () => {
     expect(buildWrapCards(wrap())).toEqual([]);
   });
@@ -139,7 +153,7 @@ describe('buildWrapCards', () => {
       sub: '1 must-see · 1 day · 1 stage',
       rows: [{ primary: 'A', secondary: 'Main' }],
     });
-    expect(cards[1]!.headline).toBe('1.0 hours of music');
+    expect(cards[1]!.headline).toBe('1 hour of music');
     expect(cards[1]!.stats).toEqual([
       { label: 'Planned', value: '1' },
       { label: 'Rated', value: '0' },
@@ -159,7 +173,7 @@ describe('buildWrapCards', () => {
     );
     expect(cards[0]!.sub).toBe('0 must-sees · 1 day · 2 stages');
     const summary = cards.find((c) => c.kind === 'summary')!;
-    expect(summary.headline).toBe('2.0 hours of music');
+    expect(summary.headline).toBe('2 hours of music');
     expect(summary.stats).toContainEqual({ label: 'Stages', value: '1' });
   });
 
@@ -186,7 +200,7 @@ describe('buildWrapCards', () => {
     expect(cards.map((c) => c.kind)).toEqual(['top', 'summary']);
     expect(cards[0]).toMatchObject({ kicker: 'YOUR TOP SETS', headline: 'X', sub: '#1 of 3 sets you rated' });
     expect(cards[0]!.rows![1]).toEqual({ primary: 'Y', secondary: null, rating: 4, time: '8:00 PM' });
-    expect(cards[1]!.headline).toBe('3.0 hours of music');
+    expect(cards[1]!.headline).toBe('3 hours of music');
     expect(cards[1]!.rows).toHaveLength(2);
   });
 
@@ -375,7 +389,7 @@ describe('added caught sets (caughtExtra)', () => {
   it('emits the summary card for a wrap with only caughtExtra', () => {
     const cards = buildWrapCards(wrap({ caughtExtra: [extra({ setId: 'x' })] }));
     expect(cards).toHaveLength(1);
-    expect(cards[0]).toMatchObject({ kind: 'summary', headline: '2.0 hours of music' });
+    expect(cards[0]).toMatchObject({ kind: 'summary', headline: '2 hours of music' });
   });
 
   it('behaves as before when caughtExtra is undefined', () => {

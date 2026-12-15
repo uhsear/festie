@@ -68,6 +68,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   const [anyRated, setAnyRated] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const artistRef = useRef<HTMLHeadingElement>(null);
+  const doneRef = useRef<HTMLHeadingElement>(null);
   const userId = useAuthStore((s) => s.user?.id);
   const { toastError } = useToast();
   const { getStageColor } = useFestival();
@@ -87,6 +88,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
       if (timer.current) clearTimeout(timer.current);
       void qc.invalidateQueries({ queryKey: ['wrap', festivalId] });
       void qc.invalidateQueries({ queryKey: ['ratings', festivalId] });
+      void qc.invalidateQueries({ queryKey: ['crew-wrap'] });
     },
     [qc, festivalId],
   );
@@ -102,9 +104,15 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     setIndex((i) => i + 1);
   }, []);
 
-  // The rating buttons the user just pressed unmount on advance, so move focus to the new artist.
+  const back = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    setIndex((i) => Math.max(i - 1, 0));
+  }, []);
+
+  // The rating buttons the user just pressed unmount on advance, so move focus to the new artist,
+  // or to the heading of the finished view when the queue has ended.
   useEffect(() => {
-    if (index > 0) artistRef.current?.focus();
+    if (index > 0) (artistRef.current ?? doneRef.current)?.focus();
   }, [index]);
 
   const mark = useCallback(
@@ -178,7 +186,7 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     return (
       <div className="max-w-[480px] mx-auto w-full flex flex-col items-center gap-4 py-10 text-center">
         <CheckCircle2 className="w-10 h-10 text-accent-aqua" aria-hidden="true" />
-        <h1 className="text-xl font-bold text-text-primary">{anyRated ? 'All rated' : "That's everything for now"}</h1>
+        <h1 ref={doneRef} tabIndex={-1} className="text-xl font-bold text-text-primary focus:outline-none">{anyRated ? 'All rated' : "That's everything for now"}</h1>
         <p className="text-sm text-text-secondary">
           {anyRated ? 'Thanks. Your ratings go into your wrap.' : 'Rate any set from the full list whenever you like.'}
         </p>
@@ -246,7 +254,8 @@ function RateFlow({ festivalId }: { festivalId: string }) {
           />
         </div>
         {seenId === set.setId && (
-          <div className="mt-4">
+          // Capture phase: a click that clears the rating must cancel the pending advance before it fires.
+          <div className="mt-4" onClickCapture={() => timer.current && clearTimeout(timer.current)}>
             <RatingButtons
               key={set.setId}
               setId={set.setId}
@@ -261,7 +270,12 @@ function RateFlow({ festivalId }: { festivalId: string }) {
           </div>
         )}
       </div>
-      <div className="mt-4 flex justify-center">
+      <div className="mt-4 flex justify-center gap-2">
+        {index > 0 && (
+          <Button type="button" variant="ghost" onClick={back} className="border-border">
+            Back
+          </Button>
+        )}
         <Button type="button" variant="ghost" onClick={advance} className="border-border">
           Skip
         </Button>

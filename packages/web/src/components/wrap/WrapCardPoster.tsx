@@ -54,7 +54,17 @@ export default function WrapCardPoster({ card, festivalName, byline }: Props) {
 
       {card.quote && (
         <div>
-          <div style={{ fontSize: font.quote, fontStyle: 'italic', lineHeight: 1.25 }}>
+          <div
+            style={{
+              fontSize: font.quote,
+              fontStyle: 'italic',
+              lineHeight: 1.25,
+              display: '-webkit-box',
+              WebkitBoxOrient: 'vertical',
+              WebkitLineClamp: 9,
+              overflow: 'hidden',
+            }}
+          >
             {'“'}
             {card.quote.text}
             {'”'}

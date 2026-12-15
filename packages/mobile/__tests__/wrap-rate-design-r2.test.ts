@@ -6,14 +6,14 @@ describe('wrap and rate design sweep round 2 source guards', () => {
   const rate = read('app/rate.tsx');
 
   it('crew wrap shows the skeleton, not the error state, before its first fetch starts', () => {
-    expect(wrap).toContain('if (loading || (!wrap && !error))');
+    expect(wrap).toContain('if (!wrap && !error)');
   });
 
   it('crew wrap leaves out results it does not have and tells an empty crew what to do', () => {
     expect(wrap).not.toContain('Rate more sets together');
     expect(wrap).not.toContain('No expenses yet');
     expect(wrap).toContain('Invite a crewmate to see your Crew Wrap');
-    expect(wrap).toContain('Your crew wrap is still empty');
+    expect(wrap).toContain('${COPY.wrap.crewName} is still empty');
   });
 
   it('personal hero comes from the shared util and the handle row needs a username', () => {

@@ -15,7 +15,7 @@ describe('wrap and rate design sweep round 3 source guards', () => {
   });
 
   it('copy avoids "favourite" and the bare "loved it" count', () => {
-    expect(wrap).not.toContain('favourite');
+    expect(wrap).not.toMatch(/favourite/i);
     expect(wrap).toContain('of you loved it');
   });
 
