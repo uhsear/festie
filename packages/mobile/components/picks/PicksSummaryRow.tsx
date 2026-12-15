@@ -88,6 +88,7 @@ export default function PicksSummaryRow({
       label={COPY.planLists.reminders}
       count={reminderItems.length}
       icon="notifications-outline"
+      unit="sets"
       active={activePlanList === 'reminders'}
       onPress={() => togglePlanList('reminders')}
     />
@@ -97,6 +98,7 @@ export default function PicksSummaryRow({
       label={COPY.planLists.notes}
       count={noteItems.length}
       icon="document-text-outline"
+      unit="sets"
       active={activePlanList === 'notes'}
       onPress={() => togglePlanList('notes')}
     />

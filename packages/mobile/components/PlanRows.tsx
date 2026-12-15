@@ -17,7 +17,7 @@ export function WalkRow({ minutes, fromStage }: { minutes: number; fromStage: st
   return (
     <View style={styles.walkRow} accessible accessibilityLabel={label}>
       <Ionicons name="footsteps-outline" size={t.iconSize.xs} color={t.colors.text.muted} />
-      <Text style={styles.mutedText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
+      <Text style={styles.mutedText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {label}
       </Text>
     </View>
@@ -49,7 +49,7 @@ export function MeetRow({ label, location, timeLabel }: { label: string; locatio
         <Text style={styles.rowTitle} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={styles.mutedText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1}>
+        <Text style={styles.mutedText} maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={3}>
           {[timeLabel, location].filter(Boolean).join(' · ')}
         </Text>
       </View>

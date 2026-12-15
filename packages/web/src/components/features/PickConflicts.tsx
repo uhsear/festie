@@ -172,7 +172,7 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
               {group.picks.map((pick) => {
                 const isKeep = pick.set.id === group.recommendedKeepId;
                 const dn = artistDisplayName(pick.set, b2bSeparator);
-                const stageName = getStageName(pick.set.stageId) || pick.set.stageName || 'Stage';
+                const stageName = getStageName(pick.set.stageId) || pick.set.stageName || '';
                 const stageColor = getStageColor(pick.set.stageId);
                 const chip = PRIORITY_CHIP[pick.priority];
                 const startLabel = pick.set.startTime ? formatTime(pick.set.startTime) : 'TBA';
@@ -213,7 +213,7 @@ export default function PickConflicts({ groups: groupsProp }: { groups?: Conflic
                     <div data-testid="clash-row-time" className="-mt-1 flex flex-nowrap items-center gap-x-2 text-xs text-text-muted">
                       <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span className="shrink-0 tabular-nums whitespace-nowrap">{timeRange}</span>
-                      <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} className="min-w-0" />
+                      {stageName && <StageBadge variant="pick" stageName={stageName} stageColor={stageColor} className="min-w-0" />}
                     </div>
 
                     <div data-testid="clash-row-badges" className="mt-1 flex flex-wrap items-center gap-1">

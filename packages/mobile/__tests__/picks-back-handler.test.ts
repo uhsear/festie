@@ -6,7 +6,7 @@ describe('picks hardware Back', () => {
   it('closes search, bulk bar, plan list then My day, else falls through', () => {
     const src = read('app/(tabs)/picks.tsx');
     const block = src.slice(src.indexOf("addEventListener('hardwareBackPress'"));
-    const order = ['if (searchOpen)', 'if (bulkOpen)', 'if (planList)', 'if (myDayMode)', 'return false;'].map((m) => block.indexOf(m));
+    const order = ['if (searchOpen)', 'if (bulkOpen)', 'if (activePlanList)', 'if (myDayMode)', 'return false;'].map((m) => block.indexOf(m));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(src).toContain('useFocusEffect(');

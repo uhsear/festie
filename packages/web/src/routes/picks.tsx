@@ -395,8 +395,8 @@ function PicksViewInner() {
         inputMode="search"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Filter picks"
-        aria-label="Filter my picks"
+        placeholder="Search artist or stage"
+        aria-label={view === 'reminders' ? 'Search reminders' : view === 'notes' ? 'Search notes' : 'Filter my picks'}
         className="w-full min-h-11 rounded-full border border-border-input bg-bg-card pl-9 pr-11 text-sm max-sm:text-base"
       />
       {search && (

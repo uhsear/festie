@@ -602,13 +602,13 @@ describe('PicksView', () => {
     it('searches the notes list by artist', () => {
       withNotes();
       expect(screen.getByTestId('plan-notes-list')).toHaveTextContent('notes:2');
-      fireEvent.change(screen.getByRole('textbox', { name: 'Filter my picks' }), { target: { value: 'justice' } });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Search notes' }), { target: { value: 'justice' } });
       expect(screen.getByTestId('plan-notes-list')).toHaveTextContent('notes:1');
     });
 
     it('explains a search that matches no note', () => {
       withNotes();
-      fireEvent.change(screen.getByRole('textbox', { name: 'Filter my picks' }), { target: { value: 'zzz' } });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Search notes' }), { target: { value: 'zzz' } });
       expect(screen.queryByTestId('plan-notes-list')).toBeNull();
       expect(screen.getByText('Nothing matches “zzz”.')).toBeInTheDocument();
     });
@@ -620,7 +620,7 @@ describe('PicksView', () => {
       });
       render(<PicksView />);
       fireEvent.click(screen.getByRole('tab', { name: /^Notes/ }));
-      expect(screen.queryByRole('textbox', { name: 'Filter my picks' })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Search notes' })).toBeNull();
     });
   });
 
