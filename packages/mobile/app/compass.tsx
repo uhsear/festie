@@ -140,6 +140,14 @@ export default function CompassScreen() {
     if (x != null) chipScrollRef.current?.scrollTo({ x: Math.max(0, x - spacing[4]), animated: false });
   };
   useEffect(scrollToSelected, [selectedKey, showChips]);
+  // Overflow cue: a chevron at the right edge while more chips sit past it.
+  const [chipMore, setChipMore] = useState(false);
+  const chipDims = useRef({ x: 0, content: 0, view: 0 });
+  const updateChipMore = (patch: Partial<typeof chipDims.current>) => {
+    chipDims.current = { ...chipDims.current, ...patch };
+    const { x, content, view } = chipDims.current;
+    setChipMore(content - (x + view) > 4);
+  };
   const pick = (c: CompassTarget) => {
     // Only the chip's selected state changes, so say where the compass points now.
     void AccessibilityInfo.announceForAccessibility(COMPASS_COPY.pointingTo(c.label));
@@ -159,7 +167,17 @@ export default function CompassScreen() {
         {showChips ? (
           <View style={styles.chipBlock}>
             <Text style={styles.chipHeading} maxFontSizeMultiplier={MAX_FONT_SCALE}>{FIND_FRIEND_COPY.pointTo}</Text>
-            <ScrollView ref={chipScrollRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            <View>
+            <ScrollView
+              ref={chipScrollRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipRow}
+              scrollEventThrottle={32}
+              onScroll={(e) => updateChipMore({ x: e.nativeEvent.contentOffset.x })}
+              onLayout={(e) => updateChipMore({ view: e.nativeEvent.layout.width })}
+              onContentSizeChange={(w) => updateChipMore({ content: w })}
+            >
               {targets.map((c) => {
                 const selected = c.key === selectedKey;
                 return (
@@ -193,6 +211,12 @@ export default function CompassScreen() {
                 );
               })}
             </ScrollView>
+            {chipMore ? (
+              <View style={styles.chipMore} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                <Ionicons name="chevron-forward" size={iconSize.md} color={t.colors.text.secondary} />
+              </View>
+            ) : null}
+            </View>
           </View>
         ) : null}
         {target ? (
@@ -245,6 +269,15 @@ const useStyles = makeStyles((t) => ({
   },
   chipRow: {
     gap: t.spacing[2],
+  },
+  chipMore: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    paddingLeft: t.spacing[2],
+    backgroundColor: t.colors.bg.primary,
   },
   chip: {
     flexDirection: 'row',
