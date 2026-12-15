@@ -55,12 +55,35 @@ function ToastCard({ toast, reduceMotion, passive = false }: { toast: Toast; red
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only: announce and buzz once when the toast appears
   }, []);
 
-  // The root Toaster owns the timer (a modal host only mirrors it). Never paused: an undo toast must not outlive its delete timer.
+  // The root Toaster owns the timer (a modal host only mirrors it). An undo toast must not outlive its
+  // delete timer, so only a plain toast is lengthened, and only for a screen-reader user who needs time
+  // to move focus to it (WCAG 2.2.1).
+  const hasUndo = !!toast.onUndo;
   useEffect(() => {
     if (passive) return;
-    const id = setTimeout(() => dismissToast(toast.id), toast.durationMs);
-    return () => clearTimeout(id);
-  }, [toast.id, toast.durationMs, dismissToast, passive]);
+    let id: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    const start = (ms: number) => {
+      if (!cancelled) id = setTimeout(() => dismissToast(toast.id), ms);
+    };
+    if (hasUndo) {
+      start(toast.durationMs);
+    } else {
+      void (async () => {
+        try {
+          if (!(await AccessibilityInfo.isScreenReaderEnabled())) return start(toast.durationMs);
+          const recommended = (await AccessibilityInfo.getRecommendedTimeoutMillis?.(toast.durationMs)) ?? 0;
+          start(Math.max(toast.durationMs * 2, recommended));
+        } catch {
+          start(toast.durationMs);
+        }
+      })();
+    }
+    return () => {
+      cancelled = true;
+      if (id) clearTimeout(id);
+    };
+  }, [toast.id, toast.durationMs, dismissToast, passive, hasUndo]);
 
   const { onUndo } = toast;
   return (
@@ -87,7 +110,7 @@ function ToastCard({ toast, reduceMotion, passive = false }: { toast: Toast; red
           }}
           style={styles.undo}
           accessibilityRole="button"
-          accessibilityLabel="Undo"
+          accessibilityLabel={`Undo: ${toast.message}`}
         >
           <Text style={styles.undoText}>Undo</Text>
         </Pressable>

@@ -94,7 +94,7 @@ describe('Toast', () => {
     });
     const user = userEvent.setup();
     render(<Toast />);
-    await user.click(screen.getByLabelText('Close'));
+    await user.click(screen.getByLabelText(/^Dismiss: /));
     expect(removeMock).toHaveBeenCalledWith('toast-1');
   });
 
@@ -159,18 +159,32 @@ describe('Toast', () => {
 
   it('is not itself a live region, so only the provider regions announce', () => {
     setupMockToast([{ id: '1', message: 'Saved!', type: 'success' }]);
-    const { container } = render(<Toast />);
-    expect(container.querySelector('[aria-live]')).toBeNull();
+    render(<Toast />);
+    const region = screen.getByRole('region', { name: 'Notifications' });
+    expect(region.querySelector('[aria-live]')).toBeNull();
     // The landmark region is not a live role.
-    expect(container.querySelector('[role]:not([role="region"])')).toBeNull();
-    expect(container.firstElementChild).toHaveAttribute('role', 'region');
-    expect(container.firstElementChild).not.toHaveAttribute('aria-live');
+    expect(region.querySelector('[role]:not([role="region"])')).toBeNull();
+    expect(region).not.toHaveAttribute('aria-live');
+  });
+
+  it('renders no landmark while there are no toasts', () => {
+    setupMockToast([]);
+    render(<Toast />);
+    expect(screen.queryByRole('region', { name: 'Notifications' })).toBeNull();
+  });
+
+  it('portals the stack to body, outside the app root, and gives it an opaque surface', () => {
+    setupMockToast([{ id: '1', message: 'Hello', type: 'success' }]);
+    const { container } = render(<Toast />);
+    expect(container).not.toContainElement(screen.getByText('Hello'));
+    expect(screen.getByRole('region', { name: 'Notifications' }).parentElement).toBe(document.body);
+    expect(screen.getByText('Hello').closest('[class*="rounded-xl"]')?.className).toContain('bg-bg-secondary');
   });
 
   it('hides the close icon from assistive tech and drops the solid-white hover', () => {
     setupMockToast([{ id: '1', message: 'Hi', type: 'info' }]);
     render(<Toast />);
-    const close = screen.getByLabelText('Close');
+    const close = screen.getByLabelText('Dismiss: Hi');
     expect(close.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(close.className).not.toContain('bg-opacity');
   });
@@ -178,7 +192,7 @@ describe('Toast', () => {
   it('colours error text with the danger token', () => {
     setupMockToast([{ id: '1', message: 'Failed', type: 'error' }]);
     render(<Toast />);
-    expect(screen.getByText('Failed').closest('.glass')?.className).toContain('text-[var(--color-text-danger)]');
+    expect(screen.getByText('Failed').closest('[class*="rounded-xl"]')?.className).toContain('text-[var(--color-text-danger)]');
   });
 });
 

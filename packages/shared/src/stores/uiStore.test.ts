@@ -190,6 +190,14 @@ describe('uiStore', () => {
       expect(useUIStore.getState().toasts.map((t) => t.message)).toEqual(['B', 'C', 'D']);
     });
 
+    it('lengthens the default duration for a long message, capped at 10 s', () => {
+      useUIStore.getState().showToast('x'.repeat(100), { kind: 'success' });
+      useUIStore.getState().showToast('x'.repeat(500), { kind: 'error' });
+      const [a, b] = useUIStore.getState().toasts;
+      expect(a!.durationMs).toBe(7500);
+      expect(b!.durationMs).toBe(10000);
+    });
+
     it('honors kind and durationMs options', () => {
       useUIStore.getState().showToast('Saved', { kind: 'success', durationMs: 1000 });
       const t = useUIStore.getState().toasts[0]!;

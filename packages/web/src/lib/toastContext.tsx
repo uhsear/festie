@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { onSignedOutNotice } from '@festie/shared/services';
@@ -175,12 +176,17 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="toast-live-polite">
-        {announcement.polite}
-      </div>
-      <div className="sr-only" role="alert" aria-live="assertive" aria-atomic="true" data-testid="toast-live-assertive">
-        {announcement.assertive}
-      </div>
+      {createPortal(
+        <>
+          <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="toast-live-polite">
+            {announcement.polite}
+          </div>
+          <div className="sr-only" role="alert" aria-live="assertive" aria-atomic="true" data-testid="toast-live-assertive">
+            {announcement.assertive}
+          </div>
+        </>,
+        document.body,
+      )}
     </ToastContext.Provider>
   );
 }
