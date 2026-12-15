@@ -170,7 +170,7 @@ export default function MeetingPointForm({
             type="button"
             aria-label="Clear captured location"
             onClick={() => onCoordsChange(null)}
-            className="ml-0.5 -my-2 -mr-2 inline-flex min-h-11 min-w-11 items-center justify-center hover:text-accent-coral"
+            className="ml-0.5 -my-2 -mr-2 inline-flex min-h-11 min-w-11 items-center justify-center hover:text-text-primary"
           >
             <X className="w-4 h-4" />
           </button>

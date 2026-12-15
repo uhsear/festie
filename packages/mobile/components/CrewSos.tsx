@@ -25,10 +25,10 @@ import {
   Modal,
   Alert,
   ActivityIndicator,
-  AccessibilityInfo,
-  Platform,
+  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SosEntry } from '@festie/shared/types';
 import { clearCrewSos, sosErrorMessage } from '@festie/shared/services';
 import { useLiveLocationStore } from '@festie/shared/stores';
@@ -52,6 +52,7 @@ function sosTargetFor(sos: SosEntry): MeetingPointTarget | null {
 
 export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
   const t = useTokens();
+  const insets = useSafeAreaInsets();
   const styles = useStyles();
   const haptics = useHaptics();
 
@@ -108,15 +109,7 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
     }
     if (sawNew) {
       haptics.heavy();
-      // A haptic is not an announcement. accessibilityRole="alert" alone
-      // announces nothing on either platform; the banner carries
-      // accessibilityLiveRegion="assertive" for TalkBack (Android-only in RN),
-      // and iOS needs this explicit VoiceOver announcement. Fired off the same
-      // buzzedRef bookkeeping as the haptic, so it speaks ONCE per new SOS and
-      // never on a re-render. iOS-only so Android doesn't double-speak.
-      if (Platform.OS === 'ios') {
-        AccessibilityInfo.announceForAccessibility(`${sawNew.username} raised an SOS`);
-      }
+      // Haptic only. The root SosBanner owns the spoken announcement, so a new SOS is read once.
     }
   }, [sosList, currentUserId, haptics]);
 
@@ -170,13 +163,7 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
     const clearing = clearingId === sos.userId;
     // Banner View is not `accessible`: an accessible container would merge its buttons into one VoiceOver element.
     return (
-      <View
-        key={`${sos.userId}|${sos.raisedAt}`}
-        style={styles.banner}
-        // Android (TalkBack) only — RN ignores it on iOS, which is covered by the
-        // announceForAccessibility call in the new-SOS effect above.
-        accessibilityLiveRegion="assertive"
-      >
+      <View key={`${sos.userId}|${sos.raisedAt}`} style={styles.banner}>
         <View style={styles.bannerHead}>
           <Ionicons name="alert-circle" size={t.iconSize.md} color={t.colors.accent.coral} />
           <Text style={styles.bannerTitle} accessibilityRole="alert">{isMine ? 'You raised an SOS' : `${sos.username} raised an SOS`}</Text>
@@ -211,12 +198,11 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel={isMine ? "I'm safe, clear my SOS" : `Mark ${sos.username}'s SOS resolved`}
+            accessibilityState={{ disabled: clearing, busy: clearing }}
           >
-            {clearing ? (
-              <ActivityIndicator size="small" color={t.colors.accent.aqua} />
-            ) : (
-              <Text style={styles.bannerButtonOutlineText}>{isMine ? "I'm safe" : 'Mark resolved'}</Text>
-            )}
+            {clearing ? <ActivityIndicator size="small" color={t.colors.accent.aqua} /> : null}
+            {/* Trailing space: Android clips the last glyph of a content-sized label. */}
+            <Text style={styles.bannerButtonOutlineText}>{isMine ? "I'm safe " : 'Mark resolved '}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -242,8 +228,10 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
         animationType="slide"
         onRequestClose={() => setNavUserId(null)}
         presentationStyle="pageSheet"
+        statusBarTranslucent
+        navigationBarTranslucent
       >
-        <View style={styles.modal} accessibilityViewIsModal>
+        <View style={[styles.modal, { paddingTop: insets.top, paddingBottom: insets.bottom }]} accessibilityViewIsModal>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle} numberOfLines={1}>
               Walk toward {navEntry?.username}
@@ -258,13 +246,15 @@ export default function CrewSos({ crewId, currentUserId }: CrewSosProps) {
               <Ionicons name="close" size={t.iconSize.lg} color={t.colors.text.primary} />
             </TouchableOpacity>
           </View>
-          {navTarget && navEntry ? (
-            <MeetingPointCompass
-              target={navTarget}
-              note={FIND_FRIEND_COPY.sosNote(navEntry.username)}
-              subNote={sosWhen([navEntry])}
-            />
-          ) : null}
+          <ScrollView contentContainerStyle={styles.modalBody}>
+            {navTarget && navEntry ? (
+              <MeetingPointCompass
+                target={navTarget}
+                note={FIND_FRIEND_COPY.sosNote(navEntry.username)}
+                subNote={sosWhen([navEntry])}
+              />
+            ) : null}
+          </ScrollView>
         </View>
       </Modal>
     </View>
@@ -341,6 +331,9 @@ const useStyles = makeStyles((t) => ({
   modal: {
     flex: 1,
     backgroundColor: t.colors.bg.primary,
+  },
+  modalBody: {
+    flexGrow: 1,
   },
   modalHeader: {
     flexDirection: 'row',

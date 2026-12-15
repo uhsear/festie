@@ -304,6 +304,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                         id={`packing-primary-${item.id}`}
                         variant="secondary"
                         onClick={() => patchItem(item.id, { claimed: true })}
+                        aria-label={`I'll bring it: ${item.label}`}
                         disabled={busy}
                         className="min-h-11"
                       >
@@ -316,6 +317,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                           id={`packing-primary-${item.id}`}
                           variant="secondary"
                           aria-pressed={claim.packed}
+                          aria-label={`Packed: ${item.label}`}
                           onClick={() => patchItem(item.id, { packed: !claim.packed })}
                           disabled={busy}
                           className="min-h-11"
@@ -325,6 +327,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                         <Button
                           variant="ghost"
                           onClick={() => patchItem(item.id, { claimed: false })}
+                          aria-label={`Not bringing it: ${item.label}`}
                           disabled={busy}
                           className="min-h-11"
                         >
@@ -337,6 +340,7 @@ export default function PackingTab({ crewId, currentUserId, isOwner }: Props) {
                         id={`packing-primary-${item.id}`}
                         variant="ghost"
                         onClick={() => patchItem(item.id, { claimed: false })}
+                        aria-label={`Remove claim: ${item.label}`}
                         disabled={busy}
                         className="min-h-11"
                       >

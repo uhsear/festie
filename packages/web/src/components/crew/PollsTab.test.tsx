@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
 import PollsTab from './PollsTab';
@@ -51,6 +52,18 @@ const offlineError = () =>
 const serverError = () => Object.assign(new Error('upstream exploded'), { name: 'ApiClientError', status: 503 });
 const OFFLINE_COPY = "You're offline. Check your connection and try again.";
 const SERVER_COPY = 'Something went wrong on our side. Try again in a minute.';
+
+describe('PollsTab offline cold open', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it('shows an offline state, not "No polls yet", when the query is paused', () => {
+    onlineManager.setOnline(false);
+    renderTab();
+    expect(screen.getByText("You're offline")).toBeInTheDocument();
+    expect(screen.queryByText('No polls yet')).not.toBeInTheDocument();
+    expect(apiGet).not.toHaveBeenCalled();
+  });
+});
 
 describe('PollsTab load failure', () => {
   it('renders one loading status while polls load', () => {

@@ -148,6 +148,8 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
     data: points = [],
     error,
     isLoading,
+    isPending,
+    fetchStatus,
     isError,
     refetch,
   } = useQuery({ ...meetingPointsQuery(crewId), enabled: !!crewId });
@@ -386,10 +388,29 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
 
   if (isLoading) {
     return (
-      <SkeletonGroup className="space-y-2">
-        <Skeleton variant="card" />
-        <Skeleton variant="card" />
-      </SkeletonGroup>
+      <div className="space-y-3">
+        {/* Same rule as the error branch: a slow list never hides SOS. */}
+        <LiveLocationControls crewId={crewId} currentUserId={currentUserId} />
+        <div className="h-px bg-border" />
+        <SkeletonGroup className="space-y-2">
+          <Skeleton variant="card" />
+          <Skeleton variant="card" />
+        </SkeletonGroup>
+      </div>
+    );
+  }
+  if (isPending && fetchStatus === 'paused') {
+    return (
+      <div className="space-y-3">
+        <LiveLocationControls crewId={crewId} currentUserId={currentUserId} />
+        <div className="h-px bg-border" />
+        <EmptyState
+          illustration="offline"
+          title="You're offline"
+          description="Meeting points load once you're back online."
+          cta={{ label: 'Retry', onClick: () => refetch() }}
+        />
+      </div>
     );
   }
   if (isError && points.length === 0) {
@@ -480,7 +501,6 @@ export default function MeetingPointsTab({ crewId, currentUserId, focusSosUserId
         <>
         <Button
           variant="secondary"
-          aria-pressed={placing}
           onClick={() => setPlacing((v) => !v)}
           className="w-full min-h-11 text-accent-aqua hover:text-text-primary"
         >
