@@ -5,8 +5,7 @@ import { read } from './read-source';
 const SCRIM_FILES = [
   'components/SheetShell.tsx',
   'components/DialogShell.tsx',
-  'app/(auth)/register.tsx',
-  'app/(auth)/complete-signup.tsx',
+  'components/DobTermsFields.tsx',
 ];
 
 describe('scrim token', () => {

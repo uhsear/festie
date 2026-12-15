@@ -8,12 +8,12 @@ describe('R3 auth screens (source-level guards)', () => {
 
   it('complete-signup dismisses the keyboard, uses next, and focuses DOB and Terms errors', () => {
     const src = read('app/(auth)/complete-signup.tsx');
-    expect(src).toContain('Keyboard.dismiss()');
+    expect(read('components/DobTermsFields.tsx')).toContain('Keyboard.dismiss()');
     expect(src).toContain('returnKeyType="next"');
-    expect(src).toContain('styles.dobPressableError');
+    expect(read('components/DobTermsFields.tsx')).toContain('styles.dobPressableError');
     expect(src).toContain('focusControl(');
     expect(src).toContain('inputReadOnly');
-    expect(src.indexOf('{formError ? (')).toBeGreaterThan(src.indexOf('styles.tosRow'));
+    expect(src.indexOf('{formError ? (')).toBeGreaterThan(src.indexOf('<DobTermsFields'));
   });
 
   it('register email input turns autocorrect off', () => {

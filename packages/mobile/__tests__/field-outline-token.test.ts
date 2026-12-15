@@ -4,8 +4,7 @@ import { read } from './read-source';
 
 const FIELD_STYLES: Record<string, string[]> = {
   'components/TextField.tsx': ['input', 'row'],
-  'app/(auth)/register.tsx': ['dobPressable'],
-  'app/(auth)/complete-signup.tsx': ['dobPressable'],
+  'components/DobTermsFields.tsx': ['dobPressable'],
   'components/admin/AdminFields.tsx': ['input'],
   'components/picks/styles.ts': ['searchRow'],
   'app/admin/artists.tsx': ['search'],

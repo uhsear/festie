@@ -45,8 +45,10 @@ describe('r6 auth', () => {
   it('register scrolls to a DOB or Terms error', () => {
     const src = norm('app/(auth)/register.tsx');
     expect(src).toContain('scrollRef.current?.scrollTo');
-    expect(src).toContain('rowY.current.dob = e.nativeEvent.layout.y');
-    expect(src).toContain('rowY.current.tos = e.nativeEvent.layout.y');
+    expect(src).toContain('rowY.current[row] = y;');
+    const fields = norm('components/DobTermsFields.tsx');
+    expect(fields).toContain("onRowLayout('dob', e.nativeEvent.layout.y)");
+    expect(fields).toContain("onRowLayout('tos', e.nativeEvent.layout.y)");
   });
 
   it('visible labels are contained in accessible names', () => {
@@ -55,7 +57,7 @@ describe('r6 auth', () => {
   });
 
   it('Terms and Privacy open from the same helper in separate 44pt links', () => {
-    for (const p of ['app/(auth)/register.tsx', 'app/(auth)/complete-signup.tsx']) {
+    for (const p of ['components/DobTermsFields.tsx']) {
       const src = norm(p);
       expect(src).toContain('openPage(GUEST_LEGAL_COPY.termsPath)');
       expect(src).toContain('openPage(GUEST_LEGAL_COPY.privacyPath)');
@@ -66,10 +68,19 @@ describe('r6 auth', () => {
   });
 
   it('the iOS picker keeps Done off until a date is picked', () => {
-    for (const p of ['app/(auth)/register.tsx', 'app/(auth)/complete-signup.tsx']) {
+    for (const p of ['components/DobTermsFields.tsx']) {
       const src = norm(p);
       expect(src).toContain('disabled={!dob}');
       expect(src).toContain('AUTH_COPY.pickDate');
+    }
+  });
+
+  it('register and complete-signup share one DOB and Terms component', () => {
+    for (const p of ['app/(auth)/register.tsx', 'app/(auth)/complete-signup.tsx']) {
+      const src = norm(p);
+      expect(src).toContain('<DobTermsFields');
+      expect(src).not.toContain('DateTimePicker');
+      expect(src).not.toContain('tosCheckbox');
     }
   });
 
