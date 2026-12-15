@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, RefreshControl, Linking } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  ARTIST_REVIEW_KIND_LABEL,
   approveArtistReview,
   artistReviewApproveBody,
   fetchArtistReview,
@@ -27,7 +28,6 @@ import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
  */
 
 const PAGE_SIZE = 25;
-const KIND_LABEL = { link: 'Link', merge: 'Merge', rename: 'Rename' } as const;
 
 type Pending = { kind: 'approve'; item: ArtistReviewItem; candidateIndex: number; url?: string } | { kind: 'reject'; item: ArtistReviewItem };
 
@@ -66,6 +66,9 @@ export default function AdminArtistReviewScreen() {
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  // A page change keeps the list mounted, so scroll position and focus stay; only the first load shows the full-screen spinner.
+  const [paging, setPaging] = useState(false);
+  const loadedOnce = useRef(false);
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState<Record<string, number>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -98,9 +101,14 @@ export default function AdminArtistReviewScreen() {
       return;
     }
     let cancelled = false;
-    setLoading(true);
+    if (loadedOnce.current) setPaging(true);
+    else setLoading(true);
     load().finally(() => {
-      if (!cancelled) setLoading(false);
+      loadedOnce.current = true;
+      if (!cancelled) {
+        setLoading(false);
+        setPaging(false);
+      }
     });
     return () => {
       cancelled = true;
@@ -215,6 +223,7 @@ export default function AdminArtistReviewScreen() {
                 </TouchableOpacity>
               </View>
             ) : null}
+            {paging ? <Text style={styles.emptyHint} accessibilityRole="progressbar" accessibilityLabel="Loading the page">Loading…</Text> : null}
             {notice ? (
               <Text
                 style={[styles.noticeText, notice.error ? styles.noticeError : null]}
@@ -232,8 +241,8 @@ export default function AdminArtistReviewScreen() {
             <View style={styles.toolbar}>
               <TouchableOpacity
                 onPress={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                disabled={offset === 0 || busy}
-                style={[styles.secondaryBtn, offset === 0 || busy ? styles.btnDisabled : null]}
+                disabled={offset === 0 || busy || paging}
+                style={[styles.secondaryBtn, offset === 0 || busy || paging ? styles.btnDisabled : null]}
                 accessibilityRole="button"
                 accessibilityLabel="Previous page"
               >
@@ -242,8 +251,8 @@ export default function AdminArtistReviewScreen() {
               <Text style={styles.emptyHint}>{`${offset + 1} to ${offset + items.length} of ${total}`}</Text>
               <TouchableOpacity
                 onPress={() => setOffset(offset + PAGE_SIZE)}
-                disabled={offset + items.length >= total || busy}
-                style={[styles.secondaryBtn, offset + items.length >= total || busy ? styles.btnDisabled : null]}
+                disabled={offset + items.length >= total || busy || paging}
+                style={[styles.secondaryBtn, offset + items.length >= total || busy || paging ? styles.btnDisabled : null]}
                 accessibilityRole="button"
                 accessibilityLabel="Next page"
               >
@@ -261,7 +270,7 @@ export default function AdminArtistReviewScreen() {
           return (
             <View style={styles.card}>
               <Text style={styles.setName}>{item.artistName}</Text>
-              <Text style={styles.stageName}>{`${KIND_LABEL[item.kind]} · ${item.festival || 'Any festival'}`}</Text>
+              <Text style={styles.stageName}>{`${ARTIST_REVIEW_KIND_LABEL[item.kind]} · ${item.festival || 'Any festival'}`}</Text>
               {item.kind !== 'link' && item.proposed.to ? <Text style={styles.stageName}>{`${item.proposed.from} to ${item.proposed.to}`}</Text> : null}
               {item.note ? <Text style={styles.stageName}>{item.note}</Text> : null}
               {item.merge ? <Text style={styles.stageName}>{`Merges ${item.merge.loserName} into ${item.merge.survivorName}`}</Text> : null}
@@ -271,7 +280,7 @@ export default function AdminArtistReviewScreen() {
                 </Text>
               ) : null}
 
-              {item.candidates.length === 0 ? <Text style={styles.emptyHint}>No candidate. Type a link to approve one.</Text> : null}
+              {item.candidates.length === 0 && needsLink ? <Text style={styles.emptyHint}>No candidate. Type a link to approve one.</Text> : null}
               {item.candidates.map((candidate, i) => (
                 <View key={`${candidate.spotifyUrl}-${i}`} style={styles.candidate}>
                   {needsLink ? (

@@ -6,6 +6,14 @@ import { pluralize } from './format';
 
 export type LineupImportRowStatus = 'new' | 'changed' | 'unchanged' | 'error';
 
+/** Preview-row status wording, shared by web and mobile. */
+export const LINEUP_STATUS_LABEL: Record<LineupImportRowStatus, string> = {
+  new: 'New',
+  changed: 'Will change',
+  unchanged: 'Unchanged',
+  error: 'Error',
+};
+
 export interface LineupImportRow {
   row: number;
   /** An exported set_id: the server matches it before artist and day. */

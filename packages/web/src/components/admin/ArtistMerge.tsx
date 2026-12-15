@@ -35,6 +35,7 @@ type Field = MergeField;
 
 const SEARCH_DELAY_MS = 300;
 const appearances = (use: ArtistUse) => use.counts.sets + use.counts.lineupEntries;
+const optionRow = 'flex items-center gap-2 min-h-11 px-2 rounded-xl border border-glass-border text-sm text-text-primary';
 
 /**
  * Admin, web only: merge two artists. The editor picks the other artist, which one survives (default:
@@ -169,11 +170,11 @@ export default function ArtistMerge({ artist, suggested = [], onMerged, onStale,
       {other && uses && winner && loser && loserUse && (
         <div className="space-y-3">
           <fieldset className="space-y-1">
-            <legend className="text-xs text-text-muted">Which artist stays?</legend>
+            <legend className="text-sm text-text-muted">Which artist stays?</legend>
             {(['this', 'other'] as const).map((side) => {
               const row = side === 'this' ? artist : other;
               return (
-                <label key={side} className="flex items-center gap-2 text-sm text-text-primary">
+                <label key={side} className={optionRow}>
                   <input type="radio" name="merge-survivor" checked={survivor === side} onChange={() => setSurvivor(side)} />
                   <span>
                     {artistTitle(row)} <span className="text-text-muted">({appearances(uses[side])} appearances)</span>
@@ -187,9 +188,9 @@ export default function ArtistMerge({ artist, suggested = [], onMerged, onStale,
             const picked = choice[option.field] ?? survivor;
             return (
               <fieldset key={option.field} className="space-y-1">
-                <legend className="text-xs text-text-muted">{option.label}</legend>
+                <legend className="text-sm text-text-muted">{option.label}</legend>
                 {(['this', 'other'] as const).map((side) => (
-                  <label key={side} className="flex items-center gap-2 text-sm text-text-primary break-all">
+                  <label key={side} className={`${optionRow} break-all`}>
                     <input
                       type="radio"
                       name={`merge-${option.field}`}

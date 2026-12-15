@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('./api', () => ({ api }));
 
-import { approveArtistReview, artistReviewApproveBody, describeBatchIssue, fetchArtistReview, importArtistReview, parseArtistReviewBatch, rejectArtistReview } from './adminArtistReview';
+import { ARTIST_REVIEW_KIND_LABEL, approveArtistReview, artistReviewApproveBody, describeBatchIssue, fetchArtistReview, importArtistReview, parseArtistReviewBatch, rejectArtistReview } from './adminArtistReview';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -68,5 +68,11 @@ describe('artistReviewApproveBody', () => {
 
   it('drops a missing candidate and keeps a typed link', () => {
     expect(artistReviewApproveBody({ ...(base as object), kind: 'link' } as never, { candidateIndex: 4, url: 'https://x.test' })).toEqual({ url: 'https://x.test' });
+  });
+});
+
+describe('ARTIST_REVIEW_KIND_LABEL', () => {
+  it('words every kind', () => {
+    expect(ARTIST_REVIEW_KIND_LABEL).toEqual({ link: 'Link', merge: 'Merge', rename: 'Rename' });
   });
 });

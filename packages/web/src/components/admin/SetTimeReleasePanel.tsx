@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { rowButton } from './adminFestivalStyles';
 import { timeReleaseApi } from '@festie/shared/services/timeReleases';
 import {
   TIME_RELEASE_HELP,
@@ -28,8 +29,7 @@ interface Props {
   onLoaded?: (panel: TimeReleasePanelData | null) => void;
 }
 
-const rowButton =
-  'px-3 py-1.5 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 disabled:opacity-50 transition-colors text-sm font-medium';
+const releaseButton = `${rowButton} disabled:opacity-50`;
 
 /**
  * "Send set-times alert", one festival date at a time. A save, an import and a publish never send it:
@@ -135,7 +135,7 @@ export default function SetTimeReleasePanel({ festivalId, refreshKey = 0, onLoad
               >
                 <span className="text-sm text-text-primary">{timeReleaseRowText(row, nowMs)}</span>
                 {canPress && (
-                  <button type="button" className={rowButton} disabled={busy} onClick={() => open(row, state === 'stuck')}>
+                  <button type="button" className={releaseButton} disabled={busy} onClick={() => open(row, state === 'stuck')}>
                     {state === 'stuck' ? 'Retry' : 'Send alert'}
                   </button>
                 )}

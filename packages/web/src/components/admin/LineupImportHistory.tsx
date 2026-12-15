@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { rowButton } from './adminFestivalStyles';
 import { pluralize } from '@festie/shared/utils/format';
 import { lineupImportApi } from '@festie/shared/services/lineupImport';
 import type { FestivalScope } from '@festie/shared/services/festivalAdmin';
@@ -32,8 +33,7 @@ interface Props {
 
 const KEPT_REASON = { picked: 'picked by someone', edited: 'edited since the import' } as const;
 
-const buttonClass =
-  'px-3 py-1.5 rounded-md bg-accent-aqua/20 text-accent-aqua hover:bg-accent-aqua/30 disabled:opacity-50 transition-colors text-sm font-medium';
+const buttonClass = `${rowButton} disabled:opacity-50`;
 
 export default function LineupImportHistory({ festivalId, festivalName, refreshKey = 0, releases = null, scope = 'admin', canAnnounce = false }: Props) {
   const organizer = scope === 'manage';

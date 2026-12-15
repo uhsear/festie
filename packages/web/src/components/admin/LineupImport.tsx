@@ -14,6 +14,7 @@ import {
   toImportRows,
   withArtistChoice,
   updateOffBanner,
+  LINEUP_STATUS_LABEL,
   type LineupColumnMapping,
   type LineupImportCommitResult,
   type LineupImportField,
@@ -30,7 +31,7 @@ import SetTimeReleasePanel from './SetTimeReleasePanel';
 import LineupImportMap from './LineupImportMap';
 import LineupImportResult from './LineupImportResult';
 import LineupImportSource from './LineupImportSource';
-import { downloadText, inputClass, primaryButton, secondaryButton, slug } from './lineupImportShared';
+import { checkboxLabel, downloadText, inputClass, primaryButton, secondaryButton, slug } from './lineupImportShared';
 
 interface LineupImportProps {
   festivalId: string;
@@ -43,8 +44,6 @@ interface LineupImportProps {
 }
 
 type Step = 'source' | 'map' | 'preview' | 'result';
-
-const STATUS_LABEL = { new: 'New', changed: 'Will change', unchanged: 'Unchanged', error: 'Error' } as const;
 
 // Below md each row stacks as a card: the data-label shows the column name the hidden header would give.
 const cell = 'block md:table-cell px-3 py-1 md:py-2 before:content-[attr(data-label)":_"] before:text-text-muted md:before:content-none';
@@ -376,7 +375,7 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
           </div>
         )}
         <div className="space-y-2">
-          <label className="flex items-center gap-2 text-sm text-text-primary">
+          <label className={checkboxLabel}>
             <input
               type="checkbox"
               checked={updateExisting}
@@ -391,7 +390,7 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
           <p className="text-xs text-text-muted">
             Sets match by artist and day. When this is off, matching sets stay as they are.
           </p>
-          <label className="flex items-center gap-2 text-sm text-text-primary">
+          <label className={checkboxLabel}>
             <input
               type="checkbox"
               checked={createMissing}
@@ -403,7 +402,7 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
             />
             Create new stages and days
           </label>
-          <label className="flex items-center gap-2 text-sm text-text-primary">
+          <label className={checkboxLabel}>
             <input
               type="checkbox"
               checked={moveDays}
@@ -438,6 +437,11 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
             <option key={s} value={s} />
           ))}
         </datalist>
+        {loading && (
+          <p role="status" className="text-sm text-text-muted">
+            Checking the rows…
+          </p>
+        )}
         <div className="bg-bg-card/60 border border-glass-border rounded-xl overflow-x-auto">
           <table className="block md:table w-full text-sm">
             <caption className="sr-only">Lineup import preview</caption>
@@ -462,7 +466,7 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
                   {g.rows.map((r) => (
                     <tr key={`${g.key}-${r.row}`} className={`block md:table-row align-top ${r.status === 'error' ? 'bg-accent-coral/10' : ''}`}>
                       <td className={cell} data-label="Row">{r.row}</td>
-                      <td className={cell} data-label="Status">{STATUS_LABEL[r.status]}</td>
+                      <td className={cell} data-label="Status">{LINEUP_STATUS_LABEL[r.status]}</td>
                       <td className={cell} data-label="Artists">{r.artists.join(' b2b ') || '—'}</td>
                       <td className={cell} data-label="Day">{r.dayLabel ?? (r.target === 'announced' ? 'Announced' : '—')}</td>
                       <td className={cell} data-label="Stage">{r.stageName ?? '—'}</td>
@@ -539,6 +543,7 @@ export default function LineupImport({ festivalId, festivalName, onDone, scope =
             onExport={() => void handleExport()}
             onNext={handleNext}
             onCheckList={handleCheckList}
+            loading={loading}
             organizer={scope === 'manage'}
           />
         )}

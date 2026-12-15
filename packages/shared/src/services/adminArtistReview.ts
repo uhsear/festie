@@ -4,6 +4,9 @@ import { api } from './api';
 // proposals that an admin approves one by one.
 
 type ArtistReviewKind = 'link' | 'merge' | 'rename';
+
+/** Kind wording, shared by web and mobile. */
+export const ARTIST_REVIEW_KIND_LABEL: Record<ArtistReviewKind, string> = { link: 'Link', merge: 'Merge', rename: 'Rename' };
 type ArtistReviewStatus = 'pending' | 'approved' | 'rejected';
 type ArtistReviewConfidence = 'high' | 'medium' | 'low';
 
