@@ -155,7 +155,7 @@ describe('buildSchedulePushes', () => {
     );
     assert.equal(pushes.length, 1);
     assert.equal(pushes[0]!.title, '2 of your picks changed');
-    assert.equal(pushes[0]!.body, 'Coachella: tap to see the new times. A and B.');
+    assert.equal(pushes[0]!.body, 'Coachella: open to see the new times. A and B.');
     assert.equal(pushes[0]!.setId, undefined);
   });
 
@@ -167,7 +167,7 @@ describe('buildSchedulePushes', () => {
       new Map(ids.map((id) => [id, ['u1']])),
     );
     assert.equal(pushes[0]!.title, '5 of your picks changed');
-    assert.equal(pushes[0]!.body, 'Coachella: tap to see the new times. A, B and 3 more.');
+    assert.equal(pushes[0]!.body, 'Coachella: open to see the new times. A, B and 3 more.');
   });
 
   it('sends one message per picker and skips sets nobody picked', () => {
@@ -264,7 +264,7 @@ describe('buildSchedulePushes shift form', () => {
     ];
     const [push] = buildSchedulePushes('Coachella', changes, allTo('u1', changes));
     assert.equal(push!.title, 'Sahara: 3 of your picks moved 30 min later');
-    assert.equal(push!.body, 'Coachella: tap to see the new times. A, B and 1 more.');
+    assert.equal(push!.body, 'Coachella: open to see the new times. A, B and 1 more.');
     assert.equal(push!.setId, undefined);
   });
 

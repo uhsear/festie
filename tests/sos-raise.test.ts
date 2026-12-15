@@ -152,7 +152,7 @@ describe('createSosRaiser.raise', () => {
     assert.deepEqual(sends.map((s) => s.userId), ['m1', 'm2']);
     assert.equal(sends[0].type, 'crew_sos');
     assert.equal(sends[0].title, 'Rae raised an SOS');
-    assert.equal(sends[0].body, 'Tap to get directions to their last location.');
+    assert.equal(sends[0].body, 'Open for directions to their last location.');
     assert.equal(sends[0].threadId, 'sos-c1');
     assert.deepEqual(sends[0].data, {
       crewId: 'c1',
@@ -172,7 +172,7 @@ describe('createSosRaiser.raise', () => {
     const b = setup();
     await b.raiser.raise(input);
     await flush();
-    assert.equal(b.sends[0].body, 'Tap to see their SOS.');
+    assert.equal(b.sends[0].body, 'Open to see their SOS.');
   });
 
   it('logs a warning, not a failure, when the push fan-out rejects', async () => {

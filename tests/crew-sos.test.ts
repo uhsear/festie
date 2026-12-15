@@ -283,14 +283,14 @@ describe('routes/crew-sos.ts — POST /:crewId/sos', () => {
 
     await request(app).post('/crew-1/sos').send({ position: VALID_POSITION });
     await new Promise((r) => setImmediate(r));
-    assert.equal((sendFn.mock.calls as any[])[0].arguments[0].body, 'Tap to get directions to their last location.');
+    assert.equal((sendFn.mock.calls as any[])[0].arguments[0].body, 'Open for directions to their last location.');
 
     (SOS_RAISE_LIMIT as any)._reset();
     passGap();
     sendFn.mock.resetCalls();
     await request(app).post('/crew-1/sos').send({});
     await new Promise((r) => setImmediate(r));
-    assert.equal((sendFn.mock.calls as any[])[0].arguments[0].body, 'Tap to see their SOS.');
+    assert.equal((sendFn.mock.calls as any[])[0].arguments[0].body, 'Open to see their SOS.');
   });
 
   test('a missed check-in push is titled as a missed check-in, not a pressed SOS', async () => {
@@ -309,11 +309,11 @@ describe('routes/crew-sos.ts — POST /:crewId/sos', () => {
     await new Promise((r) => setImmediate(r));
     let push = (sendFn.mock.calls as any[])[0].arguments[0];
     assert.equal(push.title, 'maya missed their check-in');
-    assert.equal(push.body, 'Tap to see their last location.');
+    assert.equal(push.body, 'Open to see their last location.');
     await raiser.raise(base);
     await new Promise((r) => setImmediate(r));
     push = (sendFn.mock.calls as any[])[1].arguments[0];
-    assert.equal(push.body, 'Tap to see where they are.');
+    assert.equal(push.body, 'Open to see where they are.');
   });
 
   test('stores the raise payload in the per-crew raiser hash with a 1h expiry', async () => {

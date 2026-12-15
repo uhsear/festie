@@ -164,11 +164,16 @@ export async function ensureAndroidChannels(): Promise<void> {
     description: 'New lineups, days and set times, plus wrap and rating nudges.',
     importance: Notifications.AndroidImportance.DEFAULT,
   });
+  await Notifications.setNotificationChannelAsync('announcements', {
+    name: 'Festival announcements',
+    description: 'Announcements from the festival organizers.',
+    importance: Notifications.AndroidImportance.HIGH,
+  });
   // Fallback for pushes without a mapped channel. Kept because older
   // scheduled notifications may still carry channelId 'updates'.
   await Notifications.setNotificationChannelAsync('updates', {
-    name: 'Festival announcements',
-    description: 'Announcements from Festie about your festival.',
+    name: 'Other updates',
+    description: 'Anything Festie sends that has no channel of its own.',
     importance: Notifications.AndroidImportance.HIGH,
   });
 }

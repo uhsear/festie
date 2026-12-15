@@ -126,8 +126,8 @@ export function createSosRaiser({ stores, redis, emitter, notificationService, l
           type: 'crew_sos',
           title: missed ? `${username} missed their check-in` : `${username} raised an SOS`,
           body: missed
-            ? position ? 'Tap to see their last location.' : 'Tap to see where they are.'
-            : message || (position ? 'Tap to get directions to their last location.' : 'Tap to see their SOS.'),
+            ? position ? 'Open to see their last location.' : 'Open to see where they are.'
+            : message || (position ? 'Open for directions to their last location.' : 'Open to see their SOS.'),
           data,
           threadId: `sos-${crewId}`,
         }),
