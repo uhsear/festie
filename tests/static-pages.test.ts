@@ -96,7 +96,7 @@ describe('tab titles', () => {
     it(`${file} title uses the middle-dot separator`, () => {
       const html = read(file);
       assert.match(html, /<title>[^<\u2014-]+ \u00b7 [^<\u2014-]+<\/title>/);
-      for (const [, title] of html.matchAll(/property="og:title" content="([^"]*)"/g)) assert.match(title, / \u00b7 /);
+      for (const [, title] of html.matchAll(/property="og:title" content="([^"]*)"/g)) assert.match(title ?? '', / \u00b7 /);
     });
   }
 
