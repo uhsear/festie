@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from './AppPressable';
 import type { FestivalSet } from '@festie/shared/types';
 import { artistDisplayName, formatTime } from '@festie/shared/utils';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -32,7 +33,7 @@ export default function OtherDayMatches({ groups, days, getStageName, b2bSeparat
               const stage = getStageName(set.stageId) || 'Unknown';
               const time = set.startTime ? formatTime(set.startTime) : 'TBA';
               return (
-                <TouchableOpacity
+                <AppPressable
                   key={set.id}
                   style={styles.row}
                   onPress={() => onSelectDay(group.dayIndex)}
@@ -45,7 +46,7 @@ export default function OtherDayMatches({ groups, days, getStageName, b2bSeparat
                     <ArtistNameRuns set={set} separator={b2bSeparator} />
                     {` · ${stage} · ${time}`}
                   </Text>
-                </TouchableOpacity>
+                </AppPressable>
               );
             })}
           </View>

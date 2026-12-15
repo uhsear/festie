@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
+import AppPressable from './AppPressable';
 import { COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, MAX_FONT_SCALE, type Tokens } from '../hooks/useTokens';
 
@@ -16,7 +17,7 @@ export default function ScheduleResultsRow({ summary, onClearAll, hPad }: Props)
       <Text style={styles.resultsText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         {summary}
       </Text>
-      <TouchableOpacity
+      <AppPressable
         onPress={onClearAll}
         hitSlop={14}
         accessibilityRole="button"
@@ -25,7 +26,7 @@ export default function ScheduleResultsRow({ summary, onClearAll, hPad }: Props)
         <Text style={styles.clearAllText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {COPY.schedule.clearAll}
         </Text>
-      </TouchableOpacity>
+      </AppPressable>
     </View>
   );
 }
