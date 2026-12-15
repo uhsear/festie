@@ -137,6 +137,7 @@ function baseHub(over: Record<string, unknown> = {}) {
     howWeDid: [],
     mix: [],
     whereabouts: [],
+    whereaboutsMore: 0,
     openPolls: [],
     myPicks: {},
     ...over,
@@ -442,5 +443,33 @@ describe('CrewPlanView', () => {
     expect(screen.getByText('+1 more')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Vote'));
     expect(navigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'plan' } });
+  });
+
+  it('says how many sharing members the Where everyone is card leaves out', () => {
+    hubState.whereabouts = [{ userId: 'u1', name: 'Ari', statusLabel: "I'm here", live: null, sos: false }];
+    hubState.whereaboutsMore = 2;
+    render(<CrewPlanView />);
+    expect(screen.getByText('+2 more. Open Find to see everyone.')).toBeInTheDocument();
+  });
+
+  it('moves focus from Add to Added, and back to Add after Undo', () => {
+    const { rerender } = render(<CrewPlanView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Disclosure to my picks' }));
+    hubState.myPicks = { s1: 'must' };
+    rerender(<CrewPlanView />);
+    expect(screen.getByRole('status', { name: 'Disclosure added to my picks' })).toHaveFocus();
+
+    (toastUndo.mock.calls[0] as unknown as [string, () => void])[1]();
+    hubState.myPicks = {};
+    rerender(<CrewPlanView />);
+    expect(screen.getByRole('button', { name: 'Add Disclosure to my picks' })).toHaveFocus();
+  });
+
+  it('offers no meeting point or Home Base prompts once the festival is over', () => {
+    Object.assign(hubState, baseHub({ isPast: true, upNext: [], meetingPoint: null, crew: { ...baseCrew(), homeBaseLocation: null, homeBaseTime: null } }));
+    render(<CrewPlanView />);
+    expect(screen.queryByText('Add meeting point')).not.toBeInTheDocument();
+    expect(screen.queryByText('Set Home Base')).not.toBeInTheDocument();
+    expect(screen.getAllByText('None set')).toHaveLength(2);
   });
 });

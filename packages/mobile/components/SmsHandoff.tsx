@@ -125,7 +125,7 @@ export default function SmsHandoff() {
         icon="send"
         onPress={openComposer}
         disabled={available == null}
-        accessibilityLabel="Open the SMS composer prefilled with the meeting point"
+        accessibilityHint="Opens the SMS composer prefilled with the meeting point"
       />
 
       {status ? (

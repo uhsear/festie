@@ -7,13 +7,13 @@ const read = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
 describe('design sweep r5: plan share, scan, link, SMS and crew plan', () => {
   it('scan shows the switch-festival failure in the mismatch view', () => {
     const src = read('components/PlanQRScan.tsx');
-    expect(src).toMatch(/This plan is for \$\{snapshot\.festivalName\}\.[^`]*\$\{notice/);
+    expect(src).toMatch(/These picks are for \$\{snapshot\.festivalName\}\.[^`]*\$\{notice/);
   });
 
   it('scan pluralises the header, handles an empty plan, lifts the torch and links to picks', () => {
     const src = read('components/PlanQRScan.tsx');
     expect(src).toContain("preview.total === 1 ? 'set' : 'sets'");
-    expect(src).toContain('No picks in this plan');
+    expect(src).toContain('No picks in this code');
     expect(src).toContain('styles.torchWrap, { bottom: bottomPad }');
     expect(src).toContain("router.navigate('/(tabs)/picks')");
   });

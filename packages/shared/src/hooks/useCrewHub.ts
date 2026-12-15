@@ -33,10 +33,15 @@ interface CrewHub {
   upNext: Array<{ startMs: number; startTime: string; groups: SlotGroup[] }>;
   howWeDid: CrewMixEntry[];
   mix: CrewMixEntry[];
+  /** The first WHEREABOUTS_SHOWN members who share a status, SOS first. */
   whereabouts: CrewWhereabout[];
+  /** Sharing members the list leaves out, so the card can say so. */
+  whereaboutsMore: number;
   openPolls: CrewPoll[];
   myPicks: Record<string, Priority>;
 }
+
+const WHEREABOUTS_SHOWN = 3;
 
 const EMPTY_PICKS: Record<string, Priority> = {};
 
@@ -89,6 +94,7 @@ export function useCrewHub(nowMs: number): CrewHub {
       : buildSlots(sets, days, crewProfiles, nowMs, CREW_PLAN_SLOTS, timeZone)
           .filter((slot) => slot.picks.length > 0)
           .map((slot) => ({ startMs: slot.startMs, startTime: slot.startTime, groups: groupSlotPicks(slot.picks) }));
+    const sharing = whereabouts.filter((w) => w.sos || w.live || w.statusLabel);
     const attending = (profile: Profile, dayIndex: number) => isAttending(daysIndex, profile.userId, dayIndex);
     return {
       crew,
@@ -100,7 +106,8 @@ export function useCrewHub(nowMs: number): CrewHub {
       upNext,
       howWeDid: isPast ? buildCrewMix({ sets, days, profiles: crewProfiles, timeZone, limit: 5, isAttending: attending }) : [],
       mix: isPast ? [] : buildCrewMix({ sets, days, profiles: crewProfiles, nowMs, timeZone, limit: 3, isAttending: attending }),
-      whereabouts: whereabouts.filter((w) => w.sos || w.live || w.statusLabel).slice(0, 3),
+      whereabouts: sharing.slice(0, WHEREABOUTS_SHOWN),
+      whereaboutsMore: Math.max(0, sharing.length - WHEREABOUTS_SHOWN),
       openPolls: polls
         .filter((p) => !p.closed)
         .sort((a, b) => b.created_at.localeCompare(a.created_at)),

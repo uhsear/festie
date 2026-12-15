@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { ExternalLink } from 'lucide-react';
 import { api, isApiClientError } from '@festie/shared/services';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import { COPY, PRIORITY_LABELS, planBLine, signInTo } from '@festie/shared/constants';
@@ -9,6 +10,7 @@ import {
   artistDisplayName,
   byStartTime,
   decodePlanSnapshot,
+  formatDayChip,
   formatTime,
   fromPickPriority,
   previewPlanImport,
@@ -75,6 +77,14 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
   useEffect(() => {
     if (added > 0) addedRef.current?.focus();
   }, [added]);
+  // Switch and Try again unmount when the load starts, so focus moves to the loading status that replaces them.
+  const loadingRef = useRef<HTMLParagraphElement>(null);
+  const focusLoading = useRef(false);
+  useEffect(() => {
+    if (!focusLoading.current || !isLoading) return;
+    focusLoading.current = false;
+    loadingRef.current?.focus();
+  }, [isLoading]);
 
   const preview = useMemo(
     () =>
@@ -92,13 +102,13 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
     try {
       const count = await applyPlanImport(preview, (ids, priority) => useFestivalStore.getState().bulkSavePicks(ids, priority));
       setAdded(count);
-      toastUndo(`Added ${count} ${count === 1 ? 'pick' : 'picks'} to your plan.`, () => {
+      toastUndo(`Added ${count} ${count === 1 ? 'pick' : 'picks'} to your picks.`, () => {
         void useFestivalStore
           .getState()
           .restorePicks(preview.previous)
           .then(() => {
             setAdded(0);
-            toast('Undone. Your plan is back to how it was.', 'success');
+            toast('Undone. Your picks are back to how they were.', 'success');
           })
           .catch((err: unknown) => toastError(err, "Couldn't undo. Try again."));
       });
@@ -113,7 +123,7 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
   if (!user) {
     body = (
       <>
-        <p className="text-[length:var(--font-size-14)] text-text-primary">{signInTo('add these picks to your plan')}</p>
+        <p className="text-[length:var(--font-size-14)] text-text-primary">{signInTo('add these picks')}</p>
         <div className="flex gap-2 flex-wrap">
           <Link to="/login" search={{ next: '/p' }} className={PRIMARY}>
             {COPY.auth.signIn}
@@ -135,11 +145,13 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
           className={`${PRIMARY} aria-disabled:opacity-50`}
           onClick={() => {
             if (switching) return;
+            focusLoading.current = true;
             setSwitching(true);
             void (async () => {
               try {
                 await useFestivalStore.getState().selectFestival(snapshot.festivalId);
               } finally {
+                focusLoading.current = false;
                 setSwitching(false);
               }
             })();
@@ -151,15 +163,22 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
     );
   } else if (isLoading) {
     body = (
-      <p role="status" className="text-[length:var(--font-size-14)] text-text-secondary">
-        Loading your plan…
+      <p ref={loadingRef} tabIndex={-1} role="status" className="text-[length:var(--font-size-14)] text-text-secondary outline-none">
+        Loading your picks…
       </p>
     );
   } else if (!currentProfile && loadFailed) {
     body = (
       <>
-        <p className="text-[length:var(--font-size-14)] text-text-primary">Couldn&apos;t load your plan. Check your connection, then try again.</p>
-        <button type="button" className={PRIMARY} onClick={() => void useFestivalStore.getState().selectFestival(snapshot.festivalId)}>
+        <p className="text-[length:var(--font-size-14)] text-text-primary">Couldn&apos;t load your picks. Check your connection, then try again.</p>
+        <button
+          type="button"
+          className={PRIMARY}
+          onClick={() => {
+            focusLoading.current = true;
+            void useFestivalStore.getState().selectFestival(snapshot.festivalId);
+          }}
+        >
           Try again
         </button>
       </>
@@ -179,7 +198,7 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
     body = (
       <>
         <p ref={addedRef} tabIndex={-1} role="status" className="text-[length:var(--font-size-14)] text-text-primary outline-none">
-          {`Added ${added} ${added === 1 ? 'pick' : 'picks'} to your plan.`}
+          {`Added ${added} ${added === 1 ? 'pick' : 'picks'} to your picks.`}
         </p>
         <Link to="/picks" className={PRIMARY}>
           View my picks
@@ -189,23 +208,27 @@ function ImportPlan({ snapshot }: { snapshot: PlanSnapshot }) {
   } else if (preview.toAdd.length === 0) {
     body = (
       <p className="text-[length:var(--font-size-14)] text-text-primary">
-        {snapshot.picks.length === 0 ? 'This plan has no picks yet.' : 'You already have all of these picks.'}
+        {snapshot.picks.length === 0
+          ? snapshot.meetingPoint
+            ? 'This code has a meeting point and no picks.'
+            : 'This code has no picks yet.'
+          : 'You already have all of these picks.'}
       </p>
     );
   } else {
     body = (
       <>
-        <p className="text-[length:var(--font-size-12)] text-text-secondary">
+        <p className="type-label text-text-secondary">
           Nothing changes until you tap Add. A pick you already rated higher stays as it is.
         </p>
         <button type="button" aria-disabled={busy} aria-busy={busy} onClick={add} className={`${PRIMARY} aria-disabled:opacity-50`}>
-          {busy ? 'Adding…' : `Add ${preview.toAdd.length} to my plan`}
+          {busy ? 'Adding…' : `Add ${preview.toAdd.length} to my picks`}
         </button>
       </>
     );
   }
   return (
-    <section aria-label="Add to my plan" className="flex flex-col gap-2 items-start">
+    <section aria-label="Add to my picks" className="flex flex-col gap-2 items-start">
       {body}
     </section>
   );
@@ -242,6 +265,13 @@ export default function PlanSnapshotPage() {
 
 const COLLAPSE_AFTER_DAYS = 2;
 
+/** A day's own label, else 'Friday, Jul 10' from its date; never a raw ISO date. */
+function dayLabel(day: Pick<FestivalDay, 'date' | 'label'>): string {
+  if (day.label) return day.label;
+  const chip = formatDayChip(day);
+  return chip.date ? `${chip.label}, ${chip.date}` : chip.label;
+}
+
 function DayGroup({ group }: { group: { label: string; rows: Row[] } }) {
   const headingId = useId();
   return (
@@ -255,7 +285,7 @@ function DayGroup({ group }: { group: { label: string; rows: Row[] } }) {
             <span className="text-text-primary font-semibold">
               <ArtistNameButton name={r.artist} />
             </span>
-            <span className="text-[length:var(--font-size-12)] text-text-secondary">
+            <span className="type-label text-text-secondary">
               {[r.time, r.stage, r.priority].filter(Boolean).join(' · ')}
             </span>
           </li>
@@ -316,7 +346,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
           priority: PRIORITY_LABELS[fromPickPriority(priorityBySetId.get(set.id)!)],
         }));
       found += rows.length;
-      if (rows.length > 0) dayGroups.push({ label: day.label || day.date, rows });
+      if (rows.length > 0) dayGroups.push({ label: dayLabel(day), rows });
     }
     return { groups: dayGroups, missing: snapshot.picks.length - found };
   }, [snapshot, festival]);
@@ -328,9 +358,9 @@ function PlanSnapshotView({ hash }: { hash: string }) {
 
   const festivalName = festival?.name ?? snapshot?.festivalName;
   useEffect(() => {
-    if (festivalName) document.title = `${festivalName} plan · Festie`;
-    else if (!snapshot) document.title = "Plan code can't be read · Festie";
-    else document.title = 'Shared plan · Festie';
+    if (festivalName) document.title = `${festivalName} picks · Festie`;
+    else if (!snapshot) document.title = "Code can't be read · Festie";
+    else document.title = 'Shared picks · Festie';
   }, [festivalName, snapshot]);
 
   if (!snapshot) {
@@ -339,13 +369,13 @@ function PlanSnapshotView({ hash }: { hash: string }) {
         <EmptyState
           illustration="emptyList"
           headingLevel={1}
-          title="This plan code can't be read"
+          title="This code can't be read"
           description="Ask your friend to show the QR again."
           className="py-12"
         />
         <div className="flex justify-center">
           <Link to="/" className={PRIMARY}>
-            Plan your own picks
+            Start your own picks
           </Link>
         </div>
       </div>
@@ -367,9 +397,11 @@ function PlanSnapshotView({ hash }: { hash: string }) {
       <header>
         <h1 className="type-heading text-text-primary">{festival?.name ?? snapshot.festivalName}</h1>
         <p className="text-[length:var(--font-size-14)] text-text-secondary">
-          {state === 'loading' || state === 'gone'
+          {state === 'loading' || state === 'gone' || (count === 0 && !mp)
             ? "A friend's picks"
-            : `A friend's picks · ${count} ${count === 1 ? 'set' : 'sets'}`}
+            : count === 0
+              ? "A friend's meeting point"
+              : `A friend's picks · ${count} ${count === 1 ? 'set' : 'sets'}`}
         </p>
       </header>
 
@@ -382,6 +414,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
             className="inline-flex min-h-11 min-w-0 items-center break-words underline"
           >
             Meet at {mp.label}
+            <ExternalLink className="ml-1.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="sr-only">, opens in a new tab</span>
           </a>
         </p>
@@ -427,7 +460,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
             This festival is no longer available.
           </p>
           <Link to="/" className={PRIMARY}>
-            Plan your own picks
+            Start your own picks
           </Link>
         </div>
       )}
@@ -450,7 +483,7 @@ function PlanSnapshotView({ hash }: { hash: string }) {
       )}
 
       {missing > 0 && (
-        <p className="text-[length:var(--font-size-12)] text-text-secondary">
+        <p className="type-label text-text-secondary">
           {missing} {missing === 1 ? 'pick is' : 'picks are'} no longer in the lineup.
         </p>
       )}
@@ -458,10 +491,10 @@ function PlanSnapshotView({ hash }: { hash: string }) {
       <div className="flex flex-col gap-2 pt-2">
         {state !== 'gone' && (
           <Link to="/" className={PRIMARY}>
-            Plan your own picks
+            Start your own picks
           </Link>
         )}
-        <p className="text-[length:var(--font-size-12)] text-text-secondary">
+        <p className="type-label text-text-secondary">
           Have Festie? Open {COPY.picks.share} › Scan QR and scan the code instead.
         </p>
       </div>

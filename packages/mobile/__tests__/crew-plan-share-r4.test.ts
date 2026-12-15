@@ -15,7 +15,7 @@ describe('design sweep r4: plan share, scan, link, SMS and crew plan', () => {
 
   it('scan puts the Add button before the pick list, uses aqua icons and stacks name over time', () => {
     const src = read('components/PlanQRScan.tsx');
-    expect(src.indexOf('Add ${n} to my plan')).toBeLessThan(src.indexOf('styles.summaryCard'));
+    expect(src.indexOf('Add ${n} to my picks')).toBeLessThan(src.indexOf('styles.summaryCard'));
     expect(src).not.toContain('accent.coral');
     expect(src).toContain('summaryCol');
     expect(src).toContain('LoadingState');

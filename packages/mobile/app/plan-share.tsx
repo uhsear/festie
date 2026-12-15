@@ -48,7 +48,7 @@ export default function PlanShareScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: COPY.picks.share, headerShown: true }} />
+      <Stack.Screen options={{ title: tab === 'link' ? COPY.picks.share : COPY.picks.shareOffline, headerShown: true }} />
 
       {/* Wraps onto a second row at 390pt or large text, so no tab is ever off-screen. */}
       <View style={styles.tabBar} accessibilityRole="tablist">

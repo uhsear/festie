@@ -108,6 +108,19 @@ describe('useCrewHub', () => {
     expect(result.current.mix.find((e) => e.set.id === 's3')).toMatchObject({ count: 2, total: 2 });
   });
 
+  it('caps whereabouts at 3 and counts the sharing members it leaves out', () => {
+    const nowMs = setup('2026-09-04T12:00:00');
+    const members = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'].map((userId) => ({ userId, name: userId }));
+    useCrewStore.setState({ crewMembers: members } as never);
+    const peers = Object.fromEntries(
+      ['u2', 'u3', 'u4', 'u5', 'u6'].map((id) => [id, { userId: id, serverAt: new Date(nowMs).toISOString() }]),
+    );
+    useLiveLocationStore.setState({ peers } as never);
+    const { result } = renderHook(() => useCrewHub(nowMs));
+    expect(result.current.whereabouts).toHaveLength(3);
+    expect(result.current.whereaboutsMore).toBe(2);
+  });
+
   it('loads polls once per crew id', () => {
     const nowMs = setup('2026-08-01T12:00:00');
     const { rerender } = renderHook(({ n }) => useCrewHub(n), { initialProps: { n: nowMs } });

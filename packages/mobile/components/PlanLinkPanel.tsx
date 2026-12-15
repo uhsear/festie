@@ -12,6 +12,7 @@ import { setReturnTo } from '../lib/returnTo';
 import { useTokens, makeStyles, typeStyle } from '../hooks/useTokens';
 import { useListBottomInset } from '../hooks/useListBottomInset';
 import Button from './Button';
+import LoadingState from './LoadingState';
 import EmptyState from './EmptyState';
 
 const NO_PROFILE = 'Pick a set at this festival first, then share your picks.';
@@ -57,7 +58,7 @@ export default function PlanLinkPanel() {
     return (
       <EmptyState
         icon="qr-code-outline"
-        title="No plan to share yet"
+        title="No picks to share yet"
         message="Open a festival and add a few picks, then come back to share them."
       />
     );
@@ -99,9 +100,7 @@ export default function PlanLinkPanel() {
       </Text>
 
       {view.status === 'loading' ? (
-        <Text style={styles.muted} accessibilityLiveRegion="polite">
-          Getting your link…
-        </Text>
+        <LoadingState label="Getting your link…" />
       ) : null}
       {view.status === 'error' && view.message === NO_PROFILE ? (
         <>
@@ -128,7 +127,7 @@ export default function PlanLinkPanel() {
             {view.url}
           </Text>
           <Button
-            label="Share"
+            label="Share link"
             icon="share-outline"
             onPress={() =>
               void Share.share(nativeSharePayload(picksShareText(festival.name), view.url, Platform.OS === 'ios')).catch(() =>
@@ -136,7 +135,7 @@ export default function PlanLinkPanel() {
               )
             }
           />
-          <Button label="Open" icon="open-outline" variant="secondary" onPress={() => void Linking.openURL(view.url)} />
+          <Button label="Open link" icon="open-outline" variant="secondary" onPress={() => void Linking.openURL(view.url)} />
         </>
       ) : null}
 

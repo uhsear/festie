@@ -3,15 +3,16 @@ import { render, screen } from '@testing-library/react';
 import CrewPlanSkeleton from './CrewPlanSkeleton';
 
 describe('CrewPlanSkeleton', () => {
-  it('announces loading as a status with sr-only text', () => {
+  it('announces loading once, as a busy status group', () => {
     render(<CrewPlanSkeleton />);
-    expect(screen.getByRole('status', { name: 'Loading crew plan' })).toHaveAttribute('aria-live', 'polite');
-    expect(screen.getByText('Loading crew plan…')).toBeInTheDocument();
+    const status = screen.getByRole('status', { name: 'Loading' });
+    expect(status).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
-  it('has aria-busy and the loading label', () => {
+  it('has the page heading the loaded view has', () => {
     render(<CrewPlanSkeleton />);
-    expect(screen.getByLabelText('Loading crew plan')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('heading', { level: 1, name: 'Crew plan' })).toBeInTheDocument();
   });
 
   it('renders 4 list rows', () => {
