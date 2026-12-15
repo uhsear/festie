@@ -60,7 +60,13 @@ function AccountPageInner() {
   // tech raises focusin, not wheel/keys).
   const hasUser = !!user;
   useEffect(() => {
-    const targetId = decodeURIComponent(window.location.hash.slice(1));
+    const rawHash = window.location.hash.slice(1);
+    let targetId = rawHash;
+    try {
+      targetId = decodeURIComponent(rawHash);
+    } catch {
+      // A malformed escape such as #%E0%A4%A keeps the raw hash; no element matches it, so nothing is pinned.
+    }
     if (!hasUser || !targetId) return;
     const pin = () => document.getElementById(targetId)?.scrollIntoView();
     const stopEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin'];
@@ -303,8 +309,12 @@ function SectionRail({ sections }: { sections: readonly RailSection[] }) {
             onClick={(e) => jump(e, r.id)}
             aria-current={active === r.id ? 'location' : undefined}
             className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-surface-hover ${
-              r.id === 'danger' ? 'text-text-danger' : 'text-text-secondary hover:text-text-primary'
-            } ${active === r.id ? 'bg-surface-hover text-text-primary' : ''}`}
+              active === r.id
+                ? 'bg-surface-hover text-text-primary'
+                : r.id === 'danger'
+                  ? 'text-text-danger'
+                  : 'text-text-secondary hover:text-text-primary'
+            }`}
           >
             {r.label}
           </a>

@@ -35,6 +35,50 @@ export default function AccountPasswordSection({ hasPassword, onChanged }: Accou
   return hasPassword ? <ChangePasswordForm /> : <SetPasswordForm onDone={onChanged} />;
 }
 
+type MatchState = 'none' | 'match' | 'mismatch';
+
+// A mismatch shows only once the confirm field is as long as the new password, so typing does not flash an error.
+function matchStateOf(next: string, confirm: string): MatchState {
+  if (confirm.length === 0) return 'none';
+  if (confirm === next) return 'match';
+  return confirm.length >= next.length ? 'mismatch' : 'none';
+}
+
+/** The match pill and the one Show/Hide switch that reveals every password field in a form. */
+function MatchRevealRow({ matchState, reveal, onToggle }: { matchState: MatchState; reveal: boolean; onToggle: () => void }) {
+  const t = useTokens();
+  const styles = useStyles();
+  return (
+    <View style={styles.metaRow}>
+      {matchState === 'match' ? (
+        <View style={styles.matchPill}>
+          <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.matchIcon} />
+          <LiveText kind="status" style={[styles.matchText, { color: t.colors.status.verified }]}>{ACCOUNT_COPY.passwordsMatch}</LiveText>
+        </View>
+      ) : matchState === 'mismatch' ? (
+        <View style={styles.matchPill}>
+          <Ionicons name="close-circle" size={t.iconSize.compact} color={t.colors.text.danger} style={styles.matchIcon} />
+          <LiveText style={[styles.matchText, { color: t.colors.text.danger }]}>{ACCOUNT_COPY.passwordsMismatch}</LiveText>
+        </View>
+      ) : (
+        <View />
+      )}
+      <AppPressable
+        onPress={onToggle}
+        activeOpacity={0.7}
+        hitSlop={8}
+        accessibilityRole="switch"
+        accessibilityLabel={ACCOUNT_COPY.showPasswords}
+        accessibilityState={{ checked: reveal }}
+        style={styles.reveal}
+      >
+        <Ionicons name={reveal ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.sm} color={t.colors.text.secondary} style={styles.revealIcon} />
+        <Text style={styles.revealText}>{reveal ? 'Hide' : 'Show'}</Text>
+      </AppPressable>
+    </View>
+  );
+}
+
 /** A provider-only account has no password to change; this adds one (POST /auth/set-password). */
 function SetPasswordForm({ onDone }: { onDone: () => void }) {
   const t = useTokens();
@@ -48,10 +92,12 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
   const [confirm, setConfirm] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reveal, setReveal] = useState(false);
   const confirmRef = useRef<TextInputInstance>(null);
 
   const problems = validateNewPassword(next, confirm, { username: user?.username, email: user?.email });
   const canSubmit = !problems.password && !problems.confirmPassword;
+  const matchState = matchStateOf(next, confirm);
 
   const submit = async () => {
     if (!canSubmit) {
@@ -65,11 +111,11 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
       const done = await withReauth(() => setPassword({ newPassword: next, confirmPassword: confirm }), ask);
       if (done === null) return;
       haptics.success();
-      useUIStore.getState().showToast('Password set. You can now sign in with it too.', { kind: 'success' });
+      useUIStore.getState().showToast(PROVIDER_COPY.passwordSetDone, { kind: 'success' });
       onDone();
     } catch (err) {
       haptics.warning();
-      setError(mapErrorToUserMessage(err, 'Could not set password.'));
+      setError(mapErrorToUserMessage(err, PROVIDER_COPY.setPasswordFailed));
     } finally {
       setSubmitting(false);
     }
@@ -95,41 +141,47 @@ function SetPasswordForm({ onDone }: { onDone: () => void }) {
       </AppPressable>
       {open ? (
         <View style={styles.form}>
-          <Text style={styles.inputLabel}>New password</Text>
+          <Text style={styles.inputLabel}>{ACCOUNT_COPY.newPasswordLabel}</Text>
           <TextInput
             style={styles.input}
             value={next}
             onChangeText={setNext}
-            placeholder="New password"
+            placeholder={ACCOUNT_COPY.newPasswordLabel}
             placeholderTextColor={t.colors.text.placeholder}
-            secureTextEntry
+            secureTextEntry={!reveal}
             autoCapitalize="none"
             autoComplete="password-new"
             textContentType="newPassword"
             editable={!submitting}
-            accessibilityLabel="New password"
+            accessibilityLabel={ACCOUNT_COPY.newPasswordLabel}
             returnKeyType="next"
             onSubmitEditing={() => confirmRef.current?.focus()}
             blurOnSubmit={false}
           />
           <Text style={styles.rowHint}>{PASSWORD_RULES}</Text>
-          <Text style={styles.inputLabel}>Confirm new password</Text>
+          <PasswordStrengthMeter password={next} username={user?.username} email={user?.email} />
+          <Text style={styles.inputLabel}>{ACCOUNT_COPY.confirmPasswordLabel}</Text>
           <TextInput
             ref={confirmRef}
-            style={styles.input}
+            style={[
+              styles.input,
+              matchState === 'mismatch' && styles.inputError,
+              matchState === 'match' && styles.inputOk,
+            ]}
             value={confirm}
             onChangeText={setConfirm}
-            placeholder="Confirm new password"
+            placeholder={ACCOUNT_COPY.confirmPasswordLabel}
             placeholderTextColor={t.colors.text.placeholder}
-            secureTextEntry
+            secureTextEntry={!reveal}
             autoCapitalize="none"
             autoComplete="password-new"
             textContentType="newPassword"
             editable={!submitting}
-            accessibilityLabel="Confirm new password"
+            accessibilityLabel={ACCOUNT_COPY.confirmPasswordLabel}
             returnKeyType="go"
             onSubmitEditing={() => void submit()}
           />
+          <MatchRevealRow matchState={matchState} reveal={reveal} onToggle={() => setReveal((r) => !r)} />
           {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
           <Button
             label={PROVIDER_COPY.setPassword}
@@ -202,7 +254,7 @@ function ChangePasswordForm() {
     if (!current) return 'Enter your current password.';
     if (next.length < 8) return 'New password must be at least 8 characters.';
     if (policyError) return policyError;
-    if (next !== confirm) return 'New passwords do not match.';
+    if (next !== confirm) return ACCOUNT_COPY.passwordsMismatch;
     if (next === current) return 'New password must differ from the current one.';
     return null;
   };
@@ -236,8 +288,7 @@ function ChangePasswordForm() {
     }
   };
 
-  const matchState: 'none' | 'match' | 'mismatch' =
-    confirm.length === 0 ? 'none' : confirm === next ? 'match' : confirm.length >= next.length ? 'mismatch' : 'none';
+  const matchState = matchStateOf(next, confirm);
 
   return (
     <View style={styles.card}>
@@ -260,38 +311,38 @@ function ChangePasswordForm() {
 
       {open ? (
         <View style={styles.form}>
-          <Text style={styles.inputLabel}>Current password</Text>
+          <Text style={styles.inputLabel}>{ACCOUNT_COPY.currentPasswordLabel}</Text>
           <TextInput
             style={styles.input}
             value={current}
             onChangeText={setCurrent}
-            placeholder="Current password"
+            placeholder={ACCOUNT_COPY.currentPasswordLabel}
             placeholderTextColor={t.colors.text.placeholder}
             secureTextEntry={!reveal}
             autoCapitalize="none"
             autoComplete="current-password"
             textContentType="password"
             editable={!submitting}
-            accessibilityLabel="Current password"
+            accessibilityLabel={ACCOUNT_COPY.currentPasswordLabel}
             returnKeyType="next"
             onSubmitEditing={() => nextRef.current?.focus()}
             blurOnSubmit={false}
           />
 
-          <Text style={styles.inputLabel}>New password</Text>
+          <Text style={styles.inputLabel}>{ACCOUNT_COPY.newPasswordLabel}</Text>
           <TextInput
             ref={nextRef}
             style={styles.input}
             value={next}
             onChangeText={setNext}
-            placeholder="New password"
+            placeholder={ACCOUNT_COPY.newPasswordLabel}
             placeholderTextColor={t.colors.text.placeholder}
             secureTextEntry={!reveal}
             autoCapitalize="none"
             autoComplete="password-new"
             textContentType="newPassword"
             editable={!submitting}
-            accessibilityLabel="New password"
+            accessibilityLabel={ACCOUNT_COPY.newPasswordLabel}
             returnKeyType="next"
             onSubmitEditing={() => confirmRef.current?.focus()}
             blurOnSubmit={false}
@@ -302,7 +353,7 @@ function ChangePasswordForm() {
 
           <PasswordStrengthMeter password={next} username={user?.username} email={user?.email} />
 
-          <Text style={styles.inputLabel}>Confirm new password</Text>
+          <Text style={styles.inputLabel}>{ACCOUNT_COPY.confirmPasswordLabel}</Text>
           <TextInput
             ref={confirmRef}
             style={[
@@ -312,45 +363,19 @@ function ChangePasswordForm() {
             ]}
             value={confirm}
             onChangeText={setConfirm}
-            placeholder="Confirm new password"
+            placeholder={ACCOUNT_COPY.confirmPasswordLabel}
             placeholderTextColor={t.colors.text.placeholder}
             secureTextEntry={!reveal}
             autoCapitalize="none"
             autoComplete="password-new"
             textContentType="newPassword"
             editable={!submitting}
-            accessibilityLabel="Confirm new password"
+            accessibilityLabel={ACCOUNT_COPY.confirmPasswordLabel}
             returnKeyType="go"
             onSubmitEditing={() => void submit()}
           />
 
-          <View style={styles.metaRow}>
-            {matchState === 'match' ? (
-              <View style={styles.matchPill}>
-                <Ionicons name="checkmark-circle" size={t.iconSize.compact} color={t.colors.status.verified} style={styles.matchIcon} />
-                <LiveText kind="status" style={[styles.matchText, { color: t.colors.status.verified }]}>Passwords match</LiveText>
-              </View>
-            ) : matchState === 'mismatch' ? (
-              <View style={styles.matchPill}>
-                <Ionicons name="close-circle" size={t.iconSize.compact} color={t.colors.text.danger} style={styles.matchIcon} />
-                <LiveText style={[styles.matchText, { color: t.colors.text.danger }]}>Doesn’t match</LiveText>
-              </View>
-            ) : (
-              <View />
-            )}
-            <AppPressable
-              onPress={() => setReveal((r) => !r)}
-              activeOpacity={0.7}
-              hitSlop={8}
-              accessibilityRole="switch"
-              accessibilityLabel="Show passwords"
-              accessibilityState={{ checked: reveal }}
-              style={styles.reveal}
-            >
-              <Ionicons name={reveal ? 'eye-off-outline' : 'eye-outline'} size={t.iconSize.sm} color={t.colors.text.secondary} style={styles.revealIcon} />
-              <Text style={styles.revealText}>{reveal ? 'Hide' : 'Show'}</Text>
-            </AppPressable>
-          </View>
+          <MatchRevealRow matchState={matchState} reveal={reveal} onToggle={() => setReveal((r) => !r)} />
 
           {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
 

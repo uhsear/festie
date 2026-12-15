@@ -203,6 +203,15 @@ describe('AccountPage', () => {
     }
   });
 
+  it('renders the page for a malformed hash instead of throwing a URIError', () => {
+    window.location.hash = '#%E0%A4%A';
+    try {
+      expect(() => render(<AccountPage />)).not.toThrow();
+    } finally {
+      window.location.hash = '';
+    }
+  });
+
   it('does not scroll without the #danger hash', () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;

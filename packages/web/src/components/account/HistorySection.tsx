@@ -4,6 +4,7 @@ import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { LifetimeResponse } from '@festie/shared/types';
 import { festivalPhase, formatDateSpan } from '@festie/shared/utils';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { ACCOUNT_COPY } from '@festie/shared/constants';
 import EmptyState from '../ui/EmptyState';
 import Skeleton, { SkeletonGroup } from '../ui/Skeleton';
 import { loadErrorMessage } from '../crew/loadErrorMessage';
@@ -45,7 +46,7 @@ export default function HistorySection() {
         icon={<History className="w-10 h-10" aria-hidden="true" />}
         title="Couldn't load your history"
         description={loadErrorMessage(error, 'Something went wrong loading your festival history.')}
-        cta={{ label: 'Retry', onClick: () => refetch() }}
+        cta={{ label: ACCOUNT_COPY.tryAgain, onClick: () => refetch() }}
       />
     );
   }
@@ -109,7 +110,7 @@ export default function HistorySection() {
       {/* Per-festival timeline */}
       {byFestival.length > 0 && (
         <section>
-          <h3 className="flex items-center gap-2 text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-text-secondary mb-3">
             <span className="w-2 h-2 rounded-full bg-accent-aqua" aria-hidden="true" />
             Your festival timeline
           </h3>
@@ -147,13 +148,13 @@ export default function HistorySection() {
       {/* Top artists across all festivals */}
       {topArtists.length > 0 && (
         <section>
-          <h3 className="flex items-center gap-2 text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-text-secondary mb-3">
             <span className="w-2 h-2 rounded-full bg-accent-aqua" aria-hidden="true" />
             Your all-time top artists
           </h3>
-          <div>
+          <ul className="m-0 list-none p-0">
             {topArtists.map((a) => (
-              <div
+              <li
                 key={a.artist}
                 className="flex items-center gap-3 py-2 border-b border-border last:border-b-0 first:pt-0 last:pb-0"
               >
@@ -165,9 +166,9 @@ export default function HistorySection() {
                   <ArtistNameButton name={a.artist} />
                 </span>
                 <span className="text-xs text-text-muted">{a.timesRated > 1 ? `${a.timesRated}×` : ''}</span>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
 
@@ -179,7 +180,7 @@ export default function HistorySection() {
 function SeenMost({ rows }: { rows: Array<{ artist: string; festivals: number }> }) {
   return (
     <section>
-      <h3 className="flex items-center gap-2 text-xs uppercase tracking-[var(--letter-spacing-caps)] text-text-secondary mb-3">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-text-secondary mb-3">
         <span className="w-2 h-2 rounded-full bg-accent-aqua" aria-hidden="true" />
         Artists you&apos;ve seen most
       </h3>

@@ -6,6 +6,22 @@ export const PRIVACY_COPY = {
     label: 'Public schedule page',
     on: 'On. Anyone with the link can see your picks.',
     off: 'Off. Only you and your crews see your picks.',
+    updateFailed: "Couldn't update your public schedule page. Try again.",
+    showsFestival: (name: string) =>
+      `Shows your picks for ${name}. To share another festival, use Share picks on that festival's Picks.`,
+    noFestival: 'Join a festival and pick a set to fill this page.',
+    copyFailed: "Couldn't copy the link. Select the link above and copy it yourself.",
+    shareFailed: "Couldn't open the share sheet. Copy the link instead.",
+  },
+  resetLinks: {
+    button: 'Reset my share links',
+    hint: "Stops every picks link and calendar subscription you've shared. Your public schedule page is not affected; turn it off above.",
+    confirmTitle: 'Reset all your share links?',
+    confirmBody:
+      "Every picks link and calendar subscription you've sent stops working right away. Anyone who has one will need a new link from you. Calendars you subscribed will stop updating; subscribe again from Picks › Add to calendar.",
+    confirmButton: 'Reset links',
+    done: 'Done. Your old links no longer work. Share picks makes a new one.',
+    failed: "Couldn't reset your links. Check your connection and try again.",
   },
   picksLinks: {
     label: 'Links you sent from Share picks',

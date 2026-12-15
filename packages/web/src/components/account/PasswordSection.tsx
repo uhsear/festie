@@ -66,7 +66,7 @@ export default function PasswordSection() {
 
       <form onSubmit={handlePasswordChange} className="space-y-3">
         <Input
-          label="Current password"
+          label={ACCOUNT_COPY.currentPasswordLabel}
           type="password"
           isPassword
           value={currentPassword}
@@ -78,7 +78,7 @@ export default function PasswordSection() {
           error={currentError ?? undefined}
         />
         <Input
-          label="New password"
+          label={ACCOUNT_COPY.newPasswordLabel}
           type="password"
           isPassword
           value={newPassword}
@@ -94,18 +94,18 @@ export default function PasswordSection() {
           {PASSWORD_RULES}
         </p>
         {newPassword.length > 0 && newPassword.length < 8 && (
-          <p id="pw-hint" role="status" className={`text-xs ${newBlurred ? 'text-text-danger' : 'text-text-muted'}`}>
+          <p id="pw-hint" role={newBlurred ? 'alert' : undefined} className={`text-xs ${newBlurred ? 'text-text-danger' : 'text-text-muted'}`}>
             {8 - newPassword.length} more character{8 - newPassword.length === 1 ? '' : 's'} needed
           </p>
         )}
         <Input
-          label="Confirm new password"
+          label={ACCOUNT_COPY.confirmPasswordLabel}
           type="password"
           isPassword
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           autoComplete="new-password"
-          error={passwordsMismatch ? 'Passwords do not match' : undefined}
+          error={passwordsMismatch ? ACCOUNT_COPY.passwordsMismatch : undefined}
         />
         <Button
           type="submit"

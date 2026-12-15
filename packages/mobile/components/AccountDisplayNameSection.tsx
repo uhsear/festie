@@ -64,7 +64,7 @@ export default function AccountDisplayNameSection() {
 
   const validate = (): string | null => {
     if (!trimmed) return 'Enter a display name.';
-    if (trimmed.length > MAX_LEN) return `Display name must be ${MAX_LEN} characters or fewer.`;
+    if (trimmed.length > MAX_LEN) return ACCOUNT_COPY.displayNameTooLong;
     if (trimmed === currentName) return 'That is already your display name.';
     const markup = displayNameError(trimmed);
     if (markup) return markup;
@@ -106,7 +106,7 @@ export default function AccountDisplayNameSection() {
           <Ionicons name="person-outline" size={t.iconSize.md} color={t.colors.text.secondary} />
         </View>
         <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>Display name</Text>
+          <Text style={styles.rowTitle}>{ACCOUNT_COPY.displayNameLabel}</Text>
           <Text style={styles.rowHint}>
             {currentName || (username ? `@${username}` : 'Set a display name')}
           </Text>

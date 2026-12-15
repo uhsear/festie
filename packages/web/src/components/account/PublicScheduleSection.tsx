@@ -3,7 +3,7 @@ import { useAuthStore } from '@festie/shared/stores/authStore';
 import { fetchSharingStatus, resetShareLinks, type SharingStatus } from '@festie/shared/services/sharing';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { useUIStore } from '@festie/shared/stores/uiStore';
-import { ACCOUNT_COPY } from '@festie/shared/constants';
+import { ACCOUNT_COPY, PRIVACY_COPY } from '@festie/shared/constants';
 import { buildPublicScheduleUrl } from '@festie/shared/utils';
 import { Globe, ExternalLink } from 'lucide-react';
 import { useToast } from '../../lib/toastContext';
@@ -60,7 +60,7 @@ export default function PublicScheduleSection() {
       await setPublicSchedule(next);
       toast(next ? ACCOUNT_COPY.publicScheduleOn : ACCOUNT_COPY.publicScheduleOff, 'success');
     } catch (err) {
-      toast(mapErrorToUserMessage(err, "Couldn't update your public schedule page. Try again."), 'error');
+      toast(mapErrorToUserMessage(err, PRIVACY_COPY.publicPage.updateFailed), 'error');
     } finally {
       setSaving(false);
     }
@@ -72,16 +72,16 @@ export default function PublicScheduleSection() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast("Couldn't copy the link. Select it and copy it yourself.", 'error');
+      toast(PRIVACY_COPY.publicPage.copyFailed, 'error');
     }
   };
 
   const share = async () => {
     try {
-      await navigator.share({ title: 'My Festie picks', url });
+      await navigator.share({ title: ACCOUNT_COPY.shareMessage, url });
     } catch (err) {
       if ((err as { name?: string })?.name !== 'AbortError') {
-        toast("Couldn't open the share sheet. Copy the link instead.", 'error');
+        toast(PRIVACY_COPY.publicPage.shareFailed, 'error');
       }
     }
   };
@@ -91,9 +91,9 @@ export default function PublicScheduleSection() {
     try {
       await resetShareLinks();
       setConfirmOpen(false);
-      toast('Done. Your old links no longer work. Share picks makes a new one.', 'success');
+      toast(PRIVACY_COPY.resetLinks.done, 'success');
     } catch {
-      toast("Couldn't reset your links. Check your connection and try again.", 'error');
+      toast(PRIVACY_COPY.resetLinks.failed, 'error');
     } finally {
       setResetting(false);
     }
@@ -107,7 +107,7 @@ export default function PublicScheduleSection() {
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold text-text-secondary flex items-center gap-2">
             <Globe className="w-4 h-4" aria-hidden="true" />
-            Public schedule page
+            {PRIVACY_COPY.publicPage.label}
           </h3>
           <p id="public-schedule-hint" className="text-xs text-text-muted">
             {ACCOUNT_COPY.publicScheduleHint}
@@ -116,7 +116,7 @@ export default function PublicScheduleSection() {
         <Switch
           checked={on}
           onChange={toggle}
-          label="Public schedule page"
+          label={PRIVACY_COPY.publicPage.label}
           describedBy={offlineMode ? `public-schedule-hint ${ACCOUNT_COPY.offlineNoteId}` : 'public-schedule-hint'}
           disabled={saving || offlineMode}
         />
@@ -124,7 +124,7 @@ export default function PublicScheduleSection() {
       {on && (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <code className="min-w-full flex-1 truncate text-xs sm:min-w-0 text-accent-aqua" data-testid="public-schedule-url">
+            <code className="min-w-full flex-1 break-all text-xs sm:min-w-0 text-accent-aqua" data-testid="public-schedule-url">
               {url}
             </code>
             <Button variant="secondary" size="sm" onClick={copy}>
@@ -135,7 +135,7 @@ export default function PublicScheduleSection() {
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center rounded-md border border-border px-3 min-h-11 gap-1 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+              className="inline-flex items-center justify-center rounded-full border border-accent-aqua/70 px-3 py-1.5 min-h-11 gap-2 text-sm font-semibold text-text-secondary hover:border-accent-aqua hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
             >
               Open
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -159,27 +159,23 @@ export default function PublicScheduleSection() {
           )}
           {status && (
             <p className="text-xs text-text-muted" data-testid="public-schedule-festival">
-              {festivalName
-                ? `Shows your picks for ${festivalName}. To share another festival, use Share picks on that festival's Picks.`
-                : 'Join a festival and pick a set to fill this page.'}
+              {festivalName ? PRIVACY_COPY.publicPage.showsFestival(festivalName) : PRIVACY_COPY.publicPage.noFestival}
             </p>
           )}
         </>
       )}
       <div className="space-y-1">
         <Button variant="secondary" size="sm" disabled={offlineMode} aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined} onClick={() => setConfirmOpen(true)}>
-          Reset my share links
+          {PRIVACY_COPY.resetLinks.button}
         </Button>
-        <p className="text-xs text-text-muted">
-          Stops every picks link and calendar subscription you've shared. Your public schedule page is not affected; turn it off above.
-        </p>
+        <p className="text-xs text-text-muted">{PRIVACY_COPY.resetLinks.hint}</p>
       </div>
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Reset all your share links?"
-        description="Every picks link and calendar subscription you've sent stops working right away. Anyone who has one will need a new link from you. Calendars you subscribed will stop updating; subscribe again from Picks › Add to calendar."
-        confirmLabel="Reset links"
+        title={PRIVACY_COPY.resetLinks.confirmTitle}
+        description={PRIVACY_COPY.resetLinks.confirmBody}
+        confirmLabel={PRIVACY_COPY.resetLinks.confirmButton}
         destructive
         busy={resetting}
         onConfirm={reset}

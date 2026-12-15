@@ -70,7 +70,7 @@ export default function SignInMethodsSection() {
       await refetch();
       return true;
     } catch (err) {
-      toast(mapErrorToUserMessage(err, 'That did not work. Try again.'), 'error');
+      toast(mapErrorToUserMessage(err, PROVIDER_COPY.actionFailed), 'error');
       return false;
     } finally {
       setBusy(false);
@@ -87,7 +87,7 @@ export default function SignInMethodsSection() {
   const submitPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPassword || errors.password || errors.confirmPassword) return;
-    const ok = await run(() => setPassword({ newPassword, confirmPassword }), 'Password set');
+    const ok = await run(() => setPassword({ newPassword, confirmPassword }), PROVIDER_COPY.passwordSetDone);
     if (ok) {
       setShowSetPassword(false);
       setNewPassword('');
@@ -106,12 +106,13 @@ export default function SignInMethodsSection() {
         <li className="flex items-center justify-between gap-3 min-h-11">
           <span className="text-sm text-text-primary">{PROVIDER_COPY.password}</span>
           {hasPassword ? (
-            <span className="text-sm text-text-muted">Set</span>
+            <span className="text-sm text-text-muted">{PROVIDER_COPY.passwordIsSet}</span>
           ) : (
             <Button
               variant="secondary"
               size="sm"
               disabled={offlineMode || busy}
+              aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
               onClick={() => setShowSetPassword((v) => !v)}
             >
               {PROVIDER_COPY.setPassword}
@@ -140,12 +141,13 @@ export default function SignInMethodsSection() {
                   size="sm"
                   aria-label={`${PROVIDER_COPY.unlink} ${label}`}
                   disabled={offlineMode || busy || methodCount <= 1}
+                  aria-describedby={offlineMode ? ACCOUNT_COPY.offlineNoteId : undefined}
                   onClick={() => setConfirmUnlink(provider)}
                 >
                   {PROVIDER_COPY.unlink}
                 </Button>
               ) : (
-                <span className="text-sm text-text-muted">Not linked</span>
+                <span className="text-sm text-text-muted">{PROVIDER_COPY.notLinked}</span>
               )}
             </li>
           );
@@ -155,7 +157,7 @@ export default function SignInMethodsSection() {
       {showSetPassword && !hasPassword && (
         <form onSubmit={submitPassword} className="space-y-3">
           <Input
-            label="New password"
+            label={ACCOUNT_COPY.newPasswordLabel}
             type="password"
             isPassword
             value={newPassword}
@@ -165,7 +167,7 @@ export default function SignInMethodsSection() {
           />
           <p className="text-sm text-text-muted">{PASSWORD_RULES}</p>
           <Input
-            label="Confirm new password"
+            label={ACCOUNT_COPY.confirmPasswordLabel}
             type="password"
             isPassword
             value={confirmPassword}

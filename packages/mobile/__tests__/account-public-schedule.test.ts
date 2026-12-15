@@ -10,7 +10,12 @@ describe('t22 account sharing source guards', () => {
     expect(src).toContain('Linking.openURL(');
     expect(src).toContain('fetchSharingStatus(');
     expect(src).toContain('resetShareLinks(');
-    expect(src).toContain("'Reset my share links'");
+    expect(src).toContain('PRIVACY_COPY.resetLinks.button');
+  });
+
+  it('retries a failed festival lookup', () => {
+    expect(src).toContain('statusFailed');
+    expect(src).toContain('ACCOUNT_COPY.publicFestivalFailed');
   });
 
   it('keeps the URL selectable and confirms the reset as destructive', () => {
