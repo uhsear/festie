@@ -131,13 +131,13 @@ function describeOne(festivalName: string, change: SetChange): { title: string; 
   };
 }
 
-/** `+30 min`, `-15 min`, `+1 h`, `+1 h 30 min`. */
+/** `30 min later`, `15 min earlier`, `1 h later`, `1 h 30 min later`. */
 export function formatShiftDelta(minutes: number): string {
-  const sign = minutes < 0 ? '-' : '+';
+  const dir = minutes < 0 ? 'earlier' : 'later';
   const h = Math.floor(Math.abs(minutes) / 60);
   const m = Math.abs(minutes) % 60;
-  if (h === 0) return `${sign}${m} min`;
-  return m === 0 ? `${sign}${h} h` : `${sign}${h} h ${m} min`;
+  if (h === 0) return `${m} min ${dir}`;
+  return m === 0 ? `${h} h ${dir}` : `${h} h ${m} min ${dir}`;
 }
 
 /** The stage and minutes when every change is the same bulk shift on one stage and day, else null. */

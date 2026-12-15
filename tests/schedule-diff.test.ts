@@ -263,7 +263,7 @@ describe('buildSchedulePushes shift form', () => {
       change('c', at('22:00', '23:00'), at('22:30', '23:30')),
     ];
     const [push] = buildSchedulePushes('Coachella', changes, allTo('u1', changes));
-    assert.equal(push!.title, 'Sahara: 3 of your picks moved +30 min');
+    assert.equal(push!.title, 'Sahara: 3 of your picks moved 30 min later');
     assert.equal(push!.body, 'Coachella: tap to see the new times. A, B and 1 more.');
     assert.equal(push!.setId, undefined);
   });
@@ -283,7 +283,7 @@ describe('buildSchedulePushes shift form', () => {
     const pushes = buildSchedulePushes('Coachella', changes, pickers);
     assert.deepEqual(
       pushes.map((p) => [p.userId, p.title]),
-      [['A', 'Sahara: 3 of your picks moved +30 min']],
+      [['A', 'Sahara: 3 of your picks moved 30 min later']],
     );
   });
 
@@ -296,7 +296,7 @@ describe('buildSchedulePushes shift form', () => {
 
   it('counts a shift across midnight', () => {
     const changes = [change('a', at('23:45'), at('00:15')), change('b', at('22:00'), at('22:30'))];
-    assert.equal(titleOf(changes), 'Sahara: 2 of your picks moved +30 min');
+    assert.equal(titleOf(changes), 'Sahara: 2 of your picks moved 30 min later');
   });
 
   it('never reads a slot that crosses the 06:00 festival-day start as a shift', () => {
@@ -326,7 +326,7 @@ describe('buildSchedulePushes shift form', () => {
 
   it('accepts a shift up to 6 hours and rejects more', () => {
     const six = [change('a', at('12:00'), at('18:00')), change('b', at('13:00'), at('19:00'))];
-    assert.equal(titleOf(six), 'Sahara: 2 of your picks moved +6 h');
+    assert.equal(titleOf(six), 'Sahara: 2 of your picks moved 6 h later');
     const more = [change('a', at('12:00'), at('18:15')), change('b', at('13:00'), at('19:15'))];
     assert.equal(titleOf(more), '2 of your picks changed');
   });
@@ -338,23 +338,23 @@ describe('buildSchedulePushes shift form', () => {
       dayLabel: 'Saturday',
     });
     const changes = [change('a', at('20:00'), renamed('20:30')), change('b', at('21:00'), renamed('21:30'))];
-    assert.equal(titleOf(changes), 'Sahara Stage: 2 of your picks moved +30 min');
+    assert.equal(titleOf(changes), 'Sahara Stage: 2 of your picks moved 30 min later');
   });
 
   it('reads a backward shift with a minus sign', () => {
     const changes = [change('a', at('22:00', '23:00'), at('21:45', '22:45')), change('b', at('23:00'), at('22:45'))];
-    assert.equal(titleOf(changes), 'Sahara: 2 of your picks moved -15 min');
+    assert.equal(titleOf(changes), 'Sahara: 2 of your picks moved 15 min earlier');
   });
 });
 
 describe('formatShiftDelta', () => {
   it('writes minutes, hours, and both', () => {
-    assert.equal(formatShiftDelta(30), '+30 min');
-    assert.equal(formatShiftDelta(-15), '-15 min');
-    assert.equal(formatShiftDelta(60), '+1 h');
-    assert.equal(formatShiftDelta(90), '+1 h 30 min');
-    assert.equal(formatShiftDelta(-120), '-2 h');
-    assert.equal(formatShiftDelta(-90), '-1 h 30 min');
+    assert.equal(formatShiftDelta(30), '30 min later');
+    assert.equal(formatShiftDelta(-15), '15 min earlier');
+    assert.equal(formatShiftDelta(60), '1 h later');
+    assert.equal(formatShiftDelta(90), '1 h 30 min later');
+    assert.equal(formatShiftDelta(-120), '2 h earlier');
+    assert.equal(formatShiftDelta(-90), '1 h 30 min earlier');
   });
 });
 

@@ -635,11 +635,16 @@ export function createSendService({
     const deepLink = safeData.deepLink;
     const url = typeof deepLink === 'string' && deepLink.startsWith(origin + '/') ? deepLink : origin + '/';
     const urgent = URGENT_WEB_TYPES.has(type);
+    // The thread id groups iOS notifications. On web the tag replaces an earlier notification with the same tag,
+    // so schedule alerts get one tag per set and crew pushes one per event, else the first alert vanishes unread.
+    const baseTag = threadId || type;
+    const setId = type === 'schedule_change' && typeof safeData.setId === 'string' ? safeData.setId : '';
+    const tag = setId ? `${baseTag}:${setId}` : type.startsWith('crew_') ? `${baseTag}:${Date.now().toString(36)}` : baseTag;
     const sendOnce = () =>
       // Callers route a device here only when webPush is configured.
       (webPush as WebPushSender).send(
         device.token,
-        { title: safeTitle, body: safeBody, url, tag: threadId || type },
+        { title: safeTitle, body: safeBody, url, tag, urgent },
         { ttl: urgent ? 3600 : 86400, urgency: urgent ? 'high' : 'normal' },
       );
     let result: WebPushResult;

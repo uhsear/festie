@@ -7,13 +7,15 @@ self.addEventListener('push', (event) => {
   } catch {
     // No payload or not JSON: show the generic notification.
   }
-  const { title, body, tag, url } = payload;
+  const { title, body, tag, url, urgent } = payload;
   event.waitUntil(
     self.registration.showNotification(title || 'Festie', {
       body,
       tag,
       // A reminder shares its tag with the one before it; without renotify the replacement would be silent.
       renotify: !!tag,
+      // An SOS or check-in nudge must stay on screen until the person reads it.
+      requireInteraction: urgent === true,
       data: { url },
       icon: '/icons/icon-192.png',
       // Android Chrome masks this to a white silhouette; without it the status bar shows a generic glyph.

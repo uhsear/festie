@@ -51,7 +51,7 @@ describe('buildIcsEventsFromPicks description separator', () => {
     const event = events[0]!;
     assert.equal(
       event.description,
-      'Priority: Must See\nFront row, bring earplugs',
+      'Priority: Must See\nFront row, bring earplugs\nhttps://festie.us/set/set-a',
       'separator must be a real newline character so escIcs escapes it exactly once',
     );
   });
@@ -67,7 +67,7 @@ describe('buildIcsEventsFromPicks description separator', () => {
     const descLine = ics.split('\r\n').find((l: string) => l.startsWith('DESCRIPTION:'));
     assert.equal(
       descLine,
-      'DESCRIPTION:Priority: Must See\\nFront row\\, bring earplugs',
+      'DESCRIPTION:Priority: Must See\\nFront row\\, bring earplugs\\nhttps://festie.',
       'a calendar client must see one \\n line-break escape, not a literal \\\\n backslash-n',
     );
   });
@@ -123,6 +123,20 @@ describe('buildIcsEventsFromPicks event rules', () => {
     assert.ok(lines.includes('DESCRIPTION:Alpha starts in 15 minutes'));
   });
 
+  test('a 1-minute reminder is singular', () => {
+    const events = build([set({})], { picks: { 'set-a': 'must' }, reminders: { 'set-a': 1 } });
+    assert.ok(buildVCalendar(events).split('\r\n').includes('DESCRIPTION:Alpha starts in 1 minute'));
+  });
+
+  test('a b2b set with no flat artist is named from its artists, and an unknown stage falls back to the festival location', () => {
+    const events = build([set({ artist: undefined, artists: [{ name: 'A' }, { name: 'B' }], stageId: 'gone', startTime: undefined })], {
+      picks: { 'set-a': 'must' },
+    });
+    assert.equal(events[0].summary, 'A b2b B (time TBA)');
+    assert.equal(events[0].location, 'Testville');
+    assert.match(events[0].description, /https:\/\/festie\.us\/set\/set-a/);
+  });
+
   test('no reminder means no VALARM', () => {
     const events = build([set({})], { picks: { 'set-a': 'must' } });
     assert.ok(!buildVCalendar(events).includes('VALARM'));
@@ -133,8 +147,8 @@ describe('buildIcsEventsFromPicks event rules', () => {
       [set({}), set({ id: 'set-b', artist: 'Beta' })],
       { picks: { 'set-a': 'want-to-see', 'set-b': 'maybe' } },
     );
-    assert.equal(events[0].description, 'Priority: Want to See');
-    assert.equal(events[1].description, 'Priority: Maybe');
+    assert.equal(events[0].description, 'Priority: Want to See\nhttps://festie.us/set/set-a');
+    assert.equal(events[1].description, 'Priority: Maybe\nhttps://festie.us/set/set-b');
   });
 });
 

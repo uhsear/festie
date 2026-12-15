@@ -87,7 +87,7 @@ export function buildVEvent(ev: IcsEvent): string[] {
     lines.push(
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      foldIcsLine(`DESCRIPTION:${escIcs(`${ev.summary} starts in ${ev.alarmMinutes} minutes`)}`),
+      foldIcsLine(`DESCRIPTION:${escIcs(`${ev.summary} starts in ${ev.alarmMinutes} ${ev.alarmMinutes === 1 ? 'minute' : 'minutes'}`)}`),
       `TRIGGER:-PT${ev.alarmMinutes}M`,
       'END:VALARM',
     );
@@ -195,12 +195,12 @@ export function buildPicksIcsExport(opts: BuildPicksIcsOpts & { reminders?: Reco
 
     const stage = stageMap.get(set.stageId);
     const dateStr = set.date.replace(/-/g, '');
-    const description = [`Priority: ${PRIORITY_LABELS[priority] ?? priority}`, notes[set.id] || '']
+    const description = [`Priority: ${PRIORITY_LABELS[priority] ?? priority}`, notes[set.id] || '', `https://${origin}/set/${set.id}`]
       .filter(Boolean)
       .join('\n');
     const base = {
       uid: `${set.id}-${festival.id}@${origin}`,
-      location: stage ? stage.name + (festival.location ? ' - ' + festival.location : '') : undefined,
+      location: stage ? stage.name + (festival.location ? ' - ' + festival.location : '') : festival.location || undefined,
       description,
     };
     const artist = setArtistLabel(set);

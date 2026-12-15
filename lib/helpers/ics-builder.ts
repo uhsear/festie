@@ -71,7 +71,7 @@ function buildVEvent({ uid, summary, dtstart, dtend, location, description, dtst
     lines.push(
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      foldIcsLine(`DESCRIPTION:${escIcs(`${summary} starts in ${alarmMinutes} minutes`)}`),
+      foldIcsLine(`DESCRIPTION:${escIcs(`${summary} starts in ${alarmMinutes} ${alarmMinutes === 1 ? 'minute' : 'minutes'}`)}`),
       `TRIGGER:-PT${alarmMinutes}M`,
       'END:VALARM',
     );
@@ -88,7 +88,7 @@ export function buildVCalendar(events: any, { calendarName, prodId, extraHeaders
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    `PRODID:${prodId || '-//FestivalPlanner//EN'}`,
+    `PRODID:${prodId || '-//Festie//EN'}`,
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     foldIcsLine(`X-WR-CALNAME:${escIcs(calendarName)}`),
@@ -134,6 +134,13 @@ function icsDateTime(date: string, hhmm: string, timeZone?: string | null): stri
   return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 }
 
+/** Same fallback as setArtistLabel in packages/shared/src/utils/ics.ts: a b2b set may carry no flat `artist`. */
+function setArtistLabel(set: any): string {
+  if (set.artist) return set.artist;
+  const names = (set.artists || []).map((a: any) => a.name).filter(Boolean);
+  return names.length ? names.join(' b2b ') : 'Set';
+}
+
 /**
  * Transform a festival + profile into an array of ICS event descriptors
  * suitable for `buildVCalendar`. Shared by the one-off export route and the
@@ -157,12 +164,12 @@ export function buildIcsEventsFromPicks(festival: any, profile: any, origin: str
     const dateStr = set.date.replace(/-/g, '');
     const priority = picks[set.id] || '';
     const note = notes[set.id] || '';
-    const description = [priority && `Priority: ${PRIORITY_LABELS[priority] ?? priority}`, note]
+    const description = [priority && `Priority: ${PRIORITY_LABELS[priority] ?? priority}`, note, `https://${origin}/set/${set.id}`]
       .filter(Boolean)
       .join('\n');
     const base = {
       uid: `${set.id}-${festival.id}@${origin}`,
-      location: stage ? stage.name + (festival.location ? ' - ' + festival.location : '') : undefined,
+      location: stage ? stage.name + (festival.location ? ' - ' + festival.location : '') : festival.location || undefined,
       description: description || undefined,
     };
 
@@ -170,7 +177,7 @@ export function buildIcsEventsFromPicks(festival: any, profile: any, origin: str
     if (!startTime) {
       events.push({
         ...base,
-        summary: `${set.artist} (time TBA)`,
+        summary: `${setArtistLabel(set)} (time TBA)`,
         dtstart: dateStr,
         dtend: addDaysCompact(set.date, 1),
         allDay: true,
@@ -198,7 +205,7 @@ export function buildIcsEventsFromPicks(festival: any, profile: any, origin: str
 
     events.push({
       ...base,
-      summary: set.artist,
+      summary: setArtistLabel(set),
       dtstart: icsDateTime(startDateStr, startTime.replace(':', ''), festival.timeZone),
       dtend: icsDateTime(endDateStr, endHhmm, festival.timeZone),
       ...(Number.isInteger(reminder) && reminder > 0 ? { alarmMinutes: reminder } : {}),
