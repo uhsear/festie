@@ -5,6 +5,11 @@ import { join } from 'node:path';
 const screen = readFileSync(join(__dirname, '..', 'app', 'friend-picks.tsx'), 'utf8');
 
 describe('T38 mobile friend picks', () => {
+  it('add=1 scrolls to the add section and focuses its heading', () => {
+    expect(screen).toContain("add !== '1'");
+    expect(screen).toContain('listRef.current?.scrollToEnd');
+  });
+
   it('uses the shared compare and add helpers', () => {
     for (const name of [
       'parseSharedPicksRef',

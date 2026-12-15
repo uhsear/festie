@@ -110,9 +110,12 @@ describe('CompareView', () => {
     expect(screen.getByText('Swipe the grid sideways for more members.')).toBeInTheDocument();
   });
 
-  it('makes the picks table its own two-axis scroller so the header pins', () => {
+  it('scrolls the picks table below lg only, so from lg up the header pins to the page', () => {
     render(<CompareView />);
-    expect(screen.getByRole('region', { name: 'Crew picks by set' }).className).toMatch(/\boverflow-auto\b.*\bmax-h-/);
+    const cls = screen.getByRole('region', { name: 'Crew picks by set' }).className;
+    expect(cls).toMatch(/\boverflow-auto\b.*\bmax-h-/);
+    expect(cls).toMatch(/\blg:overflow-visible\b/);
+    expect(cls).toMatch(/\blg:max-h-none\b/);
   });
 
   it('tells a solo crew to wait for crewmates instead of showing an empty grid', () => {
