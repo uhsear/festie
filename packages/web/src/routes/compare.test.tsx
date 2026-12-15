@@ -201,7 +201,7 @@ describe('CompareView', () => {
   it('toasts the added artist when adding a pick succeeds', async () => {
     render(<CompareView />);
     fireEvent.click(screen.getByRole('button', { name: 'Add Daft Punk to my picks' }));
-    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('Added Daft Punk to your picks', 'success'));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.stringMatching(/^Added Daft Punk as /), 'success'));
   });
 
   it('toasts when adding a pick fails', async () => {
