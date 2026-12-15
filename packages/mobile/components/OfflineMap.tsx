@@ -350,9 +350,9 @@ export default function OfflineMap({
   const [hiddenAmenities, setHiddenAmenities] = useState<Set<AmenityType>>(() => new Set());
   // The open place card. It shares the top slot with the pursue bar: opening one clears the other.
   const [place, setPlace] = useState<MapPlace | null>(null);
-  // A Nearest tap waiting for the first GPS fix, and the "none mapped" notice.
   // The WebView reports whether amenity markers are hidden by zoom, so the map can say why they vanished.
   const [amenitiesZoomHidden, setAmenitiesZoomHidden] = useState(false);
+  // A Nearest tap waiting for the first GPS fix, and the "none mapped" notice.
   const [pendingNearest, setPendingNearest] = useState<AmenityType | null>(null);
   const [nearestNotice, setNearestNotice] = useState<{ kind: 'missing'; type: AmenityType } | null>(null);
   // Place cards and Nearest are crew-map only: never while authoring or placing,
