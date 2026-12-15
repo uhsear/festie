@@ -70,7 +70,7 @@ function AdminUsersList() {
   const [confirmBusy, setConfirmBusy] = useState(false);
   // State lags a fast double-click; the ref blocks the second run synchronously.
   const confirmRunning = useRef(false);
-  const [linkToCopy, setLinkToCopy] = useState<string | null>(null);
+  const [linkToCopy, setLinkToCopy] = useState<{ url: string; message: string; username: string } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectionNote, setSelectionNote] = useState<string | undefined>();
   // Emails stay masked until an admin expands one row.
@@ -155,7 +155,7 @@ function AdminUsersList() {
             await navigator.clipboard.writeText(resetUrl);
             toast(`Reset link copied. ${resetLinkReadyMessage(username, expiresAt)}`, 'success');
           } catch {
-            setLinkToCopy(resetUrl);
+            setLinkToCopy({ url: resetUrl, username, message: resetLinkReadyMessage(username, expiresAt) });
           }
         } catch (err: unknown) {
           toastError(err, "Couldn't create the reset link. Try again.");
@@ -236,6 +236,12 @@ function AdminUsersList() {
         className="w-full px-4 py-2 min-h-11 rounded-xl bg-bg-card border border-border-input text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-aqua"
       />
 
+      {loading && users.length > 0 && (
+        <p role="status" className="text-sm text-text-muted">
+          Searching…
+        </p>
+      )}
+
       {error && users.length === 0 ? (
         <div role="alert" className="text-center py-8 space-y-3">
           <p className="text-text-danger">{error}</p>
@@ -250,7 +256,10 @@ function AdminUsersList() {
           description={search ? `No users match "${search}". Search covers every user.` : 'No users have signed up yet.'}
         />
       ) : (
-        <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl overflow-hidden">
+        <div
+          aria-busy={loading}
+          className={`bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl overflow-hidden transition-opacity ${loading ? 'opacity-50' : ''}`}
+        >
           {/* Table on lg+, stacked label/value cards below 1024px (Â§6 admin). */}
           <div className="overflow-x-auto">
             <table className="w-full text-sm block lg:table">
@@ -293,7 +302,7 @@ function AdminUsersList() {
                             data-user-open={user.id}
                             onClick={() => {
                               lastOpenedUserId = user.id;
-                              navigate({ to: '/admin', search: { tab: 'users', user: user.id } });
+                              navigate({ to: '/admin', search: { tab: 'users', user: user.id, ...(q && { q }) } });
                             }}
                             className="min-h-11 text-left text-text-primary hover:text-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
                           >
@@ -433,8 +442,9 @@ function AdminUsersList() {
       <PromptDialog
         open={linkToCopy !== null}
         onOpenChange={(o) => !o && setLinkToCopy(null)}
-        title="Copy this link"
-        defaultValue={linkToCopy ?? ''}
+        title={`Reset link for ${linkToCopy?.username ?? 'user'}`}
+        description={`Copy it by hand. ${linkToCopy?.message ?? ''}`}
+        defaultValue={linkToCopy?.url ?? ''}
         confirmLabel="Done"
         onConfirm={() => setLinkToCopy(null)}
         maxLength={500}

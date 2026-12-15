@@ -32,7 +32,7 @@ export default function ArtistSlotMatch({ name, match, onPick, onNotThisOne, onC
         <span>
           Linked: {artistTitle(match.candidate)}. {lastPlayed(match.candidate)}.
         </span>
-        <button type="button" onClick={onNotThisOne} className="text-accent-aqua hover:underline">
+        <button type="button" onClick={onNotThisOne} className={`inline-flex items-center min-h-11 text-accent-aqua hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua`}>
           Not this one
         </button>
       </p>
@@ -53,7 +53,7 @@ export default function ArtistSlotMatch({ name, match, onPick, onNotThisOne, onC
             <button
               type="button"
               onClick={() => onPick(c)}
-              className="w-full rounded px-2 py-1 text-left text-text-secondary hover:bg-bg-primary"
+              className={`w-full min-h-11 rounded px-2 py-1 text-left text-text-secondary hover:bg-bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua`}
             >
               <span className="text-text-primary">{artistTitle(c)}</span>
               {c.platforms.length > 0 && <span> · {c.platforms.map(platformLabel).join(', ')}</span>}
@@ -71,13 +71,13 @@ export default function ArtistSlotMatch({ name, match, onPick, onNotThisOne, onC
             maxLength={40}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            className="w-full min-w-0 rounded bg-bg-primary border border-glass-border px-2 py-1 text-text-primary"
+            className="w-full min-w-0 rounded bg-bg-primary border border-border-input px-2 py-1 min-h-11 text-text-primary"
           />
           <button
             type="button"
             disabled={!label.trim()}
             onClick={() => void create()}
-            className="text-accent-aqua hover:underline disabled:opacity-50"
+            className={`inline-flex items-center min-h-11 text-accent-aqua hover:underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua`}
           >
             Create artist
           </button>
@@ -88,7 +88,7 @@ export default function ArtistSlotMatch({ name, match, onPick, onNotThisOne, onC
           )}
         </div>
       ) : (
-        <button type="button" onClick={() => setCreating(true)} className="text-accent-aqua hover:underline">
+        <button type="button" onClick={() => setCreating(true)} className={`inline-flex items-center min-h-11 text-accent-aqua hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua`}>
           + New artist with this name
         </button>
       )}

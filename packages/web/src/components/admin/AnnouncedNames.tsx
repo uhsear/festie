@@ -680,7 +680,7 @@ export default function AnnouncedNames<D extends FormDay>({
                             return next;
                           })
                         }
-                        className="px-2 py-0.5 rounded bg-accent-aqua/20 text-accent-aqua"
+                        className="inline-flex items-center min-h-11 px-2 py-0.5 rounded bg-accent-aqua/20 text-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
                       >
                         Same act as {m.existingName}
                       </button>

@@ -90,11 +90,13 @@ export default function AdminFestivalPreviewScreen() {
       <Stack.Screen options={{ headerShown: true, title: 'Preview' }} />
       {loading ? (
         <LoadingState label="Loading preview" />
-      ) : error || !id || !preview ? (
+      ) : !id ? (
+        <EmptyState icon="calendar-outline" title="No festival selected" message="Open a festival from the admin list to preview it." />
+      ) : error || !preview ? (
         <LoadErrorState
           title="Couldn't load the preview"
           message="Something went wrong reaching the server."
-          action={id ? { label: 'Try again', onPress: () => void load() } : undefined}
+          action={{ label: 'Try again', onPress: () => void load() }}
         />
       ) : (
         <ScrollView
@@ -164,8 +166,7 @@ export default function AdminFestivalPreviewScreen() {
                   <View style={styles.rowBody}>
                     <Text style={styles.rowTitle}>{s.artist}</Text>
                     <Text style={styles.hint}>
-                      {s.time}
-                      {s.stageName ? ` · ${s.stageName}` : ''}
+                      {[s.time.trim() || 'Time TBA', s.stageName].filter(Boolean).join(' · ')}
                     </Text>
                   </View>
                 </View>
@@ -217,7 +218,7 @@ export default function AdminFestivalPreviewScreen() {
               ))
             ) : (
               <View style={styles.row}>
-                <Text style={styles.hint}>No stages</Text>
+                <Text style={styles.hint}>No stages.</Text>
               </View>
             )}
           </View>

@@ -87,14 +87,23 @@ export default function AdminAudit() {
     placeholderData: keepPreviousData,
   });
 
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // Prev/Next sit below 50 rows; bring the new page into view and name it for screen readers.
+  const showEntries = () => {
+    headingRef.current?.scrollIntoView?.({ block: 'start' });
+    headingRef.current?.focus({ preventScroll: true });
+  };
+
   const goNext = () => {
     if (!data?.nextCursor) return;
     setCursors({ key: filterKey, stack: [...stack, current], current: data.nextCursor });
+    showEntries();
   };
 
   const goPrev = () => {
     if (stack.length === 0) return;
     setCursors({ key: filterKey, stack: stack.slice(0, -1), current: stack[stack.length - 1] ?? null });
+    showEntries();
   };
 
   const runExport = async () => {
@@ -170,7 +179,7 @@ export default function AdminAudit() {
           onKeyDown={(e) => {
             if (e.key === 'Enter') commitQuery(text);
           }}
-          className="w-full px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
+          className="w-full px-3 py-2 min-h-11 rounded-xl bg-bg-primary border border-border-input text-base md:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-aqua"
         />
         {parsed.errors.length > 0 && (
           <div role="alert" className="text-sm text-text-danger space-y-1">
@@ -222,6 +231,9 @@ export default function AdminAudit() {
       </div>
 
       {/* Entries */}
+      <h2 ref={headingRef} tabIndex={-1} className="sr-only focus:outline-none">
+        Audit log entries
+      </h2>
       {failed ? (
         <EmptyState
           icon={<SearchX className="w-9 h-9" aria-hidden="true" />}
@@ -242,7 +254,9 @@ export default function AdminAudit() {
           }
         />
       ) : (
-        <div className="bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl overflow-hidden">
+        <div
+          className={`bg-bg-card/60 backdrop-blur-xl border border-glass-border rounded-xl overflow-hidden transition-opacity ${isPlaceholderData ? 'opacity-50' : ''}`}
+        >
           <div className="divide-y divide-glass-border">
             {entries.map((entry) => {
               const changes = describeAuditChanges(entry.details);
@@ -338,7 +352,9 @@ export default function AdminAudit() {
           >
             Previous
           </button>
-          <span className="px-4 py-2 flex items-center text-text-muted text-sm">Page {stack.length + 1}</span>
+          <span className="px-4 py-2 flex items-center text-text-muted text-sm" aria-hidden="true">
+            Page {stack.length + 1}
+          </span>
           <button
             onClick={goNext}
             disabled={!data?.nextCursor}
@@ -349,8 +365,8 @@ export default function AdminAudit() {
         </div>
       )}
       {entries.length > 0 && (
-        <p className="text-center text-xs text-text-muted">
-          Showing {from}–{to} of {total}
+        <p role="status" className="text-center text-xs text-text-muted">
+          Page {stack.length + 1}. Showing {from}–{to} of {total}
         </p>
       )}
     </div>

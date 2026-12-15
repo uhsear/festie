@@ -118,6 +118,20 @@ describe('AdminUsers', () => {
     expect(loadMore).toHaveBeenCalled();
   });
 
+  it('shows Searching and dims the list while a search loads over existing rows', () => {
+    listState = { ...listState, loading: true };
+    render(<AdminUsers />);
+    expect(screen.getByRole('status')).toHaveTextContent('Searching');
+    expect(screen.getByRole('table').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('opening a user from a search carries the search term', async () => {
+    searchParams = { q: 'bo' };
+    render(<AdminUsers />);
+    await userEvent.click(screen.getByRole('button', { name: 'bob' }));
+    expect(navigate).toHaveBeenCalledWith({ to: '/admin', search: { tab: 'users', user: 'u2', q: 'bo' } });
+  });
+
   it('q from the URL filters the list', () => {
     searchParams = { q: 'sam' };
     render(<AdminUsers />);

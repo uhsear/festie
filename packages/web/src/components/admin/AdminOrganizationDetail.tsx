@@ -357,6 +357,7 @@ export default function AdminOrganizationDetail({ organizationId, onBack, reauth
               </li>
             ))}
         </ul>
+        {data.festivals.every((f) => f.deleted) && <p className="text-sm text-text-muted">No festivals yet.</p>}
         {data.status !== 'active' ? (
           <p className="text-sm text-text-muted">Activate the organization to move a festival into it.</p>
         ) : (

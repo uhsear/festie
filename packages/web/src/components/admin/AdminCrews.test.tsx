@@ -75,6 +75,22 @@ describe('AdminCrews', () => {
     expect(screen.queryByText('Sunset Squad')).not.toBeInTheDocument();
   });
 
+  it('says there are no crews yet, without a search hint, when none exist', async () => {
+    mockFetchCrews.mockResolvedValue([]);
+    render(<AdminCrews />);
+    expect(await screen.findByText('No crews yet')).toBeInTheDocument();
+    expect(screen.queryByText(/Try adjusting/)).not.toBeInTheDocument();
+  });
+
+  it('shows the first 50 crews and a Show more button', async () => {
+    mockFetchCrews.mockResolvedValue(Array.from({ length: 60 }, (_, i) => ({ ...crew, id: `c${i}`, name: `Crew ${i}` })));
+    render(<AdminCrews />);
+    await screen.findByText('Crew 0');
+    expect(screen.queryByText('Crew 55')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getByText('Crew 55')).toBeInTheDocument();
+  });
+
   it('gives the owner no Remove and removes a member after confirm', async () => {
     render(<AdminCrews />);
     await userEvent.click(await screen.findByRole('button', { name: 'View Sunset Squad' }));

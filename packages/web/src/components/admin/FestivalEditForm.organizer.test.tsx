@@ -45,9 +45,9 @@ describe('FestivalEditForm in organizer mode', () => {
 
   it('locks name and location with a hint and a contact link when the server would refuse the change', () => {
     render(<FestivalEditForm {...props} mode="organizer" identityLocked />);
-    expect(screen.getByLabelText('Festival Name')).toBeDisabled();
+    expect(screen.getByLabelText('Festival name')).toBeDisabled();
     expect(screen.getByLabelText('Location')).toBeDisabled();
-    expect(screen.getByLabelText('Festival Name')).toHaveAccessibleDescription(/Ask Festie to change the name or location/);
+    expect(screen.getByLabelText('Festival name')).toHaveAccessibleDescription(/Ask Festie to change the name or location/);
     expect(screen.getByLabelText('Location')).toHaveAccessibleDescription(/Ask Festie to change the name or location/);
     expect(screen.getByText(/Ask Festie to change the name or location of a live festival\./)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Contact Festie' })).toHaveAttribute('href', 'mailto:support@festie.us');
@@ -58,7 +58,7 @@ describe('FestivalEditForm in organizer mode', () => {
     render(<FestivalEditForm {...props} mode="organizer" readOnly />);
     const group = screen.getByRole('group', { name: 'Festival details' });
     expect(group).toBeDisabled();
-    expect(group).toContainElement(screen.getByLabelText('Festival Name'));
+    expect(group).toContainElement(screen.getByLabelText('Festival name'));
     expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();

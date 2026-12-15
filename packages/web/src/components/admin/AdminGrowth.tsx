@@ -17,7 +17,7 @@ function TotalsList({ title, rows, empty }: { title: string; rows: GrowthTotal[]
         <ul className="space-y-1 text-sm">
           {rows.map((row) => (
             <li key={row.key} className="flex justify-between gap-3">
-              <span className="text-text-primary truncate">{row.label}</span>
+              <span className="text-text-primary min-w-0 break-words">{row.label}</span>
               <span className="tabular-nums text-text-muted">{row.total}</span>
             </li>
           ))}
