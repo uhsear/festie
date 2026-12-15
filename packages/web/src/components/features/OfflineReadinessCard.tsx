@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, AlertCircle, ChevronDown, Download, RefreshCw } from 'lucide-react';
 import type { SectionReadiness } from '@festie/shared/stores/offlineReadinessStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { offlineActionLabel, offlineStatusLabel, timeAgo } from '@festie/shared/utils';
 import { useOfflineDownload } from '../../hooks/useOfflineDownload';
 import { cn } from '../../lib/utils';
@@ -87,10 +88,10 @@ function StepRow({
             type="button"
             onClick={onRetry}
             className="inline-flex items-center gap-1 text-text-danger hover:text-text-primary transition-colors focus-visible:outline-1 focus-visible:outline-accent-coral rounded"
-            aria-label={`Retry ${label}`}
+            aria-label={`${RETRY_LABEL} ${label}`}
           >
             <RefreshCw className="w-4 h-4" aria-hidden="true" />
-            Retry
+            {RETRY_LABEL}
           </button>
         )}
         {isError && !onRetry && (

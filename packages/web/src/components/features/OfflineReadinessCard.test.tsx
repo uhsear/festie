@@ -85,12 +85,12 @@ describe('OfflineReadinessCard', () => {
     expect(screen.getByRole('button', { name: 'Update' })).toBeInTheDocument();
   });
 
-  it('shows a Retry action for a partial download and retries from a failed row', () => {
+  it('shows a Try again action for a partial download and retries from a failed row', () => {
     setState({ schedule: ready, picks: ready, crew: ready, art: ready, weather: { status: 'error', syncedAt: null } });
     render(<OfflineReadinessCard festivalId="fest-1" />);
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     open();
-    fireEvent.click(screen.getByRole('button', { name: /retry weather/i }));
+    fireEvent.click(screen.getByRole('button', { name: /try again weather/i }));
     expect(h.download).toHaveBeenCalledTimes(1);
   });
 
@@ -104,13 +104,13 @@ describe('OfflineReadinessCard', () => {
     }
   });
 
-  it('hides the per-step Retry buttons while offline', () => {
+  it('hides the per-step Try again buttons while offline', () => {
     setState({ schedule: ready, picks: ready, crew: ready, art: ready, weather: { status: 'error', syncedAt: null } });
     useUIStore.setState({ offlineMode: true });
     try {
       render(<OfflineReadinessCard festivalId="fest-1" />);
       open();
-      expect(screen.queryByRole('button', { name: /retry weather/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /try again weather/i })).toBeNull();
     } finally {
       useUIStore.setState({ offlineMode: false });
     }

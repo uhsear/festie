@@ -10,6 +10,7 @@ const owned = [
   'components/admin/PickInsight.tsx',
   'app/admin/crews.tsx',
   'app/admin/publish-requests.tsx',
+  'components/OfflineReadinessCard.tsx',
 ];
 
 describe('R6gaps-70: one retry label', () => {
