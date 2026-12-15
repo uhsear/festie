@@ -172,6 +172,7 @@ export default function AccountEmailSection({ hasPassword }: { hasPassword: bool
             disabled={offlineMode}
             accessibilityHint={offlineMode ? ACCOUNT_COPY.offlineHint : undefined}
           />
+          {offlineMode ? <Text style={styles.rowHint}>{ACCOUNT_COPY.offlineHint}</Text> : null}
         </View>
       ) : null}
       {reauthDialog}
@@ -249,7 +250,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.primary,
     borderRadius: t.radii.default,
     borderWidth: 1,
-    borderColor: t.colors.border.light,
+    borderColor: t.colors.border.input,
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[3],
     minHeight: 48,

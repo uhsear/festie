@@ -605,7 +605,7 @@ const useFilterStyles = makeStyles((t) => ({
     backgroundColor: t.colors.bg.primary,
     borderRadius: t.radii.default,
     borderWidth: 1,
-    borderColor: t.colors.border.light,
+    borderColor: t.colors.border.input,
     paddingHorizontal: t.spacing[3],
     paddingVertical: t.spacing[2],
     minHeight: 44,

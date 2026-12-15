@@ -270,7 +270,7 @@ const useStyles = makeStyles((t) => ({
   input: {
     minHeight: 44,
     borderWidth: 1,
-    borderColor: t.colors.border.default,
+    borderColor: t.colors.border.input,
     borderRadius: t.radii.default,
     paddingHorizontal: t.spacing[3],
     color: t.colors.text.primary,
