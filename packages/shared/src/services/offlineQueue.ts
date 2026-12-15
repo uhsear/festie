@@ -251,16 +251,19 @@ export async function dismissAllFailed(): Promise<void> {
 /**
  * Tell the user, once per festival, that queued edits were dropped because the festival is archived.
  * Festival names come from the loaded lists. Imported lazily because the data store imports this
- * module's neighbours. Shared by the mobile and web drains. Never throws.
+ * module's neighbours. Shared by the mobile and web drains. Never throws. Mobile renders uiStore
+ * toasts, so it uses the default `show`; web does not, so it passes its own toast.
  */
-export async function noticeArchivedDrops(drops: readonly ArchivedDrop[]): Promise<void> {
+export async function noticeArchivedDrops(
+  drops: readonly ArchivedDrop[],
+  show: (message: string) => void = (message) => useUIStore.getState().showToast(message, { kind: 'warning' }),
+): Promise<void> {
   if (drops.length === 0) return;
   try {
     const { useFestivalDataStore } = await import('../stores/festivalDataStore');
     const { festivals, archivedFestivals } = useFestivalDataStore.getState();
     const nameOf = (id: string) => [...festivals, ...archivedFestivals].find((f) => f.id === id)?.name;
-    const { showToast } = useUIStore.getState();
-    for (const message of buildArchivedSyncNotices(drops, nameOf)) showToast(message, { kind: 'warning' });
+    for (const message of buildArchivedSyncNotices(drops, nameOf)) show(message);
   } catch {
     /* store not ready */
   }

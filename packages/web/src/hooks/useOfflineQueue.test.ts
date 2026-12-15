@@ -18,7 +18,6 @@ const ui = vi.hoisted(() => {
     failedSync: [] as FailedItem[],
     offlineMode: false,
     setPendingSync: vi.fn(),
-    showToast: vi.fn(),
     setOfflineMode: (offline: boolean) => {
       state.offlineMode = offline;
     },
@@ -37,6 +36,9 @@ vi.mock('@festie/shared/stores/uiStore', () => {
   useUIStore.subscribe = () => () => {};
   return { useUIStore };
 });
+
+const toastSpy = vi.hoisted(() => vi.fn());
+vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: toastSpy }) }));
 
 // Import AFTER mocks are set up
 import { MAX_RETRIES, MAX_EDGE_RETRIES, OFFLINE_QUEUE_KEY, OFFLINE_QUEUE_CORRUPT_KEY } from '@festie/shared/services';
@@ -79,9 +81,9 @@ beforeEach(() => {
   localStorage.removeItem(FAILED_KEY);
   ui.failedSync = [];
   ui.offlineMode = false;
-  ui.showToast.mockClear();
   makeIDBUnavailable();
   vi.clearAllMocks();
+  toastSpy.mockClear();
 });
 
 afterEach(() => {
@@ -360,7 +362,7 @@ describe('useOfflineQueue — localStorage fallback', () => {
 
     expect(JSON.parse(localStorage.getItem(LS_KEY) || '[]')).toHaveLength(0);
     expect(ui.failedSync).toHaveLength(0);
-    expect(ui.showToast.mock.calls.map((c) => c[0])).toEqual([
+    expect(toastSpy.mock.calls.map((c) => c[0])).toEqual([
       'This festival is archived. 2 changes made offline were not saved.',
       'This festival is archived. 1 change made offline was not saved.',
     ]);
@@ -378,7 +380,7 @@ describe('useOfflineQueue — localStorage fallback', () => {
     });
 
     expect(ui.failedSync).toHaveLength(1);
-    expect(ui.showToast).not.toHaveBeenCalled();
+    expect(toastSpy).not.toHaveBeenCalled();
   });
 
   it('upserts by clientId — repeated queues of the same clientId collapse to one entry', async () => {

@@ -20,6 +20,7 @@ import {
 } from '@festie/shared/services';
 import type { DrainResult } from '@festie/shared/services';
 import { describeMutation } from '@festie/shared/utils';
+import { useToast } from '../lib/toastContext';
 import { archivedFestivalId, type ArchivedDrop } from '@festie/shared/utils/archivedSyncNotice';
 
 const DB_NAME = 'festie-offline-queue';
@@ -395,6 +396,7 @@ export async function clearOfflineQueue(): Promise<void> {
  * Hook for managing offline mutation queue with IndexedDB persistence
  */
 export function useOfflineQueue(): UseOfflineQueueReturn {
+  const { toast } = useToast();
   const [pendingCount, setPendingCount] = useState(0);
   const setPendingSync = useUIStore((state) => state.setPendingSync);
 
@@ -695,7 +697,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
             }
           }
         }
-        await noticeArchivedDrops(archivedDrops);
+        await noticeArchivedDrops(archivedDrops, (message) => toast(message, 'warning'));
       } catch (err) {
         console.error('Queue processing error:', err);
       } finally {
@@ -704,7 +706,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
       }
       return { busy: false, deferredUntil };
     },
-    [updatePendingCount],
+    [updatePendingCount, toast],
   );
 
   // Cross-tab guard: tabs share one IndexedDB, so only the tab holding the lock drains.
